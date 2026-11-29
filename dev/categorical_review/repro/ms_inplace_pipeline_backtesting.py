@@ -13,7 +13,7 @@ skips that check.
 Prints, for each final estimator and encoding, the largest difference between
 the predictions with `copy=False` and with `copy=True` (the correct ones), or
 the error. With CatBoost as the final estimator, the versions before the fix of
-BUG-predict-readonly-wrapped-catboost raise `assignment destination is
+BUG-predict-readonly-wrapped-catboost (#1551) raise `assignment destination is
 read-only` instead.
 
 Usage: python ms_inplace_pipeline_backtesting.py  (with `PYTHONPATH` set to the
