@@ -11,9 +11,12 @@ from pathlib import Path
 import pytest
 import numpy as np
 import pandas as pd
+import lightgbm
+from packaging import version
 from catboost import CatBoostClassifier
 from lightgbm import LGBMClassifier
 from xgboost import XGBClassifier
+from sklearn.base import clone
 from sklearn.calibration import CalibratedClassifierCV
 from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.linear_model import LogisticRegression
@@ -534,7 +537,9 @@ def test_fit_and_predict_when_Pipeline_nested_with_CalibratedClassifierCV(
     and there is a categorical feature. Native categorical features are not
     configured, so `use_native_categoricals` is False, no argument reaches the
     `fit` of the Pipeline, and the lags and the categorical feature are passed
-    with their ordinal encoding.
+    with their ordinal encoding: predictions and probabilities are the same as
+    when the categorical feature is passed already encoded as a numeric
+    column. The expected predictions are those of LightGBM 4.7 or later.
     """
     y_cat = pd.Series(
         np.array(
@@ -558,18 +563,45 @@ def test_fit_and_predict_when_Pipeline_nested_with_CalibratedClassifierCV(
     )
     forecaster.fit(y=y_cat, exog=exog_cat)
     predictions = forecaster.predict(steps=3, exog=exog_predict)
+    probabilities = forecaster.predict_proba(steps=3, exog=exog_predict)
 
     model = get_model(forecaster.estimator)
     assert forecaster.use_native_categoricals is False
     assert model.booster_.params.get('categorical_column') is None
 
-    expected = pd.Series(
-                   data  = expected_data,
-                   index = pd.RangeIndex(start=40, stop=43, step=1),
-                   name  = 'pred'
-               )
+    # Reference: the same estimator, not fitted, with the categorical feature
+    # already encoded as a numeric column.
+    exog_encoded = exog_cat.assign(
+        exog_cat=exog_cat['exog_cat'].cat.codes.astype(float)
+    )
+    exog_predict_encoded = exog_predict.assign(
+        exog_cat=exog_predict['exog_cat'].cat.codes.astype(float)
+    )
+    forecaster_encoded = ForecasterRecursiveClassifier(
+        estimator=clone(estimator), lags=3, categorical_features='auto'
+    )
+    forecaster_encoded.fit(y=y_cat, exog=exog_encoded)
 
-    pd.testing.assert_series_equal(predictions, expected)
+    pd.testing.assert_series_equal(
+        predictions,
+        forecaster_encoded.predict(steps=3, exog=exog_predict_encoded)
+    )
+    pd.testing.assert_frame_equal(
+        probabilities,
+        forecaster_encoded.predict_proba(steps=3, exog=exog_predict_encoded)
+    )
+
+    # NOTE: LGBMClassifier has `decision_function` since LightGBM 4.7 and
+    # CalibratedClassifierCV calibrates with it instead of `predict_proba`,
+    # so the predictions of previous versions are different.
+    if version.parse(lightgbm.__version__) >= version.parse("4.7"):
+        expected = pd.Series(
+                       data  = expected_data,
+                       index = pd.RangeIndex(start=40, stop=43, step=1),
+                       name  = 'pred'
+                   )
+
+        pd.testing.assert_series_equal(predictions, expected)
 
 
 def test_fit_with_interspersed_NaN_and_dropna_from_series_True():
