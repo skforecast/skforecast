@@ -113,8 +113,7 @@ publicada (P1.1 de la sección 11) y hay que pasar `/release-note consolidate`.
 | MAINT-pandas3-final-crossenv | A/B acotado de las búsquedas de hiperparámetros con pandas 2 y pandas 3 (con y sin `pyarrow`) sobre el código final de la 0.28.0, para confirmar o no la pérdida del 10 al 20 % que vio un informe externo. La parte del arnés está hecha | Con el código final de la 0.28.0, a la vez que MAINT-bench-pandas3; no bloquea la publicación | S | Decidido el 2026-11-29 (Joaquín): hacerlo, sin bloquear la publicación; si no hay tiempo, descartarlo y decirlo aquí. Sin empezar | [detalle](roadmap_detalle/MAINT-pandas3-final-crossenv.md) |
 | MAINT-bench-pandas3 | Pasar `benchmarks/` a pandas 3 con una medición puente: tanda con `pandas==2.3.3`, PR que cambia solo ese pin y guarda la versión de `pyarrow`, segunda tanda (sin `pyarrow`, como el entorno de la CI), una tercera con `pyarrow` instalado (donde pandas 3 perdía más frente a pandas 2 y donde más gana PERF-multiseries-names-pyarrow: es la cifra que verán muchos usuarios), filtrar por `pandas_version` en `docs/faq/skforecast-benchmark.ipynb` y comprobar que su entorno tiene pandas 3 (un `benchmark.joblib` escrito con pandas 3 no se abre con pandas 2). Volver a ejecutar ese notebook antes de publicar la documentación de la 0.28.0: su código ya muestra las figuras sin MathJax (con plotly 7, cada figura cargaba MathJax 3 y la página daba 5 errores en el navegador), pero sus salidas aún son las de la 0.27.0. Después, quitar `cdnjs.cloudflare.com/ajax/libs/mathjax/*` de `assets_exclude` en `mkdocs.yml` | Con el código final de la 0.28.0 | S | Pendiente: al final de la 0.28.0, con todo el código fusionado. Segundo estudio el 2026-11-20 (rama temporal `perf/bench-study-0.28-b`, borrada): código de `36cf2ce0c` en tres campañas de 5 ejecuciones (pandas 2.3.3; 3.1.1 sin `pyarrow`; 3.1.1 con `pyarrow` 26.0.1), frente a las 15 ejecuciones de la 0.27.0 del histórico, misma CPU y mismas versiones (Python 3.12.16, numpy 2.4.6, scikit-learn 1.9.0). Media geométrica de los 75 benchmarks frente a la 0.27.0: 0,76 con pandas 2, 0,82 con pandas 3 y 0,85 con `pyarrow` (backtesting 0,71, `predict` 0,78 y `fit` 0,97 con `pyarrow`); pandas 3 frente a pandas 2 con el mismo código, 1,03 sin `pyarrow` y 1,11 con él. Caminos reales que empeoran frente a la 0.27.0 con `pyarrow`: `check_predict_inputs` 1,21 a 1,24, `_create_train_X_y` de una serie 1,13 a 1,19, `ForecasterStats` (`_create_predict_inputs`, `predict`, `predict_interval`) 1,12 a 1,17, `fit` de `ForecasterRecursive` y del clasificador 1,12 a 1,14. `ForecasterRecursiveMultiSeries__create_lags` salía 1,43 sin `pyarrow` y 2,06 con él: el benchmark lo llamaba con `X_as_pandas=True`, que ningún forecaster usa, y medía la copia que hace el constructor de `DataFrame` de pandas 3 de una vista de numpy (como D13). La PR #1531 lo pasa a `X_as_pandas=False` (unos 10 µs con pandas 2 y con pandas 3); tiene que fusionarse antes de la tanda puente, porque cambia el `function_hash` de ese benchmark. Los `_create_lags` de una serie son solo numpy y sus razones son ruido | R28 "MAINT-bench-pandas3" (pasos y estudio previo del 2026-11-16) |
 | MAINT-docs-pandas3 | Reejecutar con pandas 3 los 5 notebooks cuyas salidas cambian: `[ns]` a `[us]` en `faq/cyclical-features-time-series`, `user_guides/forecasting-statistical-models` y `user_guides/forecasting-with-deep-learning-rnn-lstm`; `object` a `str` en `user_guides/categorical-features` y `user_guides/autoregressive-classification-forecasting` | Antes de publicar la 0.28.0 | S | Pendiente: cuando el entorno de la documentación use pandas 3 | R28 tabla de la sección 1 |
-| TEST-min-deps-pipeline-tests | Con las versiones mínimas (`unit-tests-min-deps.yml`) fallan 8 tests que dependen de la versión de XGBoost o de LightGBM; uno falla también en las celdas de Python 3.11 de `unit-tests.yml`. No son fallos de skforecast | Antes de la PR de la 0.28.0 a `main`: el workflow de mínimos se ejecuta en ella y saldría en rojo | S | En curso, #1552 (rama `chore/min-deps-tests`): `xgboost>=3.1` en el extra `test` y dos tests cambiados. Pasan en Windows; falta lanzar los dos workflows en la rama (Linux y macOS) | #1552 (causas y medidas) |
-| REL-ci-full-028 | Lanzar a mano (`workflow_dispatch`) los workflows de tests sobre la 0.28.x: `unit-tests.yml` (ubuntu, macOS y Windows, Python 3.11 a 3.14), `unit-tests-min-deps.yml` y `unit-tests-latest-deps.yml`. Su última ejecución en la 0.28.x es del 2026-11-20 (`36cf2ce0c`); después se fusionaron #1531 a #1551 sin la suite completa ni la de mínimos. Cubre la parte de macOS de TEST-catboost-refit-platforms. Repetirlo si entran más PR antes de la de `main` | Con las PR de la selección de la 0.28.0 fusionadas, antes de la PR a `main` | XS | Pendiente (2026-11-29). Se espera que `unit-tests-min-deps.yml` y las celdas de Python 3.11 de `unit-tests.yml` fallen hasta fusionar #1552 (TEST-min-deps-pipeline-tests) | Sección 11, "Selección de la 0.28.0" |
+| REL-ci-full-028 | Lanzar a mano (`workflow_dispatch`) los workflows de tests sobre la 0.28.x: `unit-tests.yml` (ubuntu, macOS y Windows, Python 3.11 a 3.14), `unit-tests-min-deps.yml` y `unit-tests-latest-deps.yml`. Su última ejecución en la 0.28.x es del 2026-11-20 (`36cf2ce0c`); después se fusionaron #1531 a #1551 sin la suite completa ni la de mínimos. Cubre la parte de macOS de TEST-catboost-refit-platforms. Repetirlo si entran más PR antes de la de `main` | Con las PR de la selección de la 0.28.0 fusionadas, antes de la PR a `main` | XS | Pendiente. El 2026-11-29 pasaron `unit-tests-min-deps.yml` y `unit-tests.yml` sobre la rama de #1552 (`65f6880b3`), el segundo al repetir tres celdas con un test inestable cada una; `unit-tests-latest-deps.yml`, sin lanzar | Sección 11, "Selección de la 0.28.0" |
 | DOC-028-changes-part6 | Añadir a `dev/review_028/CAMBIOS_028.md` (el resumen para el equipo de lo que cambia en la 0.28 frente a la 0.27, que cubre hasta #1545) una parte 6 con las PR posteriores: #1546 (BUG-catboost-refit-categorical), #1548 (BUG-ms-fit-dataframe-categorical) y #1551 (BUG-predict-readonly-wrapped-catboost), más lo que se fusione después. Hoy su punto 12 de "Pendiente antes de publicar" da el fallo de #1551 como límite conocido, y el párrafo "Fuera del alcance" da los tres como arreglos por hacer | Cerrada la selección de la 0.28.0 (sección 11), antes de publicar | S | Pendiente (propuesta del 2026-11-29): de una vez con todas las PR, no una a una | Sección 13 |
 | REL-conda-forge-028 | Feedstock de conda-forge al publicar: Python >=3.11, numpy >=2.0, pandas >=2.3,<4.0, scipy >=1.13, numba >=0.60, statsmodels >=0.14.6, matplotlib >=3.8.4 | Al publicar la 0.28.0 | XS | Pendiente: al publicar | R28 "DEP-python310" y "DEP-numpy2-pandas23" |
 | REL-skforecast-ai-python311 | Abrir un issue en `skforecast/skforecast-ai` para subir su mínimo a Python 3.11 y, después, actualizar `docs/skforecast-ai/skforecast-ai.md` (líneas 3 y 30 dicen 3.10) | Al publicar la 0.28.0 | XS | Pendiente | R28 "DEP-python310" |
@@ -411,8 +410,8 @@ sobre el orden de las cadenas.
 
 **Debe entrar (bloquea la publicación):**
 
-1. REL-ci-full-028 y TEST-min-deps-pipeline-tests (sección 1): la CI completa sobre la
-   0.28.x, que incluye la parte de macOS de TEST-catboost-refit-platforms.
+1. REL-ci-full-028 (sección 1): la CI completa sobre la 0.28.x, que incluye la parte de
+   macOS de TEST-catboost-refit-platforms.
 2. El resto de la sección 1: MAINT-bench-pandas3 y MAINT-docs-pandas3 con el código final,
    DOC-028-changes-part6, `/release-note consolidate`, REL-conda-forge-028 y
    REL-skforecast-ai-python311.
@@ -460,7 +459,7 @@ de los P2, por la subsección "P2, por grupos".
   interno".
 
 **Orden:** las PR que entran (#1550 primero); lo recomendado;
-REL-ci-full-028 y TEST-min-deps-pipeline-tests; con el código cerrado, MAINT-bench-pandas3
+REL-ci-full-028; con el código cerrado, MAINT-bench-pandas3
 (con el A/B de MAINT-pandas3-final-crossenv) y MAINT-docs-pandas3; DOC-028-changes-part6 y
 `/release-note consolidate`; publicar, y después REL-conda-forge-028 y
 REL-skforecast-ai-python311.
@@ -802,8 +801,7 @@ Se vacía al publicar la 0.28.0. Todo fusionado en `0.28.x`.
   datos reales siguen en `dev/categorical_review/repro/`
   (`catboost_refit_real/RESULTADOS.txt`). Lo que queda, en TEST-catboost-refit-platforms,
   MAINT-catboost-refit-workaround, BUG-catboost-cat-features-list, CAT-subclass-detection,
-  TEST-catboost-default-iterations, TEST-subprocess-text-encoding y
-  TEST-min-deps-pipeline-tests.
+  TEST-catboost-default-iterations y TEST-subprocess-text-encoding.
 - BUG-ms-fit-dataframe-categorical, con DOC-lightgbm-categorical-few-rows y
   DOC-categorical-index-value-range: #1548 (`ForecasterRecursiveMultiSeries` da al
   estimador un DataFrame en `fit` y un array float en `predict`; una exog `category` que
@@ -899,6 +897,22 @@ Se vacía al publicar la 0.28.0. Todo fusionado en `0.28.x`.
   el historial (`git show 7308d8cde:dev/ROADMAP.md`). Lo que queda, en
   BUG-ms-backtesting-inplace-pipeline, BUG-ms-xgb-gblinear-predict y
   TEST-readonly-flag-guards.
+- TEST-min-deps-pipeline-tests: #1552 (con las versiones mínimas fallaban 8 tests que
+  dependen de la versión de XGBoost o de LightGBM, uno de ellos también en las celdas de
+  Python 3.11 de `unit-tests.yml`; ninguno era un fallo de skforecast). Cambios:
+  `xgboost>=3.1` en el extra `test` (XGBoost 2.1.0 a 2.1.3 no funciona con scikit-learn
+  1.6 dentro de un `Pipeline`); el test del clasificador calibrado compara con el mismo
+  estimador ajustado con la exog ya codificada y comprueba sus valores fijados solo con
+  LightGBM 4.7 o posterior; y `enable_categorical=True` en un caso de XGBoost con
+  `encoding='ordinal_category'` (XGBoost lo trae por defecto desde la 3.3, que exige
+  Python 3.12). Comprobado el 2026-11-29 sobre `65f6880b3`: `unit-tests-min-deps.yml`
+  (8.890 passed, con XGBoost 3.1.0) y las 13 celdas de `unit-tests.yml`, tres de ellas al
+  repetirlas, porque en la primera ejecución falló un test inestable en cada una:
+  TEST-flaky-bayesian-threads, TEST-flaky-backtesting-threading-warnings y
+  `test_bayesian_search_forecaster_multiseries_warnings_of_trials_once_with_count[n_jobs: 2]`,
+  sin fila. Sin comprobar: `unit-tests-latest-deps.yml`. Las causas y las medidas están en
+  la descripción de la PR, y la fila retirada se lee en el historial
+  (`git show 524f7f4ce:dev/ROADMAP.md`). Lo que queda, en DOC-ms-xgb-ordinal-category.
 - PERF-predict-numpy, bloque A: #1516.
 - PERF-multiseries-names-pyarrow: #1530 (`predict` y backtesting de multiserie, del 21 al 86 %,
   mismos resultados; informe en MSPERF `MEDIDAS.md` §17). Hallazgos previos sin tocar, en MSPERF
