@@ -1,0 +1,65 @@
+# MAINT-pandas3-final-crossenv
+
+Detalle de la fila MAINT-pandas3-final-crossenv de [`dev/ROADMAP.md`](../ROADMAP.md)
+(sección 1). La prioridad, lo que requiere y el orden están en la fila. Este fichero se
+borra con la PR que cierre la fila.
+
+## Estado vigente (2026-11-29)
+
+- **Decisión** (Joaquín, 2026-11-29): un A/B acotado, de medio día (estimación), con el
+  código de la 0.28.0 cerrado y a la vez que MAINT-bench-pandas3. No bloquea la publicación:
+  si no hay tiempo, se descarta y se escribe en la fila que no se midió.
+- **Qué medir**: dos búsquedas con backtesting y LightGBM, una con pocos folds y otra con
+  muchos, de las cinco del informe externo (py42, py44, py48, py56 y py66) o equivalentes
+  con datos de `skforecast.datasets`. Los scripts del informe externo no están en el
+  repositorio.
+- **Cómo**: el mismo árbol, por `PYTHONPATH`, en tres entornos: pandas 2.3.3, pandas 3.1.1
+  con `pyarrow` y pandas 3.1.1 con la importación de `pyarrow` bloqueada (un buscador en
+  `sys.meta_path`). Tres rondas con el orden de los entornos alternado, `n_jobs=1` en la
+  búsqueda y en el estimador, procesos fijados a un núcleo con prioridad alta y BLAS y
+  OpenMP con un hilo, como en el apéndice A de
+  `dev/pandas3_migration/INFORME_0.28_pandas3.md`. Los entornos son los del arnés
+  (`skforecast_27_py13` y `skforecast_27_py13_p3`); comparar antes su `pip freeze`. Con el
+  portátil enchufado y sin otras cargas.
+- **Cómo se cierra**: con menos del 5 % de diferencia, "no confirmado" (umbral propuesto,
+  ajustable). Si se confirma, una frase en `docs/faq/pandas-2-and-pandas-3.md` y una fila de
+  rendimiento para la 0.29. En los dos casos la fila se cierra y la versión se publica.
+- **Qué se sabe hoy de las búsquedas**: el informe externo (2026-11-20; pandas 3.1.1 con
+  `pyarrow`, una sola ronda) vio del 10 al 20 % más de tiempo con pandas 3 en las de esos
+  cinco artículos, con LightGBM, XGBoost y HistGradientBoosting. Sin confirmar: con la
+  variabilidad de LightGBM hace falta un A/B. El arnés no mide las búsquedas.
+- **Parte hecha, el arnés** (2026-11-20, sobre `bdc9ae521`): 31 benchmarks con pandas 2 y
+  pandas 3 con y sin `pyarrow`. La tabla está en el apéndice A de
+  `dev/pandas3_migration/INFORME_0.28_pandas3.md`; los resultados en bruto no se versionan.
+  `predict` en bucle, de 1,20 a 1,43 con `pyarrow`; el resto, entre 0,79 y 1,20, salvo la
+  matriz de solo lags (D13). No se repite sobre el código final: MAINT-bench-pandas3 mide
+  los tres entornos con el código definitivo.
+- **Al cerrarla**: se puede borrar `dev/pandas3_migration/`, después de mover la lista "Al
+  retirar pandas 2" de `INFORME.md` a MAINT-drop-pandas2 y de decidir si el arnés pasa a
+  `benchmarks/` o a `tools/` (lo usan PERF-predict-numpy y otras filas).
+- **Documentos que citaba la fila**: P3 §10; `dev/pandas3_migration/harness/`.
+
+## Registro literal
+
+Texto que tenía la fila el 2026-11-29, sin cambios, partido en párrafos. Es un registro
+acumulado: lo posterior corrige a lo anterior y, si difiere de "Estado vigente", vale
+"Estado vigente".
+
+### Qué
+
+Comparación final p3 frente a p2 sobre la 0.28.x definitiva: el arnés y las búsquedas
+
+### Estado
+
+Arnés hecho el 2026-11-20 sobre `bdc9ae521` (31 benchmarks, p2 y p3 con y sin `pyarrow`;
+tabla en el apéndice A de `pandas3_migration/INFORME_0.28_pandas3.md`, los resultados en
+bruto no se versionan): `predict` en bucle 1,20 a 1,43 con `pyarrow`, el resto entre 0,79 y
+1,20 salvo la matriz de solo lags (D13). Pendientes las búsquedas, que el arnés no mide: un
+informe externo (2026-11-20, pandas 3.1.1 con `pyarrow`, una sola ronda) vio del 10 al 20 %
+más de tiempo con pandas 3 en las de cinco artículos (py42, py44, py48, py56 y py66, con
+LightGBM, XGBoost y HistGradientBoosting), sin confirmar: con la variabilidad de LightGBM
+hace falta un A/B
+
+### Detalle
+
+P3 §10; `dev/pandas3_migration/harness/`

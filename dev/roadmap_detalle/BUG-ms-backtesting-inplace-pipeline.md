@@ -27,8 +27,14 @@ borra con la PR que cierre la fila.
   tres codificaciones (también en la 0.27.0). Con #1551, diferencias de hasta 5,8 con
   `'ordinal'` (el MAE de las tres series pasa de 0,91, 0,60 y 1,09 a 0,91, 1,64 y 3,04) y
   ninguna con `'onehot'` y `None`.
-- **Decidido** (2026-11-29): se arregla antes de publicar la 0.28.0, porque #1551 extiende
-  el fallo a CatBoost.
+- **Decidido** (Joaquín, 2026-11-29): P2, no bloquea la 0.28.0; se hace si hay una hora. El
+  caso es muy raro: tienen que coincidir el backtesting multiserie sin intervalos, un
+  `Pipeline`, un transformador que escriba en su entrada (los escaladores de scikit-learn
+  copian por defecto) y la codificación `'ordinal'` u `'onehot'`.
+- **Arreglo probable** (lectura de código del 2026-11-29, sin probar): mover dentro del bucle
+  de pasos la asignación de `levels_encoded` a las columnas de la codificación, que hoy se
+  hace una vez antes del bucle, y añadir un test. Medir que no encarece el bucle, que
+  optimizó #1530.
 - **Sin comprobar**: las búsquedas de hiperparámetros (mismo camino, deducido) y pandas 3.
 - **Documentos que citaba la fila**:
   `dev/categorical_review/repro/ms_inplace_pipeline_backtesting.py`; `/code-review` de
