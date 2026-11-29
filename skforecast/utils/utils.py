@@ -4851,7 +4851,10 @@ def _build_predict_function(
 
     For any other estimator the standard `estimator.predict` method is used.
     This includes user subclasses of scikit-learn estimators, since they may
-    override `predict`.
+    override `predict`. If `predict` leaves `X` read-only, as a wrapper that
+    passes it to CatBoost without a copy does (a `Pipeline` without a
+    transformer that copies, `TransformedTargetRegressor`, `VotingRegressor`),
+    its `writeable` flag is restored.
 
     The fast path of linear models skips the input validation of their
     `predict` method, so it raises `_NonFinitePredictorsError` (a `ValueError`)
@@ -5041,8 +5044,16 @@ def _build_predict_function(
         return predict_fn
 
     # Generic fallback
+    # NOTE: A wrapper that passes `X` to CatBoost without a copy (Pipeline,
+    # TransformedTargetRegressor, VotingRegressor...) leaves it read-only, as a
+    # CatBoostRegressor alone does. The flag is restored only if it changed
+    # during `predict`, so that callers can keep filling the array in place.
     def predict_fn(X):
-        return estimator.predict(X).ravel()
+        was_writeable = X.flags.writeable
+        preds = estimator.predict(X).ravel()
+        if was_writeable and not X.flags.writeable:
+            X.flags.writeable = True
+        return preds
 
     return predict_fn
 

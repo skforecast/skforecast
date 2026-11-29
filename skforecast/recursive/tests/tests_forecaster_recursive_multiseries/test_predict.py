@@ -8,6 +8,7 @@ import pandas as pd
 from scipy.stats import norm
 from sklearn.exceptions import NotFittedError
 from sklearn.compose import ColumnTransformer
+from sklearn.compose import TransformedTargetRegressor
 from sklearn.preprocessing import StandardScaler
 from sklearn.preprocessing import MinMaxScaler
 from sklearn.preprocessing import OneHotEncoder
@@ -20,6 +21,7 @@ from sklearn.linear_model import LinearRegression
 from sklearn.ensemble import HistGradientBoostingRegressor
 from lightgbm import LGBMRegressor
 from xgboost import XGBRegressor
+from catboost import CatBoostRegressor
 
 from copy import deepcopy
 from skforecast.exceptions import IgnoredArgumentWarning
@@ -2482,3 +2484,50 @@ def test_predict_output_when_category_exog_not_in_categorical_features(
         expected = expected_df_to_long_format(expected)
 
         pd.testing.assert_frame_equal(predictions, expected)
+
+
+@pytest.mark.parametrize(
+    "encoding",
+    ["ordinal", "onehot", None],
+    ids=lambda encoding: f"encoding: {encoding}"
+)
+@pytest.mark.parametrize(
+    "wrapper",
+    [
+        make_pipeline,
+        lambda estimator: make_pipeline(FunctionTransformer(), estimator),
+        lambda estimator: TransformedTargetRegressor(regressor=estimator),
+    ],
+    ids=["Pipeline", "Pipeline with identity transformer", "TransformedTargetRegressor"]
+)
+def test_predict_output_when_catboost_in_wrapper_that_does_not_copy_X(
+    wrapper, encoding
+):
+    """
+    Test that predict with a CatBoostRegressor inside a wrapper that passes the
+    prediction matrix to it without a copy (a Pipeline without a transformer
+    that copies, TransformedTargetRegressor) returns the output of the same
+    forecaster with the CatBoostRegressor alone. CatBoost leaves the matrix
+    read-only and it is filled in place at each step, which raised
+    `ValueError: assignment destination is read-only`.
+    """
+    results = {}
+    for name in ("wrapper", "alone"):
+        estimator = CatBoostRegressor(
+            iterations=10, random_seed=123, verbose=0, thread_count=1,
+            allow_writing_files=False
+        )
+        if name == "wrapper":
+            estimator = wrapper(estimator)
+        forecaster = ForecasterRecursiveMultiSeries(
+                         estimator = estimator,
+                         lags      = 3,
+                         encoding  = encoding
+                     )
+        forecaster.fit(series=series_wide_range, exog=exog_wide_range[['exog_1']])
+        results[name] = forecaster.predict(
+            steps=5, exog=exog_pred_wide_range[['exog_1']]
+        )
+
+    assert results["wrapper"].shape == (10, 2)
+    pd.testing.assert_frame_equal(results["wrapper"], results["alone"])
