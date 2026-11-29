@@ -6,7 +6,8 @@ bootstrapping `predict_interval` of `ForecasterRecursiveMultiSeries`, and the
 bootstrapping `predict_interval` of `ForecasterRecursive`, raise
 `ValueError: assignment destination is read-only`. CatBoost leaves the array
 read-only after `predict`, and `_build_predict_function` only restores the flag
-in the path of a bare `CatBoostRegressor`.
+in the path of a bare `CatBoostRegressor`. Fixed in #1551: with it, no call
+prints that error.
 
 Prints ok or the error of each call, with and without exog, for the bare
 estimator and four wrappers. No categorical feature is needed. With a scaler
