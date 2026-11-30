@@ -128,8 +128,6 @@ publicada (P1.1 de la sección 11) y hay que pasar `/release-note consolidate`.
 | MAINT-test-deps | Decidir si `pandas[parquet]>=2.3` del extra `test` lleva también `<4.0` (el core lo tiene). El resto de la limpieza está hecho | P3 | | XS | Pendiente de decidir | R28 "MAINT-test-deps" |
 | DEP-statsmodels-016 | statsmodels 0.15 avisa (`FutureWarning`) de que `kpss` y `adfuller` devolverán un objeto de resultado desde la 0.16. skforecast los llama en `stats/seasonal/_differencing.py` y `stats/arima/_auto_arima.py`, silencia el aviso y lee el resultado por posición. Al subir el límite `<0.16`: comprobar que el objeto nuevo admite `[0]` y `[1]` y, cuando el mínimo lo permita, pasar `result_object` de forma explícita | P3 | | XS | Bloqueado: hasta subir el límite `<0.16`. Sin efecto hoy: el aviso está silenciado y el límite `<0.16` lo cubre. Visto el 2026-11-20 (informe externo, statsmodels 0.15.0), sin comprobar aquí; según el informe, `result_object` no existe en el mínimo (0.14.6) | Esta fila |
 | MAINT-tensorflow-223 | Cuando salga tensorflow 2.22 final: `<2.23`, revisar el marcador `python_version < "3.14"` de `pyproject.toml` y los `skipif` de los tres tests de TensorFlow | P3 | | XS | Bloqueado: hoy solo hay 2.22.0rc0 | R28 §2 |
-| TEST-flaky-bayesian-threads | `test_bayesian_search_forecaster_warnings_of_folds_in_processes_with_trials_in_threads` falló una vez en el job de mínimos (esperaba "in 5 of 8 trials", recibió "in 4 of 8"); probable carrera entre los hilos de los trials | P3 | | S | Visto dos veces: run 43472223734, y el 2026-11-26 en la suite entera con los mínimos en Linux, sobre la rama de #1546 ("in 2 of 8 trials" en lugar de "in 3 of 8 trials"). Después pasó 5 de 5 veces solo, en esa rama y en `0.28.x` | R28 "DEP-numpy2-pandas23" |
-| TEST-flaky-backtesting-threading-warnings | `test_backtesting_forecaster_warnings_of_folds_in_parallel_same_as_n_jobs_1[backend: threading]` falló una vez durante #1513, que no cambia ese caso (`n_jobs=2`); luego pasó 25 de 25 veces solo y en las ejecuciones completas. Probable dependencia del orden en que los hilos emiten los avisos, como TEST-flaky-bayesian-threads | P3 | | S | Visto una vez (2026-11-16). Reproducido el 2026-11-24: 4 de 80 ejecuciones del test solo (pandas 3.1.1, Linux de 4 CPU compartido). Confirmada la causa: los mismos 4 avisos en otro orden (cada fold emite dos `MissingValuesWarning`, y con hilos los de los dos folds se intercalan: A A B B en lugar de A B A B; iguales como multiconjunto). Arreglo: comparar los avisos sin depender del orden entre folds con `threading`. Visto otra vez el 2026-11-26 (Windows, pandas 3.1.1, una vez en la carpeta completa de `model_selection`, en una rama que no toca ese caso; pasó 3 de 3 veces solo y en la ejecución siguiente de la carpeta) | #1513 (descripción) |
 | TEST-unused-imports | 15 imports sin usar en 6 ficheros de tests (`ruff --select F401,F811`): multiserie `test_recursive_predict_bootstrapping.py`, stats `test_predict_interval.py`, clasificador `test_create_predict_X.py`, `test_align_series_and_exog_multiseries.py`, `test_initialize_transformer_series.py` | P3 | | XS | Comprobado el 2026-11-19 | UTILS §4 (T9, N-08) |
 | TEST-inplace-transformer-fast-path | Seis tests de #1504 que dicen comprobar que un transformador que escribe en su entrada no la modifica no pasan por la copia de `transform_numpy`: usan `StandardScaler(copy=False)` con `fit=False`, que toma el camino rápido (`_transform_numpy_fast_path` calcula en un array nuevo) y sale antes de copiar. Son `test_set_out_sample_residuals_does_not_modify_y_true_y_pred_with_in_place_transformer` de Recursive, Direct, MultiSeries y DMV, el caso `StandardScaler(copy=False)` de `test_predict_and_calculate_metrics_one_step_ahead_multiseries_ForecasterDirectMultiVariate_with_in_place_transformer` y `test_revert_differentiation_one_step_ahead_with_in_place_transformer`. Añadirles un caso con un `FunctionTransformer` in situ (como en `test_transform_numpy`), con valores esperados fijos | P3 | | XS | Sin empezar. Comprobado el 2026-11-23: sin las tres copias de #1504, esos seis pasan con pandas 2 y 3 (el de `ForecasterRnn` sí falla). La copia la siguen vigilando los tests de las funciones auxiliares y los de `predict`, backtesting y `_calculate_metrics_one_step_ahead` | Revisión de #1504 del 2026-11-23 (scripts no versionados) |
 | MAINT-numpy-timedelta-warning | `DeprecationWarning` de numpy (unidad `generic` de timedelta) en `foundation/_adapters.py`, probablemente de `pd.Timedelta(days=n)` en TabICL y TabPFN | P3 | | XS | Sin comprobar que siga | P3 §10 (línea 2234 aprox.); coincide con FOUND-plan-07 |
@@ -218,6 +216,8 @@ publicada (P1.1 de la sección 11) y hay que pasar `/release-note consolidate`.
 | SHORT-c2-cold-start | Predecir series con menos historia que la ventana (cold start), solo como argumento explícito del usuario | P4 | | M | Aparcada | SHORT |
 | PERF-njobs-small-forecaster-bytes | Backtesting en paralelo: enviar el forecaster serializado como `bytes` cuando es pequeño y como array (fichero compartido de joblib) cuando es grande, con un umbral propio. De paso, los forecasters pequeños de más de 1 MB dejarían de depender de la carpeta temporal de joblib (BUG-njobs-temp-folder) | P4 | | S | Propuesta sin validar (2026-11-23). Tres medidas en Windows, 20 folds sin refit, con fichero frente a sin él: 2,7 MB, 0,26 frente a 0,20 s; 54 MB, 0,71 frente a 1,11 s; 180 MB, 2,5 frente a 5,0 s. Antes de hacer nada, validar: dónde está el cruce, Linux (joblib escribe en `/dev/shm`), cuánto pesa en una búsqueda real sin refit, y que no anula `joblib.parallel_config(max_nbytes=...)`. Ganancia esperable pequeña (0,06 s por llamada con 2,7 MB) | Relacionado con PERF-n_jobs-next (1) y (5); medidas de la sesión de BUG-njobs-temp-folder, sin documento |
 | FE-njobs-temp-folder-retry | Backtesting en paralelo: si joblib no puede escribir en su carpeta temporal, repetir la llamada con `max_nbytes=None` y un aviso, en lugar de fallar con el error explicado | P4 | | S | Probable descarte: al hacer BUG-njobs-temp-folder se eligió el mensaje claro sin reintento (2026-11-23). Propuesta sin validar: los fallos que la descartaron salen de una sola revisión y no están todos reproducidos (con `ForecasterDirect` los workers se reinician dos veces por candidato; la barra de progreso queda en rojo en notebooks; un `PicklingError` dentro de un fold con `n_jobs=1` o hilos repetiría todos los folds; los datos grandes pasan a copiarse en cada worker; necesita estado en el proceso). Medido: fallar y reintentar cuesta 2,84 s por llamada, frente a 0,15 s de fallar. Validar esos fallos antes de retomarla, y solo si hay demanda | BUG-njobs-temp-folder (#1535, sección 13); ninguna otra librería revisada reintenta (scikit-learn, pandas, optuna, sktime) |
+| PERF-bayes-trials-parallel | Las búsquedas bayesianas ignoran el `n_jobs` de `kwargs_study_optimize` con un aviso y evalúan los trials de uno en uno (#1553). Una copia del forecaster por trial permitiría trials en paralelo; toca las cinco funciones objetivo | P4 | | M | Propuesta del 2026-11-30, por valorar. Medido: con LightGBM `n_jobs=1`, 4 hilos de trials eran 3,4 veces más rápidos que uno; copiar cuesta menos del 1 % de un trial | #1553 |
+| BUG-search-warnings-threading-folds | `_SearchWarnings` guarda el candidato por hilo: con los folds en hilos (`backend='threading'` de joblib), el aviso de una búsqueda sale sin «in N of M trials» | P4 | | XS | Propuesta del 2026-11-30, por valorar. Ya ocurría antes de #1553. Arreglo comprobado: un objeto normal en lugar de `threading.local` (desde #1553 nada se evalúa en hilos) y cambiar `test_SearchWarnings_candidate_per_thread` | #1553 |
 
 ## 5. Forecasters y multiserie
 
@@ -419,9 +419,8 @@ sobre el orden de las cadenas.
 **Recomendado antes de publicar (barato, o sale con la versión):** DOC-warning-panel-paths
 (antes de reejecutar los notebooks de MAINT-docs-pandas3 y el del benchmark, para no volver a
 publicar las rutas), DOC-skills-percentiles-stale (skills publicadas con información falsa;
-con `ai-context-sync`), TEST-flaky-backtesting-threading-warnings y
-TEST-flaky-bayesian-threads (para que la CI de la PR a `main` no salga en rojo por azar),
-MAINT-test-deps (va en el `pyproject.toml` publicado), y BUG-backtesting-ytrue-missing-date e
+con `ai-context-sync`), MAINT-test-deps (va en el `pyproject.toml` publicado), y
+BUG-backtesting-ytrue-missing-date e
 ISSUE-1507 (resultados erróneos sin aviso, XS cada uno). Si hay una hora, también
 BUG-ms-backtesting-inplace-pipeline (P2: caso muy raro, arreglo de pocas líneas).
 
@@ -913,6 +912,30 @@ Se vacía al publicar la 0.28.0. Todo fusionado en `0.28.x`.
   sin fila. Sin comprobar: `unit-tests-latest-deps.yml`. Las causas y las medidas están en
   la descripción de la PR, y la fila retirada se lee en el historial
   (`git show 524f7f4ce:dev/ROADMAP.md`). Lo que queda, en DOC-ms-xgb-ordinal-category.
+- TEST-flaky-bayesian-threads y TEST-flaky-backtesting-threading-warnings: #1553 (los tres
+  tests que fallaron por azar en la CI de #1552; el test multiserie no tenía fila). Tres
+  causas. Primera: con `n_jobs` distinto de 1, `study.optimize` cambia la semilla del
+  sampler, así que `random_state` no fija los valores de los trials y, en cerca de 1 de
+  cada 130 búsquedas, todos caían en el mismo lado de la comprobación `0 < n < 8` de los
+  dos tests de búsqueda bayesiana con trials en hilos; esos tests ya no usan hilos.
+  Segunda: con hilos, los avisos de dos folds se intercalan; el test de backtesting
+  compara ya solo su contenido, no su orden. Tercera, un fallo del paquete que existe al
+  menos desde la 0.25.0: los trials de las búsquedas bayesianas comparten un forecaster y,
+  con trials en hilos (`n_jobs` en `kwargs_study_optimize`), un trial podía evaluarse con
+  los parámetros de otro y recibir su métrica (5 de 1.000 búsquedas multiserie con 2 hilos
+  en Windows). Las tres búsquedas bayesianas ignoran ahora ese `n_jobs` con un
+  `IgnoredArgumentWarning`, que sale antes del primer trial, y evalúan los trials de uno
+  en uno en el hilo que las llama; sin ese argumento no cambia nada. La primera versión
+  usaba un candado y se descartó: daba las mismas métricas, pero `random_state` no fijaba
+  los resultados y una búsqueda con `timeout` se pasaba hasta `n_jobs` trials. Coste
+  medido: con LightGBM `n_jobs=1`, la búsqueda con 4 hilos de trials tardaba 3,4 veces
+  menos que con uno; el estimador sigue usando sus hilos dentro de cada trial. Comprobado
+  el 2026-11-30 sobre `3e6d45121`: `unit-tests-min-deps.yml` (8.900 passed), las 3 celdas
+  de `unit-tests-latest-deps.yml` y 12 de las 13 de `unit-tests.yml`; la de macOS con
+  Python 3.12 sigue sin ejecutarse, porque GitHub la canceló varias veces por falta de
+  máquinas. Las medidas están en la descripción de la PR, y las filas retiradas se leen en
+  el historial (`git show 6167adab1:dev/ROADMAP.md`). Lo que queda, en
+  PERF-bayes-trials-parallel y BUG-search-warnings-threading-folds.
 - PERF-predict-numpy, bloque A: #1516.
 - PERF-multiseries-names-pyarrow: #1530 (`predict` y backtesting de multiserie, del 21 al 86 %,
   mismos resultados; informe en MSPERF `MEDIDAS.md` §17). Hallazgos previos sin tocar, en MSPERF

@@ -6,6 +6,7 @@ import pickle
 import threading
 import warnings
 import pytest
+from collections import Counter
 from unittest.mock import patch
 import numpy as np
 import pandas as pd
@@ -800,7 +801,8 @@ def test_backtesting_forecaster_warnings_of_folds_in_parallel_same_as_n_jobs_1(b
     """
     Test that the warnings raised in the folds that run in parallel (worker
     processes of loky, or threads) reach the main process once each, with the
-    same category, text, location and order as with `n_jobs=1`.
+    same category, text and location as with `n_jobs=1`. With worker processes
+    they are also shown in the same order.
     """
     def warnings_shown(n_jobs):
         with warnings.catch_warnings(record=True) as record:
@@ -815,7 +817,13 @@ def test_backtesting_forecaster_warnings_of_folds_in_parallel_same_as_n_jobs_1(b
 
     assert len(expected) == 4
     assert {category for category, _, _, _ in expected} == {MissingValuesWarning}
-    assert results == expected
+    if backend == "threading":
+        # NOTE: The folds run at the same time in the main process and each
+        # warning is shown when it is raised, so the warnings of two folds can
+        # be interleaved. Only their order changes.
+        assert Counter(results) == Counter(expected)
+    else:
+        assert results == expected
 
 
 def test_backtesting_forecaster_warnings_of_folds_in_processes_go_through_filters():

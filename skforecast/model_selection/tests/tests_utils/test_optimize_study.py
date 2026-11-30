@@ -1,8 +1,10 @@
 # Unit test _optimize_study
 # ==============================================================================
 import logging
+import threading
 import pytest
 import optuna
+from optuna.samplers import TPESampler
 from optuna.trial import TrialState
 from skforecast.model_selection._utils import (
     _optimize_study,
@@ -109,6 +111,42 @@ def test_optimize_study_other_errors_stop_the_study(filter_logs):
     assert logger.filters == filters_before
     logged_trial_2 = any(m.startswith("Trial 2 failed") for m in handler.messages)
     assert logged_trial_2 is not filter_logs
+
+
+@pytest.mark.parametrize("n_jobs", [2, -1], ids=lambda x: f"n_jobs: {x}")
+def test_optimize_study_n_jobs_of_kwargs_study_optimize_is_ignored(n_jobs):
+    """
+    Test that the `n_jobs` of `kwargs_study_optimize` is ignored: the trials
+    are evaluated in the thread that calls the function, and their values are
+    those of a study without it.
+    """
+    threads = []
+
+    def objective(trial):
+        threads.append(threading.current_thread())
+        return trial.suggest_float("x", 0, 1)
+
+    study = optuna.create_study(sampler=TPESampler(seed=123))
+    _optimize_study(
+        study                 = study,
+        objective             = objective,
+        n_trials              = 5,
+        kwargs_study_optimize = {'n_jobs': n_jobs}
+    )
+
+    assert threads == [threading.current_thread()] * 5
+
+    study_expected = optuna.create_study(sampler=TPESampler(seed=123))
+    _optimize_study(
+        study                 = study_expected,
+        objective             = objective,
+        n_trials              = 5,
+        kwargs_study_optimize = {}
+    )
+
+    assert [trial.params for trial in study.trials] == [
+        trial.params for trial in study_expected.trials
+    ]
 
 
 def _record(message, exc=None):
