@@ -314,8 +314,6 @@ publicada (P1.1 de la sección 11) y hay que pasar `/release-note consolidate`.
 | BUG-daily-utc-steps-ambiguous | Índice con zona horaria en pasos UTC a una hora que no es medianoche UTC (datos diarios a las 12:00 UTC en `Europe/Madrid`) cuya ventana (`last_window`) no contiene un cambio de hora: `_is_utc_anchored_index` no lo puede distinguir de uno en pasos locales y elige los locales, así que las fechas predichas que cruzan el cambio salen desplazadas una hora (13:00 en lugar de 14:00), sin aviso, con pandas 2 y 3. Con pandas 3, `predict` con el `exog` real lanza `ValueError`. Con pandas 2, que admite `freq='D'` en ese índice, `predict` acepta el `exog` (el atajo de `_check_exog_alignment` ve la misma frecuencia) y el backtesting da métricas erróneas sin aviso (BUG-backtesting-ytrue-missing-date): basta un fold cuyo horizonte cruce el cambio sin que su ventana lo contenga. Con `freq='24h'` sale bien en las dos versiones. Es la ambigüedad de la regla de reserva de `_is_utc_anchored_index` (solo reconoce pasos UTC a medianoche UTC); BUG-utc-midnight-anchored-freq es el caso contrario | P2 | | S a M | Reproducido el 2026-11-23: igual en 0.27.0 y 0.28.x; no afecta a `calculate_distance_from_holiday` (los festivos son fechas del índice). Posible arreglo: decidir la convención en `fit` con el índice de entrenamiento, que suele contener un cambio de hora, y guardarla, en lugar de deducirla de cada ventana; como mínimo, documentar `'24h'` para datos en pasos UTC. Junto con BUG-utc-midnight-anchored-freq (misma función). Añadido el 2026-11-24 (revisión de DOC-028-review): la misma regla de reserva falla también a medianoche UTC en las zonas donde esa hora es medianoche local en invierno, porque solo toma por pasos UTC los que están a medianoche UTC y no a medianoche local. Datos diarios a las 00:00 UTC en `Europe/London`, `Europe/Lisbon` o `Europe/Dublin`, `freq='D'` con pandas 2, entrenamiento hasta el 2021-03-21 y 14 pasos: 7 fechas predichas desplazadas una hora (00:00+01:00 en lugar de 01:00+01:00), igual en 0.27.0; con `'24h'`, bien con pandas 2 y 3. En `Europe/Madrid` y `America/New_York` a medianoche UTC, bien. Las notas y la FAQ de la 0.28.0 ya dicen la excepción | Revisión de #1505 del 2026-11-23 (scripts no versionados) |
 | BUG-splitter-positional-cuts | `TimeSeriesSplitter` corta todas las series de un grupo por las posiciones de la primera: con un diccionario de series con tramos distintos, `split_by_date(end_train='2023-01-07')` deja en train fechas hasta el 11 de enero de una serie que empieza el día 5, y `split_by_size(train_size=7)` con series de 10 y 14 valores deja 4 valores de la larga fuera de todos los splits, sin aviso. El docstring pide "identical indexes" en un diccionario, pero nada lo comprueba | P2 | | S | Reproducido el 2026-11-23: igual en 0.27.0 y 0.28.x, pandas 2.3.3 y 3.1.1. Las mismas series en un DataFrame largo con MultiIndex se rechazan (`ValueError`, sin frecuencia). Decidir: error si los índices no son idénticos, o cortar cada serie por fecha. Del mismo módulo, errores visibles e iguales en 0.27.0: las salidas largas con `RangeIndex` y `split_by_date` con un split vacío dan `TypeError` (`data index must be a pandas DatetimeIndex`), y `split_by_size` con un split vacío devuelve un `'long_multi_index'` con solo el nivel `series_id` | `review_028/repro/splitter_positional_cuts.py` |
 | BUG-splitter-pandas2-dst-union | Con pandas 2, las salidas `'wide'`, `'long'` y `'long_multi_index'` de `TimeSeriesSplitter` dan un `AssertionError` sin mensaje con un diccionario de series diarias con zona horaria y tramos distintos, cuando un split une dos series solapadas y la primera acaba el día de un cambio de hora. Viene de `DatetimeIndex.union` (lo llama `pd.DataFrame.from_dict`): en pandas 2 `'D'` es un paso fijo de 24 horas y las fechas de `date_range` con zona horaria son días de calendario. `'dict'` está bien | P2 | | XS | Reproducido el 2026-11-23: igual en 0.27.0 y 0.28.x con pandas 2.3.3; con pandas 3.1.1 no falla. `ForecasterRecursiveMultiSeries` (`fit`, `predict` y backtesting) con el mismo diccionario funciona. Solo con tramos distintos: si BUG-splitter-positional-cuts exige índices idénticos, desaparece. Si no, construir la unión de fechas sin `union` (`append`, `unique` y `sort_values`) o esperar a MAINT-drop-pandas2 | `review_028/repro/splitter_pandas2_dst_union.py` |
-| DOC-skills-percentiles-stale | Skills que aún hablan de percentiles (dan `ValueError` desde la 0.25; `skills/prediction-intervals/SKILL.md` dice `FutureWarning`) y de que EquivalentDate no tiene `set_params` (sí lo tiene) | P2 | | S | Junto a QW-07 (b); regenerar el contexto IA | R27 §6 |
-| DOC-warning-panel-paths | Los paneles de avisos publican en la documentación la ruta absoluta de la máquina que ejecutó los notebooks (unas 20 guías). Que el ejecutor de notebooks muestre la ruta relativa al repositorio | P2 | | S | No empezado | R28 fila del mismo ID |
 | BUG-skops-tz-dst | skops guarda pero no carga un forecaster con índice diario (`freq='D'`) de UTC a una zona local cuya `last_window_` cruza un cambio de hora: `ValueError ... does not conform to passed frequency D` en `_compose_index`. Reconstruir el índice sin validar la frecuencia, o documentarlo | P2 | | S | Reproducido el 2026-11-21: previo (igual en 0.27.x) y también de pandas 2 a pandas 2. Con `'24h'` carga en las dos direcciones. Visto también con `'MS'` de UTC a `America/New_York` al cargar con pandas 3. Mirar a la vez (2026-11-23, revisión de BUG-load-pytz; medido con `_decompose_index` y `_compose_index`, sin reproducir con ficheros): un forecaster guardado con pandas 2 y cargado en pandas 3 con zona de `pytz` `'Etc/UTC'` o `pytz.FixedOffset` da `ValueError` ("cannot be rebuilt from its name") al guardarlo con skops; con la misma versión de pandas al guardar y al cargar, `'Etc/UTC'` funciona | REV28 §2; `repro/skops_tz_dst.py` |
 | BUG-rnn-old-pickle | `ForecasterRnn` guardado con 0.27: `fit`, `set_params` y el backtesting con `initial_train_size` dan un `AttributeError` (`warm_start`, `_initial_compile_config`, `_initial_weights`). Las notas lo documentan; falta un `ValueError` que diga que hay que crearlo de nuevo. Además, el `fit` fallido deja el forecaster como no ajustado (`predict` da `NotFittedError` hasta volver a cargarlo), porque `fit` pone `is_fitted = False` antes del reinicio: el `ValueError` tiene que saltar antes de tocar `is_fitted` | P2 | | XS | Reproducido el 2026-11-21 (keras 3.15.1, torch 2.15). No se toca en la 0.28.0 (Joaquín, 2026-11-29): el error es visible y las notas lo documentan | REV28 §5; `repro/rnn_old_pickle.py` |
 | BUG-rnn-short-exog | `ForecasterRnn` con una `exog` que empieza después de las primeras `window_size` observaciones (`len(exog) == len(series) - window_size`), longitud que `_create_train_X_y` acepta y que su mensaje de error presenta como válida: `_create_lags(exog)` trata la exog como si tuviera la longitud de `series`, así que `exog_train` sale con `window_size` filas menos que `X_train` y desplazada `window_size` posiciones, y `fit` falla con un error de keras poco claro (`ValueError: Data cardinality is ambiguous`). Arreglo: con la exog corta, tomar las ventanas de los pasos desde su primera fila; test con las dos longitudes que compruebe los valores de `exog_train`. Comprobar si `predict` y `create_predict_X` tienen el mismo problema (sin mirar) | P2 | | XS a S | Reproducido el 2026-11-28 sobre `0.28.x` (`f85edb77f`; 30 días, `lags=3`, `steps=2`: `X_train` de 26 filas y `exog_train` de 23; keras 3.15.1 con torch) | `dev/train_matrices_review/rnn_short_exog.py` |
@@ -413,11 +411,10 @@ sobre el orden de las cadenas.
    DOC-028-changes-part6, `/release-note consolidate`, REL-conda-forge-028 y
    REL-skforecast-ai-python311.
 
-**Recomendado antes de publicar (barato, o sale con la versión):** DOC-warning-panel-paths
-(antes de reejecutar los notebooks de MAINT-docs-pandas3 y el del benchmark, para no volver a
-publicar las rutas), DOC-skills-percentiles-stale (skills publicadas con información falsa;
-con `ai-context-sync`) y BUG-backtesting-ytrue-missing-date (resultados erróneos sin aviso,
-XS). MAINT-test-deps e ISSUE-1507 están hechos (#1554, sección 13).
+**Recomendado antes de publicar (barato, o sale con la versión):**
+BUG-backtesting-ytrue-missing-date (resultados erróneos sin aviso, XS). Están hechos, en la
+sección 13: DOC-warning-panel-paths y DOC-skills-percentiles-stale (#1555), y
+MAINT-test-deps e ISSUE-1507 (#1554).
 
 **PR abiertas contra la 0.28.x (propuesta):** #1550 (página para elegir el forecaster y
 arreglos de Ets y Arima) entra, antes de DOC-028-changes-part6. #1520
@@ -486,8 +483,6 @@ que dice su fila.
   tras decidir BUG-splitter-positional-cuts),
   CAT-list-incomplete y CAT-list-union (tras D-CAT-LIST, C2), CAT-T4 (C2),
   BUG-ms-weighted-average-nan (XS a S) y BUG-search-all-trials-nan (C11).
-- **Documentación:** DOC-skills-percentiles-stale (con QW-07 (b), C9) y
-  DOC-warning-panel-paths.
 - **Foundation:** BUG-06 (C5), FOUND-plan-02 y FOUND-plan-03 (tras D-FAR, C4) y
   FOUND-adapter-arg (C3).
 - **Rendimiento:** PERF-expand-index-utc.
@@ -547,9 +542,10 @@ orden de la subsección "Rendimiento y numpy interno".
 - **C8. `n_jobs` (#1503):** PERF-n_jobs-next (sus medidas, con #1535 y #1538 ya
   fusionados) y PERF-njobs-auto-first-fit (el mismo bloque de `_validation.py` que
   #1538).
-- **C9. Notas, mensajes y contexto IA:** QW-07 (b) y DOC-skills-percentiles-stale juntos;
-  DOC-foundation-install-notes después de #1532. El contexto IA se regenera una vez por
-  PR, al final.
+- **C9. Notas, mensajes y contexto IA:** QW-07 (b), con los docstrings de `interval` que
+  dicen que los percentiles se retiraron en la 0.23.0 (fue en la 0.25.0; los skills se
+  corrigieron en #1555); DOC-foundation-install-notes después de #1532. El contexto IA
+  se regenera una vez por PR, al final.
 - **C10. Guardar y cargar:** BUG-skops-tz-dst (después de #1536, que toca la misma FAQ y
   `save-load-forecaster.ipynb`). MAINT-save-versions, UTILS-save-path y
   FE-load-pytz-zoneinfo, sobre el mismo código, si se hacen.
@@ -946,6 +942,18 @@ Se vacía al publicar la 0.28.0. Todo fusionado en `0.28.x`.
   el core. Comprobado el 2026-11-30 en Windows con pandas 2.3.3 y 3.1.1 (`tests_calendar`,
   190 passed); Linux, macOS y la suite completa, sin comprobar (CI de REL-ci-full-028). Las
   filas retiradas se leen en el historial (`git show ad450f5c5:dev/ROADMAP.md`).
+- DOC-warning-panel-paths y DOC-skills-percentiles-stale: #1555. Los notebooks de la
+  documentación ya no publican rutas de la máquina que los ejecutó:
+  `tools/docs/execute_notebooks/local_paths.py` acorta las de los paneles de avisos, las de
+  los avisos de stderr y las de los metadatos de papermill (59 notebooks, limpiados sin
+  reejecutarlos), el ejecutor lo aplica tras cada ejecución y su `--check` marca las que
+  queden. Fuera de alcance: las rutas del entorno, sin nombre de usuario, en la salida de
+  pyinstrument de `faq/profiling-skforecast.ipynb`. Los skills dicen ya que los percentiles
+  dan `ValueError` desde la 0.25.0, que `ForecasterEquivalentDate` tiene `set_params` y el
+  `interval` por defecto de Foundation y Stats, y la matriz de métodos incluye
+  `ForecasterFoundation`. Lo que queda (los docstrings y el `TypeError` de `interval=95`, que
+  habla de `alpha`), en QW-07 (b). Las filas retiradas se leen en el historial
+  (`git show 296cae2c9:dev/ROADMAP.md`).
 - PERF-predict-numpy, bloque A: #1516.
 - PERF-multiseries-names-pyarrow: #1530 (`predict` y backtesting de multiserie, del 21 al 86 %,
   mismos resultados; informe en MSPERF `MEDIDAS.md` §17). Hallazgos previos sin tocar, en MSPERF
