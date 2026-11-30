@@ -114,7 +114,7 @@ publicada (P1.1 de la sección 11) y hay que pasar `/release-note consolidate`.
 | MAINT-bench-pandas3 | Pasar `benchmarks/` a pandas 3 con una medición puente (pandas 2.3.3, y pandas 3 sin y con `pyarrow`) y volver a ejecutar `docs/faq/skforecast-benchmark.ipynb` antes de publicar la documentación | Con el código final de la 0.28.0 | S | Pendiente: con todo el código de la 0.28.0 fusionado. Estudios previos (2026-11-20 y 2026-11-29): el código no empeora frente a la 0.27.0; con pandas 3 y `pyarrow`, los costes ya conocidos (hasta 1,29) | [detalle](roadmap_detalle/MAINT-bench-pandas3.md) |
 | MAINT-docs-pandas3 | Reejecutar con pandas 3 los 5 notebooks cuyas salidas cambian: `[ns]` a `[us]` en `faq/cyclical-features-time-series`, `user_guides/forecasting-statistical-models` y `user_guides/forecasting-with-deep-learning-rnn-lstm`; `object` a `str` en `user_guides/categorical-features` y `user_guides/autoregressive-classification-forecasting` | Antes de publicar la 0.28.0 | S | Pendiente: cuando el entorno de la documentación use pandas 3 | R28 tabla de la sección 1 |
 | REL-ci-full-028 | Lanzar a mano (`workflow_dispatch`) sobre la 0.28.x `unit-tests.yml` (ubuntu, macOS y Windows, Python 3.11 a 3.14), `unit-tests-min-deps.yml` y `unit-tests-latest-deps.yml`, con el código final | Con las PR de la selección de la 0.28.0 fusionadas, antes de la PR a `main` | XS | Pendiente. El 2026-11-30 pasaron los tres enteros sobre `3e6d45121` (rama de #1553, el mismo código que la 0.28.x en `ac47703b5`). Repetirlos cuando entren #1550 y el resto de la selección | Sección 11, "Selección de la 0.28.0" |
-| DOC-028-changes-part6 | Añadir a `dev/review_028/CAMBIOS_028.md` (resumen para el equipo de la 0.28 frente a la 0.27, hasta #1545) una parte 6 con #1546, #1548, #1551, #1553 y las PR que entren. Hoy su punto 12 de "Pendiente antes de publicar" da el fallo de #1551 como límite conocido, y "Fuera del alcance" da los tres primeros como arreglos por hacer | Cerrada la selección de la 0.28.0 (sección 11), antes de publicar | S | Pendiente (propuesta del 2026-11-29): de una vez con todas las PR, no una a una | Sección 13 |
+| DOC-028-changes-part6 | Añadir a `dev/review_028/CAMBIOS_028.md` (resumen para el equipo de la 0.28 frente a la 0.27, hasta #1545) una parte 6 con #1546, #1548, #1551, #1553, #1554 y las PR que entren. Su punto 12 de "Pendiente antes de publicar" da el fallo de #1551 como límite conocido, y "Fuera del alcance" da los tres primeros como arreglos por hacer | Cerrada la selección de la 0.28.0 (sección 11), antes de publicar | S | Pendiente (propuesta del 2026-11-29): con todas las PR a la vez | Sección 13 |
 | REL-conda-forge-028 | Feedstock de conda-forge al publicar: Python >=3.11, numpy >=2.0, pandas >=2.3,<4.0, scipy >=1.13, numba >=0.60, statsmodels >=0.14.6, matplotlib >=3.8.4 | Al publicar la 0.28.0 | XS | Pendiente: al publicar | R28 "DEP-python310" y "DEP-numpy2-pandas23" |
 | REL-skforecast-ai-python311 | Abrir un issue en `skforecast/skforecast-ai` para subir su mínimo a Python 3.11 y, después, actualizar `docs/skforecast-ai/skforecast-ai.md` (líneas 3 y 30 dicen 3.10) | Al publicar la 0.28.0 | XS | Pendiente | R28 "DEP-python310" |
 | DEP-029-removals | Quitar las deprecaciones de la 0.27.0: DEP-cv-differentiation (#1423) y DEP-datasets-version (#1440) | En la 0.29.0 (lo anuncian los avisos de deprecación) | S | | #1423, #1440 |
@@ -125,7 +125,6 @@ publicada (P1.1 de la sección 11) y hay que pasar `/release-note consolidate`.
 |---|---|---|---|---|---|---|
 | MAINT-docs-deps | Subir `mkdocs-material`, `mkdocstrings`, `mkdocstrings-python` y `pymdown-extensions` (`black` ya se subió en `a1a837b4a`); no subir `mkdocs-jupyter` 0.27.0 (carga MathJax desde un CDN, choca con KaTeX y con el plugin `privacy`). Añadir `pymdown-extensions` al `ignore` de `.github/dependabot.yml` (#1517 está abierta contra `main`) | P3 | | S | Opcional: medido, sin efecto visible | R28 "MAINT-docs-deps" |
 | MAINT-zensical | `mkdocs-material` llega a fin de vida el 2027-05-05; sucesor: Zensical (https://zensical.org/docs/compatibility/mkdocs/migration/) | P3 | | M a L | Sin analizar | R28 "MAINT-docs-deps" |
-| MAINT-test-deps | Añadir `<4.0` a `pandas[parquet]>=2.3` del extra `test`, como en el core. El resto de la limpieza está hecho | P3 | | XS | Decidido el 2026-11-30 (Joaquín). En curso, rama `fix/holiday-distance-units` | R28 "MAINT-test-deps" |
 | DEP-statsmodels-016 | statsmodels 0.15 avisa (`FutureWarning`) de que `kpss` y `adfuller` devolverán un objeto de resultado desde la 0.16. skforecast los llama en `stats/seasonal/_differencing.py` y `stats/arima/_auto_arima.py`, silencia el aviso y lee el resultado por posición. Al subir el límite `<0.16`: comprobar que el objeto nuevo admite `[0]` y `[1]` y, cuando el mínimo lo permita, pasar `result_object` de forma explícita | P3 | | XS | Bloqueado: hasta subir el límite `<0.16`. Sin efecto hoy: el aviso está silenciado y el límite `<0.16` lo cubre. Visto el 2026-11-20 (informe externo, statsmodels 0.15.0), sin comprobar aquí; según el informe, `result_object` no existe en el mínimo (0.14.6) | Esta fila |
 | MAINT-tensorflow-223 | Cuando salga tensorflow 2.22 final: `<2.23`, revisar el marcador `python_version < "3.14"` de `pyproject.toml` y los `skipif` de los tres tests de TensorFlow | P3 | | XS | Bloqueado: hoy solo hay 2.22.0rc0 | R28 §2 |
 | TEST-unused-imports | 15 imports sin usar en 6 ficheros de tests (`ruff --select F401,F811`): multiserie `test_recursive_predict_bootstrapping.py`, stats `test_predict_interval.py`, clasificador `test_create_predict_X.py`, `test_align_series_and_exog_multiseries.py`, `test_initialize_transformer_series.py` | P3 | | XS | Comprobado el 2026-11-19 | UTILS §4 (T9, N-08) |
@@ -287,7 +286,6 @@ publicada (P1.1 de la sección 11) y hay que pasar `/release-note consolidate`.
 
 | ID | Qué | Prioridad | Requiere | Esfuerzo | Estado | Detalle |
 |---|---|---|---|---|---|---|
-| ISSUE-1507 | `calculate_distance_from_holiday` da horas en lugar de días con `SME`, `SMS`, `BQE`, `BQS`, `BYE` y `BYS` (faltan en `_freq_to_timedelta_unit`) | P2 | | XS | En curso, rama `fix/holiday-distance-units`: la unidad sale del offset (días salvo las frecuencias de menos de un día, horas laborables incluidas). PR externas: #1533 y #1537, cerradas sin fusionar | [#1507](https://github.com/skforecast/skforecast/issues/1507); REV28 §8 |
 | ISSUE-1509 | `reshape_exog_long_to_dict` deja una columna booleana como `object` en unas series y `bool` en otras, y MultiSeries rechaza el diccionario | P2 | | S | Abierto | [#1509](https://github.com/skforecast/skforecast/issues/1509) |
 | BUG-wide-to-long-inferred-freq | `reshape_series_wide_to_long` con un índice sin frecuencia pierde valores sin aviso cuando pandas infiere una frecuencia que no es la de los datos: con fechas horarias en dos tramos de 9 horas separados por un hueco, `infer_freq` devuelve `BusinessHour` en lugar de `None`, no salta el `ValueError` de fechas irregulares y quedan 2 de 36 valores (con y sin zona horaria, pandas 2.3.3 y 3.1.1). En 0.27 también quedaban 2, con la frecuencia diaria que asumía. `TimeSeriesSplitter` ya no depende de ello (BUG-splitter-long-phase) | P2 | | S | Reproducido el 2026-11-22. Posible arreglo: aceptar la frecuencia inferida solo si su rejilla contiene todas las fechas del índice | `review_028/repro/wide_to_long_inferred_freq.py` |
 | BUG-wide-to-long-negative-freq | `reshape_series_wide_to_long` devuelve un DataFrame vacío, sin aviso, cuando el índice tiene frecuencia negativa: un DataFrame diario con frecuencia, invertido con `df.iloc[::-1]` (`freq=<-1 * Day>`), da 0 filas en lugar de 20. Con las mismas fechas descendentes y sin frecuencia en el índice salen las 20 (ese camino ordena las fechas antes de inferirla) | P2 | | XS a S | Reproducido el 2026-11-24: igual en 0.27.0 (pandas 2.3.3) y en la rama `docs/028-review` con pandas 2.3.3 y 3.1.1. Causa probable, sin confirmar: `_asfreq_from_index` recibe la frecuencia negativa del índice. Posible arreglo: ordenar las fechas, o usar la frecuencia en positivo, también cuando el índice trae frecuencia. Mirar si `reshape_series_long_to_dict` y `reshape_exog_long_to_dict` tienen el mismo caso (sin comprobar). Junto con BUG-wide-to-long-inferred-freq (misma función) | Revisión del diff de DOC-028-review del 2026-11-23 (scripts no versionados) |
@@ -418,9 +416,8 @@ sobre el orden de las cadenas.
 **Recomendado antes de publicar (barato, o sale con la versión):** DOC-warning-panel-paths
 (antes de reejecutar los notebooks de MAINT-docs-pandas3 y el del benchmark, para no volver a
 publicar las rutas), DOC-skills-percentiles-stale (skills publicadas con información falsa;
-con `ai-context-sync`), MAINT-test-deps (va en el `pyproject.toml` publicado), y
-BUG-backtesting-ytrue-missing-date e
-ISSUE-1507 (resultados erróneos sin aviso, XS cada uno). Si hay una hora, también
+con `ai-context-sync`) y BUG-backtesting-ytrue-missing-date (resultados erróneos sin aviso,
+XS). MAINT-test-deps e ISSUE-1507 están hechos (#1554, sección 13). Si hay una hora, también
 BUG-ms-backtesting-inplace-pipeline (P2: caso muy raro, arreglo de pocas líneas).
 
 **PR abiertas contra la 0.28.x (propuesta):** #1550 (página para elegir el forecaster y
@@ -476,7 +473,7 @@ que dice su fila.
 
 ### P2, por grupos
 
-- **Resultados erróneos sin aviso en configuraciones poco habituales:** ISSUE-1507 (XS),
+- **Resultados erróneos sin aviso en configuraciones poco habituales:**
   BUG-ms-backtesting-inplace-pipeline (XS a S),
   BUG-search-osa-direct-categorical (XS a S; nivel propuesto, por revisar; C11),
   BUG-wide-to-long-inferred-freq y BUG-wide-to-long-negative-freq (misma función),
@@ -570,9 +567,7 @@ orden de la subsección "Rendimiento y numpy interno".
   aleatorias y bayesianas. Hacer antes BUG-ms-weighted-average-nan, que quita la causa
   más probable de los NaN.
 - **C12. Features de calendario:** QW-11 y FE-06 amplían la misma lista `features` de
-  `CalendarFeatures` y sus tests: seguidas, no en paralelo. ISSUE-1507
-  (`calculate_distance_from_holiday`, mismo fichero) es independiente de la versión 1 de
-  FE-06 y va antes de su versión 2 (HOL §9).
+  `CalendarFeatures` y sus tests: seguidas, no en paralelo.
 - **C13. Exog de entrenamiento de los forecasters de una serie:** MAINT-train-exog-helper
   después de ISSUE-1508 y CAT-list-incomplete (C2), que cambian el comportamiento del mismo
   bloque en Recursive, Classifier, Direct y DMV; no en paralelo con ellos.
@@ -942,6 +937,17 @@ Se vacía al publicar la 0.28.0. Todo fusionado en `0.28.x`.
   medidas están en la descripción de la PR, y las filas retiradas se leen en el historial
   (`git show 6167adab1:dev/ROADMAP.md`). Lo que queda, en
   PERF-bayes-trials-parallel y BUG-search-warnings-threading-folds.
+- ISSUE-1507 y MAINT-test-deps: #1554. `calculate_distance_from_holiday` toma la unidad
+  del offset de la frecuencia, no de su cadena: días con cualquier frecuencia de un día o
+  más (`SME`, `SMS`, `BQE`, `BQS`, `BYE`, `BYS`, `WOM`, `LWOM`, `RE`, `REQ`, `Easter` y
+  `'-1D'` daban horas), su unidad con las de menos de un día, horas laborables incluidas, y
+  con un `pd.DateOffset` genérico, la más fina de sus argumentos. La regla de la fila (días
+  salvo un `Tick` distinto de `Day`) se descartó: pasaba a días las horas laborables y
+  `pd.DateOffset(hours=3)`. Sigue igual, por pandas: un índice semimensual sin frecuencia no
+  se infiere y da horas con aviso. El extra `test` lleva `pandas[parquet]>=2.3, <4.0`, como
+  el core. Comprobado el 2026-11-30 en Windows con pandas 2.3.3 y 3.1.1 (`tests_calendar`,
+  190 passed); Linux, macOS y la suite completa, sin comprobar (CI de REL-ci-full-028). Las
+  filas retiradas se leen en el historial (`git show ad450f5c5:dev/ROADMAP.md`).
 - PERF-predict-numpy, bloque A: #1516.
 - PERF-multiseries-names-pyarrow: #1530 (`predict` y backtesting de multiserie, del 21 al 86 %,
   mismos resultados; informe en MSPERF `MEDIDAS.md` §17). Hallazgos previos sin tocar, en MSPERF
