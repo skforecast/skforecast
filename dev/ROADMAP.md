@@ -222,7 +222,6 @@ publicada (P1.1 de la sección 11) y hay que pasar `/release-note consolidate`.
 
 | ID | Qué | Prioridad | Requiere | Esfuerzo | Estado | Detalle |
 |---|---|---|---|---|---|---|
-| BUG-ms-backtesting-inplace-pipeline | `backtesting_forecaster_multiseries` sin intervalos con un `Pipeline` cuyo transformador escribe en su entrada (`StandardScaler(copy=False)`) da predicciones erróneas sin aviso: las columnas de la codificación de la serie se vuelven a escalar en cada paso | P2 | | XS a S | Sin empezar. No bloquea la 0.28.0 (caso muy raro; Joaquín, 2026-11-29): hacerlo si hay una hora. Con CatBoost, `ValueError` hasta #1551 | [detalle](roadmap_detalle/BUG-ms-backtesting-inplace-pipeline.md) |
 | MAINT-ms-fit-numpy-estimator | Que el estimador de `ForecasterRecursiveMultiSeries` reciba en `fit` un array numpy float64 con los mismos valores que en `predict`, como en los demás forecasters. Segunda parte de BUG-ms-fit-dataframe-categorical (la primera, #1548) | P2 (propuesta, por valorar) | | M | Implementado sin las restricciones en la rama `fix/ms-fit-numpy-estimator`, sin fusionar; no es fusionar esa rama. Cinco cambios de comportamiento por decidir | [detalle](roadmap_detalle/MAINT-ms-fit-numpy-estimator.md) |
 | CAT-T2 (antes HANDOFF-T2) | Las categóricas nativas no llegan al estimador dentro de `TransformedTargetRegressor` (los helpers de categóricas no lo desenvuelven): la exog categórica llega como numérica, sin error ni aviso | P4 | | S | Reproducido en las 4 familias y en los 4 forecasters de regresión. Diseñado y prototipado, sin implementar. P4 porque `transformer_y` cubre el caso de uso | [detalle](roadmap_detalle/CAT-T2.md) |
 | CAT-calibrated-native | `ForecasterRecursiveClassifier` con `CalibratedClassifierCV` alrededor de un boosting dice `use_native_categoricals=True`, pero los lags y la exog categórica llegan al modelo interno como numéricos. Sin error ni resultados erróneos | P3 (propuesta, por revisar) | D-CALIBRATED | S | Reproducido en las 4 familias. Pendiente de D-CALIBRATED; su salida (a) necesita guardas ya medidas. Afecta a un ejemplo de la guía de clasificación | [detalle](roadmap_detalle/CAT-calibrated-native.md) |
@@ -233,7 +232,7 @@ publicada (P1.1 de la sección 11) y hay que pasar `/release-note consolidate`.
 | QW-06 | Alinear `exog` por índice en `predict` de Recursive y Direct | P2 | | S | Reproducido (`ValueError`). Junto con QW-14 (mismo camino) | R27 §2; R27-verify/QW-06-qw.md |
 | BUG-07 | El formato largo con MultiIndex solo funciona si sale de `reshape_series_wide_to_long` (de paso, la errata "If it a") | P2 | | S | Reproducido | R27 §4; R27-repro/BUG-07.py |
 | BUG-rollingfeatures-nan | `RollingFeatures.transform` ignora los NaN y `min_periods` en predicción; `transform_batch` los respeta. Hacerlo coherente mejora un 2 % en el experimento 5 | P2 | | S | No empezado | TRANSP §7 (experimento 5) |
-| ISSUE-1506 | Con un estimador que modifica su entrada en `fit` (`StandardScaler(copy=False)`), `ForecasterDirect` y `ForecasterDirectMultiVariate` predicen mal y `ForecasterRecursive` da residuos in-sample erróneos, sin aviso. MultiSeries ya lo detecta (`_check_in_place_fit`) | P2 | | S a M | Abierto | [#1506](https://github.com/skforecast/skforecast/issues/1506) |
+| ISSUE-1506 | Con un estimador que modifica su entrada en `fit` (`StandardScaler(copy=False)`), `ForecasterDirect` y `ForecasterDirectMultiVariate` predicen mal y `ForecasterRecursive` da residuos in-sample erróneos, sin aviso. MultiSeries ya lo detecta (`_check_in_place_fit`) | P2 | | S a M | Abierto. Propuesta, por valorar: cubrir también `predict` de los Direct (detalle de BUG-ms-backtesting-inplace-pipeline) | [#1506](https://github.com/skforecast/skforecast/issues/1506) |
 | ISSUE-1508 | `transformer_exog` que devuelve numpy con una columna de texto: todas las exógenas pasan a `object` y `categorical_features='auto'` codifica también las numéricas, sin aviso | P2 | | S | Abierto. Dato para D-CAT-LIST (2026-11-25): hoy una lista limita qué columnas se codifican; con la opción (a) dejaría de proteger de este bug, así que iría antes de CAT-list-union | [#1508](https://github.com/skforecast/skforecast/issues/1508) |
 | BUG-ms-exog-none-bool | Multiserie: si una serie no tiene exog, las columnas `int` pasan a `float64` y una `bool` a `object`; con `categorical_features='auto'` la `bool` se codifica entonces como categórica, y con `None` LightGBM falla en `fit` | P2 | | S | Reproducido el 2026-11-19. Relacionado con ISSUE-1509. Mismo patrón en `predict` con pandas 2, y tiene un caso de aceptación en `predict` | [detalle](roadmap_detalle/BUG-ms-exog-none-bool.md) |
 | BUG-ms-predict-empty-levels-window | `ForecasterRecursiveMultiSeries.predict` con `levels=[]`, `last_window` y `exog` lanza el `ValueError: No objects to concatenate` de pandas en lugar del error propio, que sí sale sin `last_window`. Comprobar `levels=[]` antes de usar la ventana | P4 | | XS | Reproducido el 2026-11-24 en 0.27.0 y 0.28.x. Un test de `test_predict.py` fija el comportamiento actual: cambiarlo al arreglarlo | [detalle](roadmap_detalle/BUG-ms-predict-empty-levels-window.md) |
@@ -280,6 +279,7 @@ publicada (P1.1 de la sección 11) y hay que pasar `/release-note consolidate`.
 | BUG-direct-fit-temp-folder | `ForecasterDirect.fit` y `ForecasterDirectMultiVariate.fit` con `n_jobs > 1` y matrices de más de 1 MB: si joblib no puede escribir en su carpeta temporal, fallan con un `PicklingError` sin explicar. El backtesting ya lo explica, pero solo en sus folds | P4 | | XS a S | Propuesta sin validar (2026-11-23), deducida del código: reproducirlo antes y ver si el caso es real. Ya pasaba en la 0.27 | [detalle](roadmap_detalle/BUG-direct-fit-temp-folder.md) |
 | BUG-direct-n_jobs-resolved-at-init | `ForecasterDirect` y `ForecasterDirectMultiVariate` guardan en `self.n_jobs` el número ya resuelto en `__init__`: guardado con `n_jobs=-1` en una máquina de 32 CPU, en otra de 4 ajusta con 32 procesos (más lento, no falla) | P4 | | S | Ya pasaba en 0.27; #1513 solo lo documenta. Sin medir. Opciones: guardar lo pedido y resolverlo en `fit`, o volver a resolverlo al cargar | [detalle](roadmap_detalle/BUG-direct-n_jobs-resolved-at-init.md) |
 | BUG-ms-exog-negative-step | `ForecasterRecursiveMultiSeries` con series de `RangeIndex` de paso negativo y exog: con pandas 2.3.3, `fit` da un `TypeError`; con pandas 3.1.1 entrena sin la exog y `predict(exog=...)` falla después. Decidir si el paso negativo se admite | P4 | | S | Reproducido el 2026-11-24 con los dos pandas. Uso improbable; nadie lo ha reportado. Sin exog no se ha comprobado aquí | [detalle](roadmap_detalle/BUG-ms-exog-negative-step.md) |
+| BUG-ms-backtesting-inplace-pipeline | `ForecasterRecursiveMultiSeries` con un `Pipeline` cuyo transformador escribe en su entrada (`StandardScaler(copy=False)`) predice mal sin aviso: la codificación de la serie se reescala en cada paso. Pasa en el backtesting sin intervalos y, con tipos mezclados en la matriz, también con `fit` y `predict` | P4 | | S | Sin empezar; fuera de la 0.28.0 (Joaquín, 2026-11-30). Arreglo propuesto y coste, en el detalle | [detalle](roadmap_detalle/BUG-ms-backtesting-inplace-pipeline.md) |
 | BUG-ms-xgb-gblinear-predict | `ForecasterRecursiveMultiSeries` con `XGBRegressor(booster='gblinear')`: `predict` y los demás métodos de predicción dan `ValueError: data did not contain feature names...`; con `'ordinal_category'` falla antes, en `fit` | P4 (propuesta, por revisar) | | XS a S | Sin empezar. Reproducido el 2026-11-28 con XGBoost 3.4.1, igual en la 0.27.0: no es una regresión. Uso improbable; nadie lo ha reportado | [detalle](roadmap_detalle/BUG-ms-xgb-gblinear-predict.md) |
 
 ## 6. Preprocessing
@@ -417,8 +417,7 @@ sobre el orden de las cadenas.
 (antes de reejecutar los notebooks de MAINT-docs-pandas3 y el del benchmark, para no volver a
 publicar las rutas), DOC-skills-percentiles-stale (skills publicadas con información falsa;
 con `ai-context-sync`) y BUG-backtesting-ytrue-missing-date (resultados erróneos sin aviso,
-XS). MAINT-test-deps e ISSUE-1507 están hechos (#1554, sección 13). Si hay una hora, también
-BUG-ms-backtesting-inplace-pipeline (P2: caso muy raro, arreglo de pocas líneas).
+XS). MAINT-test-deps e ISSUE-1507 están hechos (#1554, sección 13).
 
 **PR abiertas contra la 0.28.x (propuesta):** #1550 (página para elegir el forecaster y
 arreglos de Ets y Arima) entra, antes de DOC-028-changes-part6. #1520
@@ -467,14 +466,13 @@ que dice su fila.
 1. **Regresiones y fallos nuevos de la 0.28.x frente a la 0.27.0** (bloquean la publicación):
    ninguno abierto. Los de la revisión de la 0.28.x están cerrados (sección 13), y
    BUG-ms-backtesting-inplace-pipeline, que con CatBoost pasó de un error a predicciones
-   erróneas con #1551, se trata como P2 por lo raro del caso (Joaquín, 2026-11-29).
+   erróneas con #1551, es P4 por lo raro del caso (Joaquín, 2026-11-30).
 2. BUG-04 (M; falta escribir el plan; cadena C3): aplazado a la 0.29, con la revisión de los
    adaptadores, igual que su salvaguarda, QW-foundation-preloaded-clone.
 
 ### P2, por grupos
 
 - **Resultados erróneos sin aviso en configuraciones poco habituales:**
-  BUG-ms-backtesting-inplace-pipeline (XS a S),
   BUG-search-osa-direct-categorical (XS a S; nivel propuesto, por revisar; C11),
   BUG-wide-to-long-inferred-freq y BUG-wide-to-long-negative-freq (misma función),
   BUG-utc-midnight-anchored-freq, BUG-splitter-positional-cuts, BUG-ms-fit-exog-rangeindex, BUG-rollingfeatures-nan, ISSUE-1506,
