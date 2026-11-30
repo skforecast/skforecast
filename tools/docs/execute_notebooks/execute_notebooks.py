@@ -9,12 +9,13 @@
 #   python tools/docs/execute_notebooks/execute_notebooks.py --check          # Scan saved outputs, no execution
 #
 # After each notebook runs, its tqdm progress bar widgets are replaced with
-# static progress bars (see static_widgets.py), and the third-party warnings in
-# REMOVED_WARNINGS are removed from its outputs.
+# static progress bars (see static_widgets.py), the third-party warnings in
+# REMOVED_WARNINGS are removed from its outputs, and the paths of the machine
+# that ran it are shortened (see local_paths.py).
 #
 # With --check, the saved outputs of every notebook in scope (excluded and slow
-# ones included) are scanned for error outputs, unexecuted code cells and
-# warnings, without executing anything.
+# ones included) are scanned for error outputs, unexecuted code cells, local
+# paths and warnings, without executing anything.
 #
 # Exit code: 0 if every notebook ran (or was scanned) without problems, warnings
 # allowed; 1 if a notebook failed, needs review, or the run was interrupted.
@@ -32,6 +33,7 @@ from pathlib import Path
 from datetime import datetime
 import time
 
+from local_paths import shorten_notebook, shorten_paths
 from static_widgets import convert_notebook
 
 # On Windows the console defaults to a legacy code page (e.g. cp1252). The status
@@ -398,6 +400,8 @@ def _scan_notebook(notebook_path):
         - first_error: 'ename: evalue' of the first error output, or ''.
         - unexecuted: number of code cells with source but no execution_count
           (never run, so the published page is missing their outputs).
+        - local_paths: number of absolute paths of the machine that ran the
+          notebook (see local_paths.py), which would be published.
         - ext_warnings, skf_warnings: dict mapping warning text to its count,
           external (third-party libraries, Python) and skforecast custom ones.
         - scan_error: '' unless the notebook could not be read; it is then
@@ -407,6 +411,7 @@ def _scan_notebook(notebook_path):
         "errors": 0,
         "first_error": "",
         "unexecuted": 0,
+        "local_paths": 0,
         "ext_warnings": {},
         "skf_warnings": {},
         "scan_error": "",
@@ -449,6 +454,14 @@ def _scan_notebook(notebook_path):
                     text, result["ext_warnings"], result["skf_warnings"]
                 )
 
+    # `shorten_paths` rewrites the paths it can shorten in `nb`, which is not
+    # used again; both those and the ones it cannot shorten are in the file.
+    try:
+        n_shortened, paths_left = shorten_paths(nb)
+        result["local_paths"] = n_shortened + len(paths_left)
+    except Exception as e:
+        result["scan_error"] = f"{type(e).__name__}: {e}"
+
     return result
 
 
@@ -459,6 +472,8 @@ def _review_flags(scan):
         flags.append(f"{scan['errors']} error output(s)")
     if scan["unexecuted"]:
         flags.append(f"{scan['unexecuted']} unexecuted cell(s)")
+    if scan["local_paths"]:
+        flags.append(f"{scan['local_paths']} local path(s)")
     if scan["scan_error"]:
         flags.append(f"could not scan outputs ({scan['scan_error']})")
     return flags
@@ -666,7 +681,18 @@ def _execute_notebooks(notebooks, results, log):
                     f"  {C.INFO}Removed third-party warnings:{C.END} {n_warnings_removed}"
                 )
 
-            # Scan the saved notebook for warnings, error outputs and unexecuted cells
+            # Paths of this machine in the outputs and metadata, see local_paths.py.
+            # Those it cannot shorten are also flagged by the scan below.
+            n_paths_shortened, paths_left = shorten_notebook(notebook)
+            if n_paths_shortened:
+                log.info(
+                    f"  {C.INFO}Shortened local paths:{C.END} {n_paths_shortened}"
+                )
+            for local_path in paths_left:
+                log.info(f"  {C.FAIL}Local path not shortened:{C.END} {local_path}")
+
+            # Scan the saved notebook for warnings, error outputs, unexecuted
+            # cells and local paths
             scan = _scan_notebook(notebook)
             results["success"].append((notebook, elapsed))
             _record_scan(results, notebook, scan)
@@ -855,8 +881,8 @@ def run_notebooks(targets=None, include_slow=False, check=False):
 
     if results["needs_review"]:
         log.info(
-            f"\n{C.FAIL}Needs review (error outputs, unexecuted cells or failed "
-            f"scan):{C.END}"
+            f"\n{C.FAIL}Needs review (error outputs, unexecuted cells, local paths "
+            f"or failed scan):{C.END}"
         )
         for nb, scan in results["needs_review"]:
             line = f"  {C.FAIL}⚠ {nb.relative_to(DOCS_DIR)}{C.END}: {', '.join(_review_flags(scan))}"
@@ -941,8 +967,8 @@ if __name__ == "__main__":
         action="store_true",
         help="Do not execute anything: scan the saved outputs of every notebook "
              "in scope (excluded and slow ones included) for error outputs, "
-             "unexecuted code cells and warnings. Exit code 1 if any notebook "
-             "has errors or unexecuted cells.",
+             "unexecuted code cells, local paths and warnings. Exit code 1 if "
+             "any notebook has errors, unexecuted cells or local paths.",
     )
     args = parser.parse_args()
     sys.exit(
