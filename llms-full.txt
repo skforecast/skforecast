@@ -4795,7 +4795,8 @@ Use prediction intervals to quantify forecast uncertainty. Skforecast offers thr
 
 `interval` is expressed as **quantiles in `[0, 1]`**, not percentiles in
 `[0, 100]`. For example, an 80% interval is `interval=[0.1, 0.9]`
-(the default is `[0.05, 0.95]` = 90%).
+(the default is `[0.05, 0.95]` = 90%, except `[0.1, 0.9]` in
+`ForecasterFoundation` and 95% in `ForecasterStats`).
 
 - `interval` also accepts a single `float` as nominal coverage: `interval=0.95`
   is equivalent to `interval=[0.025, 0.975]`. `ForecasterStats` does not accept
