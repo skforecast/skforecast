@@ -4532,8 +4532,8 @@ def _optimize_study(
     The trials are evaluated one at a time, also when Optuna runs them in
     threads (`n_jobs` in `kwargs_study_optimize`): the objective sets the
     parameters of each trial in a forecaster shared by all of them and then
-    evaluates it, so a trial that overlaps with another one could be evaluated
-    with its parameters.
+    evaluates it, so a trial that overlapped with another one could be
+    evaluated with the parameters of the other one.
 
     Parameters
     ----------

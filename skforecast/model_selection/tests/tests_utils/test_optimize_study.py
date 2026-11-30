@@ -1,6 +1,7 @@
 # Unit test _optimize_study
 # ==============================================================================
 import logging
+import time
 import pytest
 import optuna
 from optuna.trial import TrialState
@@ -109,6 +110,34 @@ def test_optimize_study_other_errors_stop_the_study(filter_logs):
     assert logger.filters == filters_before
     logged_trial_2 = any(m.startswith("Trial 2 failed") for m in handler.messages)
     assert logged_trial_2 is not filter_logs
+
+
+def test_optimize_study_trials_in_threads_evaluated_one_at_a_time():
+    """
+    Test that the trials are evaluated one at a time when Optuna runs them
+    in threads (`n_jobs` in `kwargs_study_optimize`): no trial starts while
+    another one is being evaluated.
+    """
+    running = []
+    n_running_at_start = []
+
+    def objective(trial):
+        n_running_at_start.append(len(running))
+        running.append(trial.number)
+        time.sleep(0.01)
+        running.remove(trial.number)
+        return trial.suggest_float("x", 0, 1)
+
+    study = optuna.create_study()
+    _optimize_study(
+        study                 = study,
+        objective             = objective,
+        n_trials              = 8,
+        kwargs_study_optimize = {'n_jobs': 4}
+    )
+
+    assert n_running_at_start == [0] * 8
+    assert [trial.state for trial in study.trials] == [TrialState.COMPLETE] * 8
 
 
 def _record(message, exc=None):
