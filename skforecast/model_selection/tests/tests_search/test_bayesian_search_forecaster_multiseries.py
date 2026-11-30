@@ -3223,9 +3223,13 @@ def test_bayesian_search_forecaster_multiseries_warnings_of_trials_once_with_cou
     forecaster = ForecasterRecursiveMultiSeries(estimator=Ridge(), lags=2)
 
     def search_space(trial):
+        # NOTE: With the trials in threads, optuna gives the sampler a new
+        # seed, so `random_state` does not fix the values of `lags`. The
+        # trials with an odd number use 8 lags.
+        lags = 8 if trial.number % 2 else 2
         search_space = {
             'alpha': trial.suggest_float('alpha', 0.1, 1.0),
-            'lags': trial.suggest_categorical('lags', [2, 8]),
+            'lags': trial.suggest_int('lags', lags, lags),
         }
 
         return search_space
@@ -3246,15 +3250,15 @@ def test_bayesian_search_forecaster_multiseries_warnings_of_trials_once_with_cou
         )
 
     n_lags_8 = sum(trial.params['lags'] == 8 for trial in study.trials)
-    assert 0 < n_lags_8 < 8
+    assert n_lags_8 == 4
     messages = [
         w.message.message for w in record if w.category is MissingValuesWarning
     ]
     assert len(messages) == 1
     assert messages[0].startswith(
-        f"Some levels are not predicted in folds where they have observed "
-        f"values, so their metrics, and the aggregated metrics, do not include "
-        f"those folds (in {n_lags_8} of 8 trials)."
+        "Some levels are not predicted in folds where they have observed "
+        "values, so their metrics, and the aggregated metrics, do not include "
+        "those folds (in 4 of 8 trials)."
     )
 
 

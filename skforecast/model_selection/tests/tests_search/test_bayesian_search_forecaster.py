@@ -2115,7 +2115,11 @@ def test_bayesian_search_forecaster_warnings_of_folds_in_processes_with_trials_i
     those trials.
     """
     def search_space(trial):
-        return {'alpha': trial.suggest_float('alpha', 0.01, 1.0)}
+        # NOTE: With the trials in threads, optuna gives the sampler a new
+        # seed, so `random_state` does not fix the values of `alpha`. The
+        # trials with an odd number get an `alpha` greater than 0.5.
+        low, high = (0.6, 1.0) if trial.number % 2 else (0.01, 0.4)
+        return {'alpha': trial.suggest_float('alpha', low, high)}
 
     with warnings.catch_warnings(record=True) as record:
         warnings.simplefilter("always")
@@ -2134,10 +2138,10 @@ def test_bayesian_search_forecaster_warnings_of_folds_in_processes_with_trials_i
         )
 
     n_large_alpha = sum(trial.params['alpha'] > 0.5 for trial in study.trials)
-    assert 0 < n_large_alpha < 8
+    assert n_large_alpha == 4
     messages = [str(w.message) for w in record if w.category is UserWarning]
     assert messages == [
-        f"Large alpha in predict (in {n_large_alpha} of 8 trials). Details of the fold."
+        "Large alpha in predict (in 4 of 8 trials). Details of the fold."
     ]
 
 
