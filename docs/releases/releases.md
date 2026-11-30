@@ -44,6 +44,8 @@ The main changes in this release are:
 
     + `n_jobs=0` raises a `ValueError` in <code>[ForecasterDirect]</code>, <code>[ForecasterDirectMultiVariate]</code>, the backtesting functions and the hyperparameter searches (before, it used all the CPUs): use `n_jobs=-1`. ([#1513](https://github.com/skforecast/skforecast/pull/1513))
 
+    + <code>[bayesian_search_forecaster]</code>, <code>[bayesian_search_forecaster_multiseries]</code> and <code>[bayesian_search_foundation]</code>: `n_jobs` in `kwargs_study_optimize` is ignored with an `IgnoredArgumentWarning` and the trials are evaluated one at a time, so the searches that passed it give other trials (now reproducible with `random_state`) and can take longer. ([#1553](https://github.com/skforecast/skforecast/pull/1553))
+
     + <code>[reshape_series_wide_to_long]</code> no longer assumes a daily frequency when the index has none: it infers it from the dates. Business-day data no longer gets rows of NaN on weekends, and data with missing dates (for example, business days with a holiday) or fewer than 3 dates raises a `ValueError`: set the frequency first, with `data.asfreq('D')`, or `'B'` for business days.
 
     + <code>[ForecasterRecursiveMultiSeries]</code> with series of `RangeIndex`: the prediction methods raise a `ValueError` when the index of `exog` starts before the first step predicted, for example an `exog` that includes the training period or one shared by series that end at different positions. Select the values from the first step: `exog.loc[first_step:]`.
