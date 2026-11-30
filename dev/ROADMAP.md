@@ -912,26 +912,30 @@ Se vacía al publicar la 0.28.0. Todo fusionado en `0.28.x`.
   sin fila. Sin comprobar: `unit-tests-latest-deps.yml`. Las causas y las medidas están en
   la descripción de la PR, y la fila retirada se lee en el historial
   (`git show 524f7f4ce:dev/ROADMAP.md`). Lo que queda, en DOC-ms-xgb-ordinal-category.
-- TEST-flaky-bayesian-threads y TEST-flaky-backtesting-threading-warnings: #1553 (los
-  tres tests que fallaron por azar en la CI de #1552; el test multiserie no tenía fila).
-  Tres causas. Primera: con `n_jobs` distinto de 1, `study.optimize` cambia la semilla
-  del sampler, así que `random_state` no fija los valores de los trials y, en cerca de 1
-  de cada 130 búsquedas, todos caían en el mismo lado de la comprobación `0 < n < 8` de
-  los dos tests de búsqueda bayesiana con trials en hilos; el valor depende ahora del
-  número de trial. Segunda: con hilos, los avisos de dos folds se intercalan; el test de
-  backtesting compara ya solo su contenido, no su orden. Tercera, un fallo del paquete
-  que existe al menos desde la 0.25.0: los trials de las búsquedas bayesianas comparten
-  un forecaster y, con trials en hilos (`n_jobs` en `kwargs_study_optimize`), un trial
-  podía evaluarse con los parámetros de otro y recibir su métrica (5 de 1.000 búsquedas
-  multiserie con 2 hilos en Windows). `_optimize_study` evalúa ahora cada trial con un
-  candado, para las tres búsquedas bayesianas: los trials van de uno en uno, y sin hilos
-  no cambia nada. Coste medido: con LightGBM `n_jobs=1` y 4 hilos de trials, la búsqueda
-  tarda 3,4 veces más que antes; el estimador sigue usando sus hilos dentro de cada
-  trial. Comprobado el 2026-11-30 sobre `aebe490fa`: `unit-tests-min-deps.yml` (8.892
-  passed) y las 13 celdas de `unit-tests.yml`, todas a la primera. Sin comprobar:
-  `bayesian_search_foundation` con trials en hilos. Las medidas están en la descripción
-  de la PR, y las filas retiradas se leen en el historial
-  (`git show 6167adab1:dev/ROADMAP.md`). Lo que queda, en PERF-bayes-trials-parallel.
+- TEST-flaky-bayesian-threads y TEST-flaky-backtesting-threading-warnings: #1553 (los tres
+  tests que fallaron por azar en la CI de #1552; el test multiserie no tenía fila). Tres
+  causas. Primera: con `n_jobs` distinto de 1, `study.optimize` cambia la semilla del
+  sampler, así que `random_state` no fija los valores de los trials y, en cerca de 1 de
+  cada 130 búsquedas, todos caían en el mismo lado de la comprobación `0 < n < 8` de los
+  dos tests de búsqueda bayesiana con trials en hilos; esos tests ya no usan hilos.
+  Segunda: con hilos, los avisos de dos folds se intercalan; el test de backtesting
+  compara ya solo su contenido, no su orden. Tercera, un fallo del paquete que existe al
+  menos desde la 0.25.0: los trials de las búsquedas bayesianas comparten un forecaster y,
+  con trials en hilos (`n_jobs` en `kwargs_study_optimize`), un trial podía evaluarse con
+  los parámetros de otro y recibir su métrica (5 de 1.000 búsquedas multiserie con 2 hilos
+  en Windows). Las tres búsquedas bayesianas ignoran ahora ese `n_jobs` con un
+  `IgnoredArgumentWarning`, que sale antes del primer trial, y evalúan los trials de uno
+  en uno en el hilo que las llama; sin ese argumento no cambia nada. La primera versión
+  usaba un candado y se descartó: daba las mismas métricas, pero `random_state` no fijaba
+  los resultados y una búsqueda con `timeout` se pasaba hasta `n_jobs` trials. Coste
+  medido: con LightGBM `n_jobs=1`, la búsqueda con 4 hilos de trials tardaba 3,4 veces
+  menos que con uno; el estimador sigue usando sus hilos dentro de cada trial. Comprobado
+  el 2026-11-30 sobre `3e6d45121`: `unit-tests-min-deps.yml` (8.900 passed), las 3 celdas
+  de `unit-tests-latest-deps.yml` y 12 de las 13 de `unit-tests.yml`; la de macOS con
+  Python 3.12 sigue sin ejecutarse, porque GitHub la canceló varias veces por falta de
+  máquinas. Las medidas están en la descripción de la PR, y las filas retiradas se leen en
+  el historial (`git show 6167adab1:dev/ROADMAP.md`). Lo que queda, en
+  PERF-bayes-trials-parallel y BUG-search-warnings-threading-folds.
 - PERF-predict-numpy, bloque A: #1516.
 - PERF-multiseries-names-pyarrow: #1530 (`predict` y backtesting de multiserie, del 21 al 86 %,
   mismos resultados; informe en MSPERF `MEDIDAS.md` §17). Hallazgos previos sin tocar, en MSPERF
