@@ -1,7 +1,6 @@
 # Unit test bayesian_search_forecaster
 # ==============================================================================
 import re
-import time
 import pytest
 from unittest.mock import patch
 from joblib import Parallel, cpu_count
@@ -18,7 +17,10 @@ from sklearn.metrics import (
 )
 from xgboost import XGBRegressor
 from skforecast.exceptions import (
-    LongTrainingWarning, MissingValuesWarning, OneStepAheadValidationWarning
+    IgnoredArgumentWarning,
+    LongTrainingWarning,
+    MissingValuesWarning,
+    OneStepAheadValidationWarning
 )
 from skforecast.metrics import mean_absolute_scaled_error, root_mean_squared_scaled_error
 from skforecast.recursive import ForecasterRecursive, ForecasterRecursiveClassifier
@@ -2107,103 +2109,95 @@ class RidgeWarnsInPredict(Ridge):
         return super().predict(X)
 
 
-def test_bayesian_search_forecaster_warnings_of_folds_in_processes_with_trials_in_threads():
+def test_bayesian_search_forecaster_warnings_of_folds_in_processes_collected_with_their_trial():
     """
     Test that the warnings raised in the folds that run in worker processes
-    (`n_jobs=2`), shown again in the thread of each trial (`n_jobs` of
-    `study.optimize`), are collected with their trial: the warning raised in
-    the trials with `alpha` greater than 0.5 is shown once with the number of
-    those trials.
+    (`n_jobs=2`), shown again in the main process, are collected with their
+    trial: the warning raised in the trials with `alpha` greater than 0.5 is
+    shown once with the number of those trials.
     """
     def search_space(trial):
-        # NOTE: With the trials in threads, optuna gives the sampler a new
-        # seed, so `random_state` does not fix the values of `alpha`. The
-        # trials with an odd number get an `alpha` greater than 0.5.
-        low, high = (0.6, 1.0) if trial.number % 2 else (0.01, 0.4)
-        return {'alpha': trial.suggest_float('alpha', low, high)}
+        return {'alpha': trial.suggest_float('alpha', 0.01, 1.0)}
 
     with warnings.catch_warnings(record=True) as record:
         warnings.simplefilter("always")
         _, study = bayesian_search_forecaster(
-            forecaster            = ForecasterRecursive(RidgeWarnsInPredict(), lags=3),
+            forecaster    = ForecasterRecursive(RidgeWarnsInPredict(), lags=3),
+            y             = y,
+            cv            = TimeSeriesFold(steps=2, initial_train_size=40, refit=False),
+            search_space  = search_space,
+            metric        = 'mean_absolute_error',
+            n_trials      = 8,
+            random_state  = 123,
+            return_best   = False,
+            n_jobs        = 2,
+            show_progress = False
+        )
+
+    n_large_alpha = sum(trial.params['alpha'] > 0.5 for trial in study.trials)
+    assert 0 < n_large_alpha < 8
+    messages = [str(w.message) for w in record if w.category is UserWarning]
+    assert messages == [
+        f"Large alpha in predict (in {n_large_alpha} of 8 trials). Details of the fold."
+    ]
+
+
+def test_bayesian_search_forecaster_IgnoredArgumentWarning_when_n_jobs_in_kwargs_study_optimize():
+    """
+    Test that the `n_jobs` of `kwargs_study_optimize` is ignored with an
+    `IgnoredArgumentWarning`, and the results are those of the search without
+    it.
+    """
+    def search(**kwargs):
+        results, _ = bayesian_search_forecaster(
+            forecaster    = ForecasterRecursive(Ridge(random_state=123), lags=3),
+            y             = y,
+            cv            = TimeSeriesFold(steps=2, initial_train_size=40, refit=False),
+            search_space  = lambda trial: {'alpha': trial.suggest_float('alpha', 0.01, 1.0)},
+            metric        = 'mean_absolute_error',
+            n_trials      = 5,
+            random_state  = 123,
+            return_best   = False,
+            show_progress = False,
+            **kwargs
+        )
+        return results
+
+    warn_msg = re.escape(
+        "`n_jobs` of `kwargs_study_optimize` is ignored (2): the trials of a "
+        "Bayesian search are evaluated one at a time, since they share the "
+        "forecaster."
+    )
+    with pytest.warns(IgnoredArgumentWarning, match=warn_msg):
+        results = search(kwargs_study_optimize={'n_jobs': 2})
+
+    pd.testing.assert_frame_equal(results, search())
+
+
+def test_bayesian_search_forecaster_IgnoredArgumentWarning_of_n_jobs_before_the_trials():
+    """
+    Test that the `IgnoredArgumentWarning` of the `n_jobs` of
+    `kwargs_study_optimize` is raised before the trials, so it is also shown
+    when the search is stopped by an error.
+    """
+    def search_space(trial):
+        raise RuntimeError("Search stopped.")
+
+    with (
+        pytest.warns(IgnoredArgumentWarning, match="`n_jobs` of `kwargs_study_optimize`"),
+        pytest.raises(RuntimeError, match="Search stopped.")
+    ):
+        bayesian_search_forecaster(
+            forecaster            = ForecasterRecursive(Ridge(random_state=123), lags=3),
             y                     = y,
             cv                    = TimeSeriesFold(steps=2, initial_train_size=40, refit=False),
             search_space          = search_space,
             metric                = 'mean_absolute_error',
-            n_trials              = 8,
-            random_state          = 123,
+            n_trials              = 5,
             return_best           = False,
-            n_jobs                = 2,
             show_progress         = False,
             kwargs_study_optimize = {'n_jobs': 2}
         )
-
-    n_large_alpha = sum(trial.params['alpha'] > 0.5 for trial in study.trials)
-    assert n_large_alpha == 4
-    messages = [str(w.message) for w in record if w.category is UserWarning]
-    assert messages == [
-        "Large alpha in predict (in 4 of 8 trials). Details of the fold."
-    ]
-
-
-class RidgeSlowSetParams(Ridge):
-    """
-    Ridge whose `set_params` takes 10 milliseconds, so the trials of a search
-    that run in threads overlap while they set their parameters.
-    """
-
-    def set_params(self, **params):
-        super().set_params(**params)
-        time.sleep(0.01)
-        return self
-
-
-@pytest.mark.parametrize(
-    "cv, expected",
-    [(TimeSeriesFold(steps=2, initial_train_size=40, refit=False),
-      np.array([0.2249518480298361, 0.2247351467726456, 0.2227303529533182,
-                0.2116227663172197, 0.1998172425804395, 0.2023444871928888,
-                0.2026622418854051, 0.2026945830605794])),
-     (OneStepAheadFold(initial_train_size=40),
-      np.array([0.2383501765337664, 0.2380190498469024, 0.2349680716157013,
-                0.2184449830006107, 0.2010515280108225, 0.2024777867997752,
-                0.2026756748404459, 0.202695927388829]))],
-    ids=['TimeSeriesFold', 'OneStepAheadFold']
-)
-def test_bayesian_search_forecaster_trials_in_threads_evaluated_with_their_params(
-    cv, expected
-):
-    """
-    Test that, when optuna runs the trials in threads (`n_jobs` of
-    `study.optimize`), each trial is evaluated with its own parameters: its
-    metric is the one of a search without threads with its `alpha`, and not
-    the one of the trial that sets its parameters at the same time.
-    """
-    def search_space(trial):
-        alpha = 10.0 ** (trial.number - 3)
-        return {'alpha': trial.suggest_float('alpha', alpha, alpha)}
-
-    results, _ = bayesian_search_forecaster(
-        forecaster            = ForecasterRecursive(RidgeSlowSetParams(), lags=3),
-        y                     = y,
-        cv                    = cv,
-        search_space          = search_space,
-        metric                = 'mean_absolute_error',
-        n_trials              = 8,
-        return_best           = False,
-        show_progress         = False,
-        kwargs_study_optimize = {'n_jobs': 4}
-    )
-
-    results = results.sort_values('trial_number')
-
-    assert results['trial_number'].tolist() == list(range(8))
-    np.testing.assert_array_almost_equal(
-        results['alpha'].to_numpy(), 10.0 ** np.arange(-3, 5)
-    )
-    np.testing.assert_array_almost_equal(
-        results['mean_absolute_error'].to_numpy(), expected
-    )
 
 
 def test_ValueError_bayesian_search_forecaster_when_n_jobs_is_0():

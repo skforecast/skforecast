@@ -343,6 +343,8 @@ results, study = bayesian_search_forecaster(
     kwargs_study_optimize={
         'timeout': 600,  # seconds
         'gc_after_trial': True,
+        # 'n_jobs' is ignored with an IgnoredArgumentWarning: the trials are
+        # evaluated one at a time, since they share the forecaster.
     },
 )
 # Access the best trial with study.best_trial

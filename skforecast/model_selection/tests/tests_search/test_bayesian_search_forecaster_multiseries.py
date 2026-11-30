@@ -21,7 +21,9 @@ from skforecast.model_selection import backtesting_forecaster_multiseries
 from skforecast.model_selection import bayesian_search_forecaster_multiseries
 from skforecast.model_selection._split import TimeSeriesFold, OneStepAheadFold
 from skforecast.preprocessing import RollingFeatures
-from skforecast.exceptions import MissingValuesWarning, OneStepAheadValidationWarning
+from skforecast.exceptions import (
+    IgnoredArgumentWarning, MissingValuesWarning, OneStepAheadValidationWarning
+)
 from skforecast.metrics import mean_absolute_scaled_error
 from sklearn.metrics import mean_absolute_percentage_error
 from lightgbm import LGBMRegressor
@@ -3206,30 +3208,20 @@ def test_bayesian_search_forecaster_multiseries_n_evaluated_user_attr_and_Missin
     ) in messages[0]
 
 
-@pytest.mark.parametrize(
-    "n_jobs",
-    [1, 2],
-    ids=lambda n_jobs: f"n_jobs: {n_jobs}",
-)
-def test_bayesian_search_forecaster_multiseries_warnings_of_trials_once_with_count(n_jobs):
+def test_bayesian_search_forecaster_multiseries_warnings_of_trials_once_with_count():
     """
     Test that the warning of the levels not predicted, raised in the trials
     with 8 lags, is shown once at the end of the search with the number of
-    trials in which it is raised, also when optuna runs the trials in threads
-    (`n_jobs` of `study.optimize`). The trials evaluate more than 95% of the
+    trials in which it is raised. The trials evaluate more than 95% of the
     points of the most complete one, so there is no warning of the points
     evaluated.
     """
     forecaster = ForecasterRecursiveMultiSeries(estimator=Ridge(), lags=2)
 
     def search_space(trial):
-        # NOTE: With the trials in threads, optuna gives the sampler a new
-        # seed, so `random_state` does not fix the values of `lags`. The
-        # trials with an odd number use 8 lags.
-        lags = 8 if trial.number % 2 else 2
         search_space = {
             'alpha': trial.suggest_float('alpha', 0.1, 1.0),
-            'lags': trial.suggest_int('lags', lags, lags),
+            'lags': trial.suggest_categorical('lags', [2, 8]),
         }
 
         return search_space
@@ -3237,29 +3229,64 @@ def test_bayesian_search_forecaster_multiseries_warnings_of_trials_once_with_cou
     with warnings.catch_warnings(record=True) as record:
         warnings.simplefilter("always")
         _, study = bayesian_search_forecaster_multiseries(
-            forecaster            = forecaster,
-            series                = series_short_one_point,
-            search_space          = search_space,
-            cv                    = TimeSeriesFold(initial_train_size=45, steps=5, refit=False),
-            metric                = 'mean_absolute_error',
-            n_trials              = 8,
-            random_state          = 123,
-            return_best           = False,
-            show_progress         = False,
-            kwargs_study_optimize = {'n_jobs': n_jobs}
+            forecaster    = forecaster,
+            series        = series_short_one_point,
+            search_space  = search_space,
+            cv            = TimeSeriesFold(initial_train_size=45, steps=5, refit=False),
+            metric        = 'mean_absolute_error',
+            n_trials      = 8,
+            random_state  = 123,
+            return_best   = False,
+            show_progress = False
         )
 
     n_lags_8 = sum(trial.params['lags'] == 8 for trial in study.trials)
-    assert n_lags_8 == 4
+    assert 0 < n_lags_8 < 8
     messages = [
         w.message.message for w in record if w.category is MissingValuesWarning
     ]
     assert len(messages) == 1
     assert messages[0].startswith(
-        "Some levels are not predicted in folds where they have observed "
-        "values, so their metrics, and the aggregated metrics, do not include "
-        "those folds (in 4 of 8 trials)."
+        f"Some levels are not predicted in folds where they have observed "
+        f"values, so their metrics, and the aggregated metrics, do not include "
+        f"those folds (in {n_lags_8} of 8 trials)."
     )
+
+
+def test_bayesian_search_forecaster_multiseries_IgnoredArgumentWarning_when_n_jobs_in_kwargs_study_optimize():
+    """
+    Test that the `n_jobs` of `kwargs_study_optimize` is ignored with an
+    `IgnoredArgumentWarning`, and the results are those of the search without
+    it.
+    """
+    def search(**kwargs):
+        results, _ = bayesian_search_forecaster_multiseries(
+            forecaster    = ForecasterRecursiveMultiSeries(estimator=Ridge(), lags=2),
+            series        = series_wide_range,
+            search_space  = lambda trial: {'alpha': trial.suggest_float('alpha', 0.1, 1.0)},
+            cv            = TimeSeriesFold(
+                                initial_train_size = len(series_wide_range) - 12,
+                                steps              = 3,
+                                refit              = False
+                            ),
+            metric        = 'mean_absolute_error',
+            n_trials      = 5,
+            random_state  = 123,
+            return_best   = False,
+            show_progress = False,
+            **kwargs
+        )
+        return results
+
+    warn_msg = re.escape(
+        "`n_jobs` of `kwargs_study_optimize` is ignored (2): the trials of a "
+        "Bayesian search are evaluated one at a time, since they share the "
+        "forecaster."
+    )
+    with pytest.warns(IgnoredArgumentWarning, match=warn_msg):
+        results = search(kwargs_study_optimize={'n_jobs': 2})
+
+    pd.testing.assert_frame_equal(results, search())
 
 
 def test_bayesian_search_forecaster_multiseries_when_study_is_loaded_from_storage():

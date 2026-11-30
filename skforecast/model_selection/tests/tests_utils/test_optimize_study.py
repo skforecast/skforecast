@@ -1,9 +1,10 @@
 # Unit test _optimize_study
 # ==============================================================================
 import logging
-import time
+import threading
 import pytest
 import optuna
+from optuna.samplers import TPESampler
 from optuna.trial import TrialState
 from skforecast.model_selection._utils import (
     _optimize_study,
@@ -112,32 +113,40 @@ def test_optimize_study_other_errors_stop_the_study(filter_logs):
     assert logged_trial_2 is not filter_logs
 
 
-def test_optimize_study_trials_in_threads_evaluated_one_at_a_time():
+@pytest.mark.parametrize("n_jobs", [2, -1], ids=lambda x: f"n_jobs: {x}")
+def test_optimize_study_n_jobs_of_kwargs_study_optimize_is_ignored(n_jobs):
     """
-    Test that the trials are evaluated one at a time when Optuna runs them
-    in threads (`n_jobs` in `kwargs_study_optimize`): no trial starts while
-    another one is being evaluated.
+    Test that the `n_jobs` of `kwargs_study_optimize` is ignored: the trials
+    are evaluated in the thread that calls the function, and their values are
+    those of a study without it.
     """
-    running = []
-    n_running_at_start = []
+    threads = []
 
     def objective(trial):
-        n_running_at_start.append(len(running))
-        running.append(trial.number)
-        time.sleep(0.01)
-        running.remove(trial.number)
+        threads.append(threading.current_thread())
         return trial.suggest_float("x", 0, 1)
 
-    study = optuna.create_study()
+    study = optuna.create_study(sampler=TPESampler(seed=123))
     _optimize_study(
         study                 = study,
         objective             = objective,
-        n_trials              = 8,
-        kwargs_study_optimize = {'n_jobs': 4}
+        n_trials              = 5,
+        kwargs_study_optimize = {'n_jobs': n_jobs}
     )
 
-    assert n_running_at_start == [0] * 8
-    assert [trial.state for trial in study.trials] == [TrialState.COMPLETE] * 8
+    assert threads == [threading.current_thread()] * 5
+
+    study_expected = optuna.create_study(sampler=TPESampler(seed=123))
+    _optimize_study(
+        study                 = study_expected,
+        objective             = objective,
+        n_trials              = 5,
+        kwargs_study_optimize = {}
+    )
+
+    assert [trial.params for trial in study.trials] == [
+        trial.params for trial in study_expected.trials
+    ]
 
 
 def _record(message, exc=None):

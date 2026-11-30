@@ -4570,6 +4570,8 @@ results, study = bayesian_search_forecaster(
     kwargs_study_optimize={
         'timeout': 600,  # seconds
         'gc_after_trial': True,
+        # 'n_jobs' is ignored with an IgnoredArgumentWarning: the trials are
+        # evaluated one at a time, since they share the forecaster.
     },
 )
 # Access the best trial with study.best_trial
@@ -7727,7 +7729,7 @@ bayesian_search_forecaster(
     suppress_warnings=False, # bool
     output_file=None,        # str | None
     kwargs_create_study=None,     # dict | None, kwargs for optuna.create_study()
-    kwargs_study_optimize=None    # dict | None, kwargs for study.optimize()
+    kwargs_study_optimize=None    # dict | None, kwargs for study.optimize() (n_jobs is ignored)
 ) -> tuple[pd.DataFrame, object]
 ```
 
@@ -7790,7 +7792,7 @@ bayesian_search_forecaster_multiseries(
     suppress_warnings=False, # bool
     output_file=None,        # str | None
     kwargs_create_study=None,     # dict | None
-    kwargs_study_optimize=None    # dict | None
+    kwargs_study_optimize=None    # dict | None (n_jobs is ignored)
 ) -> tuple[pd.DataFrame, object]
 ```
 
@@ -7864,7 +7866,7 @@ bayesian_search_foundation(
     suppress_warnings=False, # bool
     output_file=None,        # str | None, optuna log
     kwargs_create_study=None,     # dict | None
-    kwargs_study_optimize=None    # dict | None
+    kwargs_study_optimize=None    # dict | None (n_jobs is ignored)
 ) -> tuple[pd.DataFrame, object]
 ```
 
