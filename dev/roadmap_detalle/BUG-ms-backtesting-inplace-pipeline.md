@@ -25,7 +25,7 @@ borra con la PR que cierre la fila.
   estimador final; diferencia máxima frente a `copy=True`):
   - `fit` y `predict` directos, con una exógena de enteros de 0 a 4: 21,3 con
     `'ordinal'` y 39,5 con `'onehot'`. Sin exógena, 21,4 con `'ordinal_category'`. Una
-    revisión independiente del mismo día (Claude, sin documento guardado) obtuvo los
+    revisión independiente del mismo día (sin documento guardado) obtuvo los
     mismos valores en la 0.27.0 instalada y en `0.28.x`: no es una regresión.
   - Backtesting sin intervalos (`refit=False`), con el script de "Documentos": 21,1 con
     `'ordinal'`, 39,0 con `'onehot'` y nada con `None`. Con LightGBM, ninguna diferencia
