@@ -45,16 +45,19 @@ Use prediction intervals to quantify forecast uncertainty. Skforecast offers thr
 (the default is `[0.05, 0.95]` = 90%).
 
 - `interval` also accepts a single `float` as nominal coverage: `interval=0.95`
-  is equivalent to `interval=[0.025, 0.975]`.
-- Mixing scales (e.g. `[0.1, 90]`) raises a `ValueError` (ambiguous scale).
+  is equivalent to `interval=[0.025, 0.975]`. `ForecasterStats` does not accept
+  it: use a list or `alpha`.
+- A list with a value outside `[0, 1]`, such as percentiles (`[10, 90]`) or a
+  mixed scale (`[0.1, 90]`), raises a `ValueError`.
 - `predict_quantiles(quantiles=...)` uses the same 0-1 scale.
 
 <details>
 <summary>Old patterns: percentile intervals</summary>
 
-Earlier versions took percentiles in `[0, 100]`, e.g. `interval=[10, 90]`.
-Percentiles still work but emit a `FutureWarning` and will be removed in a
-future release. Convert by dividing by 100, so `[10, 90]` becomes `[0.1, 0.9]`.
+Before 0.23.0, `interval` took percentiles in `[0, 100]`, e.g.
+`interval=[10, 90]`. They were deprecated in 0.23.0 (`FutureWarning`) and
+removed in 0.25.0: they now raise a `ValueError`. Convert by dividing by 100,
+so `[10, 90]` becomes `[0.1, 0.9]`.
 
 </details>
 
@@ -67,8 +70,7 @@ Scan before writing code. Each row lists a rule, the symptom when it is broken, 
 | Fit with `store_in_sample_residuals=True` before `predict_interval(method='bootstrapping')` | `No in-sample residuals stored` | Refit: `forecaster.fit(y=y_train, store_in_sample_residuals=True)` |
 | Multi-series forecasters default to `method='conformal'`, not `'bootstrapping'` | Bootstrapping silently not applied on `ForecasterRecursiveMultiSeries` / `ForecasterDirectMultiVariate` | Pass `method='bootstrapping'` explicitly when that is what you want |
 | ML forecasters accept `interval=`; only `ForecasterStats` accepts `alpha=` | `TypeError` / unexpected argument | Use `interval=[lower, upper]` for ML forecasters |
-| `interval` must be quantiles in `[0, 1]`, not percentiles | `FutureWarning` (percentiles deprecated) | Use `interval=[0.1, 0.9]` instead of `interval=[10, 90]` |
-| Do not mix quantile and percentile scales in one `interval` | `ValueError`: scale is ambiguous | Use a single scale, e.g. `interval=[0.05, 0.95]` |
+| `interval` must be quantiles in `[0, 1]`, not percentiles or a mix of both scales | `ValueError` about an interval bound | Use `interval=[0.1, 0.9]` instead of `interval=[10, 90]` or `[0.1, 90]` |
 
 ## Bootstrapping Method
 
@@ -287,7 +289,7 @@ See [references/interval-compatibility.md](references/interval-compatibility.md)
 
 ## Common Mistakes
 
-1. **Passing percentiles instead of quantiles**: `interval` is on the 0-1 scale. Use `interval=[0.1, 0.9]`, not `[10, 90]` (percentiles are deprecated and emit a `FutureWarning`). Mixing scales, e.g. `[0.1, 90]`, raises a `ValueError`.
+1. **Passing percentiles instead of quantiles**: `interval` is on the 0-1 scale. Use `interval=[0.1, 0.9]`, not `[10, 90]`. Percentiles (removed in 0.25.0) and mixed scales, e.g. `[0.1, 90]`, raise a `ValueError`.
 2. **Forgetting `store_in_sample_residuals=True`**: Required in `fit()` before using `predict_interval(method='bootstrapping')`.
 3. **Wrong default method for multi-series**: `ForecasterRecursiveMultiSeries` and `ForecasterDirectMultiVariate` default to `method='conformal'`, not `'bootstrapping'`.
 4. **Mixing `alpha` and `interval`**: in `ForecasterStats` and `backtesting_stats`, `alpha` is an alias of `interval` (`alpha=0.05` is `interval=[0.025, 0.975]`). Pass only one of them; passing both raises a `ValueError`. ML forecasters only support `interval`.
