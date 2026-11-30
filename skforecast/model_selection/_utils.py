@@ -4529,6 +4529,12 @@ def _optimize_study(
     `search_space`, stop the search. The warning of Optuna about the choices
     of a categorical distribution is ignored.
 
+    The trials are evaluated one at a time, also when Optuna runs them in
+    threads (`n_jobs` in `kwargs_study_optimize`): the objective sets the
+    parameters of each trial in a forecaster shared by all of them and then
+    evaluates it, so a trial that overlaps with another one could be evaluated
+    with its parameters.
+
     Parameters
     ----------
     study : optuna Study
@@ -4556,6 +4562,12 @@ def _optimize_study(
     catch = kwargs_study_optimize.pop("catch", ())
     catch = (catch,) if isinstance(catch, type) else tuple(catch)
 
+    trial_lock = threading.Lock()
+
+    def objective_one_at_a_time(trial):
+        with trial_lock:
+            return objective(trial)
+
     # NOTE: The messages are logged by the child logger of Optuna that runs
     # the trials; a filter of the logger `optuna` does not apply to them.
     logger = logging.getLogger("optuna.study._optimize")
@@ -4570,7 +4582,7 @@ def _optimize_study(
                 message  = "Choices for a categorical distribution should be*"
             )
             study.optimize(
-                objective,
+                objective_one_at_a_time,
                 n_trials = n_trials,
                 catch    = (*catch, _TrialEvaluationError),
                 **kwargs_study_optimize

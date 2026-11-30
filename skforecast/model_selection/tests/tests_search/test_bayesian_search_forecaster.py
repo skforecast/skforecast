@@ -1,6 +1,7 @@
 # Unit test bayesian_search_forecaster
 # ==============================================================================
 import re
+import time
 import pytest
 from unittest.mock import patch
 from joblib import Parallel, cpu_count
@@ -2143,6 +2144,66 @@ def test_bayesian_search_forecaster_warnings_of_folds_in_processes_with_trials_i
     assert messages == [
         "Large alpha in predict (in 4 of 8 trials). Details of the fold."
     ]
+
+
+class RidgeSlowSetParams(Ridge):
+    """
+    Ridge whose `set_params` takes 10 milliseconds, so the trials of a search
+    that run in threads overlap while they set their parameters.
+    """
+
+    def set_params(self, **params):
+        super().set_params(**params)
+        time.sleep(0.01)
+        return self
+
+
+@pytest.mark.parametrize(
+    "cv, expected",
+    [(TimeSeriesFold(steps=2, initial_train_size=40, refit=False),
+      np.array([0.2249518480298361, 0.2247351467726456, 0.2227303529533182,
+                0.2116227663172197, 0.1998172425804395, 0.2023444871928888,
+                0.2026622418854051, 0.2026945830605794])),
+     (OneStepAheadFold(initial_train_size=40),
+      np.array([0.2383501765337664, 0.2380190498469024, 0.2349680716157013,
+                0.2184449830006107, 0.2010515280108225, 0.2024777867997752,
+                0.2026756748404459, 0.202695927388829]))],
+    ids=['TimeSeriesFold', 'OneStepAheadFold']
+)
+def test_bayesian_search_forecaster_trials_in_threads_evaluated_with_their_params(
+    cv, expected
+):
+    """
+    Test that, when optuna runs the trials in threads (`n_jobs` of
+    `study.optimize`), each trial is evaluated with its own parameters: its
+    metric is the one of a search without threads with its `alpha`, and not
+    the one of the trial that sets its parameters at the same time.
+    """
+    def search_space(trial):
+        alpha = 10.0 ** (trial.number - 3)
+        return {'alpha': trial.suggest_float('alpha', alpha, alpha)}
+
+    results, _ = bayesian_search_forecaster(
+        forecaster            = ForecasterRecursive(RidgeSlowSetParams(), lags=3),
+        y                     = y,
+        cv                    = cv,
+        search_space          = search_space,
+        metric                = 'mean_absolute_error',
+        n_trials              = 8,
+        return_best           = False,
+        show_progress         = False,
+        kwargs_study_optimize = {'n_jobs': 4}
+    )
+
+    results = results.sort_values('trial_number')
+
+    assert results['trial_number'].tolist() == list(range(8))
+    np.testing.assert_array_almost_equal(
+        results['alpha'].to_numpy(), 10.0 ** np.arange(-3, 5)
+    )
+    np.testing.assert_array_almost_equal(
+        results['mean_absolute_error'].to_numpy(), expected
+    )
 
 
 def test_ValueError_bayesian_search_forecaster_when_n_jobs_is_0():

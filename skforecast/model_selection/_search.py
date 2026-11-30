@@ -820,7 +820,8 @@ def bayesian_search_forecaster(
         Additional keyword arguments (key, value mappings) to pass to study.optimize().
         The trials whose evaluation raises an error are marked as failed and
         skipped, also when `catch` is passed (its errors are kept). An error in
-        `search_space` stops the search.
+        `search_space` stops the search. The trials are evaluated one at a time,
+        also when `n_jobs` is passed here to run them in threads.
 
     Returns
     -------
@@ -2099,7 +2100,8 @@ def bayesian_search_forecaster_multiseries(
         Additional keyword arguments (key, value mappings) to pass to study.optimize().
         The trials whose evaluation raises an error are marked as failed and
         skipped, also when `catch` is passed (its errors are kept). An error in
-        `search_space` stops the search.
+        `search_space` stops the search. The trials are evaluated one at a time,
+        also when `n_jobs` is passed here to run them in threads.
 
     Returns
     -------
@@ -2757,7 +2759,8 @@ def bayesian_search_foundation(
         Additional keyword arguments passed to `study.optimize()`.
         The trials whose evaluation raises an error are marked as failed and
         skipped, also when `catch` is passed (its errors are kept). An error in
-        `search_space` stops the search.
+        `search_space` stops the search. The trials are evaluated one at a time,
+        also when `n_jobs` is passed here to run them in threads.
 
     Returns
     -------
