@@ -4,13 +4,17 @@ Detalle de la fila TEST-catboost-refit-platforms de [`dev/ROADMAP.md`](../ROADMA
 (sección 5). La prioridad, lo que requiere y el orden están en la fila. Este fichero se
 borra con la PR que cierre la fila.
 
-## Estado vigente (2026-11-29)
+## Estado vigente (2026-11-30)
 
-- **Qué queda**: macOS y el resto de la matriz de la CI (Python 3.11, 3.12 y 3.14 con las
-  últimas versiones). Se ejecutan en la PR de la versión a `main` o lanzando a mano
-  `unit-tests.yml` (`workflow_dispatch`; ubuntu, macos-26 y windows, Python 3.11 a 3.14, la
-  suite entera), que es lo que hace REL-ci-full-028. Si no se hace antes, esos tests se
-  ejecutan por primera vez en macOS en la PR de la versión, cuando un fallo llega tarde.
+- **Qué queda**: solo saber si el fallo existe en macOS, con los dos scripts de
+  "Qué se comprueba" (1). Propuesta, por valorar: no hacerlo y cerrar la fila, porque el
+  arreglo (ajustar un clon sin ajustar) no depende de la plataforma y sus tests ya pasan
+  allí.
+- **macOS y el resto de la matriz de la CI** (2026-11-30, `3e6d45121`, el mismo código que
+  la 0.28.x en `ac47703b5`): pasan las 13 celdas de `unit-tests.yml` (ubuntu, macos-26 y
+  windows, Python 3.11 a 3.14, la suite entera, con las últimas versiones), entre ellas las
+  4 de macOS, y `unit-tests-min-deps.yml` (ubuntu, Python 3.11, CatBoost 1.2.8). Los 5
+  ficheros de tests de #1546 no se saltan en ninguna plataforma.
 - **Qué se comprueba**: (1) si el fallo existe, con `catboost_alone.py` y
   `catboost_copy_refit_hang.py`, cada caso en su proceso y con límite de tiempo; (2) que
   pasan los 5 ficheros de tests que añade o cambia #1546 (174 tests en Windows):
