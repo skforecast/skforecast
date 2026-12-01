@@ -1,7 +1,7 @@
 mode: report skeleton
 PASS every required class attribute is declared (PR #1450 contract): []
 PASS requires_equal_length_context is False and supports_nan_in_series True
-PASS get_params: {'model_id': 'h2oai/timeh2o-v1', 'context_length': 16384, 'device': 'auto', 'batch_size': 256, 'predict_kwargs': None}
+PASS get_params: {'model_id': 'h2oai/timeh2o-v1', 'context_length': 16384, 'device': 'auto', 'batch_size': 64, 'predict_kwargs': None}
 PASS init rejects prefix: `model_id` must start with 'h2oai/timeh2o' for TimeH2OAdapter. Got 'h2oai/h2ogpt-4096-llama2-7b'.
 PASS init rejects context_length: `context_length` must be a positive integer. Got 0.
 PASS init rejects batch_size: `batch_size` must be a positive integer. Got 0.
@@ -36,18 +36,23 @@ PASS real backend with every dtype, no warning from h2ofm: []
 PASS Series exog
 PASS past-only column: IgnoredArgumentWarning and not forwarded
 PASS inf in a covariate raises the ValueError of the backend: future_covariates may contain NaN, but not infinity
-PASS device='auto' on MPS falls back to CPU with a warning at the user's call: run_checks.py:369
+PASS device='auto' on MPS falls back to CPU with a warning at the user's call, and the default batch_size (64) reaches the backend: run_checks.py:373
 PASS device='mps:0' falls back to CPU, batch_size reaches the backend
-PASS flat covariate warning, constant price that changes: warns: Known covariates that are constant, or nearly constant, over the context and take other va
-PASS flat covariate warning, price with noise 1e-4 that changes by 0.06: warns: Known covariates that are constant, or nearly constant, over the context and take other va
-PASS flat covariate warning, bool indicator False over the context: warns: Known covariates that are constant, or nearly constant, over the context and take other va
+PASS flat covariate warning, constant price that changes: warns: Known covariates that are constant, or nearly constant, over the context and change over t
+PASS flat covariate warning, price with noise 1e-4 that changes by 0.06: warns: Known covariates that are constant, or nearly constant, over the context and change over t
+PASS flat covariate warning, bool indicator False over the context: warns: Known covariates that are constant, or nearly constant, over the context and change over t
 PASS flat covariate warning, varying covariate: no warning
 PASS flat covariate warning, indicator with 50 ones in the context: no warning
 PASS flat covariate warning, constant price that does not change: no warning
 PASS flat covariate warning, history all NaN: no warning
 PASS flat covariate warning, labels (strings): no warning
-PASS flat covariate warning points to the user's call to ForecasterFoundation.predict: run_checks.py:430
-PASS helper: message with the model name, the remedy and only the flat column: Known covariates that are constant, or nearly constant, over the context and take other values over the forecast horizon
+PASS flat covariate warning points to the user's call to ForecasterFoundation.predict: run_checks.py:436
+PASS helper: message with the text of the caller and only the flat column: Known covariates that are constant, or nearly constant, over the context and change over the forecast horizon, as (serie
+PASS helper: max_deviation=None reports a constant context, with its own wording: Known covariates that are constant over the context and change over the forecast horizon, as (series, column): [('y', 'p
+PASS helper: max_deviation=None does not report a nearly constant context (20 does)
+PASS helper: a constant context whose mean is not exact in floating point (0.1) and an unchanged future give no warning
+PASS helper: infinite values are ignored, with no RuntimeWarning from numpy: ['FeatureOutOfRangeWarning']
+PASS helper: is_numeric decides the columns that are checked
 PASS helper: None inputs give no warning
 PASS helper: category column gives no warning
 PASS helper: string history and numeric future give no error and no warning
@@ -56,11 +61,11 @@ PASS helper: object boolean history (False and a missing value) is checked as 0/
 PASS no flat-covariate warning with the tiny checkpoint (real backend)
 PASS no flat-covariate warning when config.variate_attention is False (fake)
 PASS bool column with a missing context timestamp is passed as 0/1 float with NaN: float64, NaN 1
-PASS tiny ignores exog with the warning of the backend: timeh2o_skeleton.py:482
+PASS tiny ignores exog with the warning of the backend: timeh2o_skeleton.py:490
 PASS fake: one call, levels deduplicated and sorted, columns in the requested order
 PASS fake: future covariates per series (2 rows, 1 row, None)
 PASS fake: point forecast is the 0.5 column
 PASS fake: predict_kwargs forwarded
 PASS fake: unknown predict_kwargs key raises TypeError: FakeTimeH2O.forecast_many() got an unexpected keyword argument 'unknown'
 
-62/62 checks passed
+67/67 checks passed

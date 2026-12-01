@@ -6,7 +6,6 @@ from __future__ import annotations
 import importlib.metadata as md
 import os
 import platform
-import resource
 import sys
 import time
 import numpy as np
@@ -39,8 +38,14 @@ def versions() -> str:
 
 def peak_rss_gb() -> float:
     """
-    Peak resident set size of this process, in GB (Linux reports KB).
+    Peak resident set size of this process, in GB (Linux reports KB). NaN on
+    Windows, where the `resource` module does not exist.
     """
+    try:
+        import resource
+    except ImportError:
+        return float("nan")
+
     return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024**2
 
 

@@ -20,8 +20,10 @@ the TimeH2O weights) and with the fake of `fake_timeh2o.py`:
 5b. Warning for flat or nearly flat known covariates: constant, nearly
    constant, boolean, varying, labels, unchanged future, NaN history,
    category, columns only in the history or only in the future, `None`
-   inputs, mixed dtypes, the threshold, the message, the location of the
-   warning, and no warning with the tiny checkpoint.
+   inputs, mixed dtypes, the threshold, `max_deviation=None` (constant
+   context only, the behaviour kept for Timestral), `is_numeric`, infinite
+   values, the message, the location of the warning, and no warning with
+   the tiny checkpoint.
 5c. Boolean columns that reach the adapter as `object` (a missing context
    timestamp filled by `FoundationModel`) are passed as 0/1 numbers.
 6. Tiny checkpoint with exog (the backend ignores it with a warning).
@@ -29,7 +31,8 @@ the TimeH2O weights) and with the fake of `fake_timeh2o.py`:
 
 The skeleton relies on PR #1450 (skforecast/skforecast#1450, merged in
 `0.27.x` on 2026-11-05), so it must run against a skforecast that includes
-it (`0.27.x` from commit fc7efd0).
+it (`0.27.x` from commit fc7efd0). Last run against `0.28.x` (f8356bb9a) on
+2026-12-01, with pandas 3.1.1 and with pandas 2.3.3.
 
 Usage, from this folder after `extract_skeleton.py`:
 
@@ -44,6 +47,7 @@ that the adapter and its licence entry are registered (no extraction needed):
     HF_HUB_OFFLINE=1 python -W ignore run_checks.py --package > run_checks_package.log 2>&1
 """
 import inspect
+import os
 import re
 import sys
 import warnings
@@ -123,7 +127,7 @@ a = TimeH2OAdapter(V1)
 params = a.get_params()
 check("get_params", set(params) == {"model_id", "context_length", "device", "batch_size", "predict_kwargs"}
       and params["predict_kwargs"] is None and params["device"] == "auto"
-      and params["batch_size"] == 256, str(params))
+      and params["batch_size"] == 64, str(params))
 for name, kwargs, pattern in [
     ("prefix", dict(model_id="h2oai/h2ogpt-4096-llama2-7b"), "must start with 'h2oai/timeh2o'"),
     ("context_length", dict(model_id=V1, context_length=0), "context_length"),
@@ -136,7 +140,7 @@ for name, kwargs, pattern in [
 a._model = object()
 a.set_params(context_length=512, predict_kwargs={"patch_ensemble": False})
 check("set_params context_length and predict_kwargs keep the model", a._model is not None)
-for key, value in [("device", "cpu"), ("batch_size", 64), ("model_id", TINY)]:
+for key, value in [("device", "cpu"), ("batch_size", 32), ("model_id", TINY)]:
     a._model = object()
     a.set_params(**{key: value})
     check(f"set_params {key} resets the model", a._model is None)
@@ -371,10 +375,12 @@ try:
 finally:
     torch.cuda.is_available, torch.backends.mps.is_available = cuda, mps
 mps_w = [x for x in w if "MPS device is not supported by TimeH2O" in str(x.message)]
-check("device='auto' on MPS falls back to CPU with a warning at the user's call",
+check("device='auto' on MPS falls back to CPU with a warning at the user's call, "
+      "and the default batch_size (64) reaches the backend",
       len(mps_w) == 1 and mps_w[0].filename == __file__ and mps_w[0].lineno == line
-      and str(forecaster_mps.estimator.adapter._model.device) == "cpu",
-      f"{mps_w[0].filename.split('/')[-1]}:{mps_w[0].lineno}" if mps_w else str([str(x.message)[:60] for x in w]))
+      and str(forecaster_mps.estimator.adapter._model.device) == "cpu"
+      and forecaster_mps.estimator.adapter._model.batch_size == 64,
+      f"{os.path.basename(mps_w[0].filename)}:{mps_w[0].lineno}" if mps_w else str([str(x.message)[:60] for x in w]))
 adapter_mps = TimeH2OAdapter(TINY, device="mps:0", batch_size=8)
 with warnings.catch_warnings(record=True) as w:
     warnings.simplefilter("always")
@@ -432,7 +438,7 @@ with warnings.catch_warnings(record=True) as w:
 found = [x for x in w if issubclass(x.category, FeatureOutOfRangeWarning)]
 check("flat covariate warning points to the user's call to ForecasterFoundation.predict",
       len(found) == 1 and found[0].filename == __file__ and found[0].lineno == line_ff,
-      f"{found[0].filename.split('/')[-1]}:{found[0].lineno}" if found else "no warning")
+      f"{os.path.basename(found[0].filename)}:{found[0].lineno}" if found else "no warning")
 
 def helper_warnings(context_exog, exog, **kwargs):
     """
@@ -440,18 +446,47 @@ def helper_warnings(context_exog, exog, **kwargs):
     """
     with warnings.catch_warnings(record=True) as w:
         warnings.simplefilter("always")
-        _warn_if_flat_known_covariates(context_exog=context_exog, exog=exog, model_name="TimeH2O",
-                                       remedy="REMEDY", stacklevel=2, **kwargs)
+        _warn_if_flat_known_covariates(context_exog=context_exog, exog=exog, message="MESSAGE",
+                                       stacklevel=2, **kwargs)
     return [x for x in w if issubclass(x.category, FeatureOutOfRangeWarning)]
 
 
 flat_ctx = {"y": pd.DataFrame({"p": np.full(100, 2.5), "q": np.sin(np.arange(100.0)), "only_past": 1.0})}
 flat_fut = {"y": pd.DataFrame({"p": np.full(10, 2.56), "q": np.zeros(10), "only_future": 9.0})}
 found = helper_warnings(flat_ctx, flat_fut)
-check("helper: message with the model name, the remedy and only the flat column",
-      len(found) == 1 and "TimeH2O" in str(found[0].message) and "REMEDY" in str(found[0].message)
-      and "('y', 'p')" in str(found[0].message) and "'q'" not in str(found[0].message)
-      and "only_" not in str(found[0].message), str(found[0].message)[:120] if found else "")
+check("helper: message with the text of the caller and only the flat column",
+      len(found) == 1 and str(found[0].message).startswith(
+          "Known covariates that are constant, or nearly constant, over the context and change "
+          "over the forecast horizon, as (series, column): [('y', 'p')]. MESSAGE"),
+      str(found[0].message)[:120] if found else "")
+found = helper_warnings(flat_ctx, flat_fut, max_deviation=None)
+check("helper: max_deviation=None reports a constant context, with its own wording",
+      len(found) == 1 and str(found[0].message).startswith(
+          "Known covariates that are constant over the context and change over the forecast "
+          "horizon, as (series, column): [('y', 'p')]. MESSAGE"),
+      str(found[0].message)[:120] if found else "")
+rng_none = np.random.default_rng(5)
+nearly_ctx = {"y": pd.DataFrame({"p": 2.5 + rng_none.normal(0, 1e-4, 100)})}
+nearly_fut = {"y": pd.DataFrame({"p": np.full(10, 2.56)})}
+check("helper: max_deviation=None does not report a nearly constant context (20 does)",
+      not helper_warnings(nearly_ctx, nearly_fut, max_deviation=None)
+      and bool(helper_warnings(nearly_ctx, nearly_fut)))
+tenth_ctx = {"y": pd.DataFrame({"p": np.full(1000, 0.1)})}
+tenth_fut = {"y": pd.DataFrame({"p": np.full(10, 0.1)})}
+check("helper: a constant context whose mean is not exact in floating point (0.1) and an "
+      "unchanged future give no warning", not helper_warnings(tenth_ctx, tenth_fut))
+inf_ctx = {"y": pd.DataFrame({"p": np.r_[np.full(99, 2.5), np.inf]})}
+with warnings.catch_warnings(record=True) as w:
+    warnings.simplefilter("always")
+    _warn_if_flat_known_covariates(context_exog=inf_ctx, exog=nearly_fut, message="MESSAGE", stacklevel=2)
+check("helper: infinite values are ignored, with no RuntimeWarning from numpy",
+      [x.category for x in w] == [FeatureOutOfRangeWarning], str([x.category.__name__ for x in w]))
+label_ctx = {"y": pd.DataFrame({"c": ["a"] * 100})}
+label_fut = {"y": pd.DataFrame({"c": ["b"] * 10})}
+check("helper: is_numeric decides the columns that are checked",
+      not helper_warnings(flat_ctx, flat_fut, is_numeric=lambda col: False)
+      and not helper_warnings(label_ctx, label_fut)
+      and bool(helper_warnings(flat_ctx, flat_fut, is_numeric=pd.api.types.is_float_dtype)))
 check("helper: None inputs give no warning",
       not helper_warnings(None, flat_fut) and not helper_warnings(flat_ctx, None)
       and not helper_warnings({"y": None}, flat_fut))
@@ -516,7 +551,7 @@ without = fm_tiny.predict(steps=STEPS, context=y2)
 tiny_w = [x for x in w if "does not use future covariates" in str(x.message)]
 check("tiny ignores exog with the warning of the backend",
       np.array_equal(with_exog["pred"].to_numpy(), without["pred"].to_numpy()) and len(tiny_w) == 1,
-      f"{tiny_w[0].filename.split('/')[-1]}:{tiny_w[0].lineno}" if tiny_w else "")
+      f"{os.path.basename(tiny_w[0].filename)}:{tiny_w[0].lineno}" if tiny_w else "")
 
 # 7. Fake backend
 # ==============================================================================

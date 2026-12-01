@@ -1,0 +1,6 @@
+Python 3.13.18 | torch 2.14.1+cu130 | numpy 2.5.4 | pandas 2.3.3 | h2ofm 0.43.1 | huggingface-hub 1.33.0 | skforecast 0.27.0 | threads 16 | cpus 22 | Intel64 Family 6 Model 170 Stepping 4, GenuineIntel | Windows 11
+GPU: NVIDIA RTX 2000 Ada Generation Laptop GPU | 8.0 GB | compute capability 8.9 | CUDA 13.0 | triton installed: True
+
+# 1. CPU and CUDA forecasts (800 steps of context, 24 steps)
+h2oai/timeh2o-v1-tiny: max abs diff CPU vs CUDA 3.81e-06 (level 55.9)
+h2oai/timeh2o-v1: max abs diff CPU vs CUDA 7.63e-06 (level 56.3)

@@ -50,6 +50,7 @@ dev/timeh2o_adapter/research_timeh2o_adapter.md. Generated file, do not edit.
 """
 
 from __future__ import annotations
+from typing import Callable
 import warnings
 import numpy as np
 import pandas as pd
@@ -67,7 +68,7 @@ dev/timeh2o_adapter/research_timeh2o_adapter.md. Generated file, do not edit.
 LICENSE_ENTRY = {
 '''
 
-doc = Path(sys.argv[1]).read_text()
+doc = Path(sys.argv[1]).read_text(encoding="utf-8")
 blocks = dict(re.findall(
     r"<!-- skeleton:(\w+) -->\n```python\n(.*?)\n```", doc, flags=re.DOTALL
 ))
@@ -76,7 +77,13 @@ if missing:
     sys.exit(f"Blocks not found in the document: {sorted(missing)}")
 
 here = Path(__file__).parent
-(here / "shared_changes.py").write_text(HEADER_SHARED + blocks["shared_utils"] + "\n")
-(here / "timeh2o_skeleton.py").write_text(HEADER_ADAPTER + blocks["adapter"] + "\n")
-(here / "license_entry.py").write_text(HEADER_LICENSE + blocks["license"] + "\n}\n")
+(here / "shared_changes.py").write_text(
+    HEADER_SHARED + blocks["shared_utils"] + "\n", encoding="utf-8"
+)
+(here / "timeh2o_skeleton.py").write_text(
+    HEADER_ADAPTER + blocks["adapter"] + "\n", encoding="utf-8"
+)
+(here / "license_entry.py").write_text(
+    HEADER_LICENSE + blocks["license"] + "\n}\n", encoding="utf-8"
+)
 print("written shared_changes.py, timeh2o_skeleton.py and license_entry.py")
