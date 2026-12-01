@@ -332,7 +332,7 @@ metric, predictions = backtesting_forecaster(
 # metric columns: mean_absolute_error, coverage, interval_width, n_evaluated
 ```
 
-The predictions of the four backtesting functions (`backtesting_forecaster`, `backtesting_forecaster_multiseries`, `backtesting_stats` and `backtesting_foundation`) always include, after `fold`, the column `step` (step of the forecast horizon at which each prediction was made, from `gap + 1` to `gap + steps`) and `y_true` (true value), before the predictions: `level, fold, step, y_true, pred, ...` with multiple series, and `estimator_id, fold, step, y_true, pred, ...` in `backtesting_stats` with several estimators. The dates without an observed value (missing values of `y` in the test set) stay in the predictions with `y_true` NaN and are left out of the metrics, with one series and with several; in the multi-series backtesting, every prediction column is NaN at those dates too. With overlapping folds (`fold_stride < steps`) every prediction is kept, so a date can appear several times with different `step`. The last column of `metric` is `n_evaluated`: the points used for the metrics (true value and prediction not missing, each date once with the prediction of its last fold), per level in multi-series and the sum in the aggregated rows; `weighted_average` is weighted by it. Metric names must be unique (they are the columns of `metric`; `create_mean_pinball_loss(alpha)` is named `mean_pinball_loss_q_{alpha}`) and cannot be `n_evaluated`.
+The predictions of the four backtesting functions (`backtesting_forecaster`, `backtesting_forecaster_multiseries`, `backtesting_stats` and `backtesting_foundation`) always include, after `fold`, the column `step` (step of the forecast horizon at which each prediction was made, from `gap + 1` to `gap + steps`) and `y_true` (true value), before the predictions: `level, fold, step, y_true, pred, ...` with multiple series, and `estimator_id, fold, step, y_true, pred, ...` in `backtesting_stats` with several estimators. The dates without an observed value (missing values of `y` in the test set) stay in the predictions with `y_true` NaN and are left out of the metrics, with one series and with several; in the multi-series backtesting, every prediction column is NaN at those dates too. A predicted date that is not in the series (the frequency does not describe how the index advances, for example with a time zone and a daylight saving time change) gets NaN in `step` and `y_true` and a `MissingValuesWarning`, and is left out of the metrics. With overlapping folds (`fold_stride < steps`) every prediction is kept, so a date can appear several times with different `step`. The last column of `metric` is `n_evaluated`: the points used for the metrics (true value and prediction not missing, each date once with the prediction of its last fold), per level in multi-series and the sum in the aggregated rows; `weighted_average` is weighted by it. Metric names must be unique (they are the columns of `metric`; `create_mean_pinball_loss(alpha)` is named `mean_pinball_loss_q_{alpha}`) and cannot be `n_evaluated`.
 
 ```python
 # Error and coverage by step of the horizon (group by ['level', 'step'] with multiple series)
@@ -3758,6 +3758,10 @@ Scan before writing code. Each row lists a rule, the symptom when it is broken, 
 values of `y` in the test set) stay in `predictions` with `y_true` NaN and are
 left out of the metrics, with one series and with several; in the
 multi-series backtesting, every prediction column is NaN at those dates too.
+A predicted date that is not in the series (the frequency does not describe
+how the index advances, for example with a time zone and a daylight saving
+time change) gets NaN in `step` and `y_true` and a `MissingValuesWarning`,
+and is left out of the metrics.
 
 The last column of `metric` is `n_evaluated`: the points used for the metrics
 (true value and prediction not missing). With overlapping folds
@@ -6614,8 +6618,8 @@ idx = pd.date_range('2021-02-15', periods=90, freq='24h', tz='UTC').tz_convert('
 # Weekly: freq='168h'. Dates at local midnight: build the index in local time or use .asfreq('D')
 
 # ✅ Existing data with such an index: data.asfreq('D') would turn the values after a
-# daylight saving time change into NaN
-data = data.asfreq('24h')
+# daylight saving time change into NaN, and with pandas 2 data.asfreq('24h') keeps 'D'
+data.index.freq = '24h'
 ```
 
 ### "ValueError: ... the index of `exog` must be aligned with the index of `y`" with identical dates

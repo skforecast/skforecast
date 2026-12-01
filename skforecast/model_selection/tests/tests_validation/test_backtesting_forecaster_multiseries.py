@@ -32,6 +32,7 @@ from skforecast.model_selection._validation import _deserialize_forecaster_and_r
 
 # Fixtures
 from ..fixtures_model_selection import raise_joblib_temp_folder_error
+from ..fixtures_model_selection import predict_shifted
 from ....recursive.tests.tests_forecaster_recursive_multiseries.fixtures_forecaster_recursive_multiseries import expected_df_to_long_format
 from ..fixtures_model_selection_multiseries import (
     series_wide_range,
@@ -8132,3 +8133,73 @@ def test_backtesting_forecaster_multiseries_PicklingError_explained_when_joblib_
             n_jobs        = 2,
             show_progress = False
         )
+
+
+def test_output_backtesting_forecaster_multiseries_MissingValuesWarning_when_predicted_dates_not_in_series():
+    """
+    Test that the predicted dates that are not in any series get NaN in
+    `step` (and in `y_true` and `pred`, as any date without an observed value)
+    and are left out of the metrics, with a MissingValuesWarning that counts
+    each date once. `predict` is patched so that the dates of the last fold
+    are one hour later.
+    """
+    forecaster = ForecasterRecursiveMultiSeries(
+        estimator=Ridge(random_state=123), lags=3, encoding='ordinal'
+    )
+    cv = TimeSeriesFold(steps=5, initial_train_size=35, refit=False)
+    start = series_dict_dt['l1'].index[45]
+
+    warn_msg = re.escape(
+        "The index of the series does not contain 5 of the predicted "
+        "dates (the first is 2020-02-15 01:00:00)"
+    )
+    with patch.object(
+        ForecasterRecursiveMultiSeries, 'predict',
+        predict_shifted(ForecasterRecursiveMultiSeries.predict, start=start)
+    ):
+        with pytest.warns(MissingValuesWarning, match=warn_msg):
+            metric, backtest_predictions = backtesting_forecaster_multiseries(
+                forecaster    = forecaster,
+                series        = series_dict_dt,
+                cv            = cv,
+                metric        = 'mean_absolute_error',
+                n_jobs        = 1,
+                verbose       = False,
+                show_progress = False
+            )
+
+    expected_metric = pd.DataFrame({
+        'levels': ['l1', 'l2', 'average', 'weighted_average', 'pooling'],
+        'mean_absolute_error': [
+            0.22348417179914834, 0.2514591205458897, 0.23747164617251904,
+            0.23747164617251904, 0.23747164617251904
+        ],
+        'n_evaluated': [10, 10, 20, 20, 20]
+    })
+    expected_step = np.array(
+        [1., 1., 2., 2., 3., 3., 4., 4., 5., 5.] * 2 + [np.nan] * 10
+    )
+    expected_y_true = np.array([
+        0.31226122, 0.84167, 0.42635131, 0.35739757, 0.89338916, 0.04359146,
+        0.94416002, 0.30476807, 0.50183668, 0.39818568, 0.62395295, 0.70495883,
+        0.1156184, 0.99535848, 0.31728548, 0.35591487, 0.41482621, 0.76254781,
+        0.86630916, 0.59317692
+    ] + [np.nan] * 10)
+    expected_pred = np.array([
+        0.4880690570546381, 0.4961623353079174, 0.4874283534819746,
+        0.5162812785894684, 0.4858891804620617, 0.5299291974830938,
+        0.4890808504726032, 0.5083229826041816, 0.4889105458117188,
+        0.5103773513669815, 0.5231662547223697, 0.4825971423340156,
+        0.5116699554165893, 0.4963323351208758, 0.4901365109017735,
+        0.503266799781752, 0.4914845264527012, 0.5077836412311643,
+        0.4902052038474398, 0.5085653403726076
+    ] + [np.nan] * 10)
+
+    pd.testing.assert_frame_equal(metric, expected_metric)
+    np.testing.assert_array_equal(backtest_predictions['step'], expected_step)
+    np.testing.assert_array_almost_equal(
+        backtest_predictions['y_true'], expected_y_true
+    )
+    np.testing.assert_array_almost_equal(
+        backtest_predictions['pred'], expected_pred
+    )

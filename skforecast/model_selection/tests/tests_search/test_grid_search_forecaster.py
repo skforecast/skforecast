@@ -30,6 +30,7 @@ from functools import partial, partialmethod
 # Fixtures
 from ..fixtures_model_selection import y, y_clf, exog
 from ..fixtures_model_selection import raise_joblib_temp_folder_error
+from ..fixtures_model_selection import predict_shifted
 
 tqdm.__init__ = partialmethod(tqdm.__init__, disable=True)  # hide progress bar
 
@@ -675,5 +676,57 @@ def test_output_grid_search_forecaster_OneStepAheadFold_when_Pipeline_and_catego
         index=pd.RangeIndex(start=0, stop=4, step=1),
     )
     expected_results.insert(4, 'n_evaluated', [15] * 4)
+
+    pd.testing.assert_frame_equal(results, expected_results)
+
+
+def test_output_grid_search_forecaster_MissingValuesWarning_when_predicted_dates_not_in_y():
+    """
+    Test that, when some predicted dates are not in `y`, every candidate is
+    evaluated on the same points (the predicted dates that are in `y`), and
+    the MissingValuesWarning is shown once for the whole search. `predict` is
+    patched so that the dates of the last fold are one hour later.
+    """
+    y_dt = y.set_axis(pd.date_range('2020-01-01', periods=50, freq='D'))
+    forecaster = ForecasterRecursive(estimator=Ridge(random_state=123), lags=3)
+    cv = TimeSeriesFold(steps=5, initial_train_size=35, refit=False)
+
+    with patch.object(
+        ForecasterRecursive, 'predict',
+        predict_shifted(ForecasterRecursive.predict, start=y_dt.index[45])
+    ):
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter('always')
+            results = grid_search_forecaster(
+                forecaster    = forecaster,
+                y             = y_dt,
+                cv            = cv,
+                param_grid    = {'alpha': [0.1, 1.0]},
+                lags_grid     = [2, 3],
+                metric        = 'mean_absolute_error',
+                return_best   = False,
+                n_jobs        = 1,
+                verbose       = False,
+                show_progress = False
+            )
+
+    missing_dates_warnings = [
+        w for w in caught
+        if issubclass(w.category, MissingValuesWarning)
+        and "of the predicted dates" in str(w.message)
+    ]
+    assert len(missing_dates_warnings) == 1
+
+    expected_results = pd.DataFrame({
+        'lags': [np.array([1, 2]), np.array([1, 2]), np.array([1, 2, 3]), np.array([1, 2, 3])],
+        'lags_label': [np.array([1, 2]), np.array([1, 2]), np.array([1, 2, 3]), np.array([1, 2, 3])],
+        'params': [{'alpha': 1.0}, {'alpha': 0.1}, {'alpha': 1.0}, {'alpha': 0.1}],
+        'mean_absolute_error': [
+            0.2258609708434422, 0.22676320370903508, 0.22700850405574421,
+            0.22969079170365125
+        ],
+        'n_evaluated': [10] * 4,
+        'alpha': [1.0, 0.1, 1.0, 0.1]
+    })
 
     pd.testing.assert_frame_equal(results, expected_results)

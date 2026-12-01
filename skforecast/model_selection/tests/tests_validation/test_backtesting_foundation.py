@@ -10,6 +10,7 @@ from unittest.mock import patch
 from sklearn.linear_model import Ridge
 
 from skforecast.recursive import ForecasterRecursive
+from skforecast.foundation import ForecasterFoundation
 from skforecast.model_selection._split import TimeSeriesFold
 from skforecast.model_selection import backtesting_foundation
 from skforecast.exceptions import IgnoredArgumentWarning, MissingValuesWarning
@@ -22,6 +23,7 @@ from ....foundation.tests.tests_forecaster_foundation.fixtures_forecaster_founda
     series_wide,
     exog,
 )
+from ..fixtures_model_selection import predict_shifted
 
 # ---------------------------------------------------------------------------
 # Additional local fixtures
@@ -1902,3 +1904,51 @@ def test_output_backtesting_foundation_multiseries_step_y_true_and_n_evaluated()
         "series_1": 10, "series_2": 8, "average": 18, "weighted_average": 18,
         "pooling": 18
     }
+
+
+def test_output_backtesting_foundation_MissingValuesWarning_when_predicted_dates_not_in_series():
+    """
+    Test that the predicted dates that are not in the series get NaN in
+    `y_true` and `step` and are left out of the metrics, with a
+    MissingValuesWarning. `predict` is patched so that the dates of the last
+    two folds are one hour later.
+    """
+    forecaster = make_forecaster()
+    cv = TimeSeriesFold(steps=3, initial_train_size=38, refit=False)
+
+    warn_msg = re.escape(
+        "The index of the series does not contain 6 of the predicted "
+        "dates (the first is 2023-09-30 01:00:00)"
+    )
+    with (
+        patch.object(
+            ForecasterFoundation, "predict",
+            predict_shifted(ForecasterFoundation.predict, start=y.index[44])
+        ),
+        patch(
+            "skforecast.model_selection._validation.deepcopy_forecaster",
+            side_effect=deepcopy,
+        ),
+    ):
+        with pytest.warns(MissingValuesWarning, match=warn_msg):
+            metric, backtest_predictions = backtesting_foundation(
+                forecaster    = forecaster,
+                series        = y,
+                cv            = cv,
+                metric        = "mean_absolute_error",
+                verbose       = False,
+                show_progress = False,
+            )
+
+    expected_metric = pd.DataFrame(
+        {"mean_absolute_error": [40.0], "n_evaluated": [6]}
+    )
+
+    pd.testing.assert_frame_equal(metric, expected_metric)
+    np.testing.assert_array_equal(
+        backtest_predictions["step"], np.array([1., 2., 3.] * 2 + [np.nan] * 6)
+    )
+    np.testing.assert_array_equal(
+        backtest_predictions["y_true"],
+        np.array([38., 39., 40., 41., 42., 43.] + [np.nan] * 6)
+    )

@@ -1281,6 +1281,72 @@ def _get_test_positions(
     return test_positions
 
 
+def _get_prediction_positions(
+    index: pd.Index,
+    prediction_index: pd.Index
+) -> tuple[np.ndarray, np.ndarray]:
+    """
+    Positions in `index` (the index of the series) of the dates of the
+    backtesting predictions. The true values and the steps of the predictions
+    are read from these positions.
+
+    The predicted dates are generated from the index, so they can be missing
+    from it: with a frequency that does not describe how the index advances,
+    or with a time zone when a fold crosses a daylight saving time change and
+    the dates are generated in fixed UTC steps instead of local calendar steps
+    (or the other way round). Their true value is unknown: a warning is raised
+    and they are returned as missing, so their `y_true` and `step` are set to
+    NaN and they are left out of the metrics.
+
+    Parameters
+    ----------
+    index : pandas Index
+        Index of the series (with several series, the dates from the first
+        to the last of them, with their frequency).
+    prediction_index : pandas Index
+        Index of the backtesting predictions.
+
+    Returns
+    -------
+    positions : numpy ndarray
+        Position in `index` of each prediction, -1 if its date is not in it.
+    is_missing : numpy ndarray
+        Boolean mask of the predictions whose date is not in `index`.
+
+    """
+
+    positions = index.get_indexer(prediction_index)
+    is_missing = positions < 0
+    if is_missing.any():
+        missing_dates = prediction_index[is_missing].unique()
+        message = (
+            f"The index of the series does not contain {len(missing_dates)} of "
+            f"the predicted dates (the first is {missing_dates[0]}): their true "
+            f"values are unknown, so their `y_true` and `step` are NaN and they "
+            f"are left out of the metrics."
+        )
+        tz = getattr(index, "tz", None)
+        if tz is None or str(tz) == "UTC":
+            message += (
+                " The predicted dates are generated from the frequency of the "
+                "index: check that it describes how the index advances."
+            )
+        else:
+            message += (
+                " With a time zone, this usually happens when a fold crosses a "
+                "daylight saving time change. If the dates advance in fixed UTC "
+                "steps, set the frequency with `index.freq = '24h'` (daily) or "
+                "`'168h'` (weekly), not with `asfreq`, which keeps 'D' with "
+                "pandas 2; if they follow the local calendar, remove the time "
+                "zone (`tz_localize(None)`) and set the frequency again."
+            )
+        warnings.warn(
+            message, MissingValuesWarning, stacklevel=_find_stack_level()
+        )
+
+    return positions, is_missing
+
+
 def _revert_differentiation_one_step_ahead(
     y_observed: np.ndarray,
     diff_true: np.ndarray,

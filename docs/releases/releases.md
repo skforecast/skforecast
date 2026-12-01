@@ -56,6 +56,8 @@ The main changes in this release are:
 
     + <code>[ForecasterRecursiveMultiSeries]</code> with `categorical_features=None` and an exogenous variable of dtype `category`: LightGBM, XGBoost and `HistGradientBoosting` no longer detect it as categorical by its dtype, they receive its values as a numeric column, so the model changes, also when the predictions were right. Use `categorical_features='auto'` to keep it categorical. Forecasters saved with a previous version that gave wrong predictions (see **Fixed**) must be fitted again. ([#1548](https://github.com/skforecast/skforecast/pull/1548))
 
+    + <code>[backtesting_forecaster]</code>, <code>[backtesting_stats]</code> and their hyperparameter searches, with a timezone-aware index whose predicted dates fall outside the series (a fold that crosses a daylight saving time change): those dates are left out of the metrics with a `MissingValuesWarning`, so the metrics and the best candidate of a search can change (they were wrong). See **Fixed**. ([#1556](https://github.com/skforecast/skforecast/pull/1556))
+
 
 **Added**
 
@@ -126,6 +128,8 @@ The main changes in this release are:
 + The `split` method of <code>[TimeSeriesFold]</code> and <code>[OneStepAheadFold]</code> raised a `TypeError` instead of the `ValueError` that lists the frequencies when the series of a dict had frequencies that cannot be compared, such as `'D'` and `'MS'`, or a DatetimeIndex and a RangeIndex. ([#1497](https://github.com/skforecast/skforecast/pull/1497))
 
 + <code>[expand_index]</code> returned dates one day early with a monthly timezone-aware index without frequency that advances in fixed UTC steps west of UTC (dates at UTC midnight converted to, for example, `'America/New_York'`), and raised a `ValueError` with quarterly or weekly ones. The frequency is now inferred on the UTC dates. ([#1497](https://github.com/skforecast/skforecast/pull/1497))
+
++ <code>[backtesting_forecaster]</code>, <code>[backtesting_stats]</code> and their hyperparameter searches took the last value of the series as the true value of a predicted date that is not in the series (possible with a timezone-aware index when a fold crosses a daylight saving time change), so the metrics were wrong without a warning. Those dates now get NaN in `y_true` and `step` and are left out of the metrics, with a `MissingValuesWarning`. `step` was also wrong in <code>[backtesting_forecaster_multiseries]</code> and <code>[backtesting_foundation]</code>. ([#1556](https://github.com/skforecast/skforecast/pull/1556))
 
 + Fixed several issues in <code>[calculate_distance_from_holiday]</code>. The distances were in hours instead of days with semi-monthly, business quarterly or yearly, week of month, 52-53 week or descending daily frequencies (`'SME'`, `'BQE'`, `'-1D'`...), and with timezone-aware dates without frequency in fixed UTC steps. With daily or coarser timezone-aware dates, they were one day short across the spring daylight saving change. An index without frequency and fewer than three dates raised a `ValueError` instead of a warning. ([#1505](https://github.com/skforecast/skforecast/pull/1505), [#1507](https://github.com/skforecast/skforecast/issues/1507), [#1554](https://github.com/skforecast/skforecast/pull/1554))
 
