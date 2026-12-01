@@ -748,3 +748,22 @@ def raise_joblib_temp_folder_error(tasks):
     raise pickle.PicklingError(
         "Could not pickle the task to send it to the workers."
     ) from cause
+
+
+def predict_shifted(predict, start):
+    """
+    Wrap the `predict` method of a forecaster class so that the predicted
+    dates from `start` on are one hour later. With a daily or monthly index,
+    those dates are not in the series. Use it with
+    `patch.object(ForecasterClass, 'predict', predict_shifted(...))`.
+    """
+
+    def shifted(self, *args, **kwargs):
+        predictions = predict(self, *args, **kwargs)
+        index = pd.DatetimeIndex([
+            date + np.timedelta64(1, 'h') if date >= start else date
+            for date in predictions.index
+        ])
+        return predictions.set_axis(index)
+
+    return shifted

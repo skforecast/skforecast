@@ -41,6 +41,7 @@ from ..model_selection._utils import (
     _calculate_metrics_backtesting_multiseries,
     _get_interval_columns,
     _get_y_true_multiseries,
+    _get_prediction_positions,
     INTERVAL_METRIC_NAMES,
     N_EVALUATED_NAME
 )
@@ -714,6 +715,8 @@ def _backtesting_forecaster(
         - step: Step of the forecast horizon at which the prediction was made,
         from `gap + 1` to `gap + steps`.
         - y_true: True value of the series (NaN if it is missing).
+        `step` and `y_true` are NaN for a predicted date that is not in the
+        series, which raises a `MissingValuesWarning`.
         - pred: Predicted values for the corresponding series and time steps.
         With a `ForecasterRecursiveClassifier`, the predicted class, followed
         by one column with the probability of each class (e.g., `a_proba`).
@@ -1044,10 +1047,19 @@ def _backtesting_forecaster(
 
     # NOTE: The step of each prediction is the position of its date in the test
     # set of its fold, gap included, so it goes from `gap + 1` to `gap + steps`
-    # (fewer in an incomplete last fold).
-    positions = y.index.get_indexer(backtest_predictions.index)
-    backtest_predictions.insert(0, 'y_true', y.iloc[positions].to_numpy())
-    backtest_predictions.insert(0, 'step', positions - test_iloc_starts + 1)
+    # (fewer in an incomplete last fold). A predicted date that is not in `y`
+    # gets NaN in both (see `_get_prediction_positions`).
+    positions, is_missing = _get_prediction_positions(
+                                index            = y.index,
+                                prediction_index = backtest_predictions.index
+                            )
+    y_true = y.iloc[positions].to_numpy()
+    steps = positions - test_iloc_starts + 1
+    if is_missing.any():
+        y_true = np.where(is_missing, np.nan, y_true)
+        steps = np.where(is_missing, np.nan, steps)
+    backtest_predictions.insert(0, 'y_true', y_true)
+    backtest_predictions.insert(0, 'step', steps)
     backtest_predictions.insert(0, 'fold', fold_labels)
 
     backtest_predictions_for_metrics = backtest_predictions
@@ -1234,6 +1246,8 @@ def backtesting_forecaster(
         - step: Step of the forecast horizon at which the prediction was made,
         from `gap + 1` to `gap + steps`.
         - y_true: True value of the series (NaN if it is missing).
+        `step` and `y_true` are NaN for a predicted date that is not in the
+        series, which raises a `MissingValuesWarning`.
         - pred: Predicted values for the corresponding series and time steps.
         With a `ForecasterRecursiveClassifier`, the predicted class, followed
         by one column with the probability of each class (e.g., `a_proba`).
@@ -1706,6 +1720,8 @@ def _backtesting_forecaster_multiseries(
         - step: Step of the forecast horizon at which the prediction was made,
         from `gap + 1` to `gap + steps`.
         - y_true: True value of the series (NaN if it is missing).
+        `step` and `y_true` are NaN for a predicted date that is not in the
+        series, which raises a `MissingValuesWarning`.
         - pred: Predicted values for the corresponding series and time steps.
 
         **New in version 0.27.0**: columns `step` and `y_true`.
@@ -2074,9 +2090,16 @@ def _backtesting_forecaster_multiseries(
 
     # NOTE: The step of each prediction is the position of its date in the test
     # set of its fold, gap included, so it goes from `gap + 1` to `gap + steps`
-    # (fewer in an incomplete last fold).
-    positions = span_index.get_indexer(backtest_predictions.index)
+    # (fewer in an incomplete last fold). A predicted date that is not in any
+    # series gets NaN (see `_get_prediction_positions`); its `y_true` is NaN
+    # too, as any date without an observed value.
+    positions, is_missing = _get_prediction_positions(
+                                index            = span_index,
+                                prediction_index = backtest_predictions.index
+                            )
     steps = positions - np.repeat(test_iloc_starts, n_predictions_folds) + 1
+    if is_missing.any():
+        steps = np.where(is_missing, np.nan, steps)
     backtest_predictions.insert(0, 'fold', np.repeat(fold_numbers, n_predictions_folds))
     backtest_predictions.insert(1, 'step', steps)
 
@@ -2323,6 +2346,8 @@ def backtesting_forecaster_multiseries(
         - step: Step of the forecast horizon at which the prediction was made,
         from `gap + 1` to `gap + steps`.
         - y_true: True value of the series (NaN if it is missing).
+        `step` and `y_true` are NaN for a predicted date that is not in the
+        series, which raises a `MissingValuesWarning`.
         - pred: Predicted values for the corresponding series and time steps.
 
         **New in version 0.27.0**: columns `step` and `y_true`.
@@ -2684,6 +2709,8 @@ def _backtesting_stats(
         - step: Step of the forecast horizon at which the prediction was made,
         from `gap + 1` to `gap + steps`.
         - y_true: True value of the series (NaN if it is missing).
+        `step` and `y_true` are NaN for a predicted date that is not in the
+        series, which raises a `MissingValuesWarning`.
         - pred: Predicted values for the corresponding series and time steps.
 
         **New in version 0.27.0**: columns `step` and `y_true`.
@@ -2906,10 +2933,20 @@ def _backtesting_stats(
     # set of its fold, gap included, so it goes from `gap + 1` to `gap + steps`
     # (fewer in an incomplete last fold). With several estimators, each date
     # has one row per estimator, and `estimator_id` goes first, as `level` in
-    # the multi-series backtesting and in the metrics table.
-    positions = y.index.get_indexer(backtest_predictions.index)
-    backtest_predictions.insert(0, 'y_true', y.iloc[positions].to_numpy())
-    backtest_predictions.insert(0, 'step', positions - test_iloc_starts + 1)
+    # the multi-series backtesting and in the metrics table. A predicted date
+    # that is not in `y` gets NaN in `y_true` and `step` (see
+    # `_get_prediction_positions`).
+    positions, is_missing = _get_prediction_positions(
+                                index            = y.index,
+                                prediction_index = backtest_predictions.index
+                            )
+    y_true = y.iloc[positions].to_numpy()
+    steps = positions - test_iloc_starts + 1
+    if is_missing.any():
+        y_true = np.where(is_missing, np.nan, y_true)
+        steps = np.where(is_missing, np.nan, steps)
+    backtest_predictions.insert(0, 'y_true', y_true)
+    backtest_predictions.insert(0, 'step', steps)
     backtest_predictions.insert(0, 'fold', fold_labels)
     if 'estimator_id' in backtest_predictions.columns:
         backtest_predictions.insert(
@@ -3120,6 +3157,8 @@ def backtesting_stats(
         - step: Step of the forecast horizon at which the prediction was made,
         from `gap + 1` to `gap + steps`.
         - y_true: True value of the series (NaN if it is missing).
+        `step` and `y_true` are NaN for a predicted date that is not in the
+        series, which raises a `MissingValuesWarning`.
         - pred: Predicted values for the corresponding series and time steps.
 
         **New in version 0.27.0**: columns `step` and `y_true`.
@@ -3315,6 +3354,8 @@ def _backtesting_foundation(
         - step: Step of the forecast horizon at which the prediction was made,
         from `gap + 1` to `gap + steps`.
         - y_true: True value of the series (NaN if it is missing).
+        `step` and `y_true` are NaN for a predicted date that is not in the
+        series, which raises a `MissingValuesWarning`.
         - pred: Predicted values.
 
         **New in version 0.27.0**: columns `step` and `y_true`.
@@ -3505,9 +3546,17 @@ def _backtesting_foundation(
 
     # NOTE: The step of each prediction is the position of its date in the test
     # set of its fold, gap included, so it goes from `gap + 1` to `gap + steps`
-    # (fewer in an incomplete last fold).
-    positions = span_index.get_indexer(backtest_predictions.index)
-    backtest_predictions.insert(2, 'step', positions - test_iloc_starts + 1)
+    # (fewer in an incomplete last fold). A predicted date that is not in any
+    # series gets NaN (see `_get_prediction_positions`); its `y_true` is NaN
+    # too, as any date without an observed value.
+    positions, is_missing = _get_prediction_positions(
+                                index            = span_index,
+                                prediction_index = backtest_predictions.index
+                            )
+    steps = positions - test_iloc_starts + 1
+    if is_missing.any():
+        steps = np.where(is_missing, np.nan, steps)
+    backtest_predictions.insert(2, 'step', steps)
 
     _warn_levels_not_predicted_multiseries(
         forecaster           = forecaster,
@@ -3760,6 +3809,8 @@ def backtesting_foundation(
         - step: Step of the forecast horizon at which the prediction was made,
         from `gap + 1` to `gap + steps`.
         - y_true: True value of the series (NaN if it is missing).
+        `step` and `y_true` are NaN for a predicted date that is not in the
+        series, which raises a `MissingValuesWarning`.
         - pred: Predicted values.
 
         **New in version 0.27.0**: columns `step` and `y_true`.
