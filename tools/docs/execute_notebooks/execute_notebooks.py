@@ -93,7 +93,6 @@ EXCLUDE_NOTEBOOKS = [
     "user_guides/sktime-pipelines.ipynb",
     "user_guides/migrate-from-prophet.ipynb",  # Needs prophet (not a dependency)
 
-    "faq/profiling-skforecast.ipynb",
     "faq/skforecast-benchmark.ipynb"
 ]
 
