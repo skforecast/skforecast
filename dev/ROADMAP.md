@@ -114,7 +114,6 @@ publicada (P1.1 de la sección 11) y hay que pasar `/release-note consolidate`.
 | MAINT-pandas3-final-crossenv | A/B acotado de las búsquedas de hiperparámetros con pandas 2 y pandas 3 (con y sin `pyarrow`) sobre el código final de la 0.28.0, para confirmar o no la pérdida del 10 al 20 % que vio un informe externo. La parte del arnés está hecha | Con el código final de la 0.28.0, a la vez que MAINT-bench-pandas3; no bloquea la publicación | S | Decidido el 2026-11-29 (Joaquín): hacerlo, sin bloquear la publicación; si no hay tiempo, descartarlo y decirlo aquí. Sin empezar | [detalle](roadmap_detalle/MAINT-pandas3-final-crossenv.md) |
 | MAINT-bench-pandas3 | Pasar `benchmarks/` a pandas 3 con una medición puente (pandas 2.3.3, y pandas 3 sin y con `pyarrow`) y volver a ejecutar `docs/faq/skforecast-benchmark.ipynb` antes de publicar la documentación | Con el código final de la 0.28.0 | S | Pendiente: con todo el código de la 0.28.0 fusionado. Estudios previos (2026-11-20 y 2026-11-29): el código no empeora frente a la 0.27.0; con pandas 3 y `pyarrow`, los costes ya conocidos (hasta 1,29) | [detalle](roadmap_detalle/MAINT-bench-pandas3.md) |
 | MAINT-docs-pandas3 | Reejecutar con pandas 3 los 5 notebooks cuyas salidas cambian: `[ns]` a `[us]` en `faq/cyclical-features-time-series`, `user_guides/forecasting-statistical-models` y `user_guides/forecasting-with-deep-learning-rnn-lstm`; `object` a `str` en `user_guides/categorical-features` y `user_guides/autoregressive-classification-forecasting` | Antes de publicar la 0.28.0 | S | Pendiente: cuando el entorno de la documentación use pandas 3 | R28 tabla de la sección 1 |
-| REL-ci-full-028 | Lanzar a mano (`workflow_dispatch`) sobre la 0.28.x `unit-tests.yml` (ubuntu, macOS y Windows, Python 3.11 a 3.14), `unit-tests-min-deps.yml` y `unit-tests-latest-deps.yml`, con el código final | Con las PR de la selección de la 0.28.0 fusionadas, antes de la PR a `main` | XS | Pendiente. El 2026-11-30 pasaron los tres enteros sobre `3e6d45121` (rama de #1553, el mismo código que la 0.28.x en `ac47703b5`). Repetirlos cuando entren #1550 y el resto de la selección | Sección 11, "Selección de la 0.28.0" |
 | DOC-028-changes-part6 | Añadir a `dev/review_028/CAMBIOS_028.md` (resumen para el equipo de la 0.28 frente a la 0.27, hasta #1545) una parte 6 con #1546, #1548, #1551, #1553, #1554 y las PR que entren. Su punto 12 de "Pendiente antes de publicar" da el fallo de #1551 como límite conocido, y "Fuera del alcance" da los tres primeros como arreglos por hacer | Cerrada la selección de la 0.28.0 (sección 11), antes de publicar | S | Pendiente (propuesta del 2026-11-29): con todas las PR a la vez | Sección 13 |
 | REL-conda-forge-028 | Feedstock de conda-forge al publicar: Python >=3.11, numpy >=2.0, pandas >=2.3,<4.0, scipy >=1.13, numba >=0.60, statsmodels >=0.14.6, matplotlib >=3.8.4 | Al publicar la 0.28.0 | XS | Pendiente: al publicar | R28 "DEP-python310" y "DEP-numpy2-pandas23" |
 | REL-skforecast-ai-python311 | Abrir un issue en `skforecast/skforecast-ai` para subir su mínimo a Python 3.11 y, después, actualizar `docs/skforecast-ai/skforecast-ai.md` (líneas 3 y 30 dicen 3.10) | Al publicar la 0.28.0 | XS | Pendiente | R28 "DEP-python310" |
@@ -407,8 +406,7 @@ sobre el orden de las cadenas.
 
 **Debe entrar (bloquea la publicación):**
 
-1. REL-ci-full-028 (sección 1): la CI completa sobre la 0.28.x, repetida con el código
-   final.
+1. REL-ci-full-028: hecho el 2026-12-01 sobre el código final (sección 13).
 2. El resto de la sección 1: MAINT-bench-pandas3 y MAINT-docs-pandas3 con el código final,
    DOC-028-changes-part6, `/release-note consolidate`, REL-conda-forge-028 y
    REL-skforecast-ai-python311.
@@ -424,8 +422,7 @@ DOC-skills-percentiles-stale (#1555), y MAINT-test-deps e ISSUE-1507 (#1554).
 acotado de las búsquedas, con el código cerrado y a la vez que MAINT-bench-pandas3; si no
 hay tiempo, se descarta y se dice en su fila. De él depende borrar `dev/pandas3_migration/`.
 
-**Orden:** REL-ci-full-028, MAINT-bench-pandas3 (con el A/B de
-MAINT-pandas3-final-crossenv) y MAINT-docs-pandas3; DOC-028-changes-part6 y
+**Orden:** MAINT-bench-pandas3 (con el A/B de MAINT-pandas3-final-crossenv) y MAINT-docs-pandas3; DOC-028-changes-part6 y
 `/release-note consolidate`, con el punto (2) de DOC-foundation-install-notes (una nota de
 la 0.28.0, que no depende de #1532) y la frase de limitación conocida de
 QW-foundation-preloaded-clone; publicar, y después REL-conda-forge-028 y
@@ -923,7 +920,7 @@ Se vacía al publicar la 0.28.0. Todo fusionado en `0.28.x`.
   `pd.DateOffset(hours=3)`. Sigue igual, por pandas: un índice semimensual sin frecuencia no
   se infiere y da horas con aviso. El extra `test` lleva `pandas[parquet]>=2.3, <4.0`, como
   el core. Comprobado el 2026-11-30 en Windows con pandas 2.3.3 y 3.1.1 (`tests_calendar`,
-  190 passed); Linux, macOS y la suite completa, sin comprobar (CI de REL-ci-full-028). Las
+  190 passed); Linux, macOS y la suite completa, en la CI de REL-ci-full-028 (2026-12-01). Las
   filas retiradas se leen en el historial (`git show ad450f5c5:dev/ROADMAP.md`).
 - DOC-warning-panel-paths y DOC-skills-percentiles-stale: #1555. Los notebooks de la
   documentación ya no publican rutas de la máquina que los ejecutó:
@@ -949,8 +946,15 @@ Se vacía al publicar la 0.28.0. Todo fusionado en `0.28.x`.
   con clases enteras o booleanas de `ForecasterRecursiveClassifier`. La causa de esas
   fechas sigue abierta, en BUG-utc-midnight-anchored-freq y BUG-daily-utc-steps-ambiguous.
   Comprobado el 2026-12-01 en Windows con pandas 2.3.3 y 3.1.1 (`model_selection/tests`);
-  Linux, macOS y la suite completa, sin comprobar (CI de REL-ci-full-028). La fila retirada
+  Linux, macOS y la suite completa, en la CI de REL-ci-full-028 (2026-12-01). La fila retirada
   se lee en el historial (`git show c6b0296b7:dev/ROADMAP.md`).
+- REL-ci-full-028: sin PR. Las tres CI completas pasaron el 2026-12-01 sobre la 0.28.x en
+  `d6134346a`, el código final de la 0.28.0: `unit-tests.yml` (Ubuntu, macOS y Windows con
+  Python 3.11 a 3.14, y Ubuntu 3.12 con `pandas<3`; run 46642341754),
+  `unit-tests-min-deps.yml` (8935 passed, 27 skipped; run 46642347663) y
+  `unit-tests-latest-deps.yml` (Python 3.12 a 3.14; run 46642353632). Si entra más código
+  antes de publicar, hay que repetirlas. La fila retirada se lee en el historial
+  (`git show d6134346a:dev/ROADMAP.md`).
 - PERF-predict-numpy, bloque A: #1516.
 - PERF-multiseries-names-pyarrow: #1530 (`predict` y backtesting de multiserie, del 21 al 86 %,
   mismos resultados; informe en MSPERF `MEDIDAS.md` §17). Hallazgos previos sin tocar, en MSPERF
