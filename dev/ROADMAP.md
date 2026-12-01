@@ -147,8 +147,8 @@ publicada (P1.1 de la sección 11) y hay que pasar `/release-note consolidate`.
 
 | ID | Qué | Prioridad | Requiere | Esfuerzo | Estado | Detalle |
 |---|---|---|---|---|---|---|
-| BUG-04 | `clone` descarta el pipeline precargado por el usuario (modelos afinados): resultado erróneo silencioso | P1 | | M | No empezado. Falta escribir el plan nuevo a partir del anexo A (la rama del primer arreglo se borró). Aplazado a la 0.29 (Joaquín, 2026-11-29), con la revisión de los adaptadores y FOUND-timeh2o: el arreglo cambia el contrato de todos los adaptadores (`_REQUIRED_CLASS_ATTRIBUTES`). Su salvaguarda, QW-foundation-preloaded-clone, se aplaza con él | Anexo A; R27-repro/BUG-04.py; R27-verify/BUG-04-repro.md |
-| QW-foundation-preloaded-clone | Mientras BUG-04 siga abierto: avisar cuando `backtesting_foundation` o una búsqueda clonen un `FoundationModel` con un modelo precargado por el usuario (`pipeline`, `model` o `module`), que el clon descarta para volver a cargar los pesos de `model_id`, y decirlo en el docstring de esos parámetros y como limitación conocida en las notas de la 0.28.0. Para el aviso, guardar en el `__init__` del adaptador si el objeto lo pasó el usuario (un backend cargado de forma perezosa no cuenta). Si el aviso no se hace, al menos la nota | P1 (salvaguarda de BUG-04) | | XS a S | Aplazado a la 0.29 con BUG-04 y la revisión de los adaptadores (Joaquín, 2026-11-29). Propuesta, por valorar: en la 0.28.0, solo la frase de limitación conocida en las notas. Se retira al arreglar BUG-04 | Anexo A; las notas de `FoundationModel.get_params` ya dicen que el modelo precargado se excluye del clon |
+| BUG-04 | `clone` descarta el pipeline precargado por el usuario (modelos afinados): resultado erróneo silencioso | P1 | | M | No empezado. Falta escribir el plan nuevo a partir del anexo A (la rama del primer arreglo se borró). Aplazado (Joaquín, 2026-11-29), con la revisión de los adaptadores y FOUND-timeh2o: el arreglo cambia el contrato de todos los adaptadores (`_REQUIRED_CLASS_ATTRIBUTES`). Su salvaguarda, QW-foundation-preloaded-clone, se aplaza con él, salvo su nota en la 0.28.0 | Anexo A; R27-repro/BUG-04.py; R27-verify/BUG-04-repro.md |
+| QW-foundation-preloaded-clone | Mientras BUG-04 siga abierto: avisar cuando `backtesting_foundation` o una búsqueda clonen un `FoundationModel` con un modelo precargado por el usuario (`pipeline`, `model` o `module`), que el clon descarta para volver a cargar los pesos de `model_id`, y decirlo en el docstring de esos parámetros y como limitación conocida en las notas de la 0.28.0. Para el aviso, guardar en el `__init__` del adaptador si el objeto lo pasó el usuario (un backend cargado de forma perezosa no cuenta). Si el aviso no se hace, al menos la nota | P1 (salvaguarda de BUG-04) | | XS a S | Aplazado con BUG-04 y la revisión de los adaptadores (Joaquín, 2026-11-29). En la 0.28.0, solo la frase de limitación conocida en las notas (Joaquín, 2026-12-01). Se retira al arreglar BUG-04 | Anexo A; las notas de `FoundationModel.get_params` ya dicen que el modelo precargado se excluye del clon |
 | FOUND-adapter-arg | Argumento `adapter` en `FoundationModel` (nombre o clase) para cargar checkpoints locales o de repositorios propios; `model_id` describe los pesos | P2 | | S a M | No empezado (`_resolve_adapter` sigue por prefijo) | Anexo A |
 | FOUND-plan-02 | Cambios comunes: error con contexto todo NaN (D11), tabla `_UNSUPPORTED_MODEL_IDS` (D-REG), cuantiles a `float` (D-Q), helper de versión mínima (D-VER), `stacklevel` dinámico (el helper ya existe: `skforecast/utils/_warnings.py:_find_stack_level`), textos X-8 | P2 (por FOUND-plan-03) | D-FAR | S a M | No empezado. Va antes que 03 a 09 | FAR `02_common.md` |
 | FOUND-plan-03 | TS-ICL: atributo `requires_single_series_with_exog`, `supports_past_only_covariates=False`, cuantiles vía `Decimal`, guarda de horizonte >672, aviso MPS, `context_length>4096` | P2 | FOUND-plan-02 | S a M | No empezado, prioridad alta. TSI-P2 hay que reescribirlo: desde #1479 `FoundationModel` ya quita las columnas solo pasadas | FAR `03_tsicl.md` |
@@ -236,9 +236,9 @@ publicada (P1.1 de la sección 11) y hay que pasar `/release-note consolidate`.
 | ISSUE-1508 | `transformer_exog` que devuelve numpy con una columna de texto: todas las exógenas pasan a `object` y `categorical_features='auto'` codifica también las numéricas, sin aviso | P2 | | S | Abierto. Dato para D-CAT-LIST (2026-11-25): hoy una lista limita qué columnas se codifican; con la opción (a) dejaría de proteger de este bug, así que iría antes de CAT-list-union | [#1508](https://github.com/skforecast/skforecast/issues/1508) |
 | BUG-ms-exog-none-bool | Multiserie: si una serie no tiene exog, las columnas `int` pasan a `float64` y una `bool` a `object`; con `categorical_features='auto'` la `bool` se codifica entonces como categórica, y con `None` LightGBM falla en `fit` | P2 | | S | Reproducido el 2026-11-19. Relacionado con ISSUE-1509. Mismo patrón en `predict` con pandas 2, y tiene un caso de aceptación en `predict` | [detalle](roadmap_detalle/BUG-ms-exog-none-bool.md) |
 | BUG-ms-predict-empty-levels-window | `ForecasterRecursiveMultiSeries.predict` con `levels=[]`, `last_window` y `exog` lanza el `ValueError: No objects to concatenate` de pandas en lugar del error propio, que sí sale sin `last_window`. Comprobar `levels=[]` antes de usar la ventana | P4 | | XS | Reproducido el 2026-11-24 en 0.27.0 y 0.28.x. Un test de `test_predict.py` fija el comportamiento actual: cambiarlo al arreglarlo | [detalle](roadmap_detalle/BUG-ms-predict-empty-levels-window.md) |
-| CAT-T4 (antes HANDOFF-T4) | `categorical_features='auto'` sin categóricas resetea la configuración del usuario y da un aviso falso en cada refit; la guía `categorical-features.ipynb` dice "will have no effect" | P2 | | S | Reproducido. Decidido (D-T4 = (a)): avisar una vez en `__init__`, quitar los avisos de `fit` y corregir la guía. A la 0.29 en la selección de la 0.28.0 | [detalle](roadmap_detalle/CAT-T4.md) |
+| CAT-T4 (antes HANDOFF-T4) | `categorical_features='auto'` sin categóricas resetea la configuración del usuario y da un aviso falso en cada refit; la guía `categorical-features.ipynb` dice "will have no effect" | P2 | | S | Reproducido. Decidido (D-T4 = (a)): avisar una vez en `__init__`, quitar los avisos de `fit` y corregir la guía. Aplazado en la selección de la 0.28.0 | [detalle](roadmap_detalle/CAT-T4.md) |
 | CAT-list-incomplete | En los forecasters de una serie, lo que queda de BUG-ms-fit-dataframe-categorical (#1548): el aviso de una `category` que `categorical_features` no gestiona y el error claro para una `category` de texto fuera de la lista | P2 | D-CAT-LIST | S | Sin empezar; depende de D-CAT-LIST: con (a), solo el aviso; con (b), el error; con (c), los dos. Reutiliza los textos de #1548 | [detalle](roadmap_detalle/CAT-list-incomplete.md) |
-| CAT-list-union | Que una lista en `categorical_features` signifique "las columnas que detecta `'auto'` más las de la lista": sirve para forzar la inclusión, no para excluir. Hoy la lista es exacta y una columna no numérica fuera de ella llega sin codificar | P2 (propuesta, por revisar en la valoración) | D-CAT-LIST | S | Propuesto por Joaquín el 2026-11-24, sin valorar: hay que valorarlo de nuevo con los casos reproducidos. Si sale (a), a la 0.29 y con ISSUE-1508 antes | [detalle](roadmap_detalle/CAT-list-union.md) |
+| CAT-list-union | Que una lista en `categorical_features` signifique "las columnas que detecta `'auto'` más las de la lista": sirve para forzar la inclusión, no para excluir. Hoy la lista es exacta y una columna no numérica fuera de ella llega sin codificar | P2 (propuesta, por revisar en la valoración) | D-CAT-LIST | S | Propuesto por Joaquín el 2026-11-24, sin valorar: hay que valorarlo de nuevo con los casos reproducidos. Si sale (a), con ISSUE-1508 antes | [detalle](roadmap_detalle/CAT-list-union.md) |
 | CAT-high-cardinality-warning | Aviso cuando una columna que el forecaster codifica como categórica tiene tantas categorías que casi seguro no lo es: un `float` continuo en la lista o una exog de fechas con `'auto'`. En `predict` casi todo son categorías no vistas, sin aviso | P3 (propuesta, por valorar) | | S | Propuesto el 2026-11-26, sin valorar. Por decidir: el umbral, si aplica a los cinco forecasters y si las fechas merecen un error | [detalle](roadmap_detalle/CAT-high-cardinality-warning.md) |
 | BUG-hgb-categorical-array | `HistGradientBoostingRegressor(categorical_features=np.array([...]))` con más de un elemento y `categorical_features='auto'` en el forecaster: `fit` falla con un `ValueError` de numpy ("truth value of an array...") que no nombra el parámetro | P3 | | XS | Reproducido el 2026-11-26 en `ForecasterRecursiveMultiSeries` y `ForecasterRecursive`. Junto con CAT-T4 (misma función) | [detalle](roadmap_detalle/BUG-hgb-categorical-array.md) |
 | BUG-bayes-osa-categorical-param | En la búsqueda bayesiana con `OneStepAheadFold`, si el `search_space` incluye un parámetro categórico del estimador (`feature_types`, `enable_categorical`, `categorical_features`), el valor del trial se pisa con el cacheado por lags | P4 | | S | Deducido del código el 2026-11-26, sin ejecutar: reproducirlo antes de arreglarlo. Caso raro. Ya está en `origin/0.28.x` | [detalle](roadmap_detalle/BUG-bayes-osa-categorical-param.md) |
@@ -300,9 +300,9 @@ publicada (P1.1 de la sección 11) y hay que pasar `/release-note consolidate`.
 
 | ID | Qué | Prioridad | Requiere | Esfuerzo | Estado | Detalle |
 |---|---|---|---|---|---|---|
-| BUG-ets-freeze-params | Con error o estacionalidad multiplicativos, `Ets` acepta niveles y predicciones no positivos: `backtesting_stats` con un `Ets` automático y `freeze_params=True` (por defecto) puede predecir -1e10. Desde la 0.27.0 | P1 | | S | El arreglo de #1550 (`5f020a070`) empeora o rechaza 9 ajustes válidos: a la 0.29 (Joaquín, 2026-12-01). Propuesta en dos fases, por valorar con Javier. Remedio: `freeze_params=False` | [detalle](roadmap_detalle/BUG-ets-freeze-params.md); scripts en `dev/ets_freeze_params/` |
+| BUG-ets-freeze-params | Con error o estacionalidad multiplicativos, `Ets` acepta niveles y predicciones no positivos: `backtesting_stats` con un `Ets` automático y `freeze_params=True` (por defecto) puede predecir -1e10. Desde la 0.27.0 | P1 | | S | El arreglo de #1550 (`5f020a070`) empeora o rechaza 9 ajustes válidos: aplazado (Joaquín, 2026-12-01). Propuesta en dos fases, por valorar con Javier. Remedio: `freeze_params=False` | [detalle](roadmap_detalle/BUG-ets-freeze-params.md); scripts en `dev/ets_freeze_params/` |
 | BUG-stats-last-window (antes HANDOFF-STATS-LW) | `ForecasterStats.fit(store_last_window=False)` y después `predict(last_window=...)`: `AttributeError: 'NoneType' object has no attribute 'name'` (el `rename` que añadió T6). Pasa con Arima y Sarimax | P2 | | S | Reproducido el 2026-11-19 | UTILS §5; R27 §5 (HANDOFF-STATS-LW) |
-| QW-ets-m-over-24-silent | `Ets(m=52)` (cualquier `m > 24`) ajusta sin avisar un modelo sin estacionalidad: en una serie semanal con estacionalidad anual selecciona `Ets(AAdN)` | P2 | | XS | Hecho en `5f020a070` (#1550): `IgnoredArgumentWarning` en la selección automática (no con `seasonal=False`), docstring y skill. Aplazado a la 0.29 con BUG-ets-freeze-params, del mismo commit | Hallazgo H4 de la revisión del selector (`58e09f9:dev/forecaster_finder/REVISION.md`); ningún notebook de `docs/` usa `m > 24` (2026-12-01) |
+| QW-ets-m-over-24-silent | `Ets(m=52)` (cualquier `m > 24`) ajusta sin avisar un modelo sin estacionalidad: en una serie semanal con estacionalidad anual selecciona `Ets(AAdN)` | P2 | | XS | Hecho en `5f020a070` (#1550): `IgnoredArgumentWarning` en la selección automática (no con `seasonal=False`), docstring y skill. Aplazado con BUG-ets-freeze-params, del mismo commit | Hallazgo H4 de la revisión del selector (`58e09f9:dev/forecaster_finder/REVISION.md`); ningún notebook de `docs/` usa `m > 24` (2026-12-01) |
 | PERF-02 | Ajuste de Ets y Sarimax de 3 a 70 veces más lento con carga en la máquina | P3 | | S | Volver a medir: BUG-08 (#1425) cambió el escenario | R27 §4; R27-repro/PERF-02.py |
 | DEP-arima-dictstyle | `FutureWarning` sin versión desde la 0.22 (`_arima_base.py`) | P3 | D-ARIMA | S | Decisión pendiente D-ARIMA | R27 §6 |
 | PERF-arima-seasonal-kalman | Kalman de Arima estacional más rápido (14 ms por evaluación, 729 evaluaciones con n=5000 y m=24) | P4 | | L | | R27 §5; `402be62d6:dev/roadmap_0.27.0/work/lens_stats.md` |
@@ -369,7 +369,7 @@ Cerradas el 2026-11-20, cada una en la fila de su elemento: D-NP2 = (a') (BUG-ms
 | D-NP6 | BUG-equivalent-date-nan | NaN en `y`: propagarlo en los dos caminos (`offset` entero y `DateOffset`) o saltarlo en los dos |
 | D-SKIPFOLDS | BUG-backtesting-refit-skipfolds | Qué significa saltar un fold con refit intermitente y `skip_folds`: si es intencionado que el entrenamiento se vuelva a extraer aunque ese fold no se ajuste, y que una serie se prediga con un modelo que no la vio |
 | D-PERF03 | PERF-03 | Si las métricas en numpy pueden diferir en el último bit de las de scikit-learn (4e-16 en un caso) |
-| D-CAT-LIST | CAT-list-union | Qué significa una lista en `categorical_features`: (a) lo que detecta `'auto'` más lo listado; (b) la lista exacta, con un error claro en `fit` si una columna no numérica queda fuera; (c) como está, con los puntos (2) y (7) de BUG-ms-fit-dataframe-categorical (aviso para la `category` de enteros y error claro para el texto). Propuesta de Joaquín (2026-11-24): (a), pendiente de la valoración que pide la fila. Desde el 2026-11-25 no bloquea la PR 1 de BUG-ms-fit-dataframe-categorical: solo condiciona CAT-list-incomplete y CAT-list-union. Para la valoración: con (a), una lista deja de limitar qué columnas se codifican y ya no protege del bug de ISSUE-1508 (un `transformer_exog` que devuelve numpy con una columna de texto: `'auto'` detecta todas las columnas como categóricas), así que ISSUE-1508 tendría que ir antes; deducido de la definición de (a) y del issue, sin ejecutar. Si sale (a), CAT-list-union va a la 0.29 (cambia modelos sin aviso en los forecasters de una serie) y la 0.28.0 lleva solo el aviso |
+| D-CAT-LIST | CAT-list-union | Qué significa una lista en `categorical_features`: (a) lo que detecta `'auto'` más lo listado; (b) la lista exacta, con un error claro en `fit` si una columna no numérica queda fuera; (c) como está, con los puntos (2) y (7) de BUG-ms-fit-dataframe-categorical (aviso para la `category` de enteros y error claro para el texto). Propuesta de Joaquín (2026-11-24): (a), pendiente de la valoración que pide la fila. Desde el 2026-11-25 no bloquea la PR 1 de BUG-ms-fit-dataframe-categorical: solo condiciona CAT-list-incomplete y CAT-list-union. Para la valoración: con (a), una lista deja de limitar qué columnas se codifican y ya no protege del bug de ISSUE-1508 (un `transformer_exog` que devuelve numpy con una columna de texto: `'auto'` detecta todas las columnas como categóricas), así que ISSUE-1508 tendría que ir antes; deducido de la definición de (a) y del issue, sin ejecutar. Si sale (a), CAT-list-union no entra en la 0.28.0 (cambia modelos sin aviso en los forecasters de una serie) y la 0.28.0 lleva solo el aviso |
 | D-CALIBRATED | CAT-calibrated-native | Qué hace el clasificador con un boosting dentro de `CalibratedClassifierCV`: (a) configurar las categóricas nativas en el modelo interno, que es lo que el forecaster pretendía (calibrar deja de cambiar cómo se tratan los lags); cambia los modelos de quien hoy calibra, necesita las guardas de la fila y reejecutar la celda de la guía de clasificación; (b) que `use_native_categoricals` sea `False` con el envoltorio, como con un `Pipeline` (CAT-T3): casi gratis, pero `features_encoding='categorical'` pasaría a dar `ValueError`, y está sin verificar que no cambie ningún modelo. Sin propuesta todavía |
 | D-ORDEN | Todo | Nivel de cada fila, columna "Requiere" y orden y cadenas de la sección 11 (propuesta del 2026-11-21, por revisar) |
 
@@ -417,49 +417,18 @@ sobre el orden de las cadenas.
 sección 13: BUG-backtesting-ytrue-missing-date (#1556), DOC-warning-panel-paths y
 DOC-skills-percentiles-stale (#1555), y MAINT-test-deps e ISSUE-1507 (#1554).
 
-**PR abiertas contra la 0.28.x (propuesta):** #1550 (página para elegir el forecaster y
-arreglos de Ets y Arima), a la 0.29, con su arreglo de Ets (decisión de Joaquín,
-2026-12-01): se pensó sacarlo en una PR aparte para la 0.28.0, pero empeora o rechaza
-algunos ajustes válidos; queda en BUG-ets-freeze-params y QW-ets-m-over-24-silent, para
-revisarlo con Javier. #1520
-(STUDY-fit-insample-binning) y #1476 (guía de ISSUE-1131) entran si están listas a tiempo;
-después de #1520, TEST-catboost-default-iterations. #1532 (adaptador ci-proto, externa), a la
-0.29, con la revisión de los adaptadores, para que nazca con el contrato nuevo de BUG-04.
-#1492 (plan de SEARCH-initial-trials) no afecta a la versión.
+**PR abiertas contra la 0.28.x:** no entran en esta versión (decisión de Joaquín,
+2026-12-01).
 
 **Decidido el 2026-11-29, no bloquea:** MAINT-pandas3-final-crossenv se cierra con un A/B
 acotado de las búsquedas, con el código cerrado y a la vez que MAINT-bench-pandas3; si no
 hay tiempo, se descarta y se dice en su fila. De él depende borrar `dev/pandas3_migration/`.
 
-**Si sobra tiempo (P2, previos), en este orden:** la valoración de D-CAT-LIST (sin código),
-BUG-search-osa-direct-categorical, BUG-ms-exog-none-bool con ISSUE-1509 y
-CAT-list-incomplete (la parte de los forecasters de una serie, según D-CAT-LIST). El resto
-de los P2, por la subsección "P2, por grupos".
-
-**A la 0.29:**
-
-- Foundation, como un bloque: primero BUG-04 con FOUND-plan-02 (los dos cambian el contrato
-  de todos los adaptadores) y, si se quiere, FOUND-adapter-arg (toca `_resolve_adapter`);
-  después FOUND-timeh2o sobre esa base, los planes 03 a 09 con QW-05 y
-  FOUND-moirai-context-length, y al final FOUND-plan-10-rerun. Las decisiones D-TIMEH2O
-  (D1, la licencia, bloquea el adaptador) y D-FAR, cuanto antes: cuestan días de calendario.
-- QW-foundation-preloaded-clone, con BUG-04 (decisión de Joaquín, 2026-11-29): deja de
-  hacer falta cuando BUG-04 se arregle.
-- #1550 entera (la página del selector, Arima y Ets), con BUG-ets-freeze-params (la
-  propuesta en dos fases, con Javier) y QW-ets-m-over-24-silent, que van en el mismo
-  commit (decisión de Joaquín, 2026-12-01).
-- MAINT-ms-fit-numpy-estimator (cinco cambios de comportamiento sin decidir, y sin
-  comprobar con las versiones mínimas, en Linux, en macOS ni con la suite completa) y
-  MAINT-save-versions.
-- Lo que ya mandaba a la 0.29 la selección anterior: CAT-list-union con ISSUE-1508 si
-  D-CAT-LIST sale (a), CAT-T4, CAT-calibrated-native (D-CALIBRATED), CAT-T2,
-  MAINT-ms-predict-core y el rendimiento P3 y P4 de la subsección "Rendimiento y numpy
-  interno".
-
-**Orden:** las PR que entran;
-REL-ci-full-028; con el código cerrado, MAINT-bench-pandas3
-(con el A/B de MAINT-pandas3-final-crossenv) y MAINT-docs-pandas3; DOC-028-changes-part6 y
-`/release-note consolidate`; publicar, y después REL-conda-forge-028 y
+**Orden:** REL-ci-full-028, MAINT-bench-pandas3 (con el A/B de
+MAINT-pandas3-final-crossenv) y MAINT-docs-pandas3; DOC-028-changes-part6 y
+`/release-note consolidate`, con el punto (2) de DOC-foundation-install-notes (una nota de
+la 0.28.0, que no depende de #1532) y la frase de limitación conocida de
+QW-foundation-preloaded-clone; publicar, y después REL-conda-forge-028 y
 REL-skforecast-ai-python311.
 
 Sin comprobar: en la revisión no se ejecutó ningún script; que cada P2 sea previo sale de lo
@@ -471,11 +440,12 @@ que dice su fila.
    ninguno abierto. Los de la revisión de la 0.28.x están cerrados (sección 13), y
    BUG-ms-backtesting-inplace-pipeline, que con CatBoost pasó de un error a predicciones
    erróneas con #1551, es P4 por lo raro del caso (Joaquín, 2026-11-30).
-2. BUG-04 (M; falta escribir el plan; cadena C3): aplazado a la 0.29, con la revisión de los
-   adaptadores, igual que su salvaguarda, QW-foundation-preloaded-clone.
+2. BUG-04 (M; falta escribir el plan; cadena C3): aplazado, con la revisión de los
+   adaptadores, igual que su salvaguarda, QW-foundation-preloaded-clone, salvo su frase en
+   las notas de la 0.28.0.
 3. BUG-ets-freeze-params (S; sección 7): previo (desde la 0.27.0), así que no bloquea.
-   Aplazado a la 0.29 (Joaquín, 2026-12-01), para decidir con Javier el arreglo de #1550 y
-   la propuesta en dos fases.
+   Aplazado (Joaquín, 2026-12-01), para decidir con Javier el arreglo de #1550 y la
+   propuesta en dos fases.
 
 ### P2, por grupos
 
@@ -528,7 +498,9 @@ orden de la subsección "Rendimiento y numpy interno".
 - **C3. Foundation afinados:** BUG-04, después FOUND-adapter-arg y FOUND-finetune-small; también
   después de BUG-04, FOUND-moirai-context-length y QW-05 (y tras este, FOUND-skops).
   FOUND-adapter-arg convive con la tabla de ids no soportados de FOUND-plan-02: no en
-  paralelo.
+  paralelo. BUG-04 va con FOUND-plan-02 (C4), porque los dos cambian el contrato de todos
+  los adaptadores, y FOUND-timeh2o, después, sobre esa base; D-TIMEH2O (D1, la licencia,
+  bloquea el adaptador), cuanto antes: cuesta días de calendario.
 - **C4. Planes de foundation:** D-FAR, FOUND-plan-02 (con MAINT-far-freeze-files), después 03,
   04, 05, 06 y 09 en cualquier orden, y 07 antes de 08 (MAINT-numpy-timedelta-warning, con
   07); al final, FOUND-plan-10-rerun. FOUND-plan-10-ci es independiente.
@@ -1003,7 +975,7 @@ Copiado de la sección 3.1 de R28 (2026-11-11).
 
 **Decisión.** El arreglo de BUG-04 no entró en la 0.27.0: el tema (usar y cargar modelos
 foundation afinados) resultó más grande que el bug. Se planifica entero en la 0.28.0
-(aplazado a la 0.29 el 2026-11-29: fila BUG-04). El plan antiguo (`PLAN_UnifiedFinetunedCheckpoint.md`, parámetro común `finetuned_checkpoint`) se
+(aplazado el 2026-11-29: fila BUG-04). El plan antiguo (`PLAN_UnifiedFinetunedCheckpoint.md`, parámetro común `finetuned_checkpoint`) se
 eliminó el 2026-11-11 por desactualizado: **falta crear un plan nuevo** a partir de lo de
 abajo (la revisión propone otro diseño: un argumento `adapter`).
 

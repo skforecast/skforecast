@@ -23,7 +23,7 @@ borra con la PR que cierre la fila.
   portátil enchufado y sin otras cargas.
 - **Cómo se cierra**: con menos del 5 % de diferencia, "no confirmado" (umbral propuesto,
   ajustable). Si se confirma, una frase en `docs/faq/pandas-2-and-pandas-3.md` y una fila de
-  rendimiento para la 0.29. En los dos casos la fila se cierra y la versión se publica.
+  rendimiento. En los dos casos la fila se cierra y la versión se publica.
 - **Qué se sabe hoy de las búsquedas**: el informe externo (2026-11-20; pandas 3.1.1 con
   `pyarrow`, una sola ronda) vio del 10 al 20 % más de tiempo con pandas 3 en las de esos
   cinco artículos, con LightGBM, XGBoost y HistGradientBoosting. Sin confirmar: con la

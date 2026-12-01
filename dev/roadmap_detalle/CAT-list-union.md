@@ -50,7 +50,7 @@ cierre la fila.
   para `None` y el error de texto fuera de la lista sobraría; esa parte está en
   CAT-list-incomplete. No sustituye a la conversión de la `category` de enteros de
   PERF-exog-float-matrix (#1542), que sigue haciendo falta con `None`.
-- **Versión**: si se elige (a), va a la 0.29, porque cambia modelos sin aviso en los
+- **Versión**: si se elige (a), no entra en la 0.28.0, porque cambia modelos sin aviso en los
   forecasters de una serie, y con ISSUE-1508 antes. La 0.28.0 llevaría el aviso de
   CAT-list-incomplete como preaviso.
 
@@ -120,7 +120,7 @@ tests fijan el comportamiento actual; y si hace falta un ciclo de aviso.
 Cambia los puntos (2) y (7) de BUG-ms-fit-dataframe-categorical (D-NP2 = (a')): el aviso de
 `category` sin gestionar quedaría solo para `None` y el error de texto fuera de la lista
 sobraría. Desde el 2026-11-25 esa parte está en CAT-list-incomplete y la PR 1 de esa fila ya
-no espera a la decisión. Si se elige (a), va a la 0.29 (cambia modelos sin aviso en los
+no espera a la decisión. Si se elige (a), no entra en la 0.28.0 (cambia modelos sin aviso en los
 forecasters de una serie, justo antes de publicar) y con ISSUE-1508 antes; la 0.28.0
 llevaría el aviso de CAT-list-incomplete como preaviso.
 
