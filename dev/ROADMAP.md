@@ -163,7 +163,7 @@ publicada (P1.1 de la sección 11) y hay que pasar `/release-note consolidate`.
 | FE-02 | `past_only_exog` en `backtesting_foundation` y `bayesian_search_foundation` | P3 | | S | No empezado (BUG-10, requisito, hecho en #1479) | R27 §3 |
 | GAP-foundation-backtesting-interval | `interval` en `backtesting_foundation` (hoy solo `quantiles`) | P3 | BUG-06 | S | Después de BUG-06 | R27 §6 |
 | PERF-01 | `backtesting_foundation` llama al modelo una vez por fold aunque es zero-shot (3,4 veces más rápido con una serie, nada con 50) | P3 | | M | No empezado | R27 §4; R27-repro/PERF-01.py |
-| FOUND-timeh2o | Adaptador TimeH2O (h2ofm, `h2oai/timeh2o-v1`). Especificación completa con esqueleto ejecutable (#1453). Antes de implementar, revisión ligera: base `0.28.x`, Python 3.11, la exog solo pasada ya la filtra `FoundationModel`, Timestral se fusionó con su propio `_warn_if_constant_known_covariates` (D15), recontar adaptadores, requisitos de §11 en `a1a837b4a^` | P3 | D-TIMEH2O | M | Decisión pendiente D-TIMEH2O (D1, licencia no comercial, bloquea el resto) | `dev/timeh2o_adapter/research_timeh2o_adapter.md` (§0 "Estado y cómo retomar") |
+| FOUND-timeh2o | Adaptador TimeH2O (h2ofm, `h2oai/timeh2o-v1`): covariables futuras numéricas y categóricas, lotes heterogéneos y cualquier cuantil. Pesos gated, con licencia no comercial y no productiva | P3 | | M | No empezado. Decisiones tomadas y especificación al día con `0.28.x` (2026-12-01). Se implementa en cuatro partes con revisión, en la rama `feature/timeh2o-adapter`. Sin decidir si entra en la 0.28.0 | `dev/timeh2o_adapter/research_timeh2o_adapter.md` (§0 "Estado y cómo retomar" y §7, el plan) |
 | FOUND-ci-ideas | XC-7 (invariantes genéricas en el smoke), XC-12 (carril de CI con la versión mínima de cada backend), matriz del workflow generada desde `adapters.toml` | P4 | | S a M | Ideas sin plan propio | FAR `evidence/cross_cutting.md`; `10_docs_ci.md` §8 |
 | FOUND-t0-options | Opciones de `tfc-t0` que #1478 dejó en el valor por defecto: `symmetric_averaging`, `clip_nonnegative`, `snap_integers`, covariables HISTORICAL, `drop_constant_covariates` (T0-P8, D5) | P4 | | S | Pospuesto en #1478 | `91a8d2f13:dev/foundation_adapters_review/01_t0.md`; `evidence/t0/options_060.log` |
 | FOUND-suppress-warnings | `suppress_warnings` en `ForecasterFoundation.predict*` (hueco de consistencia con ML) | P4 | | S | No empezado | R27 §5 |
@@ -346,7 +346,7 @@ Una línea cada uno; retomar si aparece demanda. Detalle en R27 §7.
 ## 10. Decisiones pendientes
 
 Las de producto, con la propuesta que se hizo. Cerrar antes de implementar el elemento.
-Cerradas el 2026-11-20, cada una en la fila de su elemento: D-NP2 = (a') (BUG-ms-fit-dataframe-categorical), D-NP3 = todo a float, NA a NaN (PERF-exog-float-matrix, hecho en #1542, sección 13), D-T3 = (a) (CAT-T3, hecho en #1544, sección 13), D-T4 = (a) (CAT-T4) y D-PREDICT-PUBLIC = no (PERF-predict-numpy).
+Cerradas el 2026-11-20, cada una en la fila de su elemento: D-NP2 = (a') (BUG-ms-fit-dataframe-categorical), D-NP3 = todo a float, NA a NaN (PERF-exog-float-matrix, hecho en #1542, sección 13), D-T3 = (a) (CAT-T3, hecho en #1544, sección 13), D-T4 = (a) (CAT-T4) y D-PREDICT-PUBLIC = no (PERF-predict-numpy). Cerrada el 2026-12-01: D-TIMEH2O (las quince decisiones de la especificación de FOUND-timeh2o, cada una en su campo `Decisión:`, sección 6).
 
 | ID | Elemento | Pregunta y propuesta |
 |---|---|---|
@@ -358,7 +358,6 @@ Cerradas el 2026-11-20, cada una en la fila de su elemento: D-NP2 = (a') (BUG-ms
 | D-ARIMA | DEP-arima-dictstyle | Retirar el `FutureWarning` o fijar la versión en que se cumple |
 | D-1131 | ISSUE-1131 | Alcance de lo que no cubren FE-02 y #1476 |
 | D-NJOBS | NJOBS-cpu-count | `cpu_count()` frente a `cpu_count() - 1` |
-| D-TIMEH2O | FOUND-timeh2o | D1 (licencia no comercial y no productiva) y D2 a D15 de la especificación (campo "Decisión" vacío) |
 | D-FAR | FOUND-plan-02 a 09 | Unas 27 decisiones de la sección 4 de `foundation_adapters_review/README.md` (D1 a D3 ya se tomaron en #1478, opción a) |
 | D-NP4 | PERF-backtesting-ms-fast-path | Alcance de la primera versión. Propuesta: sin refit, `interval=None`, sin `return_predictors`, `n_jobs=1`, y `transformer_exog=None` o una lista blanca de transformadores fila a fila; el resto, por el camino actual |
 | D-NP6 | BUG-equivalent-date-nan | NaN en `y`: propagarlo en los dos caminos (`offset` entero y `DateOffset`) o saltarlo en los dos |
@@ -488,8 +487,8 @@ orden de la subsección "Rendimiento y numpy interno".
   después de BUG-04, FOUND-moirai-context-length y QW-05 (y tras este, FOUND-skops).
   FOUND-adapter-arg convive con la tabla de ids no soportados de FOUND-plan-02: no en
   paralelo. BUG-04 va con FOUND-plan-02 (C4), porque los dos cambian el contrato de todos
-  los adaptadores, y FOUND-timeh2o, después, sobre esa base; D-TIMEH2O (D1, la licencia,
-  bloquea el adaptador), cuanto antes: cuesta días de calendario.
+  los adaptadores. FOUND-timeh2o va antes (Joaquín, 2026-12-01): ese cambio de contrato
+  tendrá que incluir también a `TimeH2OAdapter`.
 - **C4. Planes de foundation:** D-FAR, FOUND-plan-02 (con MAINT-far-freeze-files), después 03,
   04, 05, 06 y 09 en cualquier orden, y 07 antes de 08 (MAINT-numpy-timedelta-warning, con
   07); al final, FOUND-plan-10-rerun. FOUND-plan-10-ci es independiente.
