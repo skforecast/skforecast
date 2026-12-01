@@ -1,14 +1,15 @@
 # MAINT-pandas3-final-crossenv
 
 Detalle de la fila MAINT-pandas3-final-crossenv de [`dev/ROADMAP.md`](../ROADMAP.md)
-(sección 1). La prioridad, lo que requiere y el orden están en la fila. Este fichero se
+(sección 2). La prioridad, lo que requiere y el orden están en la fila. Este fichero se
 borra con la PR que cierre la fila.
 
-## Estado vigente (2026-11-29)
+## Estado vigente (2026-12-01)
 
-- **Decisión** (Joaquín, 2026-11-29): un A/B acotado, de medio día (estimación), con el
-  código de la 0.28.0 cerrado y a la vez que MAINT-bench-pandas3. No bloquea la publicación:
-  si no hay tiempo, se descarta y se escribe en la fila que no se midió.
+- **Decisión** (Joaquín, 2026-12-01): aplazado; no se mide para la 0.28.0. Sustituye a la
+  del 2026-11-29 (hacerlo con el código de la 0.28.0 cerrado, a la vez que
+  MAINT-bench-pandas3). Es un A/B acotado, de medio día (estimación), sobre el código de la
+  versión que esté en desarrollo cuando se haga.
 - **Qué medir**: dos búsquedas con backtesting y LightGBM, una con pocos folds y otra con
   muchos, de las cinco del informe externo (py42, py44, py48, py56 y py66) o equivalentes
   con datos de `skforecast.datasets`. Los scripts del informe externo no están en el
@@ -17,10 +18,10 @@ borra con la PR que cierre la fila.
   con `pyarrow` y pandas 3.1.1 con la importación de `pyarrow` bloqueada (un buscador en
   `sys.meta_path`). Tres rondas con el orden de los entornos alternado, `n_jobs=1` en la
   búsqueda y en el estimador, procesos fijados a un núcleo con prioridad alta y BLAS y
-  OpenMP con un hilo, como en el apéndice A de
-  `dev/pandas3_migration/INFORME_0.28_pandas3.md`. Los entornos son los del arnés
-  (`skforecast_27_py13` y `skforecast_27_py13_p3`); comparar antes su `pip freeze`. Con el
-  portátil enchufado y sin otras cargas.
+  OpenMP con un hilo, como en el apéndice A del informe final de la migración
+  (`git show 409a263f4:dev/pandas3_migration/INFORME_0.28_pandas3.md`). Los entornos son
+  los del arnés (`skforecast_27_py13` y `skforecast_27_py13_p3`); comparar antes su
+  `pip freeze`. Con el portátil enchufado y sin otras cargas.
 - **Cómo se cierra**: con menos del 5 % de diferencia, "no confirmado" (umbral propuesto,
   ajustable). Si se confirma, una frase en `docs/faq/pandas-2-and-pandas-3.md` y una fila de
   rendimiento. En los dos casos la fila se cierra y la versión se publica.
@@ -29,15 +30,15 @@ borra con la PR que cierre la fila.
   cinco artículos, con LightGBM, XGBoost y HistGradientBoosting. Sin confirmar: con la
   variabilidad de LightGBM hace falta un A/B. El arnés no mide las búsquedas.
 - **Parte hecha, el arnés** (2026-11-20, sobre `bdc9ae521`): 31 benchmarks con pandas 2 y
-  pandas 3 con y sin `pyarrow`. La tabla está en el apéndice A de
-  `dev/pandas3_migration/INFORME_0.28_pandas3.md`; los resultados en bruto no se versionan.
-  `predict` en bucle, de 1,20 a 1,43 con `pyarrow`; el resto, entre 0,79 y 1,20, salvo la
-  matriz de solo lags (D13). No se repite sobre el código final: MAINT-bench-pandas3 mide
-  los tres entornos con el código definitivo.
-- **Al cerrarla**: se puede borrar `dev/pandas3_migration/`, después de mover la lista "Al
-  retirar pandas 2" de `INFORME.md` a MAINT-drop-pandas2 y de decidir si el arnés pasa a
-  `benchmarks/` o a `tools/` (lo usan PERF-predict-numpy y otras filas).
-- **Documentos que citaba la fila**: P3 §10; `dev/pandas3_migration/harness/`.
+  pandas 3 con y sin `pyarrow`. La tabla está en el apéndice A del informe final de la
+  migración (mismo commit que arriba); los resultados en bruto no se versionan. `predict`
+  en bucle, de 1,20 a 1,43 con `pyarrow`; el resto, entre 0,79 y 1,20, salvo la matriz de
+  solo lags (D13). No se repite: MAINT-bench-pandas3 mide los tres entornos con el código
+  final de la 0.28.0.
+- **El arnés ya no está en el repositorio**: se borró con `dev/pandas3_migration/` y se
+  recupera con `git checkout 409a263f4 -- dev/pandas3_migration/harness` (su `README.md`
+  explica cómo usarlo). El A/B puede usarlo o medir con un script propio.
+- **Documentos que citaba la fila**: P3 §10; `409a263f4:dev/pandas3_migration/harness/`.
 
 ## Registro literal
 

@@ -37,7 +37,7 @@ Además hay una docena de cambios pequeños y baratos (§5.2), entre ellos uno q
 
 - Inventario de la fase 1 repartido en tres subagentes (familia recursiva, familia directa, multiserie) con perfiles cProfile y cronómetros por etapa. Las conclusiones que entran en este informe se comprobaron con scripts propios (los de [scripts/](scripts/)); se marca lo no verificado.
 - Fase 2 y 3: prototipos aplicados en memoria (sustituyendo funciones o llamando a métodos privados), nunca en el paquete. Cada prototipo compara su salida con la del código actual (`np.array_equal`).
-- Se partió del trabajo previo y no se repitió: `dev/multiseries_predict_perf/` (MSPERF: PLAN, SEGUIMIENTO, MEDIDAS), `origin/0.28.x:dev/backtesting_multiseries_speedups/PLAN.md` (BTPLAN), `dev/pandas3_migration/INFORME.md` §11 (P3) y `dev/preprocessing_speedups/PLAN.md` (PREP). Cada propuesta indica su relación con ellos.
+- Se partió del trabajo previo y no se repitió: `dev/multiseries_predict_perf/` (MSPERF: PLAN, SEGUIMIENTO, MEDIDAS), `origin/0.28.x:dev/backtesting_multiseries_speedups/PLAN.md` (BTPLAN), `409a263f4:dev/pandas3_migration/INFORME.md` §11 (P3) y `dev/preprocessing_speedups/PLAN.md` (PREP). Cada propuesta indica su relación con ellos.
 
 ## 2. Fase 1: inventario por forecaster
 

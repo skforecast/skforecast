@@ -74,7 +74,7 @@ instalado el fichero carga y predice igual.
 Contradice `docs/faq/pandas-2-and-pandas-3.md` (línea 84, "loads with pandas 3, with any
 backend"), `docs/user_guides/save-load-forecaster.ipynb` (hacia la línea 700) y
 `skills/troubleshooting-common-errors/SKILL.md` (línea 323). P3 verificó skops, no joblib
-(`pandas3_migration/INFORME.md`, línea 705).
+(`409a263f4:dev/pandas3_migration/INFORME.md`, línea 705).
 
 **Arreglo:** en `load_forecaster`, nota para `ModuleNotFoundError` con `exc.name == 'pytz'`
 ("el fichero se guardó con pandas 2: instala `pytz` o vuelve a guardarlo con skops"); y
@@ -220,7 +220,7 @@ Script de los puntos 2, 4 y 5: `repro/doc_checks.py`. Al terminar, regenerar el 
    2.5.5, no pandas 2.3 (`pip install --dry-run -U` con un paquete de prueba con los mismos
    requisitos). Decir que pandas < 2.3 pasa a pandas 3 y dar la alternativa `pip install -U
    skforecast "pandas<3"`. P3 lo comprobó solo con pandas 2.3.3 instalado
-   (`pandas3_migration/INFORME.md`, línea 2634).
+   (`409a263f4:dev/pandas3_migration/INFORME.md`, línea 2634).
 2. **Faltan cambios que rompen código existente** (step 3 de la skill `release-note`):
    `n_jobs=0` lanza `ValueError` en `ForecasterDirect`, `ForecasterDirectMultiVariate` y el
    backtesting (antes usaba todos los CPU); los `n_jobs` negativos siguen la
