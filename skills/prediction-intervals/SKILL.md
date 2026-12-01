@@ -17,7 +17,7 @@ Use prediction intervals to quantify forecast uncertainty. Skforecast offers thr
 |--------|-------------|-------------|
 | **Bootstrapping** | Recursive, Direct, RecursiveMultiSeries, DirectMultiVariate | Resample from training residuals |
 | **Conformal** | All ML forecasters (incl. RNN, EquivalentDate) | Distribution-free intervals via conformal prediction |
-| **Built-in** | ForecasterStats (ARIMA, ETS) | Parametric intervals from the statistical model |
+| **Built-in** | ForecasterStats (ARIMA, ETS), ForecasterFoundation | Parametric intervals from the statistical model, or quantiles of the foundation model |
 
 ### Choosing a method
 

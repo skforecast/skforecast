@@ -35,6 +35,7 @@ not percentiles in `[0, 100]`.
 | `ForecasterEquivalentDate` | — | ✓ | — | `'conformal'` |
 | `ForecasterRnn` | — | ✓ | — | `'conformal'` |
 | `ForecasterStats` | — | — | ✓ | N/A (uses `alpha` or `interval`) |
+| `ForecasterFoundation` | — | — | ✓ (quantiles of the model) | N/A |
 | `ForecasterRecursiveClassifier` | — | — | — | N/A (use `predict_proba()`) |
 
 ## Parameter Differences by Forecaster

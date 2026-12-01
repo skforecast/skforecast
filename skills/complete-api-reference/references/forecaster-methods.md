@@ -271,6 +271,9 @@ forecaster.predict_interval(
     random_state=None,                  # Any, ignored (API compatibility)
 ) -> pd.DataFrame
 
+# ForecasterFoundation: see predict() above (the interval comes from the quantiles
+# of the model, without bootstrapping or conformal arguments)
+
 # ForecasterRecursiveClassifier: No predict_interval(). Use predict_proba() instead.
 ```
 

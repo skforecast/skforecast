@@ -4770,7 +4770,7 @@ Use prediction intervals to quantify forecast uncertainty. Skforecast offers thr
 |--------|-------------|-------------|
 | **Bootstrapping** | Recursive, Direct, RecursiveMultiSeries, DirectMultiVariate | Resample from training residuals |
 | **Conformal** | All ML forecasters (incl. RNN, EquivalentDate) | Distribution-free intervals via conformal prediction |
-| **Built-in** | ForecasterStats (ARIMA, ETS) | Parametric intervals from the statistical model |
+| **Built-in** | ForecasterStats (ARIMA, ETS), ForecasterFoundation | Parametric intervals from the statistical model, or quantiles of the foundation model |
 
 ### Choosing a method
 
@@ -5094,6 +5094,7 @@ not percentiles in `[0, 100]`.
 | `ForecasterEquivalentDate` | — | ✓ | — | `'conformal'` |
 | `ForecasterRnn` | — | ✓ | — | `'conformal'` |
 | `ForecasterStats` | — | — | ✓ | N/A (uses `alpha` or `interval`) |
+| `ForecasterFoundation` | — | — | ✓ (quantiles of the model) | N/A |
 | `ForecasterRecursiveClassifier` | — | — | — | N/A (use `predict_proba()`) |
 
 ## Parameter Differences by Forecaster
@@ -7400,6 +7401,9 @@ forecaster.predict_interval(
     n_boot=None,                        # Any, ignored (API compatibility)
     random_state=None,                  # Any, ignored (API compatibility)
 ) -> pd.DataFrame
+
+# ForecasterFoundation: see predict() above (the interval comes from the quantiles
+# of the model, without bootstrapping or conformal arguments)
 
 # ForecasterRecursiveClassifier: No predict_interval(). Use predict_proba() instead.
 ```
