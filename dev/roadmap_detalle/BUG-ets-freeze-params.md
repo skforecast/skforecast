@@ -20,9 +20,9 @@ que cierre la fila, junto con la carpeta de sus scripts, `dev/ets_freeze_params/
   descrito abajo. Arregla el fallo, pero empeora o rechaza algunos ajustes válidos de
   modelos multiplicativos con `model` fijado (batería del 2026-12-01).
 - **Decisión de Joaquín, 2026-12-01**: el arreglo no entra en la 0.28.0 (se pensó sacarlo de
-  #1550 en una PR aparte); se aplaza a la 0.29 para revisarlo con Javier, con la propuesta
-  en dos fases de abajo. Falta comentárselo a Javier. QW-ets-m-over-24-silent va en el
-  mismo commit y se aplaza con él.
+  #1550 en una PR aparte); queda fuera, sin versión asignada, para revisarlo con Javier,
+  con la propuesta en dos fases de abajo. Falta comentárselo a Javier.
+  QW-ets-m-over-24-silent va en el mismo commit y se aplaza con él.
 - **Propuesta, por valorar con Javier**: ajustar en dos fases (abajo). Sin implementar ni
   medir.
 

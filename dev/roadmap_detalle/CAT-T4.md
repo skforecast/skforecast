@@ -49,8 +49,8 @@ la configuración propia, y en multiserie eso daba predicciones erróneas hasta 
 
 Visto otra vez en NPREV §9.4. Al implementarlo (visto el 2026-11-24 en CAT-T2, comprobado el
 2026-11-25): el reset de XGBoost escribe `enable_categorical=False`, pero en xgboost 3.4.1
-el valor por defecto es `True`, así que no devuelve el estimador a su estado por defecto. A
-la 0.29 en la selección de la 0.28.0 (2026-11-25); si no entra, la PR 1 de
+el valor por defecto es `True`, así que no devuelve el estimador a su estado por defecto. Aplazado
+en la selección de la 0.28.0 (2026-11-25); si no entra, la PR 1 de
 BUG-ms-fit-dataframe-categorical, que ya edita la guía, debía corregir al menos la frase
 "will have no effect" (no lo hizo: sigue en la guía tras #1548, comprobado el 2026-11-27), y
 su aviso (que recomienda `'auto'`) no debe contradecir el de esta fila (que recomendará

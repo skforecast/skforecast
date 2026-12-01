@@ -13,7 +13,7 @@ cierre la fila.
 - **Punto 7, el error**: una `category` de texto fuera de la lista da hoy el `could not
   convert string to float` del estimador.
 - **Según D-CAT-LIST**: con (a), solo el aviso, como preaviso del cambio de CAT-list-union,
-  que va a la 0.29; con (b), el error para toda columna no numérica fuera de la lista; con
+  que no entra en la 0.28.0; con (b), el error para toda columna no numérica fuera de la lista; con
   (c), el aviso y el error.
 - **Reutiliza** el texto del aviso y del error de #1548 para multiserie
   (`_category_columns_to_values`, en `utils`).
@@ -37,7 +37,7 @@ numérica sin avisar) y el error claro para una `category` de texto fuera de la 
 7; hoy, `could not convert string to float` del estimador).
 
 Según la decisión: con (a), solo el aviso, como preaviso del cambio de CAT-list-union, que
-va a la 0.29; con (b), el error para toda columna no numérica fuera de la lista; con (c), el
+no entra en la 0.28.0; con (b), el error para toda columna no numérica fuera de la lista; con (c), el
 aviso y el error. Con ella, MAINT-exog-shallow-copy-note (toca los mismos ficheros)
 
 ### Estado

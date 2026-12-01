@@ -269,7 +269,7 @@ Some estimators include the possibility to add some additional configuration dur
 
     The following example demonstrates the inclusion of categorical features in an `LGBMRegressor`. This must be done during the `LGBMRegressor` fit method. [Fit parameters lightgbm](https://lightgbm.readthedocs.io/en/latest/pythonapi/lightgbm.LGBMRegressor.html#lightgbm.LGBMRegressor.fit)
 
-More information: [Categorical features](../user_guides/categorical-features.ipynb#native-implementation-for-categorical-features).
+More information: [Categorical features](../user_guides/categorical-features.ipynb#built-in-categorical-features-handling).
 
 ```python
 # Create a forecaster
