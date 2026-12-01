@@ -4,10 +4,17 @@ Detalle de la fila QW-check-exog-dtypes-column-names de [`dev/ROADMAP.md`](../RO
 (sección 5). La prioridad, lo que requiere y el orden están en la fila. Este fichero se
 borra con la PR que cierre la fila.
 
-## Estado vigente (2026-11-29)
+## Estado vigente (2026-12-01)
 
 - **Referencia**: en multiserie, con una lista que omite la columna, el error nuevo de #1548
   sí nombra las columnas.
+- **Relacionado, sin tocar** (revisión final de #1548, 2026-11-27): hay tres reglas para
+  decidir si una `category` es aceptable. `_category_columns_to_values` admite categorías
+  enteras o decimales; `check_exog_dtypes` y la conversión de `predict`, solo enteras. Con
+  una lista en `categorical_features`, categorías decimales y un `pd.NA` en la exog de
+  `predict`, sale un `TypeError` (también antes de #1548). Movido sin cambios de fondo desde
+  `dev/handoff_ms_fit_categorical.md` (borrado; se lee con
+  `git show 409a263f4:dev/handoff_ms_fit_categorical.md`, sección 4).
 - **Origen**: revisión final de #1548.
 - **Documentos que citaba la fila**: Sesión del 2026-11-27.
 

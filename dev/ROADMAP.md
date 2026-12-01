@@ -97,7 +97,6 @@ Los documentos borrados se leen con `git show <commit>:<ruta>`.
 | `categorical_review/` | Scripts mínimos (`repro/`) de los hallazgos de la revisión de las categóricas nativas hecha con CAT-T3 (#1544, 2026-11-25), y la medida con datos reales de BUG-catboost-refit-categorical (hecho en #1546; `repro/catboost_refit_real/`, 2026-11-25); y las dos revisiones independientes de BUG-ms-fit-dataframe-categorical (hecho en #1548), los prototipos del arreglo con pandas y sus scripts (`ms_fit_numpy/`, 2026-11-27); y los scripts de BUG-ms-backtesting-inplace-pipeline y BUG-ms-xgb-gblinear-predict (`repro/`, 2026-11-28) | Se cierren BUG-search-osa-direct-categorical, MAINT-catboost-refit-workaround, BUG-catboost-cat-features-list, CAT-subclass-detection, MAINT-ms-fit-numpy-estimator, BUG-ms-backtesting-inplace-pipeline y BUG-ms-xgb-gblinear-predict |
 | `train_matrices_review/` | Scripts de la revisión de la creación de las matrices de entrenamiento (2026-11-28): la reproducción de BUG-rnn-short-exog, las medidas de PERF-ms-window-features-batch y de la línea del backlog sobre las máscaras de NaN de Direct, y el prototipo de PERF-ms-binner-batch, con sus resultados en `README.md` | Se cierren BUG-rnn-short-exog, PERF-ms-window-features-batch y PERF-ms-binner-batch |
 | `ets_freeze_params/` | Scripts de la batería de Ets del 2026-12-01 (`0.28.x` frente al arreglo de Javier, `5f020a070`) y cómo repetirla; los resultados, en el detalle de BUG-ets-freeze-params | Se cierre BUG-ets-freeze-params |
-| `handoff_ms_fit_categorical.md` | Estado, decisiones y pasos de BUG-ms-fit-dataframe-categorical (el arreglo con pandas, hecho en #1548) y de MAINT-ms-fit-numpy-estimator (2026-11-27) | Se cierre MAINT-ms-fit-numpy-estimator |
 
 ---
 
@@ -833,7 +832,8 @@ Se vacía al publicar la 0.28.0. Todo fusionado en `0.28.x`.
   CAT-list-incomplete, API-public-matrices-none-category (los demás forecasters),
   API-categorical-list-all-category, QW-check-exog-dtypes-column-names,
   QW-exog-text-not-managed-warning, QW-ms-category-warning-per-fold y
-  PERF-ms-xgboost-mixed-copy; el estado, en `dev/handoff_ms_fit_categorical.md`.
+  PERF-ms-xgboost-mixed-copy; el estado, en `409a263f4:dev/handoff_ms_fit_categorical.md`
+  (borrado).
 - BUG-predict-readonly-wrapped-catboost: #1551 (con un `CatBoostRegressor` dentro de un
   envoltorio que le pasa la matriz sin copiarla, `predict` y los métodos de bootstrapping
   de `ForecasterRecursiveMultiSeries`, y los de bootstrapping de `ForecasterRecursive`,
