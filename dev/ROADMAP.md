@@ -69,7 +69,7 @@ Los documentos borrados se leen con `git show <commit>:<ruta>`.
 | SHORT | `d24e5b852:dev/roadmap_0.27.0/BUG-search-short-series.md` (borrado) |
 | UTILS §N | `35a8d976d:dev/handoff_utils_pendiente.md`, sección N (borrado); revisión completa en `2377adb24:dev/informe_utils_review.md` |
 | R28 | `bdc9ae521:dev/roadmap_0.28.0/roadmap.md` (borrado) |
-| P3 §N | `dev/pandas3_migration/INFORME.md`, sección N (congelado) |
+| P3 §N | `409a263f4:dev/pandas3_migration/INFORME.md`, sección N (borrado); en el mismo commit, el informe final de la migración (`INFORME_0.28_pandas3.md`, DOC-pandas3-report) y el arnés de medida (`harness/`) |
 | FAR | `dev/foundation_adapters_review/` |
 | NJOBS | `dev/n_jobs_benchmark/REPORT.md` |
 | PREP | `dev/preprocessing_speedups/PLAN.md` |
@@ -97,8 +97,6 @@ Los documentos borrados se leen con `git show <commit>:<ruta>`.
 | `categorical_review/` | Scripts mínimos (`repro/`) de los hallazgos de la revisión de las categóricas nativas hecha con CAT-T3 (#1544, 2026-11-25), y la medida con datos reales de BUG-catboost-refit-categorical (hecho en #1546; `repro/catboost_refit_real/`, 2026-11-25); y las dos revisiones independientes de BUG-ms-fit-dataframe-categorical (hecho en #1548), los prototipos del arreglo con pandas y sus scripts (`ms_fit_numpy/`, 2026-11-27); y los scripts de BUG-ms-backtesting-inplace-pipeline y BUG-ms-xgb-gblinear-predict (`repro/`, 2026-11-28) | Se cierren BUG-search-osa-direct-categorical, MAINT-catboost-refit-workaround, BUG-catboost-cat-features-list, CAT-subclass-detection, MAINT-ms-fit-numpy-estimator, BUG-ms-backtesting-inplace-pipeline y BUG-ms-xgb-gblinear-predict |
 | `train_matrices_review/` | Scripts de la revisión de la creación de las matrices de entrenamiento (2026-11-28): la reproducción de BUG-rnn-short-exog, las medidas de PERF-ms-window-features-batch y de la línea del backlog sobre las máscaras de NaN de Direct, y el prototipo de PERF-ms-binner-batch, con sus resultados en `README.md` | Se cierren BUG-rnn-short-exog, PERF-ms-window-features-batch y PERF-ms-binner-batch |
 | `ets_freeze_params/` | Scripts de la batería de Ets del 2026-12-01 (`0.28.x` frente al arreglo de Javier, `5f020a070`) y cómo repetirla; los resultados, en el detalle de BUG-ets-freeze-params | Se cierre BUG-ets-freeze-params |
-| `handoff_ms_fit_categorical.md` | Estado, decisiones y pasos de BUG-ms-fit-dataframe-categorical (el arreglo con pandas, hecho en #1548) y de MAINT-ms-fit-numpy-estimator (2026-11-27) | Se cierre MAINT-ms-fit-numpy-estimator |
-| `pandas3_migration/` | Estudio, decisiones y arnés de la migración a pandas 3, y su informe final (`INFORME_0.28_pandas3.md`, DOC-pandas3-report) | Se cierre MAINT-pandas3-final-crossenv (el A/B de las búsquedas puede usar el arnés); antes, mover la lista "Al retirar pandas 2" a MAINT-drop-pandas2. El arnés lo usan también PERF-predict-numpy y otros: decidir entonces si pasa a `benchmarks/` o `tools/`. Después, el informe se cita por commit |
 
 ---
 
@@ -111,7 +109,6 @@ publicada (P1.1 de la sección 11) y hay que pasar `/release-note consolidate`.
 
 | ID | Qué | Cuándo | Esfuerzo | Estado | Detalle |
 |---|---|---|---|---|---|
-| MAINT-pandas3-final-crossenv | A/B acotado de las búsquedas de hiperparámetros con pandas 2 y pandas 3 (con y sin `pyarrow`) sobre el código final de la 0.28.0, para confirmar o no la pérdida del 10 al 20 % que vio un informe externo. La parte del arnés está hecha | Con el código final de la 0.28.0, a la vez que MAINT-bench-pandas3; no bloquea la publicación | S | Decidido el 2026-11-29 (Joaquín): hacerlo, sin bloquear la publicación; si no hay tiempo, descartarlo y decirlo aquí. Sin empezar | [detalle](roadmap_detalle/MAINT-pandas3-final-crossenv.md) |
 | MAINT-bench-pandas3 | Pasar `benchmarks/` a pandas 3 con una medición puente (pandas 2.3.3, y pandas 3 sin y con `pyarrow`) y volver a ejecutar `docs/faq/skforecast-benchmark.ipynb` antes de publicar la documentación | Con el código final de la 0.28.0 | S | Pendiente: con todo el código de la 0.28.0 fusionado. Estudios previos (2026-11-20 y 2026-11-29): el código no empeora frente a la 0.27.0; con pandas 3 y `pyarrow`, los costes ya conocidos (hasta 1,29) | [detalle](roadmap_detalle/MAINT-bench-pandas3.md) |
 | REL-conda-forge-028 | Feedstock de conda-forge al publicar: Python >=3.11, numpy >=2.0, pandas >=2.3,<4.0, scipy >=1.13, numba >=0.60, statsmodels >=0.14.6, matplotlib >=3.8.4 | Al publicar la 0.28.0 | XS | Pendiente: al publicar | R28 "DEP-python310" y "DEP-numpy2-pandas23" |
 | REL-skforecast-ai-python311 | Abrir un issue en `skforecast/skforecast-ai` para subir su mínimo a Python 3.11 y, después, actualizar `docs/skforecast-ai/skforecast-ai.md` (líneas 3 y 30 dicen 3.10) | Al publicar la 0.28.0 | XS | Pendiente | R28 "DEP-python310" |
@@ -129,7 +126,8 @@ publicada (P1.1 de la sección 11) y hay que pasar `/release-note consolidate`.
 | TEST-inplace-transformer-fast-path | Seis tests de #1504 que dicen comprobar que un transformador que escribe en su entrada no la modifica no pasan por la copia de `transform_numpy`: usan `StandardScaler(copy=False)` con `fit=False`, que toma el camino rápido (`_transform_numpy_fast_path` calcula en un array nuevo) y sale antes de copiar. Son `test_set_out_sample_residuals_does_not_modify_y_true_y_pred_with_in_place_transformer` de Recursive, Direct, MultiSeries y DMV, el caso `StandardScaler(copy=False)` de `test_predict_and_calculate_metrics_one_step_ahead_multiseries_ForecasterDirectMultiVariate_with_in_place_transformer` y `test_revert_differentiation_one_step_ahead_with_in_place_transformer`. Añadirles un caso con un `FunctionTransformer` in situ (como en `test_transform_numpy`), con valores esperados fijos | P3 | | XS | Sin empezar. Comprobado el 2026-11-23: sin las tres copias de #1504, esos seis pasan con pandas 2 y 3 (el de `ForecasterRnn` sí falla). La copia la siguen vigilando los tests de las funciones auxiliares y los de `predict`, backtesting y `_calculate_metrics_one_step_ahead` | Revisión de #1504 del 2026-11-23 (scripts no versionados) |
 | MAINT-numpy-timedelta-warning | `DeprecationWarning` de numpy (unidad `generic` de timedelta) en `foundation/_adapters.py`, probablemente de `pd.Timedelta(days=n)` en TabICL y TabPFN | P3 | | XS | Sin comprobar que siga | P3 §10 (línea 2234 aprox.); coincide con FOUND-plan-07 |
 | MAINT-far-freeze-files | `make_env.sh` de `foundation_adapters_review/evidence/common/` escribe `requirements-freeze.txt` dentro del repo y reactiva Dependabot: escribirlos fuera o no commitearlos | P3 | | XS | Con FOUND-plan-02 (cadena C4) | FAR `evidence/README.md` |
-| MAINT-drop-pandas2 | Retirar pandas 2: módulo de compatibilidad, tests condicionados (`PANDAS_GE_3`), celda `pandas<3` de CI, pin y documentación | P3 | | M | Bloqueado: `gluonts` (backends de `MoiraiAdapter` y `TabPFNAdapter`) exige pandas 2. La lista tiene errores (`compat.infer_freq` tiene 2 usos, no 3; el "orden por duración" es `sorted(key=str)`) | P3 §10 "Al retirar pandas 2: lista viva" (moverla aquí antes de borrar `pandas3_migration/`) |
+| MAINT-drop-pandas2 | Retirar pandas 2: módulo de compatibilidad, tests condicionados (`PANDAS_GE_3`), celda `pandas<3` de CI, pin y documentación | P3 | | M | Bloqueado: `gluonts` (backends de `MoiraiAdapter` y `TabPFNAdapter`) exige pandas 2. La lista de cambios, con dos errores conocidos, está en el detalle | [detalle](roadmap_detalle/MAINT-drop-pandas2.md) |
+| MAINT-pandas3-final-crossenv | A/B acotado de las búsquedas de hiperparámetros con pandas 2 y pandas 3 (con y sin `pyarrow`), para confirmar o no la pérdida del 10 al 20 % que vio un informe externo | P3 (propuesta, por valorar) | | S | Aplazado (Joaquín, 2026-12-01): no se mide para la 0.28.0 ni bloquea ninguna versión. Sin empezar | [detalle](roadmap_detalle/MAINT-pandas3-final-crossenv.md) |
 | MAINT-latest-deps-pandas4 | Actualizar el filtro de `unit-tests-latest-deps.yml` cuando salga pandas 4 | P3 | | XS | Bloqueado: hasta que salga pandas 4. Anotado en un comentario del workflow | #1501 |
 | MAINT-catboost-refit-workaround | El arreglo de BUG-catboost-refit-categorical (#1546, sección 13; `_is_fitted_catboost` y el `clone` en el `fit` de los tres forecasters recursivos) rodea un fallo de CatBoost ya corregido en su repositorio (catboost#2905, commit `41c548ad` del 2026-08-17) pero sin publicar. Cuando salga la versión de CatBoost que lo incluya: (1) ejecutar con ella `catboost_refit_same_object.py` (el mismo objeto ajustado dos veces, que catboost#2905 no menciona) y `catboost_copy_refit_hang.py`; (2) si el mismo objeto sigue dando otro modelo, abrir el issue en CatBoost con ese script (título y campos de su plantilla, en el docstring); (3) escribir en el docstring de `_is_fitted_catboost` la versión que lo corrige. El arreglo no se puede quitar mientras se soporte CatBoost 1.2.10 o anterior (el mínimo de los tests es 1.2.8, y CatBoost no es una dependencia declarada, así que no hay un mínimo que subir para los usuarios); al quitarlo, los tests de `fit` y de backtesting con refit que comparan con un forecaster nuevo tienen que pasar sin él | P3 | | XS | Bloqueado: hasta que CatBoost publique una versión posterior a la 1.2.10. Abierta el 2026-11-26. Con CatBoost 1.2.10, el script da una diferencia máxima de 6,68 (MAE 3,53 frente a 0,47 de un objeto nuevo) | `dev/categorical_review/repro/catboost_refit_same_object.py` |
 | MAINT-codecov-pandas2 | codecov mide con pandas 3: las ramas de pandas 2 de `skforecast/utils/_pandas_compat.py` saldrán sin cubrir | P3 | | XS | Sin comprobar | P3 §10 "PR 6" |
@@ -416,14 +414,12 @@ DOC-skills-percentiles-stale (#1555), y MAINT-test-deps e ISSUE-1507 (#1554).
 **PR abiertas contra la 0.28.x:** no entran en esta versión (decisión de Joaquín,
 2026-12-01).
 
-**Decidido el 2026-11-29, no bloquea:** MAINT-pandas3-final-crossenv se cierra con un A/B
-acotado de las búsquedas, con el código cerrado y a la vez que MAINT-bench-pandas3; si no
-hay tiempo, se descarta y se dice en su fila. De él depende borrar `dev/pandas3_migration/`.
+**Aplazado el 2026-12-01 (Joaquín):** MAINT-pandas3-final-crossenv, el A/B de las
+búsquedas, no se mide para la 0.28.0 (sección 2).
 
-**Orden:** MAINT-bench-pandas3 (con el A/B de MAINT-pandas3-final-crossenv);
-`/release-note consolidate`, con el punto (2) de DOC-foundation-install-notes (una nota de
-la 0.28.0, que no depende de #1532) y la frase de limitación conocida de
-QW-foundation-preloaded-clone; publicar, y después REL-conda-forge-028 y
+**Orden:** MAINT-bench-pandas3; `/release-note consolidate`, con el punto (2) de
+DOC-foundation-install-notes (una nota de la 0.28.0, que no depende de #1532) y la frase de
+limitación conocida de QW-foundation-preloaded-clone; publicar, y después REL-conda-forge-028 y
 REL-skforecast-ai-python311.
 
 Sin comprobar: en la revisión no se ejecutó ningún script; que cada P2 sea previo sale de lo
@@ -635,7 +631,8 @@ Se vacía al publicar la 0.28.0. Todo fusionado en `0.28.x`.
   (numpy 2.0 y pandas 2.3 como mínimos), #1501 (`pandas<4.0`), #1502, #1504, #1505, #1510.
   Revisiones independientes y CI completa sobre `12898d190` (R28 "MAINT-review-pandas3").
 - DOC-pandas3-report: informe de la migración para revisarla sin leer las PRs, con un anexo
-  por PR (`dev/pandas3_migration/INFORME_0.28_pandas3.md`, 2026-11-20).
+  por PR (`409a263f4:dev/pandas3_migration/INFORME_0.28_pandas3.md`, 2026-11-20; carpeta
+  borrada).
 - PERF-long-to-dict: #1512.
 - BUG-splitter-long-phase: #1534 (las salidas largas de `TimeSeriesSplitter` conservan las
   series desfasadas, cada una con sus fechas; regresión de la 0.28.x). Hallazgos previos,
@@ -835,7 +832,8 @@ Se vacía al publicar la 0.28.0. Todo fusionado en `0.28.x`.
   CAT-list-incomplete, API-public-matrices-none-category (los demás forecasters),
   API-categorical-list-all-category, QW-check-exog-dtypes-column-names,
   QW-exog-text-not-managed-warning, QW-ms-category-warning-per-fold y
-  PERF-ms-xgboost-mixed-copy; el estado, en `dev/handoff_ms_fit_categorical.md`.
+  PERF-ms-xgboost-mixed-copy; el estado, en `409a263f4:dev/handoff_ms_fit_categorical.md`
+  (borrado).
 - BUG-predict-readonly-wrapped-catboost: #1551 (con un `CatBoostRegressor` dentro de un
   envoltorio que le pasa la matriz sin copiarla, `predict` y los métodos de bootstrapping
   de `ForecasterRecursiveMultiSeries`, y los de bootstrapping de `ForecasterRecursive`,

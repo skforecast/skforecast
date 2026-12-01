@@ -3,7 +3,9 @@
 Material de la sesión del 2026-11-26 y 2026-11-27 sobre la rama
 `fix/ms-fit-numpy-estimator` (el estimador de `ForecasterRecursiveMultiSeries`
 recibe un array numpy en `fit`). El estado, las decisiones y los pasos
-siguientes están en [`dev/handoff_ms_fit_categorical.md`](../../handoff_ms_fit_categorical.md).
+siguientes estaban en `dev/handoff_ms_fit_categorical.md`, borrado (se lee con
+`git show 409a263f4:dev/handoff_ms_fit_categorical.md`); lo que sigue vigente está en el
+detalle de MAINT-ms-fit-numpy-estimator (`dev/roadmap_detalle/`).
 
 ## Contenido
 

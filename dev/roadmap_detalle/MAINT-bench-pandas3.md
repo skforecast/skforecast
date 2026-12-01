@@ -15,8 +15,7 @@ cierre la fila.
   `benchmark.joblib` escrito con pandas 3 no se abre con pandas 2); volver a ejecutar ese
   notebook antes de publicar la documentación (su código ya muestra las figuras sin MathJax,
   pero sus salidas aún son las de la 0.27.0); y quitar
-  `cdnjs.cloudflare.com/ajax/libs/mathjax/*` de `assets_exclude` en `mkdocs.yml`. A la vez,
-  el A/B de las búsquedas de MAINT-pandas3-final-crossenv.
+  `cdnjs.cloudflare.com/ajax/libs/mathjax/*` de `assets_exclude` en `mkdocs.yml`.
 - **Estudio del 2026-11-29** (rama temporal `perf/bench-study-0.28-c`, borrada; código de
   `bcd2cec69`, con las PR hasta #1552): dos campañas de 5 ejecuciones (pandas 2.3.3; pandas
   3.1.1 con `pyarrow` 26.0.1) frente a las 15 ejecuciones de la 0.27.0 del histórico, misma
