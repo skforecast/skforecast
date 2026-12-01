@@ -150,6 +150,19 @@ REMOVED_WARNINGS = [
         r"[^\n]*(?:\n|$)(?:  [^\n]*(?:\n|$))?",
         re.MULTILINE,
     ),
+    # pytensor (pymc-marketing) without a C++ compiler, the usual case on Windows
+    re.compile(
+        r"^[^\n]*g\+\+ not available, if using conda[^\n]*(?:\n|$)",
+        re.MULTILINE,
+    ),
+    # feature_engine 1.9 sorting in place with pandas 3.1; the warning also prints
+    # a line with the link to the pandas release notes
+    re.compile(
+        r"^[^\n]*Pandas4Warning: The inplace keyword in DataFrame\.sort_index"
+        r"[^\n]*(?:\n|$)(?:See https://pandas\.pydata\.org[^\n]*(?:\n|$))?"
+        r"(?:  [^\n]*(?:\n|$))?",
+        re.MULTILINE,
+    ),
 ]
 
 
