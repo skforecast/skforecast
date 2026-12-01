@@ -90,8 +90,8 @@ idx = pd.date_range('2021-02-15', periods=90, freq='24h', tz='UTC').tz_convert('
 # Weekly: freq='168h'. Dates at local midnight: build the index in local time or use .asfreq('D')
 
 # ✅ Existing data with such an index: data.asfreq('D') would turn the values after a
-# daylight saving time change into NaN
-data = data.asfreq('24h')
+# daylight saving time change into NaN, and with pandas 2 data.asfreq('24h') keeps 'D'
+data.index.freq = '24h'
 ```
 
 ### "ValueError: ... the index of `exog` must be aligned with the index of `y`" with identical dates

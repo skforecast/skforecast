@@ -603,30 +603,75 @@ def test_calculate_distance_from_holiday_warns_and_fills_nan_in_series():
 
 
 @pytest.mark.parametrize(
-    "freq_str, expected_unit",
+    "freq, expected_unit",
     [
         # Daily and coarser → "D"
-        ("D", "D"), ("B", "D"), ("W", "D"), ("W-MON", "D"), ("W-FRI", "D"),
-        ("ME", "D"), ("MS", "D"), ("BME", "D"), ("QE", "D"), ("QS", "D"),
-        ("YE", "D"), ("YS", "D"),
+        ("D", "D"), ("-1D", "D"), ("B", "D"), ("C", "D"), ("W", "D"),
+        ("W-MON", "D"), ("2W-MON", "D"), ("ME", "D"), ("MS", "D"), ("BME", "D"),
+        ("SME", "D"), ("SMS", "D"), ("QE", "D"), ("QS", "D"), ("BQE", "D"),
+        ("BQS", "D"), ("YE", "D"), ("YS", "D"), ("BYE", "D"), ("BYS", "D"),
+        ("WOM-1MON", "D"), ("RE-N-DEC-MON", "D"), ("REQ-N-DEC-MON-1", "D"),
+        (pd.offsets.LastWeekOfMonth(weekday=0), "D"), (pd.offsets.Easter(), "D"),
         # Sub-daily
-        ("h", "h"), ("H", "h"),
-        ("min", "m"), ("T", "m"),
-        ("s", "s"), ("S", "s"),
+        ("h", "h"), ("2h", "h"), ("24h", "h"), ("bh", "h"), ("cbh", "h"),
+        ("min", "m"), ("15min", "m"), ("s", "s"), ("30s", "s"),
         ("ms", "ms"), ("us", "us"), ("ns", "ns"),
-        # Multiplier prefixes
-        ("2h", "h"), ("15min", "m"), ("30s", "s"), ("2W-MON", "D"),
-        # Unknown → fallback to hours
-        ("invalid_xyz", "h"),
+        # Generic DateOffset
+        (pd.DateOffset(hours=3), "h"), (pd.DateOffset(days=1, minutes=30), "m"),
+        (pd.DateOffset(milliseconds=5), "ms"), (pd.DateOffset(days=2), "D"),
+        (pd.DateOffset(months=1), "D"),
     ],
+    ids=lambda x: f"{x}",
 )
-def test_freq_to_timedelta_unit(freq_str, expected_unit):
+def test_freq_to_timedelta_unit(freq, expected_unit):
     """
     Direct unit tests for the private `_freq_to_timedelta_unit` helper.
-    Covers daily/coarser → 'D', sub-daily units, multiplier prefixes,
-    weekday suffixes, and unknown freq fallback to hours.
+    Sub-daily frequencies, including business hours, keep their unit; any
+    other frequency (semi-month, business quarter and year, week of month,
+    52-53 week fiscal year, negative...) maps to days. A generic DateOffset
+    takes the finest sub-daily unit of its arguments.
     """
-    assert _freq_to_timedelta_unit(freq_str) == expected_unit
+    freq = pd.tseries.frequencies.to_offset(freq)
+    assert _freq_to_timedelta_unit(freq) == expected_unit
+
+
+@pytest.mark.parametrize(
+    "freq, expected_to, expected_since",
+    [
+        ("SME", [31, 15, 0, 0], [0, 0, 0, 13]),
+        ("SMS", [31, 17, 0, 0], [0, 0, 0, 14]),
+        ("BQE", [183, 92, 0, 0], [0, 0, 0, 92]),
+        ("BQS", [181, 91, 0, 0], [0, 0, 0, 92]),
+        ("BYE", [728, 364, 0, 0], [0, 0, 0, 368]),
+        ("BYS", [731, 364, 0, 0], [0, 0, 0, 364]),
+        ("WOM-1MON", [56, 28, 0, 0], [0, 0, 0, 35]),
+        ("RE-N-DEC-MON", [728, 364, 0, 0], [0, 0, 0, 364]),
+        ("-1D", [0, 0, 0, 1], [2, 1, 0, 0]),
+        (pd.DateOffset(minutes=30), [60, 30, 0, 0], [0, 0, 0, 30]),
+    ],
+    ids=lambda x: f"{x}",
+)
+def test_calculate_distance_from_holiday_unit_with_frequencies_that_gave_hours(
+    freq, expected_to, expected_since
+):
+    """
+    Test that the distances are counted in days with the calendar frequencies
+    that returned hours (issue #1507): semi-month, business quarter and year,
+    week of month, 52-53 week fiscal year and a descending daily index. A
+    generic DateOffset of 30 minutes counts minutes.
+    """
+    idx = pd.date_range("2021-01-01", periods=4, freq=freq)
+    s = pd.Series([False, False, True, False], index=idx, name="is_holiday")
+    result = calculate_distance_from_holiday(s)
+
+    expected = pd.DataFrame(
+        {
+            "time_to_holiday": pd.Series(expected_to, index=idx, dtype="Int64"),
+            "time_since_holiday": pd.Series(expected_since, index=idx, dtype="Int64"),
+        }
+    )
+
+    pd.testing.assert_frame_equal(result, expected)
 
 
 @pytest.mark.parametrize("freq", ["min", "s", "ms", "us", "ns"])

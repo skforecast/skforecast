@@ -17,7 +17,10 @@ from sklearn.metrics import (
 )
 from xgboost import XGBRegressor
 from skforecast.exceptions import (
-    LongTrainingWarning, MissingValuesWarning, OneStepAheadValidationWarning
+    IgnoredArgumentWarning,
+    LongTrainingWarning,
+    MissingValuesWarning,
+    OneStepAheadValidationWarning
 )
 from skforecast.metrics import mean_absolute_scaled_error, root_mean_squared_scaled_error
 from skforecast.recursive import ForecasterRecursive, ForecasterRecursiveClassifier
@@ -2106,13 +2109,12 @@ class RidgeWarnsInPredict(Ridge):
         return super().predict(X)
 
 
-def test_bayesian_search_forecaster_warnings_of_folds_in_processes_with_trials_in_threads():
+def test_bayesian_search_forecaster_warnings_of_folds_in_processes_collected_with_their_trial():
     """
     Test that the warnings raised in the folds that run in worker processes
-    (`n_jobs=2`), shown again in the thread of each trial (`n_jobs` of
-    `study.optimize`), are collected with their trial: the warning raised in
-    the trials with `alpha` greater than 0.5 is shown once with the number of
-    those trials.
+    (`n_jobs=2`), shown again in the main process, are collected with their
+    trial: the warning raised in the trials with `alpha` greater than 0.5 is
+    shown once with the number of those trials.
     """
     def search_space(trial):
         return {'alpha': trial.suggest_float('alpha', 0.01, 1.0)}
@@ -2120,17 +2122,16 @@ def test_bayesian_search_forecaster_warnings_of_folds_in_processes_with_trials_i
     with warnings.catch_warnings(record=True) as record:
         warnings.simplefilter("always")
         _, study = bayesian_search_forecaster(
-            forecaster            = ForecasterRecursive(RidgeWarnsInPredict(), lags=3),
-            y                     = y,
-            cv                    = TimeSeriesFold(steps=2, initial_train_size=40, refit=False),
-            search_space          = search_space,
-            metric                = 'mean_absolute_error',
-            n_trials              = 8,
-            random_state          = 123,
-            return_best           = False,
-            n_jobs                = 2,
-            show_progress         = False,
-            kwargs_study_optimize = {'n_jobs': 2}
+            forecaster    = ForecasterRecursive(RidgeWarnsInPredict(), lags=3),
+            y             = y,
+            cv            = TimeSeriesFold(steps=2, initial_train_size=40, refit=False),
+            search_space  = search_space,
+            metric        = 'mean_absolute_error',
+            n_trials      = 8,
+            random_state  = 123,
+            return_best   = False,
+            n_jobs        = 2,
+            show_progress = False
         )
 
     n_large_alpha = sum(trial.params['alpha'] > 0.5 for trial in study.trials)
@@ -2139,6 +2140,64 @@ def test_bayesian_search_forecaster_warnings_of_folds_in_processes_with_trials_i
     assert messages == [
         f"Large alpha in predict (in {n_large_alpha} of 8 trials). Details of the fold."
     ]
+
+
+def test_bayesian_search_forecaster_IgnoredArgumentWarning_when_n_jobs_in_kwargs_study_optimize():
+    """
+    Test that the `n_jobs` of `kwargs_study_optimize` is ignored with an
+    `IgnoredArgumentWarning`, and the results are those of the search without
+    it.
+    """
+    def search(**kwargs):
+        results, _ = bayesian_search_forecaster(
+            forecaster    = ForecasterRecursive(Ridge(random_state=123), lags=3),
+            y             = y,
+            cv            = TimeSeriesFold(steps=2, initial_train_size=40, refit=False),
+            search_space  = lambda trial: {'alpha': trial.suggest_float('alpha', 0.01, 1.0)},
+            metric        = 'mean_absolute_error',
+            n_trials      = 5,
+            random_state  = 123,
+            return_best   = False,
+            show_progress = False,
+            **kwargs
+        )
+        return results
+
+    warn_msg = re.escape(
+        "`n_jobs` of `kwargs_study_optimize` is ignored (2): the trials of a "
+        "Bayesian search are evaluated one at a time, since they share the "
+        "forecaster."
+    )
+    with pytest.warns(IgnoredArgumentWarning, match=warn_msg):
+        results = search(kwargs_study_optimize={'n_jobs': 2})
+
+    pd.testing.assert_frame_equal(results, search())
+
+
+def test_bayesian_search_forecaster_IgnoredArgumentWarning_of_n_jobs_before_the_trials():
+    """
+    Test that the `IgnoredArgumentWarning` of the `n_jobs` of
+    `kwargs_study_optimize` is raised before the trials, so it is also shown
+    when the search is stopped by an error.
+    """
+    def search_space(trial):
+        raise RuntimeError("Search stopped.")
+
+    with (
+        pytest.warns(IgnoredArgumentWarning, match="`n_jobs` of `kwargs_study_optimize`"),
+        pytest.raises(RuntimeError, match="Search stopped.")
+    ):
+        bayesian_search_forecaster(
+            forecaster            = ForecasterRecursive(Ridge(random_state=123), lags=3),
+            y                     = y,
+            cv                    = TimeSeriesFold(steps=2, initial_train_size=40, refit=False),
+            search_space          = search_space,
+            metric                = 'mean_absolute_error',
+            n_trials              = 5,
+            return_best           = False,
+            show_progress         = False,
+            kwargs_study_optimize = {'n_jobs': 2}
+        )
 
 
 def test_ValueError_bayesian_search_forecaster_when_n_jobs_is_0():

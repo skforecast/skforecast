@@ -12,6 +12,7 @@ from unittest.mock import patch
 import optuna
 from tqdm import tqdm
 
+from skforecast.exceptions import IgnoredArgumentWarning
 from skforecast.model_selection import bayesian_search_foundation
 from skforecast.model_selection._split import TimeSeriesFold, OneStepAheadFold
 from skforecast.recursive import ForecasterRecursive
@@ -683,6 +684,45 @@ def test_bayesian_search_foundation_kwargs_study_optimize():
     assert isinstance(results, pd.DataFrame)
     assert len(results) == n_trials
     assert isinstance(study, optuna.Study)
+
+
+# ==============================================================================
+# kwargs_study_optimize: n_jobs is ignored with a warning
+# ==============================================================================
+
+def test_bayesian_search_foundation_IgnoredArgumentWarning_when_n_jobs_in_kwargs_study_optimize():
+    """
+    The `n_jobs` of kwargs_study_optimize is ignored with an
+    IgnoredArgumentWarning, and the results are those of the search without it.
+    """
+    def search(**kwargs):
+        with patch(PATCH_DEEPCOPY, side_effect=deepcopy):
+            results, _ = bayesian_search_foundation(
+                forecaster=make_forecaster(),
+                series=y,
+                cv=TimeSeriesFold(steps=5, initial_train_size=40),
+                search_space=lambda trial: {
+                    "context_length": trial.suggest_categorical(
+                        "context_length", [24, 48]
+                    )
+                },
+                metric="mean_absolute_error",
+                n_trials=4,
+                return_best=False,
+                show_progress=False,
+                **kwargs,
+            )
+        return results
+
+    warn_msg = re.escape(
+        "`n_jobs` of `kwargs_study_optimize` is ignored (2): the trials of a "
+        "Bayesian search are evaluated one at a time, since they share the "
+        "forecaster."
+    )
+    with pytest.warns(IgnoredArgumentWarning, match=warn_msg):
+        results = search(kwargs_study_optimize={"n_jobs": 2})
+
+    pd.testing.assert_frame_equal(results, search())
 
 
 # ==============================================================================

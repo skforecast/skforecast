@@ -6,6 +6,7 @@ import pickle
 import threading
 import warnings
 import pytest
+from collections import Counter
 from unittest.mock import patch
 import numpy as np
 import pandas as pd
@@ -38,6 +39,7 @@ from skforecast.exceptions import IgnoredArgumentWarning, MissingValuesWarning
 # Fixtures
 from ..fixtures_model_selection import y, y_clf, exog
 from ..fixtures_model_selection import raise_joblib_temp_folder_error
+from ..fixtures_model_selection import predict_shifted
 
 
 def test_backtesting_forecaster_TypeError_when_forecaster_not_supported_types():
@@ -800,7 +802,8 @@ def test_backtesting_forecaster_warnings_of_folds_in_parallel_same_as_n_jobs_1(b
     """
     Test that the warnings raised in the folds that run in parallel (worker
     processes of loky, or threads) reach the main process once each, with the
-    same category, text, location and order as with `n_jobs=1`.
+    same category, text and location as with `n_jobs=1`. With worker processes
+    they are also shown in the same order.
     """
     def warnings_shown(n_jobs):
         with warnings.catch_warnings(record=True) as record:
@@ -815,7 +818,13 @@ def test_backtesting_forecaster_warnings_of_folds_in_parallel_same_as_n_jobs_1(b
 
     assert len(expected) == 4
     assert {category for category, _, _, _ in expected} == {MissingValuesWarning}
-    assert results == expected
+    if backend == "threading":
+        # NOTE: The folds run at the same time in the main process and each
+        # warning is shown when it is raised, so the warnings of two folds can
+        # be interleaved. Only their order changes.
+        assert Counter(results) == Counter(expected)
+    else:
+        assert results == expected
 
 
 def test_backtesting_forecaster_warnings_of_folds_in_processes_go_through_filters():
@@ -1699,3 +1708,63 @@ def test_backtesting_forecaster_PicklingError_explained_with_unwritable_joblib_t
     # windows of the training set, whose targets are 19985, ..., 19989.
     assert metric.loc[0, "mean_absolute_error"] == pytest.approx(7.5)
     np.testing.assert_allclose(predictions["pred"].to_numpy(), np.full(10, 19987.0))
+
+
+def test_output_backtesting_forecaster_MissingValuesWarning_when_predicted_dates_not_in_y():
+    """
+    Test that the predicted dates that are not in `y` get NaN in `y_true` and
+    `step` and are left out of the metrics, with a MissingValuesWarning,
+    instead of taking the last value of `y` as their true value. `predict` is
+    patched so that the dates of the last fold are one hour later.
+    """
+    y_dt = y.set_axis(pd.date_range('2020-01-01', periods=50, freq='D'))
+    forecaster = ForecasterRecursive(estimator=Ridge(random_state=123), lags=3)
+    cv = TimeSeriesFold(steps=5, initial_train_size=35, refit=False)
+
+    warn_msg = re.escape(
+        "The index of the series does not contain 5 of the predicted "
+        "dates (the first is 2020-02-15 01:00:00)"
+    )
+    with patch.object(
+        ForecasterRecursive, 'predict',
+        predict_shifted(ForecasterRecursive.predict, start=y_dt.index[45])
+    ):
+        with pytest.warns(MissingValuesWarning, match=warn_msg):
+            metric, backtest_predictions = backtesting_forecaster(
+                forecaster    = forecaster,
+                y             = y_dt,
+                cv            = cv,
+                metric        = 'mean_absolute_error',
+                n_jobs        = 1,
+                verbose       = False,
+                show_progress = False
+            )
+
+    expected_metric = pd.DataFrame(
+        {'mean_absolute_error': [0.22700850405574421], 'n_evaluated': [10]}
+    )
+    expected_predictions = pd.DataFrame(
+        data={
+            'fold': [0] * 5 + [1] * 5 + [2] * 5,
+            'step': [1., 2., 3., 4., 5.] * 2 + [np.nan] * 5,
+            'y_true': [
+                0.31226122, 0.42635131, 0.89338916, 0.94416002, 0.50183668,
+                0.62395295, 0.1156184, 0.31728548, 0.41482621, 0.86630916
+            ] + [np.nan] * 5,
+            'pred': np.array([
+                0.4748269463085115, 0.4908065357372855, 0.482754974331425,
+                0.4863679116866385, 0.4889410537959156, 0.5113349057477493,
+                0.5404154678889908, 0.4949538732556976, 0.4892545791576037,
+                0.4940788662289188, 0.5174023640001992, 0.4647775685496166,
+                0.5257273888451635, 0.4973159906661339, 0.4851841483637773
+            ])
+        },
+        index=pd.date_range('2020-02-05', periods=10, freq='D').append(
+            pd.date_range('2020-02-15 01:00', periods=5, freq='D')
+        ).as_unit(y_dt.index.unit)
+    )
+
+    pd.testing.assert_frame_equal(metric, expected_metric)
+    pd.testing.assert_frame_equal(
+        backtest_predictions, expected_predictions, check_freq=False
+    )

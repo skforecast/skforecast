@@ -153,7 +153,6 @@ nav:
     - Performance Optimization:
       - Benchmarking skforecast: faq/skforecast-benchmark.ipynb
       - Parallelization in skforecast: faq/parallelization-skforecast.ipynb
-      - Profiling skforecast: faq/profiling-skforecast.ipynb
       - How training matrices are built: faq/how-forecasters-create-training-matrices.md
     - Dependencies:
       - pandas 2 and pandas 3: faq/pandas-2-and-pandas-3.md

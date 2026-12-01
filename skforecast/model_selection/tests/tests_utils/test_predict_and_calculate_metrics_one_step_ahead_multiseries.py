@@ -1382,7 +1382,10 @@ def test_predict_and_calculate_metrics_one_step_ahead_multiseries_ForecasterDire
          'ordinal', None, None),
         (HistGradientBoostingRegressor(max_iter=50, random_state=123),
          'ordinal_category', None, None),
-        (XGBRegressor(n_estimators=50, random_state=123),
+        # NOTE: `encoding='ordinal_category'` passes the series identifier as
+        # a category column. XGBoost only accepts it with its default
+        # parameters since version 3.3, which requires Python 3.12.
+        (XGBRegressor(n_estimators=50, random_state=123, enable_categorical=True),
          'ordinal_category', None, None),
         (LGBMRegressor(n_estimators=50, verbose=-1, random_state=123),
          'ordinal_category', None, {'categorical_feature': ['exog_cat']}),

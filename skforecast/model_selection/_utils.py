@@ -1281,6 +1281,72 @@ def _get_test_positions(
     return test_positions
 
 
+def _get_prediction_positions(
+    index: pd.Index,
+    prediction_index: pd.Index
+) -> tuple[np.ndarray, np.ndarray]:
+    """
+    Positions in `index` (the index of the series) of the dates of the
+    backtesting predictions. The true values and the steps of the predictions
+    are read from these positions.
+
+    The predicted dates are generated from the index, so they can be missing
+    from it: with a frequency that does not describe how the index advances,
+    or with a time zone when a fold crosses a daylight saving time change and
+    the dates are generated in fixed UTC steps instead of local calendar steps
+    (or the other way round). Their true value is unknown: a warning is raised
+    and they are returned as missing, so their `y_true` and `step` are set to
+    NaN and they are left out of the metrics.
+
+    Parameters
+    ----------
+    index : pandas Index
+        Index of the series (with several series, the dates from the first
+        to the last of them, with their frequency).
+    prediction_index : pandas Index
+        Index of the backtesting predictions.
+
+    Returns
+    -------
+    positions : numpy ndarray
+        Position in `index` of each prediction, -1 if its date is not in it.
+    is_missing : numpy ndarray
+        Boolean mask of the predictions whose date is not in `index`.
+
+    """
+
+    positions = index.get_indexer(prediction_index)
+    is_missing = positions < 0
+    if is_missing.any():
+        missing_dates = prediction_index[is_missing].unique()
+        message = (
+            f"The index of the series does not contain {len(missing_dates)} of "
+            f"the predicted dates (the first is {missing_dates[0]}): their true "
+            f"values are unknown, so their `y_true` and `step` are NaN and they "
+            f"are left out of the metrics."
+        )
+        tz = getattr(index, "tz", None)
+        if tz is None or str(tz) == "UTC":
+            message += (
+                " The predicted dates are generated from the frequency of the "
+                "index: check that it describes how the index advances."
+            )
+        else:
+            message += (
+                " With a time zone, this usually happens when a fold crosses a "
+                "daylight saving time change. If the dates advance in fixed UTC "
+                "steps, set the frequency with `index.freq = '24h'` (daily) or "
+                "`'168h'` (weekly), not with `asfreq`, which keeps 'D' with "
+                "pandas 2; if they follow the local calendar, remove the time "
+                "zone (`tz_localize(None)`) and set the frequency again."
+            )
+        warnings.warn(
+            message, MissingValuesWarning, stacklevel=_find_stack_level()
+        )
+
+    return positions, is_missing
+
+
 def _revert_differentiation_one_step_ahead(
     y_observed: np.ndarray,
     diff_true: np.ndarray,
@@ -4016,7 +4082,8 @@ def _warn_skipped_candidates_search(
         f"{verb} an error, {consequence}."
     )
 
-    # NOTE: The trials of Optuna run in threads can be skipped in any order.
+    # NOTE: The trials are listed by number, whatever the order in which they
+    # are added.
     skipped = sorted(
         skipped, key=lambda candidate: -1 if candidate[3] is None else candidate[3]
     )
@@ -4081,8 +4148,9 @@ class _SearchWarnings:
     - The warnings point to the code of the user that called the search
     (the first frame outside skforecast when the context is entered).
     - Each warning is tagged with the candidate being evaluated, set with
-    `set_candidate`. The candidate is stored per thread, so the trials of
-    Optuna run in threads (`n_jobs` of `study.optimize`) are tagged correctly.
+    `set_candidate`. The candidate is stored per thread, so candidates
+    evaluated in different threads would be tagged correctly (the searches
+    evaluate them in the thread that calls the search).
     Warnings raised with no candidate (for example, during the refit of the
     best candidate) are shown, but not counted.
     - The candidates skipped because their evaluation raised an error are
@@ -4150,8 +4218,8 @@ class _SearchWarnings:
         warnings.showwarning = self._record
 
         # NOTE: Code of the user that called the search, where LongTrainingWarning
-        # points to. It is found here, in the main thread, because the trials of
-        # Optuna can run in other threads.
+        # points to. It is found here, in the thread that calls the search, and
+        # not in the one that raises the warning.
         frame, _ = _first_frame_outside_skforecast(sys._getframe(1))
         self._user_location = (
             (frame.f_code.co_filename, frame.f_lineno) if frame is not None else None
@@ -4190,7 +4258,7 @@ class _SearchWarnings:
     ) -> None:
         """
         Add a candidate skipped because its evaluation raised an error. It can
-        be called from the threads of Optuna.
+        be called from several threads.
 
         Parameters
         ----------
@@ -4514,6 +4582,36 @@ class _FailedTrialsLogFilter(logging.Filter):
         return match.group(1) not in self._trials
 
 
+def _warn_n_jobs_study_optimize(kwargs_study_optimize: dict) -> None:
+    """
+    Warn that the `n_jobs` of `kwargs_study_optimize` is ignored in a Bayesian
+    search, unless it is 1 (see `_optimize_study`). The searches call it
+    before the trials and outside the warnings of the search
+    (`_SearchWarnings`), so the warning is shown at once, also if the search
+    is stopped.
+
+    Parameters
+    ----------
+    kwargs_study_optimize : dict
+        Arguments of `study.optimize` passed by the user.
+
+    Returns
+    -------
+    None
+
+    """
+
+    n_jobs = kwargs_study_optimize.get("n_jobs", 1)
+    if n_jobs != 1:
+        warnings.warn(
+            f"`n_jobs` of `kwargs_study_optimize` is ignored ({n_jobs}): the "
+            f"trials of a Bayesian search are evaluated one at a time, since "
+            f"they share the forecaster.",
+            IgnoredArgumentWarning,
+            stacklevel=_find_stack_level()
+        )
+
+
 def _optimize_study(
     study: object,
     objective: Callable,
@@ -4529,6 +4627,13 @@ def _optimize_study(
     `search_space`, stop the search. The warning of Optuna about the choices
     of a categorical distribution is ignored.
 
+    The `n_jobs` of `kwargs_study_optimize` is ignored, so the trials are
+    evaluated one at a time. The objective sets the parameters of each trial
+    in a forecaster shared by all of them and then evaluates it: in the
+    threads of Optuna, a trial could be evaluated with the parameters of
+    another one. The searches warn about it before the trials
+    (`_warn_n_jobs_study_optimize`).
+
     Parameters
     ----------
     study : optuna Study
@@ -4538,7 +4643,8 @@ def _optimize_study(
     n_trials : int
         Number of trials.
     kwargs_study_optimize : dict
-        Other arguments of `study.optimize`, `catch` included.
+        Other arguments of `study.optimize`, `catch` included. `n_jobs` is
+        ignored.
     filter_logs : bool, default True
         If `True`, the messages of Optuna about the failed trials are not
         logged, except for the errors in the `catch` of the user: the trials
@@ -4555,6 +4661,8 @@ def _optimize_study(
     kwargs_study_optimize = dict(kwargs_study_optimize)
     catch = kwargs_study_optimize.pop("catch", ())
     catch = (catch,) if isinstance(catch, type) else tuple(catch)
+
+    kwargs_study_optimize.pop("n_jobs", None)
 
     # NOTE: The messages are logged by the child logger of Optuna that runs
     # the trials; a filter of the logger `optuna` does not apply to them.

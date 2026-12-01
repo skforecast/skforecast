@@ -7,7 +7,6 @@
 
 from __future__ import annotations
 import inspect
-import re
 import warnings
 import pandas as pd
 import numpy as np
@@ -667,18 +666,44 @@ class CalendarFeatures(BaseEstimator, TransformerMixin):
         return self.feature_names_out_
 
 
-def _freq_to_timedelta_unit(freq_str: str) -> str:
-    """
-    Map a pandas frequency string to a numpy timedelta unit.
+_SUBDAILY_OFFSET_UNITS = {
+    pd.offsets.Hour: "h",
+    pd.offsets.BusinessHour: "h",
+    pd.offsets.CustomBusinessHour: "h",
+    pd.offsets.Minute: "m",
+    pd.offsets.Second: "s",
+    pd.offsets.Milli: "ms",
+    pd.offsets.Micro: "us",
+    pd.offsets.Nano: "ns",
+}
 
-    Coarser-than-hourly frequencies (daily, weekly, monthly, etc.) always map to
-    days because holiday dates are calendar dates and sub-daily distances to them
-    are always expressed as whole days.
+# Sub-daily arguments of a generic `pd.DateOffset`, from the finest to the coarsest.
+_DATEOFFSET_SUBDAILY_KWDS = (
+    ("nanoseconds", "ns"),
+    ("microseconds", "us"),
+    ("milliseconds", "ms"),
+    ("seconds", "s"),
+    ("minutes", "m"),
+    ("hours", "h"),
+)
+
+
+def _freq_to_timedelta_unit(freq: pd.DateOffset) -> str:
+    """
+    Map a pandas frequency to the numpy timedelta unit in which the distances
+    to the holidays are counted.
+
+    Sub-daily frequencies (hourly, business hours, minutes, ...) keep their
+    unit. Any other frequency (daily, business days, weekly, semi-monthly,
+    monthly, quarterly, yearly, ...) maps to days, because holiday dates are
+    calendar dates. A generic `pd.DateOffset` takes the finest sub-daily unit
+    of its arguments (e.g. `pd.DateOffset(minutes=30)` maps to minutes), or
+    days if it has none.
 
     Parameters
     ----------
-    freq_str : str
-        Pandas frequency string (e.g. `'D'`, `'h'`, `'2min'`, `'W-MON'`).
+    freq : pandas DateOffset
+        Frequency of the index (e.g. `pd.offsets.Hour(2)`, `pd.offsets.Week()`).
 
     Returns
     -------
@@ -687,31 +712,13 @@ def _freq_to_timedelta_unit(freq_str: str) -> str:
 
     """
 
-    # Strip leading digit multiplier and weekday suffix (e.g. "2h" -> "h", "W-MON" -> "W")
-    normalized = freq_str.partition("-")[0].partition("_")[0]
-    normalized = re.sub(r"^\d+", "", normalized)
-
-    _coarse = {
-        "YE", "YS", "Y", "A", "AS", "QE", "QS", "Q",
-        "ME", "MS", "M", "BM", "BMS", "BME", "CBM", "CBMS", "CBME",
-        "W", "D", "B", "C",
-    }
-    if normalized in _coarse:
-        unit = "D"
-    elif normalized in {"h", "H"}:
-        unit = "h"
-    elif normalized in {"min", "T"}:
-        unit = "m"
-    elif normalized in {"s", "S"}:
-        unit = "s"
-    elif normalized in {"ms", "L"}:
-        unit = "ms"
-    elif normalized in {"us", "U"}:
-        unit = "us"
-    elif normalized in {"ns", "N"}:
-        unit = "ns"
+    if type(freq) is pd.DateOffset:
+        unit = next(
+            (unit for kwd, unit in _DATEOFFSET_SUBDAILY_KWDS if freq.kwds.get(kwd)),
+            "D"
+        )
     else:
-        unit = "h"  # default to hours if frequency is unknown
+        unit = _SUBDAILY_OFFSET_UNITS.get(type(freq), "D")
 
     return unit
 
@@ -766,8 +773,9 @@ def calculate_distance_from_holiday(
 
     When `date_column=None`, the time unit is inferred from the index frequency:
 
-    - Daily or coarser (weekly, monthly, …): days
-    - Hourly: hours
+    - Daily or coarser (business days, weekly, semi-monthly, monthly,
+      quarterly, yearly, …): days
+    - Hourly, including business hours: hours
     - Minute: minutes
     - Second: seconds
     - Millisecond: milliseconds
@@ -866,8 +874,7 @@ def calculate_distance_from_holiday(
         freq = index.freq
         if freq is None:
             freq = _infer_freq_from_index(index)
-        freq_str = freq.freqstr if freq is not None else None
-        if freq_str is None:
+        if freq is None:
             warnings.warn(
                 "Could not determine the frequency of the index. "
                 "The output column unit defaults to 'hours'. To avoid this "
@@ -876,8 +883,9 @@ def calculate_distance_from_holiday(
                 UserWarning,
                 stacklevel=2,
             )
-            freq_str = 'h'
-        unit = _freq_to_timedelta_unit(freq_str)
+            unit = 'h'
+        else:
+            unit = _freq_to_timedelta_unit(freq)
         dates = index
     else:
         dates = pd.to_datetime(X[date_column])
