@@ -96,6 +96,7 @@ Los documentos borrados se leen con `git show <commit>:<ruta>`.
 | `calendar_holidays/` | Plan de los festivos en `CalendarFeatures` con el paquete `holidays` (FE-06), con el prototipo de las funciones internas y las comprobaciones del paquete (2026-11-24) | Se implemente o se descarte FE-06 |
 | `categorical_review/` | Scripts mínimos (`repro/`) de los hallazgos de la revisión de las categóricas nativas hecha con CAT-T3 (#1544, 2026-11-25), y la medida con datos reales de BUG-catboost-refit-categorical (hecho en #1546; `repro/catboost_refit_real/`, 2026-11-25); y las dos revisiones independientes de BUG-ms-fit-dataframe-categorical (hecho en #1548), los prototipos del arreglo con pandas y sus scripts (`ms_fit_numpy/`, 2026-11-27); y los scripts de BUG-ms-backtesting-inplace-pipeline y BUG-ms-xgb-gblinear-predict (`repro/`, 2026-11-28) | Se cierren BUG-search-osa-direct-categorical, MAINT-catboost-refit-workaround, BUG-catboost-cat-features-list, CAT-subclass-detection, MAINT-ms-fit-numpy-estimator, BUG-ms-backtesting-inplace-pipeline y BUG-ms-xgb-gblinear-predict |
 | `train_matrices_review/` | Scripts de la revisión de la creación de las matrices de entrenamiento (2026-11-28): la reproducción de BUG-rnn-short-exog, las medidas de PERF-ms-window-features-batch y de la línea del backlog sobre las máscaras de NaN de Direct, y el prototipo de PERF-ms-binner-batch, con sus resultados en `README.md` | Se cierren BUG-rnn-short-exog, PERF-ms-window-features-batch y PERF-ms-binner-batch |
+| `ets_freeze_params/` | Scripts de la batería de Ets del 2026-12-01 (`0.28.x` frente al arreglo de Javier, `5f020a070`) y cómo repetirla; los resultados, en el detalle de BUG-ets-freeze-params | Se cierre BUG-ets-freeze-params |
 | `handoff_ms_fit_categorical.md` | Estado, decisiones y pasos de BUG-ms-fit-dataframe-categorical (el arreglo con pandas, hecho en #1548) y de MAINT-ms-fit-numpy-estimator (2026-11-27) | Se cierre MAINT-ms-fit-numpy-estimator |
 | `pandas3_migration/` | Estudio, decisiones y arnés de la migración a pandas 3, y su informe final (`INFORME_0.28_pandas3.md`, DOC-pandas3-report) | Se cierre MAINT-pandas3-final-crossenv (el A/B de las búsquedas puede usar el arnés); antes, mover la lista "Al retirar pandas 2" a MAINT-drop-pandas2. El arnés lo usan también PERF-predict-numpy y otros: decidir entonces si pasa a `benchmarks/` o `tools/`. Después, el informe se cita por commit |
 
@@ -299,7 +300,9 @@ publicada (P1.1 de la sección 11) y hay que pasar `/release-note consolidate`.
 
 | ID | Qué | Prioridad | Requiere | Esfuerzo | Estado | Detalle |
 |---|---|---|---|---|---|---|
+| BUG-ets-freeze-params | Con error o estacionalidad multiplicativos, `Ets` acepta niveles y predicciones no positivos: `backtesting_stats` con un `Ets` automático y `freeze_params=True` (por defecto) puede predecir -1e10. Desde la 0.27.0 | P1 | | S | El arreglo de #1550 (`5f020a070`) empeora o rechaza 9 ajustes válidos: a la 0.29 (Joaquín, 2026-12-01). Propuesta en dos fases, por valorar con Javier. Remedio: `freeze_params=False` | [detalle](roadmap_detalle/BUG-ets-freeze-params.md); scripts en `dev/ets_freeze_params/` |
 | BUG-stats-last-window (antes HANDOFF-STATS-LW) | `ForecasterStats.fit(store_last_window=False)` y después `predict(last_window=...)`: `AttributeError: 'NoneType' object has no attribute 'name'` (el `rename` que añadió T6). Pasa con Arima y Sarimax | P2 | | S | Reproducido el 2026-11-19 | UTILS §5; R27 §5 (HANDOFF-STATS-LW) |
+| QW-ets-m-over-24-silent | `Ets(m=52)` (cualquier `m > 24`) ajusta sin avisar un modelo sin estacionalidad: en una serie semanal con estacionalidad anual selecciona `Ets(AAdN)` | P2 | | XS | Hecho en `5f020a070` (#1550): `IgnoredArgumentWarning` en la selección automática (no con `seasonal=False`), docstring y skill. Aplazado a la 0.29 con BUG-ets-freeze-params, del mismo commit | Hallazgo H4 de la revisión del selector (`58e09f9:dev/forecaster_finder/REVISION.md`); ningún notebook de `docs/` usa `m > 24` (2026-12-01) |
 | PERF-02 | Ajuste de Ets y Sarimax de 3 a 70 veces más lento con carga en la máquina | P3 | | S | Volver a medir: BUG-08 (#1425) cambió el escenario | R27 §4; R27-repro/PERF-02.py |
 | DEP-arima-dictstyle | `FutureWarning` sin versión desde la 0.22 (`_arima_base.py`) | P3 | D-ARIMA | S | Decisión pendiente D-ARIMA | R27 §6 |
 | PERF-arima-seasonal-kalman | Kalman de Arima estacional más rápido (14 ms por evaluación, 729 evaluaciones con n=5000 y m=24) | P4 | | L | | R27 §5; `402be62d6:dev/roadmap_0.27.0/work/lens_stats.md` |
@@ -415,7 +418,10 @@ sección 13: BUG-backtesting-ytrue-missing-date (#1556), DOC-warning-panel-paths
 DOC-skills-percentiles-stale (#1555), y MAINT-test-deps e ISSUE-1507 (#1554).
 
 **PR abiertas contra la 0.28.x (propuesta):** #1550 (página para elegir el forecaster y
-arreglos de Ets y Arima) entra, antes de DOC-028-changes-part6. #1520
+arreglos de Ets y Arima), a la 0.29, con su arreglo de Ets (decisión de Joaquín,
+2026-12-01): se pensó sacarlo en una PR aparte para la 0.28.0, pero empeora o rechaza
+algunos ajustes válidos; queda en BUG-ets-freeze-params y QW-ets-m-over-24-silent, para
+revisarlo con Javier. #1520
 (STUDY-fit-insample-binning) y #1476 (guía de ISSUE-1131) entran si están listas a tiempo;
 después de #1520, TEST-catboost-default-iterations. #1532 (adaptador ci-proto, externa), a la
 0.29, con la revisión de los adaptadores, para que nazca con el contrato nuevo de BUG-04.
@@ -439,6 +445,9 @@ de los P2, por la subsección "P2, por grupos".
   (D1, la licencia, bloquea el adaptador) y D-FAR, cuanto antes: cuestan días de calendario.
 - QW-foundation-preloaded-clone, con BUG-04 (decisión de Joaquín, 2026-11-29): deja de
   hacer falta cuando BUG-04 se arregle.
+- #1550 entera (la página del selector, Arima y Ets), con BUG-ets-freeze-params (la
+  propuesta en dos fases, con Javier) y QW-ets-m-over-24-silent, que van en el mismo
+  commit (decisión de Joaquín, 2026-12-01).
 - MAINT-ms-fit-numpy-estimator (cinco cambios de comportamiento sin decidir, y sin
   comprobar con las versiones mínimas, en Linux, en macOS ni con la suite completa) y
   MAINT-save-versions.
@@ -447,7 +456,7 @@ de los P2, por la subsección "P2, por grupos".
   MAINT-ms-predict-core y el rendimiento P3 y P4 de la subsección "Rendimiento y numpy
   interno".
 
-**Orden:** las PR que entran (#1550 primero);
+**Orden:** las PR que entran;
 REL-ci-full-028; con el código cerrado, MAINT-bench-pandas3
 (con el A/B de MAINT-pandas3-final-crossenv) y MAINT-docs-pandas3; DOC-028-changes-part6 y
 `/release-note consolidate`; publicar, y después REL-conda-forge-028 y
@@ -464,6 +473,9 @@ que dice su fila.
    erróneas con #1551, es P4 por lo raro del caso (Joaquín, 2026-11-30).
 2. BUG-04 (M; falta escribir el plan; cadena C3): aplazado a la 0.29, con la revisión de los
    adaptadores, igual que su salvaguarda, QW-foundation-preloaded-clone.
+3. BUG-ets-freeze-params (S; sección 7): previo (desde la 0.27.0), así que no bloquea.
+   Aplazado a la 0.29 (Joaquín, 2026-12-01), para decidir con Javier el arreglo de #1550 y
+   la propuesta en dos fases.
 
 ### P2, por grupos
 
@@ -473,8 +485,9 @@ que dice su fila.
   BUG-utc-midnight-anchored-freq, BUG-splitter-positional-cuts, BUG-ms-fit-exog-rangeindex, BUG-rollingfeatures-nan, ISSUE-1506,
   ISSUE-1508, BUG-01
   (solo un aviso), QW-01, BUG-ms-exog-none-bool (C2),
-  BUG-backtesting-refit-skipfolds (tras D-SKIPFOLDS), QW-02 (tras D-QW02) y BUG-02 (tras
-  D-BUG02, C6).
+  BUG-backtesting-refit-skipfolds (tras D-SKIPFOLDS), QW-02 (tras D-QW02), BUG-02 (tras
+  D-BUG02, C6) y QW-ets-m-over-24-silent (XS; hecho en el commit de BUG-ets-freeze-params,
+  va con él).
 - **Errores visibles:** BUG-stats-last-window, BUG-11, BUG-07, ISSUE-1509 (C2), QW-06 (C1),
   BUG-skops-tz-dst (C10), BUG-rnn-old-pickle (XS), BUG-rnn-short-exog (XS a S),
   BUG-splitter-pandas2-dst-union (XS,
