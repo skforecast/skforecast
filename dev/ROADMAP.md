@@ -113,7 +113,6 @@ publicada (P1.1 de la sección 11) y hay que pasar `/release-note consolidate`.
 |---|---|---|---|---|---|
 | MAINT-pandas3-final-crossenv | A/B acotado de las búsquedas de hiperparámetros con pandas 2 y pandas 3 (con y sin `pyarrow`) sobre el código final de la 0.28.0, para confirmar o no la pérdida del 10 al 20 % que vio un informe externo. La parte del arnés está hecha | Con el código final de la 0.28.0, a la vez que MAINT-bench-pandas3; no bloquea la publicación | S | Decidido el 2026-11-29 (Joaquín): hacerlo, sin bloquear la publicación; si no hay tiempo, descartarlo y decirlo aquí. Sin empezar | [detalle](roadmap_detalle/MAINT-pandas3-final-crossenv.md) |
 | MAINT-bench-pandas3 | Pasar `benchmarks/` a pandas 3 con una medición puente (pandas 2.3.3, y pandas 3 sin y con `pyarrow`) y volver a ejecutar `docs/faq/skforecast-benchmark.ipynb` antes de publicar la documentación | Con el código final de la 0.28.0 | S | Pendiente: con todo el código de la 0.28.0 fusionado. Estudios previos (2026-11-20 y 2026-11-29): el código no empeora frente a la 0.27.0; con pandas 3 y `pyarrow`, los costes ya conocidos (hasta 1,29) | [detalle](roadmap_detalle/MAINT-bench-pandas3.md) |
-| MAINT-docs-pandas3 | Reejecutar con pandas 3 los 5 notebooks cuyas salidas cambian: `[ns]` a `[us]` en `faq/cyclical-features-time-series`, `user_guides/forecasting-statistical-models` y `user_guides/forecasting-with-deep-learning-rnn-lstm`; `object` a `str` en `user_guides/categorical-features` y `user_guides/autoregressive-classification-forecasting` | Antes de publicar la 0.28.0 | S | Pendiente: cuando el entorno de la documentación use pandas 3 | R28 tabla de la sección 1 |
 | REL-conda-forge-028 | Feedstock de conda-forge al publicar: Python >=3.11, numpy >=2.0, pandas >=2.3,<4.0, scipy >=1.13, numba >=0.60, statsmodels >=0.14.6, matplotlib >=3.8.4 | Al publicar la 0.28.0 | XS | Pendiente: al publicar | R28 "DEP-python310" y "DEP-numpy2-pandas23" |
 | REL-skforecast-ai-python311 | Abrir un issue en `skforecast/skforecast-ai` para subir su mínimo a Python 3.11 y, después, actualizar `docs/skforecast-ai/skforecast-ai.md` (líneas 3 y 30 dicen 3.10) | Al publicar la 0.28.0 | XS | Pendiente | R28 "DEP-python310" |
 | DEP-029-removals | Quitar las deprecaciones de la 0.27.0: DEP-cv-differentiation (#1423) y DEP-datasets-version (#1440) | En la 0.29.0 (lo anuncian los avisos de deprecación) | S | | #1423, #1440 |
@@ -406,9 +405,9 @@ sobre el orden de las cadenas.
 **Debe entrar (bloquea la publicación):**
 
 1. REL-ci-full-028: hecho el 2026-12-01 sobre el código final (sección 13).
-2. El resto de la sección 1: MAINT-bench-pandas3 y MAINT-docs-pandas3 con el código final,
+2. El resto de la sección 1: MAINT-bench-pandas3 con el código final,
    `/release-note consolidate`, REL-conda-forge-028 y REL-skforecast-ai-python311.
-   DOC-028-changes-part6 está hecho (sección 13).
+   DOC-028-changes-part6 y MAINT-docs-pandas3 están hechos (sección 13).
 
 **Recomendado antes de publicar (barato, o sale con la versión):** hecho todo, en la
 sección 13: BUG-backtesting-ytrue-missing-date (#1556), DOC-warning-panel-paths y
@@ -421,7 +420,7 @@ DOC-skills-percentiles-stale (#1555), y MAINT-test-deps e ISSUE-1507 (#1554).
 acotado de las búsquedas, con el código cerrado y a la vez que MAINT-bench-pandas3; si no
 hay tiempo, se descarta y se dice en su fila. De él depende borrar `dev/pandas3_migration/`.
 
-**Orden:** MAINT-bench-pandas3 (con el A/B de MAINT-pandas3-final-crossenv) y MAINT-docs-pandas3;
+**Orden:** MAINT-bench-pandas3 (con el A/B de MAINT-pandas3-final-crossenv);
 `/release-note consolidate`, con el punto (2) de DOC-foundation-install-notes (una nota de
 la 0.28.0, que no depende de #1532) y la frase de limitación conocida de
 QW-foundation-preloaded-clone; publicar, y después REL-conda-forge-028 y
@@ -963,6 +962,14 @@ Se vacía al publicar la 0.28.0. Todo fusionado en `0.28.x`.
   "Decisiones del roadmap". Cada PR se comparó con su base y con la 0.27.0 en Linux, con
   pandas 2.3.3 y 3.1.2, y los tests de los ficheros tocados pasan en los dos: sin fallos
   nuevos. La fila retirada se lee en el historial (`git show ddf17d238:dev/ROADMAP.md`).
+- MAINT-docs-pandas3: #1558. Los notebooks de `docs/` se reejecutan con pandas 3.1.1 y el
+  código final de la 0.28.0 (Windows; los de deep learning en GPU). Los textos se ajustan a
+  los resultados que cambian, y se corrigen los errores de texto y código de la revisión y
+  los enlaces y anclas que no funcionaban en el sitio construido. Siguen con sus salidas
+  anteriores, sin ejecutar: `foundation-forecasting-models` (sin `uni2ts`),
+  `skforecast-in-GPU` (cuML solo en Linux), `migrate-from-prophet` (sin `prophet`) y
+  `faq/skforecast-benchmark` (va con MAINT-bench-pandas3). La fila retirada se lee en el
+  historial (`git show 9f2db1d72:dev/ROADMAP.md`).
 - PERF-predict-numpy, bloque A: #1516.
 - PERF-multiseries-names-pyarrow: #1530 (`predict` y backtesting de multiserie, del 21 al 86 %,
   mismos resultados; informe en MSPERF `MEDIDAS.md` §17). Hallazgos previos sin tocar, en MSPERF
