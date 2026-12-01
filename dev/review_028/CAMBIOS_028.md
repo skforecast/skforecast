@@ -1,9 +1,11 @@
 # Qué cambia en skforecast 0.28 frente a la 0.27
 
-**Estado: revisión completa (partes 1 a 5).** Este documento cubre la migración a pandas 3
-y las dependencias (parte 1), la paralelización (parte 2), el rendimiento de `predict` y del
-backtesting (parte 3), las correcciones de errores (parte 4) y la exógena como matriz float
-y las variables categóricas con un `Pipeline` (parte 5).
+**Estado: revisión completa (partes 1 a 6), hasta el código final de la 0.28.0.** Este
+documento cubre la migración a pandas 3 y las dependencias (parte 1), la paralelización
+(parte 2), el rendimiento de `predict` y del backtesting (parte 3), las correcciones de
+errores (parte 4), la exógena como matriz float y las variables categóricas con un
+`Pipeline` (parte 5), y CatBoost, las categóricas en multiserie, las búsquedas bayesianas,
+los festivos y el backtesting con fechas que faltan (parte 6).
 
 ## 0. Cómo leer este documento
 
@@ -15,8 +17,9 @@ y las variables categóricas con un `Pipeline` (parte 5).
   Linux con Python 3.12, numpy 2.5 y scikit-learn 1.9, salvo que se diga otra cosa (las de
   paralelización dicen siempre el número de CPU; las de rendimiento son de las pull
   requests, sección 2.8).
-- La revisión se hizo del 2026-11-23 al 2026-11-25 sobre la rama `0.28.x`, leyendo el
-  código de cada pull request y comprobando con experimentos lo que no estaba claro.
+- La revisión se hizo del 2026-11-23 al 2026-12-01 sobre la rama `0.28.x`, leyendo el
+  código de cada pull request y comprobando con experimentos lo que no estaba claro. La
+  parte 6 llega hasta `d6134346a`, el código final de la 0.28.0 según el roadmap.
 
 
 ## 1. En una página
@@ -76,11 +79,32 @@ con LightGBM y CatBoost fallaba, y con HistGradientBoosting detrás de un escala
 como categorías los valores escalados. A cambio, un `Pipeline` que termina en
 HistGradientBoosting o XGBoost da otro modelo.
 
-Para publicar quedan un mensaje de error claro para los `ForecasterRnn` guardados con la
-0.27 (hoy, un `AttributeError`), varios fallos previos de fechas con zona horaria que ya
-estaban en la 0.27 y reejecutar cinco notebooks de la documentación con pandas 3 (sección
-5). Las correcciones de documentación P1 ya se hicieron (#1539). Fuera de esta revisión, el
-roadmap selecciona además para la 0.28.0 varios fallos previos de categóricas (sección 5).
+**Más correcciones de la 0.27 al final del ciclo (parte 6).**
+- **CatBoost con categóricas:** al reajustarlo (backtesting con refit, o cargar un
+  forecaster y reajustarlo), daba otro modelo sin aviso, o se bloqueaba con `n_jobs` mayor
+  que 1. En el ejemplo medido, el MAE pasa de 3,67 a 0,68, el de un forecaster nuevo en
+  cada fold.
+- **Multiserie con una exógena `category` que `categorical_features` no gestiona:**
+  LightGBM y XGBoost daban **predicciones erróneas sin aviso** cuando los valores de la
+  categoría no eran sus códigos. A cambio, con `None` cambia el modelo; `'auto'` lo
+  conserva.
+- **CatBoost dentro de un envoltorio** (`Pipeline`, `TransformedTargetRegressor`...): ya
+  no falla en `predict` multiserie ni en los intervalos por bootstrapping.
+- **Búsquedas bayesianas:** ignoran el `n_jobs` que se pasa a optuna, con un aviso. Con él,
+  un trial podía evaluarse con los parámetros de otro.
+- **`calculate_distance_from_holiday`:** cuenta en días con todas las frecuencias de un día
+  o más.
+- **El backtesting y las fechas predichas que no están en la serie:** ya no les asigna como
+  valor real la última observación. Ahora las deja fuera de las métricas, con un aviso.
+
+**Qué queda para publicar.** Solo tareas de publicación:
+- reejecutar cinco notebooks de la documentación y los benchmarks con pandas 3;
+- consolidar las notas de versión;
+- conda-forge.
+
+Quedan abiertos fallos previos de fechas con zona horaria y un error poco claro con los
+`ForecasterRnn` guardados con la 0.27. El roadmap los deja fuera de la 0.28.0 porque no son
+regresiones o están documentados (sección 5).
 
 
 ## 2. Los cambios, por área
@@ -267,7 +291,9 @@ Cargar sin `pytz` (reconstruyendo la zona horaria con `zoneinfo`) queda como mej
 Afecta a `backtesting_forecaster`, `backtesting_forecaster_multiseries`,
 `backtesting_stats` y a todas las búsquedas de hiperparámetros, que los usan. Ningún cambio
 altera predicciones ni métricas: una revisión independiente comparó `n_jobs=1` con
-`n_jobs>1` en más de 600 casos sin diferencias.
+`n_jobs>1` en más de 600 casos sin diferencias. Aparte, las búsquedas bayesianas ignoran
+ahora el `n_jobs` de `kwargs_study_optimize`, que ejecutaba los trials en hilos (#1553,
+sección 2.9 j).
 
 **a) El forecaster se envía a los procesos una sola vez (#1503).**
 
@@ -434,11 +460,11 @@ sección 2.9 e) porque además corrige errores.
   con el nombre repetido funciona (antes, `TypeError`). Sigue recomendándose pasar las series
   como diccionario.
 
-### 2.9 Correcciones de errores (#1511, #1514, #1515, #1540, #1542, #1544)
+### 2.9 Correcciones de errores (#1511, #1514, #1515, #1540, #1542, #1544, #1546, #1548, #1551, #1553, #1556)
 
-Errores que ya estaban en la 0.27 y afectan igual a pandas 2 y 3. Los de a), b) y c) daban
-resultados erróneos sin aviso; los de d), e) y f), sobre todo errores, con algún caso de
-resultado erróneo que se indica.
+Errores que ya estaban en la 0.27 y afectan igual a pandas 2 y 3. Los de a), b), c), g), h),
+j) y k) daban resultados erróneos sin aviso; los de d), e), f) e i), sobre todo errores, con
+algún caso de resultado erróneo que se indica. Los apartados g) a k) son de la parte 6.
 
 **a) Exógena con `RangeIndex` en `ForecasterRecursiveMultiSeries` (#1540).**
 
@@ -550,11 +576,136 @@ resultado erróneo que se indica.
   con una versión anterior predicen igual, pero fallan si se reajustan sin la columna
   categórica: hay que crearlos de nuevo.
 
+**g) CatBoost con categóricas que se reajusta (#1546).**
+
+- **Qué cambia.** En `fit` de `ForecasterRecursive`, `ForecasterRecursiveMultiSeries` y
+  `ForecasterRecursiveClassifier`, si el estimador ya está ajustado y es un CatBoost (o el
+  último paso de un `Pipeline` lo es), se sustituye por un clon sin ajustar antes de
+  entrenarlo.
+- **Por qué.** Es un fallo de CatBoost. Con variables categóricas, un segundo `fit` del
+  mismo objeto ya ajustado no da el modelo de un objeto nuevo, y una copia por `pickle` de
+  un modelo ajustado puede bloquearse al reajustarla. El backtesting con refit reajusta el
+  mismo estimador en cada fold o envía copias a los procesos, así que las métricas
+  **cambiaban sin aviso** con `n_jobs=1` y la ejecución **se bloqueaba** con más
+  procesos (lo que elige `n_jobs='auto'`). Lo mismo al cargar un forecaster guardado y
+  reajustarlo.
+- **Efecto para el usuario.** En el ejemplo medido, el MAE del backtesting con refit pasa
+  de 3,67 a 0,68, igual que con un forecaster nuevo en cada fold, con 1 y con 2 procesos
+  (antes, con 2 procesos, no terminaba). Reajustar el mismo objeto, una copia o un
+  forecaster cargado da ahora el mismo modelo que un objeto nuevo; la 0.27 tenía el mismo
+  fallo. Con otros estimadores, nada cambia. A cambio,
+  `forecaster.estimator` es un objeto nuevo tras cada reajuste con cualquier CatBoost:
+  una referencia guardada antes al estimador ya no es la del forecaster. No se detecta
+  una subclase de CatBoost definida fuera de su paquete ni un `Pipeline` dentro de otro.
+  Los tests pasan en la CI de macOS, pero no se comprobó si el fallo existe allí.
+
+**h) Exógena `category` que `categorical_features` no gestiona, en multiserie (#1548).**
+
+- **Qué cambia.** En `ForecasterRecursiveMultiSeries`, una exógena `category` que no está
+  en `categorical_features` (con `None` o con una lista que no la incluye) llega al modelo
+  con sus valores como float en `fit`, en `set_in_sample_residuals` y en la división de la
+  validación one-step-ahead, igual que ya llegaba en `predict`. `fit` emite un
+  `DataTypeWarning`. Si las categorías no son números, el error nombra la columna.
+  `create_train_X_y` y `create_predict_X` devuelven esa columna como float, la matriz que
+  recibe el modelo. Con CatBoost, `cat_features` se acepta por nombre y se toma del
+  constructor si no llega en los argumentos de `fit`. Una columna de `cat_features` con
+  decimales da un `TypeError`, cuando antes se truncaba sin aviso.
+- **Por qué.** El forecaster pasaba al modelo un DataFrame en `fit` y una matriz float en
+  `predict`: la columna se entrenaba con sus **códigos** (0, 1, 2...) y se predecía con sus
+  **valores** (10, 20, 30...). Con LightGBM y XGBoost, si los valores no eran los
+  códigos, las **predicciones eran erróneas sin aviso**, y la validación one-step-ahead no
+  lo veía. En el ejemplo medido, el backtesting daba un MAE de 7,98 y la one-step-ahead,
+  0,42. Con CatBoost, `fit` fallaba.
+- **Efecto para el usuario.** Backtesting y one-step-ahead coinciden: MAE 0,42 y 0,42 con
+  LightGBM, y 0,44 y 0,44 con XGBoost. CatBoost funciona. Con `categorical_features='auto'`,
+  nada cambia ni hay aviso. **Con `None` o con una lista que no incluye la columna, el
+  modelo cambia**, también cuando las predicciones ya eran correctas: LightGBM, XGBoost e
+  HistGradientBoosting dejan de tratarla como categórica por su tipo. Para conservarla
+  como categórica, hay que usar `'auto'` o incluirla en la lista. El aviso se repite en
+  cada reajuste (por ejemplo, en cada fold con refit). Los forecasters guardados con la
+  columna entrenada con códigos siguen prediciendo mal hasta reajustarlos.
+
+**i) CatBoost dentro de un envoltorio (#1551).**
+
+- **Qué cambia.** Si el `predict` del estimador deja de solo lectura la matriz que recibe,
+  el forecaster le devuelve el permiso de escritura. Solo lo hace cuando el permiso cambió
+  durante `predict`.
+- **Por qué.** CatBoost deja de solo lectura la matriz que recibe sin copiarla. El
+  forecaster ya lo corregía con CatBoost solo, pero no dentro de un envoltorio que le pasa
+  la matriz sin copiarla: `TransformedTargetRegressor`, un `Pipeline` sin un paso que
+  copie, `VotingRegressor`, `StackingRegressor` o `GridSearchCV`. Con ellos, `predict` de
+  `ForecasterRecursiveMultiSeries` y los intervalos por bootstrapping de los dos
+  recursivos fallaban con `assignment destination is read-only`. Era una regresión de la
+  0.24, no de este ciclo.
+- **Efecto para el usuario.** Esos casos funcionan y dan lo mismo que CatBoost sin
+  envolver. Con otros estimadores, nada cambia. Un caso raro pasa de un error a una
+  predicción errónea: un `Pipeline(StandardScaler(copy=False), CatBoost)` en el backtesting
+  multiserie con `encoding='ordinal'`. El escalador reescribe en cada paso la columna de
+  la serie, así que la predicción se desvía (2,12 en el caso medido) sin aviso. Con
+  `LinearRegression` ya pasaba en la 0.27 (sección 5).
+
+**j) Búsquedas bayesianas con los trials en hilos (#1553).**
+
+- **Qué cambia.** `bayesian_search_forecaster`, `bayesian_search_forecaster_multiseries` y
+  `bayesian_search_foundation` ignoran el `n_jobs` de `kwargs_study_optimize` y emiten un
+  `IgnoredArgumentWarning` antes del primer trial. Los trials se evalúan uno a uno. El
+  `n_jobs` propio de la búsqueda, que reparte los folds del backtesting, no cambia.
+- **Por qué.** Todos los trials comparten un mismo forecaster: cada uno fija sus
+  parámetros y lo evalúa. Con los trials en hilos, otro trial podía cambiar los parámetros
+  entre esos dos pasos, y el trial **se evaluaba y se registraba con la métrica de otro**,
+  sin aviso. Esa métrica errónea llegaba a la tabla de resultados, a `return_best` y al
+  sampler. Con 32 trials en 8 hilos, entre 7 y 13 trials salían con la métrica de otro
+  (también en la 0.27 y en multiserie). Ahora no sale ninguno.
+- **Efecto para el usuario.** Sin ese `n_jobs`, o con 1, nada cambia. Con él, la búsqueda
+  da otros trials, que ahora son reproducibles con `random_state` (con hilos, optuna
+  cambiaba la semilla del sampler), y puede tardar más. Según la pull request, con un
+  estimador de un solo hilo, hasta 3,4 veces más; con estimadores multihilo, los trials en
+  hilos ya eran más lentos. `suppress_warnings=True` silencia el aviso.
+
+**k) Backtesting con fechas predichas que no están en la serie (#1556).**
+
+- **Qué cambia.** Las cuatro funciones de backtesting (`backtesting_forecaster`,
+  `backtesting_forecaster_multiseries`, `backtesting_stats` y `backtesting_foundation`)
+  dan NaN en `y_true` y en `step` a las fechas predichas que no están en la serie y las
+  dejan fuera de las métricas. Emiten un `MissingValuesWarning` con el número de fechas
+  y la primera. Con zona horaria, el aviso explica la causa probable (un cambio de hora)
+  y el remedio de cada convención: `index.freq = '24h'` para pasos UTC, o quitar la zona
+  horaria para el calendario local.
+- **Por qué.** Cuando un fold cruza un cambio de hora, las fechas predichas pueden salir
+  desplazadas una hora: por ejemplo, con datos diarios a la 01:00 en `Europe/Madrid`, o a
+  medianoche UTC en `Europe/London` con `freq='D'` y pandas 2. `backtesting_forecaster`,
+  `backtesting_stats` y sus búsquedas tomaban entonces **la última observación de la serie
+  como valor real**, y la métrica salía mal sin aviso. En las cuatro funciones, `step`
+  salía negativo. El desplazamiento de las fechas en sí sigue abierto (sección 5,
+  puntos 3 y 4).
+- **Efecto para el usuario.** Cuando no falta ninguna fecha, todo es igual, tipos
+  incluidos. Cuando faltan, cambian las métricas y puede cambiar el mejor candidato de una
+  búsqueda (en el ejemplo medido, el orden pasa a ser el correcto), y `step` y `y_true`
+  pasan a float. En el ejemplo de Madrid, el MAE pasa de 1,220 a 0,840; comparando cada
+  predicción con el valor real de su posición sería 0,812. La métrica deja de ser falsa,
+  pero no es exacta: en el ejemplo de Londres se aleja del valor por posición (de 1,101 a
+  1,037, frente a 1,130). Con el remedio del aviso, las dos dan el valor exacto, sin aviso.
+
 ### 2.10 Otros cambios menores
 
 - `calculate_distance_from_holiday` cuenta días de calendario con fechas con zona horaria
   (antes perdía un día en primavera o daba horas en lugar de días) y es mucho más rápida
-  (#1495, #1505).
+  (#1495, #1505). Además, cuenta en días con todas las frecuencias de un día o más (#1554,
+  issue #1507). Antes daban horas, sin aviso:
+  - las semimensuales y las de trimestre y año laborables: `SME`, `SMS`, `BQE`, `BQS`,
+    `BYE` y `BYS`;
+  - `WOM`, `LWOM`, `RE`, `REQ` y `Easter`;
+  - un índice diario descendente (`'-1D'`);
+  - los `pd.DateOffset` genéricos de un día o más.
+
+  `pd.DateOffset(minutes=30)` da minutos en lugar de horas truncadas. Las frecuencias de
+  menos de un día, horas laborables incluidas, no cambian. Sin frecuencia, `SMS` y `SME`
+  siguen dando horas con el aviso de siempre, porque pandas no las infiere.
+- El dataset `m5` de `fetch_dataset` se ha reconstruido con los datos de los
+  organizadores de la competición e incluye los 28 días del periodo de test, hasta
+  2016-06-19 (#1547). El fichero está en Hugging Face, así que **todas las versiones** de
+  skforecast leen el nuevo. El código que toma la última fecha como fin del entrenamiento
+  ve ahora el periodo de test.
 - `PopulationDriftDetector`: con un `chunk_size` que pandas no acepta, el error muestra el
   valor y el error de pandas, que con `'M'` en pandas 3 dice que se use `'ME'` (#1510).
 - Documentación (#1510): página nueva "pandas 2 and pandas 3" en la FAQ, notas en cinco
@@ -568,7 +719,16 @@ resultado erróneo que se indica.
 - Tests y CI (#1498, #1499, #1501): los tests no dependen de la versión de pandas, la CI
   prueba pandas 2 y pandas 3, y un job semanal falla ante cualquier aviso de deprecación de
   pandas nacido en skforecast. La acción `setup-uv` de la CI pasa a la versión 10.4.0
-  (#1545).
+  (#1545). En la parte 6:
+  - tests arreglados: los que fallaban con las versiones mínimas de XGBoost y LightGBM
+    (#1552) y tres que fallaban por azar con trials o folds en hilos (#1553);
+  - el extra `test` sube XGBoost a 3.1 como mínimo (#1552) y pone `pandas<4.0` (#1554).
+- Documentación de la parte 6:
+  - una página nueva en la FAQ sobre cómo se crean las matrices de entrenamiento, con
+    diagramas (#1549);
+  - rutas locales acortadas en los notebooks publicados y frases obsoletas corregidas en
+    las skills (#1555);
+  - se quita la página "Profiling skforecast" de la FAQ (#1557).
 
 
 ## 3. Cambios que pueden romper código o cambiar resultados
@@ -609,6 +769,15 @@ cambian de error.
 | `Pipeline` que termina en HistGradientBoosting o XGBoost, con variables categóricas | otro modelo: sin categóricas nativas | igual | Pasar el modelo sin el `Pipeline` para conservarlas |
 | Forecaster con un `Pipeline` y categóricas, guardado con una versión anterior | predice igual; falla si se reajusta con otras columnas | igual | Crearlo de nuevo |
 | `ForecasterRecursiveClassifier` con `features_encoding='categorical'` y un `Pipeline` | `ValueError` al crearlo | igual | `'auto'` u `'ordinal'` |
+| CatBoost con categóricas que se reajusta (backtesting con refit, forecaster cargado y reajustado) | otras métricas (antes erróneas, o se bloqueaba con más de un proceso) | igual | Ninguna: ahora son correctas |
+| `forecaster.estimator` tras reajustar un forecaster con CatBoost | es un objeto nuevo | igual | No guardar una referencia al estimador antes de `fit` |
+| Multiserie con una exógena `category` fuera de `categorical_features` (`None` o lista sin ella) | otro modelo (la columna, como valores float) y un `DataTypeWarning` en cada ajuste | igual | `'auto'` o incluirla en la lista para tratarla como categórica; reajustar los forecasters guardados |
+| `create_train_X_y` y `create_predict_X` multiserie con esa columna | la devuelven como float | igual | Ninguna |
+| CatBoost con una columna de `cat_features` con decimales | `TypeError` (antes se truncaba sin aviso) | igual | Columnas enteras o categóricas |
+| `kwargs_study_optimize={'n_jobs': k}` en las búsquedas bayesianas | se ignora con un aviso: otros trials (reproducibles) y puede tardar más | igual | Quitar ese `n_jobs` |
+| `calculate_distance_from_holiday` con `SME`, `BQE`, `BYS`, `WOM`, `'-1D'`... | días en lugar de horas | igual | Ninguna: ahora es correcto |
+| Backtesting y búsquedas con fechas predichas que no están en la serie (un fold que cruza un cambio de hora) | otras métricas (antes, con un valor real falso), un aviso, y `step` e `y_true` en float | igual | El remedio que da el aviso |
+| Dataset `m5` de `fetch_dataset` (todas las versiones de skforecast) | 28 días más, hasta 2016-06-19 | igual | Cortar el entrenamiento por fecha |
 
 
 ## 4. Cómo se verificó
@@ -643,32 +812,75 @@ CatBoost, XGBoost e HistGradientBoosting sin envolver, en un `Pipeline` y detrá
 escalador, en cuatro forecasters; la configuración propia del usuario; forecasters
 guardados, y una búsqueda con `lags_grid`. Sin envolver, los resultados son idénticos.
 
+En la parte 6 se compararon de nuevo, en pandas 2 y 3, el código de antes y el de después
+de cada pull request, y también la 0.27:
+- **CatBoost reajustado:** se probó cada caso en un proceso con límite de tiempo, porque
+  podía bloquearse. Casos: el mismo objeto, una copia por `pickle`, guardar y cargar, y
+  backtesting con refit con 1 y 2 procesos. Los tres forecasters recursivos.
+- **Categóricas en multiserie:** backtesting frente a one-step-ahead con LightGBM, XGBoost,
+  CatBoost, HistGradientBoosting y Ridge; códigos invertidos; `'auto'`; los avisos; las
+  matrices públicas, y `cat_features` por nombre y con decimales.
+- **Envoltorios de CatBoost:** seis envoltorios, frente a CatBoost solo, y el camino
+  genérico sin CatBoost.
+- **Búsquedas bayesianas:** se compararon las métricas de cada trial con un backtesting
+  independiente, con 32 trials en 8 hilos y un cambio de hilo forzado. También la
+  reproducibilidad y el aviso: su línea, cuándo sale, `suppress_warnings` y el filtro
+  `error`.
+- **Festivos:** 38 casos de frecuencia, con y sin zona horaria, frente a restas de fechas hechas
+  con pandas.
+- **Fechas que faltan:** Madrid a la 01:00 y Londres con `'D'`, en las cuatro funciones,
+  una búsqueda, el clasificador y `backtesting_stats`; los remedios del aviso, y la
+  igualdad de las salidas cuando no falta ninguna fecha (cuatro escenarios, tipos
+  incluidos).
+
+En todos los casos, los tests de los ficheros tocados pasan en los dos entornos.
+
 
 ## 5. Pendiente antes de publicar
 
-Ordenado por importancia. Los identificadores son filas de `dev/ROADMAP.md`. Los tres P1 que
-salieron de la revisión ya están resueltos: la carga sin `pytz` (#1536, sección 2.6), la
-estimación inflada de `n_jobs='auto'` en la primera llamada (#1538, sección 2.7 c) y las
-correcciones de documentación (DOC-028-review, #1539: "Before upgrading", la FAQ de pandas 2
-y 3, la nota de la carpeta temporal de joblib, y el error de `reshape_series_wide_to_long`,
-que ahora sugiere también `asfreq('B')`).
+**Qué bloquea la publicación.** Según la selección del roadmap para la 0.28.0 (2026-11-29,
+actualizada el 2026-12-01), solo las tareas ligadas a la publicación:
+- reejecutar con pandas 3 cinco notebooks de la documentación (MAINT-docs-pandas3) y los
+  benchmarks (MAINT-bench-pandas3);
+- esta parte 6 del resumen (DOC-028-changes-part6);
+- consolidar las notas de versión;
+- conda-forge, y el mínimo de Python de `skforecast-ai`.
+
+La CI completa ya pasó sobre el código final (REL-ci-full-028). Ningún fallo abierto es una
+regresión frente a la 0.27, salvo el punto 1, que no se toca en esta versión. Las pull
+requests que siguen abiertas contra la `0.28.x` no entran.
+
+Los tres P1 que salieron de la revisión ya están resueltos:
+- la carga sin `pytz` (#1536, sección 2.6);
+- la estimación inflada de `n_jobs='auto'` en la primera llamada (#1538, sección 2.7 c);
+- las correcciones de documentación (DOC-028-review, #1539): "Before upgrading", la FAQ de
+  pandas 2 y 3, la nota de la carpeta temporal de joblib, y el error de
+  `reshape_series_wide_to_long`, que ahora sugiere también `asfreq('B')`.
+
+La lista sigue ordenada por importancia. Los identificadores son filas de `dev/ROADMAP.md`.
 
 1. **BUG-rnn-old-pickle (P2, nuevo de la 0.28, muy barato).** Un `ForecasterRnn` guardado con
    la 0.27 da un `AttributeError` sin explicación en `fit`, `set_params` y el backtesting con
    `initial_train_size` (sección 2.9 b). Las notas de versión lo documentan, pero falta un
    error que diga que hay que crearlo de nuevo, y que salte antes de que el `fit` fallido deje
    el forecaster como no ajustado (hoy `predict` deja de funcionar hasta volver a cargarlo).
-2. **BUG-backtesting-ytrue-missing-date (P2, previo, barato).** Si una fecha predicha no está
-   en `y`, el backtesting toma la **última observación** como valor real y la métrica sale
-   mal sin aviso. Reproducido con el caso siguiente.
+   No se toca en la 0.28.0 (decisión del 2026-11-29): el error es visible y las notas lo
+   documentan.
+2. **BUG-backtesting-ytrue-missing-date: arreglado (#1556, sección 2.9 k).** El backtesting
+   tomaba la última observación como valor real de una fecha predicha que no está en la
+   serie. Ahora la deja fuera de las métricas, con un aviso. La causa, las fechas
+   desplazadas una hora, sigue abierta (puntos 3 y 4).
 3. **BUG-daily-utc-steps-ambiguous (P2, previo).** Datos diarios en pasos UTC a una hora que
-   no es medianoche UTC (por ejemplo, 12:00 UTC en Madrid): si la ventana no contiene un
-   cambio de hora, las fechas predichas que lo cruzan salen desplazadas una hora. Con pandas 2
-   y `freq='D'`, el backtesting da métricas erróneas (MAE 3,80 en lugar de 3,54); con
-   `freq='24h'` sale bien.
+   no es medianoche UTC (por ejemplo, 12:00 UTC en Madrid). Si la ventana no contiene un
+   cambio de hora, las fechas predichas que lo cruzan salen desplazadas una hora. Con
+   pandas 2 y `freq='D'`, el backtesting daba métricas erróneas (MAE 3,80 en lugar de
+   3,54). Desde #1556, deja fuera esas fechas con un aviso que propone `freq='24h'`, con la
+   que sale bien.
 4. **BUG-utc-midnight-anchored-freq y BUG-wide-to-long-inferred-freq (P2, previos).** Dos
    casos en los que la convención o la frecuencia inferidas no son las de los datos, y
    `reshape_series_wide_to_long` o `expand_index` pierden valores o predicen otras fechas.
+   El primero incluye ahora los datos diarios a la 01:00 en Madrid, el ejemplo de la
+   sección 2.9 k.
 5. **BUG-skops-tz-dst (P2, previo).** skops guarda pero no carga un forecaster diario de UTC a
    hora local cuya ventana cruza un cambio de hora.
 6. **BUG-ms-fit-exog-rangeindex (P2, previo).** El mismo problema de la sección 2.9 a, en
@@ -678,53 +890,99 @@ que ahora sugiere también `asfreq('B')`).
    transformación con una llamada directa al transformador. Hoy es segura solo por copias
    implícitas; pasarla por `transform_numpy` la protegería y la haría de 2 a 2,6 veces más
    rápida. Es la parte que dejó fuera el camino rápido de `StandardScaler` (sección 2.8 b).
-8. Menores de la parte 1: ISSUE-1507 (`calculate_distance_from_holiday` da horas con
-   frecuencias semimensuales y de días laborables) y MAINT-docs-pandas3 (reejecutar cinco
-   notebooks con pandas 3).
-9. De la parte 2, ninguno impide publicar. Quedan como mejoras (P3 y P4): evitar la copia de
-   los modelos con arrays grandes y revisar los umbrales de `n_jobs='auto'` por plataforma
-   (PERF-n_jobs-next), reintentar sin la carpeta temporal (FE-njobs-temp-folder-retry), que
-   los forecasters Direct no guarden el número de CPU de la máquina donde se crearon
-   (BUG-direct-n_jobs-resolved-at-init) y un test inestable con `threading`.
+8. Menores de la parte 1: ISSUE-1507 ya está arreglado (#1554, sección 2.10). Queda
+   MAINT-docs-pandas3 (reejecutar cinco notebooks con pandas 3), que bloquea la publicación.
+9. De la parte 2, ninguno impide publicar. Quedan como mejoras (P3 y P4):
+   - evitar la copia de los modelos con arrays grandes y revisar los umbrales de
+     `n_jobs='auto'` por plataforma (PERF-n_jobs-next);
+   - reintentar sin la carpeta temporal (FE-njobs-temp-folder-retry);
+   - que los forecasters Direct no guarden el número de CPU de la máquina donde se crearon
+     (BUG-direct-n_jobs-resolved-at-init).
+
+   El test inestable con `threading` ya está arreglado (#1553).
 10. De la parte 3, ninguno impide publicar: no hay fallos nuevos. Quedan dos fallos previos de
     la 0.27 que encontró #1530, los dos con datos no válidos y un mensaje de error poco útil:
-    `predict` multiserie con `levels=[]`, ventana y exógena da un error de pandas
-    (BUG-ms-predict-empty-levels-window, P4), y una exógena que mezcla float y una columna
-    nullable con valores ausentes daba `TypeError` en lugar del error de valores ausentes.
-    Este último ya está arreglado (#1542, sección 2.9 e). Mejoras para después:
-    validar solo el primer fold del backtesting (PERF-predict-numpy) y usar la conversión
-    nueva del formato largo en `reshape_series_long_to_dict` y `reshape_exog_long_to_dict`
-    (PERF-reshape-long-to-dict).
-11. De la parte 4, ninguno más impide publicar: no hay fallos nuevos que cambien resultados.
-    Quedan fallos previos que encontraron las pull requests: `XGBClassifier` sigue fallando
-    en `fit` si una clase solo está en los lags y no es la última
-    (BUG-xgbclassifier-lag-only-class, P3), series de `RangeIndex` con paso negativo y exógena
-    (BUG-ms-exog-negative-step, P4), y dos del módulo experimental (BUG-splitter-positional-cuts
-    y BUG-splitter-pandas2-dst-union, P2). Como documentación, avisar de que con
-    `SVC(probability=True)` la clase de `predict` y la de `predict_proba` (y la del backtesting)
-    pueden no coincidir (DOC-classifier-predict-vs-proba, P4).
-12. De la parte 5, ninguno impide publicar: no hay fallos nuevos. Quedan límites previos
-    que encontraron las pull requests: CatBoost dentro de un envoltorio que no copia la
-    matriz (un `Pipeline` sin otro paso, o `TransformedTargetRegressor`) falla en el
-    `predict` multiserie y en los intervalos por bootstrapping
-    (BUG-predict-readonly-wrapped-catboost, P2); los enteros mayores que 2^53 de una exógena
-    que se convierte a float salen redondeados en `create_train_X_y` y `create_predict_X`
-    (BUG-create-X-int-overflow, P3), y LightGBM con categóricas nativas y pocas filas puede
-    dar un modelo peor que sin ellas (DOC-lightgbm-categorical-few-rows, P3).
+    - `predict` multiserie con `levels=[]`, ventana y exógena da un error de pandas
+      (BUG-ms-predict-empty-levels-window, P4);
+    - una exógena que mezcla float y una columna nullable con valores ausentes daba
+      `TypeError` en lugar del error de valores ausentes. Este ya está arreglado (#1542,
+      sección 2.9 e).
 
-**Fuera del alcance de esta revisión.** El roadmap fija para la 0.28.0 (selección del
-2026-11-25) varios arreglos de fallos que ya estaban en la 0.27 y que no son regresiones:
-el principal es BUG-ms-fit-dataframe-categorical (P1: en `ForecasterRecursiveMultiSeries`,
-con `categorical_features=None` y una exógena `category` cuyos valores no coinciden con sus
-códigos, LightGBM y XGBoost dan **predicciones erróneas sin aviso**). Antes, una medida con
-datos reales de BUG-catboost-refit-categorical (CatBoost con categóricas que se reajusta
-empeora sin aviso; P1 si se confirma), y después, BUG-predict-readonly-wrapped-catboost y el
-plan de BUG-04. #1542 y #1544 eran requisitos del primero.
+    Mejoras para después: validar solo el primer fold del backtesting (PERF-predict-numpy)
+    y usar la conversión nueva del formato largo en `reshape_series_long_to_dict` y
+    `reshape_exog_long_to_dict` (PERF-reshape-long-to-dict).
+11. De la parte 4, ninguno más impide publicar: no hay fallos nuevos que cambien resultados.
+    Quedan fallos previos que encontraron las pull requests:
+    - `XGBClassifier` sigue fallando en `fit` si una clase solo está en los lags y no es la
+      última (BUG-xgbclassifier-lag-only-class, P3);
+    - series de `RangeIndex` con paso negativo y exógena (BUG-ms-exog-negative-step, P4);
+    - dos del módulo experimental (BUG-splitter-positional-cuts y
+      BUG-splitter-pandas2-dst-union, P2).
+
+    Como documentación, falta avisar de que con `SVC(probability=True)` la clase de
+    `predict` y la de `predict_proba` (y la del backtesting) pueden no coincidir
+    (DOC-classifier-predict-vs-proba, P4).
+12. De la parte 5, ninguno impide publicar: no hay fallos nuevos. De los límites previos
+    que encontraron sus pull requests:
+    - arreglado: CatBoost dentro de un envoltorio (#1551, sección 2.9 i);
+    - documentado en la guía de categóricas: LightGBM con categóricas nativas y pocas filas
+      (#1548);
+    - queda: los enteros mayores que 2^53 de una exógena que se convierte a float salen
+      redondeados en `create_train_X_y` y `create_predict_X` (BUG-create-X-int-overflow, P3).
+13. De la parte 6, ninguno impide publicar: no hay fallos nuevos. Quedan fallos y límites
+    previos:
+    - **BUG-ms-backtesting-inplace-pipeline (P4).** En multiserie, un `Pipeline` cuyo
+      transformador escribe en su entrada (`StandardScaler(copy=False)`) predice mal sin
+      aviso en el backtesting, porque la columna de la serie se reescala en cada paso. Con
+      `LinearRegression` ya pasaba en la 0.27 (desviación 2,52 en el caso medido). Con
+      CatBoost, #1551 lo cambió de un error a esta predicción errónea (sección 2.9 i). El
+      roadmap lo deja fuera de la 0.28.0 por lo raro del caso.
+    - **Límites del arreglo de CatBoost (#1546):**
+      - no se reconoce una subclase de CatBoost definida en el código del usuario
+        (CAT-subclass-detection, P4);
+      - tampoco un `Pipeline` dentro de otro;
+      - no se comprobó si el fallo existe en macOS;
+      - un CatBoost con `cat_features` en el constructor no se puede pasar a ningún
+        forecaster (BUG-catboost-cat-features-list, P3);
+      - cuando CatBoost publique su corrección, hay que revisar si el arreglo sigue
+        haciendo falta (MAINT-catboost-refit-workaround).
+    - **Búsquedas:**
+      - con los folds en hilos (`backend='threading'` de joblib), el aviso agrupado de una
+        búsqueda pierde el "in N of M trials" (BUG-search-warnings-threading-folds, P4);
+      - como propuesta, una copia del forecaster por trial permitiría volver a evaluar los
+        trials en paralelo (PERF-bayes-trials-parallel, P4).
+    - **Otros:**
+      - `XGBRegressor(booster='gblinear')` falla en el `predict` multiserie, y en `fit`
+        con `'ordinal_category'` (BUG-ms-xgb-gblinear-predict, P4);
+      - `SMS` y `SME` sin frecuencia siguen dando horas en
+        `calculate_distance_from_holiday`, porque pandas no las infiere;
+      - con `tz='Etc/UTC'`, el aviso de #1556 propone los remedios del cambio de hora (solo
+        afecta al texto; no está en el roadmap).
+
+**Decisiones del roadmap para la 0.28.0.** Los arreglos que la selección del 2026-11-25
+fijaba para esta versión, y que la parte 5 dejaba fuera de su alcance, ya han entrado y
+están en esta parte 6:
+- BUG-ms-fit-dataframe-categorical (#1548, sección 2.9 h);
+- BUG-catboost-refit-categorical (#1546, 2.9 g);
+- BUG-predict-readonly-wrapped-catboost (#1551, 2.9 i).
+
+Quedan aplazados dos P1 previos:
+- **BUG-04:** `clone` descarta el modelo precargado por el usuario de un `FoundationModel`.
+  Se aplaza con la revisión de los adaptadores. En la 0.28.0 solo irá una frase de
+  limitación conocida en las notas.
+- **BUG-ets-freeze-params:** `Ets` con error o estacionalidad multiplicativos puede
+  predecir valores no positivos, desde la 0.27.0. El arreglo de #1550 empeoraba ajustes
+  válidos. El remedio es `freeze_params=False`.
 
 
 ## 6. Alcance
 
-La revisión cubre todas las pull requests de la 0.28 que cambian código de la librería. Las
-restantes (#1494, #1518, #1521, #1523 a #1526, #1528, #1531 y #1545) no lo cambian. #1536,
-#1538, #1539 y #1540 se unieron durante la revisión y están incluidas en sus partes; #1542 y
-#1544, después de terminarla, y forman la parte 5.
+La revisión cubre todas las pull requests de la 0.28 que cambian código de la librería.
+- **No cambian código de la librería:** #1494, #1518, #1521, #1523 a #1526, #1528, #1531 y
+  #1545; y, en la parte 6, #1549, #1552, #1555 y #1557 (documentación y tests).
+- **Unidas durante la revisión,** e incluidas en sus partes: #1536, #1538, #1539 y #1540.
+- **Parte 5:** #1542 y #1544, unidas después de terminarla.
+- **Parte 6:** #1546, #1548, #1551, #1553, #1554 y #1556, y #1547 (solo la descripción y
+  la fuente del dataset `m5`).
+
+La parte 6 llega hasta el código final de la 0.28.0 (`d6134346a`).
