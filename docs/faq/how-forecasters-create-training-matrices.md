@@ -17,13 +17,13 @@ The method `create_train_X_y` returns the training matrices as pandas objects, w
 
 ## Summary
 
-| Forecaster | How `X_train` is built | What the estimator receives | Exogenous variables | Filtering of rows with missing values |
+| Forecaster | How `X_train` is built | What the estimator receives | Exogenous variables | Missing values |
 |---|---|---|---|---|
-| `ForecasterRecursive` | One numpy array: lags, window features, exogenous and calendar features side by side | numpy array | Converted to numpy before joining | Once, on the whole matrix |
+| `ForecasterRecursive` | One numpy array: lags, window features, exogenous and calendar features side by side | numpy array | Converted to numpy before joining | Rows filtered once, on the whole matrix |
 | `ForecasterRecursiveClassifier` | Same as `ForecasterRecursive`, with the target encoded as class codes | numpy array | Same as `ForecasterRecursive` | Same as `ForecasterRecursive` |
-| `ForecasterRecursiveMultiSeries` | The rows of each series one after another, written into a preallocated array when possible | pandas DataFrame | Stacked series by series, each column with its own dtype | Once, on the whole matrix |
-| `ForecasterDirect` | One matrix of lags and window features shared by all steps, plus the exogenous and calendar features stored once | One numpy array per step | Stored once and shifted for each step | For each step |
-| `ForecasterDirectMultiVariate` | Same as `ForecasterDirect`, with the lags and window features of every series | One numpy array per step | Same as `ForecasterDirect` | For each step |
+| `ForecasterRecursiveMultiSeries` | The rows of each series one after another, written into a preallocated array when possible | pandas DataFrame | Stacked series by series, each column with its own dtype | Rows filtered once, on the whole matrix |
+| `ForecasterDirect` | One matrix of lags and window features shared by all steps, plus the exogenous and calendar features stored once | One numpy array per step | Stored once and shifted for each step | Rows filtered for each step |
+| `ForecasterDirectMultiVariate` | Same as `ForecasterDirect`, with the lags and window features of every series | One numpy array per step | Same as `ForecasterDirect` | Rows filtered for each step |
 | `ForecasterRnn` | Three-dimensional numpy arrays | Three-dimensional numpy arrays | Three-dimensional array with their values at the predicted steps | Not allowed |
 
 `ForecasterStats`, `ForecasterEquivalentDate` and `ForecasterFoundation` do not create training matrices, see [Forecasters without training matrices](#forecasters-without-training-matrices).
@@ -253,7 +253,7 @@ flowchart TD
 
 + **Without exogenous or calendar features.** All the steps share the same matrix of lags and window features, without copies. The contiguous copy for scikit-learn linear models, if needed, is made once for all the steps.
 
-+ **Missing values.** Each step has its own target, so the rows are dropped step by step. A single warning, computed without building the step matrices, reports the rows with missing values of each step.
++ **Missing values.** Each step has its own target, so the rows are filtered step by step. A single warning, computed without building the step matrices, reports the rows with missing values of each step.
 
 + **Parallel training.** The models of the steps are trained in parallel, as set by `n_jobs`.
 
