@@ -202,4 +202,16 @@ BACKEND_CONTRACTS = {
             "kwargs": ["prediction_length", "output_type"],
         },
     ],
+    "chakrats": [
+        {
+            "target": "yhatmodels:ChakraTS.from_pretrained",
+            "n_positional": 1,
+            "kwargs": ["device"],
+        },
+        {
+            "target": "yhatmodels:ChakraTS.forecast",
+            "n_positional": 1,
+            "kwargs": ["h", "quantiles", "past", "known"],
+        },
+    ],
 }

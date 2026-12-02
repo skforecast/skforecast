@@ -76,3 +76,12 @@ model_id = "mistralai/Timestral-5M"
 adapter = "TiRex2Adapter"
 backend_package = "tirex-2"
 model_id = "NX-AI/TiRex-2"
+
+# yhatmodels asks for a one-time acceptance of the ChakraTS license, with a
+# yhatlabs.com account, before the first download. In CI, the license token of
+# that account is read from YHAT_MODELS_TOKEN (it only proves the acceptance).
+[chakrats]
+adapter = "ChakraTSAdapter"
+backend_package = "yhatmodels>=0.1.3"
+model_id = "yhatlabs/ChakraTS-OS-10M"
+secrets = ["YHAT_MODELS_TOKEN"]

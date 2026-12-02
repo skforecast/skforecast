@@ -18,6 +18,7 @@ from skforecast.foundation._adapters import (
     NoriAdapter,
     TimestralAdapter,
     TiRex2Adapter,
+    ChakraTSAdapter,
 )
 from .fixtures_adapters import y, y_wide, exog_shared, FakePipeline
 
@@ -37,6 +38,7 @@ _EXOG_ADAPTERS = [
     "google/timesfm-3.0-pytorch",
     "mistralai/Timestral-28M",
     "NX-AI/TiRex-2",
+    "yhatlabs/ChakraTS-OS-10M",
 ]
 _PAST_ONLY_ADAPTERS = [
     "autogluon/chronos-2-small",
@@ -44,6 +46,7 @@ _PAST_ONLY_ADAPTERS = [
     "google/timesfm-3.0-pytorch",
     "mistralai/Timestral-28M",
     "NX-AI/TiRex-2",
+    "yhatlabs/ChakraTS-OS-10M",
 ]
 _FUTURE_ONLY_ADAPTERS = [
     "soda-inria/tabicl",
@@ -86,6 +89,7 @@ def _make_model(model_id="autogluon/chronos-2-small"):
         (TimesFM3Adapter, True),
         (TimestralAdapter, True),
         (TiRex2Adapter, True),
+        (ChakraTSAdapter, True),
     ],
     ids=lambda x: f"{getattr(x, '__name__', x)}",
 )
