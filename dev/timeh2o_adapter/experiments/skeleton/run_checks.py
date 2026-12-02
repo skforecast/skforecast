@@ -17,13 +17,16 @@ the TimeH2O weights) and with the fake of `fake_timeh2o.py`:
    NA, `category`, strings, a Series exog, past-only columns, inf.
 5. Devices: MPS falls back to CPU with a warning that points to the user's
    call (torch patched), `batch_size` reaches the backend.
-5b. Warning for flat or nearly flat known covariates: constant, nearly
-   constant, boolean, varying, labels, unchanged future, NaN history,
-   category, columns only in the history or only in the future, `None`
-   inputs, mixed dtypes, the threshold, `max_deviation=None` (constant
-   context only, the behaviour kept for Timestral), `is_numeric`, infinite
-   values, the message, the location of the warning, and no warning with
-   the tiny checkpoint.
+5b. Warning for known covariates that are constant over the context and
+   change over the horizon: constant, nearly constant, boolean, varying,
+   labels, unchanged future, NaN history, category, columns only in the
+   history or only in the future, `None` inputs, mixed dtypes, object
+   booleans, infinite values, float32 values, an indicator seen in the
+   context, a calendar feature, the message, the location of the warning,
+   and no warning with the tiny checkpoint. The warning is a method of the
+   adapter (annex C of the report): some cases go through `predict` and the
+   others call `TimeH2OAdapter._warn_if_constant_known_covariates`
+   directly.
 5c. Boolean columns that reach the adapter as `object` (a missing context
    timestamp filled by `FoundationModel`) are passed as 0/1 numbers.
 6. Tiny checkpoint with exog (the backend ignores it with a warning).
@@ -32,7 +35,12 @@ the TimeH2O weights) and with the fake of `fake_timeh2o.py`:
 The skeleton relies on PR #1450 (skforecast/skforecast#1450, merged in
 `0.27.x` on 2026-11-05), so it must run against a skforecast that includes
 it (`0.27.x` from commit fc7efd0). Last run against `0.28.x` (f8356bb9a) on
-2026-12-01, with pandas 3.1.1 and with pandas 2.3.3.
+2026-12-01 with pandas 3.1.1: 68 checks, also with `--package` against the
+adapter of the branch (65 before the review of part 1, which left the
+warning for an exactly constant context only). Until that day the warning
+for flat known covariates
+was a shared helper and there were 67 checks, run with pandas 3.1.1 and
+with pandas 2.3.3.
 
 Usage, from this folder after `extract_skeleton.py`:
 
@@ -41,7 +49,7 @@ Usage, from this folder after `extract_skeleton.py`:
 By default it checks the code extracted from the report and registers it at
 runtime, overwriting any `TimeH2OAdapter` of the installed package. Once the
 adapter is implemented, `--package` checks the package instead: it imports
-the adapter, the helper and `FakeTimeH2O` from skforecast and only asserts
+the adapter and `FakeTimeH2O` from skforecast and only asserts
 that the adapter and its licence entry are registered (no extraction needed):
 
     HF_HUB_OFFLINE=1 python -W ignore run_checks.py --package > run_checks_package.log 2>&1
@@ -57,7 +65,6 @@ import pandas as pd
 PACKAGE = "--package" in sys.argv[1:]
 if PACKAGE:
     from skforecast.foundation import _adapters as sk
-    from skforecast.foundation._utils import _warn_if_flat_known_covariates
     from skforecast.foundation.tests.tests_foundation_models.fixtures_adapters import (
         FakeTimeH2O,
     )
@@ -65,7 +72,6 @@ else:
     sys.path.insert(0, ".")
     import timeh2o_skeleton as sk
     from license_entry import LICENSE_ENTRY
-    from shared_changes import _warn_if_flat_known_covariates
     from fake_timeh2o import FakeTimeH2O
 from sklearn.base import clone  # noqa: E402
 from skforecast.exceptions import (  # noqa: E402
@@ -389,8 +395,8 @@ check("device='mps:0' falls back to CPU, batch_size reaches the backend",
       str(adapter_mps._model.device) == "cpu" and adapter_mps._model.batch_size == 8
       and any("MPS" in str(x.message) for x in w))
 
-# 5b. Warning for flat or nearly flat known covariates (fake backend, the
-# helper called directly and the tiny checkpoint)
+# 5b. Warning for known covariates constant over the context (fake backend, the
+# method of the adapter called directly and the tiny checkpoint)
 # ==============================================================================
 def flat_warnings(history, future, name="x"):
     """
@@ -413,7 +419,7 @@ rng_flat = np.random.default_rng(1)
 n_flat = 500
 cases_flat = {
     "constant price that changes": (np.full(n_flat, 2.5), np.full(STEPS, 2.56), True),
-    "price with noise 1e-4 that changes by 0.06": (2.5 + rng_flat.normal(0, 1e-4, n_flat), np.full(STEPS, 2.56), True),
+    "price with noise 1e-4 that changes by 0.06": (2.5 + rng_flat.normal(0, 1e-4, n_flat), np.full(STEPS, 2.56), False),
     "bool indicator False over the context": (np.zeros(n_flat, dtype=bool), np.r_[[True, True], np.zeros(STEPS - 2, dtype=bool)], True),
     "varying covariate": (np.sin(np.arange(n_flat) / 10), np.sin(np.arange(n_flat, n_flat + STEPS) / 10), False),
     "indicator with 50 ones in the context": (np.r_[np.ones(50), np.zeros(n_flat - 50)], np.ones(STEPS), False),
@@ -440,72 +446,77 @@ check("flat covariate warning points to the user's call to ForecasterFoundation.
       len(found) == 1 and found[0].filename == __file__ and found[0].lineno == line_ff,
       f"{os.path.basename(found[0].filename)}:{found[0].lineno}" if found else "no warning")
 
-def helper_warnings(context_exog, exog, **kwargs):
+def method_warnings(context_exog, exog):
     """
-    Call the helper directly and return the FeatureOutOfRangeWarnings.
+    Call the method of the adapter directly and return the
+    FeatureOutOfRangeWarnings. Its `stacklevel` is the one of the call through
+    `ForecasterFoundation.predict`, so the location is not checked here.
     """
     with warnings.catch_warnings(record=True) as w:
         warnings.simplefilter("always")
-        _warn_if_flat_known_covariates(context_exog=context_exog, exog=exog, message="MESSAGE",
-                                       stacklevel=2, **kwargs)
+        TimeH2OAdapter._warn_if_constant_known_covariates(context_exog=context_exog, exog=exog)
     return [x for x in w if issubclass(x.category, FeatureOutOfRangeWarning)]
 
 
 flat_ctx = {"y": pd.DataFrame({"p": np.full(100, 2.5), "q": np.sin(np.arange(100.0)), "only_past": 1.0})}
 flat_fut = {"y": pd.DataFrame({"p": np.full(10, 2.56), "q": np.zeros(10), "only_future": 9.0})}
-found = helper_warnings(flat_ctx, flat_fut)
-check("helper: message with the text of the caller and only the flat column",
-      len(found) == 1 and str(found[0].message).startswith(
-          "Known covariates that are constant, or nearly constant, over the context and change "
-          "over the forecast horizon, as (series, column): [('y', 'p')]. MESSAGE"),
-      str(found[0].message)[:120] if found else "")
-found = helper_warnings(flat_ctx, flat_fut, max_deviation=None)
-check("helper: max_deviation=None reports a constant context, with its own wording",
+found = method_warnings(flat_ctx, flat_fut)
+check("method: full message and only the flat column",
       len(found) == 1 and str(found[0].message).startswith(
           "Known covariates that are constant over the context and change over the forecast "
-          "horizon, as (series, column): [('y', 'p')]. MESSAGE"),
+          "horizon, as (series, column): [('y', 'p')]. TimeH2O can return very wide prediction "
+          "intervals in this case. A `context_length` that includes earlier changes of these "
+          "columns avoids it; otherwise, consider removing them."),
       str(found[0].message)[:120] if found else "")
-rng_none = np.random.default_rng(5)
-nearly_ctx = {"y": pd.DataFrame({"p": 2.5 + rng_none.normal(0, 1e-4, 100)})}
 nearly_fut = {"y": pd.DataFrame({"p": np.full(10, 2.56)})}
-check("helper: max_deviation=None does not report a nearly constant context (20 does)",
-      not helper_warnings(nearly_ctx, nearly_fut, max_deviation=None)
-      and bool(helper_warnings(nearly_ctx, nearly_fut)))
 tenth_ctx = {"y": pd.DataFrame({"p": np.full(1000, 0.1)})}
 tenth_fut = {"y": pd.DataFrame({"p": np.full(10, 0.1)})}
-check("helper: a constant context whose mean is not exact in floating point (0.1) and an "
-      "unchanged future give no warning", not helper_warnings(tenth_ctx, tenth_fut))
+check("method: a constant context whose mean is not exact in floating point (0.1) and an "
+      "unchanged future give no warning", not method_warnings(tenth_ctx, tenth_fut))
 inf_ctx = {"y": pd.DataFrame({"p": np.r_[np.full(99, 2.5), np.inf]})}
 with warnings.catch_warnings(record=True) as w:
     warnings.simplefilter("always")
-    _warn_if_flat_known_covariates(context_exog=inf_ctx, exog=nearly_fut, message="MESSAGE", stacklevel=2)
-check("helper: infinite values are ignored, with no RuntimeWarning from numpy",
+    TimeH2OAdapter._warn_if_constant_known_covariates(context_exog=inf_ctx, exog=nearly_fut)
+check("method: infinite values are ignored, with no RuntimeWarning from numpy",
       [x.category for x in w] == [FeatureOutOfRangeWarning], str([x.category.__name__ for x in w]))
 label_ctx = {"y": pd.DataFrame({"c": ["a"] * 100})}
 label_fut = {"y": pd.DataFrame({"c": ["b"] * 10})}
-check("helper: is_numeric decides the columns that are checked",
-      not helper_warnings(flat_ctx, flat_fut, is_numeric=lambda col: False)
-      and not helper_warnings(label_ctx, label_fut)
-      and bool(helper_warnings(flat_ctx, flat_fut, is_numeric=pd.api.types.is_float_dtype)))
-check("helper: None inputs give no warning",
-      not helper_warnings(None, flat_fut) and not helper_warnings(flat_ctx, None)
-      and not helper_warnings({"y": None}, flat_fut))
+check("method: string column gives no warning", not method_warnings(label_ctx, label_fut))
+check("method: None inputs give no warning",
+      not method_warnings(None, flat_fut) and not method_warnings(flat_ctx, None)
+      and not method_warnings({"y": None}, flat_fut))
 cat_ctx = {"y": pd.DataFrame({"c": pd.Categorical(["a"] * 100)})}
 cat_fut = {"y": pd.DataFrame({"c": pd.Categorical(["b"] * 10)})}
-check("helper: category column gives no warning", not helper_warnings(cat_ctx, cat_fut))
+check("method: category column gives no warning", not method_warnings(cat_ctx, cat_fut))
 mixed_ctx = {"y": pd.DataFrame({"m": ["a"] * 100})}
 mixed_fut = {"y": pd.DataFrame({"m": np.ones(10)})}
-check("helper: string history and numeric future give no error and no warning",
-      not helper_warnings(mixed_ctx, mixed_fut))
+check("method: string history and numeric future give no error and no warning",
+      not method_warnings(mixed_ctx, mixed_fut))
 rng_thr = np.random.default_rng(3)
 noisy_ctx = {"y": pd.DataFrame({"p": 2.5 + rng_thr.normal(0, 0.01, 1000)})}
 jump_fut = {"y": pd.DataFrame({"p": np.full(10, 2.5 + 6 * noisy_ctx["y"]["p"].std())})}
-check("helper: a jump of about 6 deviations warns with max_deviation=5 and not with 20",
-      bool(helper_warnings(noisy_ctx, jump_fut, max_deviation=5.0)) and not helper_warnings(noisy_ctx, jump_fut))
+check("method: a context that is not constant (noise of 0.01) and a jump to 6 deviations "
+      "from its mean give no warning", not method_warnings(noisy_ctx, jump_fut))
+f32_ctx = {"y": pd.DataFrame({"p": np.full(100, 0.1, dtype=np.float32)})}
+check("method: a float32 constant context and the same value as float64 in the future give no "
+      "warning (values are compared as float32, as in the backend)",
+      not method_warnings(f32_ctx, tenth_fut))
+rare = np.zeros(900)
+rare[[100, 465]] = 1.0
+rare_ctx = {"y": pd.DataFrame({"h": rare})}
+rare_fut = {"y": pd.DataFrame({"h": np.r_[np.zeros(5), 1.0, np.zeros(4)]})}
+check("method: an indicator seen twice in 900 steps of context (21 deviations from the mean) "
+      "gives no warning", not method_warnings(rare_ctx, rare_fut))
+idx_cal = pd.date_range("2023-08-27", periods=134, freq="D")
+month_ctx = {"y": pd.DataFrame({"month": idx_cal[:120].month})}
+month_fut = {"y": pd.DataFrame({"month": idx_cal[120:].month})}
+check("method: the month of the year with 120 days of context and a horizon that crosses the "
+      "new year gives no warning (the context is not constant)",
+      not method_warnings(month_ctx, month_fut))
 object_bool_ctx = {"y": pd.DataFrame({"h": pd.Series([False] * 99 + [None], dtype=object)})}
 object_bool_fut = {"y": pd.DataFrame({"h": [True] * 10})}
-check("helper: object boolean history (False and a missing value) is checked as 0/1",
-      bool(helper_warnings(object_bool_ctx, object_bool_fut)))
+check("method: object boolean history (False and a missing value) is checked as 0/1",
+      bool(method_warnings(object_bool_ctx, object_bool_fut)))
 fm_tiny_flat = FoundationModel(TINY, device="cpu")
 idx_t = pd.date_range("2024-01-01", periods=300 + STEPS, freq="h")
 exog_t = pd.DataFrame({"price": np.r_[np.full(300, 2.5), np.full(STEPS, 2.56)]}, index=idx_t)

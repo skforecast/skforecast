@@ -11,7 +11,7 @@ Leyenda de la procedencia de cada dato:
 
 ## 0. Estado y cómo retomar
 
-- **Fecha:** 05/11/2026 (investigación y diseño); actualizado el 01/12/2026 (decisiones de la sección 6, puesta al día con `0.28.x`, pruebas en GPU y revisión completa: anexo B).
+- **Fecha:** 05/11/2026 (investigación y diseño); actualizado el 01/12/2026 (decisiones de la sección 6, puesta al día con `0.28.x`, pruebas en GPU y revisión completa: anexo B) y, ese mismo día, al empezar la implementación, cambio de D15 y del plan (anexo C).
 - **Rama de referencia:** `0.28.x` (skforecast 0.28.0 en desarrollo), commit `f8356bb9a57246f883eaae5a885cf50e6fb3a321` (01/12/2026). Las referencias al código de skforecast de las secciones 3 a 9 son a ese commit. La 0.27.0 se publicó el 11/11/2026, con los adapters de Timestral (PR #1454) y TiRex-2 (PR #1463).
 - **Qué se ejecutó con qué código.** Los experimentos `exp1` a `exp9` se ejecutaron el 05/11/2026 con `0.27.x` (commit `924ab7f`, anterior a los PR #1450 y #1459) en una máquina Linux sin GPU, y no se han repetido. El esqueleto de la sección 4 (`skeleton/run_checks.py`) y `exp10` (GPU) se ejecutaron el 01/12/2026 con `0.28.x` en `f8356bb9a`, en Windows con GPU (sección 11).
 - **Cambios de skforecast desde noviembre que usa el diseño** (todos fusionados; ya no hay requisitos previos):
@@ -19,9 +19,10 @@ Leyenda de la procedencia de cada dato:
   - PR #1459 (`7f0df4e21`): atributo obligatorio `max_series_per_call` y troceado de cada grupo en `FoundationModel.predict`. TimeH2O lo declara `None`.
   - PR #1451: el `MissingValuesWarning` de la exog futura solo sale si faltan fechas, no por los NaN que ya trae.
   - Commit `d82a8faf6`: con `supports_past_only_covariates=False`, `FoundationModel.predict` quita de `context_exog` las columnas sin valores futuros antes de llamar al adapter (`drop_past_only_exog`).
-- **Qué está en el repositorio:** este documento y `dev/timeh2o_adapter/experiments/` están en `0.28.x` desde noviembre. Los archivos `requirements.txt` y `requirements-freeze.txt` de los experimentos se borraron en `a1a837b4a` (alertas de Dependabot); las versiones están en la sección 11. La actualización del 01/12/2026 se hizo en la rama `feature/timeh2o-adapter` (creada ese día desde `0.28.x` en `f8356bb9a`, sin upstream), que es también la de la implementación. Al añadir cambios de esta carpeta: borrar antes los tres módulos que genera `skeleton/extract_skeleton.py`, que no se guardan y que `.gitignore` no excluye (`rm -f dev/timeh2o_adapter/experiments/skeleton/{shared_changes,timeh2o_skeleton,license_entry}.py`), y añadir los logs, que `.gitignore` excluye (`*.log`), con `git add -f dev/timeh2o_adapter/experiments/*.log dev/timeh2o_adapter/experiments/skeleton/run_checks.log`; nunca con `git add -f` sobre la carpeta entera, que añadiría las cachés de `ruff` y `__pycache__`.
+- **Qué está en el repositorio:** este documento y `dev/timeh2o_adapter/experiments/` están en `0.28.x` desde noviembre. Los archivos `requirements.txt` y `requirements-freeze.txt` de los experimentos se borraron en `a1a837b4a` (alertas de Dependabot); las versiones están en la sección 11. La actualización del 01/12/2026 se hizo en la rama `feature/timeh2o-adapter` (creada ese día desde `0.28.x` en `f8356bb9a`, sin upstream), que es también la de la implementación. Al añadir cambios de esta carpeta: borrar antes los dos módulos que genera `skeleton/extract_skeleton.py`, que no se guardan y que `.gitignore` no excluye (`rm -f dev/timeh2o_adapter/experiments/skeleton/{timeh2o_skeleton,license_entry}.py`, y `shared_changes.py` si queda de una extracción anterior al anexo C), y añadir los logs, que `.gitignore` excluye (`*.log`), con `git add -f dev/timeh2o_adapter/experiments/*.log dev/timeh2o_adapter/experiments/skeleton/run_checks.log`; nunca con `git add -f` sobre la carpeta entera, que añadiría las cachés de `ruff` y `__pycache__`.
 - **Qué hay en `dev/timeh2o_adapter/experiments/`:** el prototipo del adapter, diez experimentos (`exp1` a `exp10`; `exp7` a `exp9`, sobre las covariables planas; `exp10`, en GPU) con sus logs y resultados, y `skeleton/`, que extrae el esqueleto de este documento y lo ejecuta contra el backend real (sección 12).
-- **Estado del diseño:** el esqueleto de la sección 4, extraído de este documento, pasa los 67 chequeos de `skeleton/run_checks.py` con los pesos reales y `0.28.x` en `f8356bb9a`, con pandas 3.1.1 y con pandas 2.3.3 **[probado]**. Aplicado a una copia del paquete, los 1.132 tests de `skforecast/foundation/tests/` que no dependen de filas nuevas pasan, incluidos los 75 de Timestral sin tocarlos (anexo B) **[probado]**. Las quince decisiones de la sección 6 se tomaron el 01/12/2026: todas siguen la recomendación, salvo D1 (sin esperar la respuesta de H2O) y D15 (Timestral conserva su comportamiento, lo que pide dos parámetros nuevos en el helper).
+- **Estado del diseño:** las quince decisiones de la sección 6 se tomaron el 01/12/2026: todas siguen la recomendación, salvo D1 (sin esperar la respuesta de H2O) y D15, que se revisó ese mismo día al empezar la implementación (anexo C): el aviso de covariables planas es un método propio de `TimeH2OAdapter`, `TimestralAdapter` no se toca, y unificar los dos avisos en un helper compartido queda para un PR posterior. Lo probado es la versión anterior del esqueleto, la del commit `d37bfe084` de este documento, con el aviso en un helper compartido: pasa los 67 chequeos de `skeleton/run_checks.py` con los pesos reales y `0.28.x` en `f8356bb9a`, con pandas 3.1.1 y con pandas 2.3.3, y aplicada a una copia del paquete deja en verde los 1.132 tests de `skforecast/foundation/tests/` que no dependen de filas nuevas (anexo B) **[probado]**. El esqueleto vigente (sección 4), con el aviso como método del adapter, pasa los 65 chequeos de `run_checks.py` (los dos que se quitaron eran del modo de Timestral del helper) con los pesos reales, `0.28.x` en `f8356bb9a` y pandas 3.1.1 **[probado]** (01/12/2026, paso 1.0 de la sección 7; con pandas 2.3.3 no se ha repetido con el backend real).
+- **Estado de la implementación:** parte 1 (adapter) escrita en la rama el 01/12/2026 y pendiente de la revisión de Joaquín; sus comprobaciones están en el anexo C. Partes 2 (tests) y 3 (documentación), sin empezar.
 
 **Primeros pasos para implementarlo:**
 
@@ -32,18 +33,18 @@ Leyenda de la procedencia de cada dato:
    Después, usar el entorno elegido en todos los comandos (`python`, `pytest`, `pip install`); los comandos de este documento escriben `python` y dan por hecho que está activado (si la shell que ejecuta los comandos no lo hereda, llamar al intérprete por su ruta). Si skforecast no está instalado en modo editable desde la rama de trabajo, comprobar qué copia se importa con `python -c "import skforecast; print(skforecast.__file__)"` ejecutado fuera de la raíz (por ejemplo, desde `dev/timeh2o_adapter/experiments/skeleton`, donde se lanza `run_checks.py`; desde la raíz, `python -c` importa siempre la copia local). Si no es la rama de trabajo, lanzar `run_checks.py` y los experimentos con `PYTHONPATH=<raíz de la rama>`. Los tests, con `python -m pytest` desde la raíz.
 2. Leer la sección 6: las quince decisiones están tomadas (campo `Decisión:`). Si la implementación pide apartarse de alguna, preguntar antes.
 3. Repasar la checklist de upstream (sección 10): versión de `h2ofm`, licencia, gating, revisión de los pesos.
-4. Comprobar que esta carpeta está en la rama de release vigente (`git ls-tree origin/X.Y.x dev/timeh2o_adapter`): la parte 2 de la sección 7 parte de `skeleton/fake_timeh2o.py`, y el punto 6 de la sección 13 ejecuta `skeleton/run_checks.py --package`. Después, seguir el plan de la sección 7, parte a parte, en la rama `feature/timeh2o-adapter`, que ya existe (creada el 01/12/2026 desde `0.28.x`, sin upstream): comprobar que es la rama activa y que `git status` muestra los cambios de esta carpeta, si aún no tienen commit.
+4. Comprobar que esta carpeta está en la rama de release vigente (`git ls-tree origin/X.Y.x dev/timeh2o_adapter`): la parte 1 de la sección 7 parte de `skeleton/fake_timeh2o.py`, y el punto 6 de la sección 13 ejecuta `skeleton/run_checks.py --package`. Después, seguir el plan de la sección 7, parte a parte, en la rama `feature/timeh2o-adapter`, que ya existe (creada el 01/12/2026 desde `0.28.x`, sin upstream): comprobar que es la rama activa y que `git status` muestra los cambios de esta carpeta, si aún no tienen commit.
 
 ## 1. Resumen y recomendación
 
-**Recomendación: implementarlo.** La decisión está tomada (D1, 01/12/2026): con `context_length=16384` por defecto, el `LicenseWarning` y una documentación que deje claro el acceso gated, el requisito de Python >= 3.12 y que la licencia excluye el uso comercial y el uso en producción. La implementación va en cuatro partes revisables por separado (sección 7).
+**Recomendación: implementarlo.** La decisión está tomada (D1, 01/12/2026): con `context_length=16384` por defecto, el `LicenseWarning` y una documentación que deje claro el acceso gated, el requisito de Python >= 3.12 y que la licencia excluye el uso comercial y el uso en producción. La implementación va en tres partes revisables por separado (adapter, tests y documentación; sección 7), y lo que tenga en común con otros adapters se unifica después, en otro PR.
 
 Motivos:
 
 - **Es, con Timestral-209M, el más preciso que hemos medido en la configuración de comparación de la guía de usuario** (`vic_electricity` horario con exog, diciembre de 2014), **y el mejor calibrado de los dos; con 16.384 de contexto, también el más rápido.** Con 16.384 de contexto, TimeH2O-v1 da un MAE de 84.24 y Timestral-209M, 84.32; TimeH2O cubre el 82,6 % con el intervalo del 80 % (Timestral, el 73,3 %) y tarda 114 s frente a 307 s **[probado]**. Con contextos más cortos, Timestral-209M tarda menos: con 4096, 68,8 s frente a 194,6 s (sección 2, Experimento); en el informe de Timestral, 12,8 s con 500 y 147,7 s con 8192, frente a 59,2 s y 166,5 s de TimeH2O. Con contexto corto la ventaja es clara: con 500, 103.06 frente a 135.67 de Timestral-209M y 137.49 de Chronos-2. Como referencia, Chronos-2 con 4096 da 134.05 y el mejor de la tabla de la guía en noviembre era TS-ICL con 500 (140.88). Su cobertura del 80 % está entre 0.787 y 0.826 en todas las configuraciones con exog y el *ensemble*, frente a 0.67 a 0.78 de todos los demás modelos medidos aquí y en el informe de Timestral (el 0.67 es el checkpoint tiny). Las cifras de TimeH2O se reprodujeron el 01/12/2026 con `0.28.x`, pandas 3 y GPU (mismo MAE y cobertura, sección 2, GPU). Las cifras de GIFT-Eval de la model card (por delante de Timestral-209M por poco) se reproducen con los resultados del leaderboard, pero los envía H2O; nuestro experimento es un solo dataset.
-- **Es un adapter delgado.** Solo necesita un helper compartido: el aviso de covariables planas, que sustituye al método propio de Timestral sin cambiar su comportamiento (D15). `forecast_many` recibe una lista de series de longitudes distintas, cada una con sus covariables (también categóricas, codificadas por el backend), acepta cualquier nivel de cuantil y trocea los lotes por sí mismo. El adapter solo construye las filas de covariables (histórico seguido del futuro) y reordena las columnas de cuantiles; declara `requires_equal_length_context=False` porque el relleno de `FoundationModel` cambiaría la previsión. Una serie da la misma previsión en un lote heterogéneo que sola (diferencia máxima de 7,6e-6, `exp3.log`) **[probado]**.
+- **Es un adapter delgado.** No cambia código compartido ni otros adapters: el aviso de covariables planas es un método propio, como el de Timestral (D15). `forecast_many` recibe una lista de series de longitudes distintas, cada una con sus covariables (también categóricas, codificadas por el backend), acepta cualquier nivel de cuantil y trocea los lotes por sí mismo. El adapter solo construye las filas de covariables (histórico seguido del futuro) y reordena las columnas de cuantiles; declara `requires_equal_length_context=False` porque el relleno de `FoundationModel` cambiaría la previsión. Una serie da la misma previsión en un lote heterogéneo que sola (diferencia máxima de 7,6e-6, `exp3.log`) **[probado]**.
 - **Está en PyPI**, con el código de inferencia bajo Apache-2.0 y un wheel puro de Python.
-- **El diseño está comprobado contra el código de hoy**: el esqueleto de la sección 4 pasa 67 chequeos con el backend real y `0.28.x`, con pandas 2 y 3, y aplicado a una copia del paquete deja en verde los tests de foundation (anexo B).
+- **El diseño está comprobado contra el código de hoy**: el esqueleto pasa 67 chequeos con el backend real y `0.28.x`, con pandas 2 y 3, y aplicado a una copia del paquete deja en verde los tests de foundation (anexo B). Esas cifras son de la versión con el aviso en un helper compartido; la vigente, con el aviso como método del adapter, pasa 65 chequeos con pandas 3 (sección 0, Estado del diseño; anexo C).
 - **Otras tres librerías ya lo integran** (sktime, foundationforecast y TimeCopilot; sección 10).
 
 Lo que pesa en contra:
@@ -54,12 +55,12 @@ Lo que pesa en contra:
 - **Coste en CPU**: el *ensemble* de parches, activo por defecto, multiplica el tiempo hasta por 25 con historias cortas (100 series de 512 pasos: 93 s frente a 3,7 s sin él). Con 16.384 de contexto es una sola pasada (D6, D7). En GPU, las mismas 100 series tardan 5,9 s con el *ensemble* (sección 2, GPU).
 - **Memoria en GPU**: con el `batch_size` del backend (256), una GPU de 8 GB se queda sin memoria con series largas (100 series de 4.096 pasos con dos covariables), y en Windows la llamada no falla: se queda sin terminar. Por eso el adapter usa 64 por defecto, que cabe y tarda lo mismo (D9; sección 2, GPU).
 - **Backend joven y sin repositorio público del código**: tres versiones en 15 días de octubre, ninguna desde entonces, y un valor por defecto cambiado entre versiones menores. El código (Apache-2.0) solo se publica en PyPI, y los fallos se reportan en `h2oai/h2ofm`, el repositorio de TabH2O. No funciona en MPS.
-- **Covariables futuras planas en el contexto**: como en Timestral (su issue #7), una covariable constante o casi constante en el contexto que cambia en el horizonte (un precio, un festivo o una promoción que no aparecen en el contexto) dispara los cuantiles altos, sin aviso del backend. En la guía pasa en un fold con 500 de contexto (el festivo de Navidad, que en el índice, en UTC, empieza el 24/12 a las 14:00). El adapter avisa con el helper compartido (D15).
+- **Covariables futuras planas en el contexto**: como en Timestral (su issue #7), una covariable constante o casi constante en el contexto que cambia en el horizonte (un precio, un festivo o una promoción que no aparecen en el contexto) dispara los cuantiles altos, sin aviso del backend. En la guía pasa en un fold con 500 de contexto (el festivo de Navidad, que en el índice, en UTC, empieza el 24/12 a las 14:00). El adapter avisa con un método propio (D15) que, tras la revisión de la parte 1, solo mira el contexto exactamente constante, como el de Timestral (tercera revisión de D15).
 
 **Tres puntos surgidos en la revisión del 01/12/2026**, fuera de las quince decisiones:
 
 - **`batch_size` por defecto: 64, no el 256 del backend.** Decidido por Joaquín el 01/12/2026, a la vista de la medida en GPU (D9).
-- **`_validate_predict_kwargs` no se unifica en este PR.** Decidido por Joaquín el 01/12/2026: TimeH2O lleva su copia, y la unificación de las cuatro va en un PR posterior (sección 4, decisión de diseño 10).
+- **`_validate_predict_kwargs` no se unifica en este PR.** Decidido por Joaquín el 01/12/2026: TimeH2O lleva su copia, y la unificación de las cuatro va en un PR posterior (sección 4, decisión de diseño 10). Con la revisión de D15, ese PR posterior es también el del aviso de covariables planas: primero el adapter, funcionando y revisado, y después se decide qué partes comunes con otros adapters se unifican (sección 7, Después de este PR).
 - **Versión en la que entra: sin decidir.** El 01/12/2026 Joaquín aún no sabe si entrará en la 0.28.0, que tiene las notas de release consolidadas, o en la siguiente. Este documento habla de "la versión en desarrollo" y de la rama `X.Y.x`; al empezar hay que preguntarlo, porque fija la rama de partida y la sección de la release note.
 
 ## 2. Ficha del modelo
@@ -179,7 +180,7 @@ Fuente: `h2ofm/timeh2o/_api.py` y `h2ofm/_checkpoints.py` **[verificado en códi
   - **Mecanismo** (`scaler.py`, `model.py`) **[verificado en código]** **[probado]**: cada parche se normaliza con momentos causales acumulados que incluyen el propio parche, y los valores futuros de la covariable forman parte de la secuencia. Con un contexto constante, la escala se recorta a 1e-6 y el valor normalizado del contexto es 0; el primer parche del horizonte, sea cual sea el cambio, queda a unas `sqrt(n_contexto / p)` escalas (8 con p=16 y 22,6 con p=2 para 1.024 pasos de contexto, igual con un escalón de 1e-4, de 0.06 o de 10; comprobación aparte). Por eso el tamaño del cambio no importa. Lo confirma `exp7.log` **[probado]**: un ruido de 1e-6 en el contexto lo empeora (0.9 hasta 393.22), un escalón de solo 1e-4 en el horizonte dispara igual que uno de 0.06 (182.92 frente a 181.73), expresar el precio relativo a su último valor no cambia nada (181.73) y `patch_ensemble=False` lo empeora (664.56). El caso de `exp7` con un escalón de 1e-7 al final del contexto no prueba nada: en float32, 2,5000001 es 2,5.
   - **En la guía de usuario** (500 de contexto), `Holiday` vale 0 en todo el contexto y 1 en el horizonte en un fold (el que empieza el 24/12/2014 00:00; el festivo de Navidad empieza a las 14:00 en el índice, que va en UTC) (`exp7.log`) **[probado]**. Con `Holiday` como float, la mediana aprovecha el festivo (MAE 228.94 frente a 275.77 solo con `Temperature` y 309.08 sin exog), pero el intervalo del 80 % se triplica (anchura media 1365.3 frente a 479.2) y el cuantil 0.9 llega a 6512.9 con una demanda máxima de 4496.4; como booleana (categórica), el festivo no visto se ignora (271.90, anchura 456.3). Con 4096 de contexto no hay ningún fold así.
   - **¿Cuánto tiene que variar la covariable en el contexto para que no pase?** (`exp8.log`, `exp9.log`) **[probado]**. Con el mismo precio y un ruido de desviación `s` en el contexto, el cuantil 0.9 máximo es 253.49 con un cambio de 600 desviaciones (`s` = 1e-4), 264.21 con 60, 39.03 con 6, 6.51 con 2 y 4.15 con 0,6 (4.29 sin covariable). Un indicador con 1, 4, 16 y 64 unos en el contexto (unas 32, 16, 8 y 4 desviaciones de distancia) da medianas de 6.77, 2.65, 2.23 y 2.10 (2.09 sin covariable) y cuantiles 0.9 de 16.92, 5.72, 4.71 y 4.29. En la guía, `Holiday` se separa del contexto entre 6 y 13 desviaciones en los tres folds de Navidad con 4096 y con 16.384 de contexto, y ahí no se dispara nada: anchuras normales, y `Holiday` mejora la mediana en 5 de esos 6 casos (por ejemplo, con 4096 en el fold del 24/12, MAE 224.13 frente a 262.02 solo con `Temperature`; empeora en el del 26/12 con 4096, 74.44 frente a 44.27).
-  - **Umbral del aviso** (decisión D15): ninguno separa del todo los casos dañinos de los inocuos (un precio con ruido y un cambio de 6 desviaciones multiplica por 9 el cuantil 0.9, y un festivo a 13 desviaciones no hace nada). Con 20 desviaciones se avisa en los casos medidos de 32 desviaciones o más (contexto plano, casi plano y un indicador visto una sola vez) y en ninguno de la guía con contexto largo; no se avisa en el precio de 6 desviaciones ni en el indicador de 16 (que sube algo la mediana).
+  - **Umbral del aviso** (decisión D15): ninguno separa del todo los casos dañinos de los inocuos (un precio con ruido y un cambio de 6 desviaciones multiplica por 9 el cuantil 0.9, y un festivo a 13 desviaciones no hace nada). Con 20 desviaciones se avisa en los casos medidos de 32 desviaciones o más (contexto plano, casi plano y un indicador visto una sola vez) y en ninguno de la guía con contexto largo; no se avisa en el precio de 6 desviaciones ni en el indicador de 16 (que sube algo la mediana). **Sustituido en la revisión de la parte 1** (D15, tercera revisión; anexo C): el aviso queda solo para el contexto exactamente constante, sin umbral.
 
 ### Hardware
 
@@ -397,6 +398,7 @@ El esqueleto de esta sección es código completo, no un resumen. `dev/timeh2o_a
 
 <!-- skeleton:license -->
 ```python
+    # The two checkpoints publish the same LICENSE file.
     "h2oai/timeh2o": (
         "h2o-model-non-commercial-licence-v1.0",
         "https://huggingface.co/h2oai/timeh2o-v1/blob/main/LICENSE",
@@ -439,177 +441,29 @@ El esqueleto de esta sección es código completo, no un resumen. `dev/timeh2o_a
 
 Las opciones de descarga de `from_pretrained` (`revision`, `token`, `cache_dir`, `local_files_only`) no se exponen, como en los demás adapters: el token se toma de `hf auth login` o de `HF_TOKEN`, y el modo sin conexión de `HF_HUB_OFFLINE` **[probado]**.
 
-### Cambios de código compartido
+### Código compartido: sin cambios en este PR
 
-Uno: el aviso de covariables futuras planas (decisión D15), como helper en `skforecast/foundation/_utils.py`, que usan TimeH2O y Timestral. Timestral se publicó en la 0.27.0 con un método propio (`_warn_if_constant_known_covariates`); el helper lo sustituye sin cambiar su comportamiento. El adapter declara `requires_equal_length_context = False` y `max_series_per_call = None`, y usa `_resolve_torch_device(..., mps_fallback_message=..., stacklevel=6)`, como Timestral. No hace falta relleno (el backend acepta longitudes distintas), ni troceado de lotes (el backend trocea por `batch_size` filas), ni `_match_quantile_indices` (el backend devuelve los niveles en el orden pedido), ni cambios en `check_model` de `tools/check_foundation_models_metadata.py` (la tarjeta tiene `license_name`; solo se añade el tiny a `EXTRA_MODEL_IDS`, sección 8). En lo que pide `.claude/rules/foundation.md`, el adapter lo cumple: solo traduce la entrada ya normalizada a la llamada del backend, sin bucles de relleno ni agrupado propios. El único bucle por serie del adapter es la construcción de las filas de covariables, que es traducción (como en TimesFM 3.0, T0 y Timestral); el del aviso está en el helper.
+Ninguno (decisión D15, revisada el 01/12/2026; anexo C): el adapter no añade nada a `_utils.py` ni toca otros adapters. Declara `requires_equal_length_context = False` y `max_series_per_call = None`, y usa `_resolve_torch_device(..., mps_fallback_message=..., stacklevel=6)`, como Timestral. No hace falta relleno (el backend acepta longitudes distintas), ni troceado de lotes (el backend trocea por `batch_size` filas), ni `_match_quantile_indices` (el backend devuelve los niveles en el orden pedido), ni cambios en `check_model` de `tools/check_foundation_models_metadata.py` (la tarjeta tiene `license_name`; solo se añade el tiny a `EXTRA_MODEL_IDS`, sección 8). En lo que pide `.claude/rules/foundation.md`, el adapter solo traduce la entrada ya normalizada a la llamada del backend, sin relleno ni agrupado propios. Tiene dos bucles por serie: la construcción de las filas de covariables, que es traducción (como en TimesFM 3.0, T0 y Timestral), y el del aviso de covariables planas, que es la excepción que se explica abajo.
 
-**El aviso se aparta de la regla, a sabiendas (decisión D15).** `.claude/rules/foundation.md` pide presentar como recomendación la opción centralizada en `FoundationModel` (D15 opción d: un atributo del contrato que active la comprobación en el bucle de llamadas de `FoundationModel.predict`). Se decidió el helper llamado desde el adapter por tres motivos: con un solo adapter para los dos checkpoints (D12), `FoundationModel` no sabe antes de cargar los pesos que el tiny ignora las covariables y daría falsas alarmas; el remedio que da el mensaje es propio de cada backend; y el umbral solo está medido en TimeH2O. El helper deja el bucle una sola vez en código compartido, como `_warn_if_non_commercial`. Si aparece un tercer backend con el mismo problema, se puede mover a `FoundationModel`.
+**El aviso de covariables constantes es un método del adapter**, `_warn_if_constant_known_covariates` (classmethod, en el esqueleto tras `_build_future_covariates`), con el mismo nombre y la misma regla que el de `TimestralAdapter`. Hasta la revisión de la parte 1 se llamaba `_warn_if_flat_known_covariates` y avisaba también a más de 20 desviaciones típicas de la media del contexto (D15, segunda y tercera revisión; anexo C); las secciones que no describen la regla lo siguen llamando "aviso de covariables planas":
 
-**Dos modos, uno por backend.** El helper tiene dos parámetros que no estaban en la versión de noviembre:
+- **Qué columnas mira.** Para cada serie, las columnas de su `exog` futura que también están en su `context_exog`. Pasa las dos partes por `_bool_to_float` y solo sigue si las dos son numéricas, de modo que comprueba exactamente las columnas que el adapter envía al backend como números (numéricas, booleanas y `object` con solo booleanos y ausentes), y la regla de qué es booleano está escrita una sola vez, en `_bool_to_float`. Una columna de texto o `category`, o con texto en el contexto y números en el futuro, no se comprueba.
+- **Cuándo avisa.** Si la columna tiene un único valor en el contexto y algún valor futuro es distinto. No hay umbral. Los valores se comparan en float32, que es como los trata el backend (un contexto en float32 y el mismo valor en float64 en el futuro no avisan). Los valores ausentes y los infinitos no entran en la comprobación.
+- **Qué dice.** Un `FeatureOutOfRangeWarning` con la lista de `(serie, columna)` afectadas y el remedio de TimeH2O: un `context_length` que incluya cambios anteriores de la columna o, si no, valorar quitarla. `stacklevel=5`, como el de Timestral (decisión de diseño 9).
 
-- `max_deviation`: con un número (20 por defecto, el umbral de TimeH2O; `exp8.log` y `exp9.log`, sección 2, Covariables), avisa también cuando el contexto es casi constante. Con `None`, solo cuando el contexto es exactamente constante, que es lo que hace Timestral desde la 0.27.0: ampliar Timestral al umbral de 20 queda pendiente de medirlo en ese backend.
-- `is_numeric`: función que dice si el adapter pasa una columna al backend como números. Por defecto, `_is_number_like` (numéricas, booleanas y `object` con solo booleanos y ausentes, que TimeH2O convierte a 0/1). Timestral pasa la suya (`not _is_categorical`), porque trata como categórica una columna `object`.
+**Se aparta de la regla, a sabiendas (decisión D15).** `.claude/rules/foundation.md` pide no añadir bucles propios a los adapters y presentar como recomendación la opción centralizada en `FoundationModel` (D15 opción d: un atributo del contrato que active la comprobación en el bucle de llamadas de `FoundationModel.predict`). No se centraliza por tres motivos: con un solo adapter para los dos checkpoints (D12), `FoundationModel` no sabe antes de cargar los pesos que el tiny ignora las covariables y daría falsas alarmas; el remedio que da el mensaje es propio de cada backend; y el daño solo está medido en TimeH2O y en Timestral. Con la revisión de D15, además, el bucle queda escrito en dos adapters (Timestral y TimeH2O) hasta el PR posterior.
 
-El mensaje lo completa quien llama (`message`), para que el de Timestral sea idéntico al publicado. Un contexto constante se detecta comparando su mínimo con su máximo, no con la desviación típica, que con valores como 0.1 no es exactamente cero. Los valores ausentes y los infinitos no entran en la comprobación.
+**Unificación aplazada a un PR posterior** (sección 7, Después de este PR). La versión anterior de este documento (commit `d37bfe084`) llevaba el aviso en un helper compartido de `_utils.py`, que sustituía también al método de Timestral: su código (bloques `shared_utils` y `timestral` de la sección 4), sus nueve tests (sección 8) y sus resultados (67 chequeos de `run_checks.py` y los 75 tests de Timestral sin tocarlos, anexo B) están en ese commit **[probado]**. Se aplazó para que el PR del adapter no cambie un adapter publicado y para decidir la parte común con las dos versiones ya escritas y probadas. Lo que ese PR tendrá que valorar:
 
-**Diferencias de comportamiento en Timestral** **[verificado en código]**, las dos en entradas anómalas: (1) con una columna cuyo contexto es de texto y cuyo futuro es numérico, el método actual compara las etiquetas con los números y avisa (y después falla al convertir el texto a float); el helper exige que las dos partes sean numéricas y no avisa. (2) Con un infinito en un contexto por lo demás constante, el método actual lo cuenta como un valor distinto y no avisa; el helper lo ignora y avisa, que es lo coherente, porque `TimestralAdapter` convierte los infinitos de las covariables a NaN antes de pasarlas al backend. Los seis casos del test de Timestral no cambian.
-
-El helper va en `_utils.py`, tras `_warn_if_non_commercial`, y necesita importar `FeatureOutOfRangeWarning` (`from ..exceptions import FeatureOutOfRangeWarning, LicenseWarning, MissingValuesWarning`); `Callable` ya está importado.
-
-<!-- skeleton:shared_utils -->
-```python
-def _is_number_like(col_data: pd.Series) -> bool:
-    """
-    Whether a covariate column holds numbers or booleans.
-
-    Parameters
-    ----------
-    col_data : pandas Series
-        A single covariate column.
-
-    Returns
-    -------
-    is_number_like : bool
-        `True` for numeric and boolean dtypes, and for `object` columns that
-        only hold booleans and missing values.
-
-    """
-
-    return (
-        pd.api.types.is_numeric_dtype(col_data)
-        or pd.api.types.is_bool_dtype(col_data)
-        or (
-            col_data.dtype == object
-            and pd.api.types.infer_dtype(col_data, skipna=True) == "boolean"
-        )
-    )
-
-
-def _warn_if_flat_known_covariates(
-    context_exog: dict[str, pd.DataFrame | pd.Series | None] | None,
-    exog: dict[str, pd.DataFrame | pd.Series | None] | None,
-    message: str,
-    stacklevel: int,
-    max_deviation: float | None = 20.0,
-    is_numeric: Callable[[pd.Series], bool] = _is_number_like,
-) -> None:
-    """
-    Warn when a numeric known covariate is constant, or nearly constant, over
-    the context of a series and changes over its forecast horizon.
-
-    Parameters
-    ----------
-    context_exog : dict, None
-        Per-series historical exogenous variables.
-    exog : dict, None
-        Per-series future exogenous variables.
-    message : str
-        Sentences appended to the warning message: what the model does in
-        this case and how to avoid it.
-    stacklevel : int
-        `stacklevel` of the warning, so that it points to the user's call.
-    max_deviation : float, None, default 20.0
-        A column whose context is not constant is reported when the largest
-        distance between its future values and the mean of its context is
-        larger than `max_deviation` times the standard deviation of its
-        context. If `None`, only the columns with a constant context are
-        reported. A column with a constant context is always reported when
-        its future values differ from it.
-    is_numeric : callable, default _is_number_like
-        Function that takes a covariate column and returns whether the
-        adapter passes it to the backend as numbers. Only the columns for
-        which it returns `True` both in `context_exog` and in `exog` are
-        checked.
-
-    Returns
-    -------
-    None
-
-    Notes
-    -----
-    Some foundation models (Timestral, TimeH2O) normalize each covariate
-    with statistics that grow from the start of the context. When a
-    covariate barely varies over the context, any change over the horizon
-    becomes a jump of many scales, far outside what the model saw in
-    training, and the forecast, mainly its upper quantiles, can blow up.
-    Missing and infinite values are ignored.
-
-    """
-
-    if context_exog is None or exog is None:
-        return
-
-    flat_description = (
-        "constant" if max_deviation is None else "constant, or nearly constant,"
-    )
-    affected = []
-    for series_name, series_exog in exog.items():
-        series_context_exog = context_exog.get(series_name)
-        if series_exog is None or series_context_exog is None:
-            continue
-        fut_df = (
-            series_exog.to_frame()
-            if isinstance(series_exog, pd.Series)
-            else series_exog
-        )
-        ctx_df = (
-            series_context_exog.to_frame()
-            if isinstance(series_context_exog, pd.Series)
-            else series_context_exog
-        )
-        for col in fut_df.columns:
-            if col not in ctx_df.columns or not (
-                is_numeric(ctx_df[col]) and is_numeric(fut_df[col])
-            ):
-                continue
-            history = ctx_df[col].to_numpy(dtype=np.float64, na_value=np.nan)
-            future = fut_df[col].to_numpy(dtype=np.float64, na_value=np.nan)
-            history = history[np.isfinite(history)]
-            future = future[np.isfinite(future)]
-            if history.size == 0 or future.size == 0:
-                continue
-            if history.min() == history.max():
-                is_flat = bool((future != history[0]).any())
-            elif max_deviation is None:
-                is_flat = False
-            else:
-                deviation = np.abs(future - history.mean()).max()
-                is_flat = bool(deviation > max_deviation * history.std())
-            if is_flat:
-                affected.append((series_name, col))
-
-    if affected:
-        warnings.warn(
-            f"Known covariates that are {flat_description} over the context "
-            f"and change over the forecast horizon, as (series, column): "
-            f"{affected}. {message}",
-            FeatureOutOfRangeWarning,
-            stacklevel=stacklevel,
-        )
-```
-
-**Cambio en `TimestralAdapter` (decisión D15).** En `TimestralAdapter.predict`, la llamada a `self._warn_if_constant_known_covariates(names=..., context_exog=..., exog=..., fut_cols=...)` se sustituye por este bloque, y el método `_warn_if_constant_known_covariates` se borra. Con `max_deviation=None` el helper solo avisa con un contexto exactamente constante, y con `is_numeric` solo mira las columnas que Timestral pasa como numéricas, así que el comportamiento publicado en la 0.27.0 no cambia: el mensaje es idéntico y los tests de `test_TimestralAdapter.py` pasan sin tocarlos **[probado]** (ensayo del anexo B). `_adapters.py` deja de usar `FeatureOutOfRangeWarning` (solo queda en un docstring): se quita su importación.
-
-<!-- skeleton:timestral -->
-```python
-        if fut_cols:
-            _warn_if_flat_known_covariates(
-                context_exog  = context_exog,
-                exog          = exog,
-                message       = (
-                    "Timestral can return very large quantiles in this case "
-                    "(mistralai/timestral#7). Setting their historical values "
-                    "to NaN avoids it."
-                ),
-                stacklevel    = 5,
-                max_deviation = None,
-                is_numeric    = lambda col_data: not self._is_categorical(col_data),
-            )
-```
+- **Si compensa.** Tras la tercera revisión de D15 la regla es la misma en los dos adapters (contexto exactamente constante). Cambian las columnas que se miran, la comparación en float32 y el mensaje, así que el helper necesitaría dos parámetros (`is_numeric` y `message`); el `max_deviation` del helper de `d37bfe084` sobra.
+- **Sin `_is_number_like`.** El helper de `d37bfe084` traía por defecto un predicado propio de TimeH2O, con la regla de las booleanas repetida. Si se unifica, `is_numeric` es obligatorio y cada adapter pasa el suyo: Timestral, `not _is_categorical`; TimeH2O, `is_numeric_dtype` de la columna pasada por `_bool_to_float`.
+- **Dos diferencias de comportamiento en Timestral** **[verificado en código]**, las dos en entradas anómalas: con una columna de texto en el contexto y numérica en el futuro, el método actual de Timestral avisa (y después falla al convertir el texto a float) y el helper no; con un infinito en un contexto por lo demás constante, el método actual no avisa y el helper sí.
+- **Ampliar Timestral al contexto casi constante**: pendiente de medirlo en ese backend.
+- **La opción centralizada** (D15 opción d), si aparece un tercer backend con el mismo problema.
 
 ### Esqueleto del adapter
 
-Va en `skforecast/foundation/_adapters.py`, después del último adapter del módulo (`TiRex2Adapter` en `f8356bb9a`) y justo antes de `_ADAPTER_REGISTRY`. Importaciones: usa `_validate_positive_int`, `_validate_model_id_prefix`, `_apply_set_params`, `_warn_if_non_commercial` y `get_exog_signature`, que `_adapters.py` ya importa de `_utils.py`, `_resolve_torch_device`, definida en el propio módulo, y el helper nuevo, que hay que añadir a la importación `from ._utils import (...)` de `_adapters.py`.
+Va en `skforecast/foundation/_adapters.py`, después del último adapter del módulo (`TiRex2Adapter` en `f8356bb9a`) y justo antes de `_ADAPTER_REGISTRY`. Importaciones: usa `_validate_positive_int`, `_validate_model_id_prefix`, `_apply_set_params`, `_warn_if_non_commercial` y `get_exog_signature`, que `_adapters.py` ya importa de `_utils.py`, `_resolve_torch_device`, definida en el propio módulo, y `warnings` y `FeatureOutOfRangeWarning`, que `_adapters.py` también importa ya (los usa el aviso de Timestral). No hay que añadir ninguna importación.
 
 <!-- skeleton:adapter -->
 ```python
@@ -745,19 +599,19 @@ class TimeH2OAdapter(_AdapterBase):
     columns are passed as numbers (booleans as 0 and 1, as in the other
     adapters). String and categorical columns are passed as labels, which
     h2ofm encodes against the history of each series; a missing label is a
-    category of its own. NaN values in the series and in
-    numeric covariates are treated as missing values; infinite values raise
-    a `ValueError` in the backend. A numeric covariate that is NaN over the
-    whole context is dropped by the backend. With future covariates, the forecast
-    of the first steps also depends on the later future values, so it
-    changes with `steps`.
+    category of its own. NaN values in the series and in numeric covariates
+    are treated as missing values; infinite values raise a `ValueError` in
+    the backend. A numeric covariate that is NaN over the whole context is
+    dropped by the backend. With future covariates, the forecast of the
+    first steps also depends on the later future values, so it changes with
+    `steps`.
 
-    A known covariate that is constant, or nearly constant, over the
-    context and changes over the forecast horizon (for example a price that
-    changes only over the horizon, or a 0/1 indicator that is 0 over the
-    whole context) can make TimeH2O return very large upper quantiles. The
-    adapter raises a `FeatureOutOfRangeWarning` naming the affected series
-    and columns (not with the tiny checkpoint, which ignores covariates). A
+    A known covariate that is constant over the context and takes other
+    values over the forecast horizon (for example a price that changes only
+    over the horizon, or a 0/1 indicator that is 0 over the whole context)
+    can make TimeH2O return very wide prediction intervals. The adapter
+    raises a `FeatureOutOfRangeWarning` naming the affected series and
+    columns (not with the tiny checkpoint, which ignores covariates). A
     context long enough to include earlier changes of the column avoids it.
 
     By default, h2ofm averages the forecasts of every patch size whose
@@ -1067,17 +921,11 @@ class TimeH2OAdapter(_AdapterBase):
         ]
 
         # Checkpoints without cross-variate attention (the tiny one) ignore
-        # the covariates, so a flat covariate cannot affect their forecast.
+        # the covariates, so their values cannot affect the forecast.
         if self._model.config.variate_attention:
-            _warn_if_flat_known_covariates(
+            self._warn_if_constant_known_covariates(
                 context_exog = context_exog,
                 exog         = exog,
-                message      = (
-                    "TimeH2O can return very large quantiles in this case. A "
-                    "`context_length` that includes earlier changes of these "
-                    "columns avoids it; otherwise, consider removing them."
-                ),
-                stacklevel   = 5,
             )
 
         forecasts = self._model.forecast_many(
@@ -1119,13 +967,17 @@ class TimeH2OAdapter(_AdapterBase):
             `col_data` as float (NaN for missing values) if it is boolean
             (`bool`, nullable `boolean`, or `object` holding only booleans
             and missing values, as after `FoundationModel` fills a missing
-            timestamp), otherwise `col_data` unchanged.
+            timestamp, or only missing values), otherwise `col_data`
+            unchanged.
 
         """
 
+        # An `object` column with only missing values is what is left of a
+        # boolean column when none of its timestamps is in the context.
         if pd.api.types.is_bool_dtype(col_data) or (
             col_data.dtype == object
-            and pd.api.types.infer_dtype(col_data, skipna=True) == "boolean"
+            and pd.api.types.infer_dtype(col_data, skipna=True)
+            in ("boolean", "empty")
         ):
             return pd.Series(
                 col_data.to_numpy(dtype=np.float64, na_value=np.nan),
@@ -1204,6 +1056,93 @@ class TimeH2OAdapter(_AdapterBase):
             for col in fut_cols
         ]
 
+    @classmethod
+    def _warn_if_constant_known_covariates(
+        cls,
+        context_exog: dict[str, pd.DataFrame | pd.Series | None] | None,
+        exog: dict[str, pd.DataFrame | pd.Series | None] | None,
+    ) -> None:
+        """
+        Warn when a numeric known covariate of a series is constant over its
+        context and takes other values over the forecast horizon.
+
+        Parameters
+        ----------
+        context_exog : dict, None
+            Per-series historical exogenous variables.
+        exog : dict, None
+            Per-series future exogenous variables.
+
+        Returns
+        -------
+        None
+
+        Notes
+        -----
+        TimeH2O normalizes each covariate with statistics that grow from the
+        start of the context. With a constant context their scale is zero,
+        so any change over the horizon becomes a jump of many scales, far
+        outside what the model saw in training, and the prediction intervals
+        can get many times wider.
+
+        The values are compared as float32, which is how the backend handles
+        them. Only the columns passed to the backend as numbers are checked:
+        numeric columns and the boolean ones cast by `_bool_to_float`.
+        Missing and infinite values are ignored.
+
+        """
+
+        if context_exog is None or exog is None:
+            return
+
+        affected = []
+        for series_name, series_exog in exog.items():
+            series_context_exog = context_exog.get(series_name)
+            if series_exog is None or series_context_exog is None:
+                continue
+            fut_df = (
+                series_exog.to_frame()
+                if isinstance(series_exog, pd.Series)
+                else series_exog
+            )
+            ctx_df = (
+                series_context_exog.to_frame()
+                if isinstance(series_context_exog, pd.Series)
+                else series_context_exog
+            )
+            for col in fut_df.columns:
+                if col not in ctx_df.columns:
+                    continue
+                history = cls._bool_to_float(ctx_df[col])
+                future = cls._bool_to_float(fut_df[col])
+                if not (
+                    pd.api.types.is_numeric_dtype(history)
+                    and pd.api.types.is_numeric_dtype(future)
+                ):
+                    continue
+                history = history.to_numpy(dtype=np.float32, na_value=np.nan)
+                future = future.to_numpy(dtype=np.float32, na_value=np.nan)
+                history = history[np.isfinite(history)]
+                future = future[np.isfinite(future)]
+                if (
+                    history.size > 0
+                    and (history == history[0]).all()
+                    and (future != history[0]).any()
+                ):
+                    affected.append((series_name, col))
+
+        if affected:
+            warnings.warn(
+                f"Known covariates that are constant over the context and "
+                f"change over the forecast horizon, as (series, column): "
+                f"{affected}. TimeH2O can return very wide prediction "
+                f"intervals in this case. A `context_length` that includes "
+                f"earlier changes of these columns avoids it; otherwise, "
+                f"consider removing them.",
+                FeatureOutOfRangeWarning,
+                stacklevel=5,
+            )
+
     def _load_model(self) -> None:
         """
         Load the TimeH2O model into `self._model` if not already set.
@@ -1269,8 +1208,8 @@ Cada serie va como un objetivo independiente (series 1-D), el comportamiento por
 6. **Covariables pasadas:** no llegan al adapter. Como `supports_past_only_covariates = False`, `FoundationModel` avisa (`IgnoredArgumentWarning`) y quita esas columnas de `context_exog` antes de la llamada (`drop_past_only_exog`, commit `d82a8faf6`), así que el backend no repite el aviso. `_build_future_covariates` solo recorre las columnas futuras, de modo que tampoco las enviaría si se llama al adapter directamente.
 7. **Acceso gated:** no hay código propio; el token lo gestiona `huggingface_hub` (`hf auth login` o `HF_TOKEN`) y el error del Hub se propaga (decisión D3).
 8. **MPS:** `_resolve_torch_device` con `mps_fallback_message`, con el mismo comportamiento que Moirai y Timestral (decisión D10).
-9. **Covariables planas:** aviso desde el helper compartido `_warn_if_flat_known_covariates`, llamado antes de `forecast_many` solo si el checkpoint usa covariables (`self._model.config.variate_attention`, `False` en el tiny), con `stacklevel=5`, que apunta a la llamada del usuario a `ForecasterFoundation.predict` o `predict_quantiles` (comprobado en `run_checks.py`) (decisión D15). Desde `predict_interval` apunta a `_forecaster_foundation.py` y desde `backtesting_foundation`, a `_validation.py`, igual que el aviso de MPS (aquí y en Moirai) **[probado]**. Con `FoundationModel.predict` llamado directamente apunta un marco por encima de la llamada del usuario (`sys:1` a nivel de módulo) **[probado]**, como el aviso de MPS de Moirai (`stacklevel=7`), que también apunta a `ForecasterFoundation.predict`.
-10. **`_validate_predict_kwargs`:** se copia de `TimesFM3Adapter` (classmethod). `TimestralAdapter` y `TiRex2Adapter` ya tienen cada uno su copia, así que esta es la cuarta. Decidido por Joaquín el 01/12/2026: no se unifican en este PR; va en un PR posterior, que cubre las cuatro a la vez. Las copias de TimesFM 3.0 y Timestral son idénticas, pero la de TiRex-2 tiene otro mensaje de error ("TiRex2Adapter predict_kwargs cannot include adapter-managed arguments: [...]"), así que unificarlas cambia el mensaje de un adapter publicado y su test **[verificado en código]**.
+9. **Covariables constantes en el contexto:** aviso desde el método propio `_warn_if_constant_known_covariates` (sección 4, Código compartido), llamado antes de `forecast_many` solo si el checkpoint usa covariables (`self._model.config.variate_attention`, `False` en el tiny), con `stacklevel=5`, que apunta a la llamada del usuario a `ForecasterFoundation.predict` o `predict_quantiles` (comprobado en `run_checks.py`) (decisión D15). Desde `predict_interval` apunta a `_forecaster_foundation.py` y desde `backtesting_foundation`, a `_validation.py`, igual que el aviso de MPS (aquí y en Moirai) **[probado]**. Con `FoundationModel.predict` llamado directamente apunta un marco por encima de la llamada del usuario (`sys:1` a nivel de módulo) **[probado]**, como el aviso de MPS de Moirai (`stacklevel=7`), que también apunta a `ForecasterFoundation.predict`.
+10. **`_validate_predict_kwargs`:** se copia de `TimesFM3Adapter` (classmethod). `TimestralAdapter` y `TiRex2Adapter` ya tienen cada uno su copia, así que esta es la cuarta. Decidido por Joaquín el 01/12/2026: no se unifican en este PR; va en un PR posterior, que cubre las cuatro a la vez. Las copias de TimesFM 3.0 y Timestral son idénticas, pero la de TiRex-2 tiene otro mensaje de error ("TiRex2Adapter predict_kwargs cannot include adapter-managed arguments: [...]"), así que unificarlas cambia el mensaje de un adapter publicado y su test **[verificado en código]**. Ese PR posterior es también el que valora unificar el aviso de covariables planas de Timestral y TimeH2O (decisión de diseño 9; sección 7, Después de este PR).
 
 `_AdapterBase` no cambia.
 
@@ -1300,7 +1239,7 @@ Comparación del esqueleto con `TimesFM3Adapter`, `ChronosAdapter` y `T0Adapter`
 | MPS | Moirai (PR #1450): `_resolve_torch_device(..., mps_fallback_message=..., stacklevel=7)` | Igual, con su mensaje y `stacklevel=6` | Igual (Moirai, Timestral) |
 | Covariables | TimesFM3: `_build_covariates` por serie con `get_exog_signature`; T0: histórico más futuro, solo columnas futuras | `_build_future_covariates` por serie: una `pandas.Series` por columna futura, histórico seguido del futuro; solo las booleanas se convierten (a 0/1) | Igual en la forma (T0); el resto de la conversión de tipos la hace el backend, como en Chronos; las booleanas, como en Chronos, TimesFM 3.0 y T0 (float) |
 | Relleno | T0 y Timestral declaran `requires_equal_length_context = True` y `FoundationModel` rellena | Ninguno; `requires_equal_length_context = False` | Igual que los nueve restantes |
-| Avisos propios del adapter | TabICL, TabPFN-TS y Nori avisan desde `predict` de un índice que no es `DatetimeIndex` (`stacklevel=3`, que apunta a `FoundationModel.predict`); Moirai y Timestral, del paso a CPU desde MPS (`stacklevel=7` y `6`, que apuntan a `ForecasterFoundation.predict`). Timestral avisa de las covariables constantes con un método propio (`_warn_if_constant_known_covariates`, `stacklevel=5`) | Helper compartido `_warn_if_flat_known_covariates` en `_utils.py`, `stacklevel=5` (apunta a `ForecasterFoundation.predict` y `predict_quantiles`; desde `predict_interval` y el backtesting, a código de skforecast, como el de MPS), que también sustituye al método de Timestral | Distinto y justificado: dos backends lo necesitan (decisión D15); mismo patrón que `_warn_if_non_commercial` |
+| Avisos propios del adapter | TabICL, TabPFN-TS y Nori avisan desde `predict` de un índice que no es `DatetimeIndex` (`stacklevel=3`, que apunta a `FoundationModel.predict`); Moirai y Timestral, del paso a CPU desde MPS (`stacklevel=7` y `6`, que apuntan a `ForecasterFoundation.predict`). Timestral avisa de las covariables constantes con un método propio (`_warn_if_constant_known_covariates`, `stacklevel=5`) | Método propio `_warn_if_constant_known_covariates`, `stacklevel=5` (apunta a `ForecasterFoundation.predict` y `predict_quantiles`; desde `predict_interval` y el backtesting, a código de skforecast, como el de MPS). Misma regla que Timestral (contexto exactamente constante), comparando en float32; recibe los diccionarios completos, sin `names` ni `fut_cols` | Igual en la forma y en la regla (Timestral); el mensaje y las columnas que mira son propios de TimeH2O (decisión D15, tercera revisión). Unificarlos queda para un PR posterior |
 | Llamadas con argumentos alineados | `context_exog   = ...` | Igual | Igual |
 
 ## 6. Decisiones (tomadas el 01/12/2026)
@@ -1369,7 +1308,7 @@ Cada decisión tiene opciones, una recomendación y lo que cambia según la resp
   - **En contra de convertirlas**: con un indicador que vale `False` en todo el contexto y `True` en el horizonte, la codificación categórica protege de la explosión de los cuantiles altos y el float no. En `exp4.log`, parte 5: como float, mediana máxima 6.05, cuantil 0.9 hasta 78.70 y 0.99 hasta 138.43; como booleana, 2.09, 4.03 y 5.67. En el fold del 24/12 de la guía con 500 de contexto (`exp7.log`): como float, MAE 228.94 pero anchura media del 80 % de 1365.3 y cuantil 0.9 hasta 6512.9; como booleana, MAE 271.90 y anchura 456.3. La protección consiste en ignorar el evento (la categoría no vista recibe la media de la serie), así que la mediana no lo aprovecha.
 - **Opciones:** (a) Pasarlas tal cual, con la semántica del backend. (b) Convertirlas a float en el adapter (también `boolean`, con NaN en los NA), para que sean numéricas como en el resto de adapters.
 - **Recomendación:** (b), con el aviso de D15 como contrapeso. Una columna booleana significa lo mismo con cualquier modelo de skforecast y, cuando el indicador aparece en el contexto, el resultado medido es igual o mejor (84.24 frente a 87.59 con 16384). El precio es perder la protección de la codificación categórica cuando el indicador no aparece en el contexto (exp4 parte 5 y el fold del 24/12, arriba): como float, la mediana usa el evento, pero los cuantiles altos se disparan. Ese caso es justo el que detecta el aviso de D15, que nombra la columna. Quien prefiera la codificación categórica puede pasar la columna como `category` o texto. La evidencia es escasa (un dataset y casos sintéticos).
-- **Qué cambia:** con (a), desaparece `_bool_to_float` y `_build_future_covariates` deja de convertir las booleanas; cambian el párrafo de Notes y el docstring de `supports_categorical_covariates` (vuelven a decir que el backend codifica también las booleanas), y los tests 24 y 37. El helper de D15 puede seguir comprobando las booleanas o saltárselas (con TimeH2O ya no se disparan).
+- **Qué cambia:** con (a), desaparece `_bool_to_float` y `_build_future_covariates` deja de convertir las booleanas; cambian el párrafo de Notes y el docstring de `supports_categorical_covariates` (vuelven a decir que el backend codifica también las booleanas), y los tests 24 y 37. El aviso de D15 puede seguir comprobando las booleanas o saltárselas (con TimeH2O ya no se disparan).
 - **Decisión:** (01/12/2026) (b), condicionado a que D15 mantenga un aviso. El adapter convierte las booleanas a float (también `boolean`, con NaN en los NA), como el resto de adapters con covariables numéricas; Notes explica que para la codificación categórica del backend se pasa la columna como `category` o texto.
 
 ### D9. `batch_size` como parámetro
@@ -1424,24 +1363,26 @@ Cada decisión tiene opciones, una recomendación y lo que cambia según la resp
   - (c) Lo mismo que (b), con otro umbral: 5 avisa también con el precio de 6 desviaciones, pero da falsas alarmas en los tres folds de Navidad de la guía con contexto largo; 10 avisa en dos de ellos con 4096 de contexto.
   - (d) Centralizar la comprobación en `FoundationModel`, con un atributo nuevo del contrato que la active. Es la opción que `.claude/rules/foundation.md` pide presentar como recomendación.
   - (e) Que el adapter neutralice la covariable (por ejemplo, la historia a NaN): con TimeH2O equivale a quitarla, sin decírselo al usuario.
-- **Recomendación:** (b), apartándose a sabiendas de la regla de `.claude/rules/foundation.md` (sección 4, Cambios de código compartido). El aviso es barato, avisa en los casos graves de 32 desviaciones o más (contexto plano, casi plano, indicador visto una vez) y no salta en la guía con contexto largo; no avisa en el precio de 6 desviaciones, que multiplica por 9 el cuantil 0.9 (sección 2, Covariables). El helper evita una segunda copia del bucle cuando llegue Timestral, como `_warn_if_non_commercial`. Frente a (d): el riesgo depende del backend y del checkpoint (el tiny ignora las covariables y en los demás backends no está medido), el remedio del mensaje es propio de cada backend, y (d) añadiría un atributo obligatorio a todos los adapters por un aviso de dos backends; si aparece un tercero, se puede mover a `FoundationModel`. (e) es un preprocesado propio del backend que cambia los datos del usuario.
+- **Recomendación:** (b), apartándose a sabiendas de la regla de `.claude/rules/foundation.md` (sección 4, Código compartido). El aviso es barato, avisa en los casos graves de 32 desviaciones o más (contexto plano, casi plano, indicador visto una vez) y no salta en la guía con contexto largo; no avisa en el precio de 6 desviaciones, que multiplica por 9 el cuantil 0.9 (sección 2, Covariables). El helper evita una segunda copia del bucle cuando llegue Timestral, como `_warn_if_non_commercial`. Frente a (d): el riesgo depende del backend y del checkpoint (el tiny ignora las covariables y en los demás backends no está medido), el remedio del mensaje es propio de cada backend, y (d) añadiría un atributo obligatorio a todos los adapters por un aviso de dos backends; si aparece un tercero, se puede mover a `FoundationModel`. (e) es un preprocesado propio del backend que cambia los datos del usuario.
 - **Qué cambia:** con (a), desaparecen el helper, su llamada, el párrafo de Notes y los tests 35, 36 y del helper. Con (c), el valor por defecto de `max_deviation`. Con (d), un atributo más en `_REQUIRED_CLASS_ATTRIBUTES` (como hizo el PR #1450 con `requires_equal_length_context`: la tupla de `_AdapterBase`, todos los adapters y el mensaje esperado de `test_AdapterBase.py`) y la llamada pasa al bucle de grupos de `FoundationModel.predict`. Coordinación con Timestral: el PR que llegue segundo usa el helper del primero; si el de Timestral ya tiene su método, este PR lo sustituye por el helper.
 - **Decisión:** (01/12/2026) (b) con umbral 20, como excepción consciente a `.claude/rules/foundation.md`: con D12 (a), una comprobación centralizada daría falsas alarmas con el tiny, y el remedio y el umbral son propios de cada backend. Timestral se publicó en la 0.27.0 con `_warn_if_constant_known_covariates`: este PR lo sustituye por el helper conservando su comportamiento (solo contexto exactamente constante) con dos parámetros nuevos del helper (`max_deviation=None` e `is_numeric`, sección 4; probado con los 75 tests de Timestral sin tocarlos); ampliarlo a 20 desviaciones queda pendiente de medirlo en Timestral.
+- **Revisión de la decisión:** (01/12/2026, al empezar la implementación) Joaquín prefiere implementar primero el adapter, ver que funciona y decidir después qué partes comunes con otros adapters se unifican. Se mantiene (b) con umbral 20 y la excepción a `.claude/rules/foundation.md`, pero cambia dónde vive el código: **el aviso es un método propio de `TimeH2OAdapter`** (`_warn_if_flat_known_covariates`, sección 4), como el de Timestral, y **este PR no toca `TimestralAdapter` ni `_utils.py`**. Motivos: el PR del adapter solo añade código y no cambia un adapter publicado (el helper traía dos diferencias de comportamiento en Timestral con entradas anómalas); lo único común entre los dos avisos es el bucle (el umbral, las columnas y el mensaje difieren), y esa abstracción se decide mejor con las dos versiones escritas y probadas; y la unificación de `_validate_predict_kwargs` ya estaba aplazada a un PR posterior, que puede llevar las dos. Coste aceptado: el bucle queda escrito en dos adapters hasta ese PR. El helper probado queda como referencia en el commit `d37bfe084` de este documento. Esta revisión sustituye, en el campo `Decisión:` anterior, a la frase "este PR lo sustituye por el helper ..."; el resto del campo y las opciones de arriba se conservan como se escribieron.
+- **Segunda revisión de la decisión:** (01/12/2026, tras la revisión independiente de la parte 1; aprobada por Joaquín) cambia la regla, no dónde vive. El aviso salta cuando los valores futuros se salen del rango del contexto en más de 1 desviación típica del contexto (`_COVARIATE_RANGE_TOLERANCE`); el contexto constante es su caso límite, así que las dos ramas quedan en una. Sustituye a las 20 desviaciones respecto a la media, que avisaban sin daño con indicadores poco frecuentes ya vistos y callaban con desplazamientos de 4 a 20 desviaciones y con variables de calendario con poco contexto (anexo C). El método pasa a llamarse `_warn_if_known_covariates_out_of_range`, compara en float32, como el backend, y su mensaje ya no aconseja quitar la columna, sino comparar los intervalos con los de una previsión sin ella. Límites medidos de la regla nueva (`calibrate_range_rule.log`): no avisa con un desplazamiento sostenido que queda dentro del rango (2,5 a 3,5 desviaciones de la media: intervalos de 3 a 10 veces más anchos) ni con un indicador visto una sola vez (hasta 4 veces); avisa sin daño (intervalos hasta 1,6 veces más anchos) con un único valor futuro entre 1 y 3 desviaciones fuera del rango y con una tendencia o una estacionalidad que sigue más allá de un contexto corto.
+- **Tercera revisión de la decisión:** (01/12/2026, al revisar Joaquín la regla del rango; sustituye a la segunda) el aviso queda solo para el contexto exactamente constante: la columna tiene un único valor en el contexto y algún valor futuro es distinto, como en Timestral. Motivo: que los intervalos se ensanchen con valores que el modelo no ha visto es comportamiento del modelo, y vigilar si los datos nuevos se salen de lo visto es tarea del módulo `drift_detection` (`RangeDriftDetector`), no de un adapter. La regla del rango era un detector de deriva dentro del adapter, con un umbral propio que no separaba del todo. El contexto constante es otra cosa: una entrada degenerada (la covariable no varía en el contexto, así que el modelo no tiene de dónde aprender su efecto), que se detecta sin umbral ni falsas alarmas, que es el caso medido más dañino, y que `RangeDriftDetector` ajustado con todo el histórico no ve (en la guía, `Holiday` vale 1 otros años aunque no aparezca en un contexto de 500; razonado, no probado). El método se llama `_warn_if_constant_known_covariates`, como el de Timestral; desaparece `_COVARIATE_RANGE_TOLERANCE`; se mantiene la comparación en float32; el mensaje vuelve a aconsejar valorar quitar la columna. Quedan sin aviso, a sabiendas (`calibrate_range_rule.log`): el contexto casi constante (precio con un ruido de 1e-4: intervalos de 13 a 77 veces más anchos, caso sintético), los desplazamientos fuera del rango del contexto (4 a 12 veces) y las variables de calendario con menos de un año de contexto (8 a 30 veces). Para estos, la guía (parte 3) dirá que las covariables conocidas necesitan un contexto con valores como los futuros y que `RangeDriftDetector`, ajustado sobre la ventana de contexto, sirve para vigilarlo.
 
 ## 7. Plan de implementación
 
-La implementación se divide en **cuatro partes**, pensadas para revisarlas una a una: cada parte termina con sus comprobaciones y una parada para la revisión, y la siguiente no empieza hasta que la anterior está revisada. Van en orden en una sola rama, `feature/timeh2o-adapter` (ya creada el 01/12/2026 desde `0.28.x`, sin upstream; si la rama de release vigente pasa a ser otra `X.Y.x`, se trae con `git merge`), y en un solo PR contra la rama de release, nunca contra `main`, con un commit (o varios) por parte. Así el cambio de API pública, sus tests, la documentación, el contexto de IA y la release note llegan juntos, como pide `CLAUDE.md`. La parte 1 no depende del adapter: si se prefiere fusionarla antes, puede ir en un PR propio (`chore/foundation-flat-covariates-helper`).
+La implementación se divide en **tres partes**, pensadas para revisarlas una a una: cada parte termina con sus comprobaciones y una parada para la revisión, y la siguiente no empieza hasta que la anterior está revisada. Van en orden en una sola rama, `feature/timeh2o-adapter` (ya creada el 01/12/2026 desde `0.28.x`, sin upstream; si la rama de release vigente pasa a ser otra `X.Y.x`, se trae con `git merge`), y en un solo PR contra la rama de release, nunca contra `main`, con un commit (o varios) por parte. Así el cambio de API pública, sus tests, la documentación, el contexto de IA y la release note llegan juntos, como pide `CLAUDE.md`. El orden es el decidido el 01/12/2026 (D15, revisión): primero el adapter, funcionando y revisado, sin tocar código compartido ni otros adapters; lo que tenga en común con ellos se decide y se unifica después, en otro PR (Después de este PR, al final de esta sección).
 
 Para traer cambios posteriores de la rama de release, `git merge origin/X.Y.x` y un push normal: nunca rebase, porque una rama publicada necesitaría un force push, que `push_guard.py` bloquea.
 
 | Parte | Qué se revisa | Archivos | Tamaño aproximado |
 |:------|:--------------|:---------|:------------------|
-| 1. Código compartido | El helper del aviso de covariables planas y el cambio de Timestral para usarlo, sin cambiar su comportamiento (D15) | `_utils.py`, `_adapters.py` (solo `TimestralAdapter`), `test_utils.py` | Unas 130 líneas nuevas en `_utils.py`, unas 65 borradas en `_adapters.py`, y los tests del helper |
-| 2. Adapter | La clase `TimeH2OAdapter`, su registro y su licencia, comprobados con el backend real | `_adapters.py`, `_utils.py`, `fixtures_adapters.py`, `test_list_adapters.py`, `tools/foundation_compat/`, el workflow y `check_foundation_models_metadata.py` | Unas 640 líneas del adapter, 125 del objeto falso y 30 de registro y herramientas |
-| 3. Tests | Los tests unitarios del adapter y sus filas en los tests que enumeran los adapters | `test_TimeH2OAdapter.py` (nuevo) y los tests de la sección 8 | 37 funciones de test y unas 30 filas |
-| 4. Documentación | Docstrings de `FoundationModel`, API, guías, notebooks ejecutados, contexto de IA y release note | Sección 9 | Muchos cambios pequeños y dos notebooks |
+| 1. Adapter | La clase `TimeH2OAdapter` (con su aviso de covariables planas), su registro y su licencia, comprobados con el backend real | `_adapters.py` (solo código nuevo), `_utils.py` (solo `_MODEL_LICENSES`), `fixtures_adapters.py`, `test_list_adapters.py`, `tools/foundation_compat/`, el workflow y `check_foundation_models_metadata.py` | Unas 730 líneas del adapter, 125 del objeto falso y 30 de registro y herramientas |
+| 2. Tests | Los tests unitarios del adapter y sus filas en los tests que enumeran los adapters | `test_TimeH2OAdapter.py` (nuevo) y los tests de la sección 8 | 40 funciones de test y unas 30 filas |
+| 3. Documentación | Docstrings de `FoundationModel`, API, guías, notebooks ejecutados, contexto de IA y release note | Sección 9 | Muchos cambios pequeños y dos notebooks |
 
-`skeleton/apply_to_copy.py` aplica a una copia del repositorio los bloques de código de este documento que forman las partes 1 y 2 (sin los tests del helper), y se detiene si el código ha cambiado y algún reemplazo no encaja. Sirve para comprobar el punto de partida antes de empezar (sección 12) y como referencia de dónde va cada bloque; la implementación se escribe en la rama, parte a parte.
+`skeleton/apply_to_copy.py` aplica a una copia del repositorio los bloques de código de este documento que forman la parte 1, y se detiene si el código ha cambiado y algún reemplazo no encaja. Sirve para comprobar el punto de partida antes de empezar (sección 12) y como referencia de dónde va cada bloque; la implementación se escribe en la rama, parte a parte.
 
 ### Antes de empezar
 
@@ -1449,61 +1390,50 @@ Para traer cambios posteriores de la rama de release, `git merge origin/X.Y.x` y
 - **Acción de los mantenedores (D13).** El secreto `HF_TOKEN` del repositorio (cuenta dedicada, de solo lectura) debe aceptar las condiciones de `h2oai/timeh2o-v1` en Hugging Face antes de ejecutar el workflow `foundation-backends.yml` con `timeh2o`; si no, el smoke test falla al descargar los pesos. Las pruebas automáticas son un "Non-Commercial Purpose" según la cláusula 1.4 de la licencia **[inferido]**.
 - El contacto con H2O (D1) ya está hecho y no bloquea nada.
 
-### Parte 1. Código compartido
+### Parte 1. Adapter
 
 | Paso | Archivo y símbolo | Cambio |
 |:-----|:------------------|:-------|
-| 1.1 | `skforecast/foundation/_utils.py`: importación de `FeatureOutOfRangeWarning`, `_is_number_like` y `_warn_if_flat_known_covariates` (nuevos), tras `_warn_if_non_commercial` | El bloque `shared_utils` de la sección 4 |
-| 1.2 | `skforecast/foundation/_adapters.py`: `TimestralAdapter.predict` | La llamada a `_warn_if_constant_known_covariates` pasa a ser la del bloque `timestral` de la sección 4; se borra ese método, se importa el helper y se quita la importación de `FeatureOutOfRangeWarning`, que queda sin uso |
-| 1.3 | `skforecast/foundation/tests/tests_foundation_models/test_utils.py` | Los tests del helper (sección 8) |
+| 1.0 | `dev/timeh2o_adapter/experiments/skeleton/` | Antes de escribir nada en el paquete: `extract_skeleton.py` y `run_checks.py` con el esqueleto vigente (65 chequeos). Hecho el 01/12/2026: 65/65 (anexo C) |
+| 1.1 | `skforecast/foundation/_utils.py`: `_MODEL_LICENSES` | La entrada del bloque `license`, tras la de Timestral |
+| 1.2 | `skforecast/foundation/_adapters.py`: `TimeH2OAdapter` y `_ADAPTER_REGISTRY` | El bloque `adapter`, tras `TiRex2Adapter` y antes de `_ADAPTER_REGISTRY`, y la entrada `"h2oai/timeh2o":      TimeH2OAdapter,` al final del registro. Incluye el aviso de covariables planas como método propio; ninguna importación nueva |
+| 1.3 | `skforecast/foundation/tests/tests_foundation_models/fixtures_adapters.py` | `FakeTimeH2O` y `_FakeTimeH2OForecast` (de `skeleton/fake_timeh2o.py`) e `import types` |
+| 1.4 | `test_list_adapters.py`: `test_list_adapters_output` | La fila `("TimeH2OAdapter", "h2oai/timeh2o-v1")`: es el único test existente que falla al registrar el adapter **[probado]** |
+| 1.5 | `tools/foundation_compat/adapters.toml`, `tools/foundation_compat/tests/contracts.py`, `tools/foundation_compat/README.md`, `.github/workflows/foundation-backends.yml`, `tools/check_foundation_models_metadata.py` (`EXTRA_MODEL_IDS`) | Sección 8. Van en esta parte porque `test_backends_compat_config.py` falla si un adapter registrado no tiene entrada en `adapters.toml` y en la matriz |
 
-Comprobaciones: `test_utils.py` y `test_TimestralAdapter.py` (sus 75 tests pasan sin tocarlos: el mensaje y los casos de Timestral no cambian **[probado]**), después `pytest skforecast/foundation/tests/ -q`, y `ruff check` de los archivos tocados. No es un cambio visible para el usuario: sin release note.
-
-Qué mirar en la revisión: que el aviso de Timestral es idéntico (mismo texto, mismos casos, mismo `stacklevel`) y la única diferencia de comportamiento conocida (sección 4, Cambios de código compartido).
-
-### Parte 2. Adapter
-
-| Paso | Archivo y símbolo | Cambio |
-|:-----|:------------------|:-------|
-| 2.1 | `skforecast/foundation/_utils.py`: `_MODEL_LICENSES` | La entrada del bloque `license`, tras la de Timestral |
-| 2.2 | `skforecast/foundation/_adapters.py`: `TimeH2OAdapter` y `_ADAPTER_REGISTRY` | El bloque `adapter`, tras `TiRex2Adapter` y antes de `_ADAPTER_REGISTRY`, y la entrada `"h2oai/timeh2o":      TimeH2OAdapter,` al final del registro |
-| 2.3 | `skforecast/foundation/tests/tests_foundation_models/fixtures_adapters.py` | `FakeTimeH2O` y `_FakeTimeH2OForecast` (de `skeleton/fake_timeh2o.py`) e `import types` |
-| 2.4 | `test_list_adapters.py`: `test_list_adapters_output` | La fila `("TimeH2OAdapter", "h2oai/timeh2o-v1")`: es el único test existente que falla al registrar el adapter **[probado]** |
-| 2.5 | `tools/foundation_compat/adapters.toml`, `tools/foundation_compat/tests/contracts.py`, `tools/foundation_compat/README.md`, `.github/workflows/foundation-backends.yml`, `tools/check_foundation_models_metadata.py` (`EXTRA_MODEL_IDS`) | Sección 8. Van en esta parte porque `test_backends_compat_config.py` falla si un adapter registrado no tiene entrada en `adapters.toml` y en la matriz |
-
-Los pasos 2.1 a 2.5 van juntos: si se registra la clase sin licencia, sin `adapters.toml` o sin la matriz, los tests que recorren el registro se ponen en rojo.
+Los pasos 1.1 a 1.5 van juntos: si se registra la clase sin licencia, sin `adapters.toml` o sin la matriz, los tests que recorren el registro se ponen en rojo. Esta parte no toca `TimestralAdapter`, ni ninguna otra clase de `_adapters.py`, ni las funciones de `_utils.py`: el diff de `_adapters.py` son solo líneas añadidas.
 
 Comprobaciones:
 
 - `pytest skforecast/foundation/tests/ -q` y los llamantes de `FoundationModel.predict` (sección 13, punto 2); `ruff check`.
-- Con el backend real (entorno de la sección 11): `skeleton/run_checks.py --package` (67/67), `python -m pytest tools/foundation_compat/tests/test_contract.py --backend timeh2o` (4 tests), `HF_HUB_OFFLINE=1 python -m pytest tools/foundation_compat/tests/test_smoke.py --backend timeh2o` (7 tests) y `python tools/check_foundation_models_metadata.py` (necesita red).
+- Con el backend real (entorno de la sección 11): `skeleton/run_checks.py --package` (65/65), `python -m pytest tools/foundation_compat/tests/test_contract.py --backend timeh2o` (4 tests), `HF_HUB_OFFLINE=1 python -m pytest tools/foundation_compat/tests/test_smoke.py --backend timeh2o` (7 tests) y `python tools/check_foundation_models_metadata.py` (necesita red).
 - En GPU, si hay: una previsión con `device="cuda"` igual a la de CPU salvo redondeo (`exp10_gpu.py`, parte 1).
-- El skill `verify` señalará que falta la release note y que el contexto de IA no nombra el adapter: quedan para la parte 4, y hay que decirlo al entregar esta parte.
+- El skill `verify` señalará que falta la release note y que el contexto de IA no nombra el adapter: quedan para la parte 3, y hay que decirlo al entregar esta parte.
 
-Qué mirar en la revisión: el esqueleto frente a `TimesFM3Adapter`, `TimestralAdapter` y `TiRex2Adapter` (sección 5), los docstrings y los mensajes de error y de aviso.
+Qué mirar en la revisión: el esqueleto frente a `TimesFM3Adapter`, `TimestralAdapter` y `TiRex2Adapter` (sección 5), los docstrings y los mensajes de error y de aviso, y `_warn_if_flat_known_covariates` frente a `TimestralAdapter._warn_if_constant_known_covariates` (qué tienen en común y qué no, de cara al PR posterior).
 
-### Parte 3. Tests
+### Parte 2. Tests
 
 | Paso | Archivo | Cambio |
 |:-----|:--------|:-------|
-| 3.1 | `skforecast/foundation/tests/tests_foundation_models/test_TimeH2OAdapter.py` (nuevo) | Los 37 tests de la sección 8 |
-| 3.2 | Tests existentes que enumeran los adapters | Las filas de la sección 8 |
+| 2.1 | `skforecast/foundation/tests/tests_foundation_models/test_TimeH2OAdapter.py` (nuevo) | Los 40 tests de la sección 8 |
+| 2.2 | Tests existentes que enumeran los adapters | Las filas de la sección 8 |
 
 Comprobaciones: `pytest skforecast/foundation/tests/tests_foundation_models/test_TimeH2OAdapter.py -x -q` mientras se itera; al final, `pytest skforecast/foundation/tests/ -q` y los llamantes; `ruff check`. Si un test descubre un fallo del adapter, se corrige en esta parte y se repite `run_checks.py --package`.
 
-Qué mirar en la revisión: que cada rama del adapter tiene su test (covariables por dtype, booleanas `object`, niveles repetidos, `predict_kwargs` reservados, recarga del modelo, MPS, los dos avisos) y que ninguno importa `h2ofm`.
+Qué mirar en la revisión: que cada rama del adapter tiene su test (covariables por dtype, booleanas `object`, niveles repetidos, `predict_kwargs` reservados, recarga del modelo, MPS, los dos avisos, y cada rama del aviso de covariables planas: tests 35, 36 y 38 a 40) y que ninguno importa `h2ofm`.
 
-### Parte 4. Documentación, contexto de IA y release note
+### Parte 3. Documentación, contexto de IA y release note
 
 | Paso | Archivos | Cambio |
 |:-----|:---------|:-------|
-| 4.1 | `skforecast/foundation/_foundation_model.py`: docstrings de `FoundationModel` y de sus propiedades | Sección 9, Paquete |
-| 4.2 | `docs/api/FoundationModel.md`, `docs/quick-start/ai-assisted-forecasting.md`, `docs/overrides/home.html` y las listas opcionales | Sección 9, Documentación |
-| 4.3 | Fuentes del contexto de IA (`tools/ai/llms-base.txt`, `llms.txt`, `skills/`, `tools/ai/README.md`) y regeneración con `python tools/ai/generate_ai_context_files.py` (skill `ai-context-sync`) | Sección 9, Contexto de IA |
-| 4.4 | `docs/releases/releases.md` | Entrada en la versión en desarrollo (skill `release-note`, sección 9) |
-| 4.5 | `docs/user_guides/foundation-forecasting-models.ipynb` y `docs/user_guides/foundation-forecasting-with-heterogeneous-series.ipynb` | Sección 9. Es el último paso porque necesita el adapter terminado y el backend real |
+| 3.1 | `skforecast/foundation/_foundation_model.py`: docstrings de `FoundationModel` y de sus propiedades | Sección 9, Paquete |
+| 3.2 | `docs/api/FoundationModel.md`, `docs/quick-start/ai-assisted-forecasting.md`, `docs/overrides/home.html` y las listas opcionales | Sección 9, Documentación |
+| 3.3 | Fuentes del contexto de IA (`tools/ai/llms-base.txt`, `llms.txt`, `skills/`, `tools/ai/README.md`) y regeneración con `python tools/ai/generate_ai_context_files.py` (skill `ai-context-sync`) | Sección 9, Contexto de IA |
+| 3.4 | `docs/releases/releases.md` | Entrada en la versión en desarrollo (skill `release-note`, sección 9) |
+| 3.5 | `docs/user_guides/foundation-forecasting-models.ipynb` y `docs/user_guides/foundation-forecasting-with-heterogeneous-series.ipynb` | Sección 9. Es el último paso porque necesita el adapter terminado y el backend real |
 
-Sobre el paso 4.5:
+Sobre el paso 3.5:
 
 - Los dos notebooks están en `EXCLUDE_NOTEBOOKS` de `tools/docs/execute_notebooks/execute_notebooks.py` (entorno específico): hay que pasarlos de forma explícita, uno por llamada.
 - El primero ejecuta todos los modelos de la guía y necesita todos sus backends (uni2ts con sus overrides, `TABPFN_TOKEN`, `timestral` desde git, `tirex-2`) más `h2ofm`, Python >= 3.12 y un token de Hugging Face con las condiciones de TimeH2O aceptadas. Dos opciones: (a) un entorno con todos los backends y `python tools/docs/execute_notebooks/execute_notebooks.py user_guides/foundation-forecasting-models.ipynb`; (b) ejecutar en un kernel las celdas de preparación, las nuevas de TimeH2O y las de código cuya salida cambia (14, `list_adapters(as_frame=True)`, y 115, la comparación; índices de la sección 9), conservando el resto de salidas y reconstruyendo `metrics_*` con los valores guardados, y decirlo en el PR.
@@ -1525,6 +1455,18 @@ Plan de Joaquín (01/12/2026):
 
 `git merge origin/X.Y.x` en la rama y repetir `verify` (un atributo obligatorio nuevo o una fila de test de otro adapter no dan conflicto en git, pero rompen los tests). Lanzar a mano `foundation-backends.yml` sobre la rama (`workflow_dispatch`) y poner el resultado en la sección de verificación del PR. El contador de `docs/overrides/home.html` (`+7` en `f8356bb9a`) sube uno por cada adapter.
 
+### Después de este PR: partes comunes con otros adapters
+
+No forma parte de este PR. Con el adapter fusionado, se decide qué partes comunes con otros adapters se unifican, en un PR propio (por ejemplo, `chore/foundation-adapters-shared-helpers`) que no cambia la API pública. Candidatos conocidos:
+
+| Candidato | Dónde está repetido | Qué hay que decidir |
+|:----------|:--------------------|:--------------------|
+| Aviso de covariables planas | `TimestralAdapter._warn_if_constant_known_covariates` y `TimeH2OAdapter._warn_if_constant_known_covariates` | Sección 4, Código compartido (Unificación aplazada): si compensa un helper ahora que la regla es la misma (cambian las columnas que se miran, la comparación en float32 y el mensaje), las dos diferencias de comportamiento en Timestral, o centralizarlo en `FoundationModel`. El helper probado, con sus tests, está en el commit `d37bfe084` de este documento |
+| `_validate_predict_kwargs` | `TimesFM3Adapter`, `TimestralAdapter`, `TiRex2Adapter` y `TimeH2OAdapter` | Sección 4, decisión de diseño 10: la copia de TiRex-2 tiene otro mensaje de error, así que unificarlas cambia el mensaje de un adapter publicado y su test |
+| Lo que salga de la revisión de la parte 1 | | Al revisar el adapter junto a los demás (sección 5) pueden aparecer más repeticiones; se apuntan aquí |
+
+Como este documento se borra en el último commit de este PR (Commits, borrado de esta carpeta y PR), los candidatos tienen que quedar antes en `dev/ROADMAP.md`, en una fila propia: proponérsela a Joaquín al entregar la parte 1.
+
 ## 8. Plan de tests
 
 Basado en cómo están escritos los tests de los adapters actuales **[verificado en código]**. Ningún test descarga pesos: todos usan objetos falsos de `fixtures_adapters.py`, inyectados con `model=` o asignando `adapter._model` (`ForecasterFoundation.__init__` clona el estimador y pierde el `model=` inyectado, así que en los tests a través del forecaster hay que asignar `forecaster.estimator.adapter._model = fake` después de crearlo, como hace `make_forecaster` en `fixtures_forecaster_foundation.py`). Los tests nunca importan `h2ofm`, así que corren también en Python 3.11.
@@ -1543,7 +1485,7 @@ Sigue a `FakeT0Forecaster` (salida cuyo último eje son los niveles) y a `FakeTi
 
 ### `test_TimeH2OAdapter.py` (nuevo)
 
-Misma estructura que `test_TimesFM3Adapter.py`. Imports: `re`, `sys`, `types`, `warnings`, `pytest`, `numpy` y `pandas`; `TimeH2OAdapter` de `skforecast.foundation._adapters`; `FoundationModel` (tests 27, 28, 34, 35 y 37) y `ForecasterFoundation` (tests 34 y 35) de `skforecast.foundation`; `LicenseWarning`, `IgnoredArgumentWarning` (test 28) y `FeatureOutOfRangeWarning` (tests 35 y 36) de `skforecast.exceptions`; `FakeTimeH2O` y los fixtures de `fixtures_adapters.py`; si el torch del test 32 se simula como en `test_device_handling.py`, también `MagicMock` y `patch` de `unittest.mock`. Helper `make_adapter(**kwargs)` con `model=FakeTimeH2O()`.
+Misma estructura que `test_TimesFM3Adapter.py`. Imports: `re`, `sys`, `types`, `warnings`, `pytest`, `numpy` y `pandas`; `TimeH2OAdapter` de `skforecast.foundation._adapters`; `FoundationModel` (tests 27, 28, 34, 35 y 37) y `ForecasterFoundation` (tests 34 y 35) de `skforecast.foundation`; `LicenseWarning`, `IgnoredArgumentWarning` (test 28) y `FeatureOutOfRangeWarning` (tests 35, 36 y 38 a 40) de `skforecast.exceptions`; `FakeTimeH2O` y los fixtures de `fixtures_adapters.py`; si el torch del test 32 se simula como en `test_device_handling.py`, también `MagicMock` y `patch` de `unittest.mock`. Helper `make_adapter(**kwargs)` con `model=FakeTimeH2O()`.
 
 | # | Test | Qué comprueba |
 |--:|:-----|:--------------|
@@ -1580,25 +1522,16 @@ Misma estructura que `test_TimesFM3Adapter.py`. Imports: `re`, `sys`, `types`, `
 | 32 | `test_TimeH2OAdapter_load_model_mps_falls_back_to_cpu_with_warning` | Torch simulado (cuda `False`, mps `True`): con `"auto"`, `"mps"` y `"mps:0"`, `from_pretrained` recibe `"cpu"` y sale el `UserWarning` "MPS device is not supported by TimeH2O" |
 | 33 | `test_TimeH2OAdapter_load_model_noop_when_already_set` | `_model is fake` tras `_load_model()` |
 | 34 | `test_ForecasterFoundation_TimeH2O_predict_interval_any_level` | Parametrizado con `[0.1, 0.9]`, `[0.05, 0.95]`, `[0.01, 0.99]`, `interval=0.9` y `interval=0.98` (desde la 0.23.0, `interval` va en cuantiles) |
-| 35 | `test_ForecasterFoundation_TimeH2O_predict_FeatureOutOfRangeWarning_when_known_covariate_flat_in_context` | Precio constante en el contexto que cambia en el horizonte: un aviso que nombra `(serie, columna)` y cuyo `filename` es el del test (`stacklevel=5`); sin aviso si el futuro no cambia, si la columna varía o si es de texto |
+| 35 | `test_ForecasterFoundation_TimeH2O_predict_FeatureOutOfRangeWarning_when_known_covariate_constant_in_context` | Precio constante en el contexto que cambia en el horizonte: un aviso que nombra `(serie, columna)` y cuyo `filename` es el del test (`stacklevel=5`); sin aviso si el futuro no cambia, si la columna varía o si es de texto |
 | 36 | `test_TimeH2OAdapter_predict_no_FeatureOutOfRangeWarning_when_checkpoint_ignores_covariates` | Con `FakeTimeH2O(variate_attention=False)` y la misma covariable plana: ningún `FeatureOutOfRangeWarning` |
-| 37 | `test_FoundationModel_TimeH2O_predict_bool_column_with_missing_context_timestamp` | Columna `bool` con una fecha del contexto que falta en `context_exog`: `FoundationModel` la rellena y llega como `object` (`False`, `True` y NaN); la fila llega al backend como float 0/1 con un NaN |
+| 37 | `test_FoundationModel_TimeH2O_predict_bool_column_with_missing_context_timestamp` | Columna `bool` con una fecha del contexto que falta en `context_exog`: `FoundationModel` la rellena y llega como `object` (`False`, `True` y NaN); la fila llega al backend como float 0/1 con un NaN. Segundo caso (revisión de la parte 1): ninguna fecha del contexto está en `context_exog`, la columna llega como `object` solo con NaN y la fila sigue siendo float (NaN en la historia, 0/1 en el futuro), no `object` |
+| 38 | `test_TimeH2OAdapter_warn_if_constant_known_covariates_message` | Llamando al método directamente con una columna constante en el contexto que cambia en el horizonte, otra que varía, una solo pasada y una solo futura: un `FeatureOutOfRangeWarning` cuyo texto empieza por "Known covariates that are constant over the context and change over the forecast horizon, as (series, column): [('y', 'p')]. TimeH2O can return very wide prediction intervals in this case. A `context_length` that includes earlier changes of these columns avoids it; otherwise, consider removing them." (la clase del aviso añade después la línea de cómo silenciarlo) |
+| 39 | `test_TimeH2OAdapter_warn_if_constant_known_covariates_warns` | Parametrizado, llamando al método: booleana a `False` en todo el contexto y `True` en dos pasos del horizonte; columna `object` con `False` y un valor ausente en el contexto y `True` en el horizonte (se comprueba como 0/1); contexto constante con valores ausentes intercalados; un infinito en un contexto por lo demás constante (avisa, y numpy no lanza ningún `RuntimeWarning`) |
+| 40 | `test_TimeH2OAdapter_warn_if_constant_known_covariates_no_warning` | Parametrizado, llamando al método: covariable que varía; contexto casi constante (ruido de 1e-4 y salto de 0.06); salto a 6 desviaciones de la media con un ruido de 0.01; `month` con 120 días de contexto y un horizonte que cruza el fin de año; indicador con 50 unos en 500 pasos; indicador visto dos veces en 900 pasos; futuro igual al contexto (también con el contexto en float32 y el futuro en float64, con un valor como 0.1); historia entera a NaN; columna de texto o `category`; columna de texto en el contexto y numérica en el futuro; columna solo futura o solo pasada; `context_exog` o `exog` `None` (también el de una serie) |
 
-Tests del helper en `test_utils.py` (sus casos están probados en `run_checks.py`, bloque 5b, a través del adapter o llamando al helper directamente). Van en la parte 1 del plan:
+Los tests 38 a 40 cubren, sobre el método del adapter, los casos que en la versión anterior de este documento (commit `d37bfe084`) cubrían los tests del helper en `test_utils.py`, menos los de sus parámetros (`max_deviation`, `is_numeric`, `message`), que ya no existen. Sus casos están en `run_checks.py`, bloque 5b, a través del adapter o llamando al método directamente.
 
-| Test | Qué comprueba |
-|:-----|:--------------|
-| `test_warn_if_flat_known_covariates_warns_when_constant_context_changes` | Constante en el contexto y distinto en el horizonte: `FeatureOutOfRangeWarning` cuyo texto empieza por "Known covariates that are constant, or nearly constant, over the context and change over the forecast horizon, as (series, column): [...]. " seguido de `message` |
-| `test_warn_if_flat_known_covariates_warns_when_nearly_constant` | Ruido de 1e-4 y salto de 0.06: avisa con el umbral por defecto y no con `max_deviation=None` |
-| `test_warn_if_flat_known_covariates_max_deviation_None` | Con `max_deviation=None`, un contexto constante avisa y el texto dice "constant over the context" (sin "nearly"): es el modo de Timestral |
-| `test_warn_if_flat_known_covariates_bool_column` | Booleana a `False` en todo el contexto y `True` en el horizonte: avisa |
-| `test_warn_if_flat_known_covariates_no_warning` | Parametrizado: covariable que varía, indicador con 50 unos en 500 pasos (3 desviaciones), futuro igual al contexto (también con un valor como 0.1, cuya media no es exacta en coma flotante), historia entera a NaN, columna de texto o `category`, columna de texto en el contexto y numérica en el futuro, columna solo futura o solo pasada, `context_exog` o `exog` `None` (también el de una serie) |
-| `test_warn_if_flat_known_covariates_object_bool_column` | Columna `object` con `False` y un valor ausente en el contexto y `True` en el horizonte: avisa (se comprueba como 0/1) |
-| `test_warn_if_flat_known_covariates_max_deviation` | El umbral: con `max_deviation=5`, un salto de 6 desviaciones avisa; con 20, no |
-| `test_warn_if_flat_known_covariates_is_numeric` | `is_numeric` decide qué columnas se miran: con una función que devuelve `False` no avisa nunca |
-| `test_warn_if_flat_known_covariates_ignores_infinite_values` | Un infinito en un contexto constante: avisa y numpy no lanza ningún `RuntimeWarning` |
-
-`test_TimestralAdapter.py` no cambia: sus 75 tests pasan con el helper en lugar del método propio **[probado]** (anexo B).
+`test_TimestralAdapter.py` y `TimestralAdapter` no se tocan en este PR.
 
 ### Tests existentes que enumeran los adapters
 
@@ -1623,6 +1556,7 @@ Tests del helper en `test_utils.py` (sus casos están probados en `run_checks.py
 
 <!-- skeleton:toml -->
 ```toml
+# The default checkpoint, not the tiny one, which ignores the covariates.
 [timeh2o]
 adapter = "TimeH2OAdapter"
 backend_package = "h2ofm>=0.43"
@@ -1648,7 +1582,9 @@ secrets = ["HF_TOKEN"]
             "n_positional": 1,
             "kwargs": ["horizon", "future_covariates", "quantile_levels"],
         },
-        {"target": "h2ofm.timeh2o:Forecast", "kwargs": ["quantiles", "quantile_levels"]},
+        # The adapter reads `config.variate_attention` in every `predict` call.
+        {"target": "h2ofm:TimeH2O.config"},
+        {"target": "h2ofm.timeh2o:Forecast", "kwargs": ["quantiles"]},
     ],
 ```
 
@@ -1668,17 +1604,15 @@ Lista obtenida el 01/12/2026 con `git grep -il` sobre el árbol de `f8356bb9a` (
 
 | Archivo | Dónde | Qué añadir | Parte |
 |:--------|:------|:-----------|:-----:|
-| `skforecast/foundation/_utils.py` | `_is_number_like` y `_warn_if_flat_known_covariates` (nuevos) e importación de `FeatureOutOfRangeWarning` | Bloque `shared_utils` de la sección 4 | 1 |
-| `skforecast/foundation/_adapters.py` | `TimestralAdapter.predict` y `_warn_if_constant_known_covariates` | Bloque `timestral` de la sección 4; se borra el método | 1 |
-| `skforecast/foundation/_utils.py` | `_MODEL_LICENSES` | Bloque `license`. Opcional: el docstring de `_warn_if_non_commercial` habla de "non-commercial license", que aquí es exacto | 2 |
-| `skforecast/foundation/_adapters.py` | Clase nueva y `_ADAPTER_REGISTRY` | Bloque `adapter` y la entrada del registro | 2 |
-| `skforecast/foundation/_foundation_model.py` | Docstring de `FoundationModel`: frase inicial ("... Synthefy Nori, EDF Lab TS-ICL, Mistral AI Timestral and NX-AI TiRex-2."), lista de `model_id` por proveedor (`'h2oai/timeh2o-v1'`, `'h2oai/timeh2o-v1-tiny'`, "supports `exog`; the tiny checkpoint ignores it"), "Commonly used kwargs by model" (`- **H2O.ai TimeH2O** (`TimeH2OAdapter`): `context_length` (int, default 16384), `device` (str, default `'auto'`), `batch_size` (int, default 64), `predict_kwargs` (dict, default None).`), viñeta de Notes sobre el device ("`device` string ...: Moirai, TS-ICL, TimesFM 3.0, Timestral, TiRex-2") y References (model card y PyPI, tras la [20]) | TimeH2O en todas | 4 |
-| `skforecast/foundation/_foundation_model.py` | Docstrings de las propiedades `supports_past_only_covariates` (lista de `False`: "TabICL, TabPFN-TS, TFC-T0, Nori") y `supports_heterogeneous_covariates` (lista de `True`: "TabPFN-TS, Nori, TiRex-2, ...") | TimeH2O en las dos listas | 4 |
-| `skforecast/model_selection/_search.py` | Docstring de `bayesian_search_foundation`, "Tunable parameters per model" y la nota de recarga | Opcional (Timestral y TiRex-2 no se añadieron): `context_length` (sin recarga); `batch_size` no cambia la previsión, no tiene sentido buscarlo. Si se toca, `verify` ejecuta todo `skforecast/model_selection/tests/tests_search` | 4 |
+| `skforecast/foundation/_utils.py` | `_MODEL_LICENSES` | Bloque `license`. Opcional: el docstring de `_warn_if_non_commercial` habla de "non-commercial license", que aquí es exacto | 1 |
+| `skforecast/foundation/_adapters.py` | Clase nueva y `_ADAPTER_REGISTRY` | Bloque `adapter` y la entrada del registro. Ninguna otra clase cambia | 1 |
+| `skforecast/foundation/_foundation_model.py` | Docstring de `FoundationModel`: frase inicial ("... Synthefy Nori, EDF Lab TS-ICL, Mistral AI Timestral and NX-AI TiRex-2."), lista de `model_id` por proveedor (`'h2oai/timeh2o-v1'`, `'h2oai/timeh2o-v1-tiny'`, "supports `exog`; the tiny checkpoint ignores it"), "Commonly used kwargs by model" (`- **H2O.ai TimeH2O** (`TimeH2OAdapter`): `context_length` (int, default 16384), `device` (str, default `'auto'`), `batch_size` (int, default 64), `predict_kwargs` (dict, default None).`), viñeta de Notes sobre el device ("`device` string ...: Moirai, TS-ICL, TimesFM 3.0, Timestral, TiRex-2") y References (model card y PyPI, tras la [20]) | TimeH2O en todas | 3 |
+| `skforecast/foundation/_foundation_model.py` | Docstrings de las propiedades `supports_past_only_covariates` (lista de `False`: "TabICL, TabPFN-TS, TFC-T0, Nori") y `supports_heterogeneous_covariates` (lista de `True`: "TabPFN-TS, Nori, TiRex-2, ...") | TimeH2O en las dos listas | 3 |
+| `skforecast/model_selection/_search.py` | Docstring de `bayesian_search_foundation`, "Tunable parameters per model" y la nota de recarga | Opcional (Timestral y TiRex-2 no se añadieron): `context_length` (sin recarga); `batch_size` no cambia la previsión, no tiene sentido buscarlo. Si se toca, `verify` ejecuta todo `skforecast/model_selection/tests/tests_search` | 3 |
 
 `_adapter_base.py`, `_model_info.py`, `__init__.py` y `pyproject.toml` no cambian: las clases de los adapters no se exportan y ningún backend de foundation es un extra de skforecast. `requires_hf_auth` ya existe y se expone en `get_model_info`.
 
-### Documentación (a mano, parte 4)
+### Documentación (a mano, parte 3)
 
 | Archivo | Dónde | Qué añadir |
 |:--------|:------|:-----------|
@@ -1690,18 +1624,18 @@ Lista obtenida el 01/12/2026 con `git grep -il` sobre el árbol de `f8356bb9a` (
 | `README.md`, `docs/introduction-forecasting/introduction-forecasting.md`, `docs/user_guides/global-forecasting-overview.md`, `docs/animations/foundation-models.html`, `tools/docs/hooks/examples.yml`, `tools/docs/hooks/page_meta.yml` | Listas "such as ..." | Opcional (no nombran a Timestral ni a TiRex-2) |
 | `mkdocs.yml` | | Nada |
 
-### Release notes (a mano, skill `release-note`, parte 4)
+### Release notes (a mano, skill `release-note`, parte 3)
 
 | Archivo | Dónde | Qué añadir |
 |:--------|:------|:-----------|
 | `docs/releases/releases.md` | Sección de la versión en desarrollo cuando se implemente (el 01/12/2026 es `## 0.28.0 <small>In development</small>`, con sus notas ya consolidadas para publicar; si la 0.28.0 se publica antes, la sección siguiente): destacado en "The main changes in this release are:" y entrada en `**Added**` | Con el formato de la entrada de Timestral de la 0.27.0: ``+ New <code>[TimeH2OAdapter]</code> in the `foundation` module for **H2O.ai TimeH2O** (`'h2oai/timeh2o-*'` ids). It accepts known-future numeric and categorical exogenous variables, series with different exogenous variables in one call and any quantile level. The weights are gated on the Hugging Face Hub and released under a license that excludes commercial and production use, so loading them raises a <code>[LicenseWarning]</code>; the backend (`pip install "h2ofm>=0.43"`) requires Python >= 3.12. [User guide](../user_guides/foundation-forecasting-models.ipynb#h2oai-timeh2o)``, y el destacado con la insignia `<span class="badge text-bg-feature">Feature</span>` y una frase. El enlace al PR se añade cuando exista (skill `release-note`). Solo lo implementado: sin puntos del roadmap ni limitaciones conocidas |
 | `docs/releases/releases.md` | Definiciones de enlaces al final, grupo `<!-- foundation -->`, tras `[TiRex2Adapter]` | `[TimeH2OAdapter]: ../api/FoundationModel.md#skforecast.foundation._adapters.TimeH2OAdapter` |
 
-### Contexto de IA, fuentes (a mano, parte 4)
+### Contexto de IA, fuentes (a mano, parte 3)
 
 | Archivo | Dónde | Qué añadir |
 |:--------|:------|:-----------|
-| `tools/ai/llms-base.txt` | Árbol de `## Project Structure` (lista de modelos); `### Module Relationships` (lista de clases de adapter); fila de ForecasterFoundation en `## Core Forecasters`; en `## Foundation Models (Zero-Shot)`: paquetes, fila de "Supported adapters" (tras las de `TimestralAdapter` y `TiRex2Adapter`), viñetas de `LicenseWarning` (añadir TimeH2O a "TimesFM 3.0, Moirai-2, TabPFN-TS, TS-ICL, Timestral" y decir que su licencia excluye también el uso productivo), de covariables solo pasadas (TimeH2O no las usa) y de agrupado; la viñeta "Timestral: with a known covariate that is constant over the context ..." (TimeH2O tiene el mismo aviso, también con contexto casi constante); comentario de `info.requires_hf_auth` | Todo |
+| `tools/ai/llms-base.txt` | Árbol de `## Project Structure` (lista de modelos); `### Module Relationships` (lista de clases de adapter); fila de ForecasterFoundation en `## Core Forecasters`; en `## Foundation Models (Zero-Shot)`: paquetes, fila de "Supported adapters" (tras las de `TimestralAdapter` y `TiRex2Adapter`), viñetas de `LicenseWarning` (añadir TimeH2O a "TimesFM 3.0, Moirai-2, TabPFN-TS, TS-ICL, Timestral" y decir que su licencia excluye también el uso productivo), de covariables solo pasadas (TimeH2O no las usa) y de agrupado; la viñeta "Timestral: with a known covariate that is constant over the context ..." (TimeH2O tiene el mismo aviso; para valores futuros que se salen de lo visto en el contexto sin que este sea constante, remitir a `RangeDriftDetector` ajustado sobre la ventana de contexto); comentario de `info.requires_hf_auth` | Todo |
 | `llms.txt` (raíz; fuente de `docs/llms.txt`) | `## Core Forecasters`, `## Foundation Models`, `## API Reference` | TimeH2O |
 | `skills/foundation-forecasting/SKILL.md` | `description`; `## Stop Conditions` (filas de exog, de cuantiles, de licencia y una nueva: "weights gated on the Hugging Face Hub, accept the conditions and authenticate"); `## Installation` (`pip install "h2ofm>=0.43"`, Python >= 3.12); `## With Exogenous Variables` (título y párrafo); `## Prediction Intervals and Quantiles` (cualquier nivel, extrapolado fuera de [0.1, 0.9]); tabla y licencias de `## Choosing a Model`; `## Common Mistakes`, puntos 3 (lista de modelos con exog), 6 (lista de librerías: `h2ofm`, con Python >= 3.12), 7 (parámetros que recargan el modelo: `batch_size` en TimeH2O), 8 ("Only Chronos-2 and Timestral accept them natively"), 10 (TimeH2O ignora las columnas solo pasadas) y 11 (covariable constante en el contexto: hoy solo Timestral; añadir TimeH2O, con su remedio: contexto más largo o quitar la columna); `## References` | Todo |
 | `skills/foundation-forecasting/references/adapter-parameters.md` | `## Contents`; sección nueva `## TimeH2OAdapter: H2O.ai TimeH2O`, tras la de TiRex-2; fila de `## Tunable Parameters and Model Reload Cost` (`batch_size` recarga); la viñeta "`context_length` is not uniformly cheap" (TimeH2O entre los gratuitos); `## Common Behavior`: la lista de `supports_heterogeneous_covariates` `False` no cambia, pero "`supports_categorical_covariates` is `True` only for Chronos-2 and Timestral" y "`requires_hf_auth` is `True` when the weights are gated on the Hugging Face Hub (currently none of the supported models)" dejan de ser ciertas; listas de `### Exog column validation at predict time`; lista de librerías del párrafo final | Todo |
@@ -1823,7 +1757,7 @@ pip install -e ".[stats,plotting]"
 hf auth login
 ```
 
-Para el PR del adapter no hace falta el backend real salvo para ejecutar los notebooks, `run_checks.py` y los tests de `tools/foundation_compat` (sección 8): los tests unitarios usan objetos falsos. Los entornos nuevos de las dos recetas no traen lo siguiente, que se añade según el uso (con `uv pip install --python ~/.venvs/timeh2o-exp/bin/python <paquetes>` en la receta uv, cuyo entorno no trae `pip`, o con `pip install <paquetes>` en la de conda): `pytest`, para los tests de `tools/foundation_compat`; `ipykernel` y `papermill`, para los notebooks, además de los demás backends de la guía si se ejecuta entera (paso 4.5 de la sección 7); `chronos-forecasting==2.3.2` y `timestral` desde git, solo para repetir `exp2`; y `ruff`, para el lint de la sección 12 si no se usa el del entorno de desarrollo (el repositorio no fija su versión; el lint pasa con 0.17.6).
+Para el PR del adapter no hace falta el backend real salvo para ejecutar los notebooks, `run_checks.py` y los tests de `tools/foundation_compat` (sección 8): los tests unitarios usan objetos falsos. Los entornos nuevos de las dos recetas no traen lo siguiente, que se añade según el uso (con `uv pip install --python ~/.venvs/timeh2o-exp/bin/python <paquetes>` en la receta uv, cuyo entorno no trae `pip`, o con `pip install <paquetes>` en la de conda): `pytest`, para los tests de `tools/foundation_compat`; `ipykernel` y `papermill`, para los notebooks, además de los demás backends de la guía si se ejecuta entera (paso 3.5 de la sección 7); `chronos-forecasting==2.3.2` y `timestral` desde git, solo para repetir `exp2`; y `ruff`, para el lint de la sección 12 si no se usa el del entorno de desarrollo (el repositorio no fija su versión; el lint pasa con 0.17.6).
 
 ## 12. Reproducción de los experimentos
 
@@ -1847,11 +1781,11 @@ Al publicar los logs de `exp1` a `exp9` se acortó la descripción de la platafo
 | `exp8_flat_threshold.py` | Umbral: precio con ruido de distinta desviación en el contexto e indicador con 1 a 64 unos | `HF_HUB_OFFLINE=1 python -W ignore exp8_flat_threshold.py > exp8.log 2>&1` (unos 20 minutos) | `exp8.log` |
 | `exp9_guide_folds.py` | Folds de la guía en los que `Holiday` se separa del contexto más de 5 desviaciones, con 500, 4096 y 16384 de contexto | `HF_HUB_OFFLINE=1 python -W ignore exp9_guide_folds.py > exp9.log 2>&1` (unos 5 minutos) | `exp9.log` |
 | `exp10_gpu.py` | GPU (CUDA), en seis partes: igualdad con la CPU, tiempos por llamada en CUDA y en la CPU de la misma máquina, memoria por `batch_size`, backtesting de la guía en CUDA, y `batch_size` 256 frente a 64 (tiempo donde caben los dos, y memoria con series de 365 a 2.048 pasos) | `HF_HUB_OFFLINE=1 python -W ignore exp10_gpu.py > exp10.log 2>&1` (unos 30 minutos con una GPU de 8 GB). Con los números de las partes como argumentos ejecuta solo esas: `python -W ignore exp10_gpu.py 1 > exp10_triton.log 2>&1` es la parte 1 en un entorno con Triton | `exp10.log` y `exp10_triton.log`. Las partes 5 y 6 se añadieron después de la primera ejecución y su salida se añadió al final del log (`>> exp10.log`), por eso las dos líneas de cabecera aparecen tres veces |
-| `skeleton/extract_skeleton.py` | Extrae de este documento los bloques `<!-- skeleton:... -->` `shared_utils`, `adapter` y `license` y escribe `shared_changes.py`, `timeh2o_skeleton.py` y `license_entry.py` | `cd skeleton && python extract_skeleton.py ../../research_timeh2o_adapter.md` | Los tres módulos generados (no se guardan) |
-| `skeleton/run_checks.py` | 67 chequeos del esqueleto contra el backend real y `0.28.x` (sección 4 y docstring del script): contrato, firmas de `h2ofm`, carga, cuantiles, covariables, lotes heterogéneos, backtesting, aviso de covariables planas (con sus dos modos) y booleanas `object` | `cd skeleton && HF_HUB_OFFLINE=1 python -W ignore run_checks.py > run_checks.log 2>&1`, después de `extract_skeleton.py` (menos de un minuto). Por defecto comprueba el código de este documento y lo registra en tiempo de ejecución, por encima del adapter del paquete si lo hay; con el adapter ya implementado, `--package` comprueba el del paquete, sin extraer nada (`> run_checks_package.log 2>&1`) | `67/67 checks passed` (`run_checks.log`, con pandas 3.1.1; también 67/67 con pandas 2.3.3 y, con `--package`, contra el ensayo del anexo B) |
+| `skeleton/extract_skeleton.py` | Extrae de este documento los bloques `<!-- skeleton:... -->` `adapter` y `license` y escribe `timeh2o_skeleton.py` y `license_entry.py` | `cd skeleton && python extract_skeleton.py ../../research_timeh2o_adapter.md` | Los dos módulos generados (no se guardan) |
+| `skeleton/run_checks.py` | 65 chequeos del esqueleto contra el backend real y `0.28.x` (sección 4 y docstring del script): contrato, firmas de `h2ofm`, carga, cuantiles, covariables, lotes heterogéneos, backtesting, aviso de covariables planas (a través del adapter y llamando a su método) y booleanas `object` | `cd skeleton && HF_HUB_OFFLINE=1 python -W ignore run_checks.py > run_checks.log 2>&1`, después de `extract_skeleton.py` (menos de un minuto). Por defecto comprueba el código de este documento y lo registra en tiempo de ejecución, por encima del adapter del paquete si lo hay; con el adapter ya implementado, `--package` comprueba el del paquete, sin extraer nada (`> run_checks_package.log 2>&1`) | `65/65 checks passed` (`run_checks.log`, con pandas 3.1.1; también 65/65 con `--package` contra el adapter de la rama, `run_checks_package.log`, que `.gitignore` excluye). La versión anterior, con el aviso en un helper compartido, daba `67/67` con pandas 3.1.1 y con pandas 2.3.3 (log en el commit `d37bfe084`) |
 | `skeleton/fake_timeh2o.py` | Borrador de `FakeTimeH2O` (sección 8), probado con el esqueleto en `run_checks.py` | Referencia para `fixtures_adapters.py` | No aplica |
-| `skeleton/apply_to_copy.py` | Ensayo: aplica a una copia del repositorio los bloques `shared_utils`, `license`, `adapter`, `timestral`, `toml` y `contract` de este documento, el objeto falso, la matriz del workflow y `EXTRA_MODEL_IDS`. Se detiene si algún reemplazo no encaja con el código | `git archive HEAD \| tar -x -C <copia>` y `python skeleton/apply_to_copy.py <copia> ../research_timeh2o_adapter.md` desde `experiments/`; nunca sobre el árbol de trabajo. Después, en la copia, los tests de la sección 13 y `run_checks.py --package` con `PYTHONPATH=<copia>` | Los resultados del anexo B |
-| Lint | `ruff` sobre los módulos extraídos y los scripts | `cd skeleton && ruff check --no-cache --config ../../../../pyproject.toml shared_changes.py timeh2o_skeleton.py license_entry.py run_checks.py fake_timeh2o.py extract_skeleton.py apply_to_copy.py ../*.py`, con el `ruff` del entorno de desarrollo (paso 1 de la sección 0) o instalado en el del backend como dice el final de la sección 11 | `All checks passed!` |
+| `skeleton/apply_to_copy.py` | Ensayo: aplica a una copia del repositorio los bloques `license`, `adapter`, `toml` y `contract` de este documento, el objeto falso, la matriz del workflow y `EXTRA_MODEL_IDS`. Se detiene si algún reemplazo no encaja con el código | `git archive HEAD \| tar -x -C <copia>` y `python skeleton/apply_to_copy.py <copia> ../research_timeh2o_adapter.md` desde `experiments/`; nunca sobre el árbol de trabajo. Después, en la copia, los tests de la sección 13 y `run_checks.py --package` con `PYTHONPATH=<copia>` | Los resultados del anexo B son de la versión anterior del script, que también cambiaba `TimestralAdapter`; con la vigente no se ha repetido |
+| Lint | `ruff` sobre los módulos extraídos y los scripts | `cd skeleton && ruff check --no-cache --config ../../../../pyproject.toml timeh2o_skeleton.py license_entry.py run_checks.py fake_timeh2o.py extract_skeleton.py apply_to_copy.py ../*.py`, con el `ruff` del entorno de desarrollo (paso 1 de la sección 0) o instalado en el del backend como dice el final de la sección 11 | `All checks passed!` |
 
 ## 13. Definición de terminado de la implementación
 
@@ -1860,13 +1794,13 @@ Los puntos 1 a 4 se comprueban al terminar cada parte de la sección 7; el resto
 1. Las decisiones de la sección 6 están aplicadas; si alguna parte se aparta de una decisión, está hablado y anotado.
 2. Tests de los archivos tocados, de uno en uno y sin `-n`: `pytest skforecast/foundation/tests/tests_foundation_models/test_TimeH2OAdapter.py -x -q` mientras se itera, y al final de cada parte `pytest skforecast/foundation/tests/ -q` y los tests de los llamantes de `FoundationModel.predict`: `pytest skforecast/model_selection/tests/tests_validation/test_backtesting_foundation.py skforecast/model_selection/tests/tests_search/test_bayesian_search_foundation.py -q`. No lanzar la suite completa. Como el cambio toca dtypes de pandas (booleanas, `object`, `category`), los tests de foundation se pasan con pandas 3 y con pandas 2.3.
 3. `ruff check` sin errores en los archivos tocados.
-4. Skill `verify` en verde antes de cada commit y antes de abrir el PR (lint, tests afectados, AI context y release notes). En las partes 2 y 3 señalará la release note y el contexto de IA pendientes de la parte 4: decirlo.
-5. Parte 1: los 75 tests de `test_TimestralAdapter.py` pasan sin modificarlos.
-6. Parte 2: `skeleton/run_checks.py --package` en verde (67/67) con el adapter implementado y los pesos reales (sin `--package` comprueba el código de este documento, no el del paquete); `test_contract.py` y `test_smoke.py` de `tools/foundation_compat` con `--backend timeh2o`; `python tools/check_foundation_models_metadata.py` en verde para los dos checkpoints (necesita red). Para un backtesting con cobertura, `backtesting_foundation` no tiene `interval`: pedir `quantiles=[0.1, 0.5, 0.9]`.
-7. Parte 2: D3 repetido a través del adapter sin credenciales (ya comprobado con `TimeH2O.from_pretrained`: `GatedRepoError`), con la excepción anotada en el PR.
-8. Parte 4: release note en `docs/releases/releases.md`, en la sección de la versión en desarrollo (skill `release-note`).
-9. Parte 4: AI context sincronizado: fuentes editadas a mano (sección 9), `python tools/ai/generate_ai_context_files.py` y `--check` en verde (skill `ai-context-sync`).
-10. Parte 4: los dos notebooks de la sección 9 ejecutados como dice el paso 4.5 de la sección 7 (en GPU), con `python tools/docs/execute_notebooks/execute_notebooks.py --check` en verde, y la versión, la fecha y la metodología junto a los resultados de TimeH2O.
+4. Skill `verify` en verde antes de cada commit y antes de abrir el PR (lint, tests afectados, AI context y release notes). En las partes 1 y 2 señalará la release note y el contexto de IA pendientes de la parte 3: decirlo.
+5. Parte 1: el diff de `skforecast/foundation/_adapters.py` solo añade líneas (la clase nueva y su entrada en el registro) y el de `_utils.py`, solo la entrada de `_MODEL_LICENSES`; `TimestralAdapter` no cambia y sus 75 tests siguen en verde.
+6. Parte 1: `skeleton/run_checks.py --package` en verde (65/65) con el adapter implementado y los pesos reales (sin `--package` comprueba el código de este documento, no el del paquete); `test_contract.py` y `test_smoke.py` de `tools/foundation_compat` con `--backend timeh2o`; `python tools/check_foundation_models_metadata.py` en verde para los dos checkpoints (necesita red). Para un backtesting con cobertura, `backtesting_foundation` no tiene `interval`: pedir `quantiles=[0.1, 0.5, 0.9]`.
+7. Parte 1: D3 repetido a través del adapter sin credenciales (ya comprobado con `TimeH2O.from_pretrained`: `GatedRepoError`), con la excepción anotada en el PR.
+8. Parte 3: release note en `docs/releases/releases.md`, en la sección de la versión en desarrollo (skill `release-note`).
+9. Parte 3: AI context sincronizado: fuentes editadas a mano (sección 9), `python tools/ai/generate_ai_context_files.py` y `--check` en verde (skill `ai-context-sync`).
+10. Parte 3: los dos notebooks de la sección 9 ejecutados como dice el paso 3.5 de la sección 7 (en GPU), con `python tools/docs/execute_notebooks/execute_notebooks.py --check` en verde, y la versión, la fecha y la metodología junto a los resultados de TimeH2O.
 11. Prueba con el backend real en CI: la cuenta de `HF_TOKEN` ha aceptado las condiciones de `h2oai/timeh2o-v1`; `foundation-backends.yml` lanzado a mano sobre la rama, con el resultado en la sección de verificación del PR.
 12. Commits y PR a nombre del autor, contra la rama `X.Y.x`.
 
@@ -1879,8 +1813,8 @@ Los puntos 1 a 4 se comprueban al terminar cada parte de la sección 7; el resto
 - **Coste en CPU.** El *ensemble* de parches, activo por defecto, multiplica el coste con historias cortas: una serie de 512 pasos tarda 1,0 s con el *ensemble* y 0,15 s sin él, y 100 series, 93 s frente a 3,7 s (`exp1.log`). Las covariables multiplican además las filas. En backtesting con muchas series hará falta GPU, `patch_ensemble=False` o el checkpoint tiny (sin covariables).
 - **Memoria en GPU.** Con el `batch_size` del backend (256), una GPU de 8 GB se queda sin memoria en casos corrientes (100 series de 4.096 pasos con dos covariables; 256 series de 16.384 pasos); por eso el adapter usa 64 por defecto, con el que caben (decisión D9; sección 2, GPU). El riesgo queda para quien suba `batch_size` o tenga una GPU más pequeña: en Linux se espera un `OutOfMemoryError`; en Windows la llamada no falla, lo más probable porque el driver de NVIDIA pasa a usar memoria compartida, y se vuelve tan lenta que parece colgada. La documentación debe decirlo. El valor 64 se ha medido en una sola GPU.
 - **Benchmarks.** Las cifras de GIFT-Eval se reproducen a partir de los resultados del leaderboard, pero son resultados enviados por H2O, no una evaluación independiente; las de fev-bench no las he podido comprobar. Nuestro experimento es un solo dataset, y la mejora con 16.384 de contexto se explica, probablemente, por la estacionalidad anual de `vic_electricity` (sección 2, Experimento) **[inferido]**.
-- **Covariables.** Las pasadas se ignoran (avisa `FoundationModel`); las booleanas, que el backend trataría como categóricas, el adapter las pasa como 0/1 (D8), con lo que pierden la protección de la codificación categórica frente a un indicador que no aparece en el contexto (lo señala el aviso de D15); una covariable con toda la historia a NaN se descarta sin avisar; con covariables futuras, la previsión de los primeros pasos depende de `steps`, así que dos backtestings con distinto `steps` no son comparables paso a paso. Sobre todo, **una covariable futura constante o casi constante en el contexto que cambia en el horizonte dispara los cuantiles altos** (sección 2, Covariables): el aviso (D15) lo hace visible, pero no lo corrige, y su umbral (20 desviaciones típicas) se ha calibrado con un caso sintético y un dataset real; hay casos dañinos por debajo del umbral (un precio con un ruido de 0,01 que salta 0,06: 6 desviaciones, cuantil 0.9 nueve veces mayor) que no avisan.
-- **Cambio en un adapter publicado.** La parte 1 sustituye el método de aviso de Timestral por el helper. Su comportamiento no cambia en los casos de sus tests, pero sí en dos entradas anómalas (sección 4, Cambios de código compartido).
+- **Covariables.** Las pasadas se ignoran (avisa `FoundationModel`); las booleanas, que el backend trataría como categóricas, el adapter las pasa como 0/1 (D8), con lo que pierden la protección de la codificación categórica frente a un indicador que no aparece en el contexto (lo señala el aviso de D15); una covariable con toda la historia a NaN se descarta sin avisar; con covariables futuras, la previsión de los primeros pasos depende de `steps`, así que dos backtestings con distinto `steps` no son comparables paso a paso. Sobre todo, **una covariable futura constante o casi constante en el contexto que cambia en el horizonte dispara los cuantiles altos** (sección 2, Covariables): el aviso (D15) lo hace visible, pero no lo corrige. Tras la tercera revisión de D15 solo avisa con el contexto exactamente constante. No avisa con el contexto casi constante (intervalos de 13 a 77 veces más anchos con un ruido de 1e-4), con desplazamientos fuera del rango del contexto (4 a 12 veces) ni con variables de calendario con menos de un año de contexto (8 a 30 veces) (`calibrate_range_rule.log`): para esos casos quedan la guía y `RangeDriftDetector`.
+- **Código repetido entre adapters.** El aviso de covariables planas queda escrito dos veces (Timestral y TimeH2O) y `_validate_predict_kwargs`, cuatro, hasta el PR posterior de unificación (sección 7, Después de este PR). Si ese PR no llega, se queda así: por eso sus candidatos tienen que pasar a `dev/ROADMAP.md` antes de borrar esta carpeta. A cambio, este PR no cambia ningún adapter publicado.
 - **Contexto entero a NaN.** El backend lo sustituye por ceros y devuelve una previsión en torno a 0 sin avisar. Es el mismo riesgo que describe el informe de Timestral para todos los adapters con `supports_nan_in_series=True` (la comprobación de `FoundationModel.fit` es anterior al recorte a `context_length`; el backtesting ya descarta esas ventanas). Sigue igual en `0.28.x`: con `context_length=500` y los últimos 600 valores a NaN, `fit` guarda un contexto entero a NaN sin error ni aviso **[probado]** (01/12/2026, con un objeto falso). Propuesta para un issue aparte, no para este PR.
 - **MPS no funciona.** En Apple Silicon solo se puede usar la CPU, con el coste anterior. Sin probar en un Mac.
 - **Avisos del backend.** Los `UserWarning` de `h2ofm` (covariables ignoradas por el tiny, `context_length` por encima del máximo) apuntan a la línea de `_adapters.py` que llama a `forecast_many`, no al código del usuario (`skip_file_prefixes`) **[inferido]**.
@@ -2061,3 +1995,60 @@ El 01/12/2026 se tomaron las quince decisiones de la sección 6, se puso el docu
 | 91 | Integraciones de terceros "no buscadas" | Tres: sktime, foundationforecast y TimeCopilot | Sección 10; D1 |
 | 92 | Riesgo del contexto entero a NaN | Sigue igual en `0.28.x` | Sección 14 |
 | 93 | La release note va en la 0.27.0 | La versión de destino está sin decidir: el 01/12/2026 Joaquín aún no sabe si entra en la 0.28.0. El documento habla de la versión en desarrollo y de la rama `X.Y.x` | Secciones 1, 7, 9 y 13 |
+
+## Anexo C. Cambio de plan del 01/12/2026: primero el adapter, la unificación después
+
+Al empezar la implementación, el mismo 01/12/2026, Joaquín revisó D15 y el orden del plan: prefiere implementar primero el adapter, ver que funciona y decidir después qué partes comunes con otros adapters se unifican. Los anexos A y B quedan como estaban: describen las revisiones anteriores, y donde hablan del helper compartido, de las "partes 1 y 2" o de los 67 chequeos se refieren a la versión de este documento del commit `d37bfe084`.
+
+**Qué cambia respecto a `d37bfe084`**
+
+| # | Versión de `d37bfe084` | Versión vigente | Dónde |
+|--:|:-----------------------|:----------------|:------|
+| 94 | El aviso de covariables planas es un helper compartido de `_utils.py` (`_warn_if_flat_known_covariates`, con `max_deviation`, `is_numeric` y `message`) y un predicado `_is_number_like` | Es un método propio de `TimeH2OAdapter`, con el mismo nombre y la misma lógica, el umbral en la constante de clase `_FLAT_COVARIATE_MAX_DEVIATION` y el mensaje completo dentro. Decide qué columnas mira pasándolas por `_bool_to_float`, así que `_is_number_like` desaparece | Sección 4 (Código compartido y bloque `adapter`); D15 |
+| 95 | Este PR sustituye `TimestralAdapter._warn_if_constant_known_covariates` por el helper | Este PR no toca `TimestralAdapter` ni las funciones de `_utils.py` | Secciones 4, 7, 9, 13 y 14 |
+| 96 | Plan en cuatro partes: código compartido, adapter, tests y documentación | Tres partes: adapter, tests y documentación. La unificación (el aviso y `_validate_predict_kwargs`) va después, en otro PR | Sección 7; secciones 1, 9 y 13 |
+| 97 | Nueve tests del helper en `test_utils.py` | Tres tests del método en `test_TimeH2OAdapter.py` (38 a 40), con los mismos casos menos los de los parámetros del helper: 40 tests en total | Sección 8 |
+| 98 | `run_checks.py` con 67 chequeos; `extract_skeleton.py` escribe tres módulos; `apply_to_copy.py` cambia también Timestral | 65 chequeos (se quitan los dos del modo `max_deviation=None`, el de Timestral; los demás del bloque 5b llaman al método del adapter); dos módulos; `apply_to_copy.py` solo añade | `skeleton/`; sección 12 |
+
+**Comprobaciones de la parte 1** **[probado]** (01/12/2026; entornos elegidos por Joaquín: `skforecast_28_pd3` para el backend real, con Python 3.13.18, torch 2.14.1+cu130, `h2ofm` 0.43.1, numpy 2.5.5 y pandas 3.1.1, y `skforecast_27_py13`, con pandas 2.3.3, para los tests; Windows 11, GPU de 8 GB):
+
+- **Paso 1.0, esqueleto vigente**: `extract_skeleton.py` y `run_checks.py`, 65/65 (`run_checks.log`). La primera ejecución dio 64/65: el chequeo nuevo del mensaje comparaba el texto completo, y la clase del aviso añade al final la línea de cómo silenciarlo; se cambió el chequeo a `startswith` (el método no se tocó).
+- **Adapter en el paquete** (pasos 1.1 a 1.5): el bloque `adapter` y el objeto falso se insertaron tal como están en este documento y en `fake_timeh2o.py`. El diff de `skforecast/foundation/_adapters.py` son 736 líneas añadidas y ninguna borrada; el de `_utils.py`, las 7 de la licencia.
+- `skforecast/foundation/tests/`: 1.133 tests en verde con pandas 2.3.3 y con pandas 3.1.1 (incluidos los 75 de Timestral, que no se toca). Llamantes (`test_backtesting_foundation.py` y `test_bayesian_search_foundation.py`): 72 en verde con los dos.
+- `ruff check` (0.17.6) sin errores en los archivos de Python tocados.
+- `run_checks.py --package`: 65/65 contra el adapter de la rama, con los pesos reales.
+- `tools/foundation_compat` con `--backend timeh2o`: contract test (4) y smoke test con los pesos reales (7) en verde. `run.py --adapter timeh2o --level contract`, el comando que propone `verify`, no se ejecutó: `uv` no está instalado en la máquina.
+- `tools/check_foundation_models_metadata.py`: en verde para los 25 modelos, con los dos de TimeH2O (hay que lanzarlo con `PYTHONPATH=<raíz de la rama>` si skforecast no está instalado en modo editable: sin él importa la copia instalada, que no conoce el adapter).
+- **GPU**: con el adapter del paquete, la previsión de v1 con tres covariables (numérica, booleana y de texto) en CUDA es igual a la de CPU salvo redondeo (diferencia máxima de 7,6e-6 en valores en torno a 65).
+- **D3, a través del adapter**: sin credenciales (`HF_HOME` vacío y sin token), `FoundationModel(...).predict` lanza `GatedRepoError` con los dos checkpoints.
+
+**No se ha hecho**: repetir `run_checks.py` con pandas 2.3.3 y el backend real (solo con pandas 3.1.1); repetir el ensayo de `apply_to_copy.py` con el script vigente (la parte 1 hace sus mismos cambios en la rama); el skill `verify` señala, como estaba previsto, que faltan la release note y el contexto de IA (parte 3). Las cifras **[probado]** de los anexos A y B sobre el esqueleto (67/67, ensayo sobre una copia, 1.132 tests) son de la versión de `d37bfe084`.
+
+**Revisión independiente de la parte 1** (01/12/2026, pedida por Joaquín; un agente sin conocer las conclusiones de este documento, y después cada hallazgo comprobado aparte). Sin errores que bloqueen: el adapter funciona de extremo a extremo con los dos checkpoints.
+
+Corregido tras la revisión (en el paquete y en los bloques de este documento):
+
+- **Columna booleana sin historia en el contexto** **[probado]**: si ninguna fecha del contexto está en `context_exog`, `FoundationModel` deja la columna como `object` solo con NaN, `infer_dtype` devuelve `"empty"` y `_bool_to_float` no la convertía, así que la fila llegaba al backend como etiquetas. `_bool_to_float` acepta ahora `"boolean"` y `"empty"`. Se añade el caso al test 37.
+- `contracts.py`: la entrada de `Forecast` solo declara `quantiles`, que es lo único que lee el adapter (la línea pasaba de 88 caracteres), y se añade `h2ofm:TimeH2O.config`, que el adapter lee en cada `predict` (contract test: 5 en verde).
+- Comentarios: cabecera de sección del objeto falso, por qué `adapters.toml` usa el checkpoint por defecto y que los dos checkpoints publican el mismo `LICENSE`. Párrafo de Notes de la clase, reajustado.
+- Comprobado después: `tests_foundation_models` (1.017 tests) en verde con pandas 2.3.3 y 3.1.1, `ruff check` sin errores, `run_checks.py --package` 65/65. `run_checks.py` sin `--package` y su log no se han repetido.
+
+Tres hallazgos se llevaron a Joaquín, que aprobó la recomendación en los tres (01/12/2026). Quedan aplicados:
+
+- **Regla del aviso de covariables planas (D15)** **[probado]** (`experiments/review_part1/flat_rule_cases.py` y su log; v1 en CPU, serie diaria con patrón semanal, 14 pasos; "anchura" es el cociente máximo entre la anchura del intervalo 0.1 a 0.9 con la covariable y sin ella). La rama de la constante exacta es correcta (indicador nunca visto: anchura x53, y el cuantil 0.1 baja de 103.8 a 68.8, no solo sube el 0.9). La rama de las 20 desviaciones falla en los dos sentidos:
+  - Avisa sin daño con indicadores poco frecuentes que sí están en el contexto (menos de 1 de cada 401 observaciones). Visto dos veces en 900 con un efecto de +25: avisa, y la mediana es 136.2 con un valor real de 128.8 (104.9 sin la covariable). Visto cinco veces en 2.500: avisa, mediana 115.9 frente a 121.7 reales (96.1 sin ella). Sin efecto en la serie, anchura x1.1 a x1.6. El mensaje aconseja valorar quitar una covariable que el modelo usa bien. El caso "indicador visto una vez" de `exp8` (mediana máxima 6.77) es de este tipo: el modelo repite lo que pasó la única vez que lo vio, no es la explosión de la covariable plana.
+  - No avisa con desplazamientos sostenidos fuera del rango visto: una covariable gaussiana sin relación con la serie, fija en el horizonte a la media más k desviaciones, da anchuras x2.5 a x3 (k=2), x8 a x10 (k=4), x12 a x19 (k=6), x19 a x32 (k=10) y x28 a x43 (k=20, donde avisa en una de las tres semillas por redondeo); avisa siempre con k=30. Tampoco con variables de calendario y un contexto de 120 días que cruza el fin de año: `month` x15 y `day_of_year` x32 (con 400 días de contexto, x1.3, sin daño).
+  - **Regla nueva, aplicada y después sustituida** (segunda revisión de D15; ver la tercera revisión, al final de esta lista): el aviso salta cuando los valores futuros se salen del rango del contexto (`max(futuro.max() - contexto.max(), contexto.min() - futuro.min())`) en más de `_COVARIATE_RANGE_TOLERANCE` = 1 desviación típica del contexto. El contexto constante es su caso límite, así que las dos ramas quedan en una. El método se llama ahora `_warn_if_known_covariates_out_of_range`.
+  - **Calibración** **[probado]** (`experiments/review_part1/calibrate_range_rule.py` y su log; v1 en CUDA; cada cifra es el rango entre series o semillas; "fuera" es lo que se sale del rango, en desviaciones del contexto):
+    - Casos de `exp8` repetidos: precio con ruido 1e-4 y 1e-3, fuera 55 a 620, anchura x13 a x77; precio a 6 desviaciones, fuera 2.3 a 3.3, x4 a x12 (la regla anterior no avisaba); precio a 2 desviaciones, dentro del rango, x1.2 a x1.9; indicador nunca visto, x10 a x23; indicador visto una vez, dentro del rango, x1.3 a x4.2 (la regla anterior avisaba); visto 4 veces o más, x1.0 a x1.6.
+    - Desplazamiento sostenido de una covariable gaussiana (contextos de 200, 600 y 2.000): con la tolerancia de 1 avisa desde 4 desviaciones de la media con 200 de contexto (fuera 1.2 a 1.8, x8 a x13), en parte con 600 (0.8 a 1.3) y desde 5 a 6 con 2.000. Entre 2,5 y 3,5 desviaciones casi nunca avisa, porque quedan dentro del rango o apenas fuera (x2.4 a x10.6).
+    - Falsas alarmas medidas con la tolerancia de 1, todas con intervalos como mucho 1,6 veces más anchos: un único valor futuro a 4 o 6 desviaciones de la media (fuera 0.8 a 3.3; el daño empieza con 10, x1.4 a x4.1, y es claro con 20, x4.6 a x10.9); el índice temporal como covariable con 40 o 60 observaciones de contexto (fuera 1.2 a 2.4); una sinusoide anual con ruido y 120 días de contexto (fuera hasta 1.5; pasa de 1 en al menos dos de doce casos). Un paseo aleatorio que continúa (20 semillas) no pasa de 0.75 y no avisa.
+    - Calendario, 14 pasos que cruzan el fin de año: `month` y `day_of_year` con 120 días de contexto, fuera 6 y 6.9, x12 a x30; con 200 días, 2.6 y 2.7, x8 a x18; con 400 u 800, dentro del rango y sin daño. Desde junio, `month` con 120 días queda a 0.86 y no avisa (x1.1 a x1.2). `day_of_week` nunca se sale.
+    - Guía de usuario (30 folds de diciembre de 2014, contextos de 500, 4.096 y 16.384): solo avisa el fold del 24/12 con 500 de contexto, donde `Holiday` no aparece en el contexto y el intervalo se triplica. `Temperature` se sale como mucho 0.17 desviaciones; con 4.096 y 16.384 no avisa ningún fold.
+    - Una tolerancia de 2 quitaría las falsas alarmas de la sinusoide y casi todas las del índice temporal, pero dejaría sin aviso los desplazamientos de 4 desviaciones (x5 a x13) y parte de los de 5 (x7 a x17); se eligió 1.
+- **Caché de los pesos en GitHub Actions** (leído, sin ejecutar): `foundation-backends.yml` guarda `~/.cache/huggingface` por adapter. Con TimeH2O quedarían en la caché unos pesos de acceso restringido cuya licencia (cláusula 5.1 (b)) prohíbe ponerlos a disposición de terceros, y las cachés de la rama base las puede restaurar un pull request, también desde un fork. Aplicado: `if: matrix.adapter != 'timeh2o'` en el paso de la caché, con su comentario; cada ejecución descarga los pesos (435 MB).
+- **Detalles del aviso**, aplicados con la regla: los valores se comparan en float32, como en el backend (antes, una historia en float32 con el mismo valor que el futuro en float64 avisaba); los tres textos dicen ahora "very wide prediction intervals" (antes "very large upper quantiles", "mainly its upper quantiles" y "very large quantiles", y el cuantil bajo también se mueve); el mensaje ya no aconseja quitar la columna, sino comparar los intervalos con los de una previsión sin ella.
+- **Comprobado al final** (01/12/2026): `run_checks.py --package` 69/69 con los pesos reales (cuatro chequeos nuevos: salto dentro del rango, float32, indicador visto dos veces y `month` que cruza el fin de año); `skforecast/foundation/tests/` 1.133 tests en verde con pandas 2.3.3 y 3.1.1; contract test 5 en verde; `ruff check` sin errores. `run_checks.py` sin `--package` y `run_checks.log` no se han repetido: el log sigue siendo el de la regla anterior (65 chequeos).
+- **Tercera revisión de D15** (01/12/2026, al revisar Joaquín la regla del rango): el aviso queda solo para el contexto exactamente constante, como en Timestral (motivos en D15). Aplicado en el paquete y en el bloque de este documento: el método se llama `_warn_if_constant_known_covariates`, desaparece `_COVARIATE_RANGE_TOLERANCE`, la condición es un único valor en el contexto y algún valor futuro distinto (en float32, sin ausentes ni infinitos), y el mensaje dice "constant over the context and change over the forecast horizon" y vuelve a aconsejar valorar quitar la columna. De los detalles de arriba se mantienen la comparación en float32 y "very wide prediction intervals". `run_checks.py`: el precio casi constante, el salto a 6 desviaciones y `month` cruzando el fin de año pasan a no avisar, y sobran los chequeos de la tolerancia (68 chequeos). La calibración de arriba queda como evidencia de lo que se deja sin aviso. **Comprobado**: `run_checks.py --package` 68/68 con los pesos reales; `skforecast/foundation/tests/` 1.133 tests en verde con pandas 2.3.3 y 3.1.1; contract test 5 en verde; `ruff check` sin errores; el bloque de este documento es idéntico a la clase del paquete. `run_checks.py` sin `--package` y `run_checks.log` siguen sin repetirse.
+
+Ya conocido y sin cambios: con `FoundationModel.predict` directo y con `predict_interval`, el aviso no apunta a la línea del usuario (fila 35 del anexo A; igual en Timestral, queda para el PR de unificación).
