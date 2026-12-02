@@ -46,5 +46,24 @@ que cierre la fila.
   ausentes (dtype `object`). Siempre cuesta menos que construir las filas de covariables
   (`_build_future_covariates`). Si se unifica, una mejora posible es reutilizar las filas
   que ese método ya convierte, para no llamar dos veces a `_bool_to_float`.
+- **Candidato 3, el exog de tipo `pd.Series` en los adaptadores**: `FoundationModel` convierte
+  siempre un exog `pd.Series` en `DataFrame` antes de llamar al adaptador (`align_context_exog`
+  para el histórico y `_prepare_future_exog` para el futuro), pero el contrato de
+  `_AdapterBase` (`_adapter_base.py`) declara `context_exog` y `exog` como
+  `dict[str, pd.DataFrame | pd.Series | None]`, y ocho adaptadores conservan ramas que
+  convierten una `Series` con `to_frame()`: `ChronosAdapter._build_chronos_input`,
+  `TimesFM3Adapter._build_covariates`, `T0Adapter._build_future_covariates`,
+  `TSICLAdapter._build_tsicl_input`, `NoriAdapter._featurize`, `TimestralAdapter`
+  (`_categorical_columns`, `_build_covariates` y `_warn_if_constant_known_covariates`),
+  `TiRex2Adapter._build_covariates` y `TimeH2OAdapter` (`_build_future_covariates` y
+  `_warn_if_constant_known_covariates`). Comprobado el 2026-12-02 interceptando `fit` y
+  `predict` de todos los adaptadores: en los 1254 tests de `skforecast/foundation/tests/`
+  ninguno recibe una `Series` como `context_exog` o `exog`. Propuesta, por valorar: el
+  contrato pasa a `pd.DataFrame | None` y se quitan esas ramas. Sin revisar una a una: si
+  `NoriAdapter._featurize` y la rama de `exog[series_name]` de T0 reciben el exog del
+  contrato o un objeto construido dentro del adaptador. Las conversiones de columnas sueltas
+  (`col_data`, `values`) no forman parte de este candidato. La revisión de los tests de
+  TimeH2O (parte 2 de FOUND-timeh2o) lo dejó aquí a propósito, en lugar de cambiar ocho
+  adaptadores en el PR de TimeH2O.
 - **Otros candidatos**: los que aparezcan al revisar el adaptador TimeH2O junto a los demás
   se apuntan aquí.
