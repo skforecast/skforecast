@@ -142,7 +142,7 @@ publicada (P1.1 de la sección 11) y hay que pasar `/release-note consolidate`.
 
 | ID | Qué | Prioridad | Requiere | Esfuerzo | Estado | Detalle |
 |---|---|---|---|---|---|---|
-| BUG-04 | `clone` descarta el pipeline precargado por el usuario (modelos afinados): resultado erróneo silencioso | P1 | | M | No empezado. Falta escribir el plan nuevo a partir del anexo A (la rama del primer arreglo se borró). Aplazado (Joaquín, 2026-11-29), con la revisión de los adaptadores y FOUND-timeh2o: el arreglo cambia el contrato de todos los adaptadores (`_REQUIRED_CLASS_ATTRIBUTES`). Su salvaguarda, QW-foundation-preloaded-clone, se aplaza con él | Anexo A; R27-repro/BUG-04.py; R27-verify/BUG-04-repro.md |
+| BUG-04 | `clone` descarta el pipeline precargado por el usuario (modelos afinados): resultado erróneo silencioso | P1 | | M | No empezado. Falta escribir el plan nuevo a partir del anexo A (la rama del primer arreglo se borró). Aplazado (Joaquín, 2026-11-29), con la revisión de los adaptadores y FOUND-timeh2o: el arreglo cambia el contrato de todos los adaptadores (`_required_class_attributes`). Su salvaguarda, QW-foundation-preloaded-clone, se aplaza con él | Anexo A; R27-repro/BUG-04.py; R27-verify/BUG-04-repro.md |
 | QW-foundation-preloaded-clone | Mientras BUG-04 siga abierto: avisar cuando `backtesting_foundation` o una búsqueda clonen un `FoundationModel` con un modelo precargado por el usuario (`pipeline`, `model` o `module`), que el clon descarta para volver a cargar los pesos de `model_id`, y decirlo en el docstring de esos parámetros. Para el aviso, guardar en el `__init__` del adaptador si el objeto lo pasó el usuario (un backend cargado de forma perezosa no cuenta). Si el aviso no se hace, al menos el docstring | P1 (salvaguarda de BUG-04) | | XS a S | Aplazado con BUG-04 y la revisión de los adaptadores (Joaquín, 2026-11-29). Sin nota en la 0.28.0: las notas de versión solo describen lo implementado (Joaquín, 2026-12-01). Se retira al arreglar BUG-04 | Anexo A; las notas de `FoundationModel.get_params` ya dicen que el modelo precargado se excluye del clon |
 | FOUND-adapter-arg | Argumento `adapter` en `FoundationModel` (nombre o clase) para cargar checkpoints locales o de repositorios propios; `model_id` describe los pesos | P2 | | S a M | No empezado (`_resolve_adapter` sigue por prefijo) | Anexo A |
 | FOUND-plan-02 | Cambios comunes: error con contexto todo NaN (D11), tabla `_UNSUPPORTED_MODEL_IDS` (D-REG), cuantiles a `float` (D-Q), helper de versión mínima (D-VER), `stacklevel` dinámico (el helper ya existe: `skforecast/utils/_warnings.py:_find_stack_level`), textos X-8 | P2 (por FOUND-plan-03) | D-FAR | S a M | No empezado. Va antes que 03 a 09 | FAR `02_common.md` |
@@ -998,7 +998,7 @@ abajo (la revisión propone otro diseño: un argumento `adapter`).
 con el arreglo (4 commits, sin push ni PR), borrada el 2026-11-11. Su diseño, como punto de
 partida:
 
-- Contrato: dos atributos obligatorios nuevos en `_REQUIRED_CLASS_ATTRIBUTES`,
+- Contrato: dos atributos obligatorios nuevos en `_required_class_attributes`,
   `backend_attribute` (`'_pipeline'`, `'_module'` o `'_model'`) y `backend_param`
   (`'pipeline'`, `'module'`, `'model'` o `None`). Todos los adaptadores aceptan un objeto
   precargado. `_AdapterBase` no es pública.
