@@ -65,6 +65,8 @@ The main changes in this release are:
 
 + New argument `warm_start` in <code>[ForecasterRnn]</code>. With `True`, each `fit` continues from the weights and the optimizer state of the previous fit, which can make the refits of backtesting faster when combined with an `EarlyStopping` callback. The default, `False`, starts each fit from the initial weights. ([#1515](https://github.com/skforecast/skforecast/pull/1515))
 
++ New <code>[ChakraTSAdapter]</code> in the `foundation` module for **YHat Labs ChakraTS** (`'yhatlabs/ChakraTS-OS-10M'`), a model of 10.6M parameters that runs locally with `yhatmodels`. It accepts past-only, known-future and categorical exogenous variables and returns any quantile level, with no horizon limit. Loading the weights raises a <code>[LicenseWarning]</code>, and `yhatmodels` asks once to accept the license with a yhatlabs.com account. Thanks to the [YHat Labs](https://github.com/yhatlabs) team for contributing this adapter. [User guide](../user_guides/foundation-forecasting-models.ipynb#yhat-labs-chakrats) ([#1560](https://github.com/skforecast/skforecast/issues/1560))
+
 
 **Changed**
 
@@ -2364,6 +2366,7 @@ Version 0.4 has undergone a huge code refactoring. Main changes are related to i
 [TSICLAdapter]: ../api/FoundationModel.md#skforecast.foundation._adapters.TSICLAdapter
 [TimestralAdapter]: ../api/FoundationModel.md#skforecast.foundation._adapters.TimestralAdapter
 [TiRex2Adapter]: ../api/FoundationModel.md#skforecast.foundation._adapters.TiRex2Adapter
+[ChakraTSAdapter]: ../api/FoundationModel.md#skforecast.foundation._adapters.ChakraTSAdapter
 
 <!-- stats -->
 [stats]: ../api/stats.md
