@@ -17,13 +17,13 @@ The method `create_train_X_y` returns the training matrices as pandas objects, w
 
 ## Summary
 
-| Forecaster | How `X_train` is built | What the estimator receives | Exogenous variables | Rows with missing values |
+| Forecaster | How `X_train` is built | What the estimator receives | Exogenous variables | Filtering of rows with missing values |
 |---|---|---|---|---|
-| `ForecasterRecursive` | One numpy array: lags, window features, exogenous and calendar features side by side | numpy array | Converted to numpy before joining | Dropped once, on the whole matrix |
+| `ForecasterRecursive` | One numpy array: lags, window features, exogenous and calendar features side by side | numpy array | Converted to numpy before joining | Once, on the whole matrix |
 | `ForecasterRecursiveClassifier` | Same as `ForecasterRecursive`, with the target encoded as class codes | numpy array | Same as `ForecasterRecursive` | Same as `ForecasterRecursive` |
-| `ForecasterRecursiveMultiSeries` | The rows of each series one after another, written into a preallocated array when possible | pandas DataFrame | Stacked series by series, each column with its own dtype | Dropped once, on the whole matrix |
-| `ForecasterDirect` | One matrix of lags and window features shared by all steps, plus the exogenous and calendar features stored once | One numpy array per step | Stored once and shifted for each step | Dropped for each step |
-| `ForecasterDirectMultiVariate` | Same as `ForecasterDirect`, with the lags and window features of every series | One numpy array per step | Same as `ForecasterDirect` | Dropped for each step |
+| `ForecasterRecursiveMultiSeries` | The rows of each series one after another, written into a preallocated array when possible | pandas DataFrame | Stacked series by series, each column with its own dtype | Once, on the whole matrix |
+| `ForecasterDirect` | One matrix of lags and window features shared by all steps, plus the exogenous and calendar features stored once | One numpy array per step | Stored once and shifted for each step | For each step |
+| `ForecasterDirectMultiVariate` | Same as `ForecasterDirect`, with the lags and window features of every series | One numpy array per step | Same as `ForecasterDirect` | For each step |
 | `ForecasterRnn` | Three-dimensional numpy arrays | Three-dimensional numpy arrays | Three-dimensional array with their values at the predicted steps | Not allowed |
 
 `ForecasterStats`, `ForecasterEquivalentDate` and `ForecasterFoundation` do not create training matrices, see [Forecasters without training matrices](#forecasters-without-training-matrices).
@@ -48,7 +48,7 @@ flowchart TD
     CF --> JOIN
     JOIN -->|no| VIEW["Block used as it is"]
     JOIN -->|yes| CONC["Blocks joined, one copy"]
-    VIEW --> NAN["Rows with missing values dropped"]
+    VIEW --> NAN["Rows with a NaN target dropped, rows with NaN predictors only if dropna_from_series"]
     CONC --> NAN
     NAN --> FIT["Categorical columns declared to the estimator, then fit"]
 ```
@@ -106,7 +106,7 @@ If there are several blocks, they are joined with `np.concatenate`, which makes 
 
 ### Missing values
 
-Rows whose target is missing are always removed, since there is nothing to learn from them. Rows with missing values in the predictors (missing values of the series that end up in the lags, or missing values in `exog`) are removed only if `dropna_from_series=True`. Otherwise they are kept, which suits estimators that handle missing values, such as LightGBM or `HistGradientBoostingRegressor`. A single warning reports how many rows of each kind there are. When there are no missing values, the check costs a single scan of the matrix. See [Handling missing values](../user_guides/handling-missing-values.ipynb).
+Rows whose target is missing are always removed, since there is nothing to learn from them. Rows with missing values in the predictors (lags, window features or `exog`) are removed only if `dropna_from_series=True`. Otherwise they are kept, which requires an estimator that handles missing values, such as LightGBM or `HistGradientBoostingRegressor`. A missing value of the series reaches several rows: every row whose lags or window features include it and, with `differentiation=1`, two targets instead of one. A single warning reports how many rows of each kind there are. See [Handling missing values](../user_guides/handling-missing-values.ipynb).
 
 ### Native categorical support
 
@@ -142,7 +142,7 @@ flowchart TD
     ONE -->|yes| CC["One contiguous copy"]
     ONE -->|no| KEEP["Matrix used as it is"]
     B -->|several| CON["np.concatenate"]
-    CC --> NAN["Rows with missing values dropped"]
+    CC --> NAN["Rows with missing values filtered"]
     KEEP --> NAN
     CON --> NAN
     NAN --> FIT["fit: estimator receives a numpy array"]
@@ -188,16 +188,16 @@ flowchart TD
     DEC -->|no| AUT["Array of lags and window features, filled series by series"]
     AUT --> DF2["DataFrame and series id column"]
     DF2 --> CON["pd.concat with exog and calendar"]
-    INS --> NAN["Rows with missing values dropped"]
+    INS --> NAN["Rows with missing values filtered"]
     CON --> NAN
     NAN --> FIT["fit: estimator receives a DataFrame"]
 ```
 
-+ **Inputs.** `series` can be a wide DataFrame (one column per series), a long DataFrame with a MultiIndex (series id, date) or a dict of Series. `exog` can be a wide DataFrame (the same values for every series), a long DataFrame or a dict (one DataFrame per series, which can contain different variables). Both are converted to dicts, and the exogenous variables of each series are aligned with its index, so the series can have different lengths. See [Series with different length and different exogenous variables](../user_guides/multi-series-with-different-length-and-different_exog.ipynb).
++ **Inputs.** `series` can be a wide DataFrame (one column per series), a long DataFrame with a MultiIndex (series id, date) or a dict of Series. `exog` can be a wide DataFrame (the same values for every series), a long DataFrame or a dict (one DataFrame per series, which can contain different variables). Both are converted to dicts. The leading and trailing missing values of each series are removed, so they never reach the training matrix, and the exogenous variables of each series are aligned with its index, so the series can have different lengths. See [Series with different length and different exogenous variables](../user_guides/multi-series-with-different-length-and-different_exog.ipynb).
 
 + **Series.** Each series has its own transformer and differentiator (with `encoding=None`, a single transformer is fitted on all the series together). Its lags, window features and target are created with the same numpy functions as in `ForecasterRecursive`.
 
-+ **Exogenous variables.** They are stacked series by series with `pd.concat` and processed as a DataFrame, so each column keeps its dtype. A series without some exogenous variable gets missing values in that column.
++ **Exogenous variables.** They are stacked series by series with `pd.concat` and processed as a DataFrame, so each column keeps its dtype. A series without some exogenous variable gets missing values in that column, so with `dropna_from_series=True` all its rows are dropped.
 
 + **Calendar features.** The series usually share their dates, so the calendar features are computed once per unique date and then copied to every row with that date.
 
@@ -241,7 +241,7 @@ flowchart TD
     STEP -->|yes| SLICE["Step s: lags and window features + exog and calendar shifted s - 1 rows"]
     EX --> SLICE
     CF --> SLICE
-    YS --> NANS["Rows with missing values of each step dropped"]
+    YS --> NANS["Rows with missing values of each step filtered"]
     SAME --> NANS
     SLICE --> NANS
     NANS --> FIT["Model of each step fitted, in parallel"]
