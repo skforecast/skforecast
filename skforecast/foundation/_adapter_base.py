@@ -7,7 +7,7 @@
 # `get_model_info` rely on it, so a change here affects all the adapters:
 # modify it only when the contract itself changes. To add a new backend,
 # subclass `_AdapterBase` in `_adapters.py`, declare every class attribute in
-# `_REQUIRED_CLASS_ATTRIBUTES` and register the class in `_ADAPTER_REGISTRY`.
+# `_required_class_attributes` and register the class in `_ADAPTER_REGISTRY`.
 
 from __future__ import annotations
 from abc import ABC, abstractmethod
@@ -19,7 +19,7 @@ class _AdapterBase(ABC):
     """
     Base class for all foundation model adapters. It declares the contract
     that `FoundationModel` relies on: the class attributes listed in
-    `_REQUIRED_CLASS_ATTRIBUTES`, which every adapter must define in its own
+    `_required_class_attributes`, which every adapter must define in its own
     class body (checked when the subclass is defined), the abstract methods
     `predict`, `get_params` and `set_params`, and the shared `fit`.
 
@@ -56,8 +56,8 @@ class _AdapterBase(ABC):
     batch.
     """
 
-    _REQUIRED_CLASS_ATTRIBUTES = (
-        "SUPPORTED_QUANTILES",
+    _required_class_attributes = (
+        "supported_quantiles",
         "allow_exog",
         "supports_past_only_covariates",
         "supports_categorical_covariates",
@@ -82,7 +82,7 @@ class _AdapterBase(ABC):
 
         super().__init_subclass__(**kwargs)
         missing = [
-            name for name in cls._REQUIRED_CLASS_ATTRIBUTES
+            name for name in cls._required_class_attributes
             if name not in vars(cls)
         ]
         if missing:

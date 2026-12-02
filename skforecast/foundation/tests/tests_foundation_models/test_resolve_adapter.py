@@ -144,8 +144,8 @@ def test_ADAPTER_REGISTRY_contains_all_expected_entries():
         assert _ADAPTER_REGISTRY[prefix] is cls
 
     # The prefix each TimesFM adapter validates must be its registry key.
-    assert _ADAPTER_REGISTRY[TimesFM25Adapter._MODEL_ID_PREFIX] is TimesFM25Adapter
-    assert _ADAPTER_REGISTRY[TimesFM3Adapter._MODEL_ID_PREFIX] is TimesFM3Adapter
+    assert _ADAPTER_REGISTRY[TimesFM25Adapter._model_id_prefix] is TimesFM25Adapter
+    assert _ADAPTER_REGISTRY[TimesFM3Adapter._model_id_prefix] is TimesFM3Adapter
 
 
 # Tests TimesFM adapters parameter surfaces

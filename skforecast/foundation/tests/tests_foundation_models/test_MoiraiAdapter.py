@@ -48,7 +48,7 @@ def test_MoiraiAdapter_init_default_params():
     assert adapter.context_ is None
     assert adapter.is_fitted is False
     assert MoiraiAdapter.allow_exog is False
-    assert MoiraiAdapter.SUPPORTED_QUANTILES == [
+    assert MoiraiAdapter.supported_quantiles == [
         0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9
     ]
 
@@ -231,7 +231,7 @@ def test_MoiraiAdapter_fit_exog_ignored_silently():
 def test_MoiraiAdapter_predict_ValueError_for_unsupported_quantile(bad_quantile):
     """
     Test predict raises ValueError for quantile levels not in
-    SUPPORTED_QUANTILES.
+    supported_quantiles.
     """
     adapter = make_adapter()
     ctx, ctx_exog = prepare_fit_args(y)
@@ -305,7 +305,7 @@ def test_MoiraiAdapter_predict_all_supported_quantiles():
     raw = adapter.predict(
         steps=3, context=ctx_p, context_exog=ctx_exog_p,
         exog=exog_p,
-        quantiles=MoiraiAdapter.SUPPORTED_QUANTILES,
+        quantiles=MoiraiAdapter.supported_quantiles,
         
     )
     assert raw["sales"].shape == (3, 9)

@@ -77,7 +77,7 @@ def _validate_supported_quantiles(
         Requested quantile levels. `None` means point forecast.
     supported_quantiles : list
         Fixed levels supported by the backend, e.g. the adapter's
-        `SUPPORTED_QUANTILES`.
+        `supported_quantiles`.
     model_name : str
         Backend name used in the raised error message, e.g. `"TimesFM"`.
     tol : float, default 1e-9

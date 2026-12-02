@@ -153,7 +153,7 @@ class ChronosAdapter(_AdapterBase):
         they do not have to be encoded as numbers. `False` also when the
         adapter forwards them unchanged but skforecast does not verify how
         the backend handles them.
-    SUPPORTED_QUANTILES : list, None
+    supported_quantiles : list, None
         Quantile levels accepted by the backend. `None` means any level in
         `(0, 1)`.
     requires_hf_auth : bool
@@ -191,7 +191,7 @@ class ChronosAdapter(_AdapterBase):
 
     """
 
-    SUPPORTED_QUANTILES: list[float] | None = None
+    supported_quantiles: list[float] | None = None
     allow_exog: bool = True
     supports_past_only_covariates: bool = True
     supports_categorical_covariates: bool = True
@@ -664,7 +664,7 @@ class TimesFM25Adapter(_AdapterBase):
         they do not have to be encoded as numbers. `False` also when the
         adapter forwards them unchanged but skforecast does not verify how
         the backend handles them.
-    SUPPORTED_QUANTILES : list, None
+    supported_quantiles : list, None
         Quantile levels accepted by the backend. `None` means any level in
         `(0, 1)`.
     requires_hf_auth : bool
@@ -716,7 +716,7 @@ class TimesFM25Adapter(_AdapterBase):
 
     """
 
-    SUPPORTED_QUANTILES: list[float] = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]
+    supported_quantiles: list[float] = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]
     allow_exog: bool = False
     supports_past_only_covariates: bool = False
     supports_categorical_covariates: bool = False
@@ -731,7 +731,7 @@ class TimesFM25Adapter(_AdapterBase):
     backend_package: str = "timesfm[torch]"
     default_model_id: str = "google/timesfm-2.5-200m-pytorch"
 
-    _MODEL_ID_PREFIX: str = "google/timesfm-2.5"
+    _model_id_prefix: str = "google/timesfm-2.5"
 
     def __init__(
         self,
@@ -772,7 +772,7 @@ class TimesFM25Adapter(_AdapterBase):
 
         """
 
-        _validate_model_id_prefix(model_id, self._MODEL_ID_PREFIX, type(self).__name__)
+        _validate_model_id_prefix(model_id, self._model_id_prefix, type(self).__name__)
         _validate_positive_int("context_length", context_length)
         _validate_positive_int("max_horizon", max_horizon)
 
@@ -831,7 +831,7 @@ class TimesFM25Adapter(_AdapterBase):
             if "model_id" in candidate_params:
                 _validate_model_id_prefix(
                     candidate_params["model_id"],
-                    self._MODEL_ID_PREFIX,
+                    self._model_id_prefix,
                     type(self).__name__,
                 )
             if "context_length" in candidate_params:
@@ -913,7 +913,7 @@ class TimesFM25Adapter(_AdapterBase):
         exog : Any
             Not used, present here for API consistency by convention.
         quantiles : list of float or None
-            Quantile levels. Must be a subset of `SUPPORTED_QUANTILES`.
+            Quantile levels. Must be a subset of `supported_quantiles`.
 
         Returns
         -------
@@ -924,12 +924,12 @@ class TimesFM25Adapter(_AdapterBase):
         Notes
         -----
         A `ValueError` is raised if a requested quantile level is not in
-        `SUPPORTED_QUANTILES` or if `steps` exceeds `max_horizon`.
+        `supported_quantiles` or if `steps` exceeds `max_horizon`.
 
         """
 
         quantile_list = _validate_supported_quantiles(
-            quantiles, self.SUPPORTED_QUANTILES, "TimesFM"
+            quantiles, self.supported_quantiles, "TimesFM"
         )
 
         if steps > self.max_horizon:
@@ -1132,7 +1132,7 @@ class TimesFM3Adapter(_AdapterBase):
         they do not have to be encoded as numbers. `False` also when the
         adapter forwards them unchanged but skforecast does not verify how
         the backend handles them.
-    SUPPORTED_QUANTILES : list, None
+    supported_quantiles : list, None
         Quantile levels accepted by the backend. `None` means any level in
         `(0, 1)`.
     requires_hf_auth : bool
@@ -1193,7 +1193,7 @@ class TimesFM3Adapter(_AdapterBase):
 
     """
 
-    SUPPORTED_QUANTILES: list[float] = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]
+    supported_quantiles: list[float] = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]
     allow_exog: bool = True
     supports_past_only_covariates: bool = True
     supports_categorical_covariates: bool = False
@@ -1208,8 +1208,8 @@ class TimesFM3Adapter(_AdapterBase):
     backend_package: str = "timesfm[torch]"
     default_model_id: str = "google/timesfm-3.0-pytorch"
 
-    _MODEL_ID_PREFIX: str = "google/timesfm-3.0"
-    _RESERVED_PREDICT_KWARGS: frozenset[str] = frozenset({
+    _model_id_prefix: str = "google/timesfm-3.0"
+    _reserved_predict_kwargs: frozenset[str] = frozenset({
         "contexts", "horizon", "return_quantiles", "past_only_covariates",
         "past_future_covariates", "padding_mode", "ts_ids",
     })
@@ -1250,7 +1250,7 @@ class TimesFM3Adapter(_AdapterBase):
 
         """
 
-        _validate_model_id_prefix(model_id, self._MODEL_ID_PREFIX, type(self).__name__)
+        _validate_model_id_prefix(model_id, self._model_id_prefix, type(self).__name__)
         _validate_positive_int("context_length", context_length)
         predict_kwargs = predict_kwargs or {}
         self._validate_predict_kwargs(predict_kwargs)
@@ -1281,7 +1281,7 @@ class TimesFM3Adapter(_AdapterBase):
         Notes
         -----
         A `ValueError` naming the offending keys is raised if any key in
-        `_RESERVED_PREDICT_KWARGS` is present. `contexts`, `horizon`,
+        `_reserved_predict_kwargs` is present. `contexts`, `horizon`,
         `return_quantiles`, `past_only_covariates`, `past_future_covariates`
         and `padding_mode` are built internally from `context`,
         `context_exog`, `exog`, `steps`, and `quantiles`, so passing them
@@ -1291,7 +1291,7 @@ class TimesFM3Adapter(_AdapterBase):
 
         """
 
-        reserved = cls._RESERVED_PREDICT_KWARGS & set(predict_kwargs)
+        reserved = cls._reserved_predict_kwargs & set(predict_kwargs)
         if reserved:
             raise ValueError(
                 f"`predict_kwargs` cannot include {sorted(reserved)}. These "
@@ -1343,7 +1343,7 @@ class TimesFM3Adapter(_AdapterBase):
             if "model_id" in candidate_params:
                 _validate_model_id_prefix(
                     candidate_params["model_id"],
-                    self._MODEL_ID_PREFIX,
+                    self._model_id_prefix,
                     type(self).__name__,
                 )
             if "context_length" in candidate_params:
@@ -1423,7 +1423,7 @@ class TimesFM3Adapter(_AdapterBase):
             horizon. Each column is forwarded as a known-future covariate
             of that series, concatenated with its historical values.
         quantiles : list of float or None
-            Quantile levels. Must be a subset of `SUPPORTED_QUANTILES`.
+            Quantile levels. Must be a subset of `supported_quantiles`.
 
         Returns
         -------
@@ -1434,7 +1434,7 @@ class TimesFM3Adapter(_AdapterBase):
         Notes
         -----
         A `ValueError` is raised if a requested quantile level is not in
-        `SUPPORTED_QUANTILES`. There is no horizon ceiling.
+        `supported_quantiles`. There is no horizon ceiling.
 
         `predict_batch` requires all series in one call to share the same
         covariate layout. `FoundationModel` guarantees it by grouping the
@@ -1459,7 +1459,7 @@ class TimesFM3Adapter(_AdapterBase):
         """
 
         quantile_list = _validate_supported_quantiles(
-            quantiles, self.SUPPORTED_QUANTILES, "TimesFM"
+            quantiles, self.supported_quantiles, "TimesFM"
         )
 
         self._load_model()
@@ -1775,7 +1775,7 @@ class MoiraiAdapter(_AdapterBase):
         they do not have to be encoded as numbers. `False` also when the
         adapter forwards them unchanged but skforecast does not verify how
         the backend handles them.
-    SUPPORTED_QUANTILES : list, None
+    supported_quantiles : list, None
         Quantile levels accepted by the backend. `None` means any level in
         `(0, 1)`.
     requires_hf_auth : bool
@@ -1830,7 +1830,7 @@ class MoiraiAdapter(_AdapterBase):
 
     """
 
-    SUPPORTED_QUANTILES: list[float] = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]
+    supported_quantiles: list[float] = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]
     allow_exog: bool = False
     supports_past_only_covariates: bool = False
     supports_categorical_covariates: bool = False
@@ -1996,7 +1996,7 @@ class MoiraiAdapter(_AdapterBase):
         exog : Any
             Not used, present here for API consistency by convention.
         quantiles : list of float or None
-            Quantile levels. Must be a subset of `SUPPORTED_QUANTILES`.
+            Quantile levels. Must be a subset of `supported_quantiles`.
 
         Returns
         -------
@@ -2007,18 +2007,18 @@ class MoiraiAdapter(_AdapterBase):
         Notes
         -----
         A `ValueError` is raised if a requested quantile level is not in
-        `SUPPORTED_QUANTILES`.
+        `supported_quantiles`.
 
         """
 
         quantile_list = _validate_supported_quantiles(
-            quantiles, self.SUPPORTED_QUANTILES, "Moirai"
+            quantiles, self.supported_quantiles, "Moirai"
         )
 
         quantile_levels = quantile_list if quantile_list is not None else [0.5]
         quantile_indices = [
             next(
-                i for i, supported_quantile in enumerate(self.SUPPORTED_QUANTILES)
+                i for i, supported_quantile in enumerate(self.supported_quantiles)
                 if abs(q - supported_quantile) < 1e-9
             )
             for q in quantile_levels
@@ -2138,7 +2138,7 @@ class MoiraiAdapter(_AdapterBase):
         -------
         raw : numpy ndarray
             Array of shape `(n_series, 9, steps)` containing quantile
-            forecasts for the 9 fixed levels in `SUPPORTED_QUANTILES`
+            forecasts for the 9 fixed levels in `supported_quantiles`
             order.
         
         """
@@ -2223,7 +2223,7 @@ class TabICLAdapter(_AdapterBase):
         they do not have to be encoded as numbers. `False` also when the
         adapter forwards them unchanged but skforecast does not verify how
         the backend handles them.
-    SUPPORTED_QUANTILES : list, None
+    supported_quantiles : list, None
         Quantile levels accepted by the backend. `None` means any level in
         `(0, 1)`.
     requires_hf_auth : bool
@@ -2280,7 +2280,7 @@ class TabICLAdapter(_AdapterBase):
 
     """
 
-    SUPPORTED_QUANTILES: list[float] | None = None
+    supported_quantiles: list[float] | None = None
     allow_exog: bool = True
     supports_past_only_covariates: bool = False
     supports_categorical_covariates: bool = False
@@ -2872,7 +2872,7 @@ class TabPFNAdapter(_AdapterBase):
         they do not have to be encoded as numbers. `False` also when the
         adapter forwards them unchanged but skforecast does not verify how
         the backend handles them.
-    SUPPORTED_QUANTILES : list, None
+    supported_quantiles : list, None
         Quantile levels accepted by the backend. `None` means any level in
         `(0, 1)`.
     requires_hf_auth : bool
@@ -2933,7 +2933,7 @@ class TabPFNAdapter(_AdapterBase):
 
     """
 
-    SUPPORTED_QUANTILES: list[float] | None = None
+    supported_quantiles: list[float] | None = None
     allow_exog: bool = True
     supports_past_only_covariates: bool = False
     supports_categorical_covariates: bool = False
@@ -3534,7 +3534,7 @@ class T0Adapter(_AdapterBase):
         they do not have to be encoded as numbers. `False` also when the
         adapter forwards them unchanged but skforecast does not verify how
         the backend handles them.
-    SUPPORTED_QUANTILES : list, None
+    supported_quantiles : list, None
         Quantile levels accepted by the backend. `None` means any level in
         `(0, 1)`.
     requires_hf_auth : bool
@@ -3589,7 +3589,7 @@ class T0Adapter(_AdapterBase):
 
     """
 
-    SUPPORTED_QUANTILES: list[float] | None = None
+    supported_quantiles: list[float] | None = None
     allow_exog: bool = True
     supports_past_only_covariates: bool = False
     supports_categorical_covariates: bool = False
@@ -4096,7 +4096,7 @@ class TSICLAdapter(_AdapterBase):
         they do not have to be encoded as numbers. `False` also when the
         adapter forwards them unchanged but skforecast does not verify how
         the backend handles them.
-    SUPPORTED_QUANTILES : list, None
+    supported_quantiles : list, None
         Quantile levels accepted by the backend. `None` means any level in
         `(0, 1)`.
     requires_hf_auth : bool
@@ -4145,7 +4145,7 @@ class TSICLAdapter(_AdapterBase):
     """
 
     # Validation of this grid is delegated to the tsicl library.
-    SUPPORTED_QUANTILES: list[float] = [round(0.01 * i, 2) for i in range(1, 100)]
+    supported_quantiles: list[float] = [round(0.01 * i, 2) for i in range(1, 100)]
     allow_exog: bool = True
     supports_past_only_covariates: bool = True
     supports_categorical_covariates: bool = False
@@ -4599,7 +4599,7 @@ class NoriAdapter(_AdapterBase):
         they do not have to be encoded as numbers. `False` also when the
         adapter forwards them unchanged but skforecast does not verify how
         the backend handles them.
-    SUPPORTED_QUANTILES : list, None
+    supported_quantiles : list, None
         Quantile levels accepted by the backend. `None` means any level in
         `(0, 1)`.
     requires_hf_auth : bool
@@ -4654,7 +4654,7 @@ class NoriAdapter(_AdapterBase):
 
     """
 
-    SUPPORTED_QUANTILES: list[float] | None = None
+    supported_quantiles: list[float] | None = None
     allow_exog: bool = True
     supports_past_only_covariates: bool = False
     supports_categorical_covariates: bool = False
@@ -5268,7 +5268,7 @@ class TimestralAdapter(_AdapterBase):
         they do not have to be encoded as numbers. `True`: the adapter maps
         the labels of each non-numeric column to integer codes and Timestral
         encodes them per series.
-    SUPPORTED_QUANTILES : list, None
+    supported_quantiles : list, None
         Quantile levels accepted by the backend. `None` means any level in
         `(0, 1)`.
     requires_hf_auth : bool
@@ -5334,7 +5334,7 @@ class TimestralAdapter(_AdapterBase):
 
     """
 
-    SUPPORTED_QUANTILES: list[float] = [
+    supported_quantiles: list[float] = [
         0.01, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5,
         0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95, 0.99,
     ]
@@ -5352,8 +5352,8 @@ class TimestralAdapter(_AdapterBase):
     backend_package: str = "timestral @ git+https://github.com/mistralai/timestral.git"
     default_model_id: str = "mistralai/Timestral-28M"
 
-    _MODEL_ID_PREFIX: str = "mistralai/Timestral"
-    _RESERVED_PREDICT_KWARGS: frozenset[str] = frozenset({
+    _model_id_prefix: str = "mistralai/Timestral"
+    _reserved_predict_kwargs: frozenset[str] = frozenset({
         "context", "prediction_length", "observation_mask", "past_covariates",
         "known_covariates", "categorical_past_covariates",
         "categorical_known_covariates",
@@ -5395,7 +5395,7 @@ class TimestralAdapter(_AdapterBase):
 
         """
 
-        _validate_model_id_prefix(model_id, self._MODEL_ID_PREFIX, type(self).__name__)
+        _validate_model_id_prefix(model_id, self._model_id_prefix, type(self).__name__)
         _validate_positive_int("context_length", context_length)
         predict_kwargs = predict_kwargs or {}
         self._validate_predict_kwargs(predict_kwargs)
@@ -5426,13 +5426,13 @@ class TimestralAdapter(_AdapterBase):
         Notes
         -----
         A `ValueError` naming the offending keys is raised if any key in
-        `_RESERVED_PREDICT_KWARGS` is present. They are built internally
+        `_reserved_predict_kwargs` is present. They are built internally
         from `context`, `context_exog`, `exog` and `steps`, so passing them
         explicitly would collide with the internal `forecast` call.
 
         """
 
-        reserved = cls._RESERVED_PREDICT_KWARGS & set(predict_kwargs)
+        reserved = cls._reserved_predict_kwargs & set(predict_kwargs)
         if reserved:
             raise ValueError(
                 f"`predict_kwargs` cannot include {sorted(reserved)}. These "
@@ -5484,7 +5484,7 @@ class TimestralAdapter(_AdapterBase):
             if "model_id" in candidate_params:
                 _validate_model_id_prefix(
                     candidate_params["model_id"],
-                    self._MODEL_ID_PREFIX,
+                    self._model_id_prefix,
                     type(self).__name__,
                 )
             if "context_length" in candidate_params:
@@ -5565,7 +5565,7 @@ class TimestralAdapter(_AdapterBase):
             horizon. Each column is forwarded as a known covariate of that
             series, concatenated with its historical values.
         quantiles : list of float or None
-            Quantile levels. Must be a subset of `SUPPORTED_QUANTILES`.
+            Quantile levels. Must be a subset of `supported_quantiles`.
 
         Returns
         -------
@@ -5576,7 +5576,7 @@ class TimestralAdapter(_AdapterBase):
         Notes
         -----
         A `ValueError` is raised if a requested quantile level is not in
-        `SUPPORTED_QUANTILES`.
+        `supported_quantiles`.
 
         `forecast` requires all series in one call to share the same
         context length and covariate layout. `FoundationModel` guarantees
@@ -5590,7 +5590,7 @@ class TimestralAdapter(_AdapterBase):
         """
 
         quantile_list = _validate_supported_quantiles(
-            quantiles, self.SUPPORTED_QUANTILES, "Timestral"
+            quantiles, self.supported_quantiles, "Timestral"
         )
 
         # NOTE: the model is loaded lazily here so that the adapter can be
@@ -6051,7 +6051,7 @@ class TiRex2Adapter(_AdapterBase):
         Whether the backend supports non-numeric covariates natively, so they do
         not have to be encoded as numbers. `False` for TiRex-2: covariates must
         be numeric.
-    SUPPORTED_QUANTILES : list
+    supported_quantiles : list
         Quantile levels accepted by the backend. TiRex-2 forecasts the native
         nine-quantile grid `[0.1, ..., 0.9]`, so requesting any other level
         raises a `ValueError`.
@@ -6101,7 +6101,7 @@ class TiRex2Adapter(_AdapterBase):
 
     """
 
-    SUPPORTED_QUANTILES: list[float] = [
+    supported_quantiles: list[float] = [
         0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9
     ]
     allow_exog: bool = True
@@ -6117,8 +6117,8 @@ class TiRex2Adapter(_AdapterBase):
     weights_in_hf_cache: bool = True
     backend_package: str = "tirex-2"
     default_model_id: str = "NX-AI/TiRex-2"
-    _MODEL_ID_PREFIX: str = "NX-AI/TiRex-2"
-    _RESERVED_PREDICT_KWARGS: frozenset[str] = frozenset({
+    _model_id_prefix: str = "NX-AI/TiRex-2"
+    _reserved_predict_kwargs: frozenset[str] = frozenset({
         "timeseries",
         "prediction_length",
         "output_type",
@@ -6160,7 +6160,7 @@ class TiRex2Adapter(_AdapterBase):
 
         """
 
-        _validate_model_id_prefix(model_id, self._MODEL_ID_PREFIX, type(self).__name__)
+        _validate_model_id_prefix(model_id, self._model_id_prefix, type(self).__name__)
         _validate_positive_int("context_length", context_length)
         predict_kwargs = predict_kwargs or {}
         self._validate_predict_kwargs(predict_kwargs)
@@ -6213,7 +6213,7 @@ class TiRex2Adapter(_AdapterBase):
             if "model_id" in candidate_params:
                 _validate_model_id_prefix(
                     candidate_params["model_id"],
-                    self._MODEL_ID_PREFIX,
+                    self._model_id_prefix,
                     type(self).__name__,
                 )
             if "context_length" in candidate_params:
@@ -6252,7 +6252,7 @@ class TiRex2Adapter(_AdapterBase):
 
         """
 
-        reserved = cls._RESERVED_PREDICT_KWARGS & set(predict_kwargs)
+        reserved = cls._reserved_predict_kwargs & set(predict_kwargs)
         if reserved:
             raise ValueError(
                 "TiRex2Adapter predict_kwargs cannot include adapter-managed "
@@ -6331,7 +6331,7 @@ class TiRex2Adapter(_AdapterBase):
         """
 
         quantile_list = _validate_supported_quantiles(
-            quantiles, self.SUPPORTED_QUANTILES, "TiRex-2"
+            quantiles, self.supported_quantiles, "TiRex-2"
         )
         self._load_model()
         # `future_len` of the loaded checkpoint. Longer horizons are truncated
@@ -6644,7 +6644,7 @@ class TimeH2OAdapter(_AdapterBase):
         Whether the backend supports non-numeric covariates natively, so
         they do not have to be encoded as numbers. `True`: h2ofm encodes
         string and categorical columns against the history of each series.
-    SUPPORTED_QUANTILES : list, None
+    supported_quantiles : list, None
         Quantile levels accepted by the backend. `None` means any level in
         `(0, 1)`.
     requires_hf_auth : bool
@@ -6728,7 +6728,7 @@ class TimeH2OAdapter(_AdapterBase):
 
     """
 
-    SUPPORTED_QUANTILES: list[float] | None = None
+    supported_quantiles: list[float] | None = None
     allow_exog: bool = True
     supports_past_only_covariates: bool = False
     supports_categorical_covariates: bool = True
@@ -6743,8 +6743,8 @@ class TimeH2OAdapter(_AdapterBase):
     backend_package: str = "h2ofm>=0.43"
     default_model_id: str = "h2oai/timeh2o-v1"
 
-    _MODEL_ID_PREFIX: str = "h2oai/timeh2o"
-    _RESERVED_PREDICT_KWARGS: frozenset[str] = frozenset({
+    _model_id_prefix: str = "h2oai/timeh2o"
+    _reserved_predict_kwargs: frozenset[str] = frozenset({
         "contexts", "horizon", "past_covariates", "future_covariates",
         "quantile_levels", "context_length",
     })
@@ -6790,7 +6790,7 @@ class TimeH2OAdapter(_AdapterBase):
 
         """
 
-        _validate_model_id_prefix(model_id, self._MODEL_ID_PREFIX, type(self).__name__)
+        _validate_model_id_prefix(model_id, self._model_id_prefix, type(self).__name__)
         _validate_positive_int("context_length", context_length)
         _validate_positive_int("batch_size", batch_size)
         predict_kwargs = predict_kwargs or {}
@@ -6823,7 +6823,7 @@ class TimeH2OAdapter(_AdapterBase):
         Notes
         -----
         A `ValueError` naming the offending keys is raised if any key in
-        `_RESERVED_PREDICT_KWARGS` is present. They are built internally
+        `_reserved_predict_kwargs` is present. They are built internally
         from `context`, `context_exog`, `exog`, `steps` and `quantiles`, so
         passing them explicitly would collide with the internal
         `forecast_many` call. `context_length` is reserved because the
@@ -6831,7 +6831,7 @@ class TimeH2OAdapter(_AdapterBase):
 
         """
 
-        reserved = cls._RESERVED_PREDICT_KWARGS & set(predict_kwargs)
+        reserved = cls._reserved_predict_kwargs & set(predict_kwargs)
         if reserved:
             raise ValueError(
                 f"`predict_kwargs` cannot include {sorted(reserved)}. These "
@@ -6886,7 +6886,7 @@ class TimeH2OAdapter(_AdapterBase):
             if "model_id" in candidate_params:
                 _validate_model_id_prefix(
                     candidate_params["model_id"],
-                    self._MODEL_ID_PREFIX,
+                    self._model_id_prefix,
                     type(self).__name__,
                 )
             for key in ("context_length", "batch_size"):

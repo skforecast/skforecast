@@ -222,7 +222,7 @@ Valores de los atributos de clase de los once adapters de `skforecast/foundation
 
 **Capacidades**
 
-| Adapter | `allow_exog` | Solo pasadas | Categóricas | Exog heterogéneas en un lote | Mismo largo | `max_series_per_call` | NaN en la serie | `SUPPORTED_QUANTILES` | `context_length` por defecto |
+| Adapter | `allow_exog` | Solo pasadas | Categóricas | Exog heterogéneas en un lote | Mismo largo | `max_series_per_call` | NaN en la serie | `supported_quantiles` | `context_length` por defecto |
 |:--------|:----:|:----:|:----:|:----:|:----:|:----:|:----:|:----|----:|
 | Chronos-2 | Sí | Sí | Sí | No | No | `None` | Sí | `None` (cualquiera) | 8192 |
 | TimesFM 2.5 | No | No | No | Sí | No | `None` | Sí | 0.1 ... 0.9 | 512 |
@@ -257,11 +257,11 @@ Valores de los atributos de clase de los once adapters de `skforecast/foundation
 Lo que más se parece:
 
 - **Capacidades:** Chronos-2 y Timestral (covariables categóricas nativas), Chronos-2 (cualquier cuantil) y TabPFN-TS, Nori y TiRex-2 (`supports_heterogeneous_covariates=True`). TimeH2O es el único que combina categóricas nativas con lotes heterogéneos, y el primero con `requires_hf_auth=True`. T0 declara `supports_heterogeneous_covariates=False` desde su paso a `tfc-t0` 0.6 (commit `08fb9c771`); el 05/11/2026 era `True`.
-- **Constructor y carga:** TimesFM 3.0, Timestral y TiRex-2, que comparten la firma `(model_id, *, model, context_length, device, predict_kwargs)`: `device` como texto, `predict_kwargs` con claves reservadas, `model` inyectable y `_MODEL_ID_PREFIX`.
+- **Constructor y carga:** TimesFM 3.0, Timestral y TiRex-2, que comparten la firma `(model_id, *, model, context_length, device, predict_kwargs)`: `device` como texto, `predict_kwargs` con claves reservadas, `model` inyectable y `_model_id_prefix`.
 - **Construcción de las covariables:** T0 y Timestral (histórico seguido del futuro), pero sin relleno ni unión de columnas: cada serie lleva las suyas.
 - **Cuantiles:** T0 (pide los niveles distintos y ordenados y reordena las columnas).
 
-Con `SUPPORTED_QUANTILES = None`, TimeH2O da intervalos de cualquier nivel. Los del 80 % (`[0.1, 0.9]`, el valor por defecto de `predict_interval`) salen de cuantiles entrenados; los del 90 % y el 98 %, de la cola gaussiana extrapolada (sección 2, Experimento).
+Con `supported_quantiles = None`, TimeH2O da intervalos de cualquier nivel. Los del 80 % (`[0.1, 0.9]`, el valor por defecto de `predict_interval`) salen de cuantiles entrenados; los del 90 % y el 98 %, de la cola gaussiana extrapolada (sección 2, Experimento).
 
 ## 4. Propuesta de diseño
 
@@ -278,7 +278,7 @@ El diseño de esta sección está implementado (parte 1, commit `7fe0dc180`). El
 
 | Atributo | Valor | Justificación |
 |:---------|:------|:--------------|
-| `SUPPORTED_QUANTILES` | `None` | Cualquier nivel en (0, 1); el adapter quita los repetidos y el backend rechaza 0 y 1 **[probado]**. |
+| `supported_quantiles` | `None` | Cualquier nivel en (0, 1); el adapter quita los repetidos y el backend rechaza 0 y 1 **[probado]**. |
 | `allow_exog` | `True` | Covariables futuras. Se declara por adapter: el tiny las ignora con un aviso del backend (decisión D12). |
 | `supports_past_only_covariates` | `False` | Los checkpoints v1 no las usan **[verificado en código]**; `FoundationModel` avisa y las quita antes de llamar al adapter. |
 | `supports_categorical_covariates` | `True` | El backend codifica las columnas de texto y `category` **[verificado en código]**; las booleanas van como 0/1 (decisión D8). |
@@ -508,7 +508,7 @@ Misma estructura que `test_TimesFM3Adapter.py`. Imports: `re`, `sys`, `types`, `
 
 | # | Test | Qué comprueba |
 |--:|:-----|:--------------|
-| 1 | `test_TimeH2OAdapter_init_default_params` | `context_length == 16384`, `device == "auto"`, `batch_size == 64`, `predict_kwargs == {}`, `_model`, `context_` y `context_exog_` a `None`, `is_fitted` `False`; atributos de clase (exog, categóricas, heterogéneas, NaN y `requires_hf_auth` `True`; solo pasadas y `requires_equal_length_context` `False`; `max_series_per_call is None`; `SUPPORTED_QUANTILES is None`; `backend_package == "h2ofm>=0.43"`) |
+| 1 | `test_TimeH2OAdapter_init_default_params` | `context_length == 16384`, `device == "auto"`, `batch_size == 64`, `predict_kwargs == {}`, `_model`, `context_` y `context_exog_` a `None`, `is_fitted` `False`; atributos de clase (exog, categóricas, heterogéneas, NaN y `requires_hf_auth` `True`; solo pasadas y `requires_equal_length_context` `False`; `max_series_per_call is None`; `supported_quantiles is None`; `backend_package == "h2ofm>=0.43"`) |
 | 2 | `test_TimeH2OAdapter_init_ValueError_when_invalid_context_length` | `[0, -1, None, "a"]` |
 | 3 | `test_TimeH2OAdapter_init_ValueError_when_invalid_batch_size` | `[0, -1, None, 2.5]` |
 | 4 | `test_TimeH2OAdapter_init_ValueError_when_model_id_not_timeh2o` | `"h2oai/h2ogpt-4096-llama2-7b"`, `"autogluon/chronos-2-small"`, `"mistralai/Timestral-28M"`, con el mensaje exacto de `_validate_model_id_prefix` |
@@ -556,7 +556,7 @@ Los tests 38 a 40 cubren, sobre el método del adapter, los casos que en la vers
 
 | Archivo | Símbolo y cambio |
 |:--------|:-----------------|
-| `test_resolve_adapter.py` | Importar `TimeH2OAdapter`; `"h2oai/timeh2o-v1"` y `"h2oai/timeh2o-v1-tiny"` en `test_resolve_adapter_returns_correct_class`; `"h2oai/timeh2o": TimeH2OAdapter` al `expected` de `test_ADAPTER_REGISTRY_contains_all_expected_entries` y, como para TimesFM, `assert _ADAPTER_REGISTRY[TimeH2OAdapter._MODEL_ID_PREFIX] is TimeH2OAdapter` (el test comprueba un subconjunto: no falla si falta una entrada). Opcional: `"h2oai/h2ogpt-4096-llama2-7b"` en `test_resolve_adapter_ValueError_when_unknown_prefix` |
+| `test_resolve_adapter.py` | Importar `TimeH2OAdapter`; `"h2oai/timeh2o-v1"` y `"h2oai/timeh2o-v1-tiny"` en `test_resolve_adapter_returns_correct_class`; `"h2oai/timeh2o": TimeH2OAdapter` al `expected` de `test_ADAPTER_REGISTRY_contains_all_expected_entries` y, como para TimesFM, `assert _ADAPTER_REGISTRY[TimeH2OAdapter._model_id_prefix] is TimeH2OAdapter` (el test comprueba un subconjunto: no falla si falta una entrada). Opcional: `"h2oai/h2ogpt-4096-llama2-7b"` en `test_resolve_adapter_ValueError_when_unknown_prefix` |
 | `test_list_adapters.py` | **Hecho en la parte 1**: `("TimeH2OAdapter", "h2oai/timeh2o-v1")` al final del `expected` de `test_list_adapters_output`. Los otros dos tests recorren el registro |
 | `test_get_model_info.py` | Filas en `test_get_model_info_output_for_each_adapter` (`("TimeH2OAdapter", 16384, "h2ofm>=0.43", True, True, True)`: es la primera fila con `requires_hf_auth` a `True`), `test_get_model_info_supported_quantiles` (`None`), `test_get_model_info_license_fields_match_LicenseWarning_registry` (grupo `True`), `test_get_model_info_license_url` (URL fijo del `LICENSE` de v1, también para el tiny) y `test_get_model_info_weights_location_for_each_adapter` (`(model_id, True, False)`); `"h2ofm"` en `backends` de `test_get_model_info_does_not_import_backend_libraries`. Recomendado: `test_get_model_info_output_TimeH2O` como `test_get_model_info_output_TimesFM3`, con el tiny, que cubre a la vez el URL fijo del `LICENSE` de v1 y `weights_repo_id == model_id` (`get_model_info` resuelve el `None` de la clase al `model_id`) |
 | `test_check_exog_columns.py` | Importar; `"h2oai/timeh2o-v1"` en `_EXOG_ADAPTERS` y `_FUTURE_ONLY_ADAPTERS` (no en `_PAST_ONLY_ADAPTERS`); `(TimeH2OAdapter, False)` en `test_adapters_declare_supports_past_only_covariates` |
