@@ -1,6 +1,6 @@
 """
-Execute the skeleton of the report with the real backend (h2ofm 0.43.1 and
-the TimeH2O weights) and with the fake of `fake_timeh2o.py`:
+Check `TimeH2OAdapter` of the package with the real backend (h2ofm 0.43.1
+and the TimeH2O weights) and with `FakeTimeH2O`, the fake of the tests:
 
 0. Contract and parameters (no weights): required class attributes of
    PR #1450, `get_params`, `set_params`, `clone`, validation, reserved
@@ -24,35 +24,27 @@ the TimeH2O weights) and with the fake of `fake_timeh2o.py`:
    booleans, infinite values, float32 values, an indicator seen in the
    context, a calendar feature, the message, the location of the warning,
    and no warning with the tiny checkpoint. The warning is a method of the
-   adapter (annex C of the report): some cases go through `predict` and the
+   adapter (decision D15 of the report): some cases go through `predict` and the
    others call `TimeH2OAdapter._warn_if_constant_known_covariates`
    directly.
 5c. Boolean columns that reach the adapter as `object` (a missing context
    timestamp filled by `FoundationModel`) are passed as 0/1 numbers.
 6. Tiny checkpoint with exog (the backend ignores it with a warning).
-7. The fake backend with the skeleton.
+7. The fake backend with the adapter.
 
-The skeleton relies on PR #1450 (skforecast/skforecast#1450, merged in
-`0.27.x` on 2026-11-05), so it must run against a skforecast that includes
-it (`0.27.x` from commit fc7efd0). Last run against `0.28.x` (f8356bb9a) on
-2026-12-01 with pandas 3.1.1: 68 checks, also with `--package` against the
-adapter of the branch (65 before the review of part 1, which left the
-warning for an exactly constant context only). Until that day the warning
-for flat known covariates
-was a shared helper and there were 67 checks, run with pandas 3.1.1 and
-with pandas 2.3.3.
+It imports the adapter and `FakeTimeH2O` from skforecast and asserts that
+the adapter and its licence entry are registered. Last run on 2026-12-02
+against the adapter of commit 7fe0dc180, with pandas 3.1.1: 68 checks.
 
-Usage, from this folder after `extract_skeleton.py`:
+Until the adapter was implemented, the script checked by default the code
+block of the report (extracted by `extract_skeleton.py`) and `--package`
+selected the adapter of the package. The report no longer holds that block
+(the long version is in commit 702c55397), so only the package is checked;
+`--package` is still accepted.
 
-    HF_HUB_OFFLINE=1 python -W ignore run_checks.py > run_checks.log 2>&1
+Usage, from this folder:
 
-By default it checks the code extracted from the report and registers it at
-runtime, overwriting any `TimeH2OAdapter` of the installed package. Once the
-adapter is implemented, `--package` checks the package instead: it imports
-the adapter and `FakeTimeH2O` from skforecast and only asserts
-that the adapter and its licence entry are registered (no extraction needed):
-
-    HF_HUB_OFFLINE=1 python -W ignore run_checks.py --package > run_checks_package.log 2>&1
+    HF_HUB_OFFLINE=1 python -W ignore run_checks.py --package > run_checks.log 2>&1
 """
 import inspect
 import os
@@ -62,17 +54,10 @@ import warnings
 import numpy as np
 import pandas as pd
 
-PACKAGE = "--package" in sys.argv[1:]
-if PACKAGE:
-    from skforecast.foundation import _adapters as sk
-    from skforecast.foundation.tests.tests_foundation_models.fixtures_adapters import (
-        FakeTimeH2O,
-    )
-else:
-    sys.path.insert(0, ".")
-    import timeh2o_skeleton as sk
-    from license_entry import LICENSE_ENTRY
-    from fake_timeh2o import FakeTimeH2O
+from skforecast.foundation import _adapters as sk
+from skforecast.foundation.tests.tests_foundation_models.fixtures_adapters import (
+    FakeTimeH2O,
+)
 from sklearn.base import clone  # noqa: E402
 from skforecast.exceptions import (  # noqa: E402
     FeatureOutOfRangeWarning, IgnoredArgumentWarning, LicenseWarning,
@@ -90,13 +75,9 @@ STEPS = 24
 assert "requires_equal_length_context" in _AdapterBase._REQUIRED_CLASS_ATTRIBUTES, (
     "run against a skforecast that includes PR #1450 (see the docstring)"
 )
-if PACKAGE:
-    assert _adapters._ADAPTER_REGISTRY["h2oai/timeh2o"] is TimeH2OAdapter
-    assert "h2oai/timeh2o" in _utils._MODEL_LICENSES
-else:
-    _adapters._ADAPTER_REGISTRY["h2oai/timeh2o"] = TimeH2OAdapter
-    _utils._MODEL_LICENSES.update(LICENSE_ENTRY)
-print(f"mode: {'package' if PACKAGE else 'report skeleton'}", flush=True)
+assert _adapters._ADAPTER_REGISTRY["h2oai/timeh2o"] is TimeH2OAdapter
+assert "h2oai/timeh2o" in _utils._MODEL_LICENSES
+print("mode: package", flush=True)
 
 ok = []
 
