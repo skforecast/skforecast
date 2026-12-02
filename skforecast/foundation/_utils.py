@@ -345,6 +345,14 @@ _MODEL_LICENSES: dict[str, tuple[str, str | None, bool, str | None]] = {
         "Timestral Modified MIT License (no rights for companies with a monthly "
         "revenue above USD 20 million)",
     ),
+    # The two checkpoints publish the same LICENSE file.
+    "h2oai/timeh2o": (
+        "h2o-model-non-commercial-licence-v1.0",
+        "https://huggingface.co/h2oai/timeh2o-v1/blob/main/LICENSE",
+        True,
+        "H2O Model Non-Commercial Licence v1.0 (non-commercial and "
+        "non-production use only)",
+    ),
 }
 
 

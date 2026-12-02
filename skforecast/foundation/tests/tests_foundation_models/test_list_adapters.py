@@ -27,6 +27,7 @@ def test_list_adapters_output():
         ("NoriAdapter", "Synthefy/Nori"),
         ("TSICLAdapter", "taharnbl/TS-ICL"),
         ("TimestralAdapter", "mistralai/Timestral-28M"),
+        ("TimeH2OAdapter", "h2oai/timeh2o-v1"),
     ]
 
     assert all(isinstance(info, FoundationModelInfo) for info in adapters)

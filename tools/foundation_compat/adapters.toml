@@ -76,3 +76,11 @@ model_id = "mistralai/Timestral-5M"
 adapter = "TiRex2Adapter"
 backend_package = "tirex-2"
 model_id = "NX-AI/TiRex-2"
+
+# The default checkpoint, not the tiny one, which ignores the covariates.
+[timeh2o]
+adapter = "TimeH2OAdapter"
+backend_package = "h2ofm>=0.43"
+model_id = "h2oai/timeh2o-v1"
+# Gated repository: the account of HF_TOKEN must accept its conditions.
+secrets = ["HF_TOKEN"]

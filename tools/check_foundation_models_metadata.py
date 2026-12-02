@@ -50,6 +50,7 @@ EXTRA_MODEL_IDS = (
     "NX-AI/TiRex-2-gifteval-zs",
     "NX-AI/TiRex-2-gifteval-pretrain",
     "NX-AI/TiRex-2-fevbench",
+    "h2oai/timeh2o-v1-tiny",
 )
 
 
