@@ -1008,6 +1008,7 @@ def _count_past_only_warnings(record):
         ("priorlabs/tabpfn-ts", ["k"]),
         ("theforecastingcompany/t0-alpha", ["k"]),
         ("Synthefy/Nori", ["k"]),
+        ("h2oai/timeh2o-v1", ["k"]),
         ("google/timesfm-2.5-200m-pytorch", None),
         ("Salesforce/moirai-2.0-R-small", None),
     ],
