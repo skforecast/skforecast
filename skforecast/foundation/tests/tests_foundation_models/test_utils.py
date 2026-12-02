@@ -209,8 +209,9 @@ def test_get_model_license_output_when_model_id_is_not_registered():
         "priorlabs/tabpfn-ts",
         "taharnbl/TS-ICL",
         "mistralai/Timestral-28M",
+        "yhatlabs/ChakraTS-OS-10M",
     ],
-    ids=["timesfm-3.0", "moirai", "tabpfn-ts", "tsicl", "timestral"],
+    ids=["timesfm-3.0", "moirai", "tabpfn-ts", "tsicl", "timestral", "chakrats"],
 )
 def test_warn_if_non_commercial_warns_for_registered_prefixes(model_id):
     """

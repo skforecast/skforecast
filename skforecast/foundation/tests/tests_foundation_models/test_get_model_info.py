@@ -181,6 +181,8 @@ def test_get_model_info_output_Timestral():
          ("TimestralAdapter", 4096,
           "timestral @ git+https://github.com/mistralai/timestral.git",
           True, True, False)),
+        ("yhatlabs/ChakraTS-OS-10M",
+         ("ChakraTSAdapter", 32768, "yhatmodels>=0.1.2", True, True, False)),
     ],
     ids=lambda x: str(x),
 )
@@ -206,6 +208,7 @@ def test_get_model_info_output_for_each_adapter(model_id, expected):
     [
         ("autogluon/chronos-2-small", None),
         ("soda-inria/tabicl", None),
+        ("yhatlabs/ChakraTS-OS-10M", None),
         ("google/timesfm-2.5-200m-pytorch", (0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9)),
         ("Salesforce/moirai-2.0-R-small", (0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9)),
         ("NX-AI/TiRex-2", (0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9)),
@@ -236,6 +239,7 @@ def test_get_model_info_supported_quantiles(model_id, expected):
         ("priorlabs/tabpfn-ts", "priorlabs/tabpfn", True),
         ("taharnbl/TS-ICL", "taharnbl/TS-ICL", True),
         ("mistralai/Timestral-209M", "mistralai/Timestral", True),
+        ("yhatlabs/ChakraTS-OS-10M", "yhatlabs/ChakraTS-OS", True),
         ("autogluon/chronos-2-small", "autogluon/chronos-2", False),
         ("amazon/chronos-2", "amazon/chronos-2", False),
         ("google/timesfm-2.5-200m-pytorch", "google/timesfm-2.5", False),
@@ -276,6 +280,8 @@ def test_get_model_info_license_fields_match_LicenseWarning_registry(
         ("taharnbl/TS-ICL", "https://huggingface.co/taharnbl/TS-ICL/blob/main/LICENSE"),
         ("mistralai/Timestral-5M",
          "https://huggingface.co/mistralai/Timestral-209M/blob/main/LICENSE"),
+        ("yhatlabs/ChakraTS-OS-10M",
+         "https://huggingface.co/yhatlabs/ChakraTS-OS-10M/blob/main/LICENSE.md"),
     ],
     ids=lambda x: str(x),
 )
@@ -309,6 +315,7 @@ def test_get_model_info_license_url(model_id, expected):
         ("taharnbl/TS-ICL", ("taharnbl/TS-ICL", True, False)),
         ("mistralai/Timestral-123M", ("mistralai/Timestral-123M", True, False)),
         ("NX-AI/TiRex-2", ("NX-AI/TiRex-2", True, False)),
+        ("yhatlabs/ChakraTS-OS-10M", ("yhatlabs/ChakraTS-OS-10M", True, True)),
     ],
     ids=lambda x: str(x),
 )
@@ -351,7 +358,7 @@ def test_get_model_info_does_not_import_backend_libraries():
     """
     backends = [
         "chronos", "timesfm", "uni2ts", "tabicl", "tabpfn_time_series",
-        "t0", "tsicl", "synthefy_nori", "timestral", "tirex2",
+        "t0", "tsicl", "synthefy_nori", "timestral", "tirex2", "yhatmodels",
     ]
     code = (
         "import sys\n"

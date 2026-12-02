@@ -1,6 +1,6 @@
 # Foundation backends compatibility
 
-Checks that each foundation model adapter of `skforecast/foundation` still works with its backend library (`chronos-forecasting`, `timesfm`, `uni2ts`, `tabicl`, `tabpfn-time-series`, `tfc-t0`, `synthefy-nori`, `tsicl`, `timestral`, `tirex-2`).
+Checks that each foundation model adapter of `skforecast/foundation` still works with its backend library (`chronos-forecasting`, `timesfm`, `uni2ts`, `tabicl`, `tabpfn-time-series`, `tfc-t0`, `synthefy-nori`, `tsicl`, `timestral`, `tirex-2`, `yhatmodels`).
 
 Those libraries release often and change their API without notice, and the unit tests of the adapters use fakes of them, so they stay green when a backend changes. This check installs the real backend of each adapter in its own environment and runs two levels of tests against it.
 
@@ -45,7 +45,7 @@ skforecast is installed from the checkout with its core dependencies only, in th
 
 Pull requests to the release branches (`*.x`) do not run the workflow: their changes are checked by the next scheduled run. Neither do the pull requests of Dependabot. To check a change of an adapter right away, run `run.py` locally or launch the workflow by hand on the branch (Actions > Foundation Backends Compatibility > Run workflow), which is possible once the workflow is on `main`.
 
-Secrets of the repository: `HF_TOKEN` and `TABPFN_TOKEN`. They are exposed to third-party packages that are not pinned, so use read-only tokens of a dedicated account. Without `TABPFN_TOKEN` (for example in pull requests from forks), the smoke tests of TabPFN are reported as skipped.
+Secrets of the repository: `HF_TOKEN`, `TABPFN_TOKEN` and `YHAT_MODELS_TOKEN` (the license token of a yhatlabs.com account that has accepted the ChakraTS license; it cannot call any paid API). They are exposed to third-party packages that are not pinned, so use read-only tokens of a dedicated account. Without `TABPFN_TOKEN` or `YHAT_MODELS_TOKEN` (for example in pull requests from forks), the smoke tests of TabPFN or ChakraTS are reported as skipped.
 
 ## Maintenance
 

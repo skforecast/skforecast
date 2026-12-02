@@ -71,7 +71,7 @@ jobs:
       matrix:
         # Same entries as tools/foundation_compat/adapters.toml (checked by
         # the unit test test_backends_compat_config.py).
-        adapter: [chronos, timesfm25, timesfm3, moirai, tabicl, tabpfn, t0, nori, tsicl, timestral, tirex2]
+        adapter: [chronos, timesfm25, timesfm3, moirai, tabicl, tabpfn, t0, nori, tsicl, timestral, tirex2, chakrats]
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -104,6 +104,7 @@ jobs:
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           TABPFN_TOKEN: ${{ secrets.TABPFN_TOKEN }}
+          YHAT_MODELS_TOKEN: ${{ secrets.YHAT_MODELS_TOKEN }}
 
       - name: Upload result
         if: always()
