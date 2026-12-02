@@ -345,7 +345,7 @@ _MODEL_LICENSES: dict[str, tuple[str, str | None, bool, str | None]] = {
         "Timestral Modified MIT License (no rights for companies with a monthly "
         "revenue above USD 20 million)",
     ),
-    "yhatlabs/ChakraTS-OS": (
+    "yhatlabs/ChakraTS": (
         "chakra-nc-1.0",
         "https://huggingface.co/yhatlabs/ChakraTS-OS-10M/blob/main/LICENSE.md",
         True,

@@ -206,7 +206,7 @@ BACKEND_CONTRACTS = {
         {
             "target": "yhatmodels:ChakraTS.from_pretrained",
             "n_positional": 1,
-            "kwargs": ["device", "accept_license"],
+            "kwargs": ["device"],
         },
         {
             "target": "yhatmodels:ChakraTS.forecast",

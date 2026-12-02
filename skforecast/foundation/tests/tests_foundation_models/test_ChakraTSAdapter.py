@@ -47,7 +47,10 @@ def test_ChakraTSAdapter_init_default_params():
     assert adapter.context_ is None
     assert adapter.context_exog_ is None
     assert adapter.is_fitted is False
-    assert ChakraTSAdapter.SUPPORTED_QUANTILES is None
+    assert ChakraTSAdapter.SUPPORTED_QUANTILES == [
+        0.01, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5,
+        0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95, 0.99,
+    ]
     assert ChakraTSAdapter.allow_exog is True
     assert ChakraTSAdapter.supports_past_only_covariates is True
     assert ChakraTSAdapter.supports_categorical_covariates is True
@@ -59,7 +62,7 @@ def test_ChakraTSAdapter_init_default_params():
     assert ChakraTSAdapter.requires_provider_auth is True
     assert ChakraTSAdapter.weights_repo_id is None
     assert ChakraTSAdapter.weights_in_hf_cache is True
-    assert ChakraTSAdapter.backend_package == "yhatmodels>=0.1.2"
+    assert ChakraTSAdapter.backend_package == "yhatmodels>=0.1.3"
     assert ChakraTSAdapter.default_model_id == "yhatlabs/ChakraTS-OS-10M"
 
 
@@ -237,10 +240,10 @@ def test_ChakraTSAdapter_predict_maps_target_and_covariates():
         ([0.1, 0.5, 0.9], [0.1, 0.5, 0.9], [0.1, 0.5, 0.9]),
         ([0.9, 0.1, 0.5], [0.1, 0.5, 0.9], [0.9, 0.1, 0.5]),
         ([0.5, 0.1, 0.5], [0.1, 0.5], [0.5, 0.1, 0.5]),
-        ((0.025, 0.975), [0.025, 0.975], [0.025, 0.975]),
-        ([0.001, 0.999], [0.001, 0.999], [0.001, 0.999]),
+        ((0.05, 0.95), [0.05, 0.95], [0.05, 0.95]),
+        ([0.99, 0.01], [0.01, 0.99], [0.99, 0.01]),
     ],
-    ids=["point", "sorted", "unsorted", "duplicated", "off_grid", "outside_grid"],
+    ids=["point", "sorted", "unsorted", "duplicated", "tuple", "grid_ends"],
 )
 def test_ChakraTSAdapter_predict_returns_quantiles_in_requested_order(
     quantiles, expected_query, expected_levels
@@ -248,9 +251,8 @@ def test_ChakraTSAdapter_predict_returns_quantiles_in_requested_order(
     """
     Test that the backend is asked for the sorted unique levels, as it returns
     them, and that the columns are reordered to the requested order, with
-    duplicates repeated. A point forecast is the median. Levels off the native
-    grid, and outside it, are forwarded since the backend interpolates and
-    extrapolates them. The fake returns each level plus the last value (4).
+    duplicates repeated. A point forecast is the median. The fake returns each
+    level plus the last value (4).
     """
     model = FakeChakraTS()
     adapter = ChakraTSAdapter("yhatlabs/ChakraTS-OS-10M", model=model)
@@ -264,23 +266,25 @@ def test_ChakraTSAdapter_predict_returns_quantiles_in_requested_order(
 
 
 @pytest.mark.parametrize(
-    "quantiles",
-    [[0.0], [1.0], [0.5, 1.0]],
+    "quantiles, bad",
+    [([0.0], 0.0), ([1.0], 1.0), ([0.5, 0.025], 0.025), ([0.37], 0.37)],
     ids=lambda q: f"quantiles={q}",
 )
-def test_ChakraTSAdapter_predict_ValueError_when_quantile_not_in_open_interval(
-    quantiles
+def test_ChakraTSAdapter_predict_ValueError_when_quantile_not_supported(
+    quantiles, bad
 ):
     """
-    Test that the levels 0 and 1, which FoundationModel accepts, raise a
-    ValueError before the backend is called, since ChakraTS forecasts levels
-    strictly between 0 and 1.
+    Test that a level outside the 21 native levels of ChakraTS (including 0
+    and 1, which FoundationModel accepts) raises a ValueError before the
+    backend is called.
     """
     model = FakeChakraTS()
     adapter = ChakraTSAdapter("yhatlabs/ChakraTS-OS-10M", model=model)
 
     err_msg = re.escape(
-        "ChakraTS forecasts quantile levels strictly between 0 and 1."
+        f"ChakraTS only supports quantile levels "
+        f"{ChakraTSAdapter.SUPPORTED_QUANTILES}. Got {bad!r}. "
+        f"Quantile interpolation is not supported."
     )
     with pytest.raises(ValueError, match=err_msg):
         adapter.predict(2, context, None, None, quantiles)
@@ -521,7 +525,7 @@ def test_ChakraTSAdapter_load_model_ImportError_when_backend_missing_no_LicenseW
 
     err_msg = re.escape(
         'yhatmodels is required for ChakraTSAdapter. Install it with '
-        '`pip install "yhatmodels>=0.1.2"`.'
+        '`pip install "yhatmodels>=0.1.3"`.'
     )
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
@@ -530,22 +534,22 @@ def test_ChakraTSAdapter_load_model_ImportError_when_backend_missing_no_LicenseW
     assert not any(issubclass(w.category, LicenseWarning) for w in caught)
 
 
-@pytest.mark.parametrize("installed", ["0.1.1", "0.0.9"], ids=lambda v: f"yhatmodels={v}")
-def test_ChakraTSAdapter_load_model_ImportError_when_yhatmodels_older_than_0_1_2(
+@pytest.mark.parametrize("installed", ["0.1.2", "0.0.9"], ids=lambda v: f"yhatmodels={v}")
+def test_ChakraTSAdapter_load_model_ImportError_when_yhatmodels_older_than_0_1_3(
     monkeypatch, installed
 ):
     """
     Test that _load_model raises an ImportError with the upgrade instruction
-    when the installed yhatmodels is older than 0.1.2, before loading the
+    when the installed yhatmodels is older than 0.1.3, before loading the
     weights.
     """
     fake_yhatmodels_module(monkeypatch, version=installed)
     adapter = ChakraTSAdapter(model_id="yhatlabs/ChakraTS-OS-10M")
 
     err_msg = re.escape(
-        f"ChakraTSAdapter requires `yhatmodels>=0.1.2`, but yhatmodels "
+        f"ChakraTSAdapter requires `yhatmodels>=0.1.3`, but yhatmodels "
         f"{installed} is installed. Upgrade with "
-        f'`pip install -U "yhatmodels>=0.1.2"`.'
+        f'`pip install -U "yhatmodels>=0.1.3"`.'
     )
     with pytest.raises(ImportError, match=err_msg):
         adapter._load_model()
@@ -564,8 +568,8 @@ def test_ChakraTSAdapter_load_model_LicenseWarning_and_forwards_arguments(
     Test that _load_model issues a LicenseWarning, forwards the model_id and
     the device to `ChakraTS.from_pretrained` (`None` for "auto", so
     yhatmodels chooses it), leaves the license acceptance to yhatmodels
-    (`accept_license=False`, since `requires_provider_auth` is `True`), and
-    is a no-op once the model is loaded.
+    (`accept_license` keeps its default, `False`), and is a no-op once the
+    model is loaded.
     """
     fake_yhatmodels_module(monkeypatch)
     adapter = ChakraTSAdapter(model_id="yhatlabs/ChakraTS-OS-10M", device=device)
@@ -594,22 +598,23 @@ def test_ChakraTSAdapter_load_model_LicenseWarning_and_forwards_arguments(
     assert caught == []
 
 
-def test_ChakraTSAdapter_load_model_accepts_license_when_no_provider_auth(
-    monkeypatch
+@pytest.mark.parametrize("provider_auth", [True, False], ids=lambda v: f"requires_provider_auth={v}")
+def test_ChakraTSAdapter_load_model_never_accepts_license_for_the_user(
+    monkeypatch, provider_auth
 ):
     """
-    Test that, when `requires_provider_auth` is `False`, `_load_model` tells
-    yhatmodels that the license was accepted through skforecast
-    (`accept_license=True`), so the LicenseWarning is the only notice.
+    Test that the adapter never accepts the license on the user's behalf:
+    `accept_license` stays `False` whatever `requires_provider_auth` says,
+    since that attribute is metadata only.
     """
     fake_yhatmodels_module(monkeypatch)
-    monkeypatch.setattr(ChakraTSAdapter, "requires_provider_auth", False)
+    monkeypatch.setattr(ChakraTSAdapter, "requires_provider_auth", provider_auth)
     adapter = ChakraTSAdapter(model_id="yhatlabs/ChakraTS-OS-10M")
 
     with pytest.warns(LicenseWarning):
         adapter._load_model()
 
-    assert FakeChakraTS.loaded_with["accept_license"] is True
+    assert FakeChakraTS.loaded_with["accept_license"] is False
 
 
 def test_ChakraTSAdapter_load_model_is_noop_when_model_injected():
@@ -685,7 +690,7 @@ def test_FoundationModel_ChakraTS_predict_one_backend_call_when_heterogeneous_se
 
 @pytest.mark.parametrize(
     "interval",
-    [[0.025, 0.975], 0.95],
+    [[0.05, 0.95], 0.9],
     ids=lambda x: f"interval={x}",
 )
 def test_ForecasterFoundation_ChakraTS_predict_interval_and_quantiles_output(
@@ -693,9 +698,8 @@ def test_ForecasterFoundation_ChakraTS_predict_interval_and_quantiles_output(
 ):
     """
     Test that ForecasterFoundation maps the median and the bounds of an
-    interval to the right quantiles of ChakraTS, including levels off its
-    native grid (2.5% and 97.5%, also from a float coverage), and keeps the
-    requested order in predict_quantiles. The model is injected after the
+    interval (also from a float coverage) to the right quantiles of ChakraTS,
+    and keeps the requested order in predict_quantiles. The model is injected after the
     construction of the forecaster, which clones the estimator without it.
     """
     y = pd.Series(
@@ -714,10 +718,78 @@ def test_ForecasterFoundation_ChakraTS_predict_interval_and_quantiles_output(
 
     np.testing.assert_array_almost_equal(
         intervals[["pred", "lower_bound", "upper_bound"]].to_numpy(),
-        [[4.5, 4.025, 4.975], [4.5, 4.025, 4.975]],
+        [[4.5, 4.05, 4.95], [4.5, 4.05, 4.95]],
     )
     assert list(quantiles.columns) == ["level", "q_0.9", "q_0.5", "q_0.1"]
     np.testing.assert_array_almost_equal(
         quantiles[["q_0.9", "q_0.5", "q_0.1"]].to_numpy(),
         [[4.9, 4.5, 4.1], [4.9, 4.5, 4.1]],
+    )
+
+
+# Tests ChakraTSAdapter with the yhatmodels backend
+# ==============================================================================
+def test_ChakraTSAdapter_predict_same_forecast_alone_and_with_other_series():
+    """
+    Test, with the real yhatmodels backend, that the forecast of a series does
+    not depend on the other series of the call: predicted alone and together
+    with series of other lengths, with other covariates (numeric) or none, and
+    with NaN values, it is the same up to float32 rounding. Its own covariates
+    are numeric and categorical. The model is a small one with random weights
+    (`ChakraTS.from_config`), so nothing is downloaded.
+    """
+    yhatmodels = pytest.importorskip("yhatmodels")
+    model = yhatmodels.ChakraTS.from_config(seed=0, device="cpu")
+    adapter = ChakraTSAdapter("yhatlabs/ChakraTS-OS-10M", model=model)
+    rng = np.random.default_rng(123)
+    steps = 12
+
+    def make_series(n):
+        idx = pd.date_range("2024-01-01", periods=n, freq="h")
+        values = 10 + 3 * np.sin(np.arange(n) * 2 * np.pi / 24) + rng.normal(0, 0.3, n)
+        return pd.Series(values, index=idx)
+
+    def future_index(series):
+        return pd.date_range(
+            series.index[-1] + pd.Timedelta(hours=1), periods=steps, freq="h"
+        )
+
+    target = make_series(200)
+    target_exog = pd.DataFrame(
+        {
+            "temp": rng.normal(size=200),
+            "day": pd.Categorical(
+                np.where((np.arange(200) // 24) % 7 >= 5, "we", "wd")
+            ),
+        },
+        index=target.index,
+    )
+    target_future = pd.DataFrame(
+        {"temp": rng.normal(size=steps), "day": pd.Categorical(["wd"] * steps)},
+        index=future_index(target),
+    )
+    short = make_series(80)
+    short.iloc[10:20] = np.nan
+    long = make_series(500)
+    long_exog = pd.DataFrame({"x": rng.normal(size=500)}, index=long.index)
+    long_future = pd.DataFrame(
+        {"x": rng.normal(size=steps)}, index=future_index(long)
+    )
+    levels = [0.1, 0.5, 0.9]
+
+    alone = adapter.predict(
+        steps, {"t": target}, {"t": target_exog}, {"t": target_future}, levels
+    )
+    together = adapter.predict(
+        steps,
+        {"short": short, "t": target, "long": long},
+        {"short": None, "t": target_exog, "long": long_exog},
+        {"short": None, "t": target_future, "long": long_future},
+        levels,
+    )
+    short_alone = adapter.predict(steps, {"short": short}, None, None, levels)
+
+    np.testing.assert_allclose(together["t"], alone["t"], rtol=1e-5, atol=1e-5)
+    np.testing.assert_allclose(
+        together["short"], short_alone["short"], rtol=1e-5, atol=1e-5
     )

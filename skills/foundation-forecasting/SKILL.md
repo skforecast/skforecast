@@ -162,7 +162,7 @@ predictions = forecaster.predict_quantiles(
 # Columns: ['level', 'q_0.1', 'q_0.5', 'q_0.9']
 ```
 
-For TimesFM (2.5 and 3.0), Moirai-2 and TiRex-2, requested quantiles must be a subset of `[0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]`. TS-ICL accepts any level on a finer 0.01 grid in `[0.01, 0.99]` (e.g. `0.05`, `0.37`); off-grid levels raise a `ValueError`. Timestral returns 21 fixed levels: `0.01`, `0.05`, every multiple of `0.05` up to `0.95`, and `0.99`; any other level raises a `ValueError`. Chronos-2, TabICL, TabPFN-TS, TFC-T0, Nori and ChakraTS support any quantile in `(0, 1)` (ChakraTS forecasts the same 21 levels as Timestral and interpolates the others).
+For TimesFM (2.5 and 3.0), Moirai-2 and TiRex-2, requested quantiles must be a subset of `[0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]`. TS-ICL accepts any level on a finer 0.01 grid in `[0.01, 0.99]` (e.g. `0.05`, `0.37`); off-grid levels raise a `ValueError`. Timestral and ChakraTS return 21 fixed levels: `0.01`, `0.05`, every multiple of `0.05` up to `0.95`, and `0.99`; any other level raises a `ValueError`. Chronos-2, TabICL, TabPFN-TS, TFC-T0 and Nori support any quantile in `(0, 1)`.
 
 ## Choosing a Model
 
@@ -179,7 +179,7 @@ For TimesFM (2.5 and 3.0), Moirai-2 and TiRex-2, requested quantiles must be a s
 | `taharnbl/TS-ICL` (EDF Lab)            | Yes  | 4096            | Past & future covariates, fine-grained (0.01) quantile grid |
 | `mistralai/Timestral-*` (Mistral AI)   | Yes  | 4096            | Long context, past, future and categorical covariates (the 209M checkpoint is the most accurate) |
 | `NX-AI/TiRex-2` (NX-AI)                | Yes  | 2048            | Past & future covariates, series with different covariates in one call, horizons up to 320 steps |
-| `yhatlabs/ChakraTS-OS-10M` (YHat Labs) | Yes  | 32768           | Small (10.6M parameters, fast on CPU), past, future and categorical covariates, any quantile level |
+| `yhatlabs/ChakraTS-OS-10M` (YHat Labs) | Yes  | 32768           | Small (10.6M parameters, fast on CPU), past, future and categorical covariates, 21 quantile levels |
 
 The adapter is resolved automatically from the `model_id` prefix — no need to import adapter classes directly.
 
@@ -295,7 +295,7 @@ automatically to the last `context_length` observations.
 10. **Predicting without `exog` after fitting with exog on TabICL, TabPFN-TS, T0 or Nori**: the historical columns are ignored (`IgnoredArgumentWarning`) and the forecast uses no covariates, as if the model had been fitted without exog. Only Chronos-2, TS-ICL, TimesFM 3.0, Timestral, TiRex-2 and ChakraTS use them as past-only covariates.
 11. **Timestral with a known covariate that is constant over the context and changes over the horizon** (a price that has not moved, or a 0/1 holiday or promotion indicator that is 0 over the whole context): the upper quantiles, and sometimes the median, can become very large ([mistralai/timestral#7](https://github.com/mistralai/timestral/issues/7)). The adapter issues a `FeatureOutOfRangeWarning` naming the series and columns; set the historical values of those columns to NaN. With known covariates, Timestral's forecast of the first steps also depends on `steps`, so do not compare backtests with a different `steps` step by step.
 12. **Asking TiRex-2 for more than 320 steps**: `NX-AI/TiRex-2` forecasts at most 320 steps ahead (`future_len` of the checkpoint; 928 for the gifteval checkpoints), so a longer `steps` raises a `ValueError` (the backend would silently return a shorter forecast). Use another adapter for longer horizons.
-13. **Loading ChakraTS for the first time in an unattended run** (CI, an executed notebook): `yhatmodels` asks once to accept the license with a yhatlabs.com account before the first download and waits for the browser. Set `YHAT_MODELS_TOKEN` to the token of an account that has accepted it, and `YHATMODELS_NONINTERACTIVE=1` so that a missing acceptance raises a `LicenseNotAcceptedError` at once.
+13. **Loading ChakraTS for the first time in an unattended run** (CI, an executed notebook): `yhatmodels` asks once to accept the license with a yhatlabs.com account before the first download and waits for the browser. Set `YHAT_MODELS_TOKEN` to the token of an account that has accepted it (or run `yhatmodels accept-license` once), and `YHATMODELS_NONINTERACTIVE=1` so that a missing acceptance raises a `LicenseNotAcceptedError` at once. skforecast never accepts the license on the user's behalf.
 
 ## References
 

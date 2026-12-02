@@ -6636,9 +6636,10 @@ class ChakraTSAdapter(_AdapterBase):
     supports_nan_in_series : bool
         Whether the backend accepts NaN values in the series used as context.
         `True`: NaN values are treated as missing observations.
-    SUPPORTED_QUANTILES : list, None
-        Quantile levels accepted by the backend. `None` means any level in
-        `(0, 1)`.
+    SUPPORTED_QUANTILES : list
+        Quantile levels accepted by the backend. ChakraTS forecasts 21 native
+        levels (`0.01`, `0.05`, every multiple of `0.05` up to `0.95`, and
+        `0.99`), so requesting any other level raises a `ValueError`.
     requires_hf_auth : bool
         Whether the checkpoints served by this adapter are gated on the
         Hugging Face Hub. `False` for ChakraTS.
@@ -6665,13 +6666,10 @@ class ChakraTSAdapter(_AdapterBase):
 
     Notes
     -----
-    ChakraTS forecasts 21 quantile levels natively: 0.01, 0.05, every
-    multiple of 0.05 up to 0.95, and 0.99. Any other level in `(0, 1)` is
-    interpolated linearly between them by `yhatmodels`, and a level below 0.01
-    or above 0.99 is extrapolated linearly. The point forecast is the median
-    (quantile 0.5). There is no horizon ceiling: horizons longer than 768
-    steps are forecast in blocks, each continuing from the median of the
-    previous one.
+    ChakraTS forecasts the 21 quantile levels in `SUPPORTED_QUANTILES`. The
+    point forecast is the median (quantile 0.5). There is no horizon ceiling:
+    horizons longer than 768 steps are forecast in blocks, each continuing
+    from the median of the previous one.
 
     For each series, columns present in its future `exog` become known
     covariates spanning `context + horizon`, built by concatenating the
@@ -6688,15 +6686,22 @@ class ChakraTSAdapter(_AdapterBase):
     together; the forecast of a series then depends on the other series of
     the call.
 
-    The pre-trained weights are released under the Chakra Non-Commercial
-    Model License v1.0, so loading them raises a `LicenseWarning`. Before the
-    first download, `yhatmodels` checks that the user has accepted the license
-    with a yhatlabs.com account: it opens the license page in a browser once,
-    or reads a token from the `YHAT_MODELS_TOKEN` environment variable (CI).
-    Weights already in the Hugging Face cache are not checked. In unattended
-    runs (CI, executed notebooks), set `YHATMODELS_NONINTERACTIVE=1` so that a
-    missing acceptance raises an error at once instead of waiting for the
-    browser.
+    **License.** The ChakraTS-OS weights are licensed under the Chakra
+    Non-Commercial Model License v1.0 [3]_ for Non-Commercial Purposes only
+    (such as research, evaluation and benchmarking); any commercial use needs
+    a separate license from YHat Labs. Loading them raises a `LicenseWarning`.
+    The `yhatmodels` library code is licensed separately under Apache 2.0.
+    Built with ChakraTS-OS by YHat Labs.
+
+    Before the first download, `yhatmodels` checks that the user has accepted
+    the license with a yhatlabs.com account: it opens the license page in a
+    browser once, or reads a token from the `YHAT_MODELS_TOKEN` environment
+    variable (CI), or the user runs `yhatmodels accept-license` beforehand.
+    The adapter never accepts the license on the user's behalf. When the
+    license has not been accepted and `yhatmodels` cannot ask (no terminal or
+    notebook, or `YHATMODELS_NONINTERACTIVE=1`), loading raises an error that
+    explains how to accept it. Weights already in the Hugging Face cache are
+    not checked again.
 
     References
     ----------
@@ -6704,9 +6709,14 @@ class ChakraTSAdapter(_AdapterBase):
 
     .. [2] https://huggingface.co/yhatlabs/ChakraTS-OS-10M
 
+    .. [3] https://huggingface.co/yhatlabs/ChakraTS-OS-10M/blob/main/LICENSE.md
+
     """
 
-    SUPPORTED_QUANTILES: list[float] | None = None
+    SUPPORTED_QUANTILES: list[float] = [
+        0.01, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5,
+        0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95, 0.99,
+    ]
     allow_exog: bool = True
     supports_past_only_covariates: bool = True
     supports_categorical_covariates: bool = True
@@ -6715,14 +6725,10 @@ class ChakraTSAdapter(_AdapterBase):
     max_series_per_call: int | None = None
     supports_nan_in_series: bool = True
     requires_hf_auth: bool = False
-    # `True`: `yhatmodels` runs its own license acceptance before the first
-    # download. Set it to `False` to make the `LicenseWarning` the only notice:
-    # `_load_model` then passes `accept_license=True`, which tells `yhatmodels`
-    # that the user accepted the license through skforecast.
     requires_provider_auth: bool = True
     weights_repo_id: str | None = None
     weights_in_hf_cache: bool = True
-    backend_package: str = "yhatmodels>=0.1.2"
+    backend_package: str = "yhatmodels>=0.1.3"
     default_model_id: str = "yhatlabs/ChakraTS-OS-10M"
 
     _MODEL_ID_PREFIX: str = "yhatlabs/ChakraTS-OS"
@@ -6941,20 +6947,17 @@ class ChakraTSAdapter(_AdapterBase):
 
         Notes
         -----
-        A `ValueError` is raised if a requested quantile level is not strictly
-        between 0 and 1. `forecast` returns the levels sorted and without
+        A `ValueError` is raised if a requested quantile level is not one of
+        `SUPPORTED_QUANTILES`. `forecast` returns the levels sorted and without
         duplicates, so the adapter queries the sorted unique levels and
         reorders the columns to the requested order.
 
         """
 
-        requested = list(quantiles) if quantiles is not None else [0.5]
-        invalid = [q for q in requested if not 0.0 < q < 1.0]
-        if invalid:
-            raise ValueError(
-                f"ChakraTS forecasts quantile levels strictly between 0 and 1. "
-                f"Got {invalid}."
-            )
+        quantile_list = _validate_supported_quantiles(
+            quantiles, self.SUPPORTED_QUANTILES, "ChakraTS"
+        )
+        requested = quantile_list if quantile_list is not None else [0.5]
         query_levels = sorted(set(requested))
 
         self._load_model()
@@ -7118,15 +7121,17 @@ class ChakraTSAdapter(_AdapterBase):
         model is imported lazily from `yhatmodels` and loaded with
         `ChakraTS.from_pretrained`. An `ImportError` with the install
         instruction is raised if `yhatmodels` is not installed or is older
-        than 0.1.2. A `LicenseWarning` is issued immediately before the
+        than 0.1.3. A `LicenseWarning` is issued immediately before the
         weights are loaded.
 
-        While `requires_provider_auth` is `True`, `yhatmodels` runs its own
-        license acceptance before the first download and raises a
-        `LicenseNotAcceptedError`, with the steps to follow, when the license
-        has not been accepted and it cannot ask the user (no terminal or
-        notebook, or `YHATMODELS_NONINTERACTIVE=1`). In a notebook it opens
-        the license page in the browser and waits for the acceptance.
+        License acceptance is left entirely to `yhatmodels`: the adapter never
+        accepts the license on the user's behalf. Before the first download
+        `yhatmodels` checks for an acceptance (a token in `YHAT_MODELS_TOKEN`,
+        or an earlier `yhatmodels accept-license`); in a notebook or terminal
+        it opens the license page in the browser and waits for it. When it
+        cannot ask the user (no terminal or notebook, or
+        `YHATMODELS_NONINTERACTIVE=1`), it raises a `LicenseNotAcceptedError`
+        with the steps to accept the license.
 
         """
 
@@ -7149,13 +7154,13 @@ class ChakraTSAdapter(_AdapterBase):
             installed = None
 
         # Only the numeric components are compared, so that pre-releases
-        # (`0.1.2rc1`) are accepted. Without metadata the check is skipped.
+        # (`0.1.3rc1`) are accepted. Without metadata the check is skipped.
         release = tuple(
             int(part) for part in re.findall(r"\d+", installed or "")[:3]
         )
-        if release and release < (0, 1, 2):
+        if release and release < (0, 1, 3):
             raise ImportError(
-                f"ChakraTSAdapter requires `yhatmodels>=0.1.2`, but yhatmodels "
+                f"ChakraTSAdapter requires `yhatmodels>=0.1.3`, but yhatmodels "
                 f"{installed} is installed. Upgrade with "
                 f'`pip install -U "{self.backend_package}"`.'
             )
@@ -7164,8 +7169,7 @@ class ChakraTSAdapter(_AdapterBase):
 
         self._model = ChakraTS.from_pretrained(
             self.model_id,
-            device         = None if self.device == "auto" else self.device,
-            accept_license = not self.requires_provider_auth,
+            device = None if self.device == "auto" else self.device,
         )
 
 

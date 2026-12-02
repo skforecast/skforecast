@@ -996,7 +996,7 @@ class FakeChakraTS:
         return forecasts
 
 
-def fake_yhatmodels_module(monkeypatch, version="0.1.2"):
+def fake_yhatmodels_module(monkeypatch, version="0.1.3"):
     """
     Patch `sys.modules` and `importlib.metadata.version` so that
     `ChakraTSAdapter._load_model` imports `FakeChakraTS` as
