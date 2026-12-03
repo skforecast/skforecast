@@ -18,6 +18,7 @@ from skforecast.foundation._adapters import (
     NoriAdapter,
     TimestralAdapter,
     TiRex2Adapter,
+    TimeH2OAdapter,
 )
 from .fixtures_adapters import y, y_wide, exog_shared, FakePipeline
 
@@ -37,6 +38,7 @@ _EXOG_ADAPTERS = [
     "google/timesfm-3.0-pytorch",
     "mistralai/Timestral-28M",
     "NX-AI/TiRex-2",
+    "h2oai/timeh2o-v1",
 ]
 _PAST_ONLY_ADAPTERS = [
     "autogluon/chronos-2-small",
@@ -50,6 +52,7 @@ _FUTURE_ONLY_ADAPTERS = [
     "priorlabs/tabpfn-ts",
     "theforecastingcompany/t0-alpha",
     "Synthefy/Nori",
+    "h2oai/timeh2o-v1",
 ]
 
 # s1 has 'B' in context but not in future (past-only column); s2 has 'Z' in
@@ -86,6 +89,7 @@ def _make_model(model_id="autogluon/chronos-2-small"):
         (TimesFM3Adapter, True),
         (TimestralAdapter, True),
         (TiRex2Adapter, True),
+        (TimeH2OAdapter, False),
     ],
     ids=lambda x: f"{getattr(x, '__name__', x)}",
 )

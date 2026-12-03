@@ -147,7 +147,7 @@ def _build_model_info(model_id: str, adapter_cls: type) -> FoundationModelInfo:
     default_context_length = (
         inspect.signature(adapter_cls).parameters["context_length"].default
     )
-    supported_quantiles = adapter_cls.SUPPORTED_QUANTILES
+    supported_quantiles = adapter_cls.supported_quantiles
     license_info = _get_model_license(model_id)
     if license_info is None:
         raise ValueError(

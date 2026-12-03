@@ -202,4 +202,19 @@ BACKEND_CONTRACTS = {
             "kwargs": ["prediction_length", "output_type"],
         },
     ],
+    "timeh2o": [
+        {
+            "target": "h2ofm:TimeH2O.from_pretrained",
+            "n_positional": 1,
+            "kwargs": ["device", "batch_size"],
+        },
+        {
+            "target": "h2ofm:TimeH2O.forecast_many",
+            "n_positional": 1,
+            "kwargs": ["horizon", "future_covariates", "quantile_levels"],
+        },
+        # The adapter reads `config.variate_attention` in every `predict` call.
+        {"target": "h2ofm:TimeH2O.config"},
+        {"target": "h2ofm.timeh2o:Forecast", "kwargs": ["quantiles"]},
+    ],
 }

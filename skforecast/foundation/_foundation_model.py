@@ -41,7 +41,7 @@ class FoundationModel:
 
     Currently supports Amazon Chronos-2, Google TimesFM 2.5 and 3.0, Salesforce
     Moirai-2, TabICLv2, TabPFN-TS, TFC-T0, Synthefy Nori, EDF Lab TS-ICL,
-    Mistral AI Timestral and NX-AI TiRex-2.
+    Mistral AI Timestral, NX-AI TiRex-2 and H2O.ai TimeH2O.
     For full skforecast ecosystem integration (backtesting, model selection, etc.)
     use `ForecasterFoundation` instead.
 
@@ -102,6 +102,11 @@ class FoundationModel:
 
         - `'NX-AI/TiRex-2'`
 
+        H2O.ai TimeH2O (supports `exog`; the tiny checkpoint ignores it):
+
+        - `'h2oai/timeh2o-v1'`
+        - `'h2oai/timeh2o-v1-tiny'`
+
         See References for links to model documentation and model cards.
     **kwargs :
         Additional keyword arguments forwarded to the underlying adapter.
@@ -151,6 +156,9 @@ class FoundationModel:
         - **NX-AI TiRex-2** (`TiRex2Adapter`): `context_length` (int, default
           2048), `device` (str, default `'auto'`), `predict_kwargs` (dict,
           default None).
+        - **H2O.ai TimeH2O** (`TimeH2OAdapter`): `context_length` (int,
+          default 16384), `device` (str, default `'auto'`), `batch_size`
+          (int, default 64), `predict_kwargs` (dict, default None).
 
     Attributes
     ----------
@@ -236,7 +244,7 @@ class FoundationModel:
     - `device_map` (plus `torch_dtype`), HuggingFace `from_pretrained`
       style: Chronos, T0.
     - `device` string, resolved internally to a concrete accelerator:
-      Moirai, TS-ICL, TimesFM 3.0, Timestral, TiRex-2.
+      Moirai, TS-ICL, TimesFM 3.0, Timestral, TiRex-2, TimeH2O.
     - Through the backend configuration dict: TabICL (`tabicl_config`),
       TabPFN (`tabpfn_model_config`), Nori (`nori_config`).
     - No device parameter: TimesFM 2.5, which relies on its backend's own
@@ -303,6 +311,12 @@ class FoundationModel:
 
     .. [20] NX-AI TiRex-2 - HuggingFace model card.
             https://huggingface.co/NX-AI/TiRex-2
+
+    .. [21] H2O.ai TimeH2O - HuggingFace model card.
+            https://huggingface.co/h2oai/timeh2o-v1
+
+    .. [22] H2O.ai h2ofm - PyPI project.
+            https://pypi.org/project/h2ofm/
 
     """
 
@@ -411,7 +425,7 @@ class FoundationModel:
             if the adapter only uses covariates that also have future values,
             in which case such columns are ignored and an
             `IgnoredArgumentWarning` is issued at predict time (TabICL,
-            TabPFN-TS, TFC-T0, Nori).
+            TabPFN-TS, TFC-T0, Nori, TimeH2O).
         """
         return self.adapter.supports_past_only_covariates
 
@@ -425,11 +439,12 @@ class FoundationModel:
         -------
         supports_heterogeneous_covariates : bool
             `True` if the backend accepts, in one call, series whose exog
-            columns differ (TabPFN-TS, Nori, TiRex-2, and the adapters that
-            ignore exog). `False` if every series in a call must have the
-            same columns (Chronos-2, TS-ICL, TabICL, TimesFM 3.0, TFC-T0,
-            Timestral); in that case `predict` groups the series by their
-            exog columns and calls the adapter once per group.
+            columns differ (TabPFN-TS, Nori, TiRex-2, TimeH2O, and the
+            adapters that ignore exog). `False` if every series in a call
+            must have the same columns (Chronos-2, TS-ICL, TabICL,
+            TimesFM 3.0, TFC-T0, Timestral); in that case `predict` groups
+            the series by their exog columns and calls the adapter once per
+            group.
         """
         return self.adapter.supports_heterogeneous_covariates
 

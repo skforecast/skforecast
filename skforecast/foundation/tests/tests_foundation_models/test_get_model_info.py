@@ -154,6 +154,42 @@ def test_get_model_info_output_Timestral():
     assert info == expected
 
 
+def test_get_model_info_output_TimeH2O():
+    """
+    Test the full output of get_model_info for the tiny TimeH2O checkpoint:
+    gated on the Hugging Face Hub, with a registered non-commercial license
+    whose fixed URL is the `LICENSE` of the v1 checkpoint, and whose weights
+    are downloaded from `model_id` (`weights_repo_id` of the class is None).
+    """
+    info = get_model_info(model_id="h2oai/timeh2o-v1-tiny")
+
+    expected = FoundationModelInfo(
+        model_id                          = "h2oai/timeh2o-v1-tiny",
+        adapter                           = "TimeH2OAdapter",
+        model_id_prefixes                 = ("h2oai/timeh2o",),
+        default_model_id                  = "h2oai/timeh2o-v1",
+        default_context_length            = 16384,
+        backend_package                   = "h2ofm>=0.43",
+        allow_exog                        = True,
+        supports_past_only_covariates     = False,
+        supports_categorical_covariates   = True,
+        supports_heterogeneous_covariates = True,
+        supports_nan_in_series            = True,
+        supported_quantiles               = None,
+        requires_hf_auth                  = True,
+        requires_provider_auth            = False,
+        weights_repo_id                   = "h2oai/timeh2o-v1-tiny",
+        weights_in_hf_cache               = True,
+        license                           = "h2o-model-non-commercial-licence-v1.0",
+        license_url                       = (
+            "https://huggingface.co/h2oai/timeh2o-v1/blob/main/LICENSE"
+        ),
+        commercial_use_restricted         = True,
+    )
+
+    assert info == expected
+
+
 @pytest.mark.parametrize(
     "model_id, expected",
     [
@@ -181,6 +217,8 @@ def test_get_model_info_output_Timestral():
          ("TimestralAdapter", 4096,
           "timestral @ git+https://github.com/mistralai/timestral.git",
           True, True, False)),
+        ("h2oai/timeh2o-v1",
+         ("TimeH2OAdapter", 16384, "h2ofm>=0.43", True, True, True)),
     ],
     ids=lambda x: str(x),
 )
@@ -212,6 +250,7 @@ def test_get_model_info_output_for_each_adapter(model_id, expected):
         ("taharnbl/TS-ICL", tuple(round(0.01 * i, 2) for i in range(1, 100))),
         ("mistralai/Timestral-5M",
          (0.01,) + tuple(round(0.05 * i, 2) for i in range(1, 20)) + (0.99,)),
+        ("h2oai/timeh2o-v1", None),
     ],
     ids=lambda x: str(x)[:40],
 )
@@ -236,6 +275,7 @@ def test_get_model_info_supported_quantiles(model_id, expected):
         ("priorlabs/tabpfn-ts", "priorlabs/tabpfn", True),
         ("taharnbl/TS-ICL", "taharnbl/TS-ICL", True),
         ("mistralai/Timestral-209M", "mistralai/Timestral", True),
+        ("h2oai/timeh2o-v1", "h2oai/timeh2o", True),
         ("autogluon/chronos-2-small", "autogluon/chronos-2", False),
         ("amazon/chronos-2", "amazon/chronos-2", False),
         ("google/timesfm-2.5-200m-pytorch", "google/timesfm-2.5", False),
@@ -276,6 +316,10 @@ def test_get_model_info_license_fields_match_LicenseWarning_registry(
         ("taharnbl/TS-ICL", "https://huggingface.co/taharnbl/TS-ICL/blob/main/LICENSE"),
         ("mistralai/Timestral-5M",
          "https://huggingface.co/mistralai/Timestral-209M/blob/main/LICENSE"),
+        ("h2oai/timeh2o-v1",
+         "https://huggingface.co/h2oai/timeh2o-v1/blob/main/LICENSE"),
+        ("h2oai/timeh2o-v1-tiny",
+         "https://huggingface.co/h2oai/timeh2o-v1/blob/main/LICENSE"),
     ],
     ids=lambda x: str(x),
 )
@@ -309,6 +353,7 @@ def test_get_model_info_license_url(model_id, expected):
         ("taharnbl/TS-ICL", ("taharnbl/TS-ICL", True, False)),
         ("mistralai/Timestral-123M", ("mistralai/Timestral-123M", True, False)),
         ("NX-AI/TiRex-2", ("NX-AI/TiRex-2", True, False)),
+        ("h2oai/timeh2o-v1", ("h2oai/timeh2o-v1", True, False)),
     ],
     ids=lambda x: str(x),
 )
@@ -352,6 +397,7 @@ def test_get_model_info_does_not_import_backend_libraries():
     backends = [
         "chronos", "timesfm", "uni2ts", "tabicl", "tabpfn_time_series",
         "t0", "tsicl", "synthefy_nori", "timestral", "tirex2",
+        "h2ofm",
     ]
     code = (
         "import sys\n"

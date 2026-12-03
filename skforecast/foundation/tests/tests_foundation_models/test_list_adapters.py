@@ -27,6 +27,7 @@ def test_list_adapters_output():
         ("NoriAdapter", "Synthefy/Nori"),
         ("TSICLAdapter", "taharnbl/TS-ICL"),
         ("TimestralAdapter", "mistralai/Timestral-28M"),
+        ("TimeH2OAdapter", "h2oai/timeh2o-v1"),
     ]
 
     assert all(isinstance(info, FoundationModelInfo) for info in adapters)
@@ -110,8 +111,8 @@ def test_list_adapters_every_adapter_declares_its_capabilities(adapter_cls):
 
     assert isinstance(vars(adapter_cls).get("backend_package"), str)
     assert isinstance(vars(adapter_cls).get("default_model_id"), str)
-    assert "SUPPORTED_QUANTILES" in vars(adapter_cls)
-    quantiles = adapter_cls.SUPPORTED_QUANTILES
+    assert "supported_quantiles" in vars(adapter_cls)
+    quantiles = adapter_cls.supported_quantiles
     assert quantiles is None or all(0 < q < 1 for q in quantiles)
     assert quantiles is None or list(quantiles) == sorted(set(quantiles))
 
