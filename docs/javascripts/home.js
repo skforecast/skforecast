@@ -408,7 +408,7 @@
         '<path class="sp-h" d="' + pts(hist, 0) + '"/>' +
         '<path class="sp-a" d="' + pts(act, SHOW - 1) + '"/>' +
         '<path class="sp-f" pathLength="1" style="--d:' + ((idx % 6) * 0.08 + Math.floor(idx / 6) * 0.12).toFixed(2) + 's" d="' + pts(fc, SHOW - 1) + '"/>' +
-        "</svg><span>" + name + "</span>";
+        "</svg><span>" + esc(name) + "</span>";
       wall.appendChild(cell);
     });
     if (reduce || !("IntersectionObserver" in window)) {
