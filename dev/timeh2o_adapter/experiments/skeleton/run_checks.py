@@ -72,7 +72,7 @@ TimeH2OAdapter = sk.TimeH2OAdapter
 V1, TINY = "h2oai/timeh2o-v1", "h2oai/timeh2o-v1-tiny"
 STEPS = 24
 
-assert "requires_equal_length_context" in _AdapterBase._REQUIRED_CLASS_ATTRIBUTES, (
+assert "requires_equal_length_context" in _AdapterBase._required_class_attributes, (
     "run against a skforecast that includes PR #1450 (see the docstring)"
 )
 assert _adapters._ADAPTER_REGISTRY["h2oai/timeh2o"] is TimeH2OAdapter
@@ -106,7 +106,7 @@ def hourly(n, seed=0, start="2024-01-01", name="y"):
 
 # 0. Contract and parameters
 # ==============================================================================
-missing = [a for a in _AdapterBase._REQUIRED_CLASS_ATTRIBUTES if a not in vars(TimeH2OAdapter)]
+missing = [a for a in _AdapterBase._required_class_attributes if a not in vars(TimeH2OAdapter)]
 check("every required class attribute is declared (PR #1450 contract)", not missing, str(missing))
 check("requires_equal_length_context is False and supports_nan_in_series True",
       TimeH2OAdapter.requires_equal_length_context is False and TimeH2OAdapter.supports_nan_in_series)

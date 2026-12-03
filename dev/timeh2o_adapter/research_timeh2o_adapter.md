@@ -18,7 +18,8 @@ Leyenda de la procedencia de cada dato:
 - **Qué hay en `dev/timeh2o_adapter/experiments/`:** el prototipo del adapter, diez experimentos (`exp1` a `exp10`) con sus logs y resultados, `review_part1/` (casos y calibración de la regla del aviso de D15) y `skeleton/run_checks.py` (sección 12). `.gitignore` excluye los `*.log`: se añaden con `git add -f` archivo a archivo, nunca sobre la carpeta entera, que añadiría las cachés de `ruff` y `__pycache__`.
 - **Diseño:** decidido. Las quince decisiones de la sección 6 se tomaron el 01/12/2026.
 - **Parte 1 (adapter): hecha.** Implementada y con commit el 02/12/2026, `7fe0dc180` ("Add TimeH2OAdapter to skforecast.foundation"), en la rama `feature/timeh2o-adapter`. Comprobaciones **[probado]**: `skforecast/foundation/tests/`, 1.133 tests en verde con pandas 2.3.3 y con pandas 3.1.1; los 72 tests de backtesting y de búsqueda bayesiana con foundation models; contract test de `tools/foundation_compat`, 5 tests; smoke test, 7 tests con los pesos reales; `run_checks.py --package`, 68 de 68; `ruff` sin errores. Sin ejecutar: el cambio de `foundation-backends.yml` en GitHub.
-- **Partes 2 (tests) y 3 (documentación): sin empezar.**
+- **Parte 2 (tests): hecha.** Con commit el 02/12/2026, `44a60047c` ("Add unit tests for TimeH2OAdapter"), en la misma rama: `test_TimeH2OAdapter.py`, con las 40 funciones de la sección 8 (100 casos con los parametrizados), y las filas de TimeH2O en los ocho tests que enumeran los adapters, opcionales incluidas. Ningún test encontró un fallo del adapter, que no cambia. Comprobaciones **[probado]**: `skforecast/foundation/tests/`, 1.254 tests en verde con pandas 2.3.3 y con pandas 3.1.1; contract test de `tools/foundation_compat`, 5 tests (con `pytest` directamente: `run.py` necesita `uv`); `ruff` sin errores; una revisión independiente y mutaciones del adapter, una a una, cada una detectada por algún test. Sin test: las ramas para un exog `pd.Series`, a las que `FoundationModel` nunca llega (Después de este PR, sección 7). Diferencias con la sección 8 en el plan de la sección 7, parte 2.
+- **Parte 3 (documentación): hecha el 02/12/2026, sin commit, pendiente de revisión.** Docstrings de `FoundationModel`, página de la API, guía rápida, portada, fuentes del contexto de IA y archivos generados, release note (en la sección 0.28.0, la única en desarrollo; la versión sigue sin decidir) y los dos notebooks. Todo con el entorno `skforecast_28_pd3` (Python 3.13.18, pandas 3.1.1, torch 2.14.1+cu130, `h2ofm` 0.43.1; su skforecast no es editable: hace falta `PYTHONPATH=<raíz>` fuera de la raíz del repositorio y para el kernel de los notebooks). Comprobaciones **[probado]**: `ruff` sin errores; 1.156 tests de `tests_foundation_models` y `test_init.py` en verde con pandas 3.1.1; contract test, 5 tests; `generate_ai_context_files.py --check`, `page_meta.py` y `execute_notebooks.py --check` (60 notebooks) en verde; con el backend real en GPU, el backtesting de la guía da un MAE de 103.06 con 500 de contexto, 112.35 sin el *ensemble* y 84.24 con 16384, y el aviso de `Holiday` sale solo en el fold del 24/12/2014. Los 5 fallos de `.claude/hooks/test_hooks.py` son de Windows y anteriores (enlaces simbólicos sin privilegio y dos casos de `attribution_guard`); la rama no toca esos archivos. Diferencias con el plan en la sección 7, parte 3.
 
 **Primeros pasos para retomarlo:**
 
@@ -26,7 +27,7 @@ Leyenda de la procedencia de cada dato:
    - **Desarrollo y tests** (`pytest`, `ruff`, skill `verify`, regenerar el contexto de IA): el entorno habitual de skforecast. Los tests usan el objeto falso y no importan `h2ofm`.
    - **Backend real** (`skeleton/run_checks.py --package`, los experimentos y los notebooks de la guía; estos, en GPU): Python >= 3.12 con `h2ofm` y torch (sección 11), la rama de trabajo importable (con `PYTHONPATH=<raíz de la rama>` si skforecast no está instalado en modo editable) y una cuenta de Hugging Face que haya aceptado las condiciones de los dos checkpoints.
 2. Leer la sección 6 (si la implementación pide apartarse de alguna decisión, preguntar antes) y repasar la checklist de upstream (sección 10).
-3. Seguir el plan de la sección 7, parte a parte, en la rama `feature/timeh2o-adapter` (comprobar antes que es la rama activa). La siguiente es la parte 2.
+3. Seguir el plan de la sección 7, parte a parte, en la rama `feature/timeh2o-adapter` (comprobar antes que es la rama activa). Las tres partes están hechas; quedan la revisión y el commit de la parte 3 y lo de "Commits, borrado de esta carpeta y PR" y "Antes de fusionar" (sección 7).
 
 ## 1. Resumen y recomendación
 
@@ -420,8 +421,8 @@ Para traer cambios posteriores de la rama de release, `git merge origin/X.Y.x` y
 | Parte | Qué se revisa | Archivos | Estado |
 |:------|:--------------|:---------|:-------|
 | 1. Adapter | La clase `TimeH2OAdapter` (con su aviso de covariables planas), su registro y su licencia, comprobados con el backend real | `_adapters.py`, `_utils.py` (solo `_MODEL_LICENSES`), `fixtures_adapters.py`, `test_list_adapters.py`, `tools/foundation_compat/`, el workflow y `check_foundation_models_metadata.py` | **Hecha** (commit `7fe0dc180`) |
-| 2. Tests | Los tests unitarios del adapter y sus filas en los tests que enumeran los adapters | `test_TimeH2OAdapter.py` (nuevo) y los tests de la sección 8 | Sin empezar. 40 funciones de test y unas 30 filas |
-| 3. Documentación | Docstrings de `FoundationModel`, API, guías, notebooks ejecutados, contexto de IA y release note | Sección 9 | Sin empezar. Muchos cambios pequeños y dos notebooks |
+| 2. Tests | Los tests unitarios del adapter y sus filas en los tests que enumeran los adapters | `test_TimeH2OAdapter.py` (nuevo) y los tests de la sección 8 | **Hecha** (commit `44a60047c`) |
+| 3. Documentación | Docstrings de `FoundationModel`, API, guías, notebooks ejecutados, contexto de IA y release note | Sección 9 | **Hecha**, sin commit, pendiente de revisión |
 
 ### Antes de empezar
 
@@ -435,16 +436,24 @@ Hecha: commit `7fe0dc180`, con las comprobaciones de la sección 0. El skill `ve
 
 ### Parte 2. Tests
 
-| Paso | Archivo | Cambio |
-|:-----|:--------|:-------|
-| 2.1 | `skforecast/foundation/tests/tests_foundation_models/test_TimeH2OAdapter.py` (nuevo) | Los 40 tests de la sección 8 |
-| 2.2 | Tests existentes que enumeran los adapters | Las filas de la sección 8 |
+Hecha: commit `44a60047c`, con las comprobaciones de la sección 0. Se aparta de la sección 8 en esto:
 
-Comprobaciones: `pytest skforecast/foundation/tests/tests_foundation_models/test_TimeH2OAdapter.py -x -q` mientras se itera; al final, `pytest skforecast/foundation/tests/ -q` y los llamantes; `ruff check`. Si un test descubre un fallo del adapter, se corrige en esta parte y se repite `run_checks.py --package`.
-
-Qué mirar en la revisión: que cada rama del adapter tiene su test (covariables por dtype, booleanas `object`, niveles repetidos, `predict_kwargs` reservados, recarga del modelo, MPS, los dos avisos, y cada rama del aviso de covariables planas: tests 35, 36 y 38 a 40) y que ninguno importa `h2ofm`.
+- **Test 37, caso sin ninguna fecha del contexto en `context_exog`**: por la vía pública no llega al adapter, porque `FoundationModel` rechaza con un `ValueError` un `context_exog` vacío o sin fechas comunes con el contexto. El caso se construye con el único valor de la columna booleana antes del contexto y otra columna en las fechas del contexto; la booleana llega al adapter como `object` solo con NaN, que es lo que comprueba la rama `"empty"` de `_bool_to_float`.
+- **Casos añadidos en la revisión** (sin cambiar el número de tests): el test 16, con un contexto `object` con `pd.NA` (comprueba la conversión a float64 y su `na_value`); el test 24, con una columna booleana `object` con `pd.NA`; el test 38, con dos columnas y dos series afectadas; y el test 40, con un futuro igual al contexto salvo NaN o infinitos y con un contexto numérico y un futuro de texto.
+- **Orden**: el test 37 está después del 24, con los demás tests de tipos de covariables.
 
 ### Parte 3. Documentación, contexto de IA y release note
+
+Hecha el 02/12/2026, sin commit, con las comprobaciones de la sección 0. Se aparta del plan en esto:
+
+- **Paso 3.5, primer notebook: opción (b).** `skforecast_28_pd3` no tiene `uni2ts`, `tabpfn-time-series` ni `tirex-2`, y su `tfc-t0` es el 0.3.2, así que el notebook no se puede ejecutar entero. Se ejecutaron con papermill, en una copia reducida y con los mismos pasos posteriores del runner (barras de progreso estáticas, avisos conocidos y rutas locales), las celdas de librerías, datos y partición, `list_adapters(as_frame=True)`, la sección nueva de TimeH2O y la comparación, con los `metrics_*` de los otros once modelos reconstruidos con los valores guardados en el notebook (las once filas de la comparación salen idénticas a las guardadas). El resto de salidas son las de la ejecución del 11/11/2026 (skforecast 0.27.0, CPU). La sección de TimeH2O se ejecutó en GPU con `HF_HUB_DISABLE_PROGRESS_BARS=1`, para no publicar las barras vacías de la descarga, y lo dice su texto, junto a la versión, la fecha y la metodología. Hay que decirlo en el PR.
+- **Segundo notebook**: editado y ejecutado entero con el runner (Chronos-2 en GPU); las salidas no cambian salvo fechas y tiempos. Comprobado aparte con el backend real que su ejemplo funciona igual con `h2oai/timeh2o-v1`: una sola llamada con las cinco series y diferencias relativas de 2e-7 respecto a predecir cada serie sola.
+- **Diagrama de la celda 9**: tenía nueve cajas y no cabían más en una fila; ahora son dos filas, con TiRex-2 (que faltaba) y TimeH2O.
+- **Covariables booleanas como `category`**: el consejo de D8 no funciona con `.astype("category")`. `pd.api.types.is_bool_dtype` es `True` para una categórica con categorías booleanas, así que `_bool_to_float` también la convierte a 0/1 **[probado]**. La documentación dice `.astype(str)`. Decidido por Joaquín el 02/12/2026: el adapter se queda como está, igual que `ChronosAdapter` y `TimestralAdapter`, que usan la misma comprobación.
+- **Opcionales sin tocar**: el docstring de `bayesian_search_foundation`, `skills/hyperparameter-optimization/references/search-parameters.md` y las listas "such as ..." de `README.md` y de las páginas de introducción (decidido el 02/12/2026: se quedan así).
+- **Celda 8 de la guía**: nombraba solo seis modelos desde antes; se le ha quitado la enumeración, porque la tabla de modelos está dos celdas más abajo.
+- **Release note sin enlace al PR**, que no existe todavía.
+- **Revisión independiente (02/12/2026, agente con Opus 5.5)**: ningún dato erróneo; reprodujo en GPU los tres MAE, el aviso de `Holiday` y la igualdad entre lote y serie sola. Hallazgos de coherencia y longitud, validados y aplicados: fuera de la release note y de la guía "series con distintas exógenas en una llamada" (todos los adapters las admiten; solo cambia el agrupado interno); viñeta de `llms-base.txt` de 187 a 141 palabras; en el skill, fuera el error común 13 (acceso gated, repetido) y la licencia de la tabla de modelos, y el 11 dice que los primeros pasos también dependen de `steps` con TimeH2O; el consejo de `RangeDriftDetector` se queda en la guía, en `llms-base.txt` y en el error común 11 (sale de `adapter-parameters.md`); la razón del contexto por defecto, explícita ("un contexto más largo necesita menos pasadas"); una raya en la tabla de parámetros nueva. No aplicado: acortar la sección de la guía.
 
 | Paso | Archivos | Cambio |
 |:-----|:---------|:-------|
@@ -482,6 +491,7 @@ No forma parte de este PR. Con el adapter fusionado, se decide qué partes comun
 
 - **Aviso de covariables planas**, repetido en `TimestralAdapter._warn_if_constant_known_covariates` y `TimeH2OAdapter._warn_if_constant_known_covariates`: decidir si compensa un helper ahora que la regla es la misma (cambian las columnas que se miran, la comparación en float32 y el mensaje) o centralizarlo en `FoundationModel` (sección 4, Código compartido). El helper probado, con sus tests, está en el commit `d37bfe084` de este documento.
 - **`_validate_predict_kwargs`**, repetido en `TimesFM3Adapter`, `TimestralAdapter`, `TiRex2Adapter` y `TimeH2OAdapter` (sección 4, decisión de diseño 10).
+- **Ramas para un exog `pd.Series`**: `FoundationModel` convierte siempre una `Series` en `DataFrame` antes de llamar al adapter, pero el contrato de `_AdapterBase` sigue aceptándola y ocho adapters, TimeH2O incluido, conservan ramas `to_frame()` sin test. Salió de la revisión de la parte 2; propuesta: dejar el contrato en `pd.DataFrame | None` y quitar las ramas.
 - Lo que salga de revisar el adapter junto a los demás (sección 5).
 
 Como este documento se borra en el último commit de este PR, los candidatos están también en `dev/ROADMAP.md`, en la fila FOUND-adapter-helpers (detalle en `dev/roadmap_detalle/FOUND-adapter-helpers.md`).
@@ -760,9 +770,9 @@ skforecast: en noviembre, commits `924ab7f` y `fc7efd0` de `0.27.x`; el 01/12/20
 
 ## 16. Sin hacer o sin probar
 
-Lo que este documento da como no hecho, no probado o no medido, y sigue así después de la parte 1:
+Lo que este documento da como no hecho, no probado o no medido, y sigue así después de la parte 2:
 
-- **Partes 2 y 3**, enteras. La versión en la que entra el adapter, sin decidir (sección 1).
+- **Parte 3**: revisada (sección 7), sin commit. La versión en la que entra el adapter, sin decidir (sección 1): la release note está en la sección 0.28.0. El primer notebook de la guía no se ha ejecutado entero (sección 7, parte 3). Sin construir el sitio con `mkdocs`.
 - **CI**: `foundation-backends.yml` con `timeh2o`, sin ejecutar en GitHub; antes, la cuenta de `HF_TOKEN` tiene que aceptar las condiciones de `h2oai/timeh2o-v1`. Tampoco se ha ejecutado `run.py --adapter timeh2o --level contract`, el comando que propone `verify` (`uv` no está instalado en la máquina).
 - **Un token cuya cuenta no ha aceptado las condiciones** (403): sin probar (decisión D3).
 - **MPS**: sin probar en un Mac (Apple Silicon).
