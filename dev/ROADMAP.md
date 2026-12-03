@@ -87,7 +87,6 @@ Los documentos borrados se leen con `git show <commit>:<ruta>`.
 | `00_template.ipynb` | Plantilla de notebook de trabajo | Nunca |
 | `roadmap_detalle/` | Un fichero `<ID>.md` por cada fila cuyo detalle no cabe en ella (regla "Una fila es una entrada de índice") | Cada fichero, con la PR que cierra su fila |
 | `foundation_adapters_review/` | Planes 02 a 10 de alineación de los adaptadores foundation y su evidencia | Se cierren FOUND-plan-02 a FOUND-plan-10 |
-| `timeh2o_adapter/` | Especificación del adaptador TimeH2O y sus experimentos (`experiments/skeleton/run_checks.py` comprueba el adaptador con el backend real) | Se implemente o se descarte FOUND-timeh2o |
 | `n_jobs_benchmark/` | Informe y scripts de medida de `n_jobs` (#1503) | Se cierre PERF-n_jobs-next |
 | `preprocessing_speedups/` | Plan y kit de validación de los atajos de preprocesado (en curso) | Se cierren PERF-categorical-codes, STUDY-fit-insample-binning y PERF-one-step-ahead-inverse |
 | `backtesting_multiseries_speedups/` | Plan de PERF-backtesting-folds-positions y de la segunda parte de PERF-03, con las medidas y los prototipos de la revisión del 2026-11-19 | Se cierren PERF-backtesting-folds-positions y PERF-03 |
@@ -142,7 +141,7 @@ publicada (P1.1 de la sección 11) y hay que pasar `/release-note consolidate`.
 
 | ID | Qué | Prioridad | Requiere | Esfuerzo | Estado | Detalle |
 |---|---|---|---|---|---|---|
-| BUG-04 | `clone` descarta el pipeline precargado por el usuario (modelos afinados): resultado erróneo silencioso | P1 | | M | No empezado. Falta escribir el plan nuevo a partir del anexo A (la rama del primer arreglo se borró). Aplazado (Joaquín, 2026-11-29), con la revisión de los adaptadores y FOUND-timeh2o: el arreglo cambia el contrato de todos los adaptadores (`_required_class_attributes`). Su salvaguarda, QW-foundation-preloaded-clone, se aplaza con él | Anexo A; R27-repro/BUG-04.py; R27-verify/BUG-04-repro.md |
+| BUG-04 | `clone` descarta el pipeline precargado por el usuario (modelos afinados): resultado erróneo silencioso | P1 | | M | No empezado. Falta escribir el plan nuevo a partir del anexo A (la rama del primer arreglo se borró). Aplazado (Joaquín, 2026-11-29), con la revisión de los adaptadores: el arreglo cambia el contrato de todos los adaptadores (`_required_class_attributes`). Su salvaguarda, QW-foundation-preloaded-clone, se aplaza con él | Anexo A; R27-repro/BUG-04.py; R27-verify/BUG-04-repro.md |
 | QW-foundation-preloaded-clone | Mientras BUG-04 siga abierto: avisar cuando `backtesting_foundation` o una búsqueda clonen un `FoundationModel` con un modelo precargado por el usuario (`pipeline`, `model` o `module`), que el clon descarta para volver a cargar los pesos de `model_id`, y decirlo en el docstring de esos parámetros. Para el aviso, guardar en el `__init__` del adaptador si el objeto lo pasó el usuario (un backend cargado de forma perezosa no cuenta). Si el aviso no se hace, al menos el docstring | P1 (salvaguarda de BUG-04) | | XS a S | Aplazado con BUG-04 y la revisión de los adaptadores (Joaquín, 2026-11-29). Sin nota en la 0.28.0: las notas de versión solo describen lo implementado (Joaquín, 2026-12-01). Se retira al arreglar BUG-04 | Anexo A; las notas de `FoundationModel.get_params` ya dicen que el modelo precargado se excluye del clon |
 | FOUND-adapter-arg | Argumento `adapter` en `FoundationModel` (nombre o clase) para cargar checkpoints locales o de repositorios propios; `model_id` describe los pesos | P2 | | S a M | No empezado (`_resolve_adapter` sigue por prefijo) | Anexo A |
 | FOUND-plan-02 | Cambios comunes: error con contexto todo NaN (D11), tabla `_UNSUPPORTED_MODEL_IDS` (D-REG), cuantiles a `float` (D-Q), helper de versión mínima (D-VER), `stacklevel` dinámico (el helper ya existe: `skforecast/utils/_warnings.py:_find_stack_level`), textos X-8 | P2 (por FOUND-plan-03) | D-FAR | S a M | No empezado. Va antes que 03 a 09 | FAR `02_common.md` |
@@ -163,9 +162,8 @@ publicada (P1.1 de la sección 11) y hay que pasar `/release-note consolidate`.
 | FE-02 | `past_only_exog` en `backtesting_foundation` y `bayesian_search_foundation` | P3 | | S | No empezado (BUG-10, requisito, hecho en #1479) | R27 §3 |
 | GAP-foundation-backtesting-interval | `interval` en `backtesting_foundation` (hoy solo `quantiles`) | P3 | BUG-06 | S | Después de BUG-06 | R27 §6 |
 | PERF-01 | `backtesting_foundation` llama al modelo una vez por fold aunque es zero-shot (3,4 veces más rápido con una serie, nada con 50) | P3 | | M | No empezado | R27 §4; R27-repro/PERF-01.py |
-| FOUND-timeh2o | Adaptador TimeH2O (h2ofm, `h2oai/timeh2o-v1`): covariables futuras numéricas y categóricas, lotes heterogéneos y cualquier cuantil. Pesos gated, con licencia no comercial y no productiva | P3 | | M | En curso en `feature/timeh2o-adapter`, en tres partes. Hecha la parte 1, el adaptador (`7fe0dc180`). Faltan la 2 (tests) y la 3 (documentación, contexto de IA y nota de versión). Sin decidir si entra en la 0.28.0 | `dev/timeh2o_adapter/research_timeh2o_adapter.md` (§0 "Estado y cómo retomar" y §7, el plan) |
-| FOUND-adapters-split | Dividir `foundation/_adapters.py` (7.333 líneas, 12 adaptadores) en un paquete `_adapters/` con un módulo por adaptador, sin cambiar la API pública ni la ruta `skforecast.foundation._adapters`, para que los forecasters guardados sigan cargando | P3 | FOUND-timeh2o | S | No empezado. Bloqueado: después de la PR externa #1532 (abierta, añade un adaptador al mismo archivo). Una PR solo de movimiento | [detalle](roadmap_detalle/FOUND-adapters-split.md) |
-| FOUND-adapter-helpers | Unificar código repetido en los adaptadores, sin cambiar la API pública: el aviso de covariables constantes en el contexto (misma regla en Timestral y TimeH2O), `_validate_predict_kwargs` (cuatro copias; la de TiRex-2 tiene otro mensaje) y las ramas para un exog `pd.Series`, que nunca llega | P3 (propuesta, por valorar) | FOUND-timeh2o | S | No empezado. Propuesta, por valorar: sale de la implementación del adaptador TimeH2O (2026-12-01) | [detalle](roadmap_detalle/FOUND-adapter-helpers.md) |
+| FOUND-adapters-split | Dividir `foundation/_adapters.py` (7.333 líneas, 12 adaptadores) en un paquete `_adapters/` con un módulo por adaptador, sin cambiar la API pública ni la ruta `skforecast.foundation._adapters`, para que los forecasters guardados sigan cargando | P3 | | S | No empezado. Bloqueado: después de la PR externa #1532 (abierta, añade un adaptador al mismo archivo). Una PR solo de movimiento | [detalle](roadmap_detalle/FOUND-adapters-split.md) |
+| FOUND-adapter-helpers | Unificar código repetido en los adaptadores, sin cambiar la API pública: el aviso de covariables constantes en el contexto (misma regla en Timestral y TimeH2O), `_validate_predict_kwargs` (cuatro copias; la de TiRex-2 tiene otro mensaje) y las ramas para un exog `pd.Series`, que nunca llega | P3 (propuesta, por valorar) | | S | No empezado. Propuesta, por valorar: sale de la implementación del adaptador TimeH2O (2026-12-01) | [detalle](roadmap_detalle/FOUND-adapter-helpers.md) |
 | FOUND-ci-ideas | XC-7 (invariantes genéricas en el smoke), XC-12 (carril de CI con la versión mínima de cada backend), matriz del workflow generada desde `adapters.toml` | P4 | | S a M | Ideas sin plan propio | FAR `evidence/cross_cutting.md`; `10_docs_ci.md` §8 |
 | FOUND-t0-options | Opciones de `tfc-t0` que #1478 dejó en el valor por defecto: `symmetric_averaging`, `clip_nonnegative`, `snap_integers`, covariables HISTORICAL, `drop_constant_covariates` (T0-P8, D5) | P4 | | S | Pospuesto en #1478 | `91a8d2f13:dev/foundation_adapters_review/01_t0.md`; `evidence/t0/options_060.log` |
 | FOUND-suppress-warnings | `suppress_warnings` en `ForecasterFoundation.predict*` (hueco de consistencia con ML) | P4 | | S | No empezado | R27 §5 |
@@ -348,7 +346,7 @@ Una línea cada uno; retomar si aparece demanda. Detalle en R27 §7.
 ## 10. Decisiones pendientes
 
 Las de producto, con la propuesta que se hizo. Cerrar antes de implementar el elemento.
-Cerradas el 2026-11-20, cada una en la fila de su elemento: D-NP2 = (a') (BUG-ms-fit-dataframe-categorical), D-NP3 = todo a float, NA a NaN (PERF-exog-float-matrix, hecho en #1542, sección 13), D-T3 = (a) (CAT-T3, hecho en #1544, sección 13), D-T4 = (a) (CAT-T4) y D-PREDICT-PUBLIC = no (PERF-predict-numpy). Cerrada el 2026-12-01: D-TIMEH2O (las quince decisiones de la especificación de FOUND-timeh2o, cada una en su campo `Decisión:`, sección 6).
+Cerradas el 2026-11-20, cada una en la fila de su elemento: D-NP2 = (a') (BUG-ms-fit-dataframe-categorical), D-NP3 = todo a float, NA a NaN (PERF-exog-float-matrix, hecho en #1542, sección 13), D-T3 = (a) (CAT-T3, hecho en #1544, sección 13), D-T4 = (a) (CAT-T4) y D-PREDICT-PUBLIC = no (PERF-predict-numpy). Cerrada el 2026-12-01: D-TIMEH2O (las quince decisiones de la especificación de FOUND-timeh2o, hecho en #1563, cada una en su campo `Decisión:`, sección 6 de `d5cbf5601:dev/timeh2o_adapter/research_timeh2o_adapter.md`).
 
 | ID | Elemento | Pregunta y propuesta |
 |---|---|---|
@@ -489,8 +487,8 @@ orden de la subsección "Rendimiento y numpy interno".
   después de BUG-04, FOUND-moirai-context-length y QW-05 (y tras este, FOUND-skops).
   FOUND-adapter-arg convive con la tabla de ids no soportados de FOUND-plan-02: no en
   paralelo. BUG-04 va con FOUND-plan-02 (C4), porque los dos cambian el contrato de todos
-  los adaptadores. FOUND-timeh2o va antes (Joaquín, 2026-12-01): ese cambio de contrato
-  tendrá que incluir también a `TimeH2OAdapter`.
+  los adaptadores. Ese cambio de contrato tiene que incluir también a `TimeH2OAdapter`
+  (FOUND-timeh2o, hecho en #1563).
 - **C4. Planes de foundation:** D-FAR, FOUND-plan-02 (con MAINT-far-freeze-files), después 03,
   04, 05, 06 y 09 en cualquier orden, y 07 antes de 08 (MAINT-numpy-timedelta-warning
   puede ir antes, por separado, y 07 lo da por hecho); al final, FOUND-plan-10-rerun. FOUND-plan-10-ci es independiente.
@@ -970,6 +968,16 @@ Se vacía al publicar la 0.28.0. Todo fusionado en `0.28.x`.
   `skforecast-in-GPU` (cuML solo en Linux), `migrate-from-prophet` (sin `prophet`) y
   `faq/skforecast-benchmark` (va con MAINT-bench-pandas3). La fila retirada se lee en el
   historial (`git show 9f2db1d72:dev/ROADMAP.md`).
+- FOUND-timeh2o: #1563. `TimeH2OAdapter` para H2O.ai TimeH2O (`h2oai/timeh2o-v1` y
+  `h2oai/timeh2o-v1-tiny`; `h2ofm>=0.43`, Python >= 3.12): covariables conocidas numéricas y
+  categóricas, todas las series en una llamada y cualquier cuantil. Pesos gated y licencia no
+  comercial y no productiva (`LicenseWarning`). Una covariable conocida constante en el contexto
+  que cambia en el horizonte da un `FeatureOutOfRangeWarning`, con la misma regla que Timestral.
+  La guía de modelos solo se ejecutó en sus celdas nuevas (sin `uni2ts`, `tabpfn-time-series` ni
+  `tirex-2` en el entorno con `h2ofm`). Sin probar: MPS, una GPU de más de 8 GB y un token sin
+  las condiciones aceptadas. La especificación y sus experimentos se leen en `d5cbf5601:dev/timeh2o_adapter/research_timeh2o_adapter.md`;
+  lo que queda, en FOUND-adapter-helpers. La fila retirada se lee en el historial
+  (`git show d5cbf5601:dev/ROADMAP.md`).
 - PERF-predict-numpy, bloque A: #1516.
 - PERF-multiseries-names-pyarrow: #1530 (`predict` y backtesting de multiserie, del 21 al 86 %,
   mismos resultados; informe en MSPERF `MEDIDAS.md` §17). Hallazgos previos sin tocar, en MSPERF

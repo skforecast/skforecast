@@ -77,7 +77,7 @@ La prioridad, lo que requiere y el orden están en la fila y en la cadena C4 de 
   archivo (en GitHub tampoco); en local se sigue con `git blame -C -C`. Los documentos de
   `dev/foundation_adapters_review/` citan líneas de `_adapters.py`: el código se busca por
   nombre de clase o función.
-- **Orden**: después de FOUND-timeh2o (sus partes 2 y 3 siguen en la rama) y de la PR
+- **Orden**: después de FOUND-timeh2o (#1563) y de la PR
   externa #1532 (abierta, añade el adaptador ci-proto en el mismo archivo); si #1532 se
   cierra sin fusionar, deja de bloquear. Antes de FOUND-plan-02 a 09, BUG-04 y
   FOUND-adapter-helpers, que tocan varios adaptadores: así cada plan toca solo el módulo de
