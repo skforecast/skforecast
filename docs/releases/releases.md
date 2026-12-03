@@ -18,6 +18,8 @@ The main changes in this release are:
 
 + <span class="badge text-bg-feature">Feature</span> Support for pandas 3: skforecast works with pandas 2.3 and 3 and returns the same predictions and metrics with both, except in the cases described in the user guide. [User guide](../faq/pandas-2-and-pandas-3.md) ([#1501](https://github.com/skforecast/skforecast/pull/1501))
 
++ <span class="badge text-bg-feature">Feature</span> New <code>[TimeH2OAdapter]</code> adds support for **H2O.ai TimeH2O** (`'h2oai/timeh2o-*'` ids), with known-future numeric and categorical exogenous variables and any quantile level. Its weights are gated on the Hugging Face Hub and their license excludes commercial and production use. [User guide](../user_guides/foundation-forecasting-models.ipynb#h2oai-timeh2o)
+
 + <span class="badge text-bg-enhancement">Enhancement</span> Faster parallel backtesting and hyperparameter search: the forecaster is serialized once instead of once per fold, no more processes are started than there are folds, and `n_jobs='auto'` parallelizes a backtesting without refit when its predictions take long enough. A grid search of XGBoost with refit is 1.8 times faster, and a backtesting without refit with a `HistGradientBoostingRegressor` 2.4 times faster. [User guide](../faq/parallelization-skforecast.ipynb) ([#1503](https://github.com/skforecast/skforecast/pull/1503))
 
 + <span class="badge text-bg-enhancement">Enhancement</span> Faster `predict` and backtesting, with the same results: about 30% for `predict` with exogenous variables called many times (backtesting without refit) in <code>[ForecasterRecursive]</code>, faster with a `StandardScaler` as transformer, and improvements in <code>[ForecasterRecursiveMultiSeries]</code>, mostly with exogenous variables. ([#1516](https://github.com/skforecast/skforecast/pull/1516), [#1519](https://github.com/skforecast/skforecast/pull/1519), [#1530](https://github.com/skforecast/skforecast/pull/1530))
@@ -66,6 +68,8 @@ The main changes in this release are:
 + Added pandas 3 compatibility (`pandas>=2.3, <4.0`). Predictions and metrics are the same with pandas 2.3 and 3, except in the cases described in the [pandas 2 and pandas 3](../faq/pandas-2-and-pandas-3.md) page; outputs use the default dtypes of the installed version. The backends of <code>[MoiraiAdapter]</code> and <code>[TabPFNAdapter]</code> (`gluonts`) still require pandas 2: installing them in an environment with pandas 3 downgrades it to pandas 2.3 (for Moirai, with the command of the [foundation models guide](../user_guides/foundation-forecasting-models.ipynb)). ([#1501](https://github.com/skforecast/skforecast/pull/1501))
 
 + New argument `warm_start` in <code>[ForecasterRnn]</code>. With `True`, each `fit` continues from the weights and the optimizer state of the previous fit, which can make the refits of backtesting faster when combined with an `EarlyStopping` callback. The default, `False`, starts each fit from the initial weights. ([#1515](https://github.com/skforecast/skforecast/pull/1515))
+
++ New <code>[TimeH2OAdapter]</code> in the `foundation` module for **H2O.ai TimeH2O** (`'h2oai/timeh2o-*'` ids). It accepts known-future numeric and categorical exogenous variables and any quantile level. The weights are gated on the Hugging Face Hub and released under a license that excludes commercial and production use, so loading them raises a <code>[LicenseWarning]</code>; the backend (`pip install "h2ofm>=0.43"`) requires Python >= 3.12. [User guide](../user_guides/foundation-forecasting-models.ipynb#h2oai-timeh2o)
 
 
 **Changed**
@@ -2370,6 +2374,7 @@ Version 0.4 has undergone a huge code refactoring. Main changes are related to i
 [TSICLAdapter]: ../api/FoundationModel.md#skforecast.foundation._adapters.TSICLAdapter
 [TimestralAdapter]: ../api/FoundationModel.md#skforecast.foundation._adapters.TimestralAdapter
 [TiRex2Adapter]: ../api/FoundationModel.md#skforecast.foundation._adapters.TiRex2Adapter
+[TimeH2OAdapter]: ../api/FoundationModel.md#skforecast.foundation._adapters.TimeH2OAdapter
 
 <!-- stats -->
 [stats]: ../api/stats.md
