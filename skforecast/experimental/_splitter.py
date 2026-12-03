@@ -5,7 +5,7 @@ import uuid
 import sys
 from typing import Literal
 from .. import __version__
-from ..utils import check_preprocess_series
+from ..utils import _escape_html, check_preprocess_series
 from ..preprocessing import reshape_series_wide_to_long
 from ..preprocessing._preprocessing import _asfreq_from_index
 
@@ -224,20 +224,21 @@ class TimeSeriesSplitter:
         groups_html = ''
         for i in range(self.n_groups_):
             index_freq_info = (
-                f'<strong>Frequency:</strong> {self.index_freqs_[i].freqstr}'
+                '<strong>Frequency:</strong> '
+                f'{_escape_html(self.index_freqs_[i].freqstr)}'
                 if issubclass(self.index_types_[i], pd.DatetimeIndex)
-                else f'<strong>Step:</strong> {self.index_freqs_[i]}'
+                else f'<strong>Step:</strong> {_escape_html(self.index_freqs_[i])}'
             )
             n_timeseries = len(self.series_groups_[i])
 
             groups_html += f"""
                 <div class="group-section">
-                    <strong>Group {i}:</strong>
+                    <strong>Group {_escape_html(i)}:</strong>
                     <ul style="margin-top: 3px;margin-bottom: 3px;">
-                        <li><strong>Series count:</strong> {n_timeseries}</li>
-                        <li><strong>Index type:</strong> {self.index_types_[i].__name__}</li>
+                        <li><strong>Series count:</strong> {_escape_html(n_timeseries)}</li>
+                        <li><strong>Index type:</strong> {_escape_html(self.index_types_[i].__name__)}</li>
                         <li>{index_freq_info}</li>
-                        <li><strong>Range:</strong> {self._min_indexes_[i]} → {self._max_indexes_[i]}</li>
+                        <li><strong>Range:</strong> {_escape_html(self._min_indexes_[i])} → {_escape_html(self._max_indexes_[i])}</li>
                     </ul>
                 </div>
             """
@@ -249,8 +250,8 @@ class TimeSeriesSplitter:
             <details open>
                 <summary>Configuration</summary>
                 <ul>
-                    <li><strong>Number of groups:</strong> {self.n_groups_}</li>
-                    <li><strong>Number of timeseries:</strong> {self.n_timeseries}</li>
+                    <li><strong>Number of groups:</strong> {_escape_html(self.n_groups_)}</li>
+                    <li><strong>Number of timeseries:</strong> {_escape_html(self.n_timeseries)}</li>
                     <li><strong>Supported output formats:</strong> wide, long_multi_index, long, dict</li>
                 </ul>
                 {groups_html}
@@ -258,8 +259,8 @@ class TimeSeriesSplitter:
             <details>
                 <summary>Version Information</summary>
                 <ul>
-                    <li><strong>Skforecast version:</strong> {self.skforecast_version}</li>
-                    <li><strong>Python version:</strong> {self.python_version}</li>
+                    <li><strong>Skforecast version:</strong> {_escape_html(self.skforecast_version)}</li>
+                    <li><strong>Python version:</strong> {_escape_html(self.python_version)}</li>
                 </ul>
             </details>
         </div>

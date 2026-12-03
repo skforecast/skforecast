@@ -15,6 +15,8 @@ from .. import __version__
 from ..utils import (
     _date_range_from_index,
     date_to_index_position,
+    _escape_control_chars,
+    _escape_html,
     get_style_repr_html
 )
 from ..utils.utils import _TZ_MISSING_FREQ_HINT
@@ -539,7 +541,7 @@ class OneStepAheadFold(BaseFold):
             f")"
         )
             
-        return info
+        return _escape_control_chars(info)
     
     def _repr_html_(self) -> str:
         """
@@ -554,9 +556,9 @@ class OneStepAheadFold(BaseFold):
             <details open>
                 <summary>General Information</summary>
                 <ul>
-                    <li><strong>Initial train size:</strong> {self.initial_train_size}</li>
-                    <li><strong>Initial train size as int:</strong> {self.initial_train_size_as_int}</li>
-                    <li><strong>Return all indexes:</strong> {self.return_all_indexes}</li>
+                    <li><strong>Initial train size:</strong> {_escape_html(self.initial_train_size)}</li>
+                    <li><strong>Initial train size as int:</strong> {_escape_html(self.initial_train_size_as_int)}</li>
+                    <li><strong>Return all indexes:</strong> {_escape_html(self.return_all_indexes)}</li>
                 </ul>
             </details>
             <p>
@@ -954,7 +956,7 @@ class TimeSeriesFold(BaseFold):
             f")"
         )
 
-        return info
+        return _escape_control_chars(info)
     
     def _repr_html_(self) -> str:
         """
@@ -969,18 +971,18 @@ class TimeSeriesFold(BaseFold):
             <details open>
                 <summary>General Information</summary>
                 <ul>
-                    <li><strong>Initial train size:</strong> {self.initial_train_size}</li>
-                    <li><strong>Initial train size as int:</strong> {self.initial_train_size_as_int}</li>
-                    <li><strong>Steps:</strong> {self.steps}</li>
-                    <li><strong>Fold stride:</strong> {self.fold_stride}</li>
-                    <li><strong>Overlapping folds:</strong> {self.overlapping_folds}</li>
-                    <li><strong>Window size:</strong> {self.window_size}</li>
-                    <li><strong>Refit:</strong> {self.refit}</li>
-                    <li><strong>Fixed train size:</strong> {self.fixed_train_size}</li>
-                    <li><strong>Gap:</strong> {self.gap}</li>
-                    <li><strong>Skip folds:</strong> {self.skip_folds}</li>
-                    <li><strong>Allow incomplete fold:</strong> {self.allow_incomplete_fold}</li>
-                    <li><strong>Return all indexes:</strong> {self.return_all_indexes}</li>
+                    <li><strong>Initial train size:</strong> {_escape_html(self.initial_train_size)}</li>
+                    <li><strong>Initial train size as int:</strong> {_escape_html(self.initial_train_size_as_int)}</li>
+                    <li><strong>Steps:</strong> {_escape_html(self.steps)}</li>
+                    <li><strong>Fold stride:</strong> {_escape_html(self.fold_stride)}</li>
+                    <li><strong>Overlapping folds:</strong> {_escape_html(self.overlapping_folds)}</li>
+                    <li><strong>Window size:</strong> {_escape_html(self.window_size)}</li>
+                    <li><strong>Refit:</strong> {_escape_html(self.refit)}</li>
+                    <li><strong>Fixed train size:</strong> {_escape_html(self.fixed_train_size)}</li>
+                    <li><strong>Gap:</strong> {_escape_html(self.gap)}</li>
+                    <li><strong>Skip folds:</strong> {_escape_html(self.skip_folds)}</li>
+                    <li><strong>Allow incomplete fold:</strong> {_escape_html(self.allow_incomplete_fold)}</li>
+                    <li><strong>Return all indexes:</strong> {_escape_html(self.return_all_indexes)}</li>
                 </ul>
             </details>
             <p>

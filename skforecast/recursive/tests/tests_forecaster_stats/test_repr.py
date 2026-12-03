@@ -433,8 +433,14 @@ def test_repr_and_repr_html_show_only_non_default_estimator_params():
     expected_arima = "skforecast.Arima: {'order': (1, 1, 1), 'method': 'ML'}"
     assert expected_sarimax in result_repr
     assert expected_arima in result_repr
-    assert f"<li>{expected_sarimax}</li>" in result_html
-    assert f"<li>{expected_arima}</li>" in result_html
+    # In the HTML representation the quotes are shown with their entity.
+    assert (
+        "<li>skforecast.Sarimax: {&#x27;order&#x27;: (2, 1, 1)}</li>" in result_html
+    )
+    assert (
+        "<li>skforecast.Arima: {&#x27;order&#x27;: (1, 1, 1), "
+        "&#x27;method&#x27;: &#x27;ML&#x27;}</li>" in result_html
+    )
     assert "optim_kwargs" not in result_repr
     assert len(forecaster.estimator_params_['skforecast.Sarimax']) == 24
     assert len(forecaster.estimator_params_['skforecast.Arima']) == 38

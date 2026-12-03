@@ -6,7 +6,6 @@
 
 from __future__ import annotations
 from typing import Any
-import html
 import sys
 import warnings
 import numpy as np
@@ -31,6 +30,8 @@ from ..utils import (
     check_preprocess_exog_multiseries,
     align_series_and_exog_multiseries,
     expand_index,
+    _escape_control_chars,
+    _escape_html,
     get_style_repr_html,
 )
 
@@ -500,7 +501,7 @@ class FoundationModel:
             f"Python version: {self.python_version} \n"
         )
 
-        return info
+        return _escape_control_chars(info)
 
     def _repr_html_(self) -> str:
         """
@@ -511,8 +512,8 @@ class FoundationModel:
         style, unique_id = get_style_repr_html(self.is_fitted)
 
         params_html = "".join(
-            f"<li><strong>{html.escape(str(param_name))}:</strong> "
-            f"{html.escape(str(param_value))}</li>"
+            f"<li><strong>{_escape_html(param_name)}:</strong> "
+            f"{_escape_html(param_value)}</li>"
             for param_name, param_value in self.adapter.get_params().items()
             if param_name != "model_id"
         )
@@ -523,12 +524,12 @@ class FoundationModel:
             <details open>
                 <summary>General Information</summary>
                 <ul>
-                    <li><strong>Model ID:</strong> {self.model_id}</li>
-                    <li><strong>Context length:</strong> {self.context_length}</li>
-                    <li><strong>Creation date:</strong> {self.creation_date}</li>
-                    <li><strong>Last fit date:</strong> {self.fit_date}</li>
-                    <li><strong>Skforecast version:</strong> {self.skforecast_version}</li>
-                    <li><strong>Python version:</strong> {self.python_version}</li>
+                    <li><strong>Model ID:</strong> {_escape_html(self.model_id)}</li>
+                    <li><strong>Context length:</strong> {_escape_html(self.context_length)}</li>
+                    <li><strong>Creation date:</strong> {_escape_html(self.creation_date)}</li>
+                    <li><strong>Last fit date:</strong> {_escape_html(self.fit_date)}</li>
+                    <li><strong>Skforecast version:</strong> {_escape_html(self.skforecast_version)}</li>
+                    <li><strong>Python version:</strong> {_escape_html(self.python_version)}</li>
                 </ul>
             </details>
             <details>

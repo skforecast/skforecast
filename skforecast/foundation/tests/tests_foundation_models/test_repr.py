@@ -73,3 +73,27 @@ def test_repr_html_after_fit():
     model.fit(series=y)
     result = model._repr_html_()
     assert "Not fitted" not in result
+
+
+# ==============================================================================
+# Tests special characters in the values shown
+# ==============================================================================
+def test_repr_and_repr_html_with_special_characters_in_values():
+    """
+    Test that _repr_html_ shows as text a model id with characters that have
+    a meaning in HTML, and that __repr__ shows the control characters escaped.
+    """
+    model = _make_model()
+    model.adapter.model_id = "<b>a & b</b>"
+    result = model._repr_html_()
+
+    assert "<b>a & b</b>" not in result
+    assert "<strong>Model ID:</strong> &lt;b&gt;a &amp; b&lt;/b&gt;</li>" in result
+    assert "&amp;lt;" not in result
+    assert "&amp;amp;" not in result
+
+    model.adapter.model_id = "name\x1b[2J"
+    result = repr(model)
+
+    assert "\x1b" not in result
+    assert "Model ID: name\\x1b[2J" in result
