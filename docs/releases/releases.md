@@ -197,9 +197,9 @@ The main changes in this release are:
 
 *Display in notebooks and console*
 
-+ The HTML representation shown in notebooks of the forecasters, the drift detectors, <code>[RollingFeatures]</code>, <code>[TimeSeriesFold]</code> and the other objects that have one did not display the values that look like an HTML tag, because the browser read them as such: for example, a series named `sales <units>` or a transformer like `FunctionTransformer(func=np.log1p)`, whose function is shown as `<ufunc 'log1p'>`. They are now shown as text.
++ The HTML representation shown in notebooks of the forecasters, the drift detectors, <code>[RollingFeatures]</code>, <code>[TimeSeriesFold]</code> and the other objects that have one did not display the values that look like an HTML tag, because the browser read them as such: for example, a series named `sales <units>` or a transformer like `FunctionTransformer(func=np.log1p)`, whose function is shown as `<ufunc 'log1p'>`. They are now shown as text. ([#1565](https://github.com/skforecast/skforecast/pull/1565))
 
-+ `predict` of <code>[RangeDriftDetector]</code> with `verbose=True` raised a `MarkupError` when the name of a series or of an exogenous variable, or a categorical value, had text between square brackets such as `[/kg]`. Control characters in a name are now shown escaped (for example, `\x1b`) when a forecaster or a skforecast warning is printed.
++ `predict` of <code>[RangeDriftDetector]</code> with `verbose=True` raised a `MarkupError` when the name of a series or of an exogenous variable, or a categorical value, had text between square brackets such as `[/kg]`. Control characters in a name are now shown escaped (for example, `\x1b`) when a forecaster or a skforecast warning is printed. ([#1565](https://github.com/skforecast/skforecast/pull/1565))
 
 
 
