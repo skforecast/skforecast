@@ -109,3 +109,31 @@ def test_handlers_accept_all_skforecast_warning_categories(warning_class, capsys
     )
     captured = capsys.readouterr()
     assert warning_class.__name__ in captured.out
+
+
+def test_warning_handlers_show_control_characters_escaped(capsys):
+    """
+    Test that rich_warning_handler and format_warning_handler show the
+    control characters of the message in their escaped form.
+    """
+    message = MissingValuesWarning("Series 'name\x1b[2J' has missing values.")
+
+    rich_warning_handler(
+        message=message,
+        category=MissingValuesWarning,
+        filename="my_script.py",
+        lineno=123
+    )
+    captured = capsys.readouterr()
+    assert "\x1b[2J" not in captured.out
+    assert "Series 'name\\x1b[2J' has missing values." in captured.out
+
+    format_warning_handler(
+        message=message,
+        category=MissingValuesWarning,
+        filename="my_script.py",
+        lineno=123
+    )
+    captured = capsys.readouterr()
+    assert "\x1b[2J" not in captured.out
+    assert "Series 'name\\x1b[2J' has missing values." in captured.out

@@ -15,7 +15,7 @@ import warnings
 
 from .. import __version__
 from ..exceptions import UnknownLevelWarning
-from ..utils import get_style_repr_html
+from ..utils import _escape_control_chars, _escape_html, get_style_repr_html
 
 
 def ks_2samp_from_ecdf(
@@ -339,7 +339,7 @@ class PopulationDriftDetector:
             f"Skforecast version          = {self.skforecast_version} "
         )
 
-        return info
+        return _escape_control_chars(info)
     
     def _repr_html_(self) -> str:  # pragma: no cover
         """
@@ -349,8 +349,8 @@ class PopulationDriftDetector:
 
         style, unique_id = get_style_repr_html(self.is_fitted)
         
-        # Convert chunk_size to string representation safe for HTML
-        # pd.DateOffset objects like <MonthBegin> contain < > which are interpreted as HTML tags
+        # A pandas offset is shown by its frequency string (for example, `MS`)
+        # instead of its representation (`<MonthBegin>`).
         if isinstance(self.chunk_size, pd.offsets.BaseOffset):
             chunk_size_display = self.chunk_size.freqstr
         else:
@@ -362,18 +362,18 @@ class PopulationDriftDetector:
             <details open>
                 <summary>General Information</summary>
                 <ul>
-                    <li><strong>Chunk size:</strong> {chunk_size_display}</li>
-                    <li><strong>Threshold:</strong> {self.threshold}</li>
-                    <li><strong>Threshold method:</strong> {self.threshold_method}</li>
-                    <li><strong>Max out of range proportion:</strong> {self.max_out_of_range_proportion}</li>
-                    <li><strong>Is fitted:</strong> {self.is_fitted}</li>
-                    <li><strong>Skforecast version:</strong> {self.skforecast_version}</li>
+                    <li><strong>Chunk size:</strong> {_escape_html(chunk_size_display)}</li>
+                    <li><strong>Threshold:</strong> {_escape_html(self.threshold)}</li>
+                    <li><strong>Threshold method:</strong> {_escape_html(self.threshold_method)}</li>
+                    <li><strong>Max out of range proportion:</strong> {_escape_html(self.max_out_of_range_proportion)}</li>
+                    <li><strong>Is fitted:</strong> {_escape_html(self.is_fitted)}</li>
+                    <li><strong>Skforecast version:</strong> {_escape_html(self.skforecast_version)}</li>
                 </ul>
             </details>
             <details>
                 <summary>Fitted features</summary>
                 <ul>
-                    {self.ref_features_}
+                    {_escape_html(self.ref_features_)}
                 </ul>
             </details>
             <p>

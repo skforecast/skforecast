@@ -21,7 +21,7 @@ from .. import __version__
 from ..exceptions import IgnoredArgumentWarning, MissingValuesWarning
 from ..metrics import calculate_coverage
 from ..utils import _pandas_compat as compat
-from ..utils import get_style_repr_html
+from ..utils import _escape_control_chars, _escape_html, get_style_repr_html
 from ..utils.utils import (
     _date_range_from_index,
     _infer_freq_from_index,
@@ -161,7 +161,7 @@ class TimeSeriesDifferentiator(BaseEstimator, TransformerMixin):
             f")"
         )
 
-        return info
+        return _escape_control_chars(info)
 
     @_check_X_numpy_ndarray_1d()
     def fit(
@@ -1267,7 +1267,7 @@ class RollingFeatures():
             f")"
         )
 
-        return info
+        return _escape_control_chars(info)
     
     def _repr_html_(self) -> str:
         """
@@ -1282,13 +1282,13 @@ class RollingFeatures():
             <details open>
                 <summary>General Information</summary>
                 <ul>
-                    <li><strong>Stats:</strong> {self.stats}</li>
-                    <li><strong>Window size:</strong> {self.window_sizes}</li>
-                    <li><strong>Maximum window size:</strong> {self.max_window_size}</li>
-                    <li><strong>Minimum periods:</strong> {self.min_periods}</li>
-                    <li><strong>Features names:</strong> {self.features_names}</li>
-                    <li><strong>Fill na strategy:</strong> {self.fillna}</li>
-                    <li><strong>Kwargs stats:</strong> {self.kwargs_stats}</li>
+                    <li><strong>Stats:</strong> {_escape_html(self.stats)}</li>
+                    <li><strong>Window size:</strong> {_escape_html(self.window_sizes)}</li>
+                    <li><strong>Maximum window size:</strong> {_escape_html(self.max_window_size)}</li>
+                    <li><strong>Minimum periods:</strong> {_escape_html(self.min_periods)}</li>
+                    <li><strong>Features names:</strong> {_escape_html(self.features_names)}</li>
+                    <li><strong>Fill na strategy:</strong> {_escape_html(self.fillna)}</li>
+                    <li><strong>Kwargs stats:</strong> {_escape_html(self.kwargs_stats)}</li>
                 </ul>
             </details>
             <p>
@@ -1907,7 +1907,7 @@ class RollingFeaturesClassification():
             f")"
         )
 
-        return info
+        return _escape_control_chars(info)
     
     def _repr_html_(self) -> str:
         """
@@ -1922,13 +1922,13 @@ class RollingFeaturesClassification():
             <details open>
                 <summary>General Information</summary>
                 <ul>
-                    <li><strong>Stats:</strong> {self.stats}</li>
-                    <li><strong>Window size:</strong> {self.window_sizes}</li>
-                    <li><strong>Maximum window size:</strong> {self.max_window_size}</li>
-                    <li><strong>Minimum periods:</strong> {self.min_periods}</li>
-                    <li><strong>Classes:</strong> {self.classes}</li>
-                    <li><strong>Features names:</strong> {self.features_names}</li>
-                    <li><strong>Fill na strategy:</strong> {self.fillna}</li>
+                    <li><strong>Stats:</strong> {_escape_html(self.stats)}</li>
+                    <li><strong>Window size:</strong> {_escape_html(self.window_sizes)}</li>
+                    <li><strong>Maximum window size:</strong> {_escape_html(self.max_window_size)}</li>
+                    <li><strong>Minimum periods:</strong> {_escape_html(self.min_periods)}</li>
+                    <li><strong>Classes:</strong> {_escape_html(self.classes)}</li>
+                    <li><strong>Features names:</strong> {_escape_html(self.features_names)}</li>
+                    <li><strong>Fill na strategy:</strong> {_escape_html(self.fillna)}</li>
                 </ul>
             </details>
             <p>
@@ -2696,7 +2696,7 @@ class ConformalIntervalCalibrator:
             f"Fitted series: {self.fit_series_names_} \n"
         )
 
-        return info
+        return _escape_control_chars(info)
     
     def _repr_html_(self) -> str:
         """
@@ -2712,13 +2712,13 @@ class ConformalIntervalCalibrator:
             <details open>
                 <summary>General Information</summary>
                 <ul>
-                    <li><strong>Nominal coverage:</strong> {self.nominal_coverage}</li>
-                    <li><strong>Coverage in fit data:</strong> {self.fit_coverage_}</li>
-                    <li><strong>Symmetric interval:</strong> {self.symmetric_calibration}</li>
-                    <li><strong>Symmetric correction factor:</strong> {self.correction_factor_}</li>
-                    <li><strong>Asymmetric correction factor lower:</strong> {self.correction_factor_lower_}</li>
-                    <li><strong>Asymmetric correction factor upper:</strong> {self.correction_factor_upper_}</li>
-                    <li><strong>Fitted series:</strong> {self.fit_series_names_}</li>
+                    <li><strong>Nominal coverage:</strong> {_escape_html(self.nominal_coverage)}</li>
+                    <li><strong>Coverage in fit data:</strong> {_escape_html(self.fit_coverage_)}</li>
+                    <li><strong>Symmetric interval:</strong> {_escape_html(self.symmetric_calibration)}</li>
+                    <li><strong>Symmetric correction factor:</strong> {_escape_html(self.correction_factor_)}</li>
+                    <li><strong>Asymmetric correction factor lower:</strong> {_escape_html(self.correction_factor_lower_)}</li>
+                    <li><strong>Asymmetric correction factor upper:</strong> {_escape_html(self.correction_factor_upper_)}</li>
+                    <li><strong>Fitted series:</strong> {_escape_html(self.fit_series_names_)}</li>
                 </ul>
             </details>
             <p>

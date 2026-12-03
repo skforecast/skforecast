@@ -276,3 +276,39 @@ def test_summary_prints_repr(capsys):
     forecaster.summary()
     captured = capsys.readouterr()
     assert "ForecasterFoundation" in captured.out
+
+
+# ==============================================================================
+# Tests special characters in the values shown
+# ==============================================================================
+def test_repr_and_repr_html_with_special_characters_in_values():
+    """
+    Test that _repr_html_ shows as text the values with characters that have
+    a meaning in HTML (series and exog names, model id, forecaster id), each
+    one escaped once, and that __repr__ shows the control characters escaped.
+    """
+    name = "<b>a & b</b>"
+    name_escaped = "&lt;b&gt;a &amp; b&lt;/b&gt;"
+    forecaster = make_forecaster()
+    forecaster.fit(
+        series={name: y, "series_2": y},
+        exog=df_exog.rename(columns={"feat_a": f"{name}_exog"}),
+    )
+    forecaster.estimator.adapter.model_id = name
+    forecaster.forecaster_id = name
+    result = forecaster._repr_html_()
+
+    assert name not in result
+    # Series names, context range, exog names, model id and forecaster id.
+    assert result.count(name_escaped) == 5
+    assert "&amp;lt;" not in result
+    assert "&amp;amp;" not in result
+
+    name = "name\x1b[2J"
+    forecaster = make_forecaster()
+    forecaster.fit(series={name: y, "series_2": y})
+    forecaster.forecaster_id = name
+    result = repr(forecaster)
+
+    assert "\x1b" not in result
+    assert "Forecaster id: name\\x1b[2J" in result

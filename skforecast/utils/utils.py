@@ -9,6 +9,7 @@ from __future__ import annotations
 from copy import copy, deepcopy
 import dis
 from functools import lru_cache, partial
+import html
 from importlib.metadata import PackageNotFoundError, version
 from importlib.util import find_spec
 import inspect
@@ -5933,6 +5934,29 @@ def get_style_repr_html(
     """
 
     return style, unique_id
+
+
+def _escape_html(value: object) -> str:
+    """
+    Convert a value to text that can be inserted in the HTML representation
+    of an object (`_repr_html_`), so that the browser shows it literally. The
+    characters `&`, `<`, `>`, `"` and `'` are replaced by their HTML entities.
+    The values of the object inserted in a `_repr_html_` go through this
+    function, except the fragments that are already HTML.
+
+    Parameters
+    ----------
+    value : object
+        Value to show. It is converted to text with `str`.
+
+    Returns
+    -------
+    text : str
+        Text of the value with the special characters of HTML escaped.
+
+    """
+
+    return html.escape(str(value))
 
 
 def show_versions(

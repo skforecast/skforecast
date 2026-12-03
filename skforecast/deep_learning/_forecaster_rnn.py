@@ -33,6 +33,8 @@ from ..utils import (
     check_extract_values_and_index,
     expand_index,
     get_exog_dtypes,
+    _escape_control_chars,
+    _escape_html,
     get_style_repr_html,
     initialize_lags,
     initialize_transformer_series,
@@ -527,7 +529,7 @@ class ForecasterRnn(ForecasterBase):
             f"Forecaster id: {self.forecaster_id} \n"
         )
 
-        return info
+        return _escape_control_chars(info)
 
     def _repr_html_(self) -> str:
         """
@@ -549,6 +551,7 @@ class ForecasterRnn(ForecasterBase):
                 series_names_in_   = self.series_names_in_,
                 exog_names_in_     = self.exog_names_in_,
                 transformer_series = self.transformer_series,
+                as_html            = True,
             )
 
         style, unique_id = get_style_repr_html(self.is_fitted)
@@ -559,18 +562,18 @@ class ForecasterRnn(ForecasterBase):
             <details open>
                 <summary>General Information</summary>
                 <ul>
-                    <li><strong>Estimator:</strong> {type(self.estimator).__name__}</li>
-                    <li><strong>Layers names:</strong> {self.layers_names}</li>
-                    <li><strong>Lags:</strong> {self.lags}</li>
-                    <li><strong>Window size:</strong> {self.window_size}</li>
-                    <li><strong>Maximum steps to predict:</strong> {self.steps}</li>
-                    <li><strong>Exogenous included:</strong> {self.exog_in_}</li>
-                    <li><strong>Creation date:</strong> {self.creation_date}</li>
-                    <li><strong>Last fit date:</strong> {self.fit_date}</li>
-                    <li><strong>Keras backend:</strong> {self.keras_backend_}</li>
-                    <li><strong>Skforecast version:</strong> {self.skforecast_version}</li>
-                    <li><strong>Python version:</strong> {self.python_version}</li>
-                    <li><strong>Forecaster id:</strong> {self.forecaster_id}</li>
+                    <li><strong>Estimator:</strong> {_escape_html(type(self.estimator).__name__)}</li>
+                    <li><strong>Layers names:</strong> {_escape_html(self.layers_names)}</li>
+                    <li><strong>Lags:</strong> {_escape_html(self.lags)}</li>
+                    <li><strong>Window size:</strong> {_escape_html(self.window_size)}</li>
+                    <li><strong>Maximum steps to predict:</strong> {_escape_html(self.steps)}</li>
+                    <li><strong>Exogenous included:</strong> {_escape_html(self.exog_in_)}</li>
+                    <li><strong>Creation date:</strong> {_escape_html(self.creation_date)}</li>
+                    <li><strong>Last fit date:</strong> {_escape_html(self.fit_date)}</li>
+                    <li><strong>Keras backend:</strong> {_escape_html(self.keras_backend_)}</li>
+                    <li><strong>Skforecast version:</strong> {_escape_html(self.skforecast_version)}</li>
+                    <li><strong>Python version:</strong> {_escape_html(self.python_version)}</li>
+                    <li><strong>Forecaster id:</strong> {_escape_html(self.forecaster_id)}</li>
                 </ul>
             </details>
             <details>
@@ -583,35 +586,35 @@ class ForecasterRnn(ForecasterBase):
                 <summary>Data Transformations</summary>
                 <ul>
                     <li><strong>Transformer for series:</strong> {transformer_series}</li>
-                    <li><strong>Transformer for exog:</strong> {self.transformer_exog}</li>
+                    <li><strong>Transformer for exog:</strong> {_escape_html(self.transformer_exog)}</li>
                 </ul>
             </details>
             <details>
                 <summary>Training Information</summary>
                 <ul>
                     <li><strong>Series names:</strong> {series_names_in_}</li>
-                    <li><strong>Target series (levels):</strong> {self.levels}</li>
-                    <li><strong>Training range:</strong> {self.training_range_.to_list() if self.is_fitted else 'Not fitted'}</li>
-                    <li><strong>Training index type:</strong> {str(self.index_type_).split('.')[-1][:-2] if self.is_fitted else 'Not fitted'}</li>
-                    <li><strong>Training index frequency:</strong> {self.index_freq_.freqstr if hasattr(self.index_freq_, 'freqstr') else str(self.index_freq_) if self.is_fitted else 'Not fitted'}</li>
+                    <li><strong>Target series (levels):</strong> {_escape_html(self.levels)}</li>
+                    <li><strong>Training range:</strong> {_escape_html(self.training_range_.to_list() if self.is_fitted else 'Not fitted')}</li>
+                    <li><strong>Training index type:</strong> {_escape_html(str(self.index_type_).split('.')[-1][:-2] if self.is_fitted else 'Not fitted')}</li>
+                    <li><strong>Training index frequency:</strong> {_escape_html(self.index_freq_.freqstr if hasattr(self.index_freq_, 'freqstr') else str(self.index_freq_) if self.is_fitted else 'Not fitted')}</li>
                 </ul>
             </details>
             <details>
                 <summary>Estimator Parameters</summary>
                 <ul>
-                    {params}
+                    {_escape_html(params)}
                 </ul>
             </details>
             <details>
                 <summary>Compile Parameters</summary>
                 <ul>
-                    {compile_config}
+                    {_escape_html(compile_config)}
                 </ul>
             </details>
             <details>
                 <summary>Fit Kwargs</summary>
                 <ul>
-                    {self.fit_kwargs}
+                    {_escape_html(self.fit_kwargs)}
                 </ul>
             </details>
             <p>
