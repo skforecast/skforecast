@@ -324,8 +324,8 @@ Forecasters saved (pickled/joblib) with older skforecast versions may fail to lo
 
 ```python
 # ❌ Common error when loading a forecaster saved with an older version
-import joblib
-forecaster = joblib.load('forecaster_v0.13.pkl')
+from skforecast.utils import save_forecaster, load_forecaster
+forecaster = load_forecaster('forecaster_v0.13.pkl')
 # AttributeError: 'ForecasterRecursive' object has no attribute 'new_attribute'
 # or: ModuleNotFoundError: No module named 'skforecast.ForecasterAutoreg'
 
@@ -335,10 +335,12 @@ forecaster = ForecasterRecursive(
     lags=24,
 )
 forecaster.fit(y=y_train)
-joblib.dump(forecaster, 'forecaster_v0.22.pkl')
+save_forecaster(forecaster, file_name='forecaster_v0.28.joblib')
 ```
 
-Forecasters trained with a `DatetimeIndex` and saved with pandas 3 using `joblib`, `pickle` or `cloudpickle` cannot be loaded with pandas 2 (an empty `AssertionError`, with a note from `load_forecaster`); files saved with pandas 2 load with pandas 3, but with those backends pandas 2 stores some time zones as `pytz` objects (named zones such as `'Europe/Madrid'`, and dates with a time zone read from Arrow or Parquet), and the pandas 3 environment needs `pip install pytz` (otherwise `ModuleNotFoundError: No module named 'pytz'`, with a note from `load_forecaster`). To share a forecaster between pandas 2.3 and pandas 3, save it with `backend='skops'`, and get the `trusted` list from each file with `skops.io.get_untrusted_types(file=...)`: the type names depend on the pandas version that saved it.
+Loading a file saved with `joblib`, `pickle` or `cloudpickle` runs code stored in it: only load files whose source you trust. `backend='skops'` is safer, since it does not run code stored in the file, but the estimator libraries do not check their internal data, so only load files from sources you trust, also with skops.
+
+Forecasters trained with a `DatetimeIndex` and saved with pandas 3 using `joblib`, `pickle` or `cloudpickle` cannot be loaded with pandas 2 (an empty `AssertionError`, with a note from `load_forecaster`); files saved with pandas 2 load with pandas 3, but with those backends pandas 2 stores some time zones as `pytz` objects (named zones such as `'Europe/Madrid'`, and dates with a time zone read from Arrow or Parquet), and the pandas 3 environment needs `pip install pytz` (otherwise `ModuleNotFoundError: No module named 'pytz'`, with a note from `load_forecaster`). To share a forecaster between pandas 2.3 and pandas 3, save it with `backend='skops'` and load it with `load_forecaster(file_name, trusted=True)`, which trusts the types of a skforecast forecaster with both versions (a list of type names may not, because the names of the pandas types depend on the version that saved the file).
 
 **Best practices:**
 - Always retrain and re-save forecasters after upgrading skforecast.
