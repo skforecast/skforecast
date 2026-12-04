@@ -49,6 +49,9 @@ concurrency:
 env:
   TARGET: ${{ github.event_name == 'release' && 'pypi' || 'testpypi' }}
 
+# Every action of this file is pinned to a commit, so the code that builds and
+# uploads a release only changes through a pull request (the ones of
+# Dependabot keep them up to date).
 jobs:
   build:
     name: Build and check the distributions
@@ -68,11 +71,11 @@ jobs:
         with:
           python-version: '3.14'
 
-      # Only versions that have been on the index for at least 7 days.
-      # setuptools is the build requirement of pyproject.toml: the build uses
-      # this environment (--no-isolation) and fails if it does not meet it.
+      # Only versions that have been on the index for at least 7 days. The
+      # build uses this environment (--no-isolation) and fails if it does not
+      # meet the build requirements of pyproject.toml.
       - name: Install the build tools
-        run: python -m pip install --upgrade --uploaded-prior-to P7D build packaging "setuptools>=83.0.0"
+        run: python -m pip install --upgrade --uploaded-prior-to P7D build packaging setuptools
 
       # On a rehearsal, the version becomes X.Y.Z.devN in pyproject.toml and
       # skforecast/__init__.py (see tools/release/prepare_version.py).
@@ -205,8 +208,6 @@ jobs:
       url: ${{ github.event_name == 'release' && 'https://pypi.org' || 'https://test.pypi.org' }}/project/skforecast/${{ needs.build.outputs.version }}/
     permissions:
       id-token: write  # the OIDC token that the index exchanges for an upload token
-    # Every step of this job can request the OIDC token, so its actions are
-    # pinned to a commit (Dependabot keeps them up to date).
     steps:
       - name: Download the distributions
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
