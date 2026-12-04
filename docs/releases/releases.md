@@ -116,6 +116,10 @@ The main changes in this release are:
 
 + The error raised by <code>[PopulationDriftDetector]</code> when `chunk_size` is not a valid pandas frequency shows the value and the error of pandas, which names the alias to use when the one given was removed (with pandas 3, `'ME'` instead of `'M'`). ([#1510](https://github.com/skforecast/skforecast/pull/1510))
 
+*Save and load*
+
++ <code>[load_forecaster]</code> raises a `TypeError` when the file does not contain a skforecast forecaster, and a `ValueError` when `trusted` is passed with a backend other than `'skops'` (it was ignored) or when a `.skops` file contains values that <code>[save_forecaster]</code> does not write. `backend='skops'` requires skops 0.14 or later.
+
 *Foundation models*
 
 + The class attribute `SUPPORTED_QUANTILES` of the foundation model adapters (<code>[ChronosAdapter]</code>, <code>[TimesFM25Adapter]</code>, <code>[MoiraiAdapter]</code>...) is renamed to `supported_quantiles`, in lowercase like the other capability attributes (`allow_exog`, `max_series_per_call`...). It is also available as `supported_quantiles` in the output of <code>[get_model_info]</code>.

@@ -3,6 +3,8 @@
 import os
 import re
 import sys
+import json
+import zipfile
 import functools
 import importlib.util
 import zoneinfo
@@ -13,9 +15,12 @@ import inspect
 import numpy as np
 import pandas as pd
 import warnings
+from sklearn.compose import make_column_transformer
 from sklearn.linear_model import LinearRegression
 from sklearn.linear_model import LogisticRegression
+from sklearn.preprocessing import OneHotEncoder
 from sklearn.preprocessing import StandardScaler
+import skops
 import skops.io
 from skops.io.exceptions import UntrustedTypesFoundException
 
@@ -32,7 +37,9 @@ from ....preprocessing import RollingFeatures
 from ....preprocessing import RollingFeaturesClassification
 from ...utils import save_forecaster
 from ...utils import load_forecaster
+from ... import utils as utils_module
 from ....exceptions import SkforecastVersionWarning, SaveLoadSkforecastWarning
+from ..._pandas_compat import PANDAS_GE_3
 
 
 def custom_weights(y):  # pragma: no cover
@@ -75,6 +82,14 @@ exec(
     _no_source_namespace
 )
 custom_weights_no_source = _no_source_namespace['custom_weights_no_source']
+
+
+def summary_instance_attribute():  # pragma: no cover
+    """
+    Function stored as the instance attribute `summary` of a forecaster, which
+    `load_forecaster` must not call.
+    """
+    raise AssertionError("The instance attribute `summary` was called.")
 
 
 class UserWindowFeature:  # pragma: no cover
@@ -589,6 +604,182 @@ def test_load_forecaster_ValueError_when_unrecognized_extension():
         load_forecaster(file_name='forecaster.xyz')
 
 
+@pytest.mark.parametrize(
+    "trusted",
+    [True, False, ['skforecast.recursive._forecaster_recursive.ForecasterRecursive']],
+    ids=lambda trusted: f'trusted: {trusted}'
+)
+@pytest.mark.parametrize(
+    "file_name, backend, backend_text",
+    [
+        ('forecaster.joblib', None, "'joblib' (inferred from the file extension)"),
+        ('forecaster.pkl', None, "'pickle' (inferred from the file extension)"),
+        (
+            'forecaster.cloudpickle', None,
+            "'cloudpickle' (inferred from the file extension)"
+        ),
+        ('forecaster.skops', 'pickle', "'pickle'"),
+    ],
+    ids=['joblib', 'pickle', 'cloudpickle', 'pickle with .skops extension']
+)
+def test_load_forecaster_ValueError_when_trusted_and_backend_is_not_skops(
+    file_name, backend, backend_text, trusted
+):
+    """
+    Test ValueError when `trusted` is passed and the backend (explicit or
+    inferred from the file extension) is not 'skops', since `trusted` has no
+    effect with joblib, pickle or cloudpickle. The file is not read.
+    """
+    err_msg = re.escape(
+        f"`trusted` is only used with backend='skops', but the backend of "
+        f"'{file_name}' is {backend_text}. Loading a file saved with joblib, "
+        f"pickle or cloudpickle runs code stored in the file, so only load it if "
+        f"you trust its source. Remove the `trusted` argument, or load a file "
+        f"saved with backend='skops'."
+    )
+    with pytest.raises(ValueError, match=err_msg):
+        load_forecaster(file_name=file_name, backend=backend, trusted=trusted)
+
+
+@pytest.mark.parametrize(
+    "trusted, type_name",
+    [
+        ('skforecast.recursive._forecaster_recursive.ForecasterRecursive', 'str'),
+        (('skforecast.recursive._forecaster_recursive.ForecasterRecursive',), 'tuple'),
+        (['skforecast.recursive._forecaster_recursive.ForecasterRecursive', 1], 'list'),
+    ],
+    ids=['str', 'tuple', 'list with int']
+)
+def test_load_forecaster_TypeError_when_trusted_is_not_bool_or_list_of_str(
+    trusted, type_name
+):
+    """
+    Test TypeError when `trusted` is not a bool or a list of str. The file is
+    not read.
+    """
+    err_msg = re.escape(
+        f"`trusted` must be a bool or a list of str (type names). Got {type_name}."
+    )
+    with pytest.raises(TypeError, match=err_msg):
+        load_forecaster(file_name='forecaster.skops', trusted=trusted)
+
+
+@pytest.mark.parametrize(
+    "backend",
+    ['joblib', 'pickle', 'skops'],
+    ids=lambda backend: f'backend: {backend}'
+)
+def test_load_forecaster_TypeError_when_file_does_not_contain_a_forecaster(
+    backend, tmp_path
+):
+    """
+    Test TypeError when the file does not contain a skforecast forecaster
+    (here, a scikit-learn estimator), with every backend.
+    """
+    estimator = LinearRegression().fit(np.arange(10).reshape(-1, 1), np.arange(10))
+    file_name = str(tmp_path / f'estimator.{backend}')
+    if backend == 'joblib':
+        joblib.dump(estimator, file_name)
+    elif backend == 'pickle':
+        with open(file_name, 'wb') as file:
+            pickle.dump(estimator, file)
+    else:
+        skops.io.dump(estimator, file_name)
+
+    err_msg = re.escape(
+        f"'{file_name}' does not contain a skforecast forecaster. It contains an "
+        f"object of type 'sklearn.linear_model._base.LinearRegression'."
+    )
+    with pytest.raises(TypeError, match=err_msg):
+        load_forecaster(
+            file_name = file_name,
+            backend   = backend,
+            trusted   = True if backend == 'skops' else None,
+            verbose   = False
+        )
+
+
+@pytest.mark.parametrize(
+    "backend",
+    ['joblib', 'skops'],
+    ids=lambda backend: f'backend: {backend}'
+)
+def test_load_forecaster_verbose_calls_summary_method_of_the_class(
+    backend, tmp_path, capsys
+):
+    """
+    Test that `load_forecaster(..., verbose=True)` prints the summary with the
+    `summary` method of the forecaster class, not with an instance attribute
+    of the loaded object with the same name.
+    """
+    forecaster = ForecasterRecursive(estimator=LinearRegression(), lags=3)
+    forecaster.fit(y=pd.Series(np.arange(20, dtype=float)))
+    forecaster.summary = summary_instance_attribute
+    file_name = str(tmp_path / f'forecaster.{backend}')
+    save_forecaster(
+        forecaster=forecaster, file_name=file_name, backend=backend, verbose=False
+    )
+    capsys.readouterr()
+
+    trusted = True if backend == 'skops' else None
+    forecaster_loaded = load_forecaster(
+        file_name=file_name, backend=backend, trusted=trusted, verbose=True
+    )
+
+    assert forecaster_loaded.summary is summary_instance_attribute
+    assert 'ForecasterRecursive' in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    "function",
+    ['save_forecaster', 'load_forecaster'],
+    ids=lambda function: f'function: {function}'
+)
+@pytest.mark.parametrize(
+    "case",
+    ['version lower than minimum', 'not installed'],
+    ids=lambda case: f'skops {case}'
+)
+def test_save_load_forecaster_ImportError_when_skops_version_is_not_supported(
+    case, function, tmp_path, monkeypatch
+):
+    """
+    Test ImportError when backend='skops' is used and skops is not installed, or
+    its version is lower than the minimum version supported (0.14), in
+    `save_forecaster` and in `load_forecaster`.
+    """
+    forecaster = ForecasterRecursive(estimator=LinearRegression(), lags=3)
+    forecaster.fit(y=pd.Series(np.arange(20, dtype=float)))
+    file_name = str(tmp_path / 'forecaster.skops')
+    if function == 'load_forecaster':
+        save_forecaster(
+            forecaster=forecaster, file_name=file_name, backend='skops', verbose=False
+        )
+
+    if case == 'not installed':
+        monkeypatch.setitem(sys.modules, 'skops', None)
+        monkeypatch.setitem(sys.modules, 'skops.io', None)
+        err_msg = re.escape(
+            "'skops' is required for backend='skops' but is not installed. "
+            "Install it with: pip install \"skops>=0.14\""
+        )
+    else:
+        monkeypatch.setattr(skops, '__version__', '0.13.0')
+        err_msg = re.escape(
+            "backend='skops' requires skops 0.14 or later, but version 0.13.0 is "
+            "installed. Upgrade it with: pip install --upgrade \"skops>=0.14\""
+        )
+
+    with pytest.raises(ImportError, match=err_msg):
+        if function == 'save_forecaster':
+            save_forecaster(
+                forecaster=forecaster, file_name=file_name, backend='skops',
+                verbose=False
+            )
+        else:
+            load_forecaster(file_name=file_name, trusted=True, verbose=False)
+
+
 def test_load_forecaster_backend_auto_detection():
     """
     Test that load_forecaster correctly infers the backend from the file
@@ -614,7 +805,10 @@ def test_load_forecaster_backend_auto_detection():
         )
         file_path = 'forecaster_autodetect' + extension
         forecaster_loaded = load_forecaster(
-            file_name=file_path, backend=None, trusted=True, verbose=False
+            file_name = file_path,
+            backend   = None,
+            trusted   = True if backend == 'skops' else None,
+            verbose   = False
         )
         os.remove(file_path)
         assert forecaster_loaded.skforecast_version == forecaster.skforecast_version
@@ -1230,11 +1424,16 @@ def test_save_and_load_forecaster_round_trip_skops_DateOffset(
     pd.testing.assert_series_equal(predictions, forecaster_loaded.predict(steps=5))
 
 
-def test_load_forecaster_skops_raises_when_untrusted_by_default():
+@pytest.mark.parametrize(
+    "trusted",
+    [None, False],
+    ids=lambda trusted: f'trusted: {trusted}'
+)
+def test_load_forecaster_skops_raises_when_untrusted_by_default(trusted):
     """
     Test that load_forecaster with backend='skops' and the default
-    `trusted=False` raises UntrustedTypesFoundException, listing the untrusted
-    types, instead of silently trusting the whole file.
+    `trusted=None` (or `False`) raises UntrustedTypesFoundException, listing
+    the untrusted types, instead of trusting any type of the file.
     """
 
     forecaster = _build_fitted_forecaster_recursive()
@@ -1248,12 +1447,13 @@ def test_load_forecaster_skops_raises_when_untrusted_by_default():
         "skops does not load these types unless you explicitly trust them."
     )
     with pytest.raises(UntrustedTypesFoundException, match=err_msg) as excinfo:
-        load_forecaster(file_name=expected_file, backend='skops', verbose=False)
+        load_forecaster(
+            file_name=expected_file, backend='skops', trusted=trusted, verbose=False
+        )
+    os.remove(expected_file)
 
     # The skops-generated part of the message lists the actual untrusted types.
     assert 'ForecasterRecursive' in str(excinfo.value)
-
-    os.remove(expected_file)
 
 
 def test_load_forecaster_skops_trusted_list():
@@ -1278,6 +1478,166 @@ def test_load_forecaster_skops_trusted_list():
     os.remove(expected_file)
 
     _assert_attribute_equal(predictions, forecaster_loaded.predict(steps=5))
+
+
+@pytest.mark.parametrize(
+    "dtype",
+    [
+        pytest.param(
+            pd.StringDtype(na_value=pd.NA),
+            marks=pytest.mark.skipif(
+                PANDAS_GE_3, reason="Since pandas 3, skops cannot load `pd.NA`."
+            ),
+        ),
+        pd.StringDtype(na_value=np.nan),
+    ],
+    ids=['na_value NA', 'na_value nan']
+)
+def test_load_forecaster_skops_trusted_True_loads_string_dtype_of_previous_versions(
+    dtype, tmp_path, monkeypatch
+):
+    """
+    Test that `trusted=True` loads a file that stores the text dtype of the
+    exogenous variables as a pandas `StringDtype`, as previous versions of
+    `save_forecaster` did (it is now decomposed into a plain dict).
+    """
+    decompose_dtype = utils_module._decompose_dtype
+
+    def decompose_dtype_previous_versions(dtype):
+        if isinstance(dtype, pd.StringDtype):
+            return dtype
+        return decompose_dtype(dtype)
+
+    monkeypatch.setattr(
+        utils_module, '_decompose_dtype', decompose_dtype_previous_versions
+    )
+    index = pd.date_range('2020-01-01', periods=60, freq='D')
+    y = pd.Series(np.arange(60, dtype=float), index=index, name='y')
+    exog = pd.DataFrame({'exog': np.arange(60) % 2}, index=index).astype(dtype)
+    forecaster = ForecasterRecursive(
+        estimator=LinearRegression(),
+        lags=3,
+        transformer_exog=make_column_transformer(
+            (OneHotEncoder(sparse_output=False), ['exog']),
+            verbose_feature_names_out=False,
+        ).set_output(transform='pandas'),
+    )
+    forecaster.fit(y=y, exog=exog)
+    file_name = str(tmp_path / 'forecaster.skops')
+    save_forecaster(
+        forecaster=forecaster, file_name=file_name, backend='skops', verbose=False
+    )
+    assert any(
+        type_name.endswith('StringDtype')
+        for type_name in skops.io.get_untrusted_types(file=file_name)
+    )
+
+    forecaster_loaded = load_forecaster(
+        file_name=file_name, backend='skops', trusted=True, verbose=False
+    )
+
+    assert forecaster_loaded.exog_dtypes_in_ == {'exog': dtype}
+
+
+def _replace_type_in_skops_file(
+    file_name, loader, old_module, module, name, new_loader=None
+):
+    """
+    Replace, in the `schema.json` of a skops file, the module and name of the
+    first node built by `loader` whose module is `old_module`, and its loader
+    if `new_loader` is given.
+    """
+    with zipfile.ZipFile(file_name) as file:
+        members = {info.filename: file.read(info.filename) for info in file.infolist()}
+    schema = json.loads(members['schema.json'])
+    nodes = [schema]
+    while nodes:
+        node = nodes.pop()
+        if isinstance(node, dict):
+            if (
+                node.get('__loader__') == loader
+                and node.get('__module__') == old_module
+            ):
+                node['__module__'] = module
+                node['__class__'] = name
+                if new_loader is not None:
+                    node['__loader__'] = new_loader
+                break
+            nodes.extend(node.values())
+        elif isinstance(node, list):
+            nodes.extend(node)
+    members['schema.json'] = json.dumps(schema).encode('utf-8')
+    with zipfile.ZipFile(file_name, 'w') as file:
+        for member, content in members.items():
+            file.writestr(member, content)
+
+
+def _replace_offset_in_skops_file(file_name, module, name, new_loader=None):
+    """
+    Replace, in the `schema.json` of a skops file, the module and name of the
+    first pandas offset, which skops builds by calling its class with the
+    arguments stored in the file, and its loader if `new_loader` is given.
+    """
+    _replace_type_in_skops_file(
+        file_name, loader='ConstructorFromReduceNode',
+        old_module='pandas._libs.tslibs.offsets', module=module, name=name,
+        new_loader=new_loader
+    )
+
+
+@pytest.mark.parametrize(
+    "module, name, loader",
+    [
+        ('math', 'factorial', None),
+        ('math', 'factorial', 'LossNode'),
+        ('io', 'StringIO', None),
+        ('pandas', 'HDFStore', None),
+        ('numpy', 'memmap', None),
+        ('module_that_does_not_exist', 'Day', None),
+    ],
+    ids=[
+        'function', 'function, LossNode', 'class of a module not allowed',
+        'class imported from a module not allowed', 'numpy class',
+        'module not found'
+    ]
+)
+def test_load_forecaster_skops_ValueError_when_object_built_by_calling_a_type_not_allowed(
+    module, name, loader, tmp_path
+):
+    """
+    Test ValueError when a skops file builds an object by calling, with
+    arguments stored in the file, something other than a class that
+    `load_forecaster` allows (a function, a class of a module that is not
+    allowed, also when another module imports it, or a name that cannot be
+    found), even when its name is in `trusted`. skops does this for the nodes
+    `ConstructorFromReduceNode` and `LossNode`, among others. `save_forecaster`
+    only writes such objects for classes, such as the pandas offsets. The check
+    happens before building any object.
+    """
+    forecaster = ForecasterRecursive(estimator=LinearRegression(), lags=3)
+    y = pd.Series(
+        np.arange(20, dtype=float),
+        index=pd.date_range('2020-01-01', periods=20, freq='D')
+    )
+    forecaster.fit(y=y)
+    file_name = str(tmp_path / 'forecaster.skops')
+    save_forecaster(
+        forecaster=forecaster, file_name=file_name, backend='skops', verbose=False
+    )
+    _replace_offset_in_skops_file(
+        file_name, module=module, name=name, new_loader=loader
+    )
+
+    err_msg = re.escape(
+        f"The file '{file_name}' builds '{module}.{name}' by calling it with "
+        f"arguments stored in the file. `load_forecaster` only allows this for "
+        f"classes, such as the pandas offsets written by `save_forecaster`, so "
+        f"the file was not created by `save_forecaster` or has been modified."
+    )
+    with pytest.raises(ValueError, match=err_msg):
+        load_forecaster(
+            file_name=file_name, trusted=[f"{module}.{name}"], verbose=False
+        )
 
 
 def test_save_forecaster_NotImplementedError_when_skops_unsupported():
@@ -1331,8 +1691,9 @@ def test_load_forecaster_adds_note_when_file_cannot_be_rebuilt_with_pandas_2(
     monkeypatch.setattr(loader, failing_load)
     monkeypatch.setattr('skforecast.utils._pandas_compat.PANDAS_GE_3', pandas_ge_3)
 
+    trusted = True if backend == 'skops' else None
     with pytest.raises(AssertionError) as exc_info:
-        load_forecaster(str(file_name), trusted=True, verbose=False)
+        load_forecaster(str(file_name), trusted=trusted, verbose=False)
 
     notes = getattr(exc_info.value, '__notes__', [])
     if pandas_ge_3:
