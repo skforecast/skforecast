@@ -85,14 +85,12 @@ With pandas 3, the arrays of `out_sample_residuals_` stored by `set_out_sample_r
 
 + A forecaster saved with pandas 3 with `joblib`, `pickle` or `cloudpickle` and trained with dates (a `DatetimeIndex`, with or without time zone) cannot be loaded with pandas 2: pandas fails to rebuild the index, and `load_forecaster` adds a note to the error explaining it. Forecasters trained with a `RangeIndex` load and predict, but to share forecasters between versions use `backend='skops'`.
 
-+ `backend='skops'` works in both directions between pandas 2.3 and pandas 3, and does not need `pytz`: it stores the time zone by its name. The list of types to trust depends on the pandas version that saved the file (for example, `pandas.core.indexes.datetimes.DatetimeIndex` in pandas 2 and `pandas.DatetimeIndex` in pandas 3, and `pandas.StringDtype` with text exogenous variables), so a list written for one version does not load files of the other. Get it from each file:
++ `backend='skops'` works in both directions between pandas 2.3 and pandas 3, and does not need `pytz`: it stores the time zone by its name. `trusted=True` trusts the types of a skforecast forecaster with both versions. The names of the pandas types change between them (for example, `pandas.core.indexes.datetimes.DatetimeIndex` in pandas 2 and `pandas.DatetimeIndex` in pandas 3), so a list of type names written for one version may not load files saved with the other: pass in a list only your own types, which `trusted=True` does not trust.
 
 ```python
-from skops.io import get_untrusted_types
 from skforecast.utils import load_forecaster
 
-untrusted_types = get_untrusted_types(file='forecaster.skops')
-forecaster = load_forecaster('forecaster.skops', trusted=untrusted_types)
+forecaster = load_forecaster('forecaster.skops', trusted=True)
 ```
 
 See [Save and load forecasters](../user_guides/save-load-forecaster.ipynb) for more details.

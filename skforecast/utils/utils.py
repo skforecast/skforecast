@@ -3945,11 +3945,50 @@ def _skops_reconstruct_forecaster(forecaster: object) -> None:
 # installed by the tests with the minimum versions of the dependencies.
 _SKOPS_MIN_VERSION = '0.14'
 
+# NOTE: Types of a skops file that `load_forecaster(..., trusted=True)` trusts,
+# besides those that skops trusts by default: the types of a skforecast
+# forecaster. Each type is identified by its module, its name and the skops
+# node (loader) that builds it, read from the file without building anything.
+_SKOPS_ESTIMATOR_LIBRARIES = frozenset({'sklearn', 'lightgbm', 'xgboost', 'catboost'})
+# NOTE: Functions and classes of other modules stored by some scikit-learn
+# estimators (e.g. `HistGradientBoostingRegressor` with categorical features,
+# `SelectKBest`, `StackingRegressor` or `SplineTransformer`), with the skops
+# node that builds them.
+_SKOPS_ESTIMATOR_TYPES = {
+    'functools.partial': 'PartialNode',
+    'sklearn.utils.validation.check_array': 'FunctionNode',
+    'sklearn.feature_selection._univariate_selection.chi2': 'FunctionNode',
+    'sklearn.feature_selection._univariate_selection.f_classif': 'FunctionNode',
+    'sklearn.feature_selection._univariate_selection.f_regression': 'FunctionNode',
+    'sklearn.feature_selection._univariate_selection.r_regression': 'FunctionNode',
+    'sklearn.feature_selection._mutual_info.mutual_info_classif': 'FunctionNode',
+    'sklearn.feature_selection._mutual_info.mutual_info_regression': 'FunctionNode',
+    'sklearn.utils._bunch.Bunch': 'DictNode',
+    'scipy.interpolate._bsplines.BSpline': 'ObjectNode',
+    'scipy.interpolate._bsplines._BSpline': 'ObjectNode',
+}
+_SKOPS_NUMPY_AGGREGATIONS = frozenset({
+    'mean', 'median', 'sum', 'prod', 'min', 'max', 'amin', 'amax', 'ptp', 'std',
+    'var', 'average', 'nanmean', 'nanmedian', 'nansum', 'nanprod', 'nanmin',
+    'nanmax', 'nanstd', 'nanvar',
+})
+_SKOPS_PANDAS_TYPES = re.compile(
+    r"pandas\.(core\.(frame|series|indexes\.\w+)\.)?"
+    r"(DataFrame|Series|Index|RangeIndex|DatetimeIndex)"
+)
+_SKOPS_PANDAS_DTYPES = re.compile(
+    r"pandas\.(core\.arrays\.\w+\.)?"
+    r"(U?Int(8|16|32|64)|Float(32|64)|Boolean)Dtype"
+    r"|pandas\.(_libs\.missing|api\.typing)\.NAType"
+)
 # NOTE: pandas classes that skops builds by calling them with arguments stored
 # in the file, besides the offsets: the intervals of the categories of the
 # exogenous variables (e.g. created with `pd.cut`) and their text dtype, in
 # files saved by previous versions (it is now decomposed by `_decompose_dtype`).
 _SKOPS_PANDAS_CALLED = frozenset({'StringDtype', 'Interval'})
+_SKOPS_PANDAS_CALLED_TYPES = re.compile(
+    r"pandas\.((core\.arrays\.string_\.)?StringDtype|(_libs\.interval\.)?Interval)"
+)
 # NOTE: skops nodes that build an object by calling a type with arguments
 # stored in the file.
 _SKOPS_CONSTRUCTOR_LOADERS = frozenset({
@@ -4062,6 +4101,90 @@ def _resolve_skops_type(type_name: str) -> Any:
         obj = None
 
     return obj
+
+
+def _is_skops_forecaster_type(type_name: str, loaders: set[str]) -> bool:
+    """
+    Check if a type of a skops file is one of the types of a skforecast
+    forecaster, which `load_forecaster(..., trusted=True)` trusts: skforecast
+    classes, the pandas types (index, Series and DataFrame types, the nullable
+    and text dtypes of the exogenous variables, the intervals of their
+    categories and the offsets of the frequency, with the `datetime.timedelta`
+    and `datetime.time` they contain), `dict` as the type of the exogenous
+    variables, `numpy.dtype`, the numpy aggregation functions (e.g. the
+    `agg_func` of `ForecasterEquivalentDate`) and the estimators of
+    scikit-learn, LightGBM, XGBoost and CatBoost, with the functions and
+    classes of other modules that some of them store (see
+    `_SKOPS_ESTIMATOR_TYPES`). Every node that builds the type must be of the
+    expected kind, and the classes of skforecast, of the estimator libraries
+    and the pandas offsets must be defined in the module named in the file
+    (which is imported to check it; no other module is imported).
+
+    Parameters
+    ----------
+    type_name : str
+        Name of the type, as listed by `skops.io.get_untrusted_types`.
+    loaders : set
+        skops nodes (loaders) that build the type in the file.
+
+    Returns
+    -------
+    is_forecaster_type : bool
+        True if the type is one of the types of a skforecast forecaster.
+
+    """
+
+    module, _, name = type_name.rpartition('.')
+    library = module.split('.')[0]
+
+    if type_name in _SKOPS_ESTIMATOR_TYPES:
+        allowed_loaders = {_SKOPS_ESTIMATOR_TYPES[type_name]}
+    elif library == 'skforecast':
+        allowed_loaders = {'ObjectNode'}
+    elif library in _SKOPS_ESTIMATOR_LIBRARIES:
+        allowed_loaders = {'ObjectNode', 'TreeNode'}
+    elif (
+        _SKOPS_PANDAS_TYPES.fullmatch(type_name)
+        or type_name == 'collections.OrderedDict'
+    ):
+        allowed_loaders = {'TypeNode'}
+    elif type_name == 'builtins.dict':
+        allowed_loaders = {'TypeNode', 'DictNode'}
+    elif _SKOPS_PANDAS_DTYPES.fullmatch(type_name):
+        allowed_loaders = {'ObjectNode'}
+    elif (
+        module == 'pandas._libs.tslibs.offsets'
+        or _SKOPS_PANDAS_CALLED_TYPES.fullmatch(type_name)
+        or type_name in ('datetime.timedelta', 'datetime.time')
+    ):
+        allowed_loaders = {'ConstructorFromReduceNode'}
+    elif type_name == 'numpy.dtype':
+        allowed_loaders = {'DTypeNode'}
+    elif module == 'numpy' and name in _SKOPS_NUMPY_AGGREGATIONS:
+        allowed_loaders = {'FunctionNode'}
+    else:
+        allowed_loaders = set()
+
+    if not loaders or not loaders <= allowed_loaders:
+        return False
+
+    if type_name not in _SKOPS_ESTIMATOR_TYPES and (
+        library == 'skforecast'
+        or library in _SKOPS_ESTIMATOR_LIBRARIES
+        or module == 'pandas._libs.tslibs.offsets'
+    ):
+        # NOTE: The module of a class can import classes of other libraries.
+        # skops writes the module where the class is defined, so the class
+        # found with the module and name of the file must be defined there.
+        cls = _resolve_skops_type(type_name)
+        if not (
+            isinstance(cls, type)
+            and cls.__module__ == module
+            and cls.__name__ == name
+        ):
+            return False
+
+    return True
 
 
 def _is_class_called(module: str, name: str) -> bool:
@@ -4609,18 +4732,30 @@ def load_forecaster(
         - If `None` or `False`, no other type is trusted. Since all skforecast
         forecasters contain other types, loading raises an
         `UntrustedTypesFoundException` that lists them.
-        - If `True`, trust every type found in the file. Only use it for files
-        from sources you trust.
-        - If a list of str, trust the type names in the list. Only pass the
-        names of types you have reviewed and trust: a trusted function or
-        class can run code when the forecaster is loaded or used.
-        `skops.io.get_untrusted_types(file=file_name)` lists the names of the
-        types in the file.
+        - If `True`, trust the types of a skforecast forecaster: skforecast
+        classes, pandas types (indexes, Series, DataFrame, the dtypes of the
+        exogenous variables and the offsets of the frequency), `numpy.dtype`,
+        numpy aggregation functions (e.g. `np.mean`) and the estimators of
+        scikit-learn, LightGBM, XGBoost and CatBoost. Any other type, such as
+        a custom function used as `weight_func`, a user-defined window
+        features class or an estimator of another library, must be passed in
+        a list.
+        - If a list of str, trust the types of `True` and the type names in the
+        list. Only pass the names of types you have reviewed and trust: a
+        trusted function or class can run code when the forecaster is loaded
+        or used. `skops.io.get_untrusted_types(file=file_name)` lists the
+        names of the types in the file.
+
+        The estimator libraries load their own internal data (e.g. the trees of
+        a model) without checking that they are consistent, so only load files
+        from sources you trust, also with skops.
 
         **New in version 0.23.0**
 
-        **Changed in version 0.28.0:** passing `trusted` with a backend other
-        than `'skops'` raises an error.
+        **Changed in version 0.28.0:** `trusted=True` only trusts the types of a
+        skforecast forecaster, the names of a list are trusted in addition to
+        them, and passing `trusted` with a backend other than `'skops'` raises
+        an error.
     verbose : bool, default True
         Print summary about the forecaster loaded.
     suppress_warnings : bool, default False
@@ -4706,18 +4841,27 @@ def load_forecaster(
         skops_io = _import_skops_io()
         from skops.io.exceptions import UntrustedTypesFoundException
         # NOTE: skops only builds the types it trusts by default and those passed
-        # in its `trusted` argument: `trusted=True` trusts every type of the
-        # file, and a list trusts its names. The types are read from the file
-        # without building anything. The attributes decomposed into plain types
-        # by `save_forecaster` are rebuilt after checking the loaded object.
+        # in its `trusted` argument. `trusted=True` trusts the types of the file
+        # that are types of a skforecast forecaster, and a list trusts its names
+        # in addition to them. The types are read from the file without building
+        # anything. The attributes decomposed into plain types by
+        # `save_forecaster` are rebuilt after checking the loaded object.
         file_types = _read_skops_file_types(file_name)
         untrusted_types = skops_io.get_untrusted_types(file=file_name)
+        forecaster_types = [
+            type_name for type_name in untrusted_types
+            if _is_skops_forecaster_type(type_name, file_types.get(type_name, set()))
+        ]
+        other_types = [
+            type_name for type_name in untrusted_types
+            if type_name not in forecaster_types
+        ]
         if trusted is None or trusted is False:
             trusted_types = []
         elif trusted is True:
-            trusted_types = untrusted_types
+            trusted_types = forecaster_types
         else:
-            trusted_types = trusted
+            trusted_types = forecaster_types + trusted
         _check_skops_constructors(
             file_name=file_name,
             file_types=file_types,
@@ -4726,14 +4870,28 @@ def load_forecaster(
         try:
             forecaster = skops_io.load(file=file_name, trusted=trusted_types)
         except UntrustedTypesFoundException as exc:
-            exc.args = (
-                f"{exc.args[0]}\n"
-                f"skops does not load these types unless you explicitly trust them. "
-                f"To review the full list of untrusted types in the file, run "
-                f"`skops.io.get_untrusted_types(file='{file_name}')`. If you trust the "
-                f"source of '{file_name}', reload with `load_forecaster(..., trusted=True)` "
-                f"to trust them all, or pass the reviewed list via `trusted=[...]`.",
-            )
+            if trusted is None or trusted is False:
+                message = (
+                    "skops does not load these types unless you trust them. Use "
+                    "`trusted=True` to trust the types of a skforecast forecaster: "
+                    "skforecast, pandas and numpy types, and the estimators of "
+                    "scikit-learn, LightGBM, XGBoost and CatBoost."
+                )
+                if other_types:
+                    message += (
+                        f" The file also contains other types, which `trusted=True` "
+                        f"does not trust: {other_types}. Review them and, only if "
+                        f"you trust them, pass them in a list: `trusted=[...]`."
+                    )
+            else:
+                message = (
+                    "These types are not types of a skforecast forecaster (e.g. "
+                    "custom functions or classes, or estimators of other "
+                    "libraries). Review them and, only if you trust them, pass "
+                    "them in a list: `trusted=[...]`. A trusted function or class "
+                    "can run code when the forecaster is loaded or used."
+                )
+            exc.args = (f"{exc.args[0]}\n{message}",)
             raise
         except (AssertionError, NotImplementedError, TypeError) as exc:
             _add_note_pandas_3_file(exc=exc, file_name=file_name)

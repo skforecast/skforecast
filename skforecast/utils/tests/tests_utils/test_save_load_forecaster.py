@@ -16,10 +16,20 @@ import numpy as np
 import pandas as pd
 import warnings
 from sklearn.compose import make_column_transformer
+from sklearn.ensemble import HistGradientBoostingRegressor
+from sklearn.ensemble import RandomForestRegressor
+from sklearn.ensemble import StackingRegressor
+from sklearn.feature_selection import SelectKBest
+from sklearn.feature_selection import f_regression
 from sklearn.linear_model import LinearRegression
 from sklearn.linear_model import LogisticRegression
+from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import OneHotEncoder
+from sklearn.preprocessing import SplineTransformer
 from sklearn.preprocessing import StandardScaler
+from lightgbm import LGBMRegressor
+from xgboost import XGBRegressor
+from catboost import CatBoostRegressor
 import skops
 import skops.io
 from skops.io.exceptions import UntrustedTypesFoundException
@@ -721,7 +731,10 @@ def test_load_forecaster_verbose_calls_summary_method_of_the_class(
     )
     capsys.readouterr()
 
-    trusted = True if backend == 'skops' else None
+    trusted = None
+    if backend == 'skops':
+        module = summary_instance_attribute.__module__
+        trusted = [f"{module}.summary_instance_attribute"]
     forecaster_loaded = load_forecaster(
         file_name=file_name, backend=backend, trusted=trusted, verbose=True
     )
@@ -1433,7 +1446,8 @@ def test_load_forecaster_skops_raises_when_untrusted_by_default(trusted):
     """
     Test that load_forecaster with backend='skops' and the default
     `trusted=None` (or `False`) raises UntrustedTypesFoundException, listing
-    the untrusted types, instead of trusting any type of the file.
+    the untrusted types and pointing to `trusted=True`, instead of trusting
+    any type of the file.
     """
 
     forecaster = _build_fitted_forecaster_recursive()
@@ -1444,7 +1458,10 @@ def test_load_forecaster_skops_raises_when_untrusted_by_default(trusted):
     expected_file = file_base + '.skops'
 
     err_msg = re.escape(
-        "skops does not load these types unless you explicitly trust them."
+        "skops does not load these types unless you trust them. Use "
+        "`trusted=True` to trust the types of a skforecast forecaster: "
+        "skforecast, pandas and numpy types, and the estimators of "
+        "scikit-learn, LightGBM, XGBoost and CatBoost."
     )
     with pytest.raises(UntrustedTypesFoundException, match=err_msg) as excinfo:
         load_forecaster(
@@ -1452,8 +1469,10 @@ def test_load_forecaster_skops_raises_when_untrusted_by_default(trusted):
         )
     os.remove(expected_file)
 
-    # The skops-generated part of the message lists the actual untrusted types.
+    # The skops-generated part of the message lists the actual untrusted types,
+    # and there are no other types than those of a skforecast forecaster.
     assert 'ForecasterRecursive' in str(excinfo.value)
+    assert 'The file also contains other types' not in str(excinfo.value)
 
 
 def test_load_forecaster_skops_trusted_list():
@@ -1478,6 +1497,186 @@ def test_load_forecaster_skops_trusted_list():
     os.remove(expected_file)
 
     _assert_attribute_equal(predictions, forecaster_loaded.predict(steps=5))
+
+
+@pytest.mark.parametrize(
+    "forecaster, exog_dtype",
+    [
+        (
+            ForecasterRecursive(
+                estimator=RandomForestRegressor(
+                    n_estimators=2, max_depth=2, random_state=123
+                ),
+                lags=3,
+            ),
+            None,
+        ),
+        (
+            ForecasterRecursive(
+                estimator=HistGradientBoostingRegressor(max_iter=5, random_state=123),
+                lags=3,
+            ),
+            None,
+        ),
+        (
+            ForecasterRecursive(
+                estimator=LGBMRegressor(n_estimators=5, verbose=-1, random_state=123),
+                lags=3,
+            ),
+            'Int64',
+        ),
+        (
+            ForecasterDirect(
+                estimator=XGBRegressor(n_estimators=5, random_state=123),
+                steps=5,
+                lags=3,
+            ),
+            'boolean',
+        ),
+        (
+            ForecasterRecursiveMultiSeries(
+                estimator=CatBoostRegressor(
+                    iterations=5, verbose=0, random_seed=123, allow_writing_files=False
+                ),
+                lags=3,
+            ),
+            'Float64',
+        ),
+        (
+            ForecasterRecursive(
+                estimator=HistGradientBoostingRegressor(
+                    max_iter=5, categorical_features='from_dtype', random_state=123
+                ),
+                lags=3,
+            ),
+            'category',
+        ),
+        (
+            ForecasterRecursive(
+                estimator=HistGradientBoostingRegressor(
+                    max_iter=5, categorical_features='from_dtype', random_state=123
+                ),
+                lags=3,
+            ),
+            'interval',
+        ),
+        (
+            ForecasterRecursive(
+                estimator=LinearRegression(),
+                lags=3,
+                transformer_exog=make_column_transformer(
+                    (OneHotEncoder(sparse_output=False), ['exog']),
+                    verbose_feature_names_out=False,
+                ).set_output(transform='pandas'),
+            ),
+            'string',
+        ),
+        (
+            ForecasterRecursive(
+                estimator=LinearRegression(),
+                lags=3,
+                transformer_exog=make_column_transformer(
+                    (OneHotEncoder(sparse_output=False), ['exog']),
+                    verbose_feature_names_out=False,
+                ).set_output(transform='pandas'),
+            ),
+            str,
+        ),
+        (
+            ForecasterRecursive(
+                estimator=StackingRegressor(
+                    estimators=[('lr', LinearRegression())],
+                    final_estimator=LinearRegression(),
+                ),
+                lags=3,
+            ),
+            None,
+        ),
+        (
+            ForecasterRecursive(
+                estimator=make_pipeline(
+                    SplineTransformer(n_knots=3),
+                    SelectKBest(f_regression, k=2),
+                    LinearRegression(),
+                ),
+                lags=3,
+            ),
+            None,
+        ),
+        (
+            ForecasterEquivalentDate(offset=7, n_offsets=2, agg_func=np.median),
+            None,
+        ),
+        (
+            ForecasterEquivalentDate(offset=7, n_offsets=2, agg_func=np.amax),
+            None,
+        ),
+    ],
+    ids=[
+        'RandomForestRegressor',
+        'HistGradientBoostingRegressor',
+        'LGBMRegressor, exog Int64',
+        'XGBRegressor, exog boolean',
+        'CatBoostRegressor, multiseries, exog dict Float64',
+        'HistGradientBoostingRegressor, exog category',
+        'HistGradientBoostingRegressor, exog category of intervals',
+        'OneHotEncoder, exog string',
+        'OneHotEncoder, exog str',
+        'StackingRegressor',
+        'SplineTransformer and SelectKBest',
+        'ForecasterEquivalentDate, agg_func median',
+        'ForecasterEquivalentDate, agg_func amax',
+    ]
+)
+def test_load_forecaster_skops_trusted_True_loads_types_of_a_forecaster(
+    forecaster, exog_dtype, tmp_path
+):
+    """
+    Test that `trusted=True` loads forecasters whose types are not trusted by
+    skops by default but are types of a skforecast forecaster: estimators of
+    scikit-learn (trees, categorical features, ensembles, splines and feature
+    selection), LightGBM, XGBoost and CatBoost, nullable, text and categorical
+    (also of intervals) pandas dtypes of the exogenous variables, a dict of
+    exogenous variables, and numpy aggregation functions. The loaded forecaster
+    predicts the same values.
+    """
+    rng = np.random.default_rng(12345)
+    index = pd.date_range('2020-01-01', periods=65, freq='D')
+    y = pd.Series(rng.normal(size=60), index=index[:60], name='y')
+    exog = exog_predict = None
+    if exog_dtype is not None:
+        values = rng.integers(0, 2, size=65)
+        if exog_dtype == 'interval':
+            exog = pd.DataFrame(
+                {'exog': pd.cut(values, bins=[-1, 0.5, 2])}, index=index
+            )
+        else:
+            exog = pd.DataFrame({'exog': values}, index=index).astype(exog_dtype)
+        exog, exog_predict = exog.iloc[:60], exog.iloc[60:]
+
+    if isinstance(forecaster, ForecasterRecursiveMultiSeries):
+        forecaster.fit(
+            series={'serie_1': y, 'serie_2': y * 2},
+            exog={'serie_1': exog, 'serie_2': exog},
+        )
+        exog_predict = {'serie_1': exog_predict, 'serie_2': exog_predict}
+    elif isinstance(forecaster, ForecasterEquivalentDate):
+        forecaster.fit(y=y)
+    else:
+        forecaster.fit(y=y, exog=exog)
+    predictions = forecaster.predict(steps=5, exog=exog_predict)
+
+    file_name = str(tmp_path / 'forecaster.skops')
+    save_forecaster(
+        forecaster=forecaster, file_name=file_name, backend='skops', verbose=False
+    )
+    forecaster_loaded = load_forecaster(
+        file_name=file_name, backend='skops', trusted=True, verbose=False
+    )
+
+    _assert_attribute_equal(
+        predictions, forecaster_loaded.predict(steps=5, exog=exog_predict)
+    )
 
 
 @pytest.mark.parametrize(
@@ -1539,6 +1738,60 @@ def test_load_forecaster_skops_trusted_True_loads_string_dtype_of_previous_versi
     assert forecaster_loaded.exog_dtypes_in_ == {'exog': dtype}
 
 
+def test_load_forecaster_skops_UntrustedTypesFoundException_when_custom_function_not_in_trusted(
+    tmp_path
+):
+    """
+    Test that a custom function (here, the `weight_func`) is not trusted by
+    `trusted=True`: loading raises UntrustedTypesFoundException listing only
+    that function, and the forecaster loads when its name is passed in a list,
+    which is trusted in addition to the types of a skforecast forecaster. With
+    the default `trusted=None`, the message lists it as a type that
+    `trusted=True` does not trust.
+    """
+    rng = np.random.default_rng(12345)
+    y = pd.Series(rng.normal(size=50), name='y')
+    forecaster = ForecasterRecursive(
+                     estimator   = LinearRegression(),
+                     lags        = 3,
+                     weight_func = custom_weights
+                 )
+    forecaster.fit(y=y)
+    predictions = forecaster.predict(steps=5)
+    file_name = str(tmp_path / 'forecaster.skops')
+    save_forecaster(
+        forecaster=forecaster, file_name=file_name, backend='skops', verbose=False
+    )
+    function_name = f"{custom_weights.__module__}.custom_weights"
+
+    with pytest.raises(UntrustedTypesFoundException) as excinfo:
+        load_forecaster(file_name=file_name, verbose=False)
+    assert (
+        f"The file also contains other types, which `trusted=True` does not "
+        f"trust: ['{function_name}']. Review them and, only if you trust them, "
+        f"pass them in a list: `trusted=[...]`."
+    ) in str(excinfo.value)
+
+    err_msg = re.escape(
+        "These types are not types of a skforecast forecaster (e.g. custom "
+        "functions or classes, or estimators of other libraries). Review them "
+        "and, only if you trust them, pass them in a list: `trusted=[...]`. A "
+        "trusted function or class can run code when the forecaster is loaded "
+        "or used."
+    )
+    with pytest.raises(UntrustedTypesFoundException, match=err_msg) as excinfo:
+        load_forecaster(file_name=file_name, trusted=True, verbose=False)
+    assert (
+        f"Untrusted types found in the file: ['{function_name}']"
+    ) in str(excinfo.value)
+
+    forecaster_loaded = load_forecaster(
+        file_name=file_name, trusted=[function_name], verbose=False
+    )
+    assert forecaster_loaded.weight_func is custom_weights
+    pd.testing.assert_series_equal(predictions, forecaster_loaded.predict(steps=5))
+
+
 def _replace_type_in_skops_file(
     file_name, loader, old_module, module, name, new_loader=None
 ):
@@ -1583,6 +1836,38 @@ def _replace_offset_in_skops_file(file_name, module, name, new_loader=None):
         old_module='pandas._libs.tslibs.offsets', module=module, name=name,
         new_loader=new_loader
     )
+
+
+def test_load_forecaster_skops_trusted_True_does_not_trust_class_imported_by_a_module(
+    tmp_path
+):
+    """
+    Test that `trusted=True` does not trust a class named in a skops file with
+    a module of skforecast that imports it but does not define it (here,
+    `pathlib.Path` imported in `skforecast.utils.utils`): loading raises
+    UntrustedTypesFoundException listing it.
+    """
+    forecaster = ForecasterRecursive(estimator=LinearRegression(), lags=3)
+    y = pd.Series(
+        np.arange(20, dtype=float),
+        index=pd.date_range('2020-01-01', periods=20, freq='D')
+    )
+    forecaster.fit(y=y)
+    file_name = str(tmp_path / 'forecaster.skops')
+    save_forecaster(
+        forecaster=forecaster, file_name=file_name, backend='skops', verbose=False
+    )
+    _replace_type_in_skops_file(
+        file_name, loader='ObjectNode',
+        old_module='skforecast.preprocessing._preprocessing',
+        module='skforecast.utils.utils', name='Path'
+    )
+
+    err_msg = re.escape(
+        "Untrusted types found in the file: ['skforecast.utils.utils.Path']."
+    )
+    with pytest.raises(UntrustedTypesFoundException, match=err_msg):
+        load_forecaster(file_name=file_name, trusted=True, verbose=False)
 
 
 @pytest.mark.parametrize(
