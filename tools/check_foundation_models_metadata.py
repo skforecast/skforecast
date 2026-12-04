@@ -24,7 +24,6 @@ Exits with code 1 if any mismatch is found.
 
 from __future__ import annotations
 import json
-import os
 import sys
 import urllib.error
 import urllib.request
@@ -56,14 +55,11 @@ EXTRA_MODEL_IDS = (
 
 def _request(url: str, method: str = "GET") -> bytes:
     """
-    Return the body of `url`. Uses the `HF_TOKEN` environment variable, when
-    set, to authenticate against the Hub.
+    Return the body of `url`. The request is anonymous: the Hub answers what
+    this check reads without a token, also for gated repositories.
     """
 
     headers = {"User-Agent": "skforecast-metadata-check"}
-    token = os.environ.get("HF_TOKEN")
-    if token:
-        headers["Authorization"] = f"Bearer {token}"
     request = urllib.request.Request(url, headers=headers, method=method)
     with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
         return response.read()

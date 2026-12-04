@@ -133,11 +133,9 @@ jobs:
         with:
           python-version: "3.12"
           activate-environment: true  # creates .venv and puts it on PATH for the next steps
-          enable-cache: true
-          cache-dependency-glob: |
-            benchmarks/requirements_benchmarks.txt
-            pyproject.toml
-          prune-cache: true
+          # No cache: every run installs the packages from the index, not from
+          # a cache that a run of another workflow may have saved.
+          enable-cache: false
 
       - name: Install Python dependencies (verbose)
         shell: bash
