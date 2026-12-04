@@ -2764,6 +2764,11 @@ class ConformalIntervalCalibrator:
         -------
         None
 
+        Notes
+        -----
+        Rows where the true value or one of the bounds is missing are not used
+        to learn the correction factors nor to compute `fit_coverage_`.
+
         """
 
         self.correction_factor_       = {}
@@ -2846,8 +2851,22 @@ class ConformalIntervalCalibrator:
                     f"indices found for series '{k}'."
                 )
             
-            y_true_ = np.asarray(y_true[k])
-            y_pred_interval_ = np.asarray(y_pred_interval[k])
+            y_true_ = np.asarray(y_true[k], dtype=float)
+            y_pred_interval_ = np.asarray(y_pred_interval[k], dtype=float)
+
+            # NOTE: Rows with a missing true value or bound (for example, the
+            # gaps of a series in the backtesting predictions) are left out, as
+            # in the interval metrics of the backtesting. Otherwise, a single
+            # missing value makes the correction factors NaN.
+            is_valid = ~np.isnan(y_true_) & ~np.isnan(y_pred_interval_).any(axis=1)
+            if not is_valid.any():
+                raise ValueError(
+                    f"Series '{k}' has no rows where `y_true`, 'lower_bound' and "
+                    f"'upper_bound' are all available, so its correction factors "
+                    f"cannot be learned."
+                )
+            y_true_ = y_true_[is_valid]
+            y_pred_interval_ = y_pred_interval_[is_valid]
 
             lower_bound = y_pred_interval_[:, 0]
             upper_bound = y_pred_interval_[:, 1]
