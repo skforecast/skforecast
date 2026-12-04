@@ -44,6 +44,8 @@ The main changes in this release are:
 
     + Saved forecasters: those saved with pandas 3 with `joblib`, `pickle` or `cloudpickle` and a `DatetimeIndex` do not load with pandas 2 (save them with `backend='skops'` to load them with pandas 2.3), and those saved with pandas 2 with these backends and a named time zone need `pytz` to load with pandas 3. Forecasters saved with numpy 1.x still load.
 
+    + <code>[load_forecaster]</code>: with `backend='skops'`, `trusted=True` no longer trusts every type in the file, only those of a skforecast forecaster: pass your own functions and classes, or estimators of other libraries, in a list (`trusted=[...]`). `trusted` with another backend raises a `ValueError` (remove it), and `backend='skops'` requires skops 0.14 or later.
+
     + <code>[MoiraiAdapter]</code>: `pip install uni2ts` alone downgrades numpy, scipy and pandas. Install it as explained in the [foundation models guide](../user_guides/foundation-forecasting-models.ipynb).
 
     + Foundation model adapters: the class attribute `SUPPORTED_QUANTILES` is renamed to `supported_quantiles`.
@@ -115,6 +117,12 @@ The main changes in this release are:
 + When <code>[load_forecaster]</code> fails with pandas 2, the error notes that a forecaster saved with pandas 3 can only be loaded with pandas 3, or with pandas 2.3 if it was saved with `backend='skops'`. With pandas 3, a forecaster saved with pandas 2 with `joblib`, `pickle` or `cloudpickle` and a named time zone (for example, `'Europe/Madrid'`) needs `pytz`, which pandas 3 does not install: the `ModuleNotFoundError` notes it. ([#1497](https://github.com/skforecast/skforecast/pull/1497), [#1536](https://github.com/skforecast/skforecast/pull/1536))
 
 + The error raised by <code>[PopulationDriftDetector]</code> when `chunk_size` is not a valid pandas frequency shows the value and the error of pandas, which names the alias to use when the one given was removed (with pandas 3, `'ME'` instead of `'M'`). ([#1510](https://github.com/skforecast/skforecast/pull/1510))
+
+*Save and load*
+
++ With `backend='skops'`, `trusted=True` in <code>[load_forecaster]</code> trusts the types of a skforecast forecaster (skforecast, pandas and numpy types and the estimators of scikit-learn, LightGBM, XGBoost and CatBoost) instead of every type in the file. Other types, such as a custom `weight_func` or an estimator of another library, are passed in a list, `trusted=[...]`, which is added to them. [User guide](../user_guides/save-load-forecaster.ipynb#skops-backend) ([#1569](https://github.com/skforecast/skforecast/pull/1569))
+
++ <code>[load_forecaster]</code> raises a `TypeError` when the file does not contain a skforecast forecaster, and a `ValueError` when `trusted` is passed with a backend other than `'skops'` (it was ignored) or when a `.skops` file contains values that <code>[save_forecaster]</code> does not write. `backend='skops'` requires skops 0.14 or later. ([#1569](https://github.com/skforecast/skforecast/pull/1569))
 
 *Foundation models*
 

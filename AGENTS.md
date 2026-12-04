@@ -675,6 +675,25 @@ detector.fit(X=reference_data)
 results, summary = detector.predict(X=new_data)
 ```
 
+## Save and Load Forecasters
+
+```python
+from skforecast.utils import save_forecaster, load_forecaster
+
+# joblib (default): the backend of load_forecaster is inferred from the extension
+save_forecaster(forecaster, file_name='forecaster.joblib')
+forecaster = load_forecaster('forecaster.joblib', verbose=False)
+
+# skops: loading the file does not run code stored in it (skops >= 0.14)
+save_forecaster(forecaster, file_name='forecaster.skops', backend='skops')
+forecaster = load_forecaster('forecaster.skops', trusted=True, verbose=False)
+```
+
+- Backends: `'joblib'` (`.joblib`), `'pickle'` (`.pkl`), `'cloudpickle'` (`.cloudpickle`, embeds custom functions) and `'skops'` (`.skops`, not available for `ForecasterStats`, `ForecasterRnn` and `ForecasterFoundation`).
+- Loading a joblib, pickle or cloudpickle file runs code stored in it: only load files whose source you trust. skops is safer (it does not run code stored in the file, and passing `backend='skops'` keeps a file with another extension from being loaded with pickle), but the estimator libraries do not check their internal data (e.g. the trees of a model), so only load files from sources you trust, also with skops.
+- `trusted` (only with `backend='skops'`, `ValueError` otherwise): `None` (default) raises `UntrustedTypesFoundException`; `True` trusts the types of a skforecast forecaster (skforecast, pandas, numpy, and scikit-learn, LightGBM, XGBoost and CatBoost estimators); a list such as `trusted=['my_module.my_weight_func']` adds your own functions, classes or other estimators to them.
+- With every backend except cloudpickle, custom functions (`weight_func`) defined in `__main__` are exported as `.py` files next to the forecaster and must be importable when loading.
+
 ## Key Classes and Imports
 
 **Note:** In versions prior to 0.14.0, `ForecasterRecursive` was named `ForecasterAutoreg` and `ForecasterRecursiveMultiSeries` was named `ForecasterAutoregMultiSeries`. Always use the current names shown below.

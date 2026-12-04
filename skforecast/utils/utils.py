@@ -10,19 +10,24 @@ from copy import copy, deepcopy
 import dis
 from functools import lru_cache, partial
 import html
+import importlib
 from importlib.metadata import PackageNotFoundError, version
 from importlib.util import find_spec
 import inspect
+import json
 import math
 import os
 from packaging.requirements import Requirement
+from packaging.version import Version
 from pathlib import Path
 import platform
+import re
 import sys
 import textwrap
 from typing import Any, Callable
 import uuid
 import warnings
+import zipfile
 import zoneinfo
 import joblib
 import pickle
@@ -3566,6 +3571,43 @@ def _decompose_index(index: pd.Index) -> dict[str, Any]:
     return payload
 
 
+def _check_time_zone_name(tz: Any) -> None:
+    """
+    Check that a time zone name read from a skops file is one that
+    `save_forecaster` writes: `'UTC'`, a fixed offset (e.g. `'UTC+01:00'` or
+    `'+01:00'`) or a named time zone (e.g. `'Europe/Madrid'`). Any other value
+    raises an error instead of being passed to pandas, which reads some names
+    (those with the `'dateutil/'` prefix) as the path of a file.
+
+    Parameters
+    ----------
+    tz : object
+        Time zone name read from the file.
+
+    Returns
+    -------
+    None
+
+    """
+
+    is_fixed_offset = (
+        isinstance(tz, str)
+        and re.fullmatch(r"(UTC)?[+-]\d{2}:\d{2}(:\d{2}(\.\d{1,6})?)?", tz) is not None
+    )
+    is_named = (
+        isinstance(tz, str)
+        and re.fullmatch(r"[A-Za-z][A-Za-z0-9_+-]*(/[A-Za-z0-9_+-]+)*", tz) is not None
+        and not tz.startswith('dateutil/')
+    )
+    if not (is_fixed_offset or is_named):
+        raise ValueError(
+            f"The time zone {tz!r} stored in the file is not valid. "
+            f"`save_forecaster` only writes 'UTC', fixed offsets (e.g. "
+            f"'UTC+01:00') and named time zones (e.g. 'Europe/Madrid'), so the "
+            f"file was not created by `save_forecaster` or has been modified."
+        )
+
+
 def _compose_index(payload: dict[str, Any]) -> pd.Index:
     """
     Rebuild a pandas Index from the dict produced by `_decompose_index`.
@@ -3591,6 +3633,7 @@ def _compose_index(payload: dict[str, Any]) -> pd.Index:
             index = pd.DatetimeIndex(values.view(f"M8[{payload['unit']}]"))
             if payload['tz'] is not None:
                 tz = payload['tz']
+                _check_time_zone_name(tz)
                 if payload['tz_zoneinfo']:
                     tz = zoneinfo.ZoneInfo(tz)
                 index = index.tz_localize('UTC').tz_convert(tz)
@@ -3701,8 +3744,9 @@ def _decompose_dtype(dtype: Any) -> Any:
     Replace a pandas dtype that skops cannot serialize with a plain dict.
 
     A `CategoricalDtype` stores its categories as a numpy ndarray and whether
-    they are ordered, while an `ArrowDtype` or a `DatetimeTZDtype` stores its
-    name. Any other dtype is returned unchanged.
+    they are ordered, a `StringDtype` its storage and missing value (skops
+    cannot load `pd.NA` with pandas 3), while an `ArrowDtype` or a
+    `DatetimeTZDtype` stores its name. Any other dtype is returned unchanged.
 
     Parameters
     ----------
@@ -3713,8 +3757,8 @@ def _decompose_dtype(dtype: Any) -> Any:
     -------
     dtype : object
         Plain dict representation of the dtype, or the dtype itself if skops
-        can serialize it. The `dtype_type_` key (`'category'` or `'name'`)
-        selects how it is rebuilt.
+        can serialize it. The `dtype_type_` key (`'category'`, `'string'` or
+        `'name'`) selects how it is rebuilt.
 
     """
 
@@ -3723,6 +3767,12 @@ def _decompose_dtype(dtype: Any) -> Any:
             'dtype_type_': 'category',
             'categories': dtype.categories.to_numpy(),
             'ordered': dtype.ordered,
+        }
+    elif isinstance(dtype, pd.StringDtype):
+        dtype = {
+            'dtype_type_': 'string',
+            'storage': dtype.storage,
+            'na_value': 'NA' if dtype.na_value is pd.NA else 'nan',
         }
     elif isinstance(dtype, (pd.ArrowDtype, pd.DatetimeTZDtype)):
         dtype = {'dtype_type_': 'name', 'name': str(dtype)}
@@ -3752,8 +3802,49 @@ def _compose_dtype(dtype: Any) -> Any:
         dtype = pd.CategoricalDtype(
             categories=dtype['categories'], ordered=dtype['ordered']
         )
+    elif isinstance(dtype, dict) and dtype.get('dtype_type_') == 'string':
+        storage = dtype.get('storage')
+        na_value = dtype.get('na_value')
+        if storage not in ('python', 'pyarrow') or na_value not in ('NA', 'nan'):
+            raise ValueError(
+                f"The string dtype stored in the file is not valid (storage "
+                f"{storage!r}, na_value {na_value!r}). `save_forecaster` only "
+                f"writes the storages 'python' and 'pyarrow' and the missing "
+                f"values 'NA' and 'nan', so the file was not created by "
+                f"`save_forecaster` or has been modified."
+            )
+        dtype = pd.StringDtype(
+            storage=storage, na_value=pd.NA if na_value == 'NA' else np.nan
+        )
     elif isinstance(dtype, dict) and dtype.get('dtype_type_') == 'name':
-        dtype = pd.api.types.pandas_dtype(dtype['name'])
+        # NOTE: `_decompose_dtype` only writes the names of pyarrow dtypes (e.g.
+        # 'timestamp[ns, tz=+01:00][pyarrow]') and of time zone aware dtypes
+        # (e.g. 'datetime64[ns, Europe/Madrid]'). The time zone of a time zone
+        # aware dtype is checked before the name is passed to pandas, which
+        # reads it. A pyarrow name is parsed by `ArrowDtype` only, since
+        # `pandas_dtype` also tries other dtypes that read a time zone (e.g.
+        # 'interval[datetime64[ns, <tz>]][pyarrow]'), except 'string[pyarrow]',
+        # the name of `pd.ArrowDtype(pa.string())`, which pandas has always
+        # rebuilt as a `StringDtype`. `ArrowDtype` does not read the time zone,
+        # so it is checked in the dtype built.
+        name = str(dtype['name'])
+        tz_datetime64 = re.fullmatch(r"datetime64\[(s|ms|us|ns), (.+)\]", name)
+        if tz_datetime64 is not None:
+            _check_time_zone_name(tz_datetime64.group(2))
+            dtype = pd.api.types.pandas_dtype(name)
+        elif name == 'string[pyarrow]':
+            dtype = pd.api.types.pandas_dtype(name)
+        elif name.endswith('[pyarrow]'):
+            dtype = pd.ArrowDtype.construct_from_string(name)
+            if getattr(dtype.pyarrow_dtype, 'tz', None) is not None:
+                _check_time_zone_name(dtype.pyarrow_dtype.tz)
+        else:
+            raise ValueError(
+                f"The dtype {name!r} stored in the file is not valid. "
+                f"`save_forecaster` only writes the names of pyarrow dtypes and "
+                f"of time zone aware dtypes, so the file was not created by "
+                f"`save_forecaster` or has been modified."
+            )
 
     return dtype
 
@@ -3769,8 +3860,8 @@ def _skops_decompose_forecaster(forecaster: object) -> object:
     - `last_window_` and `training_range_`, which may be a pandas object
     (single-series forecasters) or a dict of pandas objects (multi-series
     forecasters).
-    - `exog_dtypes_in_` and `exog_dtypes_out_`, whose categorical, pyarrow and
-    time zone aware dtypes are decomposed with `_decompose_dtype`.
+    - `exog_dtypes_in_` and `exog_dtypes_out_`, whose categorical, string,
+    pyarrow and time zone aware dtypes are decomposed with `_decompose_dtype`.
     - `index_freq_`, `offset` and `window_size`, when they are a generic
     `pandas.DateOffset` (`offset` and `window_size` in `ForecasterEquivalentDate`).
 
@@ -3847,6 +3938,372 @@ def _skops_reconstruct_forecaster(forecaster: object) -> None:
     for attr in ('index_freq_', 'offset', 'window_size'):
         if hasattr(forecaster, attr):
             setattr(forecaster, attr, _compose_offset(getattr(forecaster, attr)))
+
+
+# NOTE: Minimum version of skops for backend='skops'. It must be the minimum
+# version of skops in the `test` extra of pyproject.toml, which is the version
+# installed by the tests with the minimum versions of the dependencies.
+_SKOPS_MIN_VERSION = '0.14'
+
+# NOTE: Types of a skops file that `load_forecaster(..., trusted=True)` trusts,
+# besides those that skops trusts by default: the types of a skforecast
+# forecaster. Each type is identified by its module, its name and the skops
+# node (loader) that builds it, read from the file without building anything.
+_SKOPS_ESTIMATOR_LIBRARIES = frozenset({'sklearn', 'lightgbm', 'xgboost', 'catboost'})
+# NOTE: Functions and classes of other modules stored by some scikit-learn
+# estimators (e.g. `HistGradientBoostingRegressor` with categorical features,
+# `SelectKBest`, `StackingRegressor` or `SplineTransformer`), with the skops
+# node that builds them.
+_SKOPS_ESTIMATOR_TYPES = {
+    'functools.partial': 'PartialNode',
+    'sklearn.utils.validation.check_array': 'FunctionNode',
+    'sklearn.feature_selection._univariate_selection.chi2': 'FunctionNode',
+    'sklearn.feature_selection._univariate_selection.f_classif': 'FunctionNode',
+    'sklearn.feature_selection._univariate_selection.f_regression': 'FunctionNode',
+    'sklearn.feature_selection._univariate_selection.r_regression': 'FunctionNode',
+    'sklearn.feature_selection._mutual_info.mutual_info_classif': 'FunctionNode',
+    'sklearn.feature_selection._mutual_info.mutual_info_regression': 'FunctionNode',
+    'sklearn.utils._bunch.Bunch': 'DictNode',
+    'scipy.interpolate._bsplines.BSpline': 'ObjectNode',
+    'scipy.interpolate._bsplines._BSpline': 'ObjectNode',
+}
+_SKOPS_NUMPY_AGGREGATIONS = frozenset({
+    'mean', 'median', 'sum', 'prod', 'min', 'max', 'amin', 'amax', 'ptp', 'std',
+    'var', 'average', 'nanmean', 'nanmedian', 'nansum', 'nanprod', 'nanmin',
+    'nanmax', 'nanstd', 'nanvar',
+})
+_SKOPS_PANDAS_TYPES = re.compile(
+    r"pandas\.(core\.(frame|series|indexes\.\w+)\.)?"
+    r"(DataFrame|Series|Index|RangeIndex|DatetimeIndex)"
+)
+_SKOPS_PANDAS_DTYPES = re.compile(
+    r"pandas\.(core\.arrays\.\w+\.)?"
+    r"(U?Int(8|16|32|64)|Float(32|64)|Boolean)Dtype"
+    r"|pandas\.(_libs\.missing|api\.typing)\.NAType"
+)
+# NOTE: pandas classes that skops builds by calling them with arguments stored
+# in the file, besides the offsets: the intervals of the categories of the
+# exogenous variables (e.g. created with `pd.cut`) and their text dtype, in
+# files saved by previous versions (it is now decomposed by `_decompose_dtype`).
+_SKOPS_PANDAS_CALLED = frozenset({'StringDtype', 'Interval'})
+_SKOPS_PANDAS_CALLED_TYPES = re.compile(
+    r"pandas\.((core\.arrays\.string_\.)?StringDtype|(_libs\.interval\.)?Interval)"
+)
+# NOTE: skops nodes that build an object by calling a type with arguments
+# stored in the file.
+_SKOPS_CONSTRUCTOR_LOADERS = frozenset({
+    'ConstructorFromReduceNode', 'LossNode', 'TreeNode', 'QuantileForestNode'
+})
+
+# NOTE: Modules whose classes are never built by calling them with arguments
+# stored in a skops file, since creating them can access the file system, other
+# processes or the network.
+_SKOPS_MODULES_NOT_CALLED = frozenset({
+    '_io', 'asyncio', 'bz2', 'cloudpickle', 'code', 'codeop', 'ctypes', 'dill',
+    'ftplib', 'gzip', 'http', 'importlib', 'io', 'joblib', 'logging', 'lzma',
+    'marshal', 'mmap', 'multiprocessing', 'nt', 'os', 'pathlib', 'pickle',
+    'posix', 'pty', 'runpy', 'shelve', 'shutil', 'smtplib', 'socket', 'sqlite3',
+    'subprocess', 'sys', 'tarfile', 'tempfile', 'threading', 'urllib',
+    'webbrowser', 'zipfile',
+})
+
+
+def _import_skops_io() -> Any:
+    """
+    Import `skops.io` for backend='skops', checking that skops is installed
+    and that its version is at least `_SKOPS_MIN_VERSION`.
+
+    Returns
+    -------
+    skops_io : module
+        The `skops.io` module.
+
+    """
+
+    try:
+        import skops
+        import skops.io
+    except ImportError as exc:
+        raise ImportError(
+            f"'skops' is required for backend='skops' but is not installed. "
+            f"Install it with: pip install \"skops>={_SKOPS_MIN_VERSION}\""
+        ) from exc
+
+    if Version(skops.__version__) < Version(_SKOPS_MIN_VERSION):
+        raise ImportError(
+            f"backend='skops' requires skops {_SKOPS_MIN_VERSION} or later, but "
+            f"version {skops.__version__} is installed. Upgrade it with: "
+            f"pip install --upgrade \"skops>={_SKOPS_MIN_VERSION}\""
+        )
+
+    return skops.io
+
+
+def _read_skops_file_types(file_name: str | Path) -> dict[str, set[str]]:
+    """
+    Read the types stored in a skops file and the skops nodes (loaders) that
+    build them, from the `schema.json` member of the file, without building
+    any object.
+
+    Parameters
+    ----------
+    file_name : str, Path
+        Name of the skops file.
+
+    Returns
+    -------
+    file_types : dict
+        Name of each type (`'module.name'`, as listed by
+        `skops.io.get_untrusted_types`) and the set of loaders that build it.
+
+    """
+
+    with zipfile.ZipFile(file_name) as file:
+        schema = json.loads(file.read('schema.json'))
+
+    file_types = {}
+    nodes = [schema]
+    while nodes:
+        node = nodes.pop()
+        if isinstance(node, dict):
+            if '__loader__' in node and '__class__' in node:
+                type_name = f"{node.get('__module__')}.{node['__class__']}"
+                file_types.setdefault(type_name, set()).add(str(node['__loader__']))
+            nodes.extend(node.values())
+        elif isinstance(node, list):
+            nodes.extend(node)
+
+    return file_types
+
+
+def _resolve_skops_type(type_name: str) -> Any:
+    """
+    Find the object that skops builds for a type of a skops file, as skops
+    does: import the module named in the file and get the name from it.
+
+    Parameters
+    ----------
+    type_name : str
+        Name of the type, as listed by `skops.io.get_untrusted_types`.
+
+    Returns
+    -------
+    obj : object
+        The object, or None if the module cannot be imported or the name
+        cannot be found.
+
+    """
+
+    module, _, name = type_name.rpartition('.')
+    try:
+        obj = getattr(importlib.import_module(module), name)
+    except Exception:
+        obj = None
+
+    return obj
+
+
+def _is_skops_forecaster_type(type_name: str, loaders: set[str]) -> bool:
+    """
+    Check if a type of a skops file is one of the types of a skforecast
+    forecaster, which `load_forecaster(..., trusted=True)` trusts: skforecast
+    classes, the pandas types (index, Series and DataFrame types, the nullable
+    and text dtypes of the exogenous variables, the intervals of their
+    categories and the offsets of the frequency, with the `datetime.timedelta`
+    and `datetime.time` they contain), `dict` as the type of the exogenous
+    variables, `numpy.dtype`, the numpy aggregation functions (e.g. the
+    `agg_func` of `ForecasterEquivalentDate`) and the estimators of
+    scikit-learn, LightGBM, XGBoost and CatBoost, with the functions and
+    classes of other modules that some of them store (see
+    `_SKOPS_ESTIMATOR_TYPES`). Every node that builds the type must be of the
+    expected kind, and the classes of skforecast, of the estimator libraries
+    and the pandas offsets must be defined in the module named in the file
+    (which is imported to check it; no other module is imported).
+
+    Parameters
+    ----------
+    type_name : str
+        Name of the type, as listed by `skops.io.get_untrusted_types`.
+    loaders : set
+        skops nodes (loaders) that build the type in the file.
+
+    Returns
+    -------
+    is_forecaster_type : bool
+        True if the type is one of the types of a skforecast forecaster.
+
+    """
+
+    module, _, name = type_name.rpartition('.')
+    library = module.split('.')[0]
+
+    if type_name in _SKOPS_ESTIMATOR_TYPES:
+        allowed_loaders = {_SKOPS_ESTIMATOR_TYPES[type_name]}
+    elif library == 'skforecast':
+        allowed_loaders = {'ObjectNode'}
+    elif library in _SKOPS_ESTIMATOR_LIBRARIES:
+        allowed_loaders = {'ObjectNode', 'TreeNode'}
+    elif (
+        _SKOPS_PANDAS_TYPES.fullmatch(type_name)
+        or type_name == 'collections.OrderedDict'
+    ):
+        allowed_loaders = {'TypeNode'}
+    elif type_name == 'builtins.dict':
+        allowed_loaders = {'TypeNode', 'DictNode'}
+    elif _SKOPS_PANDAS_DTYPES.fullmatch(type_name):
+        allowed_loaders = {'ObjectNode'}
+    elif (
+        module == 'pandas._libs.tslibs.offsets'
+        or _SKOPS_PANDAS_CALLED_TYPES.fullmatch(type_name)
+        or type_name in ('datetime.timedelta', 'datetime.time')
+    ):
+        allowed_loaders = {'ConstructorFromReduceNode'}
+    elif type_name == 'numpy.dtype':
+        allowed_loaders = {'DTypeNode'}
+    elif module == 'numpy' and name in _SKOPS_NUMPY_AGGREGATIONS:
+        allowed_loaders = {'FunctionNode'}
+    else:
+        allowed_loaders = set()
+
+    if not loaders or not loaders <= allowed_loaders:
+        return False
+
+    if type_name not in _SKOPS_ESTIMATOR_TYPES and (
+        library == 'skforecast'
+        or library in _SKOPS_ESTIMATOR_LIBRARIES
+        or module == 'pandas._libs.tslibs.offsets'
+    ):
+        # NOTE: The module of a class can import classes of other libraries.
+        # skops writes the module where the class is defined, so the class
+        # found with the module and name of the file must be defined there.
+        cls = _resolve_skops_type(type_name)
+        if not (
+            isinstance(cls, type)
+            and cls.__module__ == module
+            and cls.__name__ == name
+        ):
+            return False
+
+    return True
+
+
+def _is_class_called(module: str, name: str) -> bool:
+    """
+    Check if a class can be built by calling it with arguments stored in a
+    skops file: the classes of the modules in `_SKOPS_MODULES_NOT_CALLED`
+    cannot, and of pandas and numpy, only the pandas offsets and the classes
+    in `_SKOPS_PANDAS_CALLED` can, which are the only ones that skops writes
+    this way in a forecaster (since pandas 3, the module of most pandas
+    classes is `pandas`, wherever they are defined).
+
+    Parameters
+    ----------
+    module : str
+        Name of the module of the class.
+    name : str
+        Name of the class.
+
+    Returns
+    -------
+    is_called : bool
+        True if the class can be built this way.
+
+    """
+
+    library = module.split('.')[0]
+    if library == 'pandas':
+        return module == 'pandas._libs.tslibs.offsets' or name in _SKOPS_PANDAS_CALLED
+    if library == 'numpy':
+        return False
+
+    return library not in _SKOPS_MODULES_NOT_CALLED
+
+
+def _check_skops_constructors(
+    file_name: str | Path,
+    file_types: dict[str, set[str]],
+    types_not_trusted: set[str]
+) -> None:
+    """
+    Check the objects of a skops file that skops builds by calling a type with
+    arguments stored in the file (the nodes in `_SKOPS_CONSTRUCTOR_LOADERS`).
+    `save_forecaster` only writes such objects for classes (e.g. the pandas
+    offsets), so the target must be a class, and it must not belong to a
+    module whose classes can access the file system, other processes or the
+    network when they are created (see `_is_class_called`). The check runs on
+    the types that skops is going to build, so it does not import any module
+    that skops would not import.
+
+    Parameters
+    ----------
+    file_name : str, Path
+        Name of the skops file.
+    file_types : dict
+        Types of the file and the skops nodes that build them, as returned by
+        `_read_skops_file_types`.
+    types_not_trusted : set
+        Types of the file that skops does not build, because they are not
+        trusted.
+
+    Returns
+    -------
+    None
+
+    """
+
+    for type_name, loaders in file_types.items():
+        if not loaders & _SKOPS_CONSTRUCTOR_LOADERS or type_name in types_not_trusted:
+            continue
+        # NOTE: The module written in the file and the module where the class
+        # is defined are both checked, since a module can import classes of
+        # another one.
+        is_allowed = False
+        module, _, name = type_name.rpartition('.')
+        if _is_class_called(module, name):
+            cls = _resolve_skops_type(type_name)
+            is_allowed = (
+                isinstance(cls, type)
+                and _is_class_called(cls.__module__, cls.__name__)
+            )
+        if not is_allowed:
+            raise ValueError(
+                f"The file '{file_name}' builds '{type_name}' by calling it with "
+                f"arguments stored in the file. `load_forecaster` only allows this "
+                f"for classes, such as the pandas offsets written by "
+                f"`save_forecaster`, so the file was not created by "
+                f"`save_forecaster` or has been modified."
+            )
+
+
+def _check_loaded_forecaster(forecaster: object, file_name: str | Path) -> None:
+    """
+    Check that the object loaded from a file is a skforecast forecaster (an
+    instance of a skforecast forecaster class or of a subclass of one).
+
+    Parameters
+    ----------
+    forecaster : object
+        Object loaded from the file.
+    file_name : str, Path
+        Name of the file.
+
+    Returns
+    -------
+    None
+
+    """
+
+    is_forecaster = any(
+        cls.__module__.split('.')[0] == 'skforecast'
+        and cls.__name__.startswith('Forecaster')
+        for cls in type(forecaster).__mro__
+    )
+    if not is_forecaster:
+        raise TypeError(
+            f"'{file_name}' does not contain a skforecast forecaster. It contains "
+            f"an object of type "
+            f"'{type(forecaster).__module__}.{type(forecaster).__qualname__}'."
+        )
 
 
 def _get_source_with_imports(fun: Callable) -> tuple[str, list[str]]:
@@ -3973,16 +4430,19 @@ def save_forecaster(
         are embedded in the file, so no separate `.py` files are needed.
         Requires `cloudpickle` to be installed.
         - If `'skops'`, the forecaster is saved using skops (extension
-        `.skops`), a secure format that does not execute arbitrary code on
-        load. The attributes that skops cannot serialize (`last_window_` and
-        `training_range_`, the categorical, pyarrow and time zone aware dtypes
-        of the exogenous variables, and generic `pandas.DateOffset` objects)
+        `.skops`). Unlike joblib, pickle and cloudpickle, loading the file
+        does not run code stored in it, unless a type that allows it is
+        trusted (see the `trusted` argument of `load_forecaster`). The
+        attributes that skops cannot serialize (`last_window_` and
+        `training_range_`, the categorical, string, pyarrow and time zone aware
+        dtypes of the exogenous variables, and generic `pandas.DateOffset`
+        objects)
         are decomposed into plain types before saving and rebuilt on load. The
         time zone of the index is stored by its name, so it must be a named time
         zone (e.g. `'Europe/Madrid'` or `'UTC'`). Not supported for
         `ForecasterStats`, `ForecasterRnn`, or `ForecasterFoundation`, whose
         underlying estimators (statsmodels, Keras, or a foundation model) embed
-        objects that skops cannot serialize. Requires `skops` to be installed.
+        objects that skops cannot serialize. Requires `skops` 0.14 or later.
     save_custom_functions : bool, default True
         If True, save custom functions used in the forecaster (weight_func) as
         .py files in the folder of `file_name`, but only those defined in the
@@ -4051,14 +4511,8 @@ def save_forecaster(
                 f"model) embeds objects that skops cannot serialize. Use "
                 f"backend='joblib', 'pickle', or 'cloudpickle' instead."
             )
-        try:
-            import skops.io
-        except ImportError as exc:
-            raise ImportError(
-                "'skops' is required for backend='skops' but is not installed. "
-                "Install it with: pip install skops"
-            ) from exc
-        skops.io.dump(_skops_decompose_forecaster(forecaster), file_name)
+        skops_io = _import_skops_io()
+        skops_io.dump(_skops_decompose_forecaster(forecaster), file_name)
 
     if backend != 'cloudpickle':
         if hasattr(forecaster, 'weight_func') and forecaster.weight_func is not None:
@@ -4240,7 +4694,7 @@ def _add_note_pytz_not_installed(
 def load_forecaster(
     file_name: str,
     backend: str | None = None,
-    trusted: bool | list[str] = False,
+    trusted: bool | list[str] | None = None,
     verbose: bool = True,
     suppress_warnings: bool = False
 ) -> object:
@@ -4262,22 +4716,46 @@ def load_forecaster(
         - `.pkl` or `.pickle` : `'pickle'`
         - `.cloudpickle` : `'cloudpickle'`
         - `.skops` : `'skops'`
-    trusted : bool, list, default False
-        Types that skops is allowed to reconstruct when loading the file. Only
-        used when `backend='skops'`, ignored otherwise. Controls the `trusted`
-        argument of `skops.io.load`:
 
-        - If `False`, only skops' built-in safe types are trusted. Because all
-        skforecast forecasters contain types that are not trusted by default,
-        loading raises an `UntrustedTypesFoundException` listing them. This is
-        the secure default: review the listed types before trusting them.
-        - If a list of str, additionally trust those type names. Obtain the
-        candidate list with `skops.io.get_untrusted_types(file=file_name)` and
-        pass it after reviewing it.
-        - If `True`, trust every type found in the file. Use this only for files
-        from a source you trust, as it removes skops' security guarantee.
+        Loading a file saved with joblib, pickle or cloudpickle runs code
+        stored in the file, so only load these files if you trust their source.
+        Loading a file saved with skops does not, unless a type that allows it
+        is trusted (see `trusted`). To load a file from another source, pass
+        `backend='skops'`, so that a file with another extension is not loaded
+        with pickle.
+    trusted : bool, list, None, default None
+        Types that skops is allowed to build when loading the file, besides the
+        types that skops trusts by default (e.g. Python and numpy types and
+        scikit-learn estimators). Only used when `backend='skops'`: with any
+        other backend, passing it raises an error.
+
+        - If `None` or `False`, no other type is trusted. Since all skforecast
+        forecasters contain other types, loading raises an
+        `UntrustedTypesFoundException` that lists them.
+        - If `True`, trust the types of a skforecast forecaster: skforecast
+        classes, pandas types (indexes, Series, DataFrame, the dtypes of the
+        exogenous variables and the offsets of the frequency), `numpy.dtype`,
+        numpy aggregation functions (e.g. `np.mean`) and the estimators of
+        scikit-learn, LightGBM, XGBoost and CatBoost. Any other type, such as
+        a custom function used as `weight_func`, a user-defined window
+        features class or an estimator of another library, must be passed in
+        a list.
+        - If a list of str, trust the types of `True` and the type names in the
+        list. Only pass the names of types you have reviewed and trust: a
+        trusted function or class can run code when the forecaster is loaded
+        or used. `skops.io.get_untrusted_types(file=file_name)` lists the
+        names of the types in the file.
+
+        The estimator libraries load their own internal data (e.g. the trees of
+        a model) without checking that they are consistent, so only load files
+        from sources you trust, also with skops.
 
         **New in version 0.23.0**
+
+        **Changed in version 0.28.0:** `trusted=True` only trusts the types of a
+        skforecast forecaster, the names of a list are trusted in addition to
+        them, and passing `trusted` with a backend other than `'skops'` raises
+        an error.
     verbose : bool, default True
         Print summary about the forecaster loaded.
     suppress_warnings : bool, default False
@@ -4300,6 +4778,7 @@ def load_forecaster(
     }
     valid_backends = {'joblib', 'pickle', 'cloudpickle', 'skops'}
 
+    backend_inferred = backend is None
     if backend is None:
         suffix = Path(file_name).suffix.lower()
         if suffix not in extension_backend_map:
@@ -4315,6 +4794,25 @@ def load_forecaster(
             f"Invalid `backend` argument: '{backend}'. Valid options are: "
             f"{', '.join(repr(b) for b in sorted(valid_backends))}."
         )
+
+    if trusted is not None:
+        if backend != 'skops':
+            inferred = " (inferred from the file extension)" if backend_inferred else ""
+            raise ValueError(
+                f"`trusted` is only used with backend='skops', but the backend "
+                f"of '{file_name}' is '{backend}'{inferred}. Loading a file saved "
+                f"with joblib, pickle or cloudpickle runs code stored in the file, "
+                f"so only load it if you trust its source. Remove the `trusted` "
+                f"argument, or load a file saved with backend='skops'."
+            )
+        if not (
+            isinstance(trusted, bool)
+            or (isinstance(trusted, list) and all(isinstance(t, str) for t in trusted))
+        ):
+            raise TypeError(
+                f"`trusted` must be a bool or a list of str (type names). "
+                f"Got {type(trusted).__name__}."
+            )
 
     if backend == 'cloudpickle':
         try:
@@ -4338,41 +4836,69 @@ def load_forecaster(
         except ModuleNotFoundError as exc:
             _add_note_pytz_not_installed(exc=exc, file_name=file_name)
             raise
+        _check_loaded_forecaster(forecaster=forecaster, file_name=file_name)
     elif backend == 'skops':
-        try:
-            import skops.io
-            from skops.io.exceptions import UntrustedTypesFoundException
-        except ImportError as exc:
-            raise ImportError(
-                "'skops' is required for backend='skops' but is not installed. "
-                "Install it with: pip install skops"
-            ) from exc
-        # skops is the secure backend: by default (`trusted=False`) only its
-        # built-in safe types are loaded and any other type must be reviewed and
-        # trusted explicitly. `skops.io.load` only accepts a list of type names
-        # (or None), so the friendly `trusted` argument is mapped here: `False`
-        # -> None (strict), `True` -> all types found in the file, list -> as is.
-        # The attributes decomposed into plain types by `save_forecaster` are
-        # rebuilt.
-        if trusted is False:
-            trusted_types = None
+        skops_io = _import_skops_io()
+        from skops.io.exceptions import UntrustedTypesFoundException
+        # NOTE: skops only builds the types it trusts by default and those passed
+        # in its `trusted` argument. `trusted=True` trusts the types of the file
+        # that are types of a skforecast forecaster, and a list trusts its names
+        # in addition to them. The types are read from the file without building
+        # anything. The attributes decomposed into plain types by
+        # `save_forecaster` are rebuilt after checking the loaded object.
+        file_types = _read_skops_file_types(file_name)
+        untrusted_types = skops_io.get_untrusted_types(file=file_name)
+        forecaster_types = [
+            type_name for type_name in untrusted_types
+            if _is_skops_forecaster_type(type_name, file_types.get(type_name, set()))
+        ]
+        other_types = [
+            type_name for type_name in untrusted_types
+            if type_name not in forecaster_types
+        ]
+        if trusted is None or trusted is False:
+            trusted_types = []
         elif trusted is True:
-            trusted_types = skops.io.get_untrusted_types(file=file_name)
+            trusted_types = forecaster_types
         else:
-            trusted_types = trusted
+            trusted_types = forecaster_types + trusted
+        _check_skops_constructors(
+            file_name=file_name,
+            file_types=file_types,
+            types_not_trusted=set(untrusted_types) - set(trusted_types),
+        )
         try:
-            forecaster = skops.io.load(file=file_name, trusted=trusted_types)
-            _skops_reconstruct_forecaster(forecaster)
+            forecaster = skops_io.load(file=file_name, trusted=trusted_types)
         except UntrustedTypesFoundException as exc:
-            exc.args = (
-                f"{exc.args[0]}\n"
-                f"skops does not load these types unless you explicitly trust them. "
-                f"To review the full list of untrusted types in the file, run "
-                f"`skops.io.get_untrusted_types(file='{file_name}')`. If you trust the "
-                f"source of '{file_name}', reload with `load_forecaster(..., trusted=True)` "
-                f"to trust them all, or pass the reviewed list via `trusted=[...]`.",
-            )
+            if trusted is None or trusted is False:
+                message = (
+                    "skops does not load these types unless you trust them. Use "
+                    "`trusted=True` to trust the types of a skforecast forecaster: "
+                    "skforecast, pandas and numpy types, and the estimators of "
+                    "scikit-learn, LightGBM, XGBoost and CatBoost."
+                )
+                if other_types:
+                    message += (
+                        f" The file also contains other types, which `trusted=True` "
+                        f"does not trust: {other_types}. Review them and, only if "
+                        f"you trust them, pass them in a list: `trusted=[...]`."
+                    )
+            else:
+                message = (
+                    "These types are not types of a skforecast forecaster (e.g. "
+                    "custom functions or classes, or estimators of other "
+                    "libraries). Review them and, only if you trust them, pass "
+                    "them in a list: `trusted=[...]`. A trusted function or class "
+                    "can run code when the forecaster is loaded or used."
+                )
+            exc.args = (f"{exc.args[0]}\n{message}",)
             raise
+        except (AssertionError, NotImplementedError, TypeError) as exc:
+            _add_note_pandas_3_file(exc=exc, file_name=file_name)
+            raise
+        _check_loaded_forecaster(forecaster=forecaster, file_name=file_name)
+        try:
+            _skops_reconstruct_forecaster(forecaster)
         except (AssertionError, NotImplementedError, TypeError) as exc:
             _add_note_pandas_3_file(exc=exc, file_name=file_name)
             raise
@@ -4390,7 +4916,9 @@ def load_forecaster(
         )
 
     if verbose:
-        forecaster.summary()
+        # NOTE: The method of the class is called, not an attribute of the
+        # loaded object with the same name.
+        type(forecaster).summary(forecaster)
 
     return forecaster
 
