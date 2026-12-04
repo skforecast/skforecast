@@ -33,9 +33,9 @@ jobs:
         with:
           python-version: '3.14'
           activate-environment: true  # creates .venv and puts it on PATH for the next steps
-          enable-cache: true
-          cache-dependency-glob: "pyproject.toml"
-          prune-cache: true
+          # No cache: this job receives the token of Codecov, and the scheduled
+          # tests with the latest dependencies would share its key.
+          enable-cache: false
 
       - name: Install dependencies
         env:
@@ -57,9 +57,11 @@ jobs:
             --junitxml=junit.xml \
             -o junit_family=legacy
 
+      # The two uploads receive the token of Codecov, so the action is pinned
+      # to a commit (Dependabot keeps it up to date).
       - name: Upload coverage to Codecov
         if: ${{ !cancelled() && hashFiles('coverage.xml') != '' }}
-        uses: codecov/codecov-action@v7
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5  # v7.1.1
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           files: ./coverage.xml
@@ -68,7 +70,7 @@ jobs:
 
       - name: Upload test results to Codecov
         if: ${{ !cancelled() && hashFiles('junit.xml') != '' }}
-        uses: codecov/codecov-action@v7
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5  # v7.1.1
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           files: ./junit.xml

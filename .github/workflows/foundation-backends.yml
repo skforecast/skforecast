@@ -84,9 +84,10 @@ jobs:
         with:
           python-version: '3.12'
           activate-environment: true  # creates .venv and puts it on PATH for the next steps
-          enable-cache: true
-          cache-dependency-glob: "tools/foundation_compat/adapters.toml"
-          prune-cache: true
+          # No cache: the jobs of the matrix would share one key, and they
+          # receive tokens. Pruned, it would only keep the few packages built
+          # from source, so installing without it costs little.
+          enable-cache: false
 
       # Not for TimeH2O: its weights are gated and their licence does not allow
       # making them available to third parties, and a cache of the base branch
