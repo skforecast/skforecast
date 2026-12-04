@@ -56,19 +56,23 @@ jobs:
     timeout-minutes: 20
     outputs:
       version: ${{ steps.version.outputs.version }}
+      checksums: ${{ steps.checksums.outputs.checksums }}
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
 
       - name: Set up Python
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
           python-version: '3.14'
 
+      # Only versions that have been on the index for at least 7 days.
+      # setuptools is the build requirement of pyproject.toml: the build uses
+      # this environment (--no-isolation) and fails if it does not meet it.
       - name: Install the build tools
-        run: python -m pip install --upgrade build twine packaging
+        run: python -m pip install --upgrade --uploaded-prior-to P7D build packaging "setuptools>=83.0.0"
 
       # On a rehearsal, the version becomes X.Y.Z.devN in pyproject.toml and
       # skforecast/__init__.py (see tools/release/prepare_version.py).
@@ -113,21 +117,41 @@ jobs:
       # python -m build makes the sdist and then the wheel from the sdist, so
       # the sdist (what conda-forge builds from) is known to build.
       - name: Build the sdist and the wheel
-        run: |
-          python -m build --outdir dist .
-          python -m twine check --strict dist/*
+        run: python -m build --no-isolation --outdir dist .
 
       - name: Check the contents of the distributions
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: python tools/release/check_distributions.py dist "$VERSION"
 
+      # The publish job only uploads the files it downloads if their checksums
+      # are these.
+      - name: Compute the checksums of the distributions
+        id: checksums
+        env:
+          LC_ALL: C  # the same order of the files in both jobs
+        run: |
+          checksums=$(cd dist && sha256sum -- *)
+          echo "$checksums"
+          {
+            echo "checksums<<EOF_CHECKSUMS"
+            echo "$checksums"
+            echo "EOF_CHECKSUMS"
+          } >> "$GITHUB_OUTPUT"
+
       - name: Upload the distributions
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: dist
           path: dist/
           if-no-files-found: error
+
+      # twine and its dependencies are installed once the distributions are
+      # stored. If the check fails, so does the job, and nothing is published.
+      - name: Check the metadata of the distributions
+        run: |
+          python -m pip install --uploaded-prior-to P7D twine
+          python -m twine check --strict dist/*
 
   smoke-test:
     name: Install the wheel (Python ${{ matrix.python-version }})
@@ -143,18 +167,18 @@ jobs:
     steps:
       # Only the scripts: the package comes from the wheel.
       - name: Checkout the release scripts
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
           sparse-checkout: tools/release
 
       - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
           python-version: ${{ matrix.python-version }}
 
       - name: Download the distributions
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
         with:
           name: dist
           path: ${{ runner.temp }}/dist
@@ -190,6 +214,21 @@ jobs:
           name: dist
           path: dist/
 
+      # Same names, same content and no other file.
+      - name: Check that the distributions are the ones built
+        env:
+          LC_ALL: C  # the same order of the files in both jobs
+          CHECKSUMS: ${{ needs.build.outputs.checksums }}
+        run: |
+          found=$(cd dist && sha256sum -- *)
+          echo "$found"
+          if [ "$found" != "$CHECKSUMS" ]; then
+            echo "::error::dist/ does not hold the files that the build job checked"
+            echo "Expected:"
+            echo "$CHECKSUMS"
+            exit 1
+          fi
+
       # Uploads the wheel and the sdist, with their attestations (PEP 740).
       # skip-existing lets "Re-run failed jobs" finish an upload that stopped
       # halfway; the next job checks that the index has the files built here.
@@ -207,18 +246,18 @@ jobs:
     timeout-minutes: 20
     steps:
       - name: Checkout the release scripts
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
           sparse-checkout: tools/release
 
       - name: Set up Python
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
           python-version: '3.14'
 
       - name: Download the distributions
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
         with:
           name: dist
           path: ${{ runner.temp }}/dist
