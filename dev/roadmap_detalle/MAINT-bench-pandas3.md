@@ -4,15 +4,16 @@ Detalle de la fila MAINT-bench-pandas3 de [`dev/ROADMAP.md`](../ROADMAP.md) (sec
 prioridad, lo que requiere y el orden están en la fila. Este fichero se borra con la PR que
 cierre la fila.
 
-## Estado vigente (2026-11-30)
+## Estado vigente (2026-12-04)
 
 - **Qué falta**, en orden: una tanda con `pandas==2.3.3` sobre el código final; una PR que
   cambia solo ese pin y guarda la versión de `pyarrow`; una tanda con pandas 3 sin
   `pyarrow`, como el entorno de la CI; otra con `pyarrow` instalado (donde pandas 3 pierde
   más frente a pandas 2 y donde más gana PERF-multiseries-names-pyarrow: es la cifra que
   verán muchos usuarios); filtrar por `pandas_version` en
-  `docs/faq/skforecast-benchmark.ipynb` y comprobar que su entorno tiene pandas 3 (un
-  `benchmark.joblib` escrito con pandas 3 no se abre con pandas 2); volver a ejecutar ese
+  `docs/faq/skforecast-benchmark.ipynb` (los resultados están en
+  `benchmarks/benchmark.csv`, que se lee igual con pandas 2 y con pandas 3, así que ya no
+  hace falta que el entorno del notebook tenga pandas 3); volver a ejecutar ese
   notebook antes de publicar la documentación (su código ya muestra las figuras sin MathJax,
   pero sus salidas aún son las de la 0.27.0); y quitar
   `cdnjs.cloudflare.com/ajax/libs/mathjax/*` de `assets_exclude` en `mkdocs.yml`.

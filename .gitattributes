@@ -4,3 +4,6 @@ llms-full.txt                    linguist-generated=true
 AGENTS.md                        linguist-generated=true
 docs/llms.txt                    linguist-generated=true
 docs/llms-full.txt               linguist-generated=true
+
+# Benchmark results: the same line endings on every platform
+benchmarks/benchmark.csv         text eol=lf
