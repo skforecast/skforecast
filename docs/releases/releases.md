@@ -140,6 +140,8 @@ The main changes in this release are:
 
 + New page [How forecasters create the training matrices](../faq/how-forecasters-create-training-matrices.md) in the FAQ: how each forecaster builds `X_train` and `y_train` from the lags, window features, exogenous variables and calendar features, what the estimator receives (numpy array or DataFrame) and how it handles missing values and categorical features. ([#1549](https://github.com/skforecast/skforecast/pull/1549))
 
++ Revised the [Introduction to forecasting](../introduction-forecasting/introduction-forecasting.md) page: exogenous variables are explained before the model families, the backtesting section uses the standard terms (expanding window, rolling origin) and execution times measured with this version, and the images have alternative text.
+
 + Removed the FAQ page *Profiling skforecast*, an outdated profiling example run with skforecast 0.26.0. The speed of the main methods across versions is in [Benchmarking skforecast](../faq/skforecast-benchmark.ipynb). ([#1557](https://github.com/skforecast/skforecast/pull/1557))
 
 
