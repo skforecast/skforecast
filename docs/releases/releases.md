@@ -203,6 +203,10 @@ The main changes in this release are:
 
 + Fixed two issues in <code>[ForecasterRnn]</code>. Each `fit` continued training from the weights and the optimizer state of the previous one, so the refits of <code>[backtesting_forecaster_multiseries]</code> depended on the previous folds and a forecaster fitted with the whole series before backtesting gave optimistic metrics: each fit now starts from the initial weights (see `warm_start`). And `set_params` always raised `TypeError: Cannot clone object`, so hyperparameter searches with a `param_grid` returned no results. ([#1515](https://github.com/skforecast/skforecast/pull/1515))
 
+*Probabilistic forecasting*
+
++ `fit` of <code>[ConformalIntervalCalibrator]</code> learned NaN correction factors, without a warning, for a series with a missing true value or bound (for example, a gap in the series in the backtesting predictions), so `transform` returned all its intervals as NaN, and `fit_coverage_` counted the missing values as outside the interval. These rows are now left out, as in the interval metrics of the backtesting, and a series without any complete row raises a `ValueError`. ([#1571](https://github.com/skforecast/skforecast/pull/1571))
+
 *Display in notebooks and console*
 
 + The HTML representation shown in notebooks of the forecasters, the drift detectors, <code>[RollingFeatures]</code>, <code>[TimeSeriesFold]</code> and the other objects that have one did not display the values that look like an HTML tag, because the browser read them as such: for example, a series named `sales <units>` or a transformer like `FunctionTransformer(func=np.log1p)`, whose function is shown as `<ufunc 'log1p'>`. They are now shown as text. ([#1565](https://github.com/skforecast/skforecast/pull/1565))
