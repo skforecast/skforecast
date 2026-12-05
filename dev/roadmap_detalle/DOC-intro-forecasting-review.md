@@ -17,9 +17,7 @@ borra con la PR que cierre la fila.
   seis GIF de backtesting (H14, y más pequeños), optimizar los GIF recursivo y directo (H4)
   y rehacer `transform_timeseries.gif` y la matriz con exógenas. Depende de si existen las
   fuentes de los diagramas (sección 9).
-- **Queda también**: actualizar `tools/docs/figures/plot_backtesting_execution_time.ipynb`,
-  cuyas salidas guardadas son las de 2023; y el seguimiento a tres meses de publicar la
-  documentación (sección 7).
+- **Queda también**: el seguimiento a tres meses de publicar la documentación (sección 7).
 - **Riesgo para el tráfico, bajo** (datos verificados, sección 2): la página es la segunda
   más vista del sitio en Google Analytics (4.708 vistas de 76.829 en 2026), pero el
   buscador le trae 200 clics en 6 meses, de los que solo 48 llegan a la URL de `latest`.
@@ -37,8 +35,9 @@ borra con la PR que cierre la fila.
 
 ## Aplicado (2026-12-05, rama `docs/intro-forecasting-review`)
 
-Cambian `docs/introduction-forecasting/introduction-forecasting.md` (de 328 a 300 líneas) y
-`docs/stylesheets/extra.css`.
+Cambian `docs/introduction-forecasting/introduction-forecasting.md` (de 328 a 318 líneas) y
+`docs/stylesheets/extra.css`, y `tools/docs/figures/table_backtesting_refit.py` sustituye al
+cuaderno `plot_backtesting_execution_time.ipynb`.
 
 - **Hallazgos aplicados**: H1, H2, H3, H4 (solo los atributos), H5, H6, H7, H8, H9, H10,
   H11, H12, H13, H15, H16, H17, H18, H19, H20 y H21. Quedan H14 y la parte de H4 que
@@ -65,26 +64,59 @@ Cambian `docs/introduction-forecasting/introduction-forecasting.md` (de 328 a 30
     orden.
   - El enlace al ejemplo de cienciadedatos.net va sin `www` (la URL con `www` redirige), y
     el enlace de la página a sí misma es `#recursive-multi-step-forecasting`.
-- **Tabla de tiempos de `refit` (H5)**, medida de nuevo el 2026-12-05 con la configuración
-  de `tools/docs/figures/plot_backtesting_execution_time.ipynb`: `vic_electricity` por
-  horas (26.304 observaciones), `ForecasterRecursive` con
-  `LGBMRegressor(random_state=123, verbose=-1)` y `lags=24`,
-  `TimeSeriesFold(steps=24, initial_train_size=17482, fixed_train_size=False)` y
-  `mean_absolute_error`. Mediana de tres repeticiones con la máquina libre, en un
-  contenedor Linux de 4 núcleos (Intel Xeon a 2,1 GHz), con Python 3.12.3, skforecast
-  0.28.0, numpy 2.5.5, pandas 3.1.2, scikit-learn 1.9.1 y LightGBM 4.7.0:
+- **Comparación de estrategias de `refit` (H5)**. La tabla de 2023 (una serie, segundos y
+  MAE) se sustituye por dos tablas, una por serie, con el número de folds y de
+  entrenamientos, el tiempo (mediana de 3 ejecuciones y múltiplo respecto a no
+  reentrenar), el MAE y su cambio respecto a `refit=False` con un intervalo aproximado del
+  95 %. Las genera `python tools/docs/figures/table_backtesting_refit.py` (unos 7 minutos),
+  que imprime las tablas y el entorno. El cuaderno anterior se ha borrado: sus salidas
+  eran de 2023 y de otra máquina.
+  - **Configuración**: `ForecasterRecursive` con `LGBMRegressor(random_state=123)` y 24
+    lags; `TimeSeriesFold(steps=24, fixed_train_size=False)`; `refit` en `False`, 30, 7 y
+    `True`. Series por horas de `skforecast.datasets`: `vic_electricity` (26.304
+    observaciones, 368 folds, primer entrenamiento con 17.482) y `bike_sharing` (17.544
+    observaciones, 366 folds, primer entrenamiento con 8.760).
+  - **Intervalo**: bootstrap por bloques de 7 folds consecutivos, emparejado (los mismos
+    folds en las dos estrategias), 5.000 remuestreos, del cociente de MAE menos 1. Dice si
+    la diferencia entre dos estrategias supera lo que daría otra elección de folds; no
+    cubre otras fuentes de variación (otra semilla, otra serie).
+  - **Medido el 2026-12-05** en un contenedor Linux de 4 núcleos (Intel Xeon a 2,1 GHz),
+    con Python 3.12.3, skforecast 0.28.0, numpy 2.5.5, pandas 3.1.2, scikit-learn 1.9.1 y
+    LightGBM 4.7.0, con la máquina libre:
 
-  | `refit` | Segundos (tres repeticiones) | Mediana | MAE |
-  |---|---|---|---|
-  | `False` | 0,78; 0,73; 0,64 | 0,7 | 262,5 |
-  | 30 | 2,93; 2,77; 2,70 | 2,8 | 263,4 |
-  | 14 | 6,03; 5,09; 5,13 | 5,1 | 262,5 |
-  | 7 | 11,71; 9,40; 9,48 | 9,5 | 261,4 |
-  | `True` | 62,49; 62,95; 65,77 | 63,0 | 258,7 |
+    | Serie | `refit` | Entrenamientos | Segundos (mediana) | MAE | Cambio de MAE (intervalo) |
+    |---|---|---|---|---|---|
+    | `vic_electricity` | `False` | 1 | 0,6 | 262,5 | referencia |
+    | `vic_electricity` | 30 | 13 | 2,7 | 263,4 | +0,4 % (de -2,2 a +3,3) |
+    | `vic_electricity` | 7 | 53 | 9,1 | 261,4 | -0,4 % (de -2,6 a +2,1) |
+    | `vic_electricity` | `True` | 368 | 59,6 | 258,7 | -1,4 % (de -4,2 a +1,5) |
+    | `bike_sharing` | `False` | 1 | 0,6 | 93,4 | referencia |
+    | `bike_sharing` | 30 | 13 | 2,0 | 71,1 | -23,9 % (de -28,3 a -19,5) |
+    | `bike_sharing` | 7 | 53 | 6,8 | 70,2 | -24,9 % (de -29,3 a -20,4) |
+    | `bike_sharing` | `True` | 366 | 45,0 | 70,7 | -24,4 % (de -29,1 a -19,6) |
 
-  El MAE coincide con el del cuaderno de 2023 en las cinco filas y no cambió entre
-  repeticiones. La página decía 258,3 con `refit=True`; el cuaderno daba 258,736, así que
-  era una errata. El cuaderno no se ha actualizado.
+    Una segunda ejecución completa dio los mismos MAE e intervalos y tiempos parecidos
+    (59,4 y 43,0 s con `refit=True`). El múltiplo de tiempo de `refit=True` sale entre 70 y
+    93 según la ejecución, porque la referencia dura menos de un segundo y oscila entre
+    0,6 y 0,9 s: la página dice "70 to 90 times".
+  - **Lo que muestra**: en `vic_electricity` ninguna estrategia se distingue de no
+    reentrenar (todos los intervalos contienen el 0), así que las diferencias de MAE de la
+    tabla de 2023 eran ruido. En `bike_sharing`, cuyo nivel crece durante los dos años,
+    reentrenar baja el MAE un 24 %, y reentrenar cada 30 días consigue lo mismo que cada
+    día con 13 entrenamientos en lugar de 366.
+  - **Depende del modelo** (una ejecución, con `Ridge` y `StandardScaler` sobre los mismos
+    lags): en `bike_sharing` el cambio con `refit=True` es del +0,0 % (de -0,1 a +0,2) y
+    en `vic_electricity` del -0,9 % (de -1,1 a -0,7), con tiempos de 2 a 6 s. La página lo
+    resume en una frase. La explicación de la página (los modelos de árboles no extrapolan
+    fuera de los valores vistos al entrenar) es la interpretación habitual, no una medida.
+  - **Otras series probadas y no incluidas** (LightGBM, `steps=7`, una ejecución):
+    `uk_daily_flights` (1.118 días, 108 folds, con la caída de 2020): -89,6 % con
+    `refit=True` (de -93,5 a -84,9), un caso extremo de cambio de régimen;
+    `bicimad` (3.022 días, 276 folds): -6,4 % (de -11,4 a -1,8). Se eligieron dos series
+    por horas con el mismo horizonte para que las dos tablas sean comparables.
+  - **Sin comprobar**: otros horizontes, la ventana de tamaño fijo
+    (`fixed_train_size=True`) y más de una semilla de LightGBM (el MAE fue idéntico en
+    todas las repeticiones).
 - **Comprobado en el render** (solo esta página, como en la sección 10; claro y oscuro, a
   1440 y a 390 píxeles): las figuras y los pies se ven bien en los dos temas; el peso total
   baja de 6,35 a 6,28 MB, porque los GIF son los mismos; con la red limitada a 1,6 Mbps en
