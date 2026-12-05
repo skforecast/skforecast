@@ -4,7 +4,7 @@ Detalle de la fila MAINT-pandas3-final-crossenv de [`dev/ROADMAP.md`](../ROADMAP
 (sección 2). La prioridad, lo que requiere y el orden están en la fila. Este fichero se
 borra con la PR que cierre la fila.
 
-## Estado vigente (2026-12-01)
+## Estado vigente (2026-12-05)
 
 - **Decisión** (Joaquín, 2026-12-01): aplazado; no se mide para la 0.28.0. Sustituye a la
   del 2026-11-29 (hacerlo con el código de la 0.28.0 cerrado, a la vez que
@@ -29,6 +29,21 @@ borra con la PR que cierre la fila.
   `pyarrow`, una sola ronda) vio del 10 al 20 % más de tiempo con pandas 3 en las de esos
   cinco artículos, con LightGBM, XGBoost y HistGradientBoosting. Sin confirmar: con la
   variabilidad de LightGBM hace falta un A/B. El arnés no mide las búsquedas.
+- **Medido en la validación con los artículos** (cienciadedatos_raw,
+  `skforecast/0.28.x_validation/`, informe `reports/2026-12-04_e311983.md`):
+  `validation.py ab` sobre `e31198353`, dos rondas alternando 0.27.0 con pandas
+  2.3.3, 0.28 con pandas 2.3.3 y 0.28 con pandas 3.1.1, todos con `pyarrow`
+  26.0.1 y LightGBM 4.7.0, en Windows y sin fijar núcleos ni hilos. Diferencia de
+  pandas 3 frente a pandas 2 con el mismo código: py42 celda 33 (búsqueda
+  bayesiana de cuantiles con LightGBM) +14 %, py29 celda 28 (búsqueda bayesiana
+  con LightGBM) +5 %, py59 celda 21 (`fit` multiserie) +7 % y py59 celda 15
+  (búsqueda con `OneStepAheadFold`, 1578 series) sin diferencia. En la ronda del
+  2026-11-21, con `a89d1a5`, eran +17 %, +6 %, +18 % y +8 %. py39 celda 34
+  (+23 %) solo está medida en el run completo, sin A/B. Con pandas 2, 0.28 no es
+  más lenta que 0.27 en ninguna celda medida. Confirma la pérdida en las
+  búsquedas de una sola serie, que PERF-ms-train-pandas3 no explica porque solo
+  trata el multiserie. Falta: medir sin `pyarrow` y perfilar dónde se va el
+  tiempo (pandas o código de skforecast).
 - **Parte hecha, el arnés** (2026-11-20, sobre `bdc9ae521`): 31 benchmarks con pandas 2 y
   pandas 3 con y sin `pyarrow`. La tabla está en el apéndice A del informe final de la
   migración (mismo commit que arriba); los resultados en bruto no se versionan. `predict`
