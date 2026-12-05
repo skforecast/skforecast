@@ -8,28 +8,93 @@ borra con la PR que cierre la fila.
 
 - **Qué es**: la revisión de `docs/introduction-forecasting/introduction-forecasting.md`
   ("Introduction to forecasting"), hecha el 2026-12-04 y el 2026-12-05 sobre `0.28.x`, y el
-  plan para mejorarla. La página no se ha editado: Javier decide qué se aplica, por número
-  de hallazgo (sección 4) y por bloque del plan (sección 7).
-- **Resultado**: la página está sana. No hay hallazgos críticos; hay dos errores de
-  contenido (H1: las exógenas no se admiten "en todos los modelos"; H2: la terminología
-  "fixed origin" y "rolling origin" del backtesting), una tabla de tiempos de `refit` sin
-  cambios desde julio de 2023 (H5) y recursos envejecidos: 18 imágenes sin texto alternativo
-  ni dimensiones, 6,35 MB de página y cuatro generaciones visuales.
+  plan para mejorarla.
+- **Aplicado** en la rama `docs/intro-forecasting-review`, por decisión de Javier del
+  2026-12-05: la fase 1 (sección 7) y los cambios de estructura E1 a E5 (sección 8). La
+  sección "Aplicado" de este fichero dice qué se hizo, con las diferencias respecto a lo
+  propuesto y lo que se comprobó.
+- **Queda la fase 2** (imágenes, esfuerzo M): regenerar con el mismo nombre de archivo los
+  seis GIF de backtesting (H14, y más pequeños), optimizar los GIF recursivo y directo (H4)
+  y rehacer `transform_timeseries.gif` y la matriz con exógenas. Depende de si existen las
+  fuentes de los diagramas (sección 9).
+- **Queda también**: actualizar `tools/docs/figures/plot_backtesting_execution_time.ipynb`,
+  cuyas salidas guardadas son las de 2023; y el seguimiento a tres meses de publicar la
+  documentación (sección 7).
 - **Riesgo para el tráfico, bajo** (datos verificados, sección 2): la página es la segunda
   más vista del sitio en Google Analytics (4.708 vistas de 76.829 en 2026), pero el
-  buscador le trae 200 clics en 6 meses, de los que solo 48 llegan a la URL de `latest`, la
-  única que cambian las ediciones de la 0.28. Los otros 152 van a versiones antiguas
-  (DOC-old-versions-canonical).
-- **Plan propuesto, por valorar**: fase 1 (correcciones, enlaces y accesibilidad, esfuerzo
-  S), fase 2 (regenerar imágenes con el mismo nombre de archivo, esfuerzo M) y una
-  reordenación ligera de secciones (sección 8, esfuerzo S) que conserva todas las anclas.
-- **No se toca**: la URL, el título y la descripción de `page_meta.yml`, el H1, el texto de
-  los seis encabezados con impresiones en Search Console y los nombres de archivo de las
-  imágenes (sección 3).
+  buscador le trae 200 clics en 6 meses, de los que solo 48 llegan a la URL de `latest`.
+  Los otros 152 van a versiones antiguas (DOC-old-versions-canonical).
+- **No se ha tocado ni se toca**: la URL, el título y la descripción de `page_meta.yml`, el
+  H1, el texto de los seis encabezados con impresiones en Search Console y los nombres de
+  archivo de las imágenes (sección 3). Los 24 ids de encabezado de la página siguen siendo
+  los mismos.
 - **Sin comprobar**: la búsqueda de imágenes, la página de destino y el scroll (no están en
   las exportaciones); el build completo de la documentación con `validation` (se renderizó
   solo esta página); y si existen fuera del repositorio las fuentes de los diagramas
   (sección 9).
+- **Las secciones 1 a 10 son el informe de la revisión**, anterior a los cambios: sus
+  números de línea (`L199`) son los de la página en `511f0ef`, de 328 líneas.
+
+## Aplicado (2026-12-05, rama `docs/intro-forecasting-review`)
+
+Cambian `docs/introduction-forecasting/introduction-forecasting.md` (de 328 a 300 líneas) y
+`docs/stylesheets/extra.css`.
+
+- **Hallazgos aplicados**: H1, H2, H3, H4 (solo los atributos), H5, H6, H7, H8, H9, H10,
+  H11, H12, H13, H15, H16, H17, H18, H19, H20 y H21. Quedan H14 y la parte de H4 que
+  recodifica los GIF (fase 2).
+- **Estructura**: E1 a E5 tal como están en la sección 8. Los diez encabezados de la tabla
+  "Cómo se conserva cada ancla" llevan el id fijado. El HTML generado tiene los mismos 24
+  ids que antes, más `#next-steps`.
+- **Figuras**: los 14 bloques `<p><img><br><font>` son ahora
+  `<figure markdown="span" class="skf-figure">`, con `alt`, `width` y `height` (el tamaño
+  real del archivo), `loading="lazy"` (salvo la primera imagen) y `<figcaption>`. La clase
+  nueva `.skf-figure`, en `extra.css`, pone la imagen sobre una tarjeta blanca con las
+  esquinas redondeadas, igual en el tema claro y en el oscuro. La página pasa de 18 a 14
+  imágenes: salen los tres PNG de backtesting y el uso repetido de la matriz con exógenas.
+- **Diferencias con los textos de la sección 5**:
+  - T2, introducción de backtesting: se escribió "In backtesting, the point from which
+    forecasts are made (the forecast origin) moves forward in time, which is why it is also
+    known as rolling origin evaluation, time series cross-validation or walk-forward
+    validation. The strategies below differ in whether, and how, the model is retrained as
+    the origin advances." El texto propuesto decía que el origen avanza "cuando el modelo
+    se reentrena", y también avanza sin reentrenar.
+  - H16: además de T4, la frase de L27 con "*p+1*" pasa a "the values of the lags are the
+    predictors and the value of the series that follows them is the target".
+  - En "Forecasters", el párrafo nombra "foundation models and deep learning", en ese
+    orden.
+  - El enlace al ejemplo de cienciadedatos.net va sin `www` (la URL con `www` redirige), y
+    el enlace de la página a sí misma es `#recursive-multi-step-forecasting`.
+- **Tabla de tiempos de `refit` (H5)**, medida de nuevo el 2026-12-05 con la configuración
+  de `tools/docs/figures/plot_backtesting_execution_time.ipynb`: `vic_electricity` por
+  horas (26.304 observaciones), `ForecasterRecursive` con
+  `LGBMRegressor(random_state=123, verbose=-1)` y `lags=24`,
+  `TimeSeriesFold(steps=24, initial_train_size=17482, fixed_train_size=False)` y
+  `mean_absolute_error`. Mediana de tres repeticiones con la máquina libre, en un
+  contenedor Linux de 4 núcleos (Intel Xeon a 2,1 GHz), con Python 3.12.3, skforecast
+  0.28.0, numpy 2.5.5, pandas 3.1.2, scikit-learn 1.9.1 y LightGBM 4.7.0:
+
+  | `refit` | Segundos (tres repeticiones) | Mediana | MAE |
+  |---|---|---|---|
+  | `False` | 0,78; 0,73; 0,64 | 0,7 | 262,5 |
+  | 30 | 2,93; 2,77; 2,70 | 2,8 | 263,4 |
+  | 14 | 6,03; 5,09; 5,13 | 5,1 | 262,5 |
+  | 7 | 11,71; 9,40; 9,48 | 9,5 | 261,4 |
+  | `True` | 62,49; 62,95; 65,77 | 63,0 | 258,7 |
+
+  El MAE coincide con el del cuaderno de 2023 en las cinco filas y no cambió entre
+  repeticiones. La página decía 258,3 con `refit=True`; el cuaderno daba 258,736, así que
+  era una errata. El cuaderno no se ha actualizado.
+- **Comprobado en el render** (solo esta página, como en la sección 10; claro y oscuro, a
+  1440 y a 390 píxeles): las figuras y los pies se ven bien en los dos temas; el peso total
+  baja de 6,35 a 6,28 MB, porque los GIF son los mismos; con la red limitada a 1,6 Mbps en
+  móvil, el evento de carga pasa de 30,6 a 9,7 s, porque las imágenes fuera de pantalla ya
+  no la bloquean.
+- **Corrección del informe**: el CLS de 0,159 no venía de las imágenes. Con las
+  dimensiones declaradas sigue en 0,155, y el único desplazamiento registrado es el del
+  texto cuando llega la fuente web (Open Sans), que afecta a todo el sitio. En el render de
+  prueba la fuente se pide a Google Fonts, porque no lleva el plugin `privacy`; en el sitio
+  publicado se sirve desde el propio sitio y no se ha medido.
 
 ## 1. Método y alcance
 
@@ -151,7 +216,7 @@ la sección 2. Los textos nuevos, en inglés, están en la sección 5.
 | H1 | Exogenous variables | error | mayor | L199 dice "in all forecasting models". `ForecasterEquivalentDate` tiene `supports_exog: False`; `Ets` las ignora (`fit(..., exog: None)`, con aviso en `ForecasterStats`); los adaptadores de Moirai y de TimesFM 2.5 tienen `allow_exog=False` | Texto T1 | Bajo | XS |
 | H2 | Backtesting | error | mayor | L234 llama "fixed origin" a la ventana creciente; L253 reserva "time series cross-validation or walk-forward validation" para la ventana de tamaño fijo y la recomienda con "limited amount of data"; L270 arrastra el mismo uso. En fpp3, "rolling forecasting origin" describe la evaluación con ventana creciente: las dos variantes con `refit` son de origen móvil | Textos T2. Encabezados: se quita "(fixed origin)" con el id fijado y se conserva "(rolling origin)" (sección 8) | Bajo | S |
 | H3 | Toda la página | accesibilidad | mayor | Las 18 imágenes de contenido no tienen `alt` (HTML publicado: 20 `<img>`, dos con `alt`, que son los logos) | Textos alternativos de la sección 5 | Bajo | S |
-| H4 | Toda la página | imagen | mayor | 6,35 MB y 46 peticiones; los GIF suman 4,9 MB y ninguno lleva `loading="lazy"`. En laboratorio, con la red limitada a 1,6 Mbps en móvil, la carga dura 30,6 s y el CLS es 0,159, porque las imágenes no declaran dimensiones. El móvil es el 11 % de los clics de búsqueda del sitio | Fase 1: `width`, `height` y `loading="lazy"` (salvo la primera imagen). Fase 2: recodificar los GIF | Bajo | S y M |
+| H4 | Toda la página | imagen | mayor | 6,35 MB y 46 peticiones; los GIF suman 4,9 MB y ninguno lleva `loading="lazy"`. En laboratorio, con la red limitada a 1,6 Mbps en móvil, la carga dura 30,6 s. El CLS de 0,159 medido entonces no viene de las imágenes (ver "Aplicado"). El móvil es el 11 % de los clics de búsqueda del sitio | Fase 1: `width`, `height` y `loading="lazy"` (salvo la primera imagen). Fase 2: recodificar los GIF | Bajo | S y M |
 | H5 | Which strategy should I use? | desactualizado | mayor | La tabla de tiempos (L315-321) es idéntica desde `01ed4c99` (2023-07-06) y no dice versión ni máquina; la 0.28 cambia el rendimiento del backtesting (#1503, #1516) | Medir de nuevo con la 0.28 e indicar versión y máquina | Bajo | S |
 | H6 | Multiple output forecasting | desactualizado | menor | L86 solo nombra `ForecasterRnn`, sin enlace; la tabla (L174) marca también `ForecasterFoundation` como multi-output, y la regla de la casa es Foundation antes que RNN | Texto T3 | Bajo | XS |
 | H7 | Statistical models y tabla | enlace | menor | `ForecasterStats` enlaza a `forecasting-statistical-models.ipynb` en L122 y a `forecasting-sarimax-arima.ipynb` en L185; el `nav` llama "ForecasterStats" a la primera | En L185, enlazar a `forecasting-statistical-models.ipynb` | Bajo | XS |
@@ -311,7 +376,9 @@ Notas sobre el coste:
 
 ## 7. Plan por fases
 
-Propuesta, por valorar. Nada cambia la URL, el título, el H1 ni los nombres de archivo.
+La fase 1 y la estructura están aplicadas (sección "Aplicado"); la fase 2 y el
+seguimiento siguen como propuesta, por valorar. Nada cambia la URL, el título, el H1 ni los
+nombres de archivo.
 
 - **Fase 1, correcciones (esfuerzo S)**: H1, H2 (textos), H5, H6, H7, H16, H17, H18 y H19;
   accesibilidad y carga sin regenerar imágenes (H3, H4 con atributos, H8 y H9); enlaces
@@ -326,9 +393,9 @@ Propuesta, por valorar. Nada cambia la URL, el título, el H1 ni los nombres de 
   y las consultas de la sección 2, y las vistas y el tiempo de interacción de Analytics.
   Los cambios de `0.28.x` solo llegan a `/latest/` al publicar la documentación.
 
-## 8. Propuesta de estructura (propuesta, por valorar)
+## 8. Estructura (aceptada por Javier el 2026-12-05 y aplicada)
 
-Criterio: el beneficio para el lector, que sobre todo llega navegando por la documentación.
+Es el texto de la propuesta, sin cambios. Criterio: el beneficio para el lector, que sobre todo llega navegando por la documentación.
 El coste en tráfico de mover secciones es bajo (sección 2), y se da por hecho que la
 canónica de las versiones antiguas se corregirá, así que las anclas con impresiones y los
 términos con clics se conservan. La página no crece: los cambios la acortan unas 15 líneas
