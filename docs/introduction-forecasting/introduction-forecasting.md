@@ -276,17 +276,35 @@ The choice depends on **factors** such as the use case, available computing reso
 
 - **Refit strategy**: Continuing with the example above, at the end of each week you must decide whether to update the model. Retraining with additional data can improve accuracy but increases time and computational cost. A reasonable approach is to retrain only when the error metric shows a consistent upward trend. This behavior can be effectively simulated with the backtesting framework.
 
-As an illustration, backtesting is performed using the data from this [skforecast example](https://cienciadedatos.net/documentos/py29-forecasting-electricity-power-demand-python.html). The same backtest is run with `steps=24` (predicting 24 hours ahead) and different `refit` strategies: `False` (no refit between predictions), refitting every `30` days, every `14` days, every `7` days, and `True` (refitting after every prediction). Notice that the significant increase in computation time does not necessarily correspond to lower error.
+As an illustration, the same backtesting (`steps=24`, one fold per day) is run with four values of `refit` on two hourly series of `skforecast.datasets` that behave differently: the electricity demand of this [skforecast example](https://cienciadedatos.net/documentos/py29-forecasting-electricity-power-demand-python.html), which has a stable seasonal pattern, and the users of a bike sharing service, which grow over time. The last column is the change in the mean absolute error (MAE) with respect to never retraining, with an approximate 95% interval: if the interval contains 0, the difference cannot be told apart from noise.
 
-| refit value | execution time (s) | mean absolute error |
-|------------:|-------------------:|--------------------:|
-|       False |                0.7 |               262.5 |
-|          30 |                2.8 |               263.4 |
-|          14 |                5.1 |               262.5 |
-|           7 |                9.5 |               261.4 |
-|        True |               63.0 |               258.7 |
+**Electricity demand (stable seasonal pattern)**: 26,304 hourly observations, 368 folds of 24 steps, first training set of 17,482 observations.
 
-<small>Measured with a `ForecasterRecursive` (LightGBM regressor, 24 lags), backtesting one year of hourly data, with skforecast 0.28.0 and LightGBM 4.7.0 on a 4-core CPU. Times depend on the machine: compare them with each other.</small>
+| `refit`: the model is retrained | Trainings | Time | MAE | Change in MAE (95% interval) |
+|:--|--:|--:|--:|--:|
+| `False`: never | 1 | 0.6 s (1x) | 262.5 | reference |
+| `30`: every 30 days | 13 | 2.7 s (4x) | 263.4 | +0.4% (-2.2 to +3.3) |
+| `7`: every 7 days | 53 | 9.1 s (14x) | 261.4 | -0.4% (-2.6 to +2.1) |
+| `True`: every day | 368 | 59.6 s (93x) | 258.7 | -1.4% (-4.2 to +1.5) |
+
+**Bike sharing users (growing over time)**: 17,544 hourly observations, 366 folds of 24 steps, first training set of 8,760 observations.
+
+| `refit`: the model is retrained | Trainings | Time | MAE | Change in MAE (95% interval) |
+|:--|--:|--:|--:|--:|
+| `False`: never | 1 | 0.6 s (1x) | 93.4 | reference |
+| `30`: every 30 days | 13 | 2.0 s (3x) | 71.1 | -23.9% (-28.3 to -19.5) |
+| `7`: every 7 days | 53 | 6.8 s (11x) | 70.2 | -24.9% (-29.3 to -20.4) |
+| `True`: every day | 366 | 45.0 s (72x) | 70.7 | -24.4% (-29.1 to -19.6) |
+
+<small>`ForecasterRecursive` with a LightGBM regressor and 24 lags, expanding training set. Median time of 3 runs with skforecast 0.28.0 and LightGBM 4.7.0 on a 4-core Linux machine. Intervals from a block bootstrap of the folds.</small>
+
+- **The cost grows with the number of trainings**: retraining at every fold takes 70 to 90 times longer than training once.
+
+- **The benefit depends on the series**: with a stable pattern, retraining does not change the error beyond noise. When the level of the series changes over time, it reduces the error by about a quarter, since gradient boosting models do not extrapolate beyond the values seen in training.
+
+- **Intermittent refit gets most of the benefit**: retraining every 30 days achieves the same error as retraining every day, in a fraction of the time.
+
+- **It also depends on the model**: with a linear model (ridge regression) on the same lags, the differences between strategies are below 1% in both series.
 
 !!! tip
 
