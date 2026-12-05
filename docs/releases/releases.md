@@ -205,7 +205,7 @@ The main changes in this release are:
 
 *Probabilistic forecasting*
 
-+ `fit` of <code>[ConformalIntervalCalibrator]</code> learned NaN correction factors, without a warning, for a series with a missing true value or bound (for example, a gap in the series in the backtesting predictions), so `transform` returned all its intervals as NaN, and `fit_coverage_` counted the missing values as outside the interval. These rows are now left out, as in the interval metrics of the backtesting, and a series without any complete row raises a `ValueError`.
++ `fit` of <code>[ConformalIntervalCalibrator]</code> learned NaN correction factors, without a warning, for a series with a missing true value or bound (for example, a gap in the series in the backtesting predictions), so `transform` returned all its intervals as NaN, and `fit_coverage_` counted the missing values as outside the interval. These rows are now left out, as in the interval metrics of the backtesting, and a series without any complete row raises a `ValueError`. ([#1571](https://github.com/skforecast/skforecast/pull/1571))
 
 *Display in notebooks and console*
 
