@@ -317,9 +317,7 @@ publicada (P1.1 de la sección 11) y hay que pasar `/release-note consolidate`.
 | BUG-rnn-short-exog | `ForecasterRnn` con una `exog` que empieza después de las primeras `window_size` observaciones (`len(exog) == len(series) - window_size`), longitud que `_create_train_X_y` acepta y que su mensaje de error presenta como válida: `_create_lags(exog)` trata la exog como si tuviera la longitud de `series`, así que `exog_train` sale con `window_size` filas menos que `X_train` y desplazada `window_size` posiciones, y `fit` falla con un error de keras poco claro (`ValueError: Data cardinality is ambiguous`). Arreglo: con la exog corta, tomar las ventanas de los pasos desde su primera fila; test con las dos longitudes que compruebe los valores de `exog_train`. Comprobar si `predict` y `create_predict_X` tienen el mismo problema (sin mirar) | P2 | | XS a S | Reproducido el 2026-11-28 sobre `0.28.x` (`f85edb77f`; 30 días, `lags=3`, `steps=2`: `X_train` de 26 filas y `exog_train` de 23; keras 3.15.1 con torch) | `dev/train_matrices_review/rnn_short_exog.py` |
 | DOC-intro-forecasting-review | Mejorar `docs/introduction-forecasting/introduction-forecasting.md`, la segunda página más vista del sitio: dos errores de contenido, tiempos de `refit` de 2023, imágenes sin `alt` ni dimensiones y una reordenación ligera que conserva las anclas | P2 | | M | Revisada el 2026-12-05; nada editado, espera la decisión de Javier. Propuesto, por valorar: P2 por los errores (fase 1, S); imágenes, P3 | [detalle](roadmap_detalle/DOC-intro-forecasting-review.md) |
 | QW-07 | Mensajes de error accionables en cuatro puntos | P3 | | S | (a) y (b) reproducidos con los mensajes antiguos. El prototipo no se guardó | R27 §2; R27-verify/QW-07-qw.md |
-| DOC-foundation-install-notes | Restos de DOC-028-review en líneas que cambia la PR #1532 (externa, abierta: un adaptador de foundation nuevo). (1) Notas "tirex-2 requires Python >= 3.11", que se cumple siempre desde que la 0.28 exige Python 3.11 (la de T0 ya se quitó): los docstrings y el mensaje del `ImportError` de `TiRex2Adapter` en `foundation/_adapters.py` (3 sitios) y el mensaje esperado en `test_TiRex2Adapter.py`, `skills/foundation-forecasting/SKILL.md` (bloque de instalación y "Common mistakes"), `skills/foundation-forecasting/references/adapter-parameters.md`, el párrafo de foundation de `tools/ai/llms-base.txt` y una celda de markdown de `foundation-forecasting-models.ipynb`. (2) La entrada de Added de pandas 3 (#1501) de las notas dice que instalar los backends de `MoiraiAdapter` y `TabPFNAdapter` "downgrades pandas to 2.3": con Moirai solo es así con el comando de la guía (`pip install uni2ts` a secas instala pandas 2.1); usar el texto que ya tiene la FAQ | P3 | | XS | Bloqueado: después de #1532 (si se cierra sin fusionar, se puede hacer ya). El texto de (1) es cierto, solo redundante. (2) es una nota de la 0.28.0: conviene corregirla antes de publicar, sin bloquear ("Before upgrading" ya lo dice bien en su línea de `MoiraiAdapter`). Cambia un mensaje de error y su test; regenerar el contexto IA; la celda del notebook, sin reejecutar | REV28 §7 (puntos 11 y 14) |
-| DOC-rnn-exog-example | El ejemplo con exógenas de `forecasting-with-deep-learning-rnn-lstm.ipynb` no es reproducible entre versiones de keras y torch (`EarlyStopping` corta en la época 12 en lugar de la 37; MAE de 47,75 a 76,46). Hacerlo robusto y reejecutar | P3 | | S | Prioridad baja | R28 fila del mismo ID |
-| DOC-crps-guide-arviz | `faq/probabilistic-forecasting-crps-score` falla al importar (`arviz-plots` 1.0.0 usa `matplotlib.style.core`, ausente en matplotlib 3.11). Esperar a `arviz-plots` o calcular el CRPS sin `pymc_marketing` | P3 | | S | Las salidas guardadas siguen limpias | R28 fila del mismo ID |
+| DOC-foundation-install-notes | Quitar las notas "tirex-2 requires Python >= 3.11", redundantes desde que la 0.28 exige Python 3.11: los docstrings y el mensaje del `ImportError` de `TiRex2Adapter`, su test, los skills de foundation, `tools/ai/llms-base.txt` y una celda de la guía de foundation | P3 | | XS | Bloqueado: después de #1532 (externa, abierta), que cambia las mismas líneas; si se cierra sin fusionar, se puede hacer ya | [detalle](roadmap_detalle/DOC-foundation-install-notes.md) |
 | DOC-lightgbm-reproducibility | Con `n_jobs=None` (su valor por defecto), LightGBM 4.7 entrena con todos los núcleos físicos, ignora `OMP_NUM_THREADS` y sus resultados cambian de una ejecución a otra: dos backtestings idénticos del código actual difieren; con 600 árboles y submuestreo el MAE de algunas series cambia hasta 0,4 entre dos ejecuciones, y hasta un 8 % frente a los valores publicados en el artículo. Nota en la documentación (FAQ de reproducibilidad o guías con LightGBM): fijar `n_jobs` (comprobado con `n_jobs=1`) o `deterministic=True` (documentado por LightGBM, sin comprobar aquí). En los tests, 211 creaciones de `LGBMRegressor` no fijan `n_jobs`; con sus datos pequeños no se han visto fallos, pero es lo primero que mirar ante uno intermitente | P3 | | XS | Visto el 2026-11-19 con el artículo py59. Visto otra vez el 2026-11-20 (informe externo, Linux, 7 ejecuciones de la búsqueda de py59 con `OneStepAheadFold`, igual en la 0.27.0 y en `0.28.x`): el mejor trial y el tercero no cambian, pero los puestos 5, 6 y 10 cambian en el primer o segundo decimal, así que el orden de una búsqueda con trials igualados puede cambiar. Al escribir la nota: LightGBM recomienda `force_row_wise=True` o `force_col_wise=True` junto a `deterministic=True` (sin comprobar aquí) | NPREV §10.2 |
 | DOC-analytics-review | Sesión de revisión, con Fable (modelo de Claude), de los datos de Google Analytics y Search Console de skforecast.org, para ver qué conclusiones se sacan para la documentación: qué páginas y consultas traen el tráfico y qué conviene proteger o mejorar | P3 | | S | Pendiente, pedida por Javier el 2026-12-04; prioridad propuesta, por valorar. El detalle tiene un primer análisis (2026-12-05) y los datos que faltan | [detalle](roadmap_detalle/DOC-analytics-review.md) |
 | DOC-old-versions-followup | Lo que queda tras DOC-old-versions-canonical (#1575) y el `_redirects` de Netlify: comparar Search Console el 2027-01-03 y el 2027-01-31 con la exportación previa; valorar con Analytics reglas para la documentación sin versión de la raíz (`/api/`, `/guides/`) y más entradas en `RENAMED`; el banner de las versiones antiguas dice "unstable development version" | P3 | | S | Propuesta del 2026-12-06, por valorar | [#1575](https://github.com/skforecast/skforecast/pull/1575); [#1576](https://github.com/skforecast/skforecast/pull/1576) |
@@ -422,9 +420,8 @@ DOC-skills-percentiles-stale (#1555), y MAINT-test-deps e ISSUE-1507 (#1554).
 **Aplazado el 2026-12-01 (Joaquín):** MAINT-pandas3-final-crossenv, el A/B de las
 búsquedas, no se mide para la 0.28.0 (sección 2).
 
-**Orden:** MAINT-bench-pandas3; `/release-note consolidate`, con el punto (2) de
-DOC-foundation-install-notes (una nota de la 0.28.0, que no depende de #1532); publicar, y
-después REL-conda-forge-028 y REL-skforecast-ai-python311.
+**Orden:** MAINT-bench-pandas3; `/release-note consolidate`; publicar, y después
+REL-conda-forge-028 y REL-skforecast-ai-python311.
 
 Sin comprobar: en la revisión no se ejecutó ningún script; que cada P2 sea previo sale de lo
 que dice su fila.
@@ -628,6 +625,13 @@ camino de código es un coste permanente, así que entra con condiciones.
   `ColumnTransformer` los índices apuntan a otra columna (UTILS §4 T3; 2026-11-20).
 - **`check_inputs=False` como parámetro público** de `predict` (D-PREDICT-PUBLIC): la
   ganancia importa dentro del backtesting, y ahí se resuelve por dentro (2026-11-20).
+- **DOC-rnn-exog-example** (hacer robusto el ejemplo con exógenas de
+  `forecasting-with-deep-learning-rnn-lstm.ipynb`): descartado por Joaquín el 2026-12-06. La
+  fila lo atribuía a las versiones de keras y torch; según #1558, los resultados dependen
+  del dispositivo (CPU o CUDA) y la 0.27.0 y la 0.28 dan lo mismo en el mismo dispositivo.
+  Las salidas publicadas son de CUDA (2026-12-01) y la guía ya avisa de diferencias entre
+  hardware y versiones. La fila retirada se lee en el historial
+  (`git show e6f276232:dev/ROADMAP.md`).
 - Otros descartes de la 0.27.0 (TODOs internos, modelos locales de stats en multiserie,
   `cudf.pandas`, deep learning, categorías nuevas en `predict`, fricciones de foundation,
   ensembles, reconciliación jerárquica, diferenciación estacional, ventanas expanding): R27 §7.
@@ -1016,6 +1020,12 @@ Se vacía al publicar la 0.28.0. Todo fusionado en `0.28.x`.
   `tools/docs/canonical_old_versions.py` se vuelve a pasar tras cada despliegue (README de
   `tools/docs/site_root/`). Lo que queda, en DOC-old-versions-followup. La fila retirada y su
   detalle se leen en el historial (`git show 511f0ef1a:dev/ROADMAP.md`).
+- DOC-crps-guide-arviz: sin PR, resuelto fuera del repositorio. `arviz-plots` 1.2.0 deja de
+  usar `matplotlib.style.core` con matplotlib 3.11 (comprobado el 2026-12-06 con matplotlib
+  3.11.2: la 1.3.2 importa y la 1.0.0 da el `AttributeError`), y `pymc-marketing` 1.5.0 exige
+  `arviz-plots>=1.2.0`. La guía `faq/probabilistic-forecasting-crps-score` se reejecutó sin
+  errores en #1558. Sin comprobar: el cuaderno entero con matplotlib 3.11. La fila retirada
+  se lee en el historial (`git show e6f276232:dev/ROADMAP.md`).
 
 ---
 
