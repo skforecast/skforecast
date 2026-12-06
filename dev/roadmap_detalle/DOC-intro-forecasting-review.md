@@ -13,10 +13,9 @@ borra con la PR que cierre la fila.
   2026-12-05: la fase 1 (sección 7) y los cambios de estructura E1 a E5 (sección 8). La
   sección "Aplicado" de este fichero dice qué se hizo, con las diferencias respecto a lo
   propuesto y lo que se comprobó.
-- **Queda la fase 2** (imágenes, esfuerzo M): regenerar con el mismo nombre de archivo los
-  seis GIF de backtesting (más pequeños), optimizar los GIF recursivo y directo (H4)
-  y rehacer `transform_timeseries.gif` y la matriz con exógenas. Depende de si existen las
-  fuentes de los diagramas (sección 9).
+- **Queda de la fase 2** (imágenes): optimizar los GIF recursivo y directo (H4) y rehacer
+  `transform_timeseries.gif` y la matriz con exógenas, y quizá los tres diagramas PNG de
+  backtesting. Los GIF de backtesting están hechos (sección "Aplicado").
 - **Queda también**: el seguimiento a tres meses de publicar la documentación (sección 7).
 - **Riesgo para el tráfico, bajo** (datos verificados, sección 2): la página es la segunda
   más vista del sitio en Google Analytics (4.708 vistas de 76.829 en 2026), pero el
@@ -140,6 +139,25 @@ Cambian `docs/introduction-forecasting/introduction-forecasting.md` (de 328 a 31
     con lo que H14 se cierra sin cambios.
   - **Tráfico de la guía** (mismas exportaciones que la sección 2): 3.663 vistas en
     Analytics en 2026 y 354 clics de búsqueda en 6 meses, 155 de ellos a `latest`.
+- **GIF de backtesting** (2026-12-06). Los siete `time-series-backtesting-forecasting-*.gif`
+  de `docs/img/` (seis de estas dos páginas y el de la guía de foundation) se generan de
+  nuevo con `python tools/docs/figures/gif_backtesting_user_guide.py`, que sustituye al
+  cuaderno del mismo nombre y escribe directamente en `docs/img/`.
+  - **Mismo contenido**: la configuración, los títulos, el tamaño (1080 x 480), el número
+    de fotogramas y la duración son los de antes. La diferencia media por píxel con los
+    anteriores es de 1 a 3 niveles sobre 255.
+  - **Más ligeros**: 2.506 KB en total pasan a 1.022 KB. El script guarda cada GIF con
+    una sola paleta de 64 colores para todos los fotogramas (matplotlib escribe una de
+    256 por fotograma) y deja el fondo en blanco puro. Con 32 colores el texto se tiñe;
+    con 64 no se distingue del original.
+  - **No se redujo el tamaño en píxeles**: se muestran a 650 píxeles de ancho, y con 1080
+    siguen nítidos en pantallas de alta densidad.
+  - **Visto en `backtesting_gif_creator`**, sin cambiar (por decidir):
+    la ruta que devuelve no existe si `filename` no acaba en `.gif` (guarda
+    `nombre.gif` y devuelve `nombre`); la franja de test se dibuja hasta la última
+    observación del test, un periodo más corta que la de train, y con `steps=1` no se ve
+    (comprobado: solo queda el color en la leyenda); y el fondo blanco sale en
+    (252, 252, 252) por la paleta que escribe matplotlib.
 - **Comprobado en el render** (solo esta página, como en la sección 10; claro y oscuro, a
   1440 y a 390 píxeles): las figuras y los pies se ven bien en los dos temas; el peso total
   baja de 6,35 a 6,28 MB, porque los GIF son los mismos; con la red limitada a 1,6 Mbps en
