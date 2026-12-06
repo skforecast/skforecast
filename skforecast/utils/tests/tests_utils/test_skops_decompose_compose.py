@@ -11,17 +11,17 @@ import pandas as pd
 from sklearn.linear_model import LinearRegression
 from sklearn.preprocessing import StandardScaler
 
-from ...utils import _check_time_zone_name
-from ...utils import _decompose_index
-from ...utils import _compose_index
-from ...utils import _decompose_pandas_object
-from ...utils import _compose_pandas_object
-from ...utils import _decompose_dtype
-from ...utils import _compose_dtype
-from ...utils import _decompose_offset
-from ...utils import _compose_offset
-from ...utils import _skops_decompose_forecaster
-from ...utils import _skops_reconstruct_forecaster
+from ..._save_load import _check_time_zone_name
+from ..._save_load import _decompose_index
+from ..._save_load import _compose_index
+from ..._save_load import _decompose_pandas_object
+from ..._save_load import _compose_pandas_object
+from ..._save_load import _decompose_dtype
+from ..._save_load import _compose_dtype
+from ..._save_load import _decompose_offset
+from ..._save_load import _compose_offset
+from ..._save_load import _skops_decompose_forecaster
+from ..._save_load import _skops_reconstruct_forecaster
 from ....recursive import ForecasterRecursive
 from ....recursive import ForecasterRecursiveMultiSeries
 
