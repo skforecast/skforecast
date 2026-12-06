@@ -2477,8 +2477,8 @@ Version 0.4 has undergone a huge code refactoring. Main changes are related to i
 [utils]: ../api/utils.md
 [check_predict_input]: ../api/utils.md#skforecast.utils.utils.check_predict_input
 [expand_index]: ../api/utils.md#skforecast.utils.utils.expand_index
-[save_forecaster]: ../api/utils.md#skforecast.utils.utils.save_forecaster
-[load_forecaster]: ../api/utils.md#skforecast.utils.utils.load_forecaster
+[save_forecaster]: ../api/utils.md#skforecast.utils.save_forecaster
+[load_forecaster]: ../api/utils.md#skforecast.utils.load_forecaster
 [show_versions]: ../api/utils.md#skforecast.utils.utils.show_versions
 [transform_series]: ../api/utils.md#skforecast.utils.utils.transform_series
 [exog_to_direct]: ../api/utils.md#skforecast.utils.utils.exog_to_direct
