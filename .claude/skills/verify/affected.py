@@ -209,7 +209,9 @@ def tests_for_module(path, root):
     if filename == "__init__.py":
         if path == "skforecast/__init__.py":
             return "tests/test_skforecast_version.py", ""
-        return None, "none"  # Exports: covered by the AI context check.
+        # Exports: the AI context check compares them with llms-base.txt, except
+        # those of skforecast/utils/__init__.py, which it does not check.
+        return None, "none"
     if not filename.endswith(".py"):
         return None, "none"
     name = filename[:-3].lstrip("_")
