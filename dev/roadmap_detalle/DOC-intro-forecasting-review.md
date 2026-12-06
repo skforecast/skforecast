@@ -13,10 +13,13 @@ borra con la PR que cierre la fila.
   2026-12-05: la fase 1 (sección 7) y los cambios de estructura E1 a E5 (sección 8). La
   sección "Aplicado" de este fichero dice qué se hizo, con las diferencias respecto a lo
   propuesto y lo que se comprobó.
-- **Queda de la fase 2** (imágenes): optimizar los GIF recursivo y directo (H4) y rehacer
-  `transform_timeseries.gif` y la matriz con exógenas, y quizá los tres diagramas PNG de
-  backtesting. Los GIF de backtesting están hechos (sección "Aplicado").
-- **Queda también**: el seguimiento a tres meses de publicar la documentación (sección 7).
+- **Las imágenes de lags y de las estrategias recursiva y directa** (lo que quedaba de la
+  fase 2) pasan a DOC-forecasting-animations: en lugar de retocarlas se sustituyen por
+  cuatro animaciones (decisión de Javier, 2026-12-06). Los GIF de backtesting están
+  hechos (sección "Aplicado").
+- **Queda en esta fila**: el seguimiento a tres meses de publicar la documentación
+  (sección 7) y decidir qué se hace con los tres diagramas PNG de backtesting, que siguen
+  en la guía con el estilo de 2021.
 - **Riesgo para el tráfico, bajo** (datos verificados, sección 2): la página es la segunda
   más vista del sitio en Google Analytics (4.708 vistas de 76.829 en 2026), pero el
   buscador le trae 200 clics en 6 meses, de los que solo 48 llegan a la URL de `latest`.
