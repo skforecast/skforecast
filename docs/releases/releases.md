@@ -124,6 +124,8 @@ The main changes in this release are:
 
 + <code>[load_forecaster]</code> raises a `TypeError` when the file does not contain a skforecast forecaster, and a `ValueError` when `trusted` is passed with a backend other than `'skops'` (it was ignored) or when a `.skops` file contains values that <code>[save_forecaster]</code> does not write. `backend='skops'` requires skops 0.14 or later. ([#1569](https://github.com/skforecast/skforecast/pull/1569))
 
++ <code>[save_forecaster]</code> and <code>[load_forecaster]</code> are imported from `skforecast.utils`, as the documentation shows: `from skforecast.utils.utils import save_forecaster` no longer works. `skforecast.utils` also stops exposing the names that its code imports from other modules and libraries (`np`, `pd`, `Pipeline`...); the warning classes, such as `MissingValuesWarning`, are imported from `skforecast.exceptions`. ([#1573](https://github.com/skforecast/skforecast/pull/1573))
+
 *Foundation models*
 
 + The class attribute `SUPPORTED_QUANTILES` of the foundation model adapters (<code>[ChronosAdapter]</code>, <code>[TimesFM25Adapter]</code>, <code>[MoiraiAdapter]</code>...) is renamed to `supported_quantiles`, in lowercase like the other capability attributes (`allow_exog`, `max_series_per_call`...). It is also available as `supported_quantiles` in the output of <code>[get_model_info]</code>.
@@ -141,6 +143,8 @@ The main changes in this release are:
 + New page [How forecasters create the training matrices](../faq/how-forecasters-create-training-matrices.md) in the FAQ: how each forecaster builds `X_train` and `y_train` from the lags, window features, exogenous variables and calendar features, what the estimator receives (numpy array or DataFrame) and how it handles missing values and categorical features. ([#1549](https://github.com/skforecast/skforecast/pull/1549))
 
 + Removed the FAQ page *Profiling skforecast*, an outdated profiling example run with skforecast 0.26.0. The speed of the main methods across versions is in [Benchmarking skforecast](../faq/skforecast-benchmark.ipynb). ([#1557](https://github.com/skforecast/skforecast/pull/1557))
+
++ The [API reference of `utils`](../api/utils.md) documents every function with the path it is imported from, `skforecast.utils.<name>`, so the anchors of the page change (for example, `#skforecast.utils.utils.check_y` is now `#skforecast.utils.check_y`). Links to the old anchors open the page at the top. ([#1574](https://github.com/skforecast/skforecast/pull/1574))
 
 
 **Fixed**
@@ -2475,15 +2479,15 @@ Version 0.4 has undergone a huge code refactoring. Main changes are related to i
 
 <!-- utils -->
 [utils]: ../api/utils.md
-[check_predict_input]: ../api/utils.md#skforecast.utils.utils.check_predict_input
-[expand_index]: ../api/utils.md#skforecast.utils.utils.expand_index
-[save_forecaster]: ../api/utils.md#skforecast.utils.utils.save_forecaster
-[load_forecaster]: ../api/utils.md#skforecast.utils.utils.load_forecaster
-[show_versions]: ../api/utils.md#skforecast.utils.utils.show_versions
-[transform_series]: ../api/utils.md#skforecast.utils.utils.transform_series
-[exog_to_direct]: ../api/utils.md#skforecast.utils.utils.exog_to_direct
-[exog_to_direct_numpy]: ../api/utils.md#skforecast.utils.utils.exog_to_direct_numpy
-[multivariate_time_series_corr]: ../api/utils.md#skforecast.utils.utils.multivariate_time_series_corr
+[check_predict_input]: ../api/utils.md#skforecast.utils.check_predict_input
+[expand_index]: ../api/utils.md#skforecast.utils.expand_index
+[save_forecaster]: ../api/utils.md#skforecast.utils.save_forecaster
+[load_forecaster]: ../api/utils.md#skforecast.utils.load_forecaster
+[show_versions]: ../api/utils.md#skforecast.utils.show_versions
+[transform_series]: ../api/utils.md#skforecast.utils.transform_series
+[exog_to_direct]: ../api/utils.md#skforecast.utils.exog_to_direct
+[exog_to_direct_numpy]: ../api/utils.md#skforecast.utils.exog_to_direct_numpy
+[multivariate_time_series_corr]: ../api/utils.md#skforecast.utils.multivariate_time_series_corr
 
 <!-- experimental -->
 [experimental]: ../api/experimental.md
