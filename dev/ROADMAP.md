@@ -327,7 +327,6 @@ publicada (P1.1 de la sección 11) y hay que pasar `/release-note consolidate`.
 | ISSUE-1131 | Exógenas as-of. FE-02 cubre la parte foundation; #1476 (guía de exógenas pronosticadas, Refs #1131) está abierta | P3 | D-1131 | L | Decisión pendiente D-1131 (alcance del resto) | [#1131](https://github.com/skforecast/skforecast/issues/1131); #1476 |
 | FE-splitter-export | Exportar `TimeSeriesSplitter` en `skforecast.experimental`: hoy `skforecast/experimental/__init__.py` está vacío y la clase solo se importa del módulo privado (`from skforecast.experimental._splitter import TimeSeriesSplitter`), que es lo que muestran el ejemplo de su docstring (desde DOC-028-review) y `docs/api/experimental.md` | P3 | | XS | Propuesta, por decidir: exportarla la hace API pública con bugs abiertos (BUG-splitter-positional-cuts, BUG-splitter-pandas2-dst-union); mejor después de ellos. Al hacerlo: el import en `tools/ai/llms-base.txt` (`--check` lo compara con el `__init__.py`), el ejemplo del docstring, `docs/api/experimental.md` y la nota de versión | REV28 §7 (punto 18); plan de DOC-028-review |
 | MAINT-save-versions | Guardar en `save_forecaster` las versiones de pandas, numpy, scikit-learn y Python y avisar en `load_forecaster` solo si cambia una versión mayor | P3 | | S | Propuesta. Sin atributos nuevos obligatorios | P3 §12 |
-| MAINT-utils-save-load-module | Mover el código de guardar y cargar forecasters de `skforecast/utils/utils.py` (unas 1.500 de sus 7.200 líneas: `save_forecaster`, `load_forecaster` y sus funciones auxiliares) a un módulo privado nuevo. Solo mover: sin cambios de comportamiento ni de las rutas de import públicas | P3 | | S | Aceptado el 2026-12-04. Se puede hacer ya (la #1569 está fusionada), en una PR sin otros cambios | [detalle](roadmap_detalle/MAINT-utils-save-load-module.md) |
 | UTILS-save-path (antes HANDOFF-SAVE-PATH) | `save_forecaster` devuelve la ruta final del fichero (hoy `None`) | P4 | | XS | Propuesta | UTILS §5; revisión de utils §5.3 |
 | FE-load-pytz-zoneinfo | Cargar sin `pytz` un forecaster guardado con una zona horaria de `pytz`, reconstruyéndola como `zoneinfo`, o una utilidad que convierta un forecaster ya cargado. Hoy el remedio es `pip install pytz` (nota de BUG-load-pytz): volver a guardar con joblib, pickle o cloudpickle en pandas 3 conserva la dependencia, y `ForecasterStats`, `ForecasterRnn` y `ForecasterFoundation` no tienen la salida de skops | P4 | | S a M | Solo con demanda: con `pytz` instalado el fichero carga y predice igual. Prototipo del 2026-11-23, sin guardar: un `pickle.Unpickler` que convierte `pytz._p` en `zoneinfo.ZoneInfo` carga 5 forecasters (`.pkl`) con las mismas predicciones. Costes: joblib necesita su `NumpyUnpickler` privado o un módulo falso global en `sys.modules`; hay que cubrir también `pytz._UTC` y `pytz.FixedOffset`; la clase de la zona cambia sin avisar, y un `datetime` localizado por `pytz` en la hora repetida de un cambio de hora cambia de instante (medido por el revisor) | Descripción de [#1536](https://github.com/skforecast/skforecast/pull/1536) (BUG-load-pytz) |
 | UTILS-equivalent-date-last-window | `ForecasterEquivalentDate` guarda la serie entera en `last_window_` (offset mayor que los datos) | P4 | | S | Dudoso: probablemente descartar | Revisión de utils §5.8 (`2377adb24`) |
@@ -1002,6 +1001,13 @@ Se vacía al publicar la 0.28.0. Todo fusionado en `0.28.x`.
   sus hallazgos están en las secciones 4 y 8 (REV28).
 - STUDY-osa-search-cost: #1524. La búsqueda de py59 con `OneStepAheadFold` es del 91 al 98 %
   LightGBM; lo que no es modelo daría como mucho x1,10 (NPREV §10.6).
+- MAINT-utils-save-load-module: #1573. El código de guardar y cargar forecasters pasa de
+  `skforecast/utils/utils.py` a `skforecast/utils/_save_load.py`, sin cambios de
+  comportamiento. Se importa de `skforecast.utils`; la ruta
+  `skforecast.utils.utils.save_forecaster` deja de existir (la fila pedía conservarla), y
+  `skforecast/utils/__init__.py` exporta una lista explícita con `__all__` en lugar de
+  `from .utils import *`. La fila retirada y su detalle se leen en el historial
+  (`git show d85868bf1:dev/ROADMAP.md`).
 
 ---
 

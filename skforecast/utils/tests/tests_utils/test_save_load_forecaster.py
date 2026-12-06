@@ -45,9 +45,9 @@ from ....direct import ForecasterDirectMultiVariate
 from ....stats import Arima
 from ....preprocessing import RollingFeatures
 from ....preprocessing import RollingFeaturesClassification
-from ...utils import save_forecaster
-from ...utils import load_forecaster
-from ... import utils as utils_module
+from ... import save_forecaster
+from ... import load_forecaster
+from ... import _save_load as save_load_module
 from ....exceptions import SkforecastVersionWarning, SaveLoadSkforecastWarning
 from ..._pandas_compat import PANDAS_GE_3
 
@@ -1700,7 +1700,7 @@ def test_load_forecaster_skops_trusted_True_loads_string_dtype_of_previous_versi
     exogenous variables as a pandas `StringDtype`, as previous versions of
     `save_forecaster` did (it is now decomposed into a plain dict).
     """
-    decompose_dtype = utils_module._decompose_dtype
+    decompose_dtype = save_load_module._decompose_dtype
 
     def decompose_dtype_previous_versions(dtype):
         if isinstance(dtype, pd.StringDtype):
@@ -1708,7 +1708,7 @@ def test_load_forecaster_skops_trusted_True_loads_string_dtype_of_previous_versi
         return decompose_dtype(dtype)
 
     monkeypatch.setattr(
-        utils_module, '_decompose_dtype', decompose_dtype_previous_versions
+        save_load_module, '_decompose_dtype', decompose_dtype_previous_versions
     )
     index = pd.date_range('2020-01-01', periods=60, freq='D')
     y = pd.Series(np.arange(60, dtype=float), index=index, name='y')
@@ -1844,7 +1844,7 @@ def test_load_forecaster_skops_trusted_True_does_not_trust_class_imported_by_a_m
     """
     Test that `trusted=True` does not trust a class named in a skops file with
     a module of skforecast that imports it but does not define it (here,
-    `pathlib.Path` imported in `skforecast.utils.utils`): loading raises
+    `pathlib.Path` imported in `skforecast.utils._save_load`): loading raises
     UntrustedTypesFoundException listing it.
     """
     forecaster = ForecasterRecursive(estimator=LinearRegression(), lags=3)
@@ -1860,11 +1860,11 @@ def test_load_forecaster_skops_trusted_True_does_not_trust_class_imported_by_a_m
     _replace_type_in_skops_file(
         file_name, loader='ObjectNode',
         old_module='skforecast.preprocessing._preprocessing',
-        module='skforecast.utils.utils', name='Path'
+        module='skforecast.utils._save_load', name='Path'
     )
 
     err_msg = re.escape(
-        "Untrusted types found in the file: ['skforecast.utils.utils.Path']."
+        "Untrusted types found in the file: ['skforecast.utils._save_load.Path']."
     )
     with pytest.raises(UntrustedTypesFoundException, match=err_msg):
         load_forecaster(file_name=file_name, trusted=True, verbose=False)
@@ -1947,8 +1947,8 @@ def test_save_forecaster_NotImplementedError_when_skops_unsupported():
 @pytest.mark.parametrize(
     'backend, loader',
     [
-        ('joblib', 'skforecast.utils.utils.joblib.load'),
-        ('pickle', 'skforecast.utils.utils.pickle.load'),
+        ('joblib', 'skforecast.utils._save_load.joblib.load'),
+        ('pickle', 'skforecast.utils._save_load.pickle.load'),
         ('skops', 'skops.io.load'),
     ],
     ids=lambda x: f'{x}'

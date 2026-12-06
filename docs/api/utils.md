@@ -1,7 +1,7 @@
 # `utils`
 
-::: skforecast.utils.utils.save_forecaster
-::: skforecast.utils.utils.load_forecaster
+::: skforecast.utils.save_forecaster
+::: skforecast.utils.load_forecaster
 ::: skforecast.utils.utils.initialize_lags
 ::: skforecast.utils.utils.initialize_weights
 ::: skforecast.utils.utils.initialize_transformer_series
