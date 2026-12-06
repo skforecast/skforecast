@@ -146,18 +146,23 @@ Cambian `docs/introduction-forecasting/introduction-forecasting.md` (de 328 a 31
   - **Mismo contenido**: la configuración, los títulos, el tamaño (1080 x 480), el número
     de fotogramas y la duración son los de antes. La diferencia media por píxel con los
     anteriores es de 1 a 3 niveles sobre 255.
-  - **Más ligeros**: 2.506 KB en total pasan a 1.022 KB. El script guarda cada GIF con
+  - **Más ligeros**: 2.506 KB en total pasan a poco más de 1.000 KB. El script guarda cada GIF con
     una sola paleta de 64 colores para todos los fotogramas (matplotlib escribe una de
     256 por fotograma) y deja el fondo en blanco puro. Con 32 colores el texto se tiñe;
     con 64 no se distingue del original.
   - **No se redujo el tamaño en píxeles**: se muestran a 650 píxeles de ancho, y con 1080
     siguen nítidos en pantallas de alta densidad.
-  - **Visto en `backtesting_gif_creator`**, sin cambiar (por decidir):
-    la ruta que devuelve no existe si `filename` no acaba en `.gif` (guarda
-    `nombre.gif` y devuelve `nombre`); la franja de test se dibuja hasta la última
-    observación del test, un periodo más corta que la de train, y con `steps=1` no se ve
-    (comprobado: solo queda el color en la leyenda); y el fondo blanco sale en
-    (252, 252, 252) por la paleta que escribe matplotlib.
+  - **Generados con la función corregida**: `backtesting_gif_creator` dibujaba la franja
+    de test un periodo más corta (con `steps=1` no se veía) y devolvía una ruta que no
+    existía si `filename` no acababa en `.gif`. Los dos fallos se arreglan en la PR #1572
+    (rama `fix/backtesting-gif-creator`), y los GIF de esta rama se generaron con ese
+    código: el script solo los reproduce igual cuando #1572 esté fusionada en `0.28.x`.
+    Con el arreglo la franja de test es un periodo más ancha y llega al final de la
+    serie en el último fold; el total queda en 1.044 KB.
+  - **Visto y sin cambiar**: el fondo blanco sale en (252, 252, 252) por la paleta que
+    escribe matplotlib, y la paleta compartida reduce el peso un 60 %. Las dos cosas se
+    resuelven en el script y no en la función, donde 64 colores podrían no bastar con
+    muchas series o con otros estilos.
 - **Comprobado en el render** (solo esta página, como en la sección 10; claro y oscuro, a
   1440 y a 390 píxeles): las figuras y los pies se ven bien en los dos temas; el peso total
   baja de 6,35 a 6,28 MB, porque los GIF son los mismos; con la red limitada a 1,6 Mbps en
