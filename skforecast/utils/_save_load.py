@@ -1024,10 +1024,9 @@ def save_forecaster(
         attributes that skops cannot serialize (`last_window_` and
         `training_range_`, the categorical, string, pyarrow and time zone aware
         dtypes of the exogenous variables, and generic `pandas.DateOffset`
-        objects)
-        are decomposed into plain types before saving and rebuilt on load. The
-        time zone of the index is stored by its name, so it must be a named time
-        zone (e.g. `'Europe/Madrid'` or `'UTC'`). Not supported for
+        objects) are decomposed into plain types before saving and rebuilt on
+        load. The time zone of the index is stored by its name, so it must be a
+        named time zone (e.g. `'Europe/Madrid'` or `'UTC'`). Not supported for
         `ForecasterStats`, `ForecasterRnn`, or `ForecasterFoundation`, whose
         underlying estimators (statsmodels, Keras, or a foundation model) embed
         objects that skops cannot serialize. Requires `skops` 0.14 or later.
@@ -1404,7 +1403,8 @@ def load_forecaster(
 
     if backend == 'cloudpickle':
         try:
-            import cloudpickle  # noqa: F401 — needed to unpickle cloudpickle files
+            # Needed to unpickle cloudpickle files.
+            import cloudpickle  # noqa: F401
         except ImportError as exc:
             raise ImportError(
                 "'cloudpickle' is required for backend='cloudpickle' but is not "
