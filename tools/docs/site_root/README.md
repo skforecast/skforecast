@@ -109,7 +109,8 @@ whose file exists, and the rules only change URLs that would answer 404:
   purpose: sending it to the home page would hide that it no longer exists.
 
 The docs published without a version until 2026-01 (`/api/`, `/guides/`,
-`/examples/` and `/releases/` at the root) have no rule.
+`/examples/` and `/releases/` at the root) have no rule. Published on
+2026-12-06 in the commit `3f40637` of `gh-pages`.
 
 The script builds the rules from its constants and uses a clone of the root of
 `gh-pages` (the one of the first section) only to validate them: every target
