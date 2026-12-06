@@ -6,7 +6,7 @@ import pytest
 from packaging.requirements import Requirement
 from skforecast.utils import optional_dependencies
 from skforecast.utils.utils import _find_optional_dependency
-from skforecast.utils.utils import _SKOPS_MIN_VERSION
+from skforecast.utils._save_load import _SKOPS_MIN_VERSION
 
 
 def test_skforecast_utils_optional_dependencies_match_dependences_in_toml():
