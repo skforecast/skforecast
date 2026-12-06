@@ -12,24 +12,26 @@
   notebooks de `docs/`), y no la línea del usuario que lo provocó.
 - **Lo que ya existe**: `_find_stack_level` (`skforecast/utils/_warnings.py`) calcula el
   `stacklevel` del primer frame fuera del paquete (los tests de skforecast cuentan como
-  código de fuera). Lo usan los avisos de las búsquedas de `model_selection`, y sus tests
+  código de fuera). Solo lo usan 11 avisos de `model_selection/_utils.py`, y sus tests
   comprueban que el aviso señala al llamador (`test_search_warnings.py`).
 - **Recuento** del 2026-12-06 sobre `0.28.x` (`4628206bf`): llamadas a `warnings.warn` del
   paquete, sin tests, leídas con `ast`. "Dinámico" es `_find_stack_level` o una variable
-  calculada con él; "fijo", un número.
+  que la función calcula con él; "fijo", un número, también cuando llega como parámetro
+  (`_resolve_torch_device`, `_warn_deprecated_params` y `_warn_nan_training_rows` lo
+  reciben así de quien las llama).
 
   | Subpaquete | Total | Dinámico | Fijo | Sin `stacklevel` |
   |---|---|---|---|---|
-  | `utils` | 43 | 1 | 0 | 42 |
-  | `model_selection` | 29 | 12 | 0 | 17 |
+  | `utils` | 43 | 0 | 1 | 42 |
+  | `model_selection` | 29 | 11 | 1 | 17 |
   | `recursive` | 27 | 0 | 0 | 27 |
   | `stats` (con sus modelos) | 40 | 0 | 4 | 36 |
-  | `foundation` | 15 | 1 | 14 | 0 |
+  | `foundation` | 15 | 0 | 15 | 0 |
   | `preprocessing` | 11 | 0 | 3 | 8 |
   | `drift_detection` | 8 | 0 | 0 | 8 |
   | `direct` | 6 | 0 | 0 | 6 |
   | Resto (`datasets`, `deep_learning`, `exceptions`, `feature_selection`, `plot`) | 11 | 0 | 6 | 5 |
-  | **Total** | **190** | **14** | **27** | **149** |
+  | **Total** | **190** | **11** | **30** | **149** |
 
 - **Lo que cambia para el usuario**: el `Location` de los paneles y el módulo al que se
   atribuye el aviso. Un `warnings.filterwarnings(..., module="skforecast...")` deja de
