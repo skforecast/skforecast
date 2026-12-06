@@ -90,3 +90,61 @@ python tools/docs/canonical_old_versions.py ../skforecast-gh-pages --versions 0.
 to change. Commit and push to `gh-pages` (never
 with force) and, after Netlify deploys, check the live pages with
 `--check-published 3`. To undo it, `git revert` the commit and push.
+
+## Redirects
+
+`_redirects`, in this folder, holds the redirect rules that Netlify reads at
+the root of `gh-pages`. `tools/docs/netlify_redirects.py` generates it: do not
+edit it by hand. No rule is forced with `!`, so a rule never applies to a URL
+whose file exists, and the rules only change URLs that would answer 404:
+
+- `/llms.txt` and `/llms-full.txt` serve the files of `/latest/`. It is a
+  rewrite, nothing is copied to the root, so they follow every deployment.
+- A renamed page requested in `/latest/` with its old name goes to the new
+  one. The names are those of `RENAMED` in `canonical_old_versions.py`, so the
+  redirect and the canonical URL of the old versions always agree.
+- Every URL of a version removed from the site (those before 0.12.0) goes to
+  the same path in `/latest/`. A renamed page reaches its new name with a
+  second redirect. A page without an equivalent ends in the 404 page, on
+  purpose: sending it to the home page would hide that it no longer exists.
+
+The docs published without a version until 2026-01 (`/api/`, `/guides/`,
+`/examples/` and `/releases/` at the root) have no rule.
+
+The script builds the rules from its constants and uses a clone of the root of
+`gh-pages` (the one of the first section) only to validate them: every target
+exists in `latest/` and has a source in `docs/`, and no rule matches a
+published file. Without options it is a dry run that prints the rules and
+compares them with the versioned file. From the repository root:
+
+```bash
+python tools/docs/netlify_redirects.py ../skforecast-gh-pages
+python tools/docs/netlify_redirects.py ../skforecast-gh-pages --write
+```
+
+Run the dry run after every `mike deploy`: it fails if the new docs removed or
+renamed a target (update `RENAMED`). Regenerate and publish the file only when
+the rules change: a new entry in `RENAMED`, or a version removed from the
+site, which goes to `RETIRED_VERSIONS` in the script. If this is forgotten,
+nothing that works breaks: the URL answers 404.
+
+To publish it, commit the file in this repository first, so that the published
+copy and the versioned one are the same, and then copy it to the clone:
+
+```bash
+cp tools/docs/site_root/_redirects ../skforecast-gh-pages/
+cd ../skforecast-gh-pages
+git add _redirects
+git commit -m "Update the redirect rules"
+git push origin gh-pages
+```
+
+After Netlify deploys the commit, check a sample of live URLs (removed
+versions, renamed pages, the llms files, pages that must not change and the
+404 page), with the status code and the target of every redirect:
+
+```bash
+python tools/docs/netlify_redirects.py --check-published
+```
+
+To undo it, `git revert` the commit and push.
