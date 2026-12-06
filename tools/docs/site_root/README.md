@@ -52,7 +52,9 @@ of a renamed page), and a page without an equivalent there points to its own
 URL in lowercase. In 0.21.0 to 0.27.0 it only wrote in lowercase the canonical
 URLs that kept the uppercase letters of the file name (they redirect with a
 301), and gave its own URL to the pages that no longer exist in `/latest/`. The
-docstring of the script explains the rules.
+docstring of the script explains the rules. Published on 2026-12-06 in three
+commits of `gh-pages`: `d1036ba` (0.12.0 to 0.20.1, 1,000 files), `895c686`
+(0.21.0 to 0.27.0, 65 files) and `c67d2df` (`robots.txt`).
 
 Run it again, dry run first, in two cases:
 
