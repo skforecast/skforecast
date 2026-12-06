@@ -14,7 +14,7 @@ borra con la PR que cierre la fila.
   sección "Aplicado" de este fichero dice qué se hizo, con las diferencias respecto a lo
   propuesto y lo que se comprobó.
 - **Queda la fase 2** (imágenes, esfuerzo M): regenerar con el mismo nombre de archivo los
-  seis GIF de backtesting (H14, y más pequeños), optimizar los GIF recursivo y directo (H4)
+  seis GIF de backtesting (más pequeños), optimizar los GIF recursivo y directo (H4)
   y rehacer `transform_timeseries.gif` y la matriz con exógenas. Depende de si existen las
   fuentes de los diagramas (sección 9).
 - **Queda también**: el seguimiento a tres meses de publicar la documentación (sección 7).
@@ -36,8 +36,9 @@ borra con la PR que cierre la fila.
 ## Aplicado (2026-12-05, rama `docs/intro-forecasting-review`)
 
 Cambian `docs/introduction-forecasting/introduction-forecasting.md` (de 328 a 318 líneas) y
-`docs/stylesheets/extra.css`, y `tools/docs/figures/table_backtesting_refit.py` sustituye al
-cuaderno `plot_backtesting_execution_time.ipynb`.
+`docs/stylesheets/extra.css` y las celdas de texto de `docs/user_guides/backtesting.ipynb`, y
+`tools/docs/figures/table_backtesting_refit.py` sustituye al cuaderno
+`plot_backtesting_execution_time.ipynb`.
 
 - **Hallazgos aplicados**: H1, H2, H3, H4 (solo los atributos), H5, H6, H7, H8, H9, H10,
   H11, H12, H13, H15, H16, H17, H18, H19, H20 y H21. Quedan H14 y la parte de H4 que
@@ -117,6 +118,28 @@ cuaderno `plot_backtesting_execution_time.ipynb`.
   - **Sin comprobar**: otros horizontes, la ventana de tamaño fijo
     (`fixed_train_size=True`) y más de una semilla de LightGBM (el MAE fue idéntico en
     todas las repeticiones).
+- **Guía de backtesting** (`docs/user_guides/backtesting.ipynb`, solo celdas de texto; las
+  salidas no cambian y `execute_notebooks.py --check` pasa sin avisos). Sus primeras
+  secciones repetían el texto de la introducción, con la misma tabla de 2023, así que
+  reciben las mismas mejoras:
+  - **Tablas de `refit`**: las mismas dos tablas y las cuatro conclusiones, con el mismo
+    texto que en la introducción. Están en las dos páginas por decisión de Javier
+    (2026-12-06); el docstring del script lo dice y pide actualizar las dos.
+  - **Texto**: H2 (ventana creciente y ventana fija, y los pies "(fixed origin)" y la
+    celda de `TimeSeriesFold`), los párrafos genéricos del inicio condensados, el ejemplo
+    del gap con `steps=24` y `gap=12`, una nota con la frase partida y las dos rayas
+    largas del consejo "Best practice".
+  - **Figuras**: las 9 imágenes pasan a `<figure class="skf-figure">` en HTML directo
+    (las celdas de un cuaderno no admiten `attr_list`), con `alt`, dimensiones y
+    `loading="lazy"`. Antes se publicaban con el `alt` genérico que pone nbconvert ("No
+    description has been provided for this image").
+  - **No se toca**: los encabezados (en un cuaderno no se puede fijar el id, y cinco de
+    sus anclas tienen entre 500 y 1.500 impresiones en 6 meses), los tres diagramas PNG
+    (aquí sí aportan: muestran todos los folds de un vistazo) y la raya larga del
+    `title_template` de `backtesting_gif_creator`, que Javier da por buena (2026-12-06),
+    con lo que H14 se cierra sin cambios.
+  - **Tráfico de la guía** (mismas exportaciones que la sección 2): 3.663 vistas en
+    Analytics en 2026 y 354 clics de búsqueda en 6 meses, 155 de ellos a `latest`.
 - **Comprobado en el render** (solo esta página, como en la sección 10; claro y oscuro, a
   1440 y a 390 píxeles): las figuras y los pies se ven bien en los dos temas; el peso total
   baja de 6,35 a 6,28 MB, porque los GIF son los mismos; con la red limitada a 1,6 Mbps en

@@ -1,9 +1,13 @@
 """
 Cost and benefit of the refit strategies of backtesting.
 
-Generates the tables of the section "Which strategy should I use?" of
-`docs/introduction-forecasting/introduction-forecasting.md`. The same backtesting
-is run with several values of `refit` on two hourly series of
+Generates the tables of the section "Which strategy should I use?", which is in
+two pages with the same text:
+
+- `docs/introduction-forecasting/introduction-forecasting.md`
+- `docs/user_guides/backtesting.ipynb` (first Markdown cell)
+
+When the tables are generated again, update both. The same backtesting is run with several values of `refit` on two hourly series of
 `skforecast.datasets` that behave differently:
 
 - `vic_electricity`: electricity demand, with a stable seasonal pattern.
@@ -23,8 +27,10 @@ on an idle machine, since it measures time):
     python tools/docs/figures/table_backtesting_refit.py --reps 1 --series bike_sharing
 
 It prints the Markdown tables and the environment they were measured with. Copy
-both to the page: times depend on the machine, so the page states the versions
-and the number of CPU cores.
+the tables to the two pages and update the note below them: times depend on the
+machine, so the pages state the versions and the number of CPU cores. The four
+conclusions that follow the tables are written by hand: check that the new
+numbers still support them.
 """
 
 from __future__ import annotations
@@ -207,7 +213,7 @@ def run_series(name: str, reps: int) -> str:
     reference = results[0]
     lines = [
         f"**{description}**: {len(y):,} hourly observations, "
-        f"{reference['n_folds']} folds of {STEPS} steps (one per day), "
+        f"{reference['n_folds']} folds of {STEPS} steps, "
         f"first training set of {initial_train_size:,} observations.",
         "",
         "| `refit`: the model is retrained | Trainings | Time | MAE "
