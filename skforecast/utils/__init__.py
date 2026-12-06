@@ -22,6 +22,7 @@ from .utils import (
     _warn_nan_training_rows,
     _warn_nan_training_rows_direct
 )
+from ._save_load import save_forecaster, load_forecaster
 from ._warnings import (
     manage_warnings,
     _find_stack_level,
