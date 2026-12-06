@@ -1,0 +1,45 @@
+# MAINT-warnings-stacklevel
+
+## Estado vigente
+
+- **Propuesta del 2026-12-06, por valorar** (prioridad y alcance). Sale de la revisión de
+  la #1573, que movió a `skforecast/utils/_save_load.py` los 6 avisos de
+  `save_forecaster` y `load_forecaster`, ninguno con `stacklevel`. Corregir solo esos
+  dejaría el paquete con dos comportamientos, así que la propuesta es para todos.
+- **Qué pasa hoy**: un aviso sin `stacklevel` se atribuye a la línea de skforecast que
+  llama a `warnings.warn`. Los paneles de aviso muestran entonces
+  `Location : skforecast/utils/utils.py:NNNN` (así aparecen en las salidas guardadas de los
+  notebooks de `docs/`), y no la línea del usuario que lo provocó.
+- **Lo que ya existe**: `_find_stack_level` (`skforecast/utils/_warnings.py`) calcula el
+  `stacklevel` del primer frame fuera del paquete (los tests de skforecast cuentan como
+  código de fuera). Lo usan los avisos de las búsquedas de `model_selection`, y sus tests
+  comprueban que el aviso señala al llamador (`test_search_warnings.py`).
+- **Recuento** del 2026-12-06 sobre `0.28.x` (`4628206bf`): llamadas a `warnings.warn` del
+  paquete, sin tests, leídas con `ast`. "Dinámico" es `_find_stack_level` o una variable
+  calculada con él; "fijo", un número.
+
+  | Subpaquete | Total | Dinámico | Fijo | Sin `stacklevel` |
+  |---|---|---|---|---|
+  | `utils` | 43 | 1 | 0 | 42 |
+  | `model_selection` | 29 | 12 | 0 | 17 |
+  | `recursive` | 27 | 0 | 0 | 27 |
+  | `stats` (con sus modelos) | 40 | 0 | 4 | 36 |
+  | `foundation` | 15 | 1 | 14 | 0 |
+  | `preprocessing` | 11 | 0 | 3 | 8 |
+  | `drift_detection` | 8 | 0 | 0 | 8 |
+  | `direct` | 6 | 0 | 0 | 6 |
+  | Resto (`datasets`, `deep_learning`, `exceptions`, `feature_selection`, `plot`) | 11 | 0 | 6 | 5 |
+  | **Total** | **190** | **14** | **27** | **149** |
+
+- **Lo que cambia para el usuario**: el `Location` de los paneles y el módulo al que se
+  atribuye el aviso. Un `warnings.filterwarnings(..., module="skforecast...")` deja de
+  aplicarse a los avisos que pasen a señalar el código del usuario; los filtros por
+  categoría y `suppress_warnings` no cambian. Necesita una línea en la nota de versión.
+- **Sin decidir**: si los `stacklevel` fijos (sobre todo los de foundation) pasan también
+  a `_find_stack_level`; los de los adaptadores foundation ya están en FOUND-plan-02. Cómo
+  se comportan los avisos que vienen de procesos de joblib y se reemiten en el proceso
+  principal (`_reemit_worker_warnings`): sin mirar.
+- **Al hacerlo**: un test por aviso o por grupo que compruebe que señala al llamador, como
+  los de `model_selection`; reejecutar los notebooks de `docs/` cuyos paneles de aviso
+  cambien, o aceptar que se actualicen en la siguiente reejecución. Se puede repartir por
+  subpaquetes, en varias PRs.
