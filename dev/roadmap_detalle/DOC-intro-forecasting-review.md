@@ -8,28 +8,174 @@ borra con la PR que cierre la fila.
 
 - **Qué es**: la revisión de `docs/introduction-forecasting/introduction-forecasting.md`
   ("Introduction to forecasting"), hecha el 2026-12-04 y el 2026-12-05 sobre `0.28.x`, y el
-  plan para mejorarla. La página no se ha editado: Javier decide qué se aplica, por número
-  de hallazgo (sección 4) y por bloque del plan (sección 7).
-- **Resultado**: la página está sana. No hay hallazgos críticos; hay dos errores de
-  contenido (H1: las exógenas no se admiten "en todos los modelos"; H2: la terminología
-  "fixed origin" y "rolling origin" del backtesting), una tabla de tiempos de `refit` sin
-  cambios desde julio de 2023 (H5) y recursos envejecidos: 18 imágenes sin texto alternativo
-  ni dimensiones, 6,35 MB de página y cuatro generaciones visuales.
+  plan para mejorarla.
+- **Aplicado** en la rama `docs/intro-forecasting-review`, por decisión de Javier del
+  2026-12-05: la fase 1 (sección 7) y los cambios de estructura E1 a E5 (sección 8). La
+  sección "Aplicado" de este fichero dice qué se hizo, con las diferencias respecto a lo
+  propuesto y lo que se comprobó.
+- **Las imágenes de lags y de las estrategias recursiva y directa** (lo que quedaba de la
+  fase 2) pasan a DOC-forecasting-animations: en lugar de retocarlas se sustituyen por
+  cuatro animaciones (decisión de Javier, 2026-12-06). Los GIF de backtesting están
+  hechos (sección "Aplicado").
+- **Queda en esta fila**: el seguimiento a tres meses de publicar la documentación
+  (sección 7) y decidir qué se hace con los tres diagramas PNG de backtesting, que siguen
+  en la guía con el estilo de 2021.
 - **Riesgo para el tráfico, bajo** (datos verificados, sección 2): la página es la segunda
   más vista del sitio en Google Analytics (4.708 vistas de 76.829 en 2026), pero el
-  buscador le trae 200 clics en 6 meses, de los que solo 48 llegan a la URL de `latest`, la
-  única que cambian las ediciones de la 0.28. Los otros 152 van a versiones antiguas
-  (DOC-old-versions-canonical).
-- **Plan propuesto, por valorar**: fase 1 (correcciones, enlaces y accesibilidad, esfuerzo
-  S), fase 2 (regenerar imágenes con el mismo nombre de archivo, esfuerzo M) y una
-  reordenación ligera de secciones (sección 8, esfuerzo S) que conserva todas las anclas.
-- **No se toca**: la URL, el título y la descripción de `page_meta.yml`, el H1, el texto de
-  los seis encabezados con impresiones en Search Console y los nombres de archivo de las
-  imágenes (sección 3).
+  buscador le trae 200 clics en 6 meses, de los que solo 48 llegan a la URL de `latest`.
+  Los otros 152 van a versiones antiguas (DOC-old-versions-canonical, hecho en #1575; lo
+  que queda, en DOC-old-versions-followup).
+- **No se ha tocado ni se toca**: la URL, el título y la descripción de `page_meta.yml`, el
+  H1, el texto de los seis encabezados con impresiones en Search Console y los nombres de
+  archivo de las imágenes (sección 3). Los 24 ids de encabezado de la página siguen siendo
+  los mismos.
 - **Sin comprobar**: la búsqueda de imágenes, la página de destino y el scroll (no están en
   las exportaciones); el build completo de la documentación con `validation` (se renderizó
   solo esta página); y si existen fuera del repositorio las fuentes de los diagramas
   (sección 9).
+- **Las secciones 1 a 10 son el informe de la revisión**, anterior a los cambios: sus
+  números de línea (`L199`) son los de la página en `511f0ef`, de 328 líneas.
+
+## Aplicado (2026-12-05, rama `docs/intro-forecasting-review`)
+
+Cambian `docs/introduction-forecasting/introduction-forecasting.md` (de 328 a 318 líneas) y
+`docs/stylesheets/extra.css` y las celdas de texto de `docs/user_guides/backtesting.ipynb`, y
+`tools/docs/figures/table_backtesting_refit.py` sustituye al cuaderno
+`plot_backtesting_execution_time.ipynb`.
+
+- **Hallazgos aplicados**: H1, H2, H3, H4 (solo los atributos), H5, H6, H7, H8, H9, H10,
+  H11, H12, H13, H15, H16, H17, H18, H19, H20 y H21. Quedan H14 y la parte de H4 que
+  recodifica los GIF (fase 2).
+- **Estructura**: E1 a E5 tal como están en la sección 8. Los diez encabezados de la tabla
+  "Cómo se conserva cada ancla" llevan el id fijado. El HTML generado tiene los mismos 24
+  ids que antes, más `#next-steps`.
+- **Figuras**: los 14 bloques `<p><img><br><font>` son ahora
+  `<figure markdown="span" class="skf-figure">`, con `alt`, `width` y `height` (el tamaño
+  real del archivo), `loading="lazy"` (salvo la primera imagen) y `<figcaption>`. La clase
+  nueva `.skf-figure`, en `extra.css`, pone la imagen sobre una tarjeta blanca con las
+  esquinas redondeadas, igual en el tema claro y en el oscuro. La página pasa de 18 a 14
+  imágenes: salen los tres PNG de backtesting y el uso repetido de la matriz con exógenas.
+- **Diferencias con los textos de la sección 5**:
+  - T2, introducción de backtesting: se escribió "In backtesting, the point from which
+    forecasts are made (the forecast origin) moves forward in time, which is why it is also
+    known as rolling origin evaluation, time series cross-validation or walk-forward
+    validation. The strategies below differ in whether, and how, the model is retrained as
+    the origin advances." El texto propuesto decía que el origen avanza "cuando el modelo
+    se reentrena", y también avanza sin reentrenar.
+  - H16: además de T4, la frase de L27 con "*p+1*" pasa a "the values of the lags are the
+    predictors and the value of the series that follows them is the target".
+  - En "Forecasters", el párrafo nombra "foundation models and deep learning", en ese
+    orden.
+  - El enlace al ejemplo de cienciadedatos.net va sin `www` (la URL con `www` redirige), y
+    el enlace de la página a sí misma es `#recursive-multi-step-forecasting`.
+- **Comparación de estrategias de `refit` (H5)**. La tabla de 2023 (una serie, segundos y
+  MAE) se sustituye por dos tablas, una por serie, con el número de folds y de
+  entrenamientos, el tiempo (mediana de 3 ejecuciones y múltiplo respecto a no
+  reentrenar), el MAE y su cambio respecto a `refit=False` con un intervalo aproximado del
+  95 %. Las genera `python tools/docs/figures/table_backtesting_refit.py` (unos 7 minutos),
+  que imprime las tablas y el entorno. El cuaderno anterior se ha borrado: sus salidas
+  eran de 2023 y de otra máquina.
+  - **Configuración**: `ForecasterRecursive` con `LGBMRegressor(random_state=123)` y 24
+    lags; `TimeSeriesFold(steps=24, fixed_train_size=False)`; `refit` en `False`, 30, 7 y
+    `True`. Series por horas de `skforecast.datasets`: `vic_electricity` (26.304
+    observaciones, 368 folds, primer entrenamiento con 17.482) y `bike_sharing` (17.544
+    observaciones, 366 folds, primer entrenamiento con 8.760).
+  - **Intervalo**: bootstrap por bloques de 7 folds consecutivos, emparejado (los mismos
+    folds en las dos estrategias), 5.000 remuestreos, del cociente de MAE menos 1. Dice si
+    la diferencia entre dos estrategias supera lo que daría otra elección de folds; no
+    cubre otras fuentes de variación (otra semilla, otra serie).
+  - **Medido el 2026-12-05** en un contenedor Linux de 4 núcleos (Intel Xeon a 2,1 GHz),
+    con Python 3.12.3, skforecast 0.28.0, numpy 2.5.5, pandas 3.1.2, scikit-learn 1.9.1 y
+    LightGBM 4.7.0, con la máquina libre:
+
+    | Serie | `refit` | Entrenamientos | Segundos (mediana) | MAE | Cambio de MAE (intervalo) |
+    |---|---|---|---|---|---|
+    | `vic_electricity` | `False` | 1 | 0,6 | 262,5 | referencia |
+    | `vic_electricity` | 30 | 13 | 2,7 | 263,4 | +0,4 % (de -2,2 a +3,3) |
+    | `vic_electricity` | 7 | 53 | 9,1 | 261,4 | -0,4 % (de -2,6 a +2,1) |
+    | `vic_electricity` | `True` | 368 | 59,6 | 258,7 | -1,4 % (de -4,2 a +1,5) |
+    | `bike_sharing` | `False` | 1 | 0,6 | 93,4 | referencia |
+    | `bike_sharing` | 30 | 13 | 2,0 | 71,1 | -23,9 % (de -28,3 a -19,5) |
+    | `bike_sharing` | 7 | 53 | 6,8 | 70,2 | -24,9 % (de -29,3 a -20,4) |
+    | `bike_sharing` | `True` | 366 | 45,0 | 70,7 | -24,4 % (de -29,1 a -19,6) |
+
+    Una segunda ejecución completa dio los mismos MAE e intervalos y tiempos parecidos
+    (59,4 y 43,0 s con `refit=True`). El múltiplo de tiempo de `refit=True` sale entre 70 y
+    93 según la ejecución, porque la referencia dura menos de un segundo y oscila entre
+    0,6 y 0,9 s: la página dice "70 to 90 times".
+  - **Lo que muestra**: en `vic_electricity` ninguna estrategia se distingue de no
+    reentrenar (todos los intervalos contienen el 0), así que las diferencias de MAE de la
+    tabla de 2023 eran ruido. En `bike_sharing`, cuyo nivel crece durante los dos años,
+    reentrenar baja el MAE un 24 %, y reentrenar cada 30 días consigue lo mismo que cada
+    día con 13 entrenamientos en lugar de 366.
+  - **Depende del modelo** (una ejecución, con `Ridge` y `StandardScaler` sobre los mismos
+    lags): en `bike_sharing` el cambio con `refit=True` es del +0,0 % (de -0,1 a +0,2) y
+    en `vic_electricity` del -0,9 % (de -1,1 a -0,7), con tiempos de 2 a 6 s. La página lo
+    resume en una frase. La explicación de la página (los modelos de árboles no extrapolan
+    fuera de los valores vistos al entrenar) es la interpretación habitual, no una medida.
+  - **Otras series probadas y no incluidas** (LightGBM, `steps=7`, una ejecución):
+    `uk_daily_flights` (1.118 días, 108 folds, con la caída de 2020): -89,6 % con
+    `refit=True` (de -93,5 a -84,9), un caso extremo de cambio de régimen;
+    `bicimad` (3.022 días, 276 folds): -6,4 % (de -11,4 a -1,8). Se eligieron dos series
+    por horas con el mismo horizonte para que las dos tablas sean comparables.
+  - **Sin comprobar**: otros horizontes, la ventana de tamaño fijo
+    (`fixed_train_size=True`) y más de una semilla de LightGBM (el MAE fue idéntico en
+    todas las repeticiones).
+- **Guía de backtesting** (`docs/user_guides/backtesting.ipynb`, solo celdas de texto; las
+  salidas no cambian y `execute_notebooks.py --check` pasa sin avisos). Sus primeras
+  secciones repetían el texto de la introducción, con la misma tabla de 2023, así que
+  reciben las mismas mejoras:
+  - **Tablas de `refit`**: las mismas dos tablas y las cuatro conclusiones, con el mismo
+    texto que en la introducción. Están en las dos páginas por decisión de Javier
+    (2026-12-06); el docstring del script lo dice y pide actualizar las dos.
+  - **Texto**: H2 (ventana creciente y ventana fija, y los pies "(fixed origin)" y la
+    celda de `TimeSeriesFold`), los párrafos genéricos del inicio condensados, el ejemplo
+    del gap con `steps=24` y `gap=12`, una nota con la frase partida y las dos rayas
+    largas del consejo "Best practice".
+  - **Figuras**: las 9 imágenes pasan a `<figure class="skf-figure">` en HTML directo
+    (las celdas de un cuaderno no admiten `attr_list`), con `alt`, dimensiones y
+    `loading="lazy"`. Antes se publicaban con el `alt` genérico que pone nbconvert ("No
+    description has been provided for this image").
+  - **No se toca**: los encabezados (en un cuaderno no se puede fijar el id, y cinco de
+    sus anclas tienen entre 500 y 1.500 impresiones en 6 meses), los tres diagramas PNG
+    (aquí sí aportan: muestran todos los folds de un vistazo) y la raya larga del
+    `title_template` de `backtesting_gif_creator`, que Javier da por buena (2026-12-06),
+    con lo que H14 se cierra sin cambios.
+  - **Tráfico de la guía** (mismas exportaciones que la sección 2): 3.663 vistas en
+    Analytics en 2026 y 354 clics de búsqueda en 6 meses, 155 de ellos a `latest`.
+- **GIF de backtesting** (2026-12-06). Los siete `time-series-backtesting-forecasting-*.gif`
+  de `docs/img/` (seis de estas dos páginas y el de la guía de foundation) se generan de
+  nuevo con `python tools/docs/figures/gif_backtesting_user_guide.py`, que sustituye al
+  cuaderno del mismo nombre y escribe directamente en `docs/img/`.
+  - **Mismo contenido**: la configuración, los títulos, el tamaño (1080 x 480), el número
+    de fotogramas y la duración son los de antes. La diferencia media por píxel con los
+    anteriores es de 1 a 3 niveles sobre 255.
+  - **Más ligeros**: 2.506 KB en total pasan a poco más de 1.000 KB. El script guarda cada GIF con
+    una sola paleta de 64 colores para todos los fotogramas (matplotlib escribe una de
+    256 por fotograma) y deja el fondo en blanco puro. Con 32 colores el texto se tiñe;
+    con 64 no se distingue del original.
+  - **No se redujo el tamaño en píxeles**: se muestran a 650 píxeles de ancho, y con 1080
+    siguen nítidos en pantallas de alta densidad.
+  - **Generados con la función corregida**: `backtesting_gif_creator` dibujaba la franja
+    de test un periodo más corta (con `steps=1` no se veía) y devolvía una ruta que no
+    existía si `filename` no acababa en `.gif`. Los dos fallos se arreglaron en #1572, ya
+    fusionada en `0.28.x`. Con el arreglo la franja de test es un periodo más ancha y
+    llega al final de la serie en el último fold; el total queda en 1.044 KB. El script
+    reproduce los siete archivos byte a byte (comprobado el 2026-12-07).
+  - **Visto y sin cambiar**: el fondo blanco sale en (252, 252, 252) por la paleta que
+    escribe matplotlib, y la paleta compartida reduce el peso un 60 %. Las dos cosas se
+    resuelven en el script y no en la función, donde 64 colores podrían no bastar con
+    muchas series o con otros estilos.
+- **Comprobado en el render** (solo esta página, como en la sección 10; claro y oscuro, a
+  1440 y a 390 píxeles): las figuras y los pies se ven bien en los dos temas; el peso total
+  baja de 6,35 a 6,28 MB, porque los GIF son los mismos; con la red limitada a 1,6 Mbps en
+  móvil, el evento de carga pasa de 30,6 a 9,7 s, porque las imágenes fuera de pantalla ya
+  no la bloquean.
+- **Corrección del informe**: el CLS de 0,159 no venía de las imágenes. Con las
+  dimensiones declaradas sigue en 0,155, y el único desplazamiento registrado es el del
+  texto cuando llega la fuente web (Open Sans), que afecta a todo el sitio. En el render de
+  prueba la fuente se pide a Google Fonts, porque no lleva el plugin `privacy`; en el sitio
+  publicado se sirve desde el propio sitio y no se ha medido.
 
 ## 1. Método y alcance
 
@@ -151,7 +297,7 @@ la sección 2. Los textos nuevos, en inglés, están en la sección 5.
 | H1 | Exogenous variables | error | mayor | L199 dice "in all forecasting models". `ForecasterEquivalentDate` tiene `supports_exog: False`; `Ets` las ignora (`fit(..., exog: None)`, con aviso en `ForecasterStats`); los adaptadores de Moirai y de TimesFM 2.5 tienen `allow_exog=False` | Texto T1 | Bajo | XS |
 | H2 | Backtesting | error | mayor | L234 llama "fixed origin" a la ventana creciente; L253 reserva "time series cross-validation or walk-forward validation" para la ventana de tamaño fijo y la recomienda con "limited amount of data"; L270 arrastra el mismo uso. En fpp3, "rolling forecasting origin" describe la evaluación con ventana creciente: las dos variantes con `refit` son de origen móvil | Textos T2. Encabezados: se quita "(fixed origin)" con el id fijado y se conserva "(rolling origin)" (sección 8) | Bajo | S |
 | H3 | Toda la página | accesibilidad | mayor | Las 18 imágenes de contenido no tienen `alt` (HTML publicado: 20 `<img>`, dos con `alt`, que son los logos) | Textos alternativos de la sección 5 | Bajo | S |
-| H4 | Toda la página | imagen | mayor | 6,35 MB y 46 peticiones; los GIF suman 4,9 MB y ninguno lleva `loading="lazy"`. En laboratorio, con la red limitada a 1,6 Mbps en móvil, la carga dura 30,6 s y el CLS es 0,159, porque las imágenes no declaran dimensiones. El móvil es el 11 % de los clics de búsqueda del sitio | Fase 1: `width`, `height` y `loading="lazy"` (salvo la primera imagen). Fase 2: recodificar los GIF | Bajo | S y M |
+| H4 | Toda la página | imagen | mayor | 6,35 MB y 46 peticiones; los GIF suman 4,9 MB y ninguno lleva `loading="lazy"`. En laboratorio, con la red limitada a 1,6 Mbps en móvil, la carga dura 30,6 s. El CLS de 0,159 medido entonces no viene de las imágenes (ver "Aplicado"). El móvil es el 11 % de los clics de búsqueda del sitio | Fase 1: `width`, `height` y `loading="lazy"` (salvo la primera imagen). Fase 2: recodificar los GIF | Bajo | S y M |
 | H5 | Which strategy should I use? | desactualizado | mayor | La tabla de tiempos (L315-321) es idéntica desde `01ed4c99` (2023-07-06) y no dice versión ni máquina; la 0.28 cambia el rendimiento del backtesting (#1503, #1516) | Medir de nuevo con la 0.28 e indicar versión y máquina | Bajo | S |
 | H6 | Multiple output forecasting | desactualizado | menor | L86 solo nombra `ForecasterRnn`, sin enlace; la tabla (L174) marca también `ForecasterFoundation` como multi-output, y la regla de la casa es Foundation antes que RNN | Texto T3 | Bajo | XS |
 | H7 | Statistical models y tabla | enlace | menor | `ForecasterStats` enlaza a `forecasting-statistical-models.ipynb` en L122 y a `forecasting-sarimax-arima.ipynb` en L185; el `nav` llama "ForecasterStats" a la primera | En L185, enlazar a `forecasting-statistical-models.ipynb` | Bajo | XS |
@@ -311,7 +457,9 @@ Notas sobre el coste:
 
 ## 7. Plan por fases
 
-Propuesta, por valorar. Nada cambia la URL, el título, el H1 ni los nombres de archivo.
+La fase 1 y la estructura están aplicadas (sección "Aplicado"); la fase 2 y el
+seguimiento siguen como propuesta, por valorar. Nada cambia la URL, el título, el H1 ni los
+nombres de archivo.
 
 - **Fase 1, correcciones (esfuerzo S)**: H1, H2 (textos), H5, H6, H7, H16, H17, H18 y H19;
   accesibilidad y carga sin regenerar imágenes (H3, H4 con atributos, H8 y H9); enlaces
@@ -326,9 +474,9 @@ Propuesta, por valorar. Nada cambia la URL, el título, el H1 ni los nombres de 
   y las consultas de la sección 2, y las vistas y el tiempo de interacción de Analytics.
   Los cambios de `0.28.x` solo llegan a `/latest/` al publicar la documentación.
 
-## 8. Propuesta de estructura (propuesta, por valorar)
+## 8. Estructura (aceptada por Javier el 2026-12-05 y aplicada)
 
-Criterio: el beneficio para el lector, que sobre todo llega navegando por la documentación.
+Es el texto de la propuesta, sin cambios. Criterio: el beneficio para el lector, que sobre todo llega navegando por la documentación.
 El coste en tráfico de mover secciones es bajo (sección 2), y se da por hecho que la
 canónica de las versiones antiguas se corregirá, así que las anclas con impresiones y los
 términos con clics se conservan. La página no crece: los cambios la acortan unas 15 líneas
