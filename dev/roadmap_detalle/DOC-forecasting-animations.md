@@ -18,16 +18,20 @@ borra con la PR que cierre la fila.
   cambios en las páginas (sección 6), el borrado (sección 7) y la nota de versión.
 - **Primer paso**: que Javier revise `training-matrix.html`, que fija el lenguaje visual.
   Las otras tres no se empiezan hasta que dé el visto bueno.
-- **Lo construido se aparta del guion inicial** en tres puntos, descritos en la sección
-  4.1: la fila que se predice no se añade a la tabla de entrenamiento, el rótulo de los
-  lags va en dos partes y la duración es de 27,6 s.
+- **La animación se rehízo tras dos lecturas "de usuario que no sabe de forecasting"** y
+  una comparación con las animaciones que ya existen (sección 4.1). Dura 45,2 s, más que
+  los 20 a 30 s del criterio de la sección 2: es una pregunta abierta de la sección 8.
+- **Lo construido se aparta del guion inicial** en los puntos de la sección 4.1: la fila
+  que se predice no se añade a la tabla de entrenamiento, hay nueve rótulos en lugar de
+  cinco y los pasos de la cabecera son otros.
 - **Comprobado el 2026-12-07**: los números (Python 3.14.3, skforecast 0.28.0,
   scikit-learn 1.9.1, pandas 2.3.3, sección 3); la animación en claro y en oscuro, a 1280
   y a 390 píxeles de ancho, y con movimiento reducido; la exportación a vídeo con
   `tools/docs/animations_to_video`; y la incrustación con el `iframe` de la sección 5 en un
   sitio de prueba de MkDocs Material fuera del repositorio, con el tema sincronizado.
-- **Sin comprobar**: la animación dentro del sitio completo de la documentación, y en un
-  teléfono real.
+- **Sin comprobar**: la animación dentro del sitio completo de la documentación, en un
+  teléfono real y con una persona que no sepa de forecasting (las dos lecturas las hizo un
+  agente que solo veía los fotogramas).
 - **Esfuerzo estimado** de lo que falta: alrededor de una semana con las revisiones. Las
   animaciones del resumen probabilístico necesitaron varias rondas cada una.
 - **Sin decidir**: las preguntas de la sección 8.
@@ -101,38 +105,68 @@ las 4.2 a 4.4 son el guion inicial, con tiempos orientativos que no cuentan la p
 
 ### 4.1 `training-matrix.html` (construida)
 
-Título: "From a time series to a training table". Pasos de la cabecera: Series, Lags,
-Fit, Predict. Dura 27,6 s: el contenido acaba en el segundo 22,6 y siguen la pausa y el
-fundido. Escenario de 1280 por 640, el de la incrustación sin `--skf-ratio`.
+Título: "From a time series to a training table". Pasos de la cabecera: Series, Training
+table, Fit, Predict, los nombres que usan las animaciones de multiseries. Dura 45,2 s: el
+contenido acaba en el segundo 39 y siguen la pausa y el fundido. Escenario de 1280 por 640,
+el de la incrustación sin `--skf-ratio`.
 
-Disposición, que es la propuesta para las cuatro: la cinta arriba, a todo el ancho, con la
-fecha sobre cada celda; la tabla de entrenamiento abajo a la izquierda; y abajo a la
-derecha, bajo el final de la cinta, la fila que se predice y el modelo.
+Disposición, que es la propuesta para las cuatro: arriba, la serie dentro de un panel con
+título ("Daily sales", "10 days"), como los paneles de las otras animaciones, con la línea
+y, debajo, la cinta de celdas con la fecha sobre cada una; abajo a la izquierda, la tabla
+de entrenamiento con su título; y abajo a la derecha, bajo el final de la cinta, la fila
+que se predice y el modelo.
 
 | Tiempo | Qué se ve | Rótulo |
 |---|---|---|
-| 0 a 4 s | La línea de la serie se dibuja y, al llegar a cada punto, aparece debajo su celda de la cinta, con la fecha y el valor | A time series: one value per time step. |
-| 4 a 10 s | Una ventana de 3 celdas (azul) y la celda siguiente (naranja) se colocan al principio de la cinta, con las etiquetas `lag_3`, `lag_2`, `lag_1` e `y` debajo. Los valores de las dos primeras filas viajan de la cinta a la tabla, cruzándose: la celda más cercana a `y` va a `lag_1` | Each row holds the 3 previous values (the lags) and the value that follows them (y). |
-| 10 a 14,2 s | La ventana recorre el resto de la cinta y deja las otras 5 filas. La celda `lag_1` de la ventana y la columna `lag_1` de la tabla van resaltadas. Al acabar, una llave marca "7 rows" | lag_1 is the most recent value, lag_3 the oldest. |
-| 14,2 a 17,4 s | Aparece el nodo "Estimator" con `.fit(X, y)`; una flecha lleva la tabla al modelo, que recorre las filas | Any scikit-learn compatible regressor learns y from the lags. |
-| 17,4 a 22,6 s | La ventana se coloca sobre las 3 últimas celdas y aparece una celda "?" para el día siguiente. Los 3 valores bajan a una fila nueva de una sola línea ("new row X", con las columnas `lag_1`, `lag_2` y `lag_3`), que entra en el modelo (`.predict(X)`). El modelo devuelve 30, que sube a la cinta como celda naranja, y la línea gana el punto predicho | To forecast, the last 3 values form a new row and the model predicts the next step. |
+| 0 a 3,6 s | El panel y la línea de la serie; al llegar a cada punto aparece debajo su celda, con la fecha y el valor | A time series: one value per time step. Here, the daily sales of a store. |
+| 3,6 a 7,4 s | La celda del 4 de enero se marca en naranja, con la etiqueta `y` | A model learns from past examples. Each one has a value to predict, called y. |
+| 7,4 a 12 s | Las 3 celdas anteriores se marcan en azul, con las etiquetas `lag_3`, `lag_2` y `lag_1` | Its inputs are the values just before it, called lags. Here, 3 lags: lag_1 is the closest to y. |
+| 12 a 18 s | Aparece la tabla ("Training table", "built automatically by the forecaster (lags=3)") con las columnas `date`, `lag_1`, `lag_2`, `lag_3` e `y`. Los 4 valores de la primera fila viajan de uno en uno de la cinta a la tabla; mientras viaja cada uno se resaltan su celda, su etiqueta y la cabecera de su columna | Each example is a row of the training table. Its lags go from the most recent, lag_1, to the oldest. |
+| 18 a 23,9 s | La ventana avanza un día; los valores de la segunda fila viajan más deprisa y las otras 5 filas aparecen al paso de la ventana | Moving the window one day gives the next row, until the end of the series. |
+| 23,9 a 28,3 s | Un marco discontinuo rodea los 3 primeros días ("no row: fewer than 3 lags") y, bajo la tabla, "10 days - 3 lags = 7 rows" | The first 3 days have no row: there are not 3 values before them. 10 days, 7 rows. |
+| 28,3 a 33,3 s | Aparecen las llaves "features X" y "target y" sobre la tabla y el nodo "Model" ("any scikit-learn compatible regressor", `.fit(X, y)`); una flecha lleva la tabla al modelo, que recorre las filas, y el estado pasa de "training" a "trained" | Fit: the model is trained to predict y (the target) from the lags (the features, X). |
+| 33,3 a 39,6 s | La ventana se coloca sobre las 3 últimas celdas y aparece una celda "?" para el 11 de enero, con la etiqueta `y`. Los 3 valores bajan a una fila nueva ("New row", "the day to predict", con las mismas columnas y un "?" en `y`), que entra en el modelo (`.predict(X)`). El modelo devuelve 30 a la celda `y` de la fila, y de ahí sube a la cinta como celda naranja con la etiqueta "prediction"; la línea gana el punto predicho | To forecast the next day, the last 3 values form a new row and the model predicts its y. |
+| 39,6 a 45,2 s | Todo queda a la vista | The series has become a table: now any regression model can learn from it and forecast. |
 
-Fotograma final (`still`, segundo 25,5): cinta con la predicción, tabla completa, fila
-nueva y modelo.
+Fotograma final (`still`, segundo 43): serie con la predicción, tabla completa, fila nueva
+y modelo.
 
 Lo que cambia respecto al guion inicial, y por qué:
 
 - **La fila que se predice no se añade a la tabla de entrenamiento.** Va en una tabla de
-  una fila bajo las 3 últimas celdas. Con la tabla a la izquierda, los valores tenían que
-  cruzar todo el escenario por encima de ella; así el recorrido es corto, se ve el mismo
-  cruce de `lag_1` a `lag_3` que en la primera fila, y la columna "ventana, fila, modelo,
-  predicción" es la escena que repite la animación recursiva.
-- **El rótulo de los lags va en dos partes**, para que "lag_1 is the most recent value"
-  tenga su momento y su resaltado: es el error de las imágenes antiguas.
-- **La tabla lleva las fechas como índice**, sin cabecera, como el `DataFrame` que devuelve
-  `create_train_X_y`, y las llaves "features X" y "target y" de las animaciones de
-  multiseries.
-- **La duración** pasa de unos 24 s a 27,6 s por la pausa final y el fundido.
+  una fila bajo las 3 últimas celdas, con su fecha y su columna `y`. Con la tabla a la
+  izquierda, los valores tenían que cruzar todo el escenario por encima de ella; así el
+  recorrido es corto, se ve el mismo cruce de `lag_1` a `lag_3` que en la primera fila, y
+  la columna "ventana, fila, modelo, predicción" es la escena que repite la animación
+  recursiva.
+- **Nueve rótulos en lugar de cinco**, de 14 a 19 palabras y con una idea cada uno. Cada
+  término se dice en palabras llanas antes de usarlo: "value to predict, called y",
+  "inputs ... called lags", "y (the target)", "the lags (the features, X)". El último es
+  una conclusión, como en las otras animaciones.
+- **El orden de los lags se explica antes de que se mueva ningún valor** y se ve tres
+  veces (primera fila, segunda fila y fila nueva): es el error de las imágenes antiguas.
+- **La tabla lleva las fechas como índice**, con la cabecera `date`, y las llaves "features
+  X" y "target y" de las animaciones de multiseries, que no aparecen hasta el paso Fit.
+- **El modelo se llama siempre "model"** (antes "Estimator", "regressor" y "model").
+- **La flecha de la tabla al modelo desaparece al predecir**, como en las animaciones de
+  multiseries, para que no parezca que la tabla vuelve a entrar.
+
+Las dos lecturas "de usuario que no sabe de forecasting" (un agente que solo veía los
+fotogramas, uno cada 0,4 s) encontraron, sobre todo: términos usados sin explicar o antes
+de verse en pantalla, rótulos demasiado largos para el tiempo que duraban, el orden
+invertido de los lags sin explicación, "7 rows" sin motivo, tres nombres para el modelo y
+la predicción sin etiqueta. Lo anterior responde a eso. Queda sin resolver, y por qué:
+
+- **Los valores que viajan tapan un momento las etiquetas** que cruzan (la nota del título
+  de la tabla, alguna cabecera). Con la cinta arriba y la tabla debajo no hay otro camino,
+  y en las animaciones de multiseries ocurre lo mismo.
+- **El rótulo desaparece un fotograma al cambiar de frase**: lo hace el motor.
+- **La mitad derecha del escenario está vacía hasta el paso Fit**, y la inferior hasta que
+  aparece la tabla.
+- **Las filas 3 a 7 aparecen sin valores que viajen**, como en las animaciones de
+  multiseries (primera fila despacio, el resto deprisa).
+- **"regression model" y "scikit-learn" no se explican**: se dan por sabidos en la
+  documentación.
 
 ### 4.2 `recursive-forecasting.html`
 
@@ -180,18 +214,27 @@ Título: "Exogenous variables". Pasos: Series, Training, Predict, Future values.
   - `example` y `trainRows(y, lags, steps)`: la serie, la exógena y las predicciones de la
     sección 3, y las filas de la tabla (con `steps=3`, las 5 filas del directo con
     `y_step_1` a `y_step_3`).
+  - `panel`: el panel redondeado con título y nota, como los de las series de las otras
+    animaciones.
   - `tape`: la cinta. Celdas observadas, predichas, por predecir ("?"), futuras conocidas y
     futuras sin valor; papel `series` o `exog` (segunda cinta); ventana con los lags y uno
-    o varios objetivos, que se desliza con posiciones fraccionarias.
+    o varios objetivos, que se desliza con posiciones fraccionarias, cuyas dos partes
+    pueden aparecer por separado y que puede resaltar un lag; `frame` y `tag` para marcar
+    celdas sueltas.
   - `chart`: la serie como línea, alineada con las celdas de una cinta.
   - `table`: la tabla, con columnas de tipo índice, lag, exógena u objetivo (y color propio
-    por columna), que pueden aparecer una a una; filas y celdas se dibujan por separado.
-  - `model`: el nodo del modelo, con la llamada (`.fit(X, y)`) y la barra de progreso; con
-    `c` y `codeLine: 'sub'` sirve para tres nodos pequeños, uno por paso.
+    por columna), que pueden aparecer una a una; filas y celdas se dibujan por separado;
+    título con nota (`title`), nota al pie (`foot`), llaves sobre grupos de columnas
+    (`group`) y resaltado de una cabecera (`headerMark`).
+  - `model`: el nodo del modelo, con la llamada (`.fit(X, y)`), el estado ("training",
+    "trained") y la barra de progreso; con `c` y `codeLine: 'sub'` sirve para tres nodos
+    pequeños, uno por paso.
   - `chip`, `fly`, `landed`, `flash` y `arrowV`: los valores que viajan entre las piezas.
+    Un valor sale con el tamaño de la celda que copia y llega con el de la tabla.
 
   Un prototipo desechable, fuera del repositorio, dibujó con él un fotograma de cada una
-  de las otras tres animaciones sin añadir código de dibujo (2026-12-07).
+  de las otras tres animaciones sin añadir código de dibujo (2026-12-07, repetido tras los
+  cambios del módulo).
 - **Incrustación**, igual en Markdown y en cuadernos:
   `<div class="skf-anim-embed"><iframe src="../animations/<nombre>.html" title="Animation: ..." loading="lazy" allowfullscreen></iframe></div>`.
 - **Comprobación**: verlas en claro y en oscuro y a 390 píxeles de ancho, y exportarlas con
@@ -242,11 +285,19 @@ sin JavaScript no se ve nada, como ya ocurre en las otras cinco páginas con ani
   reduce a un 30 %. Los números de la cinta quedan en unos 6 píxeles y los rótulos de la
   cabecera, que dibuja el motor, en unos 5, como en las demás animaciones; hay que usar la
   pantalla completa. Mejorarlo exige cambiar el motor, que queda fuera de este elemento.
+- **La duración**: el criterio de la sección 2 pide de 20 a 30 s y `training-matrix.html`
+  dura 45,2 s (la primera versión, 27,6 s). Las animaciones que ya existen duran de 36 a
+  51 s. El tiempo extra son rótulos que se pueden leer mientras se mira el dibujo (unas 3
+  palabras por segundo) y la explicación de los días sin fila. Alternativas: dejarla, o
+  recortarla a unos 38 s quitando el rótulo de los días sin fila y uniendo los dos que
+  presentan `y` y los lags. Propuesta, por valorar: dejarla y cambiar el criterio a "de 30
+  a 45 s".
 - **Propuestas para las otras tres, por valorar**: (1) sin la línea de la serie, que solo
   hace falta en la primera y ocupa unos 100 píxeles de alto; (2) la recursiva, sin tabla,
   en un escenario más bajo (por ejemplo 1280 por 460, con `--skf-ratio` en la
-  incrustación); (3) los rótulos de más de unos 95 caracteres, en dos partes, como el de
-  los lags; (4) contar en cada duración la pausa final y el fundido (unos 5 s más); y
+  incrustación); (3) rótulos de unas 14 a 19 palabras con una idea cada uno, y unos 5 s en
+  pantalla; (4) contar en cada duración la pausa final y el fundido (unos 5 s más);
   (5) en la directa, decidir el color de cada paso: el prototipo usa `s1`, `s2` y `s3`,
   que en las otras animaciones identifican series, y las predicciones dejarían de ser
-  todas naranjas.
+  todas naranjas; y (6) las mismas palabras que la primera: "Model", "trained",
+  "prediction", "New row", y la serie dentro de su panel.

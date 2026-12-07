@@ -14,11 +14,12 @@
 
    The pieces share one notation in every animation:
 
+     - panel: the rounded box that holds a series.
      - tape:  the series as a row of cells, one per time step, with the sliding
               window (lags and targets) drawn over it.
      - chart: the same series as a line, aligned with the cells of a tape.
      - table: a training table with the real column names and order.
-     - model: the estimator node.
+     - model: the node of the model.
      - chip, fly, arrowV: values that travel between the pieces.
 
    Colors are the roles of skf-anim.css: observed values are neutral, lags use
@@ -87,21 +88,25 @@ function trainRows(y, lags, steps = 1){
    and `cx(k)` accept fractional slots, so a window can slide.
 
    cfg: x0, y (top of the cells), pitch (distance between slots), h, gap,
-        size (font size of the values), lags (default length of the window),
+        size (font size of the values), tagSize, tickSize, lags (default
+        length of the window),
         label (name of the series, at the left), role ('series' or 'exog'),
-        tick (k => text over the cell, for example its date).
+        tick (k => text over the cell, for example its date), fill (color of
+        the observed cells: 'panel', or 'bg' when the tape is inside a panel).
 
    draw(o, cells, {a, win}): cells[k] = {v, kind, a, tick} (null leaves the
    slot empty). kind: 'obs' (observed, default), 'pred' (predicted), 'ask'
-   (value to predict, drawn as "?"), 'known' (future value known in advance)
-   or 'miss' (future value that is not available).
+   (value to predict, drawn as "?" unless it has a `v`, for example '' while
+   the prediction lands), 'known' (future value known in advance) or 'miss'
+   (future value that is not available).
 
-   win = {k, a, lags, targets, tags, dashed, emph}: the window has its lags in
-   the slots k - lags .. k - 1 and one cell per target from slot k on. targets
-   defaults to [{label: 'y', c: 'target'}]; pass [] for a window without target
-   or several for the direct strategy. emph = {lag, a} stresses one lag. */
+   win = {k, a, lagsA, lags, targets, tags, dashed, emph}: the window has its
+   lags in the slots k - lags .. k - 1 and one cell per target from slot k on.
+   targets defaults to [{label: 'y', c: 'target'}]; pass [] for a window without
+   target or several for the direct strategy. lagsA and the `a` of a target
+   show the two parts at different times. emph = {lag, a} stresses one lag. */
 function tape(cfg){
-  const T = Object.assign({x0:112, y:216, pitch:84, h:46, gap:6, size:21, lags:3, label:'', role:'series', tick:null}, cfg);
+  const T = Object.assign({x0:112, y:216, pitch:84, h:46, gap:6, size:21, tagSize:13.5, tickSize:12.5, lags:3, label:'', role:'series', tick:null, fill:'panel'}, cfg);
   const w = T.w = T.pitch - T.gap, exog = T.role === 'exog', pad = 5;
   T.x  = k => T.x0 + k*T.pitch;
   T.cx = k => T.x(k) + w/2;
@@ -122,19 +127,19 @@ function tape(cfg){
       const box = st => o.push(rect(x, T.y, w, T.h, Object.assign({rx:8, op:a}, st)));
       let fill = V('fg'), s = c.v;
       if (kind === 'pred'){ box({fill:V('target')}); fill = INK; }
-      else if (kind === 'ask'){ box({fill:V('target'), fo:.1, stroke:V('target'), sw:1.6, dash:'5 4'}); fill = V('targetText'); s = '?'; }
+      else if (kind === 'ask'){ box({fill:V('target'), fo:.1, stroke:V('target'), sw:1.6, dash:'5 4'}); fill = V('targetText'); s = c.v ?? '?'; }
       else if (kind === 'miss'){ box({stroke:V('miss'), sw:1.6, dash:'5 4'}); fill = V('miss'); s = '?'; }
       else {
         box(exog ? {fill:V('exog'), fo:.1, stroke:V('exog'), so:.55, dash: kind === 'known' ? '5 4' : ''}
-                 : {fill:V('panel'), stroke:V('border')});
+                 : {fill:V(T.fill), stroke:V('border')});
         if (win){
-          box({fill:V('lag'), fo:.2, stroke:V('lag'), sw:1.4, op: a*wa*cover(k, win.k - L, win.k)});
-          targets.forEach((tg, n) => box({fill:V(tg.c || 'target'), fo:.24, stroke:V(tg.c || 'target'), sw:1.4, op: a*wa*cover(k, win.k + n, win.k + n + 1)}));
+          box({fill:V('lag'), fo:.2, stroke:V('lag'), sw:1.4, op: a*wa*(win.lagsA ?? 1)*cover(k, win.k - L, win.k)});
+          targets.forEach((tg, n) => box({fill:V(tg.c || 'target'), fo:.24, stroke:V(tg.c || 'target'), sw:1.4, op: a*wa*(tg.a ?? 1)*cover(k, win.k + n, win.k + n + 1)}));
         }
       }
       o.push(text(x + w/2, T.cy + T.size*.36, String(s), {size:T.size, cls:'m', weight:700, anchor:'middle', fill, op:a}));
       const tick = c.tick ?? (T.tick ? T.tick(k) : '');
-      if (tick) o.push(text(x + w/2, T.y - 9, tick, {size:11.5, cls:'m', anchor:'middle', fill: kind === 'pred' || kind === 'ask' ? V('targetText') : V('muted'), op:a}));
+      if (tick) o.push(text(x + w/2, T.y - 9, tick, {size:T.tickSize, cls:'m', anchor:'middle', fill: kind === 'pred' || kind === 'ask' ? V('targetText') : V('muted'), op:a}));
     });
     if (win) T.window(o, win);
   };
@@ -142,23 +147,35 @@ function tape(cfg){
   T.frame = (o, k, n, c, opt = {}) => o.push(rect(T.x(k) - pad, T.y - pad, (n - 1)*T.pitch + w + 2*pad, T.h + 2*pad,
     {rx:11, stroke:V(c), sw: opt.sw || 2, dash: opt.dash || '', op: opt.a ?? 1}));
   T.tag = (o, k, s, c, opt = {}) => o.push(text(T.cx(k), T.y1 + pad + 17, s,
-    {size:12.5, cls:'m', weight: opt.strong ? 700 : 400, anchor:'middle', fill:V(ink(c)), op: opt.a ?? 1}));
+    {size:T.tagSize, cls:'m', weight: opt.strong ? 700 : 400, anchor:'middle', fill:V(ink(c)), op: opt.a ?? 1}));
   T.window = (o, win) => {
     const a = win.a ?? 1;
     if (a <= 0) return;
     const L = win.lags ?? T.lags, targets = win.targets ?? TARGET, k = win.k, tags = win.tags !== false;
     const em = win.emph && win.emph.a > 0 ? win.emph : null;
     if (L > 0){
-      T.frame(o, k - L, L, 'lag', {a});
-      if (em) o.push(rect(T.x(k - em.lag) - 1.5, T.y - 1.5, w + 3, T.h + 3, {rx:9, stroke:V('lag'), sw:3, op:a*em.a}));
-      if (tags) for (let l = 1; l <= L; l++) T.tag(o, k - l, 'lag_' + l, 'lag', {a, strong: !!em && em.lag === l});
+      const la = a*(win.lagsA ?? 1);
+      T.frame(o, k - L, L, 'lag', {a:la});
+      if (em) o.push(rect(T.x(k - em.lag) - 1.5, T.y - 1.5, w + 3, T.h + 3, {rx:9, stroke:V('lag'), sw:3, op:la*em.a}));
+      if (tags) for (let l = 1; l <= L; l++) T.tag(o, k - l, 'lag_' + l, 'lag', {a:la, strong: !!em && em.lag === l});
     }
     targets.forEach((tg, n) => {
-      T.frame(o, k + n, 1, tg.c || 'target', {a, dash: win.dashed ? '5 4' : ''});
-      if (tags && tg.label) T.tag(o, k + n, tg.label, tg.c || 'target', {a, strong:true});
+      const ta = a*(tg.a ?? 1);
+      T.frame(o, k + n, 1, tg.c || 'target', {a:ta, dash: win.dashed ? '5 4' : ''});
+      if (tags && tg.label) T.tag(o, k + n, tg.label, tg.c || 'target', {a:ta, strong:true});
     });
   };
   return T;
+}
+
+/* ----------------------------------------------------------------- panel */
+/* Rounded panel with a title, as the series panels of the other animations.
+   opt: title (bold, top left), note (muted, top right), a. */
+function panel(o, x, y, w, h, opt = {}){
+  const a = opt.a ?? 1;
+  o.push(rect(x, y, w, h, {rx:10, fill:V('panel'), fo:.6, stroke:V('border'), so:.8, op:a}));
+  if (opt.title) o.push(text(x + 16, y + 23, opt.title, {size:14, weight:700, op:a}));
+  if (opt.note) o.push(text(x + w - 16, y + 23, opt.note, {size:12, anchor:'end', fill:V('muted'), op:a}));
 }
 
 /* ----------------------------------------------------------------- chart */
@@ -205,8 +222,9 @@ function chart(cfg){
 
    cfg: x, y (top of the header), rowH, headH, size (font size of the values),
         cols = [{key, w, kind, role, label, gap}].
-   kind: 'index' (no header and muted values, like the index of a DataFrame),
-   'lag', 'exog' or 'target'; it sets the color role unless `role` is given
+   kind: 'index' (muted values, and a muted header only if it has a `label`,
+   as in the other animations), 'lag', 'exog' or 'target'; it sets the color
+   role unless `role` is given
    (for example one color per `y_step_n`). `gap` leaves a space before the
    column. */
 function table(cfg){
@@ -228,19 +246,33 @@ function table(cfg){
 
   // header cells; colA = {key: opacity} shows the columns one by one
   TB.header = (o, a = 1, colA = {}) => {
-    for (const c of DATA){
-      const ca = a*(colA[c.key] ?? 1), tgt = c.kind === 'target';
+    for (const c of TB.cols){
+      const ca = a*(colA[c.key] ?? 1), tgt = c.kind === 'target', idx = c.kind === 'index';
+      if (idx && !c.label) continue;
       o.push(rect(c.x + 1.5, TB.y, c.w - 3, TB.headH, {rx:5, fill:V('panel'), op:ca}));
-      o.push(rect(c.x + 4, TB.y + TB.headH - 3, c.w - 8, 3, {rx:1.5, fill:V(c.role), op:ca}));
+      o.push(rect(c.x + 4, TB.y + TB.headH - 3, c.w - 8, 3, {rx:1.5, fill:V(idx ? 'border' : c.role), op:ca}));
       o.push(text(c.x + c.w/2, TB.y + TB.headH - 8.5, c.label || c.key, {size:TB.size - 2, cls:'m', weight: tgt ? 700 : 400,
-        anchor:'middle', fill:V(tgt ? ink(c.role) : 'fg'), op:ca}));
+        anchor:'middle', fill:V(tgt ? ink(c.role) : idx ? 'muted' : 'fg'), op:ca}));
     }
+  };
+  // title over the table, with a muted note after it (opt.note)
+  TB.title = (o, s, opt = {}) => {
+    const a = opt.a ?? 1, x = TB.cols[0].x + 4, y = TB.y - 36;
+    o.push(text(x, y, s, {size:14, weight:700, op:a}));
+    if (opt.note) o.push(text(x + mw(s, 14, 700) + 13, y, opt.note, {size:13, fill:V('muted'), op:a}));
+  };
+  // note in italics under the row i (for example, the number of rows)
+  TB.foot = (o, i, s, a = 1) => o.push(text(TB.x0 + 4, TB.rowY(i) + TB.rowH + 20, s, {size:13.5, cls:'i', fill:V('muted'), op:a}));
+  // outline of the header cell of a column, to stress it
+  TB.headerMark = (o, key, a = 1) => {
+    const c = COL[key];
+    o.push(rect(c.x, TB.y - 1.5, c.w, TB.headH + 3, {rx:6, stroke:V(c.role), sw:2.5, op:a}));
   };
   // bracket with a label over the columns from `from` to `to`
   TB.group = (o, from, to, label, opt = {}) => {
     const a = opt.a ?? 1, c = opt.c || 'border', x0 = COL[from].x + 2, x1 = COL[to].x + COL[to].w - 2, y = TB.y - 7;
     o.push(path(`M${r2(x0)} ${y + 5} V${y} H${r2(x1)} V${y + 5}`, {stroke:V(c), sw:1.2, op:a}));
-    o.push(text((x0 + x1)/2, y - 7, label, {size:12.5, weight:700, anchor:'middle', fill:V(opt.text || (c === 'border' ? 'muted' : ink(c))), op:a}));
+    o.push(text((x0 + x1)/2, y - 7, label, {size:13.5, weight:700, anchor:'middle', fill:V(opt.text || (c === 'border' ? 'muted' : ink(c))), op:a}));
   };
   // tint of the cells of a row and the line under it
   TB.rowBg = (o, i, a = 1, colA = {}) => {
@@ -284,16 +316,17 @@ function table(cfg){
 }
 
 /* ----------------------------------------------------------------- model */
-/* The estimator node.
+/* The node of the model.
 
    cfg: x, y, w, h, title, sub, c (role of its border, for one model per step),
         codeLine ('title', the default, or 'sub').
-   draw(o, {a, codes, bars}): codes = [{s, a, c, strong}] are the calls
+   draw(o, {a, codes, bars, status}): codes = [{s, a, c, strong}] are the calls
    ('.fit(X, y)'), shown at the right of the title or, in a narrow node without
    `sub`, under it (codeLine: 'sub'); bars = [{p, c, a}] are the progress bars
-   at the bottom (p from 0 to 1). */
+   at the bottom (p from 0 to 1); status = [{s, a, strong}] are the states
+   shown at the right of the `sub` line ('training', 'trained'). */
 function model(cfg){
-  const M = Object.assign({w:400, h:92, title:'Estimator', sub:'', c:'border', codeLine:'title'}, cfg);
+  const M = Object.assign({w:400, h:92, title:'Model', sub:'', c:'border', codeLine:'title'}, cfg);
   M.x1 = M.x + M.w; M.y1 = M.y + M.h; M.cx = M.x + M.w/2; M.cy = M.y + M.h/2;
 
   M.draw = (o, opt = {}) => {
@@ -306,6 +339,9 @@ function model(cfg){
     for (const c of opt.codes || []){
       o.push(text(under ? M.x + 22 : M.x1 - 22, M.y + (under ? 57 : 34), c.s, {size:14, cls:'m', weight: c.strong ? 700 : 400,
         anchor: under ? 'start' : 'end', fill:V(c.c || 'fg'), op:a*(c.a ?? 1)}));
+    }
+    for (const c of opt.status || []){
+      o.push(text(M.x1 - 22, M.y + 57, c.s, {size:13.5, weight: c.strong ? 700 : 400, anchor:'end', fill:V(c.strong ? 'fg' : 'muted'), op:a*(c.a ?? 1)}));
     }
     const bw = M.w - 44;
     o.push(rect(M.x + 22, M.y1 - 17, bw, 4, {rx:2, fill:V('grid'), op:a}));
@@ -322,12 +358,15 @@ function chip(o, x, y, s, c, opt = {}){
   o.push(text(x, y + size*.36, String(s), {size, cls:'m', weight:700, anchor:'middle', fill: c === 'target' ? INK : V('chip'), op}));
 }
 /* Chip that travels from f.from to f.to between f.t0 and f.t1.
-   f = {t0, t1, from: [x, y], to: [x, y], v, c, arc, size}; arc bends the path
-   (pixels at the middle, negative is up). */
+   f = {t0, t1, from: [x, y], to: [x, y], v, c, arc, size, size0}; arc bends
+   the path (pixels at the middle, negative is up). With size0 the chip goes
+   from that font size to `size`: starting at the size of the value it leaves
+   covers it, so no half hidden digits are left behind. */
 function fly(o, t, f){
   if (t < f.t0 || t > f.t1) return;
-  const q = ease(lin(t, f.t0, f.t1));
-  chip(o, lerp(f.from[0], f.to[0], q), lerp(f.from[1], f.to[1], q) + (f.arc || 0)*Math.sin(Math.PI*q), f.v, f.c, {size:f.size});
+  const q = ease(lin(t, f.t0, f.t1)), size = f.size || 16;
+  chip(o, lerp(f.from[0], f.to[0], q), lerp(f.from[1], f.to[1], q) + (f.arc || 0)*Math.sin(Math.PI*q), f.v, f.c,
+    {size: lerp(f.size0 ?? size, size, q)});
 }
 /* Opacity of a value that appears when a chip lands at t1, and its flash. */
 const landed = (t, t1) => lin(t, t1 - .04, t1 + .1);
@@ -343,5 +382,5 @@ function arrowV(o, x0, y0, x1, y1, p, color, op = 1, bend = 30){
   if (p > .96) o.push(`<path d="M${r2(x1)} ${r2(y1)} l-5 ${-s*9} h10 z" style="fill:${color}" opacity="${r2(op*lin(p, .96, 1))}"/>`);
 }
 
-window.SkfLags = {example, trainRows, tape, chart, table, model, chip, fly, landed, flash, arrowV};
+window.SkfLags = {example, trainRows, panel, tape, chart, table, model, chip, fly, landed, flash, arrowV};
 })();
