@@ -158,11 +158,10 @@ Cambian `docs/introduction-forecasting/introduction-forecasting.md` (de 328 a 31
     siguen nítidos en pantallas de alta densidad.
   - **Generados con la función corregida**: `backtesting_gif_creator` dibujaba la franja
     de test un periodo más corta (con `steps=1` no se veía) y devolvía una ruta que no
-    existía si `filename` no acababa en `.gif`. Los dos fallos se arreglan en la PR #1572
-    (rama `fix/backtesting-gif-creator`), y los GIF de esta rama se generaron con ese
-    código: el script solo los reproduce igual cuando #1572 esté fusionada en `0.28.x`.
-    Con el arreglo la franja de test es un periodo más ancha y llega al final de la
-    serie en el último fold; el total queda en 1.044 KB.
+    existía si `filename` no acababa en `.gif`. Los dos fallos se arreglaron en #1572, ya
+    fusionada en `0.28.x`. Con el arreglo la franja de test es un periodo más ancha y
+    llega al final de la serie en el último fold; el total queda en 1.044 KB. El script
+    reproduce los siete archivos byte a byte (comprobado el 2026-12-07).
   - **Visto y sin cambiar**: el fondo blanco sale en (252, 252, 252) por la paleta que
     escribe matplotlib, y la paleta compartida reduce el peso un 60 %. Las dos cosas se
     resuelven en el script y no en la función, donde 64 colores podrían no bastar con
