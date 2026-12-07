@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<!--
+  Copyright (c) 2021-present Joaquín Amat Rodrigo and Javier Escobar Ortiz.
+  Part of the skforecast documentation, licensed under CC BY-NC-SA 4.0
+  (https://creativecommons.org/licenses/by-nc-sa/4.0/). It is not covered by the
+  BSD-3-Clause license of the skforecast software.
+  The skforecast trademark and logo are registered with the EUIPO (application
+  number 019109684) and may not be used without permission.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>From a time series to a training table</title>
+<meta name="description" content="Animated explanation of how skforecast turns a time series into a training table: a sliding window takes the 3 previous values (lag_1, lag_2, lag_3) and the value that follows them (y) to build each row, a scikit-learn regressor is fitted on the table, and the last 3 values form the row used to predict the next step.">
+<link rel="stylesheet" href="skf-anim.css">
+</head>
+<body>
+<div class="skf-anim"></div>
+<script src="skf-anim.js"></script>
+<script src="skf-lags.js"></script>
+<script>
+(function(){
+"use strict";
+const {cl, ease, lin, P, V, arrow, header} = SkfAnim;
+const {example: EX, trainRows, tape, chart, table, model, fly, landed, flash, arrowV} = SkfLags;
+
+/* ------------------------------------------------------------------ data */
+// Daily sales, 10 days. The table is the output of
+// ForecasterRecursive(estimator=LinearRegression(), lags=3).create_train_X_y(y)
+// and YHAT the first value of predict() (see skf-lags.js).
+const Y = EX.y, N = Y.length, L = EX.lags;
+const ROWS = trainRows(Y, L), NR = ROWS.length;
+const YHAT = EX.pred[0];
+const KEYS = ['lag_1', 'lag_2', 'lag_3', 'y'];
+
+/* -------------------------------------------------------------- timeline */
+const T = {
+  axis:[0.1,0.7], draw:[0.6,3.0], guidesOut:[3.4,4.0],
+  head:[4.0,4.6], win:[4.2,4.6], rows0:4.8, slow:3.4, medium:1.8, fast:.8,
+  emph:[10.0,13.8], winOut:[14.0,14.4], count:[13.8,14.3],
+  model:[14.2,14.8], fitArrow:[14.8,15.5], sweep:15.3, fitBar:[15.3,16.9],
+  predWin:[17.4,17.9], predHead:[17.7,18.2], fly0:18.3, predCode:[20.1,20.4], predArrow:[20.2,20.7],
+  predBar:[20.7,21.7], outArrow:[21.5,21.9], out:[21.8,22.6], land:22.6,
+  fadeOut:[26.8,27.6], total:27.6
+};
+const RS = [], RD = [];
+{
+  let t = T.rows0;
+  for (let i = 0; i < NR; i++){ const d = i === 0 ? T.slow : i === 1 ? T.medium : T.fast; RS.push(t); RD.push(d); t += d; }
+}
+const CAPTIONS = [
+  [0.0, 4.0, 'A time series: one value per time step.'],
+  [4.0, 10.0,'Each row holds the 3 previous values (the lags) and the value that follows them (y).'],
+  [10.0,14.2,'lag_1 is the most recent value, lag_3 the oldest.'],
+  [14.2,17.4,'Any scikit-learn compatible regressor learns y from the lags.'],
+  [17.4,99,  'To forecast, the last 3 values form a new row and the model predicts the next step.']
+];
+const STEPS = [['Series',0,4.0],['Lags',4.0,14.2],['Fit',14.2,17.4],['Predict',17.4,99]];
+
+/* ---------------------------------------------------------------- layout */
+const TP = tape({x0:112, y:232, pitch:96, lags:L, label:EX.name, tick:EX.date});
+const CH = chart({tape:TP, y0:116, y1:200, lo:11, hi:31});
+const TB = table({x:40, y:339, cols:[
+  {key:'index', w:76, kind:'index'},
+  {key:'lag_1', w:88, kind:'lag'}, {key:'lag_2', w:88, kind:'lag'}, {key:'lag_3', w:88, kind:'lag'},
+  {key:'y', w:88, kind:'target', gap:14}
+]});
+// row to predict: the same feature columns, under the last 3 cells of the tape
+const NEW = table({x:TP.cx(N - 2) - 132, y:339, cols:[
+  {key:'lag_1', w:88, kind:'lag'}, {key:'lag_2', w:88, kind:'lag'}, {key:'lag_3', w:88, kind:'lag'}
+]});
+const MD = model({x:760, y:452, w:410, h:92, title:'Estimator', sub:'LinearRegression · LightGBM · any scikit-learn regressor'});
+const XIN = TP.cx(N - 2), XOUT = TP.cx(N);                // the row enters the model, the prediction leaves it
+
+/* ------------------------------------------------------- derived state */
+// Values that fly from the tape to the table (first two rows) and to the new row.
+function rowFlights(i){
+  if (i > 1) return null;
+  const r = ROWS[i], st = RS[i];
+  return KEYS.map((key, j) => {
+    const t0 = i === 0 ? st + .3 + j*.55 : st + .6 + j*.12;
+    const k = key === 'y' ? r.k : r.k - (j + 1);
+    return {key, t0, t1: t0 + (i === 0 ? .8 : .6), from:[TP.cx(k), TP.cy], to:[TB.cx(key), TB.cy(i)], v:r[key], c: key === 'y' ? 'target' : 'lag'};
+  });
+}
+const FL = ROWS.map((r, i) => rowFlights(i));
+const PF = [1, 2, 3].map((l, j) => {
+  const t0 = T.fly0 + j*.45;
+  return {key:'lag_' + l, t0, t1: t0 + .8, from:[TP.cx(N - l), TP.cy], to:[NEW.cx('lag_' + l), NEW.cy(0)], v:Y[N - l], c:'lag'};
+});
+function cellState(t, i, key){
+  const st = RS[i];
+  if (key === 'index') return {a: lin(t, st + .1, st + .35), flash:0};
+  const f = FL[i] && FL[i].find(q => q.key === key);
+  if (f) return {a: landed(t, f.t1), flash: flash(t, f.t1)};
+  return {a: lin(t, st + .3, st + .55), flash: flash(t, st + .4, .35)};
+}
+// Sliding window over the tape while the rows are built.
+function trainWindow(t){
+  const a = P(t, ...T.win)*(1 - P(t, ...T.winOut));
+  let i = 0;
+  for (let j = 0; j < NR; j++) if (t >= RS[j]) i = j;
+  const slide = i === 0 ? 1 : ease(cl((t - RS[i])/(i === 1 ? .55 : .32)));
+  return {i, k: ROWS[i].k - 1 + slide, a};
+}
+const emphasis = t => P(t, T.emph[0], T.emph[0] + .4)*(1 - P(t, T.emph[1] - .4, T.emph[1]));
+// The table steps back while the new row is predicted.
+const tableFocus = t => 1 - .45*(P(t, ...T.predWin) - P(t, T.land + .3, T.land + .9));
+
+/* ----------------------------------------------------------------- scenes */
+function series(t, o){
+  const pa = P(t, ...T.axis), dp = lin(t, ...T.draw)*(N - 1), pk = P(t, ...T.predWin);
+  const focus = 1 - .5*(P(t, ...T.head) - P(t, T.land, T.land + .6));
+  CH.draw(o, Y, {a: pa*focus, p: dp, guides: 1 - P(t, ...T.guidesOut),
+    preds: [{v:YHAT, p: lin(t, T.land, T.land + .3), ring: lin(t, T.land, T.land + .9)}]});
+  const cells = Y.map((v, k) => ({v, a: pa*cl((dp - k + .3)/.3)}));
+  cells.push({v:YHAT, kind: t >= T.land ? 'pred' : 'ask', a:pk});
+  const tw = trainWindow(t);
+  const win = t < T.predWin[0] ? {k:tw.k, a:tw.a, emph:{lag:1, a:emphasis(t)}} : {k:N, a:pk, targets:[]};
+  TP.draw(o, cells, {win});
+}
+
+function trainTable(t, o){
+  const head = P(t, ...T.head);
+  if (head <= 0) return;
+  const f = tableFocus(t);
+  TB.group(o, 'lag_1', 'lag_3', 'features  X', {a:head*f});
+  TB.group(o, 'y', 'y', 'target  y', {c:'target', a:head*f});
+  TB.header(o, head*f);
+  for (let i = 0; i < NR; i++){
+    TB.rowBg(o, i, lin(t, RS[i], RS[i] + .15)*f);
+    TB.sweep(o, i, cl(1 - Math.abs(t - (T.sweep + i*.12))/.3));
+    const r = ROWS[i];
+    for (const key of ['index', ...KEYS]){
+      const s = cellState(t, i, key);
+      TB.value(o, i, key, key === 'index' ? EX.date(r.k) : r[key], {a:s.a*f, flash:s.flash});
+    }
+  }
+  const tw = trainWindow(t);
+  if (tw.a > 0 && t >= RS[0]) TB.outlineRows(o, tw.i, tw.i, {a:tw.a});
+  let last = 0;
+  for (let j = 0; j < NR; j++) if (t >= RS[j]) last = j;
+  TB.outlineCol(o, 'lag_1', last, {a:emphasis(t)});
+  TB.bracket(o, 0, NR - 1, NR + ' rows', {a:P(t, ...T.count)*f});
+}
+
+function estimator(t, o){
+  const a = P(t, ...T.model);
+  if (a <= 0) return;
+  const predOn = P(t, ...T.predCode);
+  MD.draw(o, {a,
+    codes: [{s:'.fit(X, y)', a:P(t, ...T.fitArrow)*(1 - predOn)}, {s:'.predict(X)', a:predOn, c:'targetText', strong:true}],
+    bars: [{p:lin(t, ...T.fitBar), a:1 - predOn}, {p:lin(t, ...T.predBar), c:'target', a:predOn}]});
+  // fit: the training table feeds the estimator
+  arrow(o, TB.x1 + 88, (TB.rowY(0) + TB.rowY(NR))/2, MD.x - 8, MD.cy, P(t, ...T.fitArrow), V('series'), .85 - .45*P(t, ...T.predWin));
+}
+
+function predict(t, o){
+  const ha = P(t, ...T.predHead);
+  if (ha <= 0) return;
+  NEW.group(o, 'lag_1', 'lag_3', 'new row  X', {a:ha});
+  NEW.header(o, ha);
+  NEW.rowBg(o, 0, ha);
+  for (const f of PF) NEW.value(o, 0, f.key, f.v, {a:landed(t, f.t1), flash:flash(t, f.t1)});
+  // the new row enters the estimator, the prediction goes back to the tape
+  arrowV(o, XIN, NEW.rowY(0) + NEW.rowH + 6, XIN, MD.y - 6, P(t, ...T.predArrow), V('series'), .85, 12);
+  arrowV(o, XOUT, MD.y - 6, XOUT, TP.y1 + 10, P(t, ...T.outArrow), V('targetText'), 1, 30);
+}
+
+function chips(t, o){
+  for (const fs of FL) if (fs) for (const f of fs) fly(o, t, f);
+  for (const f of PF) fly(o, t, f);
+  fly(o, t, {t0:T.out[0], t1:T.out[1], from:[XOUT, MD.y - 14], to:[XOUT, TP.cy], v:YHAT, c:'target', size:21});
+}
+
+/* ---------------------------------------------------------------- run */
+SkfAnim.run({
+  title: 'From a time series to a training table',
+  desc: 'A time series of 10 daily sales values (12, 15, 13, 17, 20, 18, 22, 25, 23, 27) is shown as a line and as a row of ' +
+        '10 cells. A window of 3 consecutive values and the value that follows them slides over the cells; each position adds ' +
+        'a row to a training table with the columns lag_1, lag_2, lag_3 and y, where lag_1 is the most recent of the 3 values. ' +
+        'The first row is lag_1 = 13, lag_2 = 15, lag_3 = 12, y = 17, and the table ends with 7 rows. A scikit-learn ' +
+        'compatible regressor is fitted on the table to learn y from the lags. To forecast, the last 3 values form a new row ' +
+        '(lag_1 = 27, lag_2 = 23, lag_3 = 25) and the model predicts the next value, 30, which is added to the series.',
+  total: T.total,
+  height: 640,
+  still: 25.5,
+  fadeOut: T.fadeOut,
+  render(t, o){
+    header(t, o, {title:'From a time series to a training table', captions:CAPTIONS, steps:STEPS});
+    series(t, o); trainTable(t, o); estimator(t, o); predict(t, o); chips(t, o);
+  }
+});
+})();
+</script>
+</body>
+</html>
