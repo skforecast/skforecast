@@ -213,6 +213,9 @@ The main changes in this release are:
 
 + `predict` of <code>[RangeDriftDetector]</code> with `verbose=True` raised a `MarkupError` when the name of a series or of an exogenous variable, or a categorical value, had text between square brackets such as `[/kg]`. Control characters in a name are now shown escaped (for example, `\x1b`) when a forecaster or a skforecast warning is printed. ([#1565](https://github.com/skforecast/skforecast/pull/1565))
 
+*Plots*
+
++ Fixed two issues in <code>[backtesting_gif_creator]</code>: the test window of each fold was drawn one step short, so it was not visible with `steps=1`, and the returned path did not exist when `filename` had no `.gif` extension. ([#1572](https://github.com/skforecast/skforecast/pull/1572))
 
 
 ## 0.27.0 <small>Nov 11, 2026</small> { id="0.27.0" }
