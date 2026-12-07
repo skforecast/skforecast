@@ -19,8 +19,9 @@ borra con la PR que cierre la fila.
 - **Primer paso**: que Javier revise `training-matrix.html`, que fija el lenguaje visual.
   Las otras tres no se empiezan hasta que dé el visto bueno.
 - **La animación se rehízo tras dos lecturas "de usuario que no sabe de forecasting"** y
-  una comparación con las animaciones que ya existen (sección 4.1). Dura 45,2 s, más que
-  los 20 a 30 s del criterio de la sección 2: es una pregunta abierta de la sección 8.
+  una comparación con las animaciones que ya existen (sección 4.1). Dura 45,2 s, en el
+  límite superior del criterio de duración de la sección 2, que Javier subió a "de 30 a
+  45 segundos" el 2026-12-07.
 - **Lo construido se aparta del guion inicial** en los puntos de la sección 4.1: la fila
   que se predice no se añade a la tabla de entrenamiento, hay nueve rótulos en lugar de
   cinco y los pasos de la cabecera son otros.
@@ -66,8 +67,11 @@ hay que conocer sus valores futuros, que es el error más frecuente de los usuar
   lag, exógena y predicción, y el mismo dibujo de "cinta más tabla" en las cuatro.
 - **Lo dibujado es lo que devuelve el código**: nombres y orden de columnas reales
   (`lag_1`, `lag_2`, `lag_3`, `temp`, `y`, `y_step_1`...).
-- **Segmentos cortos**: de 20 a 30 segundos cada una, con los pasos en la cabecera, como
-  las animaciones de multiseries.
+- **Duración**: de 30 a 45 segundos cada una, contando la pausa final y el fundido, con
+  los pasos en la cabecera, como las animaciones de multiseries. El criterio inicial era
+  de 20 a 30 segundos; Javier lo subió el 2026-12-07, tras la revisión de la primera
+  animación: los rótulos necesitan tiempo para leerse mientras se mira el dibujo, y las
+  animaciones que ya existen duran de 36 a 51 s.
 - **Sin imágenes antiguas al lado.** Los diagramas de bloques usan otra notación, y las
   guías de multiseries ya funcionan solo con la animación.
 - **Accesibilidad**: `title` en el `iframe`, `desc` en `SkfAnim.run`, y un fotograma final
@@ -101,7 +105,8 @@ que los reproduce en la cabecera de `skf-lags.js`.
 
 Los rótulos van en inglés, como el resto de las animaciones. La 4.1 describe lo construido;
 las 4.2 a 4.4 son el guion inicial, con tiempos orientativos que no cuentan la pausa final
-(unos 4 s) ni el fundido (0,8 s).
+(unos 4 s) ni el fundido (0,8 s) y que son anteriores al criterio de duración de la
+sección 2: hay que alargarlos al construirlas.
 
 ### 4.1 `training-matrix.html` (construida)
 
@@ -285,19 +290,11 @@ sin JavaScript no se ve nada, como ya ocurre en las otras cinco páginas con ani
   reduce a un 30 %. Los números de la cinta quedan en unos 6 píxeles y los rótulos de la
   cabecera, que dibuja el motor, en unos 5, como en las demás animaciones; hay que usar la
   pantalla completa. Mejorarlo exige cambiar el motor, que queda fuera de este elemento.
-- **La duración**: el criterio de la sección 2 pide de 20 a 30 s y `training-matrix.html`
-  dura 45,2 s (la primera versión, 27,6 s). Las animaciones que ya existen duran de 36 a
-  51 s. El tiempo extra son rótulos que se pueden leer mientras se mira el dibujo (unas 3
-  palabras por segundo) y la explicación de los días sin fila. Alternativas: dejarla, o
-  recortarla a unos 38 s quitando el rótulo de los días sin fila y uniendo los dos que
-  presentan `y` y los lags. Propuesta, por valorar: dejarla y cambiar el criterio a "de 30
-  a 45 s".
 - **Propuestas para las otras tres, por valorar**: (1) sin la línea de la serie, que solo
   hace falta en la primera y ocupa unos 100 píxeles de alto; (2) la recursiva, sin tabla,
   en un escenario más bajo (por ejemplo 1280 por 460, con `--skf-ratio` en la
   incrustación); (3) rótulos de unas 14 a 19 palabras con una idea cada uno, y unos 5 s en
-  pantalla; (4) contar en cada duración la pausa final y el fundido (unos 5 s más);
-  (5) en la directa, decidir el color de cada paso: el prototipo usa `s1`, `s2` y `s3`,
-  que en las otras animaciones identifican series, y las predicciones dejarían de ser
-  todas naranjas; y (6) las mismas palabras que la primera: "Model", "trained",
+  pantalla; (4) en la directa, decidir el color de cada paso: el prototipo usa `s1`, `s2`
+  y `s3`, que en las otras animaciones identifican series, y las predicciones dejarían de ser
+  todas naranjas; y (5) las mismas palabras que la primera: "Model", "trained",
   "prediction", "New row", y la serie dentro de su panel.
