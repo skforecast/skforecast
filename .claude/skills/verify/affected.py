@@ -55,6 +55,7 @@ EXCEPTIONS = {
     "skforecast/stats/seasonal/_differencing.py": "skforecast/stats/seasonal/tests/test_seasonal.py",
     "skforecast/stats/seasonal/_seasonal_strength.py": "skforecast/stats/seasonal/tests/test_seasonal.py",
     "skforecast/utils/_pandas_compat.py": "skforecast/utils/tests/tests_utils/test_pandas_compat.py",
+    "skforecast/utils/_save_load.py": "skforecast/utils/tests/tests_utils",
 }
 HARNESS_TESTS = ".claude/hooks .claude/skills"
 STAMP_FILE = "verify_stamp.json"  # Inside the git dir: per worktree, never committed.
@@ -208,7 +209,9 @@ def tests_for_module(path, root):
     if filename == "__init__.py":
         if path == "skforecast/__init__.py":
             return "tests/test_skforecast_version.py", ""
-        return None, "none"  # Exports: covered by the AI context check.
+        # Exports: the AI context check compares them with llms-base.txt, except
+        # those of skforecast/utils/__init__.py, which it does not check.
+        return None, "none"
     if not filename.endswith(".py"):
         return None, "none"
     name = filename[:-3].lstrip("_")

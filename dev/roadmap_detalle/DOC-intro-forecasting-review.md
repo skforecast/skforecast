@@ -23,7 +23,8 @@ borra con la PR que cierre la fila.
 - **Riesgo para el tráfico, bajo** (datos verificados, sección 2): la página es la segunda
   más vista del sitio en Google Analytics (4.708 vistas de 76.829 en 2026), pero el
   buscador le trae 200 clics en 6 meses, de los que solo 48 llegan a la URL de `latest`.
-  Los otros 152 van a versiones antiguas (DOC-old-versions-canonical).
+  Los otros 152 van a versiones antiguas (DOC-old-versions-canonical, hecho en #1575; lo
+  que queda, en DOC-old-versions-followup).
 - **No se ha tocado ni se toca**: la URL, el título y la descripción de `page_meta.yml`, el
   H1, el texto de los seis encabezados con impresiones en Search Console y los nombres de
   archivo de las imágenes (sección 3). Los 24 ids de encabezado de la página siguen siendo

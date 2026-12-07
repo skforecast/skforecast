@@ -124,6 +124,8 @@ The main changes in this release are:
 
 + <code>[load_forecaster]</code> raises a `TypeError` when the file does not contain a skforecast forecaster, and a `ValueError` when `trusted` is passed with a backend other than `'skops'` (it was ignored) or when a `.skops` file contains values that <code>[save_forecaster]</code> does not write. `backend='skops'` requires skops 0.14 or later. ([#1569](https://github.com/skforecast/skforecast/pull/1569))
 
++ <code>[save_forecaster]</code> and <code>[load_forecaster]</code> are imported from `skforecast.utils`, as the documentation shows: `from skforecast.utils.utils import save_forecaster` no longer works. `skforecast.utils` also stops exposing the names that its code imports from other modules and libraries (`np`, `pd`, `Pipeline`...); the warning classes, such as `MissingValuesWarning`, are imported from `skforecast.exceptions`. ([#1573](https://github.com/skforecast/skforecast/pull/1573))
+
 *Foundation models*
 
 + The class attribute `SUPPORTED_QUANTILES` of the foundation model adapters (<code>[ChronosAdapter]</code>, <code>[TimesFM25Adapter]</code>, <code>[MoiraiAdapter]</code>...) is renamed to `supported_quantiles`, in lowercase like the other capability attributes (`allow_exog`, `max_series_per_call`...). It is also available as `supported_quantiles` in the output of <code>[get_model_info]</code>.
@@ -143,6 +145,8 @@ The main changes in this release are:
 + Revised the [Introduction to forecasting](../introduction-forecasting/introduction-forecasting.md) page and the first sections of the [Backtesting](../user_guides/backtesting.ipynb) user guide: exogenous variables are explained before the model families, the backtesting strategies use the standard terms (expanding window, rolling origin) and a new comparison of the cost and the error of the refit strategies on two series, and the images have alternative text. ([#1577](https://github.com/skforecast/skforecast/pull/1577))
 
 + Removed the FAQ page *Profiling skforecast*, an outdated profiling example run with skforecast 0.26.0. The speed of the main methods across versions is in [Benchmarking skforecast](../faq/skforecast-benchmark.ipynb). ([#1557](https://github.com/skforecast/skforecast/pull/1557))
+
++ The [API reference of `utils`](../api/utils.md) documents every function with the path it is imported from, `skforecast.utils.<name>`, so the anchors of the page change (for example, `#skforecast.utils.utils.check_y` is now `#skforecast.utils.check_y`). Links to the old anchors open the page at the top. ([#1574](https://github.com/skforecast/skforecast/pull/1574))
 
 
 **Fixed**
@@ -211,6 +215,9 @@ The main changes in this release are:
 
 + `predict` of <code>[RangeDriftDetector]</code> with `verbose=True` raised a `MarkupError` when the name of a series or of an exogenous variable, or a categorical value, had text between square brackets such as `[/kg]`. Control characters in a name are now shown escaped (for example, `\x1b`) when a forecaster or a skforecast warning is printed. ([#1565](https://github.com/skforecast/skforecast/pull/1565))
 
+*Plots*
+
++ Fixed two issues in <code>[backtesting_gif_creator]</code>: the test window of each fold was drawn one step short, so it was not visible with `steps=1`, and the returned path did not exist when `filename` had no `.gif` extension. ([#1572](https://github.com/skforecast/skforecast/pull/1572))
 
 
 ## 0.27.0 <small>Nov 11, 2026</small> { id="0.27.0" }
@@ -2477,15 +2484,15 @@ Version 0.4 has undergone a huge code refactoring. Main changes are related to i
 
 <!-- utils -->
 [utils]: ../api/utils.md
-[check_predict_input]: ../api/utils.md#skforecast.utils.utils.check_predict_input
-[expand_index]: ../api/utils.md#skforecast.utils.utils.expand_index
-[save_forecaster]: ../api/utils.md#skforecast.utils.utils.save_forecaster
-[load_forecaster]: ../api/utils.md#skforecast.utils.utils.load_forecaster
-[show_versions]: ../api/utils.md#skforecast.utils.utils.show_versions
-[transform_series]: ../api/utils.md#skforecast.utils.utils.transform_series
-[exog_to_direct]: ../api/utils.md#skforecast.utils.utils.exog_to_direct
-[exog_to_direct_numpy]: ../api/utils.md#skforecast.utils.utils.exog_to_direct_numpy
-[multivariate_time_series_corr]: ../api/utils.md#skforecast.utils.utils.multivariate_time_series_corr
+[check_predict_input]: ../api/utils.md#skforecast.utils.check_predict_input
+[expand_index]: ../api/utils.md#skforecast.utils.expand_index
+[save_forecaster]: ../api/utils.md#skforecast.utils.save_forecaster
+[load_forecaster]: ../api/utils.md#skforecast.utils.load_forecaster
+[show_versions]: ../api/utils.md#skforecast.utils.show_versions
+[transform_series]: ../api/utils.md#skforecast.utils.transform_series
+[exog_to_direct]: ../api/utils.md#skforecast.utils.exog_to_direct
+[exog_to_direct_numpy]: ../api/utils.md#skforecast.utils.exog_to_direct_numpy
+[multivariate_time_series_corr]: ../api/utils.md#skforecast.utils.multivariate_time_series_corr
 
 <!-- experimental -->
 [experimental]: ../api/experimental.md

@@ -54,7 +54,7 @@ independiente de la 3a. **Cada PR de la migración que quede
    - El docstring del módulo ("the only module of the package that looks at the pandas
      version") se reescribe.
 2. `_TZ_MISSING_FREQ_HINT` (`utils.py:85-93`) deja de ser condicional.
-3. `_add_note_pandas_3_file` (`utils.py:3659`) y los dos `try`/`except` de
+3. `_add_note_pandas_3_file` (`_save_load.py`) y los dos `try`/`except` de
    `load_forecaster` que la llaman se eliminan, con su test. El de la rama de skops ya
    sobra con el mínimo en pandas 2.3, que carga los skops de pandas 3, y su texto se
    contradice ahí (revisión independiente 5); se deja hasta entonces.
