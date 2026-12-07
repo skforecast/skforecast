@@ -564,6 +564,21 @@ Announcement Bar Styles
   border: 0;
 }
 
+/* Figures of raster images with a white background (diagrams and GIFs): a white
+   card with rounded corners, so that they look the same in the light and dark
+   themes. Used as <figure markdown="span" class="skf-figure">. */
+.md-typeset .skf-figure img {
+  box-sizing: border-box;
+  padding: 10px;
+  border-radius: 4px;
+  background-color: #fff;
+}
+.md-typeset .skf-figure figcaption {
+  max-width: 32rem;
+  margin-top: 0.4em;
+  font-size: 0.64rem;
+}
+
 /* Mermaid diagrams (javascripts/mermaid.js), centered */
 .md-typeset .skf-mermaid {
   margin: 1.5em 0;
