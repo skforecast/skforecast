@@ -4,19 +4,31 @@ Detalle de la fila DOC-forecasting-animations de [`dev/ROADMAP.md`](../ROADMAP.m
 (sección 8). La prioridad, lo que requiere y el orden están en la fila. Este fichero se
 borra con la PR que cierre la fila.
 
-## Estado vigente (2026-12-06)
+## Estado vigente (2026-12-07)
 
 - **Qué es**: sustituir las nueve imágenes que explican los lags, el entrenamiento y las
   estrategias recursiva y directa por cuatro animaciones del sistema de `docs/animations/`,
   con un único lenguaje visual. Lo decidió Javier el 2026-12-06, tras la revisión de la
   página de introducción (DOC-intro-forecasting-review): se busca la mejor solución, aunque
   suponga rediseñar y borrar, no retocar lo que hay.
-- **Estado**: solo está el diseño y el guion de este fichero. No hay nada construido. Se
-  hace en una rama nueva, después de fusionar `docs/intro-forecasting-review`.
-- **Primer paso**: que Javier valide el guion (sección 4) y la serie de ejemplo
-  (sección 3). Después se construye `training-matrix.html`, que fija el lenguaje visual, y
-  se revisa antes de hacer las otras tres.
-- **Esfuerzo estimado**: entre semana y media y dos semanas con las revisiones. Las
+- **Estado**: en la rama `docs/forecasting-animations` (sin pull request: se abre cuando
+  estén las cuatro) están el módulo común `docs/animations/skf-lags.js` y la primera
+  animación, `docs/animations/training-matrix.html`. Ninguna página la usa todavía y no se
+  ha borrado ninguna imagen. Faltan las otras tres animaciones (secciones 4.2 a 4.4), los
+  cambios en las páginas (sección 6), el borrado (sección 7) y la nota de versión.
+- **Primer paso**: que Javier revise `training-matrix.html`, que fija el lenguaje visual.
+  Las otras tres no se empiezan hasta que dé el visto bueno.
+- **Lo construido se aparta del guion inicial** en tres puntos, descritos en la sección
+  4.1: la fila que se predice no se añade a la tabla de entrenamiento, el rótulo de los
+  lags va en dos partes y la duración es de 27,6 s.
+- **Comprobado el 2026-12-07**: los números (Python 3.14.3, skforecast 0.28.0,
+  scikit-learn 1.9.1, pandas 2.3.3, sección 3); la animación en claro y en oscuro, a 1280
+  y a 390 píxeles de ancho, y con movimiento reducido; la exportación a vídeo con
+  `tools/docs/animations_to_video`; y la incrustación con el `iframe` de la sección 5 en un
+  sitio de prueba de MkDocs Material fuera del repositorio, con el tema sincronizado.
+- **Sin comprobar**: la animación dentro del sitio completo de la documentación, y en un
+  teléfono real.
+- **Esfuerzo estimado** de lo que falta: alrededor de una semana con las revisiones. Las
   animaciones del resumen probabilístico necesitaron varias rondas cada una.
 - **Sin decidir**: las preguntas de la sección 8.
 
@@ -60,7 +72,9 @@ hay que conocer sus valores futuros, que es el error más frecuente de los usuar
 ## 3. Serie de ejemplo
 
 Común a las cuatro. Los números son reales: salen de ejecutar el código con
-`LinearRegression`, `lags=3` y la serie siguiente (comprobado el 2026-12-06).
+`LinearRegression`, `lags=3` y la serie siguiente (comprobado el 2026-12-06; la tabla y la
+predicción sin exógena, otra vez el 2026-12-07). Están en `SkfLags.example`, con el código
+que los reproduce en la cabecera de `skf-lags.js`.
 
 - **Serie** (`sales`, 10 días): 12, 15, 13, 17, 20, 18, 22, 25, 23, 27.
 - **Exógena** (`temp`, 13 días: los 10 observados y 3 futuros): 14, 15, 13, 16, 18, 17, 19,
@@ -69,6 +83,10 @@ Común a las cuatro. Los números son reales: salen de ejecutar el código con
   `lag_3=12`, `y=17`.
 - **Predicción a 3 pasos sin exógena**: 30, 28, 32, tanto con `ForecasterRecursive` como
   con `ForecasterDirect(steps=3)`.
+- **El modelo ajustado** por `ForecasterRecursive` es exactamente `y = lag_3 + 5`
+  (coeficientes 0, 0 y 1; comprobado el 2026-12-07): la serie repite su forma cada 3 días
+  y sube 5. Por eso las predicciones son enteras y las dos estrategias coinciden (ver la
+  sección 8).
 - **Directo con `steps=3`**: la tabla queda en 5 filas, con los objetivos `y_step_1`,
   `y_step_2` e `y_step_3`.
 - **Con la exógena**: la predicción recursiva a 3 pasos es 29,6; 27,2; 31,6. Si `exog`
@@ -77,21 +95,44 @@ Común a las cuatro. Los números son reales: salen de ejecutar el código con
 
 ## 4. Guion de las cuatro animaciones
 
-Los rótulos van en inglés, como el resto de las animaciones. Los tiempos son orientativos.
+Los rótulos van en inglés, como el resto de las animaciones. La 4.1 describe lo construido;
+las 4.2 a 4.4 son el guion inicial, con tiempos orientativos que no cuentan la pausa final
+(unos 4 s) ni el fundido (0,8 s).
 
-### 4.1 `training-matrix.html`
+### 4.1 `training-matrix.html` (construida)
 
 Título: "From a time series to a training table". Pasos de la cabecera: Series, Lags,
-Fit, Predict. Unos 24 s.
+Fit, Predict. Dura 27,6 s: el contenido acaba en el segundo 22,6 y siguen la pausa y el
+fundido. Escenario de 1280 por 640, el de la incrustación sin `--skf-ratio`.
+
+Disposición, que es la propuesta para las cuatro: la cinta arriba, a todo el ancho, con la
+fecha sobre cada celda; la tabla de entrenamiento abajo a la izquierda; y abajo a la
+derecha, bajo el final de la cinta, la fila que se predice y el modelo.
 
 | Tiempo | Qué se ve | Rótulo |
 |---|---|---|
-| 0 a 4 s | La serie como línea y, debajo, como cinta de 10 celdas con su valor | A time series: one value per time step. |
-| 4 a 14 s | Una ventana de 3 celdas y la celda siguiente recorren la cinta; cada posición deja una fila en la tabla, con columnas `lag_1`, `lag_2`, `lag_3` e `y`. Quedan 7 filas | Each row: the 3 previous values (lags) and the value that follows them. `lag_1` is the most recent one. |
-| 14 a 18 s | La tabla entra en un nodo "Estimator" | Any scikit-learn compatible regressor learns `y` from the lags. |
-| 18 a 24 s | Las tres últimas celdas forman una fila nueva sin `y`; el modelo devuelve 30, que se añade a la cinta en el color de las predicciones | To forecast, the last 3 values form a new row and the model predicts the next step. |
+| 0 a 4 s | La línea de la serie se dibuja y, al llegar a cada punto, aparece debajo su celda de la cinta, con la fecha y el valor | A time series: one value per time step. |
+| 4 a 10 s | Una ventana de 3 celdas (azul) y la celda siguiente (naranja) se colocan al principio de la cinta, con las etiquetas `lag_3`, `lag_2`, `lag_1` e `y` debajo. Los valores de las dos primeras filas viajan de la cinta a la tabla, cruzándose: la celda más cercana a `y` va a `lag_1` | Each row holds the 3 previous values (the lags) and the value that follows them (y). |
+| 10 a 14,2 s | La ventana recorre el resto de la cinta y deja las otras 5 filas. La celda `lag_1` de la ventana y la columna `lag_1` de la tabla van resaltadas. Al acabar, una llave marca "7 rows" | lag_1 is the most recent value, lag_3 the oldest. |
+| 14,2 a 17,4 s | Aparece el nodo "Estimator" con `.fit(X, y)`; una flecha lleva la tabla al modelo, que recorre las filas | Any scikit-learn compatible regressor learns y from the lags. |
+| 17,4 a 22,6 s | La ventana se coloca sobre las 3 últimas celdas y aparece una celda "?" para el día siguiente. Los 3 valores bajan a una fila nueva de una sola línea ("new row X", con las columnas `lag_1`, `lag_2` y `lag_3`), que entra en el modelo (`.predict(X)`). El modelo devuelve 30, que sube a la cinta como celda naranja, y la línea gana el punto predicho | To forecast, the last 3 values form a new row and the model predicts the next step. |
 
-Fotograma final (`still`): cinta con la predicción, tabla completa y modelo.
+Fotograma final (`still`, segundo 25,5): cinta con la predicción, tabla completa, fila
+nueva y modelo.
+
+Lo que cambia respecto al guion inicial, y por qué:
+
+- **La fila que se predice no se añade a la tabla de entrenamiento.** Va en una tabla de
+  una fila bajo las 3 últimas celdas. Con la tabla a la izquierda, los valores tenían que
+  cruzar todo el escenario por encima de ella; así el recorrido es corto, se ve el mismo
+  cruce de `lag_1` a `lag_3` que en la primera fila, y la columna "ventana, fila, modelo,
+  predicción" es la escena que repite la animación recursiva.
+- **El rótulo de los lags va en dos partes**, para que "lag_1 is the most recent value"
+  tenga su momento y su resaltado: es el error de las imágenes antiguas.
+- **La tabla lleva las fechas como índice**, sin cabecera, como el `DataFrame` que devuelve
+  `create_train_X_y`, y las llaves "features X" y "target y" de las animaciones de
+  multiseries.
+- **La duración** pasa de unos 24 s a 27,6 s por la pausa final y el fundido.
 
 ### 4.2 `recursive-forecasting.html`
 
@@ -134,14 +175,29 @@ Título: "Exogenous variables". Pasos: Series, Training, Predict, Future values.
 - **Motor**: `docs/animations/skf-anim.js`, sin cambios. Cada animación es una página HTML
   con `SkfAnim.run({title, desc, total, height, still, render})` y `SkfAnim.header` para
   los rótulos y los pasos; las de multiseries son el modelo.
-- **Módulo común nuevo** (propuesta: `docs/animations/skf-lags.js`): la cinta con la
-  ventana deslizante, la tabla de entrenamiento con columnas reales y el nodo del modelo.
-  Lo usan las cuatro, para que el dibujo sea el mismo y una animación futura (por ejemplo,
-  de window features) lo reutilice.
+- **Módulo común** `docs/animations/skf-lags.js` (`window.SkfLags`), que se carga después
+  del motor. Solo dibuja; los tiempos los decide cada animación. Expone:
+  - `example` y `trainRows(y, lags, steps)`: la serie, la exógena y las predicciones de la
+    sección 3, y las filas de la tabla (con `steps=3`, las 5 filas del directo con
+    `y_step_1` a `y_step_3`).
+  - `tape`: la cinta. Celdas observadas, predichas, por predecir ("?"), futuras conocidas y
+    futuras sin valor; papel `series` o `exog` (segunda cinta); ventana con los lags y uno
+    o varios objetivos, que se desliza con posiciones fraccionarias.
+  - `chart`: la serie como línea, alineada con las celdas de una cinta.
+  - `table`: la tabla, con columnas de tipo índice, lag, exógena u objetivo (y color propio
+    por columna), que pueden aparecer una a una; filas y celdas se dibujan por separado.
+  - `model`: el nodo del modelo, con la llamada (`.fit(X, y)`) y la barra de progreso; con
+    `c` y `codeLine: 'sub'` sirve para tres nodos pequeños, uno por paso.
+  - `chip`, `fly`, `landed`, `flash` y `arrowV`: los valores que viajan entre las piezas.
+
+  Un prototipo desechable, fuera del repositorio, dibujó con él un fotograma de cada una
+  de las otras tres animaciones sin añadir código de dibujo (2026-12-07).
 - **Incrustación**, igual en Markdown y en cuadernos:
   `<div class="skf-anim-embed"><iframe src="../animations/<nombre>.html" title="Animation: ..." loading="lazy" allowfullscreen></iframe></div>`.
 - **Comprobación**: verlas en claro y en oscuro y a 390 píxeles de ancho, y exportarlas con
-  `tools/docs/animations_to_video` para repasarlas fotograma a fotograma.
+  `tools/docs/animations_to_video` para repasarlas fotograma a fotograma. Las capturas se
+  sacan con el Chrome y el `puppeteer-core` de esa herramienta, abriendo la página con
+  `?t=<segundos>&theme=light|dark`; en el entorno local no hay Playwright.
 
 ## 6. Cambios en las páginas
 
@@ -176,3 +232,21 @@ sin JavaScript no se ve nada, como ya ocurre en las otras cinco páginas con ani
   Se deja a la FAQ de matrices, salvo que se quiera una quinta escena.
 - **Los tres diagramas PNG de la guía de backtesting** (2021 y 2022) siguen con el estilo
   antiguo. No entran aquí; son candidatos a una animación o a un rediseño aparte.
+- **La serie de ejemplo hace que el modelo sea `y = lag_3 + 5`** (sección 3). No se ve en
+  ninguna animación, pero en la recursiva las predicciones entran como `lag_1` y `lag_2`
+  con coeficiente 0, así que el ejemplo no ilustra el "errors can accumulate" de su paso 3,
+  y recursivo y directo dan lo mismo. Alternativas: dejarla, porque las predicciones
+  enteras se leen mejor, o cambiar un par de valores para romper el patrón, con
+  predicciones con decimales. Propuesta, por valorar: dejarla.
+- **El tamaño del texto en un teléfono**: a 390 píxeles de ancho el escenario de 1280 se
+  reduce a un 30 %. Los números de la cinta quedan en unos 6 píxeles y los rótulos de la
+  cabecera, que dibuja el motor, en unos 5, como en las demás animaciones; hay que usar la
+  pantalla completa. Mejorarlo exige cambiar el motor, que queda fuera de este elemento.
+- **Propuestas para las otras tres, por valorar**: (1) sin la línea de la serie, que solo
+  hace falta en la primera y ocupa unos 100 píxeles de alto; (2) la recursiva, sin tabla,
+  en un escenario más bajo (por ejemplo 1280 por 460, con `--skf-ratio` en la
+  incrustación); (3) los rótulos de más de unos 95 caracteres, en dos partes, como el de
+  los lags; (4) contar en cada duración la pausa final y el fundido (unos 5 s más); y
+  (5) en la directa, decidir el color de cada paso: el prototipo usa `s1`, `s2` y `s3`,
+  que en las otras animaciones identifican series, y las predicciones dejarían de ser
+  todas naranjas.
