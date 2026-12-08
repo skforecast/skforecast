@@ -31,6 +31,22 @@ from ..exceptions import SaveLoadSkforecastWarning, SkforecastVersionWarning
 from ._warnings import manage_warnings
 from .utils import _get_source_code
 
+# NOTE: Extension of the file written by each backend, and backend inferred from
+# each extension when loading (`.pickle` is also read as a pickle file).
+_BACKEND_EXTENSIONS = {
+    'joblib': '.joblib',
+    'pickle': '.pkl',
+    'cloudpickle': '.cloudpickle',
+    'skops': '.skops',
+}
+_EXTENSION_BACKENDS = {
+    '.cloudpickle': 'cloudpickle',
+    '.joblib': 'joblib',
+    '.pkl': 'pickle',
+    '.pickle': 'pickle',
+    '.skops': 'skops',
+}
+
 # NOTE: Minimum version of skops for backend='skops'. It must be the minimum
 # version of skops in the `test` extra of pyproject.toml, which is the version
 # installed by the tests with the minimum versions of the dependencies.
@@ -641,8 +657,10 @@ def _read_skops_file_types(file_name: str | Path) -> dict[str, set[str]]:
     Returns
     -------
     file_types : dict
-        Name of each type (`'module.name'`, as listed by
-        `skops.io.get_untrusted_types`) and the set of loaders that build it.
+        Name of each type (`'module.name'`) and the set of loaders that build
+        it. A node is listed with its `__module__` and `__class__`, and a
+        `FunctionNode` of protocol 0 also with the module and name of its
+        `content`, which is the name `skops.io.get_untrusted_types` lists.
 
     """
 
@@ -655,8 +673,23 @@ def _read_skops_file_types(file_name: str | Path) -> dict[str, set[str]]:
         node = nodes.pop()
         if isinstance(node, dict):
             if '__loader__' in node and '__class__' in node:
-                type_name = f"{node.get('__module__')}.{node['__class__']}"
-                file_types.setdefault(type_name, set()).add(str(node['__loader__']))
+                loader = str(node['__loader__'])
+                type_names = [f"{node.get('__module__')}.{node['__class__']}"]
+                # NOTE: skops audits and builds a `FunctionNode` of protocol 0
+                # with the module and name stored in its `content`, not with
+                # `__module__` and `__class__`, so it is registered with both,
+                # and a type cannot be checked with one loader and built with
+                # another.
+                content = node.get('content')
+                if (
+                    loader == 'FunctionNode'
+                    and isinstance(content, dict)
+                    and 'module_path' in content
+                    and 'function' in content
+                ):
+                    type_names.append(f"{content['module_path']}.{content['function']}")
+                for type_name in type_names:
+                    file_types.setdefault(type_name, set()).add(loader)
             nodes.extend(node.values())
         elif isinstance(node, list):
             nodes.extend(node)
@@ -1049,27 +1082,20 @@ def save_forecaster(
 
     """
 
-    valid_backends = {'joblib', 'pickle', 'cloudpickle', 'skops'}
-    if backend not in valid_backends:
+    if backend not in _BACKEND_EXTENSIONS:
         raise ValueError(
             f"Invalid `backend` argument: '{backend}'. Valid options are: "
-            f"{', '.join(repr(b) for b in sorted(valid_backends))}."
+            f"{', '.join(repr(b) for b in sorted(_BACKEND_EXTENSIONS))}."
         )
 
-    backend_extensions = {
-        'joblib': '.joblib',
-        'pickle': '.pkl',
-        'cloudpickle': '.cloudpickle',
-        'skops': '.skops'
-    }
     # NOTE: Only a known backend extension is replaced, so that the dots in the
     # name are kept (e.g. 'model_v1.2' is saved as 'model_v1.2.joblib').
-    known_extensions = {'.joblib', '.pkl', '.pickle', '.cloudpickle', '.skops'}
     file_name = Path(file_name)
-    if file_name.suffix.lower() in known_extensions:
-        file_name = file_name.with_suffix(backend_extensions[backend])
+    extension = _BACKEND_EXTENSIONS[backend]
+    if file_name.suffix.lower() in _EXTENSION_BACKENDS:
+        file_name = file_name.with_suffix(extension)
     else:
-        file_name = file_name.with_name(file_name.name + backend_extensions[backend])
+        file_name = file_name.with_name(file_name.name + extension)
 
     # Save forecaster
     if backend == 'joblib':
@@ -1356,30 +1382,21 @@ def load_forecaster(
 
     """
 
-    extension_backend_map = {
-        '.cloudpickle': 'cloudpickle',
-        '.joblib': 'joblib',
-        '.pkl': 'pickle',
-        '.pickle': 'pickle',
-        '.skops': 'skops',
-    }
-    valid_backends = {'joblib', 'pickle', 'cloudpickle', 'skops'}
-
     backend_inferred = backend is None
     if backend is None:
         suffix = Path(file_name).suffix.lower()
-        if suffix not in extension_backend_map:
+        if suffix not in _EXTENSION_BACKENDS:
             raise ValueError(
                 f"Cannot infer backend from file extension '{suffix}'. "
                 f"Recognized extensions: "
-                f"{', '.join(repr(e) for e in sorted(extension_backend_map))}. "
+                f"{', '.join(repr(e) for e in sorted(_EXTENSION_BACKENDS))}. "
                 f"Provide the `backend` argument explicitly."
             )
-        backend = extension_backend_map[suffix]
-    elif backend not in valid_backends:
+        backend = _EXTENSION_BACKENDS[suffix]
+    elif backend not in _BACKEND_EXTENSIONS:
         raise ValueError(
             f"Invalid `backend` argument: '{backend}'. Valid options are: "
-            f"{', '.join(repr(b) for b in sorted(valid_backends))}."
+            f"{', '.join(repr(b) for b in sorted(_BACKEND_EXTENSIONS))}."
         )
 
     if trusted is not None:
