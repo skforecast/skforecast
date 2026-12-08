@@ -7722,11 +7722,16 @@ class ChakraTSAdapter(_AdapterBase):
             known     = known if any(k is not None for k in known) else None,
             **self.predict_kwargs,
         )
+        if len(forecasts) != len(names):
+            raise ValueError(
+                "ChakraTS returned an unexpected number of forecasts: "
+                f"{len(forecasts)}. Expected {len(names)}."
+            )
 
         quantile_indices = _match_quantile_indices(query_levels, requested)
         expected_shape = (steps, len(query_levels))
         predictions = {}
-        for name, forecast in zip(names, forecasts, strict=True):
+        for name, forecast in zip(names, forecasts):
             values = np.asarray(forecast)
             if values.shape != expected_shape:
                 raise ValueError(
