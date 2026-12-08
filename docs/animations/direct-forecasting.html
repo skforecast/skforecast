@@ -55,7 +55,7 @@ const T = {
   panel:[0.1,0.6], ask:[1.0,1.3,1.6], models:[2.3,2.9,3.5],
   head:[4.8,5.3], wlags:[5.1,5.5], wy:[5.8,6.2,6.6],
   lag0:7.3, lagGap:.35, lagDur:.6, y0:8.7, yGap:.85, yDur:.8,
-  count:[14.9,15.3], winOut:[15.2,15.6], focusOut:[23.3,23.7],
+  count:[14.6,15.0], winOut:[15.2,15.6], focusOut:[23.3,23.7],
   tableOut:[24.2,24.6], pwin:[24.6,25.0], pwy:[25.0,25.4], phead:[24.9,25.4], prow:25.5, pfly0:26.2, pGap:.9, pDur:.8,
   inArrow:[30.9,31.4], bar:[31.4,32.4], outArrow:[32.2,32.6], yhat:32.6, up:[33.6,34.6], legend:[34.9,35.3],
   result:[37.0,37.4], group:[37.3,37.8], mech:[38.0,38.6,39.3], mechDur:.5,
@@ -186,8 +186,8 @@ function trainTable(t, o){
 
 function models(t, o){
   const predOn = P(t, ...T.inArrow), tf = 1 - P(t, ...T.tableOut);
-  // who trains them: the forecaster, in one call
-  o.push(text(MD[0].x + 4, MD[0].y - 12, 'forecaster.fit() trains the 3 models', {size:14, fill:V('muted'), op:P(t, FIT[0].t0 - .3, FIT[0].t0 + .1)*tf}));
+  // who trains them: the forecaster, in one call, and what they are
+  o.push(text(MD[0].x + 4, MD[0].y - 12, 'forecaster.fit() trains ' + H + ' copies of the same regressor', {size:14, fill:V('muted'), op:P(t, FIT[0].t0 - .3, FIT[0].t0 + .1)*tf}));
   MD.forEach((m, i) => {
     const a = P(t, T.models[i], T.models[i] + .5), ft = FIT[i], done = P(t, ft.done, ft.done + .25);
     if (a <= 0) return;
@@ -245,10 +245,11 @@ function mechanism(t, o){
   const x0 = TP.cx(N - 2), xe = XT.x1 + 8, yl = XT.y - 18, x1 = YT.cx('y');
   o.push(`<path d="M${TP.x(N - L) + 4} ${y0 - 1} v5 H${TP.x(N - 1) + TP.w - 4} v-5" style="fill:none;stroke:${V('series')};stroke-width:2;stroke-linecap:round;stroke-linejoin:round" opacity="${r2(op*lin(mp(0), 0, .3))}"/>`);
   elbow(o, x0, y0 + 4, xe, yl, mp(0), V('series'), op);
-  o.push(text(xe + 18, yl + 21, 'the last 3 observed values, in every row', {size:14, fill:V('muted'), op:mp(0)}));
+  o.push(text(xe + 18, yl + 21, 'the last 3 observed values, in every row:', {size:14, fill:V('muted'), op:mp(0)}));
+  o.push(text(xe + 18, yl + 39, 'lag_1 is always ' + EX.date(N - 1) + ', the last observed day', {size:14, fill:V('muted'), op:mp(0)}));
   arrowV(o, x1, YT.y - 32, x1, y0, mp(1), V('targetText'), op, 8);
   o.push(text(x1 - 14, YT.y - 44, 'to the series', {size:14, anchor:'end', fill:V('targetText'), op:mp(1)}));
-  o.push(text(MD[0].x1 - 4, XT.rowY(H) + 28, 'the cost: ' + H + ' models to train', {size:14, anchor:'end', fill:V('muted'), op:mp(2)}));
+  o.push(text(MD[0].x1 - 4, XT.rowY(H) + 28, 'the cost: ' + H + ' models to train instead of 1', {size:15, weight:700, anchor:'end', fill:V('fg'), op:mp(2)}));
 }
 
 function chips(t, o){
@@ -265,12 +266,12 @@ SkfAnim.run({
         'and model 3 predicts 3 days ahead). To train them, a window with 3 lags and 3 targets, the values of the 3 days ' +
         'that follow, slides over the series, and each position adds a row to a training table with the columns lag_1, ' +
         'lag_2, lag_3, y_step_1, y_step_2 and y_step_3. The first row is lag_1 = 13, lag_2 = 15, lag_3 = 12, y_step_1 = 17, ' +
-        'y_step_2 = 20, y_step_3 = 18, and the table ends with 5 rows. forecaster.fit() trains the 3 models, each one with the ' +
+        'y_step_2 = 20, y_step_3 = 18, and the table ends with 5 rows. forecaster.fit() trains the 3 models, 3 copies of the same regressor, each one with the ' +
         'same lags and a different target: the value 1, 2 or 3 days after the lags. To predict, the training table leaves and 3 new rows ' +
         'are formed, one per day to predict (Jan 11, Jan 12 and Jan 13), all with the same lags, the last 3 observed ' +
-        'values (lag_1 = 27, lag_2 = 23, lag_3 = 25). Each row enters its own model, and the 3 models predict 30, 28 and ' +
+        'values (lag_1 = 27, lag_2 = 23, lag_3 = 25): in every row, lag_1 is Jan 10, the last observed day. Each row enters its own model, and the 3 models predict 30, 28 and ' +
         '32 at the same time: no prediction is used as a lag. The predictions fill in the 3 days of the series. Direct ' +
-        'forecasting avoids reusing predictions, at a cost: one model to train for each day to predict.',
+        'forecasting avoids reusing predictions, at a cost: one model to train for each day to predict, 3 instead of 1.',
   total: T.total,
   height: 640,
   still: 43.5,

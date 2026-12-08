@@ -34,7 +34,7 @@ borra con la PR que cierre la fila.
   fotogramas: dos "de usuario que no sabe de forecasting"; a petición de Javier, dos "de
   quien lee la página de introducción", con el texto de la página y la primera animación
   delante; y una revisión final en busca de errores y de malas interpretaciones. La
-  escalera, posterior, pasó una sexta lectura. La tercera pasó tres: una de cada clase.
+  escalera, posterior, pasó una sexta lectura. La tercera pasó cinco: una de usuario y una de lector antes de corregirla, la revisión final, y otra de usuario y otra de lector sobre la versión corregida.
 - **Para la página** (sección 6), de esas dos últimas lecturas: el párrafo que precede a la
   animación recursiva habla de *t+n-1* y *t+n* y no menciona los lags, que es un solo
   modelo, el riesgo ni que `ForecasterRecursive` hace el bucle; conviene reescribirlo al
@@ -340,7 +340,7 @@ Qué devuelve el código (comprobado el 2026-12-08 con las versiones de "Estado 
 | 0 a 4,6 s | El panel de la serie ("Daily sales", "10 days observed") con tres celdas "?" (días 11 a 13). Aparecen tres nodos, "Model 1", "Model 2" y "Model 3" ("predicts 1 day ahead", "2 days ahead", "3 days ahead"), "not trained"; al aparecer cada uno parpadea el "?" de su día | Direct forecasting: the next 3 days are predicted by 3 models, one per day. |
 | 4,6 a 11,8 s | La cabecera de la tabla ("Training table", "features X", "targets: one per day to predict") y una ventana con los 3 lags y 3 objetivos (`y_step_1`, `y_step_2`, `y_step_3`) sobre los seis primeros días. Se forma la primera fila: los lags deprisa y, uno a uno, los tres objetivos (17, 20, 18) | To train them, each row has 3 lags and 3 targets: the values of the 3 days that follow. |
 | 11,8 a 15,6 s | La ventana recorre la serie y la tabla se completa deprisa. Nota al pie: "5 rows: each one needs 3 lags and the 3 days after them" | The window slides over the series and fills the training table: 5 rows. |
-| 15,6 a 24,2 s | Sobre los nodos, "forecaster.fit() trains the 3 models". Los modelos se entrenan de uno en uno: se resalta la columna objetivo de cada uno y se atenúan las otras dos; una llave abarca las 5 filas y de ella sale una flecha a cada modelo; `.fit(X, y_step_1)`, barra azul, "trained". El segundo va más despacio | Each model learns a different target: the value 1, 2 or 3 days after the lags. |
+| 15,6 a 24,2 s | Sobre los nodos, "forecaster.fit() trains 3 copies of the same regressor". Los modelos se entrenan de uno en uno: se resalta la columna objetivo de cada uno y se atenúan las otras dos; una llave abarca las 5 filas y de ella sale una flecha a cada modelo; `.fit(X, y_step_1)`, barra azul, "trained". El segundo va más despacio | Each model learns a different target: the value 1, 2 or 3 days after the lags. |
 | 24,2 a 30,6 s | La tabla de entrenamiento se retira, y con ella las llamadas `.fit`; los modelos se quedan en su sitio. La ventana va al final de la serie (25, 23, 27 y los tres "?"). En el lugar de la tabla se forma "New rows" ("one per day to predict, built by forecaster.predict()"): tres filas, "step 1" a "step 3", con sus fechas y los mismos lags | To predict, every model gets the same lags: the last 3 observed values. |
 | 30,6 a 37,0 s | Las tres filas entran a la vez, cada una en su modelo (`.predict(X)`, barra naranja); salen 30, 28 y 32 a la columna `y` y suben a la vez a la serie ("+ 3 predicted"). Los nueve lags de las filas se tiñen de azul, con un contorno y la leyenda "every lag is an observed value: no prediction is reused" | Each model predicts its own day. No prediction is used as a lag. |
 | 37,0 a 45,0 s | Fotograma final | Direct forecasting avoids reusing predictions, at a cost: one model to train for each day to predict. |
@@ -356,8 +356,9 @@ Fotograma final (`still`, segundo 43,5): la serie con las tres predicciones y su
 ("predictions"); las tres filas idénticas, con los lags en azul y su contorno (en la
 recursiva dibujaban la escalera naranja); los tres carriles con sus flechas; una llave
 bajo los días 8 a 10 unida a las columnas de lags, "the last 3 observed values, in every
-row"; la leyenda; una flecha "to the series", sin vuelta a las filas; y, bajo los modelos,
-"the cost: 3 models to train".
+row: lag_1 is always Jan 10, the last observed day"; la leyenda; una flecha "to the
+series", sin vuelta a las filas; y, bajo los modelos, en negrita, "the cost: 3 models to
+train instead of 1".
 
 Las cinco decisiones de Javier (2026-12-08):
 
@@ -379,24 +380,34 @@ Las cinco decisiones de Javier (2026-12-08):
 5. **El último rótulo dice un solo coste**, un modelo por día. El horizonte fijo solo
    aparece en la nota de la tabla, "(lags=3, steps=3)".
 
-En qué se aparta del guion que Javier valoró, y por qué (casi todo sale de dos lecturas de
-agentes que solo veían los fotogramas: una "de usuario que no sabe de forecasting" y otra
-"de quien lee la página de introducción", con el texto de la página y las dos primeras
-animaciones delante):
+En qué se aparta del guion que Javier valoró, y por qué (casi todo sale de las lecturas
+de agentes que solo veían los fotogramas: "de usuario que no sabe de forecasting" y "de
+quien lee la página de introducción", con el texto de la página y las dos primeras
+animaciones delante; una de cada antes de corregirla y otra de cada después):
 
 - **El último rótulo no dice "horizon"**: "one model to train for each day to predict" en
   lugar de "per day of the horizon". Era una palabra nueva en el último segundo, y el
   resto de la animación dice "days to predict".
-- **Quién entrena los modelos**: sobre los nodos, "forecaster.fit() trains the 3 models".
-  Sin ese texto, `.fit(X, y_step_1)` se leía como tres llamadas que escribe el usuario.
+- **Quién entrena los modelos y qué son**: sobre los nodos, "forecaster.fit() trains 3
+  copies of the same regressor". Sin ese texto, `.fit(X, y_step_1)` se leía como tres
+  llamadas que escribe el usuario, y "Model 1" a "Model 3", como tres algoritmos
+  distintos.
 - **Las flechas del entrenamiento salen de una llave** que abarca las 5 filas, en
   abanico hacia los tres modelos. Una flecha por modelo desde la tabla se leía como "una
   fila entrena cada modelo".
 - **Los lags de "New rows" se tiñen de azul y llevan un contorno** cuando aparece la
   leyenda: es el contrapunto de la escalera naranja de la recursiva, y sin él la muestra
   azul de la leyenda no señalaba nada.
-- **"the cost: 3 models to train"** en el fotograma final: nada dibujaba el coste del que
-  habla el último rótulo.
+- **"the cost: 3 models to train instead of 1"** en el fotograma final, en negrita: nada
+  dibujaba el coste del que habla el último rótulo. Una primera versión, en gris y sin
+  "instead of 1", pasaba inadvertida y no se leía como un coste: los tres modelos están
+  en pantalla desde el principio.
+- **"lag_1 is always Jan 10, the last observed day"**, segunda línea de la etiqueta de la
+  llave. Las cinco lecturas tropezaron con lo mismo: en las filas de los días 12 y 13,
+  `lag_1` = 27 no es el valor del día anterior, que es como la página y la primera
+  animación definen el lag 1, y la fila parece un error o la fecha parece la de los lags.
+  Es lo que devuelve `create_predict_X()` y es la idea de la estrategia; la línea lo dice
+  con el dato.
 - **Cada modelo se une a su día al presentarse**: el "?" de su día parpadea con él.
 - **La cabecera de la tabla aparece al empezar el segundo rótulo**, que dice "each row":
   en el guion la tabla no existía hasta que llegaba la primera fila.
@@ -404,17 +415,25 @@ animaciones delante):
   tabla**: los nodos quedaban unos segundos junto a media pantalla vacía y con una
   llamada que ya no tocaba.
 - **Tiempos**: el segundo rótulo dura 1,2 s más (17 palabras y la primera fila, que se
-  forma valor a valor) y el final empieza medio segundo antes.
+  forma valor a valor) y el final empieza medio segundo antes. La nota al pie de la tabla
+  ("5 rows: ...") aparece en cuanto llega la última fila, con el rótulo que dice "5 rows"
+  todavía en pantalla.
 
 Lo que las lecturas señalan y no se ha cambiado:
 
-- **En las filas de los días 12 y 13, `lag_1` = 27 no es "el día anterior"**: es el valor
-  de 2 y de 3 días antes. Es lo que devuelve `create_predict_X()`, y es justo la idea
-  (todos los modelos parten de los mismos valores observados), pero quien trae de la
-  recursiva "lag_1 es ayer" puede extrañarse.
-- **Tres filas idénticas en lugar de una**: por la misma razón.
+- **La explicación de `lag_1` = 27 llega al final** (segundo 38), y la duda nace cuando
+  se forman las filas (segundo 26). Entre medias lo dicen el quinto rótulo ("the same
+  lags: the last 3 observed values") y la ventana sobre la serie.
+- **Tres filas idénticas en lugar de una**: es lo que devuelve `create_predict_X()`, una
+  por modelo; los dos últimos lectores dicen que tuvieron que adivinar el porqué.
 - **Las predicciones son las de la recursiva** (30, 28, 32; decisión 4): quien compare las
-  dos animaciones puede concluir que las dos estrategias dan siempre lo mismo.
+  dos animaciones puede concluir que las dos estrategias dan siempre lo mismo, o
+  preguntarse qué gana. El último lector de la página lo da como lo más grave.
+- **Por qué es malo reutilizar predicciones** no lo dice esta animación (lo dice el
+  séptimo rótulo de la recursiva, "later steps can inherit its error") ni el texto de la
+  sección (sección 6). Quien la ve sin la recursiva no sabe qué se evita.
+- **El horizonte fijo** no aparece (decisión 5), y la recursiva dice "as many days as
+  needed": los lectores preguntan si se puede predecir un cuarto día.
 - **La salida tiene varios nombres**: `y_step_1` a `y_step_3` al entrenar, `y` al predecir
   y "prediction" en los rótulos (sección 8).
 - **`forecaster.predict()` no lleva `steps`**, y en la recursiva es `predict(steps=3)`: es
@@ -426,9 +445,16 @@ Lo que las lecturas señalan y no se ha cambiado:
 - "No prediction is used as a lag" se sostiene en el texto, el bloque azul y la leyenda:
   no hay nada que se mueva para enseñar una ausencia.
 
-El lector de la página dice que la diferencia con la recursiva se ve solo con los dos
-fotogramas finales (un modelo y un ciclo frente a tres carriles sin vuelta). Ninguna de
-las dos lecturas encontró números, fechas ni etiquetas equivocados.
+El primer lector de la página dice que la diferencia con la recursiva se ve solo con los
+dos fotogramas finales (un modelo y un ciclo frente a tres carriles sin vuelta). Ninguna
+de las cinco lecturas encontró números, fechas ni etiquetas equivocados. Las dos
+lecturas sobre la versión corregida (2026-12-08, 90 fotogramas cada una; la de lector, a
+937 píxeles de ancho) explican bien con sus palabras qué es la estrategia, en qué se
+diferencia de la recursiva y qué cuesta; el rótulo que mejor se ve es el cuarto (la
+columna resaltada con su `.fit`) y los que solo se entienden por el texto son la segunda
+frase del sexto y el séptimo. De ellas salen el texto de `lag_1`, el del coste, "3 copies
+of the same regressor" y el adelanto de la nota al pie; después de esos cuatro cambios
+no ha habido otra lectura.
 
 La revisión final (2026-12-08) fue una tercera lectura de un agente en busca de errores y
 de malas interpretaciones, con los números de esta sección delante y 90 fotogramas, uno
