@@ -20,7 +20,8 @@
      - chart: the same series as a line, aligned with the cells of a tape.
      - table: a training table with the real column names and order.
      - model: the node of the model.
-     - chip, fly, arrowV: values that travel between the pieces.
+     - chip, fly, arrowV, elbow: values that travel between the pieces, and
+              the arrows that join them.
 
    Colors are the roles of skf-anim.css: observed values are neutral, lags use
    `lag`, exogenous variables `exog`, and both the target and the predictions
@@ -50,6 +51,15 @@
 (function(){
 "use strict";
 const {cl, ease, lin, lerp, r2, V, esc, mw, text, rect, line, circle, path, polyline} = SkfAnim;
+
+/* Arrow that leaves down and arrives sideways (to the left or to the right),
+   with a rounded corner of radius r, drawn up to progress p. */
+function elbow(o, x0, y0, x1, y1, p, color, op = 1, r = 12){
+  if (p <= 0 || op <= 0) return;
+  const d = x1 < x0 ? -1 : 1;
+  o.push(`<path d="M${r2(x0)} ${r2(y0)} V${r2(y1 - r)} Q${r2(x0)} ${r2(y1)} ${r2(x0 + d*r)} ${r2(y1)} H${r2(x1)}" pathLength="1" style="fill:none;stroke:${color};stroke-width:2;stroke-dasharray:${r2(p)} 1;stroke-linecap:round" opacity="${r2(op)}"/>`);
+  if (p > .96) o.push(`<path d="M${r2(x1)} ${r2(y1)} l${-9*d} -5 v10 z" style="fill:${color}" opacity="${r2(op*lin(p, .96, 1))}"/>`);
+}
 
 const INK = '#2a1600';                                  // text over a solid `target` fill
 const ink = c => c === 'target' ? 'targetText' : c;     // text color of a role
@@ -333,33 +343,36 @@ function table(cfg){
 /* The node of the model.
 
    cfg: x, y, w, h, title, sub, c (role of its border, for one model per step),
-        codeLine ('title', the default, or 'sub').
+        codeLine ('title', the default, or 'sub'), compact (a lower node, for
+        several models one under another).
    draw(o, {a, codes, bars, status}): codes = [{s, a, c, strong}] are the calls
    ('.fit(X, y)'), shown at the right of the title or, in a narrow node without
    `sub`, under it (codeLine: 'sub'); bars = [{p, c, a}] are the progress bars
    at the bottom (p from 0 to 1); status = [{s, a, strong}] are the states
    shown at the right of the `sub` line ('training', 'trained'). */
 function model(cfg){
-  const M = Object.assign({w:400, h:92, title:'Model', sub:'', c:'border', codeLine:'title'}, cfg);
+  const M = Object.assign({w:400, h: cfg.compact ? 58 : 92, title:'Model', sub:'', c:'border', codeLine:'title'}, cfg);
   M.x1 = M.x + M.w; M.y1 = M.y + M.h; M.cx = M.x + M.w/2; M.cy = M.y + M.h/2;
+  // margin, baseline and size of the title, baseline of the second line, bar
+  const G = M.compact ? {pad:18, ty:23, ts:17, sy:41, by:10, rx:11} : {pad:22, ty:34, ts:19, sy:57, by:17, rx:12};
 
   M.draw = (o, opt = {}) => {
     const a = opt.a ?? 1;
     if (a <= 0) return;
-    o.push(rect(M.x, M.y, M.w, M.h, {rx:12, fill:V('panel'), stroke:V(M.c), sw:1.5, op:a}));
-    o.push(text(M.x + 22, M.y + 34, M.title, {size:19, weight:700, op:a}));
-    if (M.sub) o.push(text(M.x + 22, M.y + 57, M.sub, {size:13, fill:V('muted'), op:a}));
+    o.push(rect(M.x, M.y, M.w, M.h, {rx:G.rx, fill:V('panel'), stroke:V(M.c), sw:1.5, op:a}));
+    o.push(text(M.x + G.pad, M.y + G.ty, M.title, {size:G.ts, weight:700, op:a}));
+    if (M.sub) o.push(text(M.x + G.pad, M.y + G.sy, M.sub, {size:13, fill:V('muted'), op:a}));
     const under = M.codeLine === 'sub';
     for (const c of opt.codes || []){
-      o.push(text(under ? M.x + 22 : M.x1 - 22, M.y + (under ? 57 : 34), c.s, {size:14, cls:'m', weight: c.strong ? 700 : 400,
+      o.push(text(under ? M.x + G.pad : M.x1 - G.pad, M.y + (under ? G.sy : G.ty), c.s, {size:14, cls:'m', weight: c.strong ? 700 : 400,
         anchor: under ? 'start' : 'end', fill:V(c.c || 'fg'), op:a*(c.a ?? 1)}));
     }
     for (const c of opt.status || []){
-      o.push(text(M.x1 - 22, M.y + 57, c.s, {size:13.5, weight: c.strong ? 700 : 400, anchor:'end', fill:V(c.strong ? 'fg' : 'muted'), op:a*(c.a ?? 1)}));
+      o.push(text(M.x1 - G.pad, M.y + G.sy, c.s, {size:13.5, weight: c.strong ? 700 : 400, anchor:'end', fill:V(c.strong ? 'fg' : 'muted'), op:a*(c.a ?? 1)}));
     }
-    const bw = M.w - 44;
-    o.push(rect(M.x + 22, M.y1 - 17, bw, 4, {rx:2, fill:V('grid'), op:a}));
-    for (const b of opt.bars || []) o.push(rect(M.x + 22, M.y1 - 17, bw*cl(b.p), 4, {rx:2, fill:V(b.c || 'series'), op:a*(b.a ?? 1)}));
+    const bw = M.w - 2*G.pad;
+    o.push(rect(M.x + G.pad, M.y1 - G.by, bw, 4, {rx:2, fill:V('grid'), op:a}));
+    for (const b of opt.bars || []) o.push(rect(M.x + G.pad, M.y1 - G.by, bw*cl(b.p), 4, {rx:2, fill:V(b.c || 'series'), op:a*(b.a ?? 1)}));
   };
   return M;
 }
@@ -398,5 +411,5 @@ function arrowV(o, x0, y0, x1, y1, p, color, op = 1, bend = 30){
   if (p > .96) o.push(`<path d="M${r2(x1)} ${r2(y1)} l-5 ${-s*9} h10 z" style="fill:${color}" opacity="${r2(op*lin(p, .96, 1))}"/>`);
 }
 
-window.SkfLags = {example, trainRows, panel, tape, chart, table, model, chip, fly, landed, flash, arrowV};
+window.SkfLags = {example, trainRows, panel, tape, chart, table, model, chip, fly, landed, flash, arrowV, elbow};
 })();

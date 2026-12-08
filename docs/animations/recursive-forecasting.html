@@ -23,7 +23,7 @@
 (function(){
 "use strict";
 const {ease, lin, P, V, r2, text, rect, arrow, header} = SkfAnim;
-const {example: EX, panel, tape, chart, table, model, fly, landed, flash, arrowV} = SkfLags;
+const {example: EX, panel, tape, chart, table, model, fly, landed, flash, arrowV, elbow} = SkfLags;
 
 /* ------------------------------------------------------------------ data */
 // Daily sales, 10 days, and the 3 predictions of
@@ -118,14 +118,6 @@ function stair(o, t){
   if (a1 > 0 && a2 < 1) o.push(`<path d="M${xa} ${y1} H${xb} V${y2 - d} H${xa} Z" style="${st}" opacity="${r2(a1*(1 - a2))}"/>`);
   if (a2 > 0) o.push(`<path d="M${xa} ${y1} H${xb} V${y2 + d} H${xc} V${y3} H${xa} Z" style="${st}" opacity="${r2(a2)}"/>`);
 }
-// Arrow that leaves down and arrives sideways, drawn up to progress p.
-function elbow(o, x0, y0, x1, y1, p, color, op = 1, r = 12){
-  if (p <= 0 || op <= 0) return;
-  const d = x1 < x0 ? -1 : 1;
-  o.push(`<path d="M${x0} ${y0} V${y1 - r} Q${x0} ${y1} ${x0 + d*r} ${y1} H${x1}" pathLength="1" style="fill:none;stroke:${color};stroke-width:2;stroke-dasharray:${r2(p)} 1;stroke-linecap:round" opacity="${r2(op)}"/>`);
-  if (p > .96) o.push(`<path d="M${x1} ${y1} l${-9*d} -5 v10 z" style="fill:${color}" opacity="${r2(op*lin(p, .96, 1))}"/>`);
-}
-
 /* ----------------------------------------------------------------- scenes */
 function series(t, o){
   const pa = P(t, ...T.panel), sub = N + ' days observed', done = ST.filter(st => t >= st.up[1]).length;
