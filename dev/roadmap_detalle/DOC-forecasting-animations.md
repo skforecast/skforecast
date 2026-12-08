@@ -13,16 +13,13 @@ borra con la PR que cierre la fila.
   suponga rediseñar y borrar, no retocar lo que hay.
 - **Estado**: en la rama `docs/forecasting-animations` (sin pull request: se abre cuando
   estén las cuatro) están el módulo común `docs/animations/skf-lags.js` y tres animaciones:
-  `training-matrix.html` (sección 4.1) y `recursive-forecasting.html` (sección 4.2), que
-  Javier dio por buenas el 2026-12-08, y `direct-forecasting.html` (sección 4.3), que
-  está revisando: los cambios que ha pedido están aplicados y falta que la dé por buena.
+  `training-matrix.html` (sección 4.1), `recursive-forecasting.html` (sección 4.2) y
+  `direct-forecasting.html` (sección 4.3). Javier dio por buenas las tres el 2026-12-08.
   Ninguna página las usa todavía y no se ha borrado ninguna imagen. Faltan
   la cuarta animación (sección 4.4), los cambios en las páginas (sección 6), el borrado
   (sección 7) y la nota de versión.
-- **Primer paso**: que Javier dé por buena la tercera animación, y la nueva composición
-  de la segunda (sección 4.2). La cuarta,
-  `exogenous-variables.html`, no se empieza hasta entonces; antes hay que rehacer su guion
-  (sección 4.4).
+- **Primer paso**: que Javier valore el guion de la cuarta, `exogenous-variables.html`,
+  y sus seis decisiones (sección 4.4). No se construye hasta entonces.
 - **Decidido por Javier el 2026-12-08** para la segunda: el escenario de 1280 por 560, la
   línea de la serie se mantiene, la serie de ejemplo no cambia, aunque el modelo ajustado
   sea `y = lag_3 + 5`, y el error heredado no se dibuja con una marca: se enseña la
@@ -124,9 +121,8 @@ que los reproduce en la cabecera de `skf-lags.js`.
 ## 4. Guion de las cuatro animaciones
 
 Los rótulos van en inglés, como el resto de las animaciones. Las 4.1, 4.2 y 4.3 describen
-lo construido; la 4.4 es el guion inicial, con tiempos orientativos que no cuentan la pausa final (unos 4 s) ni el fundido
-(0,8 s) y que son anteriores al criterio de duración de la sección 2 y a lo aprendido: hay
-que rehacerlo antes de construirla.
+lo construido; la 4.4 es un guion propuesto, por valorar, rehecho el 2026-12-08 con lo
+aprendido en las tres primeras.
 
 ### 4.1 `training-matrix.html` (construida)
 
@@ -539,16 +535,97 @@ Para la página (sección 6): el párrafo que precede a la animación pone el ej
 valores y 5 modelos; conviene que diga 3. La página no menciona "last window": conviene
 una frase que una el título de la fila con `last_window` (Javier, 2026-12-08).
 
-### 4.4 `exogenous-variables.html`
+### 4.4 `exogenous-variables.html` (guion propuesto, por valorar)
 
-Título: "Exogenous variables". Pasos: Series, Training, Predict, Future values. Unos 25 s.
+Título: "Exogenous variables". Pasos de la cabecera: Series, Training, Prediction, Result.
+Unos 46 s con la pausa final y el fundido (Javier, 2026-12-08: no tiene que durar
+exactamente 45 s ni ser igual que las anteriores). No está construida: Javier valora
+antes el guion y las seis decisiones del final de esta sección. Hay un boceto desechable
+de cuatro fotogramas, hecho con el módulo común y sin cambiarlo, fuera del control de
+versiones: `tools/docs/animations_to_video/videos/exogenous-variables-review/sketch-4-frames.png`.
+
+La idea que ordena el guion: en la tabla de entrenamiento, cada fila lleva la temperatura
+del mismo día que su `y`; por eso, para predecir el día 11 hace falta la temperatura del
+día 11, que todavía no ha ocurrido. La necesidad de los valores futuros sale de la tabla,
+no se enuncia al principio.
+
+Qué devuelve el código (comprobado el 2026-12-08 con las versiones de "Estado vigente",
+`ForecasterRecursive(estimator=LinearRegression(), lags=3)` y
+`fit(y=sales, exog=temp)` con los 10 días observados):
+
+- `create_train_X_y` devuelve 7 filas con las columnas `lag_1`, `lag_2`, `lag_3` y `temp`,
+  en ese orden. El índice es la fecha de `y`, y `temp` es la temperatura de esa misma
+  fecha: la primera fila es el día 4, con 13, 15, 12, `temp` = 16 e `y` = 17.
+- El modelo ajustado ya no es `y = lag_3 + 5`: los coeficientes son -0,03; 0,011 y 0,766
+  para los lags y 0,422 para `temp`.
+- `predict(steps=3, exog=...)` con los tres valores futuros (23, 21, 24) devuelve
+  29,577603; 27,167868 y 31,597943. Se dibujan con un decimal: 29.6, 27.2 y 31.6.
+- `create_predict_X` devuelve tres filas: (27; 23; 25; `temp` 23), (29,58; 27; 23; `temp`
+  21) y (27,17; 29,58; 27; `temp` 24).
+- Con solo dos valores futuros, `predict(steps=3)` lanza `ValueError` antes de predecir
+  nada ("`exog` must have at least as many values as steps predicted, 3."), y
+  `predict(steps=2)` devuelve 29,58 y 27,17. Sin `exog`, lanza `ValueError` ("Forecaster
+  trained with exogenous variable/s. Same variable/s must be provided when predicting.").
 
 | Tiempo | Qué se ve | Rótulo |
 |---|---|---|
-| 0 a 5 s | Dos cintas: `sales` (10 días) y `temp` (13 días); las tres últimas celdas de `temp`, marcadas como conocidas de antemano | An exogenous variable: known for the past and for the days to predict. |
-| 5 a 12 s | La tabla de lags gana la columna `temp`; una guía une cada valor con la fecha de su `y` | In each row, the exogenous value is the one of the date being predicted. |
-| 12 a 20 s | Predicción recursiva de los días 11, 12 y 13: cada paso toma su celda futura de `temp`. Salen 29,6; 27,2 y 31,6 | To predict, the future values of the exogenous variable are needed: one per step. |
-| 20 a 25 s | La misma escena con solo dos valores futuros: el tercer paso se queda con un "?" y sin predicción | No future value, no prediction: `exog` must cover the whole horizon. |
+| 0 a 5,0 s | El panel "Daily sales and temperature" con la cinta `sales` (10 días y tres "?") y, debajo y alineada por fechas, la cinta `temp` (10 valores, en el color de las exógenas) | An exogenous variable is another series that can help to predict: here, the daily temperature. |
+| 5,0 a 11,5 s | La cabecera de la tabla ("Training table", "built by forecaster.fit(y=sales, exog=temp)"; "features X" abarca los lags y `temp`). La ventana sobre los días 1 a 4; la primera fila recibe deprisa sus lags y su `y`. Después un marco rodea la celda de `temp` del día 4, justo debajo de la `y`, y su valor (16) viaja despacio a la columna `temp`, que se resalta | In the training table, it adds one column: the temperature of the same day as y. |
+| 11,5 a 16,5 s | La ventana y el marco de `temp` recorren juntos las cintas y la tabla se completa deprisa. Nota al pie: "7 rows, 4 features: 3 lags and temp" | The window slides: every row takes the temperature of its own day. |
+| 16,5 a 21,5 s | Aparece el modelo; una flecha desde la tabla, `.fit(X, y)`, barra azul, "trained". Un segundo de reposo | Fit: the model learns to predict y from the lags and the temperature. |
+| 21,5 a 28,0 s | La tabla se retira y el modelo se queda. La ventana va al final de la serie (25, 23, 27 y el "?" del día 11). Se forma "New rows" con la fila del día 11: llegan sus lags y, en la columna `temp`, queda un "?". En la cinta `temp`, bajo el día 11, un hueco con "?" y el marco | To predict Jan 11, the new row needs the temperature of Jan 11: a future value. |
+| 28,0 a 34,5 s | En la cinta `temp` aparecen las tres celdas futuras (23, 21, 24), con borde discontinuo y la etiqueta "future values, known in advance". El 23 viaja a la fila; el modelo predice (`.predict(X)`) 29.6, que sube a la serie | The future values of an exogenous variable must be known in advance: here, a weather forecast. |
+| 34,5 a 40,0 s | Los días 12 y 13, deprisa: cada fila recibe sus lags (los que son predicciones, en naranja, como en la recursiva) y su `temp` (21 y 24); salen 27.2 y 31.6 | Every day to predict takes its own future value: Jan 12, then Jan 13. |
+| 40,0 a 46,5 s | Fotograma final | Exogenous variables: one more column to train with, and their future values to predict. |
+
+Disposición: el panel de arriba tiene las dos cintas, una bajo otra y con las mismas
+fechas, y entre ellas las etiquetas de la ventana (`lag_3`, `lag_2`, `lag_1`, `y`); bajo
+la cinta `temp`, la etiqueta de su marco. Debajo, dos actos, como en la directa: en el
+entrenamiento, la tabla a la izquierda (con columna de fecha, porque aquí la fecha es lo
+que une `temp` con `y`) y el modelo en el centro; en la predicción, "New rows" a la
+izquierda, el modelo en el mismo sitio y la columna `y` bajo el último día, como en la
+recursiva. Las notas de los títulos llevan las dos llamadas: `forecaster.fit(y=sales,
+exog=temp)` y `forecaster.predict(steps=3, exog=future_temp)`.
+
+Fotograma final (`still`): la serie con las tres predicciones y su marco ("predictions");
+debajo, las tres celdas futuras de `temp` con su marco y "future values, known in
+advance"; las tres filas nuevas, con la columna `temp` (23, 21, 24) contorneada en el
+mismo color y los lags que son predicciones en naranja; el modelo; la columna `y` (29.6,
+27.2, 31.6) y una flecha de ella a la serie. Sin flechas largas que vuelvan a señalar
+los predictores (Javier las quitó de la directa): el color, los valores y las fechas unen
+las celdas futuras con la columna.
+
+Las seis decisiones, por valorar:
+
+1. **Sin la línea de la serie**: dos cintas alineadas por fecha. La línea necesitaría dos
+   escalas y el alto que ocupa la segunda cinta. El escenario pasa a 1280 por 680.
+2. **Los valores futuros aparecen cuando la predicción los necesita**, no en la primera
+   escena, como en el guion inicial: así se ve por qué hacen falta.
+3. **Sin escena de fallo.** El guion inicial acababa con solo dos valores futuros y el
+   tercer paso sin predicción, pero eso no es lo que hace el código: `predict(steps=3)`
+   lanza un error antes de predecir nada. El requisito se enseña en positivo (el "?" del
+   día 11, que se resuelve cuando llegan los valores futuros) y el error queda para el
+   texto de la guía, que ya tiene un aviso. Alternativa: un cierre de 4 s con el mensaje
+   del `ValueError`, que añade texto y duración.
+4. **La predicción es recursiva y de tres días**, con los días 12 y 13 deprisa y los lags
+   que son predicciones en naranja, sin volver a explicarlos. Alternativa: predecir solo
+   el día 11, más simple, pero no se vería "un valor futuro por cada día".
+5. **Las predicciones se dibujan con un decimal** (29.6, 27.2, 31.6): son el redondeo de
+   lo que devuelve el código. Dejan de ser 30, 28 y 32 porque el modelo usa `temp`;
+   ningún rótulo dice que sean mejores.
+6. **Se mantiene `temp`**, y el sexto rótulo dice de dónde salen sus valores futuros: "a
+   weather forecast". Es un pronóstico, no un valor que se conozca con certeza, y es el
+   caso real más común. Alternativa: una variable de calendario, que sí se conoce, pero
+   cambia la serie de ejemplo, los números y el módulo.
+
+Qué hay que mirar al construirla, por lo aprendido en las otras tres: que se entiende
+sola (en la guía de exógenas no tiene las otras animaciones encima); que los lags en
+naranja no despistan a quien no ha visto la recursiva; que el "?" de `temp` bajo el día
+11 no se lee como un valor que se va a predecir; y que nadie concluye de 29.6 frente a
+30 que la exógena mejora la predicción. Como en las anteriores: revisión propia de los
+fotogramas, lecturas de agentes que solo los ven (una "de usuario" y una "de lector de
+la página") sobre la versión final, claro y oscuro, 1280 y 390 píxeles, movimiento
+reducido, incrustación y vídeo.
 
 ## 5. Construcción
 
@@ -652,9 +729,5 @@ sin JavaScript no se ve nada, como ya ocurre en las otras cinco páginas con ani
   reduce a un 30 %. Los números de la cinta quedan en unos 6 píxeles y los rótulos de la
   cabecera, que dibuja el motor, en unos 5, como en las demás animaciones; hay que usar la
   pantalla completa. Mejorarlo exige cambiar el motor, que queda fuera de este elemento.
-- **Propuestas para la de exógenas, por valorar**: (1) decidir si mantiene la línea de la
-  serie, porque la segunda cinta necesita alto (la directa la mantiene: cabe en el
-  escenario de 640); (2) las mismas reglas de rótulos, palabras y colores que las tres
-  primeras (secciones 4.2 y 4.3); y (3) el guion de la sección 4.4 es anterior a lo
-  aprendido y hay que rehacerlo antes de construirla (dura 25 s y sus rótulos no siguen
-  esas reglas).
+- **Las seis decisiones de la animación de exógenas** (sección 4.4), por valorar antes de
+  construirla.
