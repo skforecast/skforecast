@@ -19,9 +19,9 @@ borra con la PR que cierre la fila.
   - `skills/foundation-forecasting/references/adapter-parameters.md`.
   - `tools/ai/llms-base.txt`: el párrafo de foundation.
   - `docs/user_guides/foundation-forecasting-models.ipynb`: una celda de markdown.
-- **Por qué espera**: las PR #1561 y #1532 (externas, abiertas: un adaptador de
-  foundation nuevo cada una) cambian las mismas líneas. Si se cierran sin fusionar, se
-  puede hacer ya.
+- **Por qué espera**: la PR #1532 (externa, abierta: un adaptador de foundation nuevo)
+  cambia las mismas líneas. Si se cierra sin fusionar, se puede hacer ya. La otra PR
+  que las cambiaba, #1561 (ChakraTS), está fusionada (#1581).
 - **Al hacerlo**: cambia un mensaje de error y su test; hay que regenerar el contexto IA;
   la celda del notebook se edita sin reejecutar.
 - **Ya hecho**: el punto (2) de la fila original, la entrada de Added de pandas 3 (#1501)
