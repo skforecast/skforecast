@@ -1003,9 +1003,10 @@ Se vacía al publicar la 0.28.0. Todo fusionado en `0.28.x`.
   por el usuario. Con `device='auto'` el dispositivo lo elige `yhatmodels`. Comprobado el
   2026-12-08 con los pesos publicados (revisión `1338bcf`) y pandas 2.3.3 y 3.1.1: el
   backtesting de la guía da un MAE de 114,0190 en CPU, el de las salidas de #1561, y de
-  114,15 en CUDA; la guía no se reejecutó. Sin probar: MPS y el job `chakrats` de
-  `foundation-backends.yml`, que no guarda los pesos en caché y necesita el secreto
-  `YHAT_MODELS_TOKEN`. Lo que queda, en BUG-found-bool-exog-nan y FOUND-adapter-helpers.
+  114,15 en CUDA; la guía no se reejecutó. El job `chakrats` de
+  `foundation-backends.yml` pasa en `0.28.x` (ejecución 48146113424, contrato y humo):
+  no guarda los pesos en caché y usa el secreto `YHAT_MODELS_TOKEN`. Sin probar: MPS.
+  Lo que queda, en BUG-found-bool-exog-nan y FOUND-adapter-helpers.
   No tuvo fila propia.
 - PERF-predict-numpy, bloque A: #1516.
 - PERF-multiseries-names-pyarrow: #1530 (`predict` y backtesting de multiserie, del 21 al 86 %,
