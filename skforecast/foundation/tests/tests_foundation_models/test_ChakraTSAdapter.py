@@ -460,7 +460,7 @@ def test_ChakraTSAdapter_predict_ValueError_when_backend_returns_wrong_count():
     }
     adapter = ChakraTSAdapter("yhatlabs/ChakraTS-OS-10M", model=_ShortModel())
 
-    with pytest.raises(ValueError, match="zip()"):
+    with pytest.raises(ValueError, match=re.escape("zip()")):
         adapter.predict(2, context, None, None, None)
 
 
@@ -534,7 +534,9 @@ def test_ChakraTSAdapter_load_model_ImportError_when_backend_missing_no_LicenseW
     assert not any(issubclass(w.category, LicenseWarning) for w in caught)
 
 
-@pytest.mark.parametrize("installed", ["0.1.2", "0.0.9"], ids=lambda v: f"yhatmodels={v}")
+@pytest.mark.parametrize(
+    "installed", ["0.1.2", "0.0.9"], ids=lambda v: f"yhatmodels={v}"
+)
 def test_ChakraTSAdapter_load_model_ImportError_when_yhatmodels_older_than_0_1_3(
     monkeypatch, installed
 ):
@@ -598,7 +600,11 @@ def test_ChakraTSAdapter_load_model_LicenseWarning_and_forwards_arguments(
     assert caught == []
 
 
-@pytest.mark.parametrize("provider_auth", [True, False], ids=lambda v: f"requires_provider_auth={v}")
+@pytest.mark.parametrize(
+    "provider_auth",
+    [True, False],
+    ids=lambda v: f"requires_provider_auth={v}",
+)
 def test_ChakraTSAdapter_load_model_never_accepts_license_for_the_user(
     monkeypatch, provider_auth
 ):
