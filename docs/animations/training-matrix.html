@@ -64,20 +64,20 @@ const CAPTIONS = [
 const STEPS = [['Series',0,3.6],['Training table',3.6,28.3],['Fit',28.3,33.3],['Predict',33.3,99]];
 
 /* ---------------------------------------------------------------- layout */
-const PN = {x:36, y:104, w:1208, h:198};                  // panel of the series
-const TP = tape({x0:112, y:224, pitch:96, lags:L, label:EX.name, tick:EX.date, fill:'bg'});
-const CH = chart({tape:TP, y0:128, y1:192, lo:11, hi:31});
+const PN = {x:36, y:104, w:1208, h:188};                  // panel of the series
+const TP = tape({x0:112, y:214, pitch:96, lags:L, label:EX.name, tick:EX.date, fill:'bg'});
+const CH = chart({tape:TP, y0:128, y1:184, lo:11, hi:31});
 const XOUT = TP.cx(N);                                    // the day to predict
 const lagCols = () => [1, 2, 3].map(l => ({key:'lag_' + l, w:88, kind:'lag'}));
-const TB = table({x:40, y:360, rowH:28, cols:[
+const TB = table({x:40, y:366, rowH:27, cols:[
   {key:'index', w:76, kind:'index', label:'date'}, ...lagCols(), {key:'y', w:88, kind:'target', gap:14}
 ]});
 // new row: the same columns, with its y under the day to predict
-const NEW = table({x:XOUT - 322 - 76, y:360, rowH:28, cols:[
+const NEW = table({x:XOUT - 322 - 76, y:366, rowH:27, cols:[
   {key:'index', w:76, kind:'index', label:'date'}, ...lagCols(), {key:'y', w:88, kind:'target', gap:14}
 ]});
 const XIN = (NEW.cx('lag_1') + NEW.cx('lag_3'))/2;
-const MD = model({x:760, y:455, w:410, h:92, title:'Model', sub:'any scikit-learn compatible regressor'});
+const MD = model({x:760, y:462, w:410, h:92, title:'Model', sub:'any scikit-learn compatible regressor'});
 const NEWY1 = NEW.rowY(0) + NEW.rowH;                     // bottom of the new row
 
 /* ------------------------------------------------------- derived state */
@@ -126,14 +126,14 @@ function series(t, o){
   panel(o, PN.x, PN.y, PN.w, PN.h, {title:'Daily sales', note: N + ' days', a:pa});
   CH.draw(o, Y, {a: pa*focus, p: dp, guides: 1 - P(t, ...T.guidesOut),
     preds: [{v:YHAT, p: lin(t, T.land, T.land + .3), ring: lin(t, T.land, T.land + .9)}]});
-  const cells = Y.map((v, k) => ({v, a: pa*cl((dp - k + .3)/.3)}));
+  const cells = Y.map((v, k) => ({v, a: cl((dp - k + .3)/.3)}));
   // day to predict: "?" until the prediction lands (hidden while the chip arrives)
   cells.push(t >= T.land ? {v:YHAT, kind:'pred', a:pk} : {kind:'ask', a:pk, v: t > T.out[0] + .3 ? '' : undefined});
   const tw = trainWindow(t);
   const win = t < T.predWin[0]
     ? {k:tw.k, a:tw.a, lagsA:P(t, ...T.lags), targets:[{label:'y', c:'target', a:P(t, ...T.target)}], emph:lagEmph(t)}
     : {k:N, a:pk, targets:[]};
-  TP.draw(o, cells, {win});
+  TP.draw(o, cells, {a:pa, win});
   // the day to predict is the y of the new row
   TP.tag(o, N, 'y', 'target', {strong:true, a: pk*(1 - P(t, T.out[0] - .2, T.out[0]))});
   TP.tag(o, N, 'prediction', 'target', {strong:true, a: P(t, T.land + .1, T.land + .5)});
@@ -171,9 +171,9 @@ function estimator(t, o){
   if (a <= 0) return;
   const predOn = P(t, ...T.predCode), done = P(t, ...T.trained);
   MD.draw(o, {a,
-    codes: [{s:'.fit(X, y)', a:P(t, ...T.fitArrow)*(1 - P(t, ...T.predWin))}, {s:'.predict(X)', a:predOn, c:'targetText', strong:true}],
+    codes: [{s:'.fit(X, y)', a:P(t, ...T.fitArrow)*(1 - P(t, ...T.predWin)), c:'lag', strong:true}, {s:'.predict(X)', a:predOn, c:'targetText', strong:true}],
     status: [{s:'training', a:P(t, T.fitBar[0], T.fitBar[0] + .3)*(1 - done)}, {s:'trained', a:done, strong:true}],
-    bars: [{p:lin(t, ...T.fitBar), a:1 - predOn}, {p:lin(t, ...T.predBar), c:'target', a:predOn}]});
+    bars: [{p:lin(t, ...T.fitBar), c:'lag', a:1 - predOn}, {p:lin(t, ...T.predBar), c:'target', a:predOn}]});
   // fit: the training table feeds the model
   arrow(o, TB.x1 + 10, MD.cy, MD.x - 8, MD.cy, P(t, ...T.fitArrow), V('series'), .85*(1 - P(t, ...T.predWin)));
 }
