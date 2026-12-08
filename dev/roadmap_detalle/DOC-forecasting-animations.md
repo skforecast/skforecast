@@ -129,7 +129,7 @@ que se predice y el modelo.
 | 12 a 18 s | Aparece la tabla ("Training table", "built automatically by the forecaster (lags=3)") con las columnas `date`, `lag_1`, `lag_2`, `lag_3` e `y`. Los 4 valores de la primera fila viajan de uno en uno de la cinta a la tabla; mientras viaja cada uno se resaltan su celda, su etiqueta y la cabecera de su columna | Each example is a row of the training table. Its lags go from the most recent, lag_1, to the oldest. |
 | 18 a 23,9 s | La ventana avanza un día; los valores de la segunda fila viajan más deprisa y las otras 5 filas aparecen al paso de la ventana | Moving the window one day gives the next row, until the end of the series. |
 | 23,9 a 28,3 s | Un marco discontinuo rodea los 3 primeros días ("no row: fewer than 3 lags") y, bajo la tabla, "10 days - 3 lags = 7 rows" | The first 3 days have no row: there are not 3 values before them. 10 days, 7 rows. |
-| 28,3 a 33,3 s | Aparecen las llaves "features X" y "target y" sobre la tabla y el nodo "Model" ("any scikit-learn compatible regressor", `.fit(X, y)`); una flecha lleva la tabla al modelo, que recorre las filas, y el estado pasa de "training" a "trained" | Fit: the model is trained to predict y (the target) from the lags (the features, X). |
+| 28,3 a 33,3 s | Aparecen las llaves "features X" y "target y" sobre la tabla y el nodo "Model" ("any scikit-learn compatible regressor", con `.fit(X, y)` y la barra de progreso en azul); una flecha lleva la tabla al modelo, que recorre las filas, y el estado pasa de "training" a "trained" | Fit: the model is trained to predict y (the target) from the lags (the features, X). |
 | 33,3 a 39,6 s | La ventana se coloca sobre las 3 últimas celdas y aparece una celda "?" para el 11 de enero, con la etiqueta `y`. Los 3 valores bajan a una fila nueva ("New row", "the day to predict", con las mismas columnas y un "?" en `y`), que entra en el modelo (`.predict(X)`). El modelo devuelve 30 a la celda `y` de la fila, y de ahí sube a la cinta como celda naranja con la etiqueta "prediction"; la línea gana el punto predicho | To forecast the next day, the last 3 values form a new row and the model predicts its y. |
 | 39,6 a 45,2 s | Todo queda a la vista | The series has become a table: now any regression model can learn from it and forecast. |
 
@@ -155,6 +155,10 @@ Lo que cambia respecto al guion inicial, y por qué:
 - **El modelo se llama siempre "model"** (antes "Estimator", "regressor" y "model").
 - **La flecha de la tabla al modelo desaparece al predecir**, como en las animaciones de
   multiseries, para que no parezca que la tabla vuelve a entrar.
+- **Tras la revisión de Javier del 2026-12-08**: la etiqueta `sales` aparece con el panel
+  de la serie; el título de la tabla es más grande (16 píxeles, y 14 la nota) y tiene más
+  aire entre el panel y la tabla; y el ajuste usa el azul (`.fit(X, y)` y su barra), igual
+  que la predicción usa el naranja.
 
 Las dos lecturas "de usuario que no sabe de forecasting" (un agente que solo veía los
 fotogramas, uno cada 0,4 s) encontraron, sobre todo: términos usados sin explicar o antes
@@ -296,5 +300,6 @@ sin JavaScript no se ve nada, como ya ocurre en las otras cinco páginas con ani
   incrustación); (3) rótulos de unas 14 a 19 palabras con una idea cada uno, y unos 5 s en
   pantalla; (4) en la directa, decidir el color de cada paso: el prototipo usa `s1`, `s2`
   y `s3`, que en las otras animaciones identifican series, y las predicciones dejarían de ser
-  todas naranjas; y (5) las mismas palabras que la primera: "Model", "trained",
-  "prediction", "New row", y la serie dentro de su panel.
+  todas naranjas; y (5) las mismas palabras y colores que la primera: "Model", "trained",
+  "prediction", "New row", la serie dentro de su panel, y azul para `.fit` y naranja para
+  `.predict` (en la directa choca con el color por paso del punto 4).

@@ -257,9 +257,9 @@ function table(cfg){
   };
   // title over the table, with a muted note after it (opt.note)
   TB.title = (o, s, opt = {}) => {
-    const a = opt.a ?? 1, x = TB.cols[0].x + 4, y = TB.y - 36;
-    o.push(text(x, y, s, {size:14, weight:700, op:a}));
-    if (opt.note) o.push(text(x + mw(s, 14, 700) + 13, y, opt.note, {size:13, fill:V('muted'), op:a}));
+    const a = opt.a ?? 1, x = TB.cols[0].x + 4, y = TB.y - 44;
+    o.push(text(x, y, s, {size:16, weight:700, op:a}));
+    if (opt.note) o.push(text(x + mw(s, 16, 700) + 14, y, opt.note, {size:14, fill:V('muted'), op:a}));
   };
   // note in italics under the row i (for example, the number of rows)
   TB.foot = (o, i, s, a = 1) => o.push(text(TB.x0 + 4, TB.rowY(i) + TB.rowH + 20, s, {size:13.5, cls:'i', fill:V('muted'), op:a}));
