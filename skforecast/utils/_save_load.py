@@ -641,8 +641,10 @@ def _read_skops_file_types(file_name: str | Path) -> dict[str, set[str]]:
     Returns
     -------
     file_types : dict
-        Name of each type (`'module.name'`, as listed by
-        `skops.io.get_untrusted_types`) and the set of loaders that build it.
+        Name of each type (`'module.name'`) and the set of loaders that build
+        it. A node is listed with its `__module__` and `__class__`, and a
+        `FunctionNode` of protocol 0 also with the module and name of its
+        `content`, which is the name `skops.io.get_untrusted_types` lists.
 
     """
 
@@ -655,8 +657,23 @@ def _read_skops_file_types(file_name: str | Path) -> dict[str, set[str]]:
         node = nodes.pop()
         if isinstance(node, dict):
             if '__loader__' in node and '__class__' in node:
-                type_name = f"{node.get('__module__')}.{node['__class__']}"
-                file_types.setdefault(type_name, set()).add(str(node['__loader__']))
+                loader = str(node['__loader__'])
+                type_names = [f"{node.get('__module__')}.{node['__class__']}"]
+                # NOTE: skops audits and builds a `FunctionNode` of protocol 0
+                # with the module and name stored in its `content`, not with
+                # `__module__` and `__class__`, so it is registered with both,
+                # and a type cannot be checked with one loader and built with
+                # another.
+                content = node.get('content')
+                if (
+                    loader == 'FunctionNode'
+                    and isinstance(content, dict)
+                    and 'module_path' in content
+                    and 'function' in content
+                ):
+                    type_names.append(f"{content['module_path']}.{content['function']}")
+                for type_name in type_names:
+                    file_types.setdefault(type_name, set()).add(loader)
             nodes.extend(node.values())
         elif isinstance(node, list):
             nodes.extend(node)
