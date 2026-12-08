@@ -24,10 +24,10 @@ borra con la PR que cierre la fila.
   línea de la serie se mantiene y la serie de ejemplo no cambia, aunque el modelo ajustado
   sea `y = lag_3 + 5`.
 - **Las dos animaciones se apartan de su guion inicial** en los puntos de las secciones 4.1
-  y 4.2. La segunda se rehízo tras cuatro lecturas hechas por agentes que solo veían los
-  fotogramas: dos "de usuario que no sabe de forecasting" y, a petición de Javier, dos "de
+  y 4.2. La segunda se rehízo tras cinco lecturas hechas por agentes que solo veían los
+  fotogramas: dos "de usuario que no sabe de forecasting"; a petición de Javier, dos "de
   quien lee la página de introducción", con el texto de la página y la primera animación
-  delante.
+  delante; y una revisión final en busca de errores y de malas interpretaciones.
 - **Para la página** (sección 6), de esas dos últimas lecturas: el párrafo que precede a la
   animación recursiva habla de *t+n-1* y *t+n* y no menciona los lags, que es un solo
   modelo, el riesgo ni que `ForecasterRecursive` hace el bucle; conviene reescribirlo al
@@ -204,21 +204,23 @@ rows" ("one per day to predict, built by forecaster.predict(steps=3)", columnas 
 "prediction". Cada paso añade una fila, que atraviesa el modelo a su altura. Los lags que
 son predicciones van en naranja, también en la tabla, con la leyenda "a previous
 prediction, used as a lag": al final dibujan una escalera (ninguno en la primera fila,
-uno en la segunda, dos en la tercera).
+uno en la segunda, dos en la tercera). Las tres filas son las que devuelve
+`forecaster.create_predict_X(steps=3)`, con sus fechas como índice (comprobado el
+2026-12-08).
 
 | Tiempo | Qué se ve | Rótulo |
 |---|---|---|
-| 0 a 5,2 s | El panel de la serie, ya dibujada, y tres celdas "?" que aparecen una a una para los días 11, 12 y 13 | Multi-step forecasting: predicting several days ahead, not only the next one. Here, the next 3 days. |
-| 5,2 a 10,4 s | Aparece el nodo "Model", con el estado "trained once". La ventana se dibuja sobre el primer día que se predice: primero los lags (25, 23, 27, con sus etiquetas) y después `y`, sobre el "?" del día 11 | A trained model predicts one day, y, from the 3 values before it: its lags. |
+| 0 a 5,2 s | El panel de la serie, ya dibujada, y tres celdas "?" que aparecen una a una para los días 11, 12 y 13 | Multi-step forecasting: predicting the next 3 days, not only the next one. |
+| 5,2 a 10,4 s | Aparece el nodo "Model", con el estado "trained once". La ventana se dibuja sobre el primer día que se predice: primero los lags (25, 23, 27, con sus etiquetas) y después `y`, sobre el "?" del día 11 | A trained model predicts one value, y, from the 3 values before it: the lags. |
 | 10,4 a 17 s | La ventana no se mueve; los "?" de los días 12 y 13 se atenúan. Aparece la tabla con la fila "Jan 11" y los 3 valores bajan de uno en uno, cada uno resaltado mientras viaja. La fila entra en el modelo (`.predict(X)`, barra naranja) y sale 30 a la columna `y` | Jan 11: the first day to predict. Its lags are the last 3 observed values. |
-| 17 a 21 s | El 30 sube a la cinta como celda naranja, con la etiqueta "prediction" (como en la primera animación), y la línea gana el punto | The prediction joins the series, next to the observed values. |
+| 17 a 21 s | El 30 sube a la cinta como celda naranja, con la etiqueta "prediction" (como en la primera animación), y la línea gana el punto | The prediction fills in Jan 11, next to the observed values. |
 | 21 a 28,2 s | La ventana avanza un día: el 30 queda dentro y su etiqueta pasa a ser `lag_1`, resaltada, durante algo más de un segundo sin que se mueva nada más. Después el 30 baja a la tabla en naranja y su celda queda teñida; le siguen 27 y 23. El modelo devuelve 28, que sube a la cinta | Jan 12: the lags move one day. Now lag_1 is a prediction, not an observed value. |
 | 28,2 a 33,8 s | Lo mismo, más deprisa: ventana sobre 27, 30 y 28; en la fila, 28 y 30 en naranja. El modelo devuelve 32 | Jan 13: the lags move again. Two of the three are now predictions. |
-| 33,8 a 39,2 s | La ventana desaparece y un marco rodea las tres celdas predichas ("predictions"). Una marca "±" (leyenda: "a possible error, inherited by the next steps") aparece junto al 30 de la columna `y`, pasa a los dos lags que lo reutilizan, de ahí al 28 de su fila, a su lag y al 32 | The orange lags are predictions: if one is wrong, the next steps can inherit its error. |
-| 39,2 a 45 s | Cuatro flechas, una tras otra, cierran el ciclo: de la serie a las columnas de lags ("the 3 values before each day"), de las filas al modelo ("row by row"), del modelo a `y` y de `y` a la serie ("back to the series") | Recursive forecasting: one model predicts as many days as needed by reusing its own predictions. |
+| 33,8 a 39,2 s | La ventana desaparece y un marco rodea las tres celdas predichas ("predictions"). Un asterisco (leyenda: "a possible error, its own or inherited") aparece junto al 30 de la columna `y`, pasa a los dos lags que lo reutilizan, de ahí al 28 de su fila, a su lag y al 32 | The orange lags are predictions: if one is wrong, the next steps can inherit its error. |
+| 39,2 a 45 s | Cuatro flechas, una tras otra, cierran el ciclo: de una llave bajo los días 8 a 12 de la serie, los que alimentan las filas, a las columnas de lags ("the 3 values before each day"), de las filas al modelo ("row by row"), del modelo a `y` y de `y` a la serie ("back to the series") | Recursive forecasting: one model predicts as many days as needed by reusing its own predictions. |
 
 Fotograma final (`still`, segundo 43,5): la serie con las tres predicciones, las tres
-filas con su escalera naranja, las marcas "±", las dos leyendas, el modelo, la columna `y`
+filas con su escalera naranja, los asteriscos, las dos leyendas, el modelo, la columna `y`
 y las cuatro flechas del ciclo.
 
 En qué se aparta del guion que Javier valoró, y por qué (casi todo lo encontraron las
@@ -231,17 +233,20 @@ cuatro lecturas de agentes que solo veían los fotogramas):
   aprendió el modelo ("The model learned from examples like this..."): a Javier no le
   pareció claro (2026-12-08) y un lector se preguntaba si el 27 era una predicción.
 - **La ventana lleva su `y`**, como en la primera animación, y la etiqueta se mueve con
-  ella: "y" mientras el día está por predecir y "prediction" desde que llega su valor
-  hasta que la ventana avanza. En el guion, "prediction" se quedaba quieta y chocaba con
-  `lag_1`.
+  ella: "y" mientras el día está por predecir y, en el primer paso, "prediction" desde que
+  llega su valor hasta que la ventana avanza (en los otros dos avanza enseguida y se queda
+  "y"). En el guion, "prediction" se quedaba quieta y chocaba con `lag_1`.
 - **Los rótulos nombran el día ("Jan 11:") y no "Step 1:"**: el motor numera los cuatro
   pasos de la cabecera, y "② Step 1" y "③ Steps 2 and 3" se leían como una contradicción.
   "step 1" a "step 3" quedan junto a las filas, la nota de la tabla los une con
   `forecaster.predict(steps=3)` y la cabecera pasa a ser Starting point, First prediction,
   Next predictions y Result. Ningún rótulo dice "the window": dicen "the lags move".
 - **Rótulos más cortos y con más tiempo**: de 10 a 16 palabras, a unas 3 por segundo. "Any
-  horizon" pasa a "as many days as needed".
-- **El error se dibuja como una marca que se hereda**, no como un número. No hay valor real
+  horizon" pasa a "as many days as needed". El primero, que eran dos frases ("several days
+  ahead... Here, the next 3 days"), es una sola y concreta (Javier, 2026-12-08).
+- **El error se dibuja como una marca que se hereda** (un asterisco, como una nota: un
+  "±" se leía como un "30 ± n" cortado o como algo que devuelve `predict`), no como un
+  número. No hay valor real
   con el que medirlo, y con este ejemplo el modelo ajustado (`y = lag_3 + 5`) no lo
   propagaría dentro de los 3 días (sección 8): la marca enseña por dónde puede pasar un
   error en un modelo cualquiera, y el rótulo dice "can inherit". Es la única parte de la
@@ -264,10 +269,13 @@ primera); el naranja marca tanto `y` como las predicciones; el subtítulo del mo
 el de la primera animación; el nodo "Model" está solo durante unos 6 s; los valores tapan
 un instante lo que cruzan al viajar; no se ve si el error crece con el horizonte ni cómo
 medirlo; y a 390 píxeles el texto es ilegible sin pantalla completa (sección 8). La
-versión final no ha pasado otra lectura: los cambios hechos tras la última (el origen y el
-texto de la primera flecha del ciclo, `forecaster.` en la nota, la marca "±" sin círculo,
-el cuarto rótulo y la ventana sobre el día 11 desde el principio) solo están comprobados
-en capturas.
+revisión final (2026-12-08) fue una lectura de un agente en busca de errores y de malas
+interpretaciones, con los números de la sección 3 delante: no encontró ningún número,
+fecha ni etiqueta equivocados. Sus observaciones están aplicadas (el asterisco, su
+leyenda, la llave bajo los días que alimentan las filas, y el segundo y el cuarto rótulo);
+esos últimos cambios solo están comprobados en capturas. Quedan dos lecturas posibles que
+no se han cambiado: "step 2" y "step 3" se construyen bajo el paso ③ de la cabecera, y
+"the orange lags" puede leerse como las celdas naranjas de la serie.
 
 Capturas y vídeos, fuera del control de versiones: `tools/docs/animations_to_video/videos/`
 (`recursive-forecasting-light.mp4`, `recursive-forecasting-dark.mp4` y la carpeta
@@ -340,7 +348,7 @@ Título: "Exogenous variables". Pasos: Series, Training, Predict, Future values.
   - `chip`, `fly`, `landed`, `flash` y `arrowV`: los valores que viajan entre las piezas.
     Un valor sale con el tamaño de la celda que copia y llega con el de la tabla, y su
     trayectoria puede curvarse en vertical (`arc`) o hacia un lado (`arcX`).
-  - La marca "±" del error y la flecha en codo del ciclo son de la página de la recursiva,
+  - El asterisco del error y la flecha en codo del ciclo son de la página de la recursiva,
     no del módulo; si la directa o la de exógenas las necesitan, se suben al módulo.
 
   Un prototipo desechable, fuera del repositorio, dibujó con él un fotograma de cada una
@@ -381,7 +389,7 @@ sin JavaScript no se ve nada, como ya ocurre en las otras cinco páginas con ani
 ## 8. Preguntas abiertas
 
 - **La explicación del error acumulado**: el penúltimo rótulo de la recursiva dice "if one
-  is wrong, the next steps can inherit its error", y una marca "±" pasa de cada predicción
+  is wrong, the next steps can inherit its error", y un asterisco pasa de cada predicción
   a los lags que la reutilizan y a la predicción de su fila. Es la explicación habitual,
   dibujada sin números: la animación no mide ningún error. Por valorar: si esa marca, que
   no sale del código, es aceptable, o si se prefiere solo el resaltado de las celdas.
