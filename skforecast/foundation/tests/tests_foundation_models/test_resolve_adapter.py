@@ -15,6 +15,7 @@ from skforecast.foundation._adapters import (
     TimestralAdapter,
     TiRex2Adapter,
     TimeH2OAdapter,
+    ChakraTSAdapter,
     _resolve_adapter,
     _ADAPTER_REGISTRY,
 )
@@ -45,6 +46,7 @@ from skforecast.foundation._adapters import (
         ("NX-AI/TiRex-2", TiRex2Adapter),
         ("h2oai/timeh2o-v1", TimeH2OAdapter),
         ("h2oai/timeh2o-v1-tiny", TimeH2OAdapter),
+        ("yhatlabs/ChakraTS-OS-10M", ChakraTSAdapter),
     ],
     ids=lambda x: str(x),
 )
@@ -143,6 +145,7 @@ def test_ADAPTER_REGISTRY_contains_all_expected_entries():
         "mistralai/Timestral": TimestralAdapter,
         "NX-AI/TiRex-2": TiRex2Adapter,
         "h2oai/timeh2o": TimeH2OAdapter,
+        "yhatlabs/ChakraTS-OS": ChakraTSAdapter,
     }
     for prefix, cls in expected.items():
         assert prefix in _ADAPTER_REGISTRY

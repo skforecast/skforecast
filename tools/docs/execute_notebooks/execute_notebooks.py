@@ -51,6 +51,12 @@ LOG_DIR = REPO_ROOT / "tools/docs/execute_notebooks/logs"
 EXECUTION_TIMEOUT = 600  # Max seconds per cell before aborting the notebook (10 min)
 KERNEL_NAME = "python3"  # Jupyter kernel used to execute every notebook
 
+# Nobody answers a prompt while the notebooks run. A backend that asks the user
+# to accept a license before the first download (yhatmodels, for ChakraTS)
+# then fails at once with the steps to follow, instead of waiting for a browser
+# until the cell times out. The kernels inherit this environment.
+os.environ.setdefault("YHATMODELS_NONINTERACTIVE", "1")
+
 # Packages whose versions are reported in the header and summary.
 # Key = display label, value = distribution name for importlib.metadata.version
 REPORT_PACKAGES = {
