@@ -2,6 +2,7 @@
 # ==============================================================================
 import re
 import pytest
+import numpy as np
 from skforecast.utils import check_interval
 
 
@@ -139,6 +140,30 @@ def test_check_interval_TypeError_when_alpha_is_not_float():
     )
     with pytest.raises(TypeError, match = err_msg):
         check_interval(alpha = 'not_a_float')
+
+
+def test_check_interval_alpha_accepts_numpy_float():
+    """
+    Check no exception is raised when `alpha` is a numpy float, as for the
+    equivalent Python float.
+    """
+    check_interval(alpha = np.float32(0.8))
+    check_interval(alpha = np.float64(0.8))
+
+
+@pytest.mark.parametrize("alpha",
+                         [np.int64(1), np.int32(1), True, np.bool_(True)],
+                         ids = lambda value: f'alpha: {type(value).__name__}')
+def test_check_interval_TypeError_when_alpha_is_an_integer_or_bool(alpha):
+    """
+    Check `TypeError` is still raised when `alpha` is a numpy integer or a bool.
+    """
+    err_msg = re.escape(
+        "`alpha` must be a `float`. For example, interval of 95% "
+        "should be as `alpha = 0.05`."
+    )
+    with pytest.raises(TypeError, match = err_msg):
+        check_interval(alpha = alpha)
 
 
 @pytest.mark.parametrize("alpha", 

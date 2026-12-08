@@ -418,6 +418,45 @@ def test_backtesting_forecaster_columns_order_when_interval_and_return_predictor
 
 
 @pytest.mark.parametrize(
+    "interval_method",
+    ["conformal", "bootstrapping"],
+    ids=lambda x: f"interval_method: {x}"
+)
+def test_backtesting_forecaster_output_when_interval_is_numpy_float32(
+    interval_method
+):
+    """
+    Test backtesting_forecaster with `interval` as a numpy float32 gives the
+    same metrics and predictions as the equivalent Python float.
+    """
+    cv = TimeSeriesFold(steps=4, initial_train_size=38)
+    kwargs = {
+        "y": y,
+        "cv": cv,
+        "metric": "mean_absolute_error",
+        "interval_method": interval_method,
+        "n_boot": 50,
+        "random_state": 123,
+        "show_progress": False,
+    }
+    interval = np.float32(0.8)
+    metric, backtest_predictions = backtesting_forecaster(
+        forecaster=ForecasterRecursive(estimator=Ridge(), lags=3),
+        interval=interval,
+        **kwargs
+    )
+    expected_metric, expected_predictions = backtesting_forecaster(
+        forecaster=ForecasterRecursive(estimator=Ridge(), lags=3),
+        interval=float(interval),
+        **kwargs
+    )
+
+    pd.testing.assert_frame_equal(metric, expected_metric)
+    pd.testing.assert_frame_equal(backtest_predictions, expected_predictions)
+    assert "coverage" in metric.columns
+
+
+@pytest.mark.parametrize(
     "refit",
     [False, True],
     ids=lambda x: f"refit: {x}"
