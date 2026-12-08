@@ -170,11 +170,13 @@ function tape(cfg){
 
 /* ----------------------------------------------------------------- panel */
 /* Rounded panel with a title, as the series panels of the other animations.
-   opt: title (bold, top left), note (muted, top right), a. */
+   opt: title (bold, top left), sub (muted, after the title), note (muted, top
+   right), a. */
 function panel(o, x, y, w, h, opt = {}){
   const a = opt.a ?? 1;
   o.push(rect(x, y, w, h, {rx:10, fill:V('panel'), fo:.6, stroke:V('border'), so:.8, op:a}));
   if (opt.title) o.push(text(x + 16, y + 23, opt.title, {size:14, weight:700, op:a}));
+  if (opt.sub) o.push(text(x + 16 + mw(opt.title || '', 14, 700) + 12, y + 23, opt.sub, {size:12, fill:V('muted'), op:a}));
   if (opt.note) o.push(text(x + w - 16, y + 23, opt.note, {size:12, anchor:'end', fill:V('muted'), op:a}));
 }
 
@@ -280,6 +282,12 @@ function table(cfg){
     for (const c of DATA) o.push(rect(c.x + 1.5, y, c.w - 3, TB.rowH, {fill:V(c.role), fo: c.kind === 'target' ? .12 : .06, op:a*(colA[c.key] ?? 1)}));
     o.push(line(TB.x0, y + TB.rowH, TB.x1, y + TB.rowH, {op:a}));
   };
+  // tint of a cell with the color of another role (for example, a lag that is
+  // a prediction); fo is the opacity of the fill
+  TB.mark = (o, i, key, role, a = 1, fo = .22) => {
+    const c = COL[key];
+    if (a > 0) o.push(rect(c.x + 2, TB.rowY(i) + 2, c.w - 4, TB.rowH - 4, {rx:4, fill:V(role), fo, op:a}));
+  };
   // value of a cell; flash (0 to 1) highlights it when it lands
   TB.value = (o, i, key, v, opt = {}) => {
     const c = COL[key], a = opt.a ?? 1, y = TB.rowY(i), idx = c.kind === 'index';
@@ -352,14 +360,16 @@ function chip(o, x, y, s, c, opt = {}){
   o.push(text(x, y + size*.36, String(s), {size, cls:'m', weight:700, anchor:'middle', fill: c === 'target' ? INK : V('chip'), op}));
 }
 /* Chip that travels from f.from to f.to between f.t0 and f.t1.
-   f = {t0, t1, from: [x, y], to: [x, y], v, c, arc, size, size0}; arc bends
-   the path (pixels at the middle, negative is up). With size0 the chip goes
+   f = {t0, t1, from: [x, y], to: [x, y], v, c, arc, arcX, size, size0}; arc
+   bends the path (pixels at the middle, negative is up) and arcX does it
+   sideways (negative is left). With size0 the chip goes
    from that font size to `size`: a chip that starts at the size of the value
    it copies covers it, so no half hidden digits are left behind. */
 function fly(o, t, f){
   if (t < f.t0 || t > f.t1) return;
   const q = ease(lin(t, f.t0, f.t1)), size = f.size || 16;
-  chip(o, lerp(f.from[0], f.to[0], q), lerp(f.from[1], f.to[1], q) + (f.arc || 0)*Math.sin(Math.PI*q), f.v, f.c,
+  const bend = Math.sin(Math.PI*q);
+  chip(o, lerp(f.from[0], f.to[0], q) + (f.arcX || 0)*bend, lerp(f.from[1], f.to[1], q) + (f.arc || 0)*bend, f.v, f.c,
     {size: lerp(f.size0 ?? size, size, q)});
 }
 /* Opacity of a value that appears when a chip lands at t1, and its flash. */
