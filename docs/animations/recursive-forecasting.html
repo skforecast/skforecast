@@ -58,7 +58,7 @@ const T = {
 const CAPTIONS = [
   [0.0, 5.2, 'Multi-step forecasting: predicting the next 3 days, not only the next one.'],
   [5.2, 10.4,'A trained model predicts one value, y, from the 3 values before it: the lags.'],
-  [10.4,17.0,'Jan 11: the first day to predict. Its lags are the last 3 observed values.'],
+  [10.4,17.0,'Jan 11: the first day to predict. Its lags are the last window: the last 3 observed values.'],
   [17.0,21.0,'The prediction fills in Jan 11, next to the observed values.'],
   [21.0,28.2,'Jan 12: the lags move one day. Now lag_1 is a prediction, not an observed value.'],
   [28.2,33.8,'Jan 13: the lags move again. Two of the three are now predictions.'],
@@ -233,7 +233,7 @@ SkfAnim.run({
   title: 'Recursive multi-step forecasting',
   desc: 'A time series of 10 daily sales values (12, 15, 13, 17, 20, 18, 22, 25, 23, 27) is followed by 3 empty cells: the ' +
         'next 3 days, to be predicted. A trained model predicts one value, y, from the 3 values before it, the lags: a window ' +
-        'marks them for Jan 11, the first day to predict. Its lags are the last 3 observed values (lag_1 = 27, lag_2 = 23, ' +
+        'marks them for Jan 11, the first day to predict. Its lags are the last window, the last 3 observed values (lag_1 = 27, lag_2 = 23, ' +
         'lag_3 = 25): they form a new row, the model predicts 30 and the prediction fills in Jan 11. Jan 12: the lags move one day, so lag_1 is now a prediction ' +
         '(lag_1 = 30, lag_2 = 27, lag_3 = 23) and the model predicts 28. Jan 13: two of the three lags are predictions ' +
         '(lag_1 = 28, lag_2 = 30, lag_3 = 27) and the model predicts 32. The lags that are predictions are drawn in orange ' +
