@@ -22,8 +22,8 @@
 <script>
 (function(){
 "use strict";
-const {cl, ease, lin, P, V, r2, text, rect, arrow, header} = SkfAnim;
-const {example: EX, trainRows, panel, tape, chart, table, model, fly, landed, flash, arrowV, elbow} = SkfLags;
+const {cl, ease, lin, P, V, r2, text, arrow, header} = SkfAnim;
+const {example: EX, trainRows, panel, tape, chart, table, model, fly, landed, flash, arrowV} = SkfLags;
 
 /* ------------------------------------------------------------------ data */
 // Daily sales, 10 days, and the 3 days to predict. With
@@ -51,7 +51,8 @@ const YKEY = s => 'y_step_' + s;
 // the days to predict; pfly0: the lags fly to the 3 new rows; then the rows
 // enter the models (inArrow, bar), the predictions come out (outArrow, yhat)
 // and go up to the series (up).
-// mech: the arrows of the final frame (the lags of every row and the
+// feed, mech: the arrows of the final frame, once the window has left the
+// series (from the last 3 observed values to the new row, and from the
 // predictions to the series).
 const T = {
   panel:[0.1,0.6], ask:[1.0,1.3,1.6], models:[2.3,2.9,3.5],
@@ -59,9 +60,9 @@ const T = {
   lag0:7.3, lagGap:.35, lagDur:.6, y0:8.7, yGap:.85, yDur:.8,
   count:[14.6,15.0], winOut:[15.2,15.6], focusOut:[23.4,23.8],
   tableOut:[26.2,26.6], pwin:[26.6,27.0], pwy:[27.0,27.4], phead:[26.9,27.4], prow:27.5, pfly0:28.2, pGap:.9, pDur:.8,
-  inArrow:[32.9,33.4], bar:[33.4,34.4], outArrow:[34.2,34.6], yhat:34.6, up:[35.6,36.6], legend:[36.9,37.3],
-  result:[39.0,39.4], group:[39.3,39.8], mech:[40.0,40.6], mechDur:.5,
-  fadeOut:[46.3,47.0], total:47.0
+  inArrow:[31.2,31.8], bar:[33.4,34.4], outArrow:[34.2,34.6], yhat:34.6, up:[35.6,36.6],
+  result:[38.4,38.8], group:[38.7,39.2], feed:[39.4,40.1], mech:[40.0,40.5],
+  fadeOut:[45.7,46.4], total:46.4
 };
 const RS = [7.0, 11.8, 13.0, 13.6, 14.2];
 const FIT = [
@@ -75,10 +76,10 @@ const CAPTIONS = [
   [11.8,15.6,'The window slides over the series and fills the training table: 5 rows.'],
   [15.6,26.2,'Each model learns a different target: the value 1, 2 or 3 days after the lags.'],
   [26.2,32.6,'To predict, every model gets the same lags: the last 3 observed values.'],
-  [32.6,39.0,'Each model predicts its own day. No prediction is used as a lag.'],
-  [39.0,99,  'Direct forecasting avoids reusing predictions, at a cost: one model to train for each day to predict.']
+  [32.6,38.4,'Each model predicts its own day. No prediction is used as a lag.'],
+  [38.4,99,  'Direct forecasting avoids reusing predictions, at a cost: one model to train for each day to predict.']
 ];
-const STEPS = [['Starting point',0,4.6],['Training',4.6,26.2],['Prediction',26.2,39.0],['Result',39.0,99]];
+const STEPS = [['Starting point',0,4.6],['Training',4.6,26.2],['Prediction',26.2,38.4],['Result',38.4,99]];
 
 /* ---------------------------------------------------------------- layout */
 const PN = {x:36, y:104, w:1208, h:188};                  // panel of the series
@@ -89,17 +90,17 @@ const CH = chart({tape:TP, y0:128, y1:184, lo:11, hi:33});
 const TB = table({x:44, y:366, rowH:38, cols:[
   ...LAGS.map(l => ({key:'lag_' + l, w:62, kind:'lag'})), ...STEP.map((s, n) => ({key:YKEY(s), w:82, kind:'target', gap: n ? 0 : 16}))
 ]});
-// Prediction: one lane per day, read from left to right (new row, model and
-// y). The rows are as high as a model, so every lane is straight. As in the
-// recursive animation, the rows start under the first day of the series, y
-// ends under the last one and the models are halfway.
+// Prediction: one new row, at the height of the second model, feeds the 3
+// models, and every model has its lane to its day in the table of predictions
+// (date and y, as forecaster.predict() returns them), which ends under the last
+// day of the series. The models do not move between the two parts.
 const RH = 64;
-const XT = table({x:TP.x0, y:366, rowH:RH, cols:[
-  {key:'index', w:76, kind:'index', label:'date'}, ...LAGS.map(l => ({key:'lag_' + l, w:88, kind:'lag'}))
-]});
-const YT = table({x:TP.x(N + H - 1) + TP.w - 88, y:366, rowH:RH, cols:[{key:'y', w:88, kind:'target'}]});
-const MD = STEP.map((s, i) => model({x:(XT.x1 + YT.x0)/2 - 185, y:XT.rowY(i) + 3, w:370, h:RH - 6, compact:true, title:'Model ' + s,
+const MD = STEP.map((s, i) => model({x:596, y:TB.rowY(0) + 3 + i*RH, w:340, h:RH - 6, compact:true, title:'Model ' + s,
   sub:'predicts ' + s + (s > 1 ? ' days' : ' day') + ' ahead'}));
+const XT = table({x:150, y:MD[1].cy - 53, rowH:44, cols:LAGS.map(l => ({key:'lag_' + l, w:88, kind:'lag'}))});
+const YT = table({x:TP.x(N + H - 1) + TP.w - 88 - 70, y:366, rowH:RH, cols:[
+  {key:'index', w:70, kind:'index', label:'date'}, {key:'y', w:88, kind:'target'}
+]});
 
 /* ------------------------------------------------------- derived state */
 // First row: its lags fly from the series, then its 3 targets, one by one.
@@ -126,11 +127,11 @@ function trainWindow(t){
 // the other two step back.
 const focus = (t, i) => P(t, FIT[i].t0, FIT[i].t0 + .3) - P(t, ...(i < H - 1 ? [FIT[i + 1].t0, FIT[i + 1].t0 + .3] : T.focusOut));
 const colDim = t => Object.fromEntries(STEP.map((s, i) => [YKEY(s), 1 - .65*STEP.reduce((q, s2, j) => q + (j === i ? 0 : focus(t, j)), 0)]));
-// New rows: every lag flies from the series to the 3 rows at once.
-const PF = LAGS.flatMap((l, j) => STEP.map((s, i) => {
+// New row: its lags fly from the series, one by one.
+const PF = LAGS.map((l, j) => {
   const t0 = T.pfly0 + j*T.pGap;
-  return {i, l, key:'lag_' + l, t0, t1: t0 + T.pDur, from:[TP.cx(N - l), TP.cy], to:[XT.cx('lag_' + l), XT.cy(i)], v:Y[N - l], c:'lag', size0:TP.size};
-}));
+  return {l, key:'lag_' + l, t0, t1: t0 + T.pDur, from:[TP.cx(N - l), TP.cy], to:[XT.cx('lag_' + l), XT.cy(0)], v:Y[N - l], c:'lag', size0:TP.size};
+});
 const EML = LAGS.map((l, j) => ({lag:l, key:'lag_' + l, t0: T.pfly0 + j*T.pGap - (j === 0 ? .5 : .2), t1: T.pfly0 + j*T.pGap + T.pDur + .2}));
 const lagEmph = t => EML.map(e => ({lag:e.lag, a:emphA(t, e)})).reduce((m, e) => e.a > m.a ? e : m);
 // The 3 predictions go up to the series at the same time; the lower ones bend
@@ -203,57 +204,50 @@ function models(t, o){
       bars: [{p:lin(t, ...ft.bar), c:'lag', a:1 - predOn}, {p:lin(t, ...T.bar), c:'target', a:predOn}]});
     // fit: the training table feeds the model
     arrow(o, TB.x1 + 24, TB.cy((NR - 1)/2), m.x - 8, m.cy, P(t, ft.t0, ft.t0 + .5), V('series'), .85*tf);
-    // predict: the row enters its model, and its prediction comes out
-    const y = XT.cy(i);
-    arrow(o, XT.x1 + 8, y, m.x - 8, y, P(t, ...T.inArrow), V('series'), .85);
-    arrow(o, m.x1 + 8, y, YT.x0 - 6, y, P(t, ...T.outArrow), V('targetText'));
+    // predict: the same row enters every model, and each prediction comes out
+    arrow(o, XT.x1 + 14, XT.cy(0), m.x - 8, m.cy, P(t, ...T.inArrow), V('series'), .85, 70);
+    arrow(o, m.x1 + 8, m.cy, YT.x - 6, m.cy, P(t, ...T.outArrow), V('targetText'));
   });
 }
 
 function rows(t, o){
   const head = P(t, ...T.phead);
   if (head <= 0) return;
-  XT.title(o, 'New rows', {a:head, note:'one per day to predict, built by forecaster.predict()'});
+  XT.title(o, 'New row', {a:head, note:'built by forecaster.predict()'});
   XT.group(o, 'lag_1', 'lag_' + L, 'features  X', {a:head});
   YT.group(o, 'y', 'y', 'prediction', {c:'target', a:head});
   XT.header(o, head); YT.header(o, head);
   for (const e of EML) XT.headerMark(o, e.key, emphA(t, e));
-  const ra = lin(t, T.prow, T.prow + .15), got = lin(t, T.yhat, T.yhat + .15), la = P(t, ...T.legend);
+  const ra = lin(t, T.prow, T.prow + .15), got = lin(t, T.yhat, T.yhat + .15);
+  if (ra <= 0) return;
+  XT.rowBg(o, 0, ra);
+  for (const f of PF) XT.value(o, 0, f.key, f.v, {a:landed(t, f.t1), flash:flash(t, f.t1)});
+  // one row, not one per model
+  XT.foot(o, 0, 'the same input for the ' + H + ' models', P(t, T.inArrow[0] + .3, T.inArrow[1] + .2));
   STEP.forEach((s, i) => {
-    if (ra <= 0) return;
-    XT.rowBg(o, i, ra); YT.rowBg(o, i, ra);
-    o.push(text(XT.col('index').x - 14, XT.cy(i) + 4.5, 'step ' + s, {size:14, anchor:'end', fill:V('muted'), op:ra}));
-    XT.value(o, i, 'index', EX.date(N + i), {a: lin(t, T.prow + .1, T.prow + .35)});
-    for (const f of PF) if (f.i === i){
-      XT.mark(o, i, f.key, 'lag', la, .16);
-      XT.value(o, i, f.key, f.v, {a:landed(t, f.t1), flash:flash(t, f.t1)});
-    }
+    YT.rowBg(o, i, ra);
+    YT.value(o, i, 'index', EX.date(N + i), {a: lin(t, T.prow + .1, T.prow + .35)});
     YT.ask(o, i, 'y', ra*(1 - got));
     YT.value(o, i, 'y', PRED[i], {a:got, flash:flash(t, T.yhat, .45, .9), strong:true, fill:'targetText'});
+    // the step of every lane, over the arrow from its model
+    o.push(text((MD[i].x1 + YT.x)/2 + 1, MD[i].cy - 11, 'step ' + s, {size:14, anchor:'middle', fill:V('muted'), op:lin(t, T.outArrow[0] + .2, T.outArrow[1])}));
   });
-  // legend: every lag of the new rows is an observed value (its cells take the
-  // color of the lags, as the predictions used as lags take theirs in the
-  // recursive strategy)
-  const lx = XT.x0 + 2, ly = XT.rowY(H) + 27;
-  if (la > 0){
-    o.push(rect(XT.x0 + 2, XT.rowY(0) + 2, XT.x1 - XT.x0 - 4, H*RH - 4, {rx:4, stroke:V('lag'), sw:2.5, op:la}));
-    o.push(rect(lx, ly - 13, 18, 18, {rx:4, fill:V('lag'), fo:.3, stroke:V('lag'), op:la}));
-    o.push(text(lx + 27, ly + 1, 'every lag is an observed value', {size:14, fill:V('muted'), op:la}));
-  }
 }
 
-// Drawn at the end: the last 3 observed values are the lags of every row, and
-// the predictions go to the series. No arrow goes back to the rows. The
-// caption says the cost; nothing else is written.
+// The arrows that stay in the final frame. The last 3 observed values go
+// around the title of the row and enter it from the left; the predictions go
+// to the series. No arrow goes back to the row. The caption says the cost.
 function mechanism(t, o){
-  const mp = i => lin(t, T.mech[i], T.mech[i] + T.mechDur), y0 = PN.y + PN.h + 5, yb = TP.y1 + 8, op = .8;
-  if (mp(0) <= 0) return;
-  const x0 = TP.cx(N - 2), xe = XT.x1 + 8, yl = XT.y - 18, x1 = YT.cx('y');
+  const fp = lin(t, ...T.feed), up = lin(t, ...T.mech), y0 = PN.y + PN.h + 5, yb = TP.y1 + 8, op = .8;
+  if (fp <= 0) return;
+  const x0 = TP.cx(N - 2), xl = XT.x - 30, yr = 348, yc = XT.cy(0), xa = XT.x - 6, r = 12, c = V('series');
   // the bracket hugs the 3 cells, inside the panel
-  o.push(`<path d="M${TP.x(N - L) + 4} ${yb} v5 H${TP.x(N - 1) + TP.w - 4} v-5" style="fill:none;stroke:${V('series')};stroke-width:2;stroke-linecap:round;stroke-linejoin:round" opacity="${r2(op*lin(mp(0), 0, .3))}"/>`);
-  elbow(o, x0, yb + 5, xe, yl, mp(0), V('series'), op);
-  o.push(text((x0 + xe)/2, yl + 21, 'the last 3 observed values, in every row', {size:14, anchor:'middle', fill:V('muted'), op:mp(0)}));
-  arrowV(o, x1, YT.y - 32, x1, y0, mp(1), V('targetText'), op, 8);
+  o.push(`<path d="M${TP.x(N - L) + 4} ${yb} v5 H${TP.x(N - 1) + TP.w - 4} v-5" style="fill:none;stroke:${c};stroke-width:2;stroke-linecap:round;stroke-linejoin:round" opacity="${r2(op*lin(fp, 0, .2))}"/>`);
+  const d = `M${r2(x0)} ${yb + 5} V${yr - r} Q${r2(x0)} ${yr} ${r2(x0 - r)} ${yr} H${xl + r} Q${xl} ${yr} ${xl} ${yr + r} V${r2(yc - r)} Q${xl} ${r2(yc)} ${xl + r} ${r2(yc)} H${xa}`;
+  o.push(`<path d="${d}" pathLength="1" style="fill:none;stroke:${c};stroke-width:2;stroke-dasharray:${r2(fp)} 1;stroke-linecap:round" opacity="${op}"/>`);
+  if (fp > .96) o.push(`<path d="M${xa} ${r2(yc)} l-9 -5 v10 z" style="fill:${c}" opacity="${r2(op*lin(fp, .96, 1))}"/>`);
+  o.push(text(x0 - 20, yr + 21, 'the last ' + L + ' observed values', {size:14, anchor:'end', fill:V('muted'), op:lin(fp, .3, .7)}));
+  arrowV(o, YT.cx('y'), YT.y - 32, YT.cx('y'), y0, up, V('targetText'), op, 8);
 }
 
 function chips(t, o){
@@ -271,14 +265,14 @@ SkfAnim.run({
         'that follow, slides over the series, and each position adds a row to a training table with the columns lag_1, ' +
         'lag_2, lag_3, y_step_1, y_step_2 and y_step_3. The first row is lag_1 = 13, lag_2 = 15, lag_3 = 12, y_step_1 = 17, ' +
         'y_step_2 = 20, y_step_3 = 18, and the table ends with 5 rows. forecaster.fit() trains the 3 models, 3 copies of the same regressor, each one with the ' +
-        'same lags and a different target: the value 1, 2 or 3 days after the lags. To predict, the training table leaves and 3 new rows ' +
-        'are formed, one per day to predict (Jan 11, Jan 12 and Jan 13), all with the same lags, the last 3 observed ' +
-        'values (lag_1 = 27, lag_2 = 23, lag_3 = 25). Each row enters its own model, and the 3 models predict 30, 28 and ' +
-        '32 at the same time: no prediction is used as a lag. The predictions fill in the 3 days of the series. Direct ' +
+        'same lags and a different target: the value 1, 2 or 3 days after the lags. To predict, the training table leaves and one new row ' +
+        'is formed with the last 3 observed values (lag_1 = 27, lag_2 = 23, lag_3 = 25): the same input for the 3 models. ' +
+        'The row enters every model, and the 3 models predict 30 for Jan 11 (step 1), 28 for Jan 12 (step 2) and 32 for ' +
+        'Jan 13 (step 3) at the same time: no prediction is used as a lag. The predictions fill in the 3 days of the series. Direct ' +
         'forecasting avoids reusing predictions, at a cost: one model to train for each day to predict.',
   total: T.total,
   height: 640,
-  still: 45.5,
+  still: 44.9,
   fadeOut: T.fadeOut,
   render(t, o){
     header(t, o, {title:'Direct multi-step forecasting', captions:CAPTIONS, steps:STEPS});
