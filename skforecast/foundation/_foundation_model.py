@@ -42,7 +42,8 @@ class FoundationModel:
 
     Currently supports Amazon Chronos-2, Google TimesFM 2.5 and 3.0, Salesforce
     Moirai-2, TabICLv2, TabPFN-TS, TFC-T0, Synthefy Nori, EDF Lab TS-ICL,
-    Mistral AI Timestral, NX-AI TiRex-2 and H2O.ai TimeH2O.
+    Mistral AI Timestral, NX-AI TiRex-2, H2O.ai TimeH2O and YHat Labs
+    ChakraTS.
     For full skforecast ecosystem integration (backtesting, model selection, etc.)
     use `ForecasterFoundation` instead.
 
@@ -108,6 +109,10 @@ class FoundationModel:
         - `'h2oai/timeh2o-v1'`
         - `'h2oai/timeh2o-v1-tiny'`
 
+        YHat Labs ChakraTS (supports `exog`):
+
+        - `'yhatlabs/ChakraTS-OS-10M'`
+
         See References for links to model documentation and model cards.
     **kwargs :
         Additional keyword arguments forwarded to the underlying adapter.
@@ -160,6 +165,9 @@ class FoundationModel:
         - **H2O.ai TimeH2O** (`TimeH2OAdapter`): `context_length` (int,
           default 16384), `device` (str, default `'auto'`), `batch_size`
           (int, default 64), `predict_kwargs` (dict, default None).
+        - **YHat Labs ChakraTS** (`ChakraTSAdapter`): `context_length` (int,
+          default 32768), `device` (str, default `'auto'`), `predict_kwargs`
+          (dict, default None).
 
     Attributes
     ----------
@@ -245,7 +253,8 @@ class FoundationModel:
     - `device_map` (plus `torch_dtype`), HuggingFace `from_pretrained`
       style: Chronos, T0.
     - `device` string, resolved internally to a concrete accelerator:
-      Moirai, TS-ICL, TimesFM 3.0, Timestral, TiRex-2, TimeH2O.
+      Moirai, TS-ICL, TimesFM 3.0, Timestral, TiRex-2, TimeH2O, ChakraTS
+      (whose `'auto'` lets `yhatmodels` choose the device).
     - Through the backend configuration dict: TabICL (`tabicl_config`),
       TabPFN (`tabpfn_model_config`), Nori (`nori_config`).
     - No device parameter: TimesFM 2.5, which relies on its backend's own
@@ -318,6 +327,12 @@ class FoundationModel:
 
     .. [22] H2O.ai h2ofm - PyPI project.
             https://pypi.org/project/h2ofm/
+
+    .. [23] YHat Labs yhatmodels - GitHub repository.
+            https://github.com/yhatlabs/yhatmodels
+
+    .. [24] YHat Labs ChakraTS-OS-10M - HuggingFace model card.
+            https://huggingface.co/yhatlabs/ChakraTS-OS-10M
 
     """
 
@@ -422,9 +437,9 @@ class FoundationModel:
         supports_past_only_covariates : bool
             `True` if a column present in the historical exog but absent
             from the future `exog` is used as a past-only covariate
-            (Chronos-2, TS-ICL, TimesFM 3.0, Timestral, TiRex-2). `False`
-            if the adapter only uses covariates that also have future values,
-            in which case such columns are ignored and an
+            (Chronos-2, TS-ICL, TimesFM 3.0, Timestral, TiRex-2, ChakraTS).
+            `False` if the adapter only uses covariates that also have
+            future values, in which case such columns are ignored and an
             `IgnoredArgumentWarning` is issued at predict time (TabICL,
             TabPFN-TS, TFC-T0, Nori, TimeH2O).
         """
@@ -440,9 +455,9 @@ class FoundationModel:
         -------
         supports_heterogeneous_covariates : bool
             `True` if the backend accepts, in one call, series whose exog
-            columns differ (TabPFN-TS, Nori, TiRex-2, TimeH2O, and the
-            adapters that ignore exog). `False` if every series in a call
-            must have the same columns (Chronos-2, TS-ICL, TabICL,
+            columns differ (TabPFN-TS, Nori, TiRex-2, TimeH2O, ChakraTS, and
+            the adapters that ignore exog). `False` if every series in a
+            call must have the same columns (Chronos-2, TS-ICL, TabICL,
             TimesFM 3.0, TFC-T0, Timestral); in that case `predict` groups
             the series by their exog columns and calls the adapter once per
             group.

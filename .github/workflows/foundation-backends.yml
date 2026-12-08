@@ -71,7 +71,7 @@ jobs:
       matrix:
         # Same entries as tools/foundation_compat/adapters.toml (checked by
         # the unit test test_backends_compat_config.py).
-        adapter: [chronos, timesfm25, timesfm3, moirai, tabicl, tabpfn, t0, nori, tsicl, timestral, tirex2, timeh2o]
+        adapter: [chronos, timesfm25, timesfm3, moirai, tabicl, tabpfn, t0, nori, tsicl, timestral, tirex2, timeh2o, chakrats]
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -92,8 +92,11 @@ jobs:
       # Not for TimeH2O: its weights are gated and their licence does not allow
       # making them available to third parties, and a cache of the base branch
       # can be restored by a pull request, also from a fork.
+      # Not for ChakraTS: its license does not allow re-hosting the weights
+      # nor skipping its acceptance step, and yhatmodels does not check the
+      # license again when the weights are already in the cache.
       - name: Cache model weights
-        if: matrix.adapter != 'timeh2o'
+        if: matrix.adapter != 'timeh2o' && matrix.adapter != 'chakrats'
         uses: actions/cache@v6
         with:
           path: ~/.cache/huggingface
@@ -109,6 +112,7 @@ jobs:
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           TABPFN_TOKEN: ${{ secrets.TABPFN_TOKEN }}
+          YHAT_MODELS_TOKEN: ${{ secrets.YHAT_MODELS_TOKEN }}
 
       - name: Upload result
         if: always()
