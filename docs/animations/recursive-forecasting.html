@@ -22,7 +22,7 @@
 <script>
 (function(){
 "use strict";
-const {ease, lin, P, V, r2, mw, text, rect, arrow, header} = SkfAnim;
+const {ease, lin, P, V, r2, text, rect, arrow, header} = SkfAnim;
 const {example: EX, panel, tape, chart, table, model, fly, landed, flash, arrowV} = SkfLags;
 
 /* ------------------------------------------------------------------ data */
@@ -129,9 +129,8 @@ function elbow(o, x0, y0, x1, y1, p, color, op = 1, r = 12){
 /* ----------------------------------------------------------------- scenes */
 function series(t, o){
   const pa = P(t, ...T.panel), sub = N + ' days observed', done = ST.filter(st => t >= st.up[1]).length;
-  panel(o, PN.x, PN.y, PN.w, PN.h, {title:'Daily sales', sub, a:pa});
-  if (done) o.push(text(PN.x + 16 + mw('Daily sales', 14, 700) + 12 + mw(sub, 13) + 10, PN.y + 23, '+ ' + done + ' predicted',
-    {size:13, weight:700, fill:V('targetText')}));
+  panel(o, PN.x, PN.y, PN.w, PN.h, {title:'Daily sales', sub, a:pa,
+    more: done ? [{s:'+ ' + done + ' predicted', weight:700, fill:V('targetText')}] : []});
   CH.draw(o, Y, {a:pa, preds: ST.map((st, i) => ({v:PRED[i], p: lin(t, st.up[1], st.up[1] + .2), ring: lin(t, st.up[1], st.up[1] + .9)}))
     .filter((q, i) => t >= ST[i].up[1])});
   const cells = Y.map(v => ({v}));

@@ -49,7 +49,7 @@
    predictions are 29.6, 27.2 and 31.6. */
 (function(){
 "use strict";
-const {cl, ease, lin, lerp, r2, V, mw, text, rect, line, circle, path, polyline} = SkfAnim;
+const {cl, ease, lin, lerp, r2, V, esc, mw, text, rect, line, circle, path, polyline} = SkfAnim;
 
 const INK = '#2a1600';                                  // text over a solid `target` fill
 const ink = c => c === 'target' ? 'targetText' : c;     // text color of a role
@@ -175,13 +175,20 @@ function tape(cfg){
 
 /* ----------------------------------------------------------------- panel */
 /* Rounded panel with a title, as the series panels of the other animations.
-   opt: title (bold, top left), sub (muted, after the title), note (muted, top
-   right), a. */
+   opt: title (bold, top left), sub (muted, after the title), more (texts after
+   the subtitle: [{s, fill, weight}]), note (muted, top right), a.
+
+   Title, subtitle and `more` are spans of one text, so the browser places each
+   one after the previous one: a measured width would be wrong when the text is
+   measured before its font loads. */
 function panel(o, x, y, w, h, opt = {}){
   const a = opt.a ?? 1;
   o.push(rect(x, y, w, h, {rx:10, fill:V('panel'), fo:.6, stroke:V('border'), so:.8, op:a}));
-  if (opt.title) o.push(text(x + 16, y + 23, opt.title, {size:14, weight:700, op:a}));
-  if (opt.sub) o.push(text(x + 16 + mw(opt.title || '', 14, 700) + 12, y + 23, opt.sub, {size:13, fill:V('muted'), op:a}));
+  const spans = [opt.title && {s:opt.title, size:14, weight:700}, opt.sub && {s:opt.sub, fill:V('muted'), dx:12},
+    ...(opt.more || []).map(m => ({dx:10, ...m}))].filter(Boolean);
+  if (spans.length && a > .004) o.push(`<text x="${r2(x + 16)}" y="${r2(y + 23)}" class="s" opacity="${r2(a)}">` +
+    spans.map(q => `<tspan${q.dx ? ` dx="${q.dx}"` : ''} font-size="${q.size || 13}" font-weight="${q.weight || 400}" style="fill:${q.fill || V('fg')}">${esc(q.s)}</tspan>`).join('') +
+    '</text>');
   if (opt.note) o.push(text(x + w - 16, y + 23, opt.note, {size:12, anchor:'end', fill:V('muted'), op:a}));
 }
 

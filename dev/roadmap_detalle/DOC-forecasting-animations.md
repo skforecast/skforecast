@@ -341,8 +341,11 @@ Título: "Exogenous variables". Pasos: Series, Training, Predict, Future values.
   - `example` y `trainRows(y, lags, steps)`: la serie, la exógena y las predicciones de la
     sección 3, y las filas de la tabla (con `steps=3`, las 5 filas del directo con
     `y_step_1` a `y_step_3`).
-  - `panel`: el panel redondeado con título, subtítulo (`sub`) y nota, como los de las
-    series de las otras animaciones.
+  - `panel`: el panel redondeado con título, subtítulo (`sub`), textos tras el subtítulo
+    (`more`, por ejemplo "+ 3 predicted") y nota, como los de las series de las otras
+    animaciones. Título, subtítulo y `more` son tramos de un mismo texto, que coloca el
+    navegador: colocarlos midiendo su anchura fallaba en el modo de exportación (capturas
+    y vídeo) cuando el texto se medía antes de cargar la fuente.
   - `tape`: la cinta. Celdas observadas, predichas, por predecir ("?"), futuras conocidas y
     futuras sin valor; papel `series` o `exog` (segunda cinta); ventana con los lags y uno
     o varios objetivos, que se desliza con posiciones fraccionarias, cuyas dos partes
