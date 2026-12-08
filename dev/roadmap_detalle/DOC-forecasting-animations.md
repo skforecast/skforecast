@@ -209,8 +209,8 @@ uno en la segunda, dos en la tercera).
 | Tiempo | Qué se ve | Rótulo |
 |---|---|---|
 | 0 a 5,2 s | El panel de la serie, ya dibujada, y tres celdas "?" que aparecen una a una para los días 11, 12 y 13 | Multi-step forecasting: predicting several days ahead, not only the next one. Here, the next 3 days. |
-| 5,2 a 10,4 s | Aparece el nodo "Model", con el estado "trained once". La ventana se dibuja sobre los últimos días observados, como un ejemplo de los que aprendió: primero los lags (22, 25, 23, con sus etiquetas) y después `y` (27) | The model learned from examples like this: 3 values, the lags, and the next one, y. |
-| 10,4 a 17 s | La ventana avanza un día: sus lags son 25, 23 y 27, y su `y`, el "?" del día 11. Aparece la tabla con la fila "Jan 11" y los 3 valores bajan de uno en uno, cada uno resaltado mientras viaja. La fila entra en el modelo (`.predict(X)`, barra naranja) y sale 30 a la columna `y` | Jan 11: the first day to predict. Its lags are the last 3 observed values. |
+| 5,2 a 10,4 s | Aparece el nodo "Model", con el estado "trained once". La ventana se dibuja sobre el primer día que se predice: primero los lags (25, 23, 27, con sus etiquetas) y después `y`, sobre el "?" del día 11 | A trained model predicts one day, y, from the 3 values before it: its lags. |
+| 10,4 a 17 s | La ventana no se mueve; los "?" de los días 12 y 13 se atenúan. Aparece la tabla con la fila "Jan 11" y los 3 valores bajan de uno en uno, cada uno resaltado mientras viaja. La fila entra en el modelo (`.predict(X)`, barra naranja) y sale 30 a la columna `y` | Jan 11: the first day to predict. Its lags are the last 3 observed values. |
 | 17 a 21 s | El 30 sube a la cinta como celda naranja, con la etiqueta "prediction" (como en la primera animación), y la línea gana el punto | The prediction joins the series, next to the observed values. |
 | 21 a 28,2 s | La ventana avanza un día: el 30 queda dentro y su etiqueta pasa a ser `lag_1`, resaltada, durante algo más de un segundo sin que se mueva nada más. Después el 30 baja a la tabla en naranja y su celda queda teñida; le siguen 27 y 23. El modelo devuelve 28, que sube a la cinta | Jan 12: the lags move one day. Now lag_1 is a prediction, not an observed value. |
 | 28,2 a 33,8 s | Lo mismo, más deprisa: ventana sobre 27, 30 y 28; en la fila, 28 y 30 en naranja. El modelo devuelve 32 | Jan 13: the lags move again. Two of the three are now predictions. |
@@ -224,10 +224,12 @@ y las cuatro flechas del ciclo.
 En qué se aparta del guion que Javier valoró, y por qué (casi todo lo encontraron las
 cuatro lecturas de agentes que solo veían los fotogramas):
 
-- **La ventana se presenta antes de usarla**, sobre los últimos días observados, y el
-  rótulo dice que es un ejemplo de los que aprendió el modelo. Antes aparecía ya en el día
-  11 y el rótulo siguiente hablaba de "the window" sin haberla enseñado; los 4 s del
-  modelo eran una escena quieta.
+- **La ventana se presenta con el modelo**, antes del primer paso y ya sobre el día 11:
+  los lags y, después, `y`, que es lo que dice el rótulo. En el guion aparecía al empezar
+  el primer paso, y los 4 s del modelo eran una escena quieta. Se probó a presentarla
+  sobre los últimos días observados (22, 25, 23 e `y` = 27), como un ejemplo de los que
+  aprendió el modelo ("The model learned from examples like this..."): a Javier no le
+  pareció claro (2026-12-08) y un lector se preguntaba si el 27 era una predicción.
 - **La ventana lleva su `y`**, como en la primera animación, y la etiqueta se mueve con
   ella: "y" mientras el día está por predecir y "prediction" desde que llega su valor
   hasta que la ventana avanza. En el guion, "prediction" se quedaba quieta y chocaba con
@@ -236,7 +238,7 @@ cuatro lecturas de agentes que solo veían los fotogramas):
   pasos de la cabecera, y "② Step 1" y "③ Steps 2 and 3" se leían como una contradicción.
   "step 1" a "step 3" quedan junto a las filas, la nota de la tabla los une con
   `forecaster.predict(steps=3)` y la cabecera pasa a ser Starting point, First prediction,
-  Next predictions y Result.
+  Next predictions y Result. Ningún rótulo dice "the window": dicen "the lags move".
 - **Rótulos más cortos y con más tiempo**: de 10 a 16 palabras, a unas 3 por segundo. "Any
   horizon" pasa a "as many days as needed".
 - **El error se dibuja como una marca que se hereda**, no como un número. No hay valor real
@@ -262,9 +264,10 @@ primera); el naranja marca tanto `y` como las predicciones; el subtítulo del mo
 el de la primera animación; el nodo "Model" está solo durante unos 6 s; los valores tapan
 un instante lo que cruzan al viajar; no se ve si el error crece con el horizonte ni cómo
 medirlo; y a 390 píxeles el texto es ilegible sin pantalla completa (sección 8). La
-versión final no ha pasado otra lectura: los cuatro cambios hechos tras la última (el
-origen y el texto de la primera flecha del ciclo, `forecaster.` en la nota, la marca "±"
-sin círculo y el cuarto rótulo) solo están comprobados en capturas.
+versión final no ha pasado otra lectura: los cambios hechos tras la última (el origen y el
+texto de la primera flecha del ciclo, `forecaster.` en la nota, la marca "±" sin círculo,
+el cuarto rótulo y la ventana sobre el día 11 desde el principio) solo están comprobados
+en capturas.
 
 Capturas y vídeos, fuera del control de versiones: `tools/docs/animations_to_video/videos/`
 (`recursive-forecasting-light.mp4`, `recursive-forecasting-dark.mp4` y la carpeta
