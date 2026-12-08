@@ -110,8 +110,9 @@ sección 2: hay que alargarlos al construirlas.
 
 ### 4.1 `training-matrix.html` (construida)
 
-Título: "From a time series to a training table". Pasos de la cabecera: Series, Training
-table, Fit, Predict, los nombres que usan las animaciones de multiseries. Dura 45,2 s: el
+Título: "From a time series to a training table". Pasos de la cabecera: Series (hasta
+que aparece la tabla, en el segundo 12), Training table, Fit y Predict, los nombres que usan
+las animaciones de multiseries. Dura 45,2 s: el
 contenido acaba en el segundo 39 y siguen la pausa y el fundido. Escenario de 1280 por 640,
 el de la incrustación sin `--skf-ratio`.
 
@@ -125,7 +126,7 @@ que se predice y el modelo.
 |---|---|---|
 | 0 a 3,6 s | El panel y la línea de la serie; al llegar a cada punto aparece debajo su celda, con la fecha y el valor | A time series: one value per time step. Here, the daily sales of a store. |
 | 3,6 a 7,4 s | La celda del 4 de enero se marca en naranja, con la etiqueta `y` | A model learns from past examples. Each one has a value to predict, called y. |
-| 7,4 a 12 s | Las 3 celdas anteriores se marcan en azul, con las etiquetas `lag_3`, `lag_2` y `lag_1` | Its inputs are the values just before it, called lags. Here, 3 lags: lag_1 is the closest to y. |
+| 7,4 a 12 s | Las 3 celdas anteriores se marcan en azul, con las etiquetas `lag_3`, `lag_2` y `lag_1` | The inputs are the values just before y, called lags. Here, 3 lags: lag_1 is the closest to y. |
 | 12 a 18 s | Aparece la tabla ("Training table", "built automatically by the forecaster (lags=3)") con las columnas `date`, `lag_1`, `lag_2`, `lag_3` e `y`. Los 4 valores de la primera fila viajan de uno en uno de la cinta a la tabla; mientras viaja cada uno se resaltan su celda, su etiqueta y la cabecera de su columna | Each example is a row of the training table. Its lags go from the most recent, lag_1, to the oldest. |
 | 18 a 23,9 s | La ventana avanza un día; los valores de la segunda fila viajan más deprisa y las otras 5 filas aparecen al paso de la ventana | Moving the window one day gives the next row, until the end of the series. |
 | 23,9 a 28,3 s | Un marco discontinuo rodea los 3 primeros días ("no row: fewer than 3 lags") y, bajo la tabla, "10 days - 3 lags = 7 rows" | The first 3 days have no row: there are not 3 values before them. 10 days, 7 rows. |

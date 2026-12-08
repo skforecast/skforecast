@@ -89,10 +89,10 @@ function trainRows(y, lags, steps = 1){
 
    cfg: x0, y (top of the cells), pitch (distance between slots), h, gap,
         size (font size of the values), tagSize, tickSize, lags (default
-        length of the window),
-        label (name of the series, at the left), role ('series' or 'exog'),
-        tick (k => text over the cell, for example its date), fill (color of
-        the observed cells: 'panel', or 'bg' when the tape is inside a panel).
+        length of the window), label (name of the series, at the left), role
+        ('series' or 'exog'), tick (k => text over the cell, for example its
+        date), fill (color of the observed cells: 'panel', or 'bg' when the
+        tape is inside a panel).
 
    draw(o, cells, {a, win}): cells[k] = {v, kind, a, tick} (null leaves the
    slot empty). kind: 'obs' (observed, default), 'pred' (predicted), 'ask'
@@ -100,7 +100,7 @@ function trainRows(y, lags, steps = 1){
    the prediction lands), 'known' (future value known in advance) or 'miss'
    (future value that is not available).
 
-   win = {k, a, lagsA, lags, targets, tags, dashed, emph}: the window has its
+   win = {k, a, lagsA, lags, targets, tags, emph}: the window has its
    lags in the slots k - lags .. k - 1 and one cell per target from slot k on.
    targets defaults to [{label: 'y', c: 'target'}]; pass [] for a window without
    target or several for the direct strategy. lagsA and the `a` of a target
@@ -161,7 +161,7 @@ function tape(cfg){
     }
     targets.forEach((tg, n) => {
       const ta = a*(tg.a ?? 1);
-      T.frame(o, k + n, 1, tg.c || 'target', {a:ta, dash: win.dashed ? '5 4' : ''});
+      T.frame(o, k + n, 1, tg.c || 'target', {a:ta});
       if (tags && tg.label) T.tag(o, k + n, tg.label, tg.c || 'target', {a:ta, strong:true});
     });
   };
@@ -224,9 +224,8 @@ function chart(cfg){
         cols = [{key, w, kind, role, label, gap}].
    kind: 'index' (muted values, and a muted header only if it has a `label`,
    as in the other animations), 'lag', 'exog' or 'target'; it sets the color
-   role unless `role` is given
-   (for example one color per `y_step_n`). `gap` leaves a space before the
-   column. */
+   role unless `role` is given (for example one color per `y_step_n`). `gap`
+   leaves a space before the column. */
 function table(cfg){
   const TB = Object.assign({rowH:30, headH:26, size:16}, cfg);
   let x = TB.x;
@@ -299,11 +298,6 @@ function table(cfg){
   // outline around the rows i0..i1 (for example, the row being built)
   TB.outlineRows = (o, i0, i1, opt = {}) => o.push(rect(TB.x0 - 3, TB.rowY(i0) - 1, TB.x1 - TB.x0 + 6, TB.rowY(i1) + TB.rowH + 2 - TB.rowY(i0),
     {rx:6, stroke:V(opt.c || 'fg'), sw:1.4, so: opt.so ?? .5, dash: opt.dash || '', op: opt.a ?? 1}));
-  // outline around a column, from its header to the row i1
-  TB.outlineCol = (o, key, i1, opt = {}) => {
-    const c = COL[key];
-    o.push(rect(c.x - .5, TB.y - 2, c.w + 1, TB.rowY(i1) + TB.rowH + 4 - TB.y, {rx:7, stroke:V(opt.c || c.role), sw:2, op: opt.a ?? 1}));
-  };
   // highlight of a row while the model reads it
   TB.sweep = (o, i, a) => { if (a > 0) o.push(rect(TB.x0 - 2, TB.rowY(i) + 1, TB.x1 - TB.x0 + 4, TB.rowH - 2, {rx:4, fill:V('series'), fo:.13, op:a})); };
   // bracket with a label at the right of the rows i0..i1
@@ -360,8 +354,8 @@ function chip(o, x, y, s, c, opt = {}){
 /* Chip that travels from f.from to f.to between f.t0 and f.t1.
    f = {t0, t1, from: [x, y], to: [x, y], v, c, arc, size, size0}; arc bends
    the path (pixels at the middle, negative is up). With size0 the chip goes
-   from that font size to `size`: starting at the size of the value it leaves
-   covers it, so no half hidden digits are left behind. */
+   from that font size to `size`: a chip that starts at the size of the value
+   it copies covers it, so no half hidden digits are left behind. */
 function fly(o, t, f){
   if (t < f.t0 || t > f.t1) return;
   const q = ease(lin(t, f.t0, f.t1)), size = f.size || 16;
