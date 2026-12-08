@@ -37,7 +37,7 @@ borra con la PR que cierre la fila.
   quien lee la página de introducción", con el texto de la página y la primera animación
   delante; y una revisión final en busca de errores y de malas interpretaciones. La
   escalera, posterior, pasó una sexta lectura. La tercera pasó cinco: una de usuario y una de lector antes de corregirla, la revisión final, y otra de usuario y otra de lector sobre la versión corregida. Su versión actual, con una
-  sola fila nueva para los tres modelos (sección 4.3), no ha pasado ninguna.
+  sola fila, "Last window", para los tres modelos (sección 4.3), no ha pasado ninguna.
 - **Para la página** (sección 6), de esas dos últimas lecturas: el párrafo que precede a la
   animación recursiva habla de *t+n-1* y *t+n* y no menciona los lags, que es un solo
   modelo, el riesgo ni que `ForecasterRecursive` hace el bucle; conviene reescribirlo al
@@ -331,8 +331,8 @@ Título: "Direct multi-step forecasting". Pasos de la cabecera: Starting point, 
 Prediction, Result. Dura 46,4 s con la pausa final y el fundido. Escenario de 1280 por 640,
 como la primera. Javier valoró el guion y sus cinco decisiones el 2026-12-08, antes de
 construirla, y ese mismo día pidió cuatro cambios al verla: más aire en la composición,
-una pausa tras el entrenamiento, menos texto en el final y una sola fila nueva para los
-tres modelos, en lugar de tres filas iguales.
+una pausa tras el entrenamiento, menos texto en el final, una sola fila nueva para los
+tres modelos, en lugar de tres filas iguales, y que esa fila se llame "Last window".
 
 Qué devuelve el código (comprobado el 2026-12-08 con las versiones de "Estado vigente",
 `ForecasterDirect(estimator=LinearRegression(), lags=3, steps=3)`):
@@ -354,7 +354,7 @@ Qué devuelve el código (comprobado el 2026-12-08 con las versiones de "Estado 
 | 4,6 a 11,8 s | La cabecera de la tabla ("Training table", "features X", "targets: one per day to predict") y una ventana con los 3 lags y 3 objetivos (`y_step_1`, `y_step_2`, `y_step_3`) sobre los seis primeros días. Se forma la primera fila: los lags deprisa y, uno a uno, los tres objetivos (17, 20, 18) | To train them, each row has 3 lags and 3 targets: the values of the 3 days that follow. |
 | 11,8 a 15,6 s | La ventana recorre la serie y la tabla se completa deprisa. Nota al pie: "5 rows: each one needs 3 lags and the 3 days after them" | The window slides over the series and fills the training table: 5 rows. |
 | 15,6 a 26,2 s | Sobre los nodos, "forecaster.fit() trains 3 copies of the same regressor". Los modelos se entrenan de uno en uno: se resalta la columna objetivo de cada uno y se atenúan las otras dos; una llave abarca las 5 filas y de ella sale una flecha a cada modelo; `.fit(X, y_step_1)`, barra azul, "trained". El segundo va más despacio. Con los tres entrenados (segundo 23), la tabla entera, el abanico de flechas y los tres nodos quedan quietos 2,4 s | Each model learns a different target: the value 1, 2 or 3 days after the lags. |
-| 26,2 a 32,6 s | La tabla de entrenamiento se retira, y con ella las llamadas `.fit`; los modelos se quedan en su sitio. La ventana va al final de la serie (25, 23, 27 y los tres "?"). A la izquierda se forma "New row" ("built by forecaster.predict()"): una sola fila, con `lag_1`, `lag_2` y `lag_3`, cuyos valores llegan de la serie de uno en uno. A la derecha, la tabla de predicciones: `date` (días 11 a 13) e `y`, con tres "?". De la fila sale un abanico de tres flechas, una a cada modelo, y bajo ella aparece "the same input for the 3 models" | To predict, every model gets the same lags: the last 3 observed values. |
+| 26,2 a 32,6 s | La tabla de entrenamiento se retira, y con ella las llamadas `.fit`; los modelos se quedan en su sitio. La ventana va al final de la serie (25, 23, 27 y los tres "?"). A la izquierda se forma "Last window" ("the last 3 observed values"): una sola fila, con `lag_1`, `lag_2` y `lag_3`, cuyos valores llegan de la serie de uno en uno. A la derecha, la tabla de predicciones: `date` (días 11 a 13) e `y`, con tres "?". De la fila sale un abanico de tres flechas, una a cada modelo, y bajo ella aparece "the same input for the 3 models" | To predict, every model gets the same lags: the last 3 observed values. |
 | 32,6 a 38,4 s | Los tres modelos predicen a la vez (`.predict(X)`, barra naranja). De cada uno sale una flecha a su fila de la tabla de predicciones, con "step 1", "step 2" y "step 3" encima; llegan 30, 28 y 32 y suben a la vez a la serie ("+ 3 predicted") | Each model predicts its own day. No prediction is used as a lag. |
 | 38,4 a 46,4 s | Fotograma final | Direct forecasting avoids reusing predictions, at a cost: one model to train for each day to predict. |
 
@@ -367,12 +367,11 @@ modelo, a su misma altura, para que cada flecha de salida sea recta. Los nodos n
 mueven entre los dos actos.
 
 Fotograma final (`still`, segundo 44,9): la serie con las tres predicciones y su marco
-("predictions"); la fila nueva (27, 23, 25) con su nota, "the same input for the 3
-models"; el abanico de la fila a los tres modelos; las flechas de cada modelo a su
-predicción ("step 1" a "step 3"), con su fecha; una llave bajo las celdas de los días 8 a
-10, dentro del panel, de la que sale una flecha que rodea el título y entra en la fila
-por la izquierda, "the last 3 observed values"; y una flecha de la columna `y` a la
-serie, sin vuelta a la fila. El coste solo lo dice el rótulo.
+("predictions"); a su lado, la ventana azul sobre los días 8 a 10, con `lag_3`, `lag_2`
+y `lag_1` debajo; la fila "Last window" (27, 23, 25), "the last 3 observed values", con
+su nota, "the same input for the 3 models"; el abanico de la fila a los tres modelos; las
+flechas de cada modelo a su predicción ("step 1" a "step 3"), con su fecha; y una flecha
+de la columna `y` a la serie, sin vuelta a la fila. El coste solo lo dice el rótulo.
 
 Las cinco decisiones de Javier (2026-12-08):
 
@@ -381,8 +380,8 @@ Las cinco decisiones de Javier (2026-12-08):
    entrena, y a su día por su flecha de salida. La alternativa descartada, un color por paso, rompe
    "naranja es lo que se predice" y usa los colores que en las animaciones de multiseries
    identifican series.
-2. **Dos actos**: la tabla de entrenamiento se retira al predecir y "New row" ocupa su
-   sitio, para que el final se compare con el de la recursiva, que en la página queda justo
+2. **Dos actos**: la tabla de entrenamiento se retira al predecir y "Last window" ocupa
+   su sitio, para que el final se compare con el de la recursiva, que en la página queda justo
    encima.
 3. **La tabla de entrenamiento, sin columna de fecha**: el índice real es la fecha del
    último objetivo, que junto a unos lags de tres días antes confunde más que ayuda. La
@@ -418,24 +417,35 @@ animaciones delante; una de cada antes de corregirla y otra de cada después):
   `predict()`. "step 1" a "step 3" pasan a las flechas que van de cada modelo a su
   predicción, y las fechas, a la columna `date`, junto a `y`. Con las tres filas se van
   el tinte azul de los nueve lags, su contorno y la leyenda "every lag is an observed
-  value", que eran el contrapunto de la escalera naranja de la recursiva: ahora lo es la
-  flecha del final, que va de los tres últimos valores observados a la fila, sin que
-  ninguna predicción vuelva a ella. Esa flecha se dibuja en el fotograma final, cuando la
-  ventana ya ha dejado la serie, y la animación dura 46,4 s en lugar de 47,0.
+  value", que eran el contrapunto de la escalera naranja de la recursiva: ahora lo es que
+  ninguna flecha vuelve a la fila. La animación dura 46,4 s en lugar de 47,0.
+- **"Last window" en lugar de "New row"** (Javier, 2026-12-08: la fila no es nueva, es la
+  última ventana). Es el nombre de skforecast (`last_window_`, que guarda `fit`, y el
+  argumento `last_window` de `predict`), y "window" ya está en el tercer rótulo. La nota
+  del título pasa de "built by forecaster.predict()" a "the last 3 observed values", que
+  define el término; quién construye la fila ya no se dice. Solo cambia la directa: la
+  primera animación conserva "New row", que es el mismo caso (su rótulo dice "the last 3
+  values form a new row"), y la recursiva, "New rows", porque allí solo la primera fila
+  es la última ventana y las otras dos llevan predicciones.
+- **Sin flecha de la serie a la fila en el final** (Javier, 2026-12-08: aparecía cuando
+  todo estaba hecho, para volver a señalar los predictores, y no aportaba). Se quitan la
+  llave bajo los días 8 a 10, la flecha que rodeaba el título y su etiqueta, "the last 3
+  observed values". En su lugar, la ventana azul que ya estaba sobre esos tres días no
+  se retira: queda hasta el final, con `lag_3`, `lag_2` y `lag_1` debajo, los mismos
+  nombres que las columnas de la fila. No es un elemento nuevo y no añade texto.
 - **Composición** (Javier, 2026-12-08: el fotograma final quedaba apretado, con el hueco
   de abajo a la izquierda sin usar): la fila nueva va a la izquierda, los modelos en el
   centro y la columna `y` bajo el último día de la serie; para que los nodos no se muevan
-  entre los dos actos, la tabla de entrenamiento es estrecha (columnas de 62 y 82 px). La
-  llave de los días 8 a 10 va pegada a sus celdas, dentro del panel. Las filas de la
-  tabla de entrenamiento son altas (38 px), de modo que la tabla mide lo que los tres
+  entre los dos actos, la tabla de entrenamiento es estrecha (columnas de 62 y 82 px). Las
+  filas de la tabla de entrenamiento son altas (38 px), de modo que la tabla mide lo que los tres
   modelos y el abanico de flechas sale de su centro.
 - **Una pausa tras el entrenamiento** (Javier, 2026-12-08: el salto a la predicción era
   muy rápido y no daba tiempo a asentar lo visto): con los tres modelos entrenados, la
   tabla y los nodos quedan quietos 2,4 s antes de que cambie el rótulo (antes, 0,5 s). La
   animación supera los 45 s del criterio, y Javier lo acepta.
 - **Menos texto en el final** (Javier, 2026-12-08: demasiado texto flotante, alguno
-  redundante). Quedan dos: la etiqueta de la flecha, "the last 3 observed values", y la
-  nota de la fila, "the same input for the 3 models". Se han quitado:
+  redundante). Quedan dos: la nota del título, "the last 3 observed values", y la de la
+  fila, "the same input for the 3 models". Se han quitado:
   - "the cost: 3 models to train instead of 1": repetía el rótulo que tiene encima. Se
     había añadido porque dos lecturas decían que nada dibujaba el coste; un texto tampoco
     lo dibuja.
@@ -477,9 +487,8 @@ tres filas eran idénticas (las dos últimas). Siguen en pie, sin cambiar:
   orden de los lags se invierte entre la serie y la tabla; los valores tapan un instante
   lo que cruzan al viajar; y el rótulo queda vacío un fotograma en cada cambio (es del
   motor).
-- "No prediction is used as a lag" se sostiene en el texto y en las flechas del final (a
-  la fila solo llegan valores observados): no hay nada que se mueva para enseñar una
-  ausencia.
+- "No prediction is used as a lag" se sostiene en el texto y en que ninguna flecha vuelve
+  a la fila: no hay nada que se mueva para enseñar una ausencia.
 
 El primer lector de la página dice que la diferencia con la recursiva se ve solo con los
 dos fotogramas finales (un modelo y un ciclo frente a tres carriles sin vuelta). Ninguna
@@ -491,7 +500,7 @@ columna resaltada con su `.fit`) y los que solo se entienden por el texto son la
 frase del sexto y el séptimo. De ellas salen el texto de `lag_1`, el del coste, "3 copies
 of the same regressor" y el adelanto de la nota al pie (los dos primeros se quitaron
 después, al aligerar el final). Tras los cambios de composición, la pausa, el recorte de
-textos y el paso a una sola fila no ha habido otra lectura.
+textos, el paso a una sola fila y el cambio de su nombre no ha habido otra lectura.
 
 La revisión final (2026-12-08) fue una tercera lectura de un agente en busca de errores y
 de malas interpretaciones, con los números de esta sección delante y 90 fotogramas, uno
@@ -511,7 +520,7 @@ ventana, y ahora baja con ella. No se ha cambiado, además de lo que ya está en
 - **Al subir a la serie, el 28 pasa un instante sobre la celda del 30**, y un fotograma
   suelto puede leerse como 28, 28, 32.
 - Las flechas, al empezar a dibujarse, son un trazo corto que en un fotograma suelto
-  parece una marca; y la llave bajo los días 8 a 10 queda a 5 px del borde del panel.
+  parece una marca.
 
 Capturas y vídeos, fuera del control de versiones: `tools/docs/animations_to_video/videos/`
 (`direct-forecasting-light.mp4`, `direct-forecasting-dark.mp4` y la carpeta
@@ -519,7 +528,8 @@ Capturas y vídeos, fuera del control de versiones: `tools/docs/animations_to_vi
 `page-mock-light.png`).
 
 Para la página (sección 6): el párrafo que precede a la animación pone el ejemplo de 5
-valores y 5 modelos; conviene que diga 3.
+valores y 5 modelos; conviene que diga 3. La página no menciona "last window": conviene
+una frase que una el título de la fila con `last_window` (Javier, 2026-12-08).
 
 ### 4.4 `exogenous-variables.html`
 
@@ -568,8 +578,7 @@ Título: "Exogenous variables". Pasos: Series, Training, Predict, Future values.
     llega con el de la tabla, y su trayectoria puede curvarse en vertical (`arc`) o hacia
     un lado (`arcX`). `elbow` es la flecha en codo (baja y llega de lado) que une la llave
     de la serie con las columnas de lags en la recursiva.
-  - El contorno en escalera es de la página de la recursiva, y la flecha que va de la
-    llave de la serie a la fila nueva, de la directa: no están en el módulo.
+  - El contorno en escalera es de la página de la recursiva: no está en el módulo.
 
   Un prototipo desechable, fuera del repositorio, dibujó con él un fotograma de cada una
   de las otras tres animaciones sin añadir código de dibujo (2026-12-07, repetido tras los

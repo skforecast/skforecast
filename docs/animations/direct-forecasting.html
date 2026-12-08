@@ -22,7 +22,7 @@
 <script>
 (function(){
 "use strict";
-const {cl, ease, lin, P, V, r2, text, arrow, header} = SkfAnim;
+const {cl, ease, lin, P, V, text, arrow, header} = SkfAnim;
 const {example: EX, trainRows, panel, tape, chart, table, model, fly, landed, flash, arrowV} = SkfLags;
 
 /* ------------------------------------------------------------------ data */
@@ -51,9 +51,7 @@ const YKEY = s => 'y_step_' + s;
 // the days to predict; pfly0: the lags fly to the 3 new rows; then the rows
 // enter the models (inArrow, bar), the predictions come out (outArrow, yhat)
 // and go up to the series (up).
-// feed, mech: the arrows of the final frame, once the window has left the
-// series (from the last 3 observed values to the new row, and from the
-// predictions to the series).
+// mech: the arrow of the final frame, from the predictions to the series.
 const T = {
   panel:[0.1,0.6], ask:[1.0,1.3,1.6], models:[2.3,2.9,3.5],
   head:[4.8,5.3], wlags:[5.1,5.5], wy:[5.8,6.2,6.6],
@@ -61,7 +59,7 @@ const T = {
   count:[14.6,15.0], winOut:[15.2,15.6], focusOut:[23.4,23.8],
   tableOut:[26.2,26.6], pwin:[26.6,27.0], pwy:[27.0,27.4], phead:[26.9,27.4], prow:27.5, pfly0:28.2, pGap:.9, pDur:.8,
   inArrow:[31.2,31.8], bar:[33.4,34.4], outArrow:[34.2,34.6], yhat:34.6, up:[35.6,36.6],
-  result:[38.4,38.8], group:[38.7,39.2], feed:[39.4,40.1], mech:[40.0,40.5],
+  result:[38.4,38.8], group:[38.7,39.2], mech:[39.4,39.9],
   fadeOut:[45.7,46.4], total:46.4
 };
 const RS = [7.0, 11.8, 13.0, 13.6, 14.2];
@@ -127,7 +125,7 @@ function trainWindow(t){
 // the other two step back.
 const focus = (t, i) => P(t, FIT[i].t0, FIT[i].t0 + .3) - P(t, ...(i < H - 1 ? [FIT[i + 1].t0, FIT[i + 1].t0 + .3] : T.focusOut));
 const colDim = t => Object.fromEntries(STEP.map((s, i) => [YKEY(s), 1 - .65*STEP.reduce((q, s2, j) => q + (j === i ? 0 : focus(t, j)), 0)]));
-// New row: its lags fly from the series, one by one.
+// Last window: its values fly from the series to the row, one by one.
 const PF = LAGS.map((l, j) => {
   const t0 = T.pfly0 + j*T.pGap;
   return {l, key:'lag_' + l, t0, t1: t0 + T.pDur, from:[TP.cx(N - l), TP.cy], to:[XT.cx('lag_' + l), XT.cy(0)], v:Y[N - l], c:'lag', size0:TP.size};
@@ -156,13 +154,16 @@ function series(t, o){
     const tw = trainWindow(t);
     win = {k:tw.k, a:tw.a, lagsA:P(t, ...T.wlags), targets: STEP.map((s, n) => ({label:YKEY(s), c:'target', a:P(t, T.wy[n], T.wy[n] + .35)}))};
   } else {
-    win = {k:N, a: P(t, ...T.pwin)*(1 - P(t, ...T.result)), targets: STEP.map(s => ({label:YKEY(s), c:'target', a:P(t, ...T.pwy)})), emph:lagEmph(t)};
+    // the last window stays marked on the series until the end; only its
+    // targets leave, when the frame of the predictions takes their place
+    const out = 1 - P(t, ...T.result);
+    win = {k:N, a: P(t, ...T.pwin), targets: STEP.map(s => ({label:YKEY(s), c:'target', a:P(t, ...T.pwy)*out})), emph:lagEmph(t)};
   }
   TP.draw(o, cells, {a:pa, win});
   // every model appears with its day: one model per day to predict
   STEP.forEach((s, i) => TP.frame(o, N + i, 1, 'target', {a: P(t, T.models[i], T.models[i] + .25)*(1 - P(t, T.models[i] + .35, T.models[i] + .6))}));
   const ga = P(t, ...T.group);
-  TP.frame(o, N, H, 'target', {a:ga});
+  TP.frame(o, N, H, 'target', {a:ga, padL: TP.gap/2 - 1.5});   // next to the frame of the last window
   TP.tag(o, N + (H - 1)/2, 'predictions', 'target', {strong:true, a:ga});
 }
 
@@ -213,7 +214,7 @@ function models(t, o){
 function rows(t, o){
   const head = P(t, ...T.phead);
   if (head <= 0) return;
-  XT.title(o, 'New row', {a:head, note:'built by forecaster.predict()'});
+  XT.title(o, 'Last window', {a:head, note:'the last ' + L + ' observed values'});
   XT.group(o, 'lag_1', 'lag_' + L, 'features  X', {a:head});
   YT.group(o, 'y', 'y', 'prediction', {c:'target', a:head});
   XT.header(o, head); YT.header(o, head);
@@ -234,20 +235,11 @@ function rows(t, o){
   });
 }
 
-// The arrows that stay in the final frame. The last 3 observed values go
-// around the title of the row and enter it from the left; the predictions go
-// to the series. No arrow goes back to the row. The caption says the cost.
+// The arrow that stays in the final frame: the predictions go to the series
+// and no arrow goes back to the row. The last window stays marked on the
+// series. The caption says the cost.
 function mechanism(t, o){
-  const fp = lin(t, ...T.feed), up = lin(t, ...T.mech), y0 = PN.y + PN.h + 5, yb = TP.y1 + 8, op = .8;
-  if (fp <= 0) return;
-  const x0 = TP.cx(N - 2), xl = XT.x - 30, yr = 348, yc = XT.cy(0), xa = XT.x - 6, r = 12, c = V('series');
-  // the bracket hugs the 3 cells, inside the panel
-  o.push(`<path d="M${TP.x(N - L) + 4} ${yb} v5 H${TP.x(N - 1) + TP.w - 4} v-5" style="fill:none;stroke:${c};stroke-width:2;stroke-linecap:round;stroke-linejoin:round" opacity="${r2(op*lin(fp, 0, .2))}"/>`);
-  const d = `M${r2(x0)} ${yb + 5} V${yr - r} Q${r2(x0)} ${yr} ${r2(x0 - r)} ${yr} H${xl + r} Q${xl} ${yr} ${xl} ${yr + r} V${r2(yc - r)} Q${xl} ${r2(yc)} ${xl + r} ${r2(yc)} H${xa}`;
-  o.push(`<path d="${d}" pathLength="1" style="fill:none;stroke:${c};stroke-width:2;stroke-dasharray:${r2(fp)} 1;stroke-linecap:round" opacity="${op}"/>`);
-  if (fp > .96) o.push(`<path d="M${xa} ${r2(yc)} l-9 -5 v10 z" style="fill:${c}" opacity="${r2(op*lin(fp, .96, 1))}"/>`);
-  o.push(text(x0 - 20, yr + 21, 'the last ' + L + ' observed values', {size:14, anchor:'end', fill:V('muted'), op:lin(fp, .3, .7)}));
-  arrowV(o, YT.cx('y'), YT.y - 32, YT.cx('y'), y0, up, V('targetText'), op, 8);
+  arrowV(o, YT.cx('y'), YT.y - 32, YT.cx('y'), PN.y + PN.h + 5, lin(t, ...T.mech), V('targetText'), .8, 8);
 }
 
 function chips(t, o){
@@ -265,10 +257,10 @@ SkfAnim.run({
         'that follow, slides over the series, and each position adds a row to a training table with the columns lag_1, ' +
         'lag_2, lag_3, y_step_1, y_step_2 and y_step_3. The first row is lag_1 = 13, lag_2 = 15, lag_3 = 12, y_step_1 = 17, ' +
         'y_step_2 = 20, y_step_3 = 18, and the table ends with 5 rows. forecaster.fit() trains the 3 models, 3 copies of the same regressor, each one with the ' +
-        'same lags and a different target: the value 1, 2 or 3 days after the lags. To predict, the training table leaves and one new row ' +
-        'is formed with the last 3 observed values (lag_1 = 27, lag_2 = 23, lag_3 = 25): the same input for the 3 models. ' +
+        'same lags and a different target: the value 1, 2 or 3 days after the lags. To predict, the training table leaves and the last window, ' +
+        'the last 3 observed values, forms one row (lag_1 = 27, lag_2 = 23, lag_3 = 25): the same input for the 3 models. ' +
         'The row enters every model, and the 3 models predict 30 for Jan 11 (step 1), 28 for Jan 12 (step 2) and 32 for ' +
-        'Jan 13 (step 3) at the same time: no prediction is used as a lag. The predictions fill in the 3 days of the series. Direct ' +
+        'Jan 13 (step 3) at the same time: no prediction is used as a lag. The predictions fill in the 3 days of the series, next to the last window. Direct ' +
         'forecasting avoids reusing predictions, at a cost: one model to train for each day to predict.',
   total: T.total,
   height: 640,
