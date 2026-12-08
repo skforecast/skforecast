@@ -581,11 +581,17 @@ Título: "Exogenous variables". Pasos: Series, Training, Predict, Future values.
   - `model`: el nodo del modelo, con la llamada (`.fit(X, y)`), el estado ("training",
     "trained") y la barra de progreso; con `compact`, un nodo de dos líneas y 58 px de
     alto (título y llamada; qué predice y estado), para los tres de la directa.
-  - `chip`, `fly`, `landed`, `flash`, `arrowV` y `elbow`: los valores que viajan entre las
-    piezas y las flechas que las unen. Un valor sale con el tamaño de la celda que copia y
-    llega con el de la tabla, y su trayectoria puede curvarse en vertical (`arc`) o hacia
-    un lado (`arcX`). `elbow` es la flecha en codo (baja y llega de lado) que une la llave
-    de la serie con las columnas de lags en la recursiva.
+  - `chip`, `fly`, `landed` y `flash`: los valores que viajan entre las piezas. Un valor
+    sale con el tamaño de la celda que copia y llega con el de la tabla, y su trayectoria
+    puede curvarse en vertical (`arc`) o hacia un lado (`arcX`).
+  - `arrow`, `arrowV` y `elbow`: las flechas que unen las piezas (tangentes horizontales,
+    tangentes verticales y en codo: baja y llega de lado, la que une la llave de la serie
+    con las columnas de lags en la recursiva). Las tres dibujan la línea y la punta como
+    una sola forma: la línea acaba dentro de la punta y las dos van en un grupo con la
+    opacidad de la flecha. `arrow` tiene los argumentos de `SkfAnim.arrow`, la del motor,
+    que las tres animaciones ya no usan: en ella la línea llega hasta la punta y, en una
+    flecha translúcida, se veía a través del triángulo y asomaba por delante (Javier,
+    2026-12-08). El motor no se ha tocado.
   - El contorno en escalera es de la página de la recursiva: no está en el módulo.
 
   Un prototipo desechable, fuera del repositorio, dibujó con él un fotograma de cada una

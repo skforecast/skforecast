@@ -20,7 +20,7 @@
      - chart: the same series as a line, aligned with the cells of a tape.
      - table: a training table with the real column names and order.
      - model: the node of the model.
-     - chip, fly, arrowV, elbow: values that travel between the pieces, and
+     - chip, fly, arrow, arrowV, elbow: values that travel between the pieces, and
               the arrows that join them.
 
    Colors are the roles of skf-anim.css: observed values are neutral, lags use
@@ -52,13 +52,37 @@
 "use strict";
 const {cl, ease, lin, lerp, r2, V, esc, mw, text, rect, line, circle, path, polyline} = SkfAnim;
 
+/* Arrows. The line stops inside the head, HEAD_IN px before the tip, and both
+   are drawn in one group with the opacity of the arrow: a translucent arrow
+   shows no overlap between line and head, and the round cap of the line does
+   not stick out past the tip (as it does in SkfAnim.arrow).
+   d: path of the line; tip: [x, y]; dir: [dx, dy], unit vector of the arrival. */
+const HEAD = 9, HEAD_IN = 5;
+function drawArrow(o, d, tip, dir, p, color, op){
+  const [x, y] = tip, [dx, dy] = dir;
+  const head = `M${r2(x)} ${r2(y)} L${r2(x - HEAD*dx - 5*dy)} ${r2(y - HEAD*dy + 5*dx)} L${r2(x - HEAD*dx + 5*dy)} ${r2(y - HEAD*dy - 5*dx)} z`;
+  o.push(`<g opacity="${r2(op)}"><path d="${d}" pathLength="1" style="fill:none;stroke:${color};stroke-width:2;stroke-dasharray:${r2(p)} 1;stroke-linecap:round"/>` +
+    (p > .96 ? `<path d="${head}" style="fill:${color}" opacity="${r2(lin(p, .96, 1))}"/>` : '') + '</g>');
+}
+/* Curved arrow with horizontal tangents, drawn up to progress p: the one of
+   the engine (SkfAnim.arrow, same arguments), with line and head as one shape. */
+function arrow(o, x0, y0, x1, y1, p, color, op = 1, bend = 38){
+  if (p <= 0 || op <= 0) return;
+  const s = x1 < x0 ? -1 : 1, xe = x1 - s*HEAD_IN;
+  drawArrow(o, `M${r2(x0)} ${r2(y0)} C${r2(x0 + s*bend)} ${r2(y0)} ${r2(xe - s*bend)} ${r2(y1)} ${r2(xe)} ${r2(y1)}`, [x1, y1], [s, 0], p, color, op);
+}
+/* Curved arrow with vertical tangents, drawn up to progress p. */
+function arrowV(o, x0, y0, x1, y1, p, color, op = 1, bend = 30){
+  if (p <= 0 || op <= 0) return;
+  const s = y1 < y0 ? -1 : 1, ye = y1 - s*HEAD_IN;
+  drawArrow(o, `M${r2(x0)} ${r2(y0)} C${r2(x0)} ${r2(y0 + s*bend)} ${r2(x1)} ${r2(ye - s*bend)} ${r2(x1)} ${r2(ye)}`, [x1, y1], [0, s], p, color, op);
+}
 /* Arrow that leaves down and arrives sideways (to the left or to the right),
    with a rounded corner of radius r, drawn up to progress p. */
 function elbow(o, x0, y0, x1, y1, p, color, op = 1, r = 12){
   if (p <= 0 || op <= 0) return;
   const d = x1 < x0 ? -1 : 1;
-  o.push(`<path d="M${r2(x0)} ${r2(y0)} V${r2(y1 - r)} Q${r2(x0)} ${r2(y1)} ${r2(x0 + d*r)} ${r2(y1)} H${r2(x1)}" pathLength="1" style="fill:none;stroke:${color};stroke-width:2;stroke-dasharray:${r2(p)} 1;stroke-linecap:round" opacity="${r2(op)}"/>`);
-  if (p > .96) o.push(`<path d="M${r2(x1)} ${r2(y1)} l${-9*d} -5 v10 z" style="fill:${color}" opacity="${r2(op*lin(p, .96, 1))}"/>`);
+  drawArrow(o, `M${r2(x0)} ${r2(y0)} V${r2(y1 - r)} Q${r2(x0)} ${r2(y1)} ${r2(x0 + d*r)} ${r2(y1)} H${r2(x1 - d*HEAD_IN)}`, [x1, y1], [d, 0], p, color, op);
 }
 
 const INK = '#2a1600';                                  // text over a solid `target` fill
@@ -401,15 +425,5 @@ function fly(o, t, f){
 const landed = (t, t1) => lin(t, t1 - .04, t1 + .1);
 const flash  = (t, t1, k = .4, d = .7) => t < t1 ? 0 : k*(1 - lin(t, t1, t1 + d));
 
-/* Curved arrow with vertical tangents, drawn up to progress p (the engine has
-   the one with horizontal tangents, SkfAnim.arrow). */
-function arrowV(o, x0, y0, x1, y1, p, color, op = 1, bend = 30){
-  if (p <= 0 || op <= 0) return;
-  const s = y1 < y0 ? -1 : 1;
-  const d = `M${r2(x0)} ${r2(y0)} C${r2(x0)} ${r2(y0 + s*bend)} ${r2(x1)} ${r2(y1 - s*bend)} ${r2(x1)} ${r2(y1)}`;
-  o.push(`<path d="${d}" pathLength="1" style="fill:none;stroke:${color};stroke-width:2;stroke-dasharray:${r2(p)} 1;stroke-linecap:round" opacity="${r2(op)}"/>`);
-  if (p > .96) o.push(`<path d="M${r2(x1)} ${r2(y1)} l-5 ${-s*9} h10 z" style="fill:${color}" opacity="${r2(op*lin(p, .96, 1))}"/>`);
-}
-
-window.SkfLags = {example, trainRows, panel, tape, chart, table, model, chip, fly, landed, flash, arrowV, elbow};
+window.SkfLags = {example, trainRows, panel, tape, chart, table, model, chip, fly, landed, flash, arrow, arrowV, elbow};
 })();
