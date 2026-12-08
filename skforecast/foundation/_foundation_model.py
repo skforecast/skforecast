@@ -438,9 +438,8 @@ class FoundationModel:
             `True` if a column present in the historical exog but absent
             from the future `exog` is used as a past-only covariate
             (Chronos-2, TS-ICL, TimesFM 3.0, Timestral, TiRex-2, ChakraTS).
-            `False`
-            if the adapter only uses covariates that also have future values,
-            in which case such columns are ignored and an
+            `False` if the adapter only uses covariates that also have
+            future values, in which case such columns are ignored and an
             `IgnoredArgumentWarning` is issued at predict time (TabICL,
             TabPFN-TS, TFC-T0, Nori, TimeH2O).
         """
