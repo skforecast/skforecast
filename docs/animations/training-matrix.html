@@ -45,15 +45,15 @@ const T = {
   predBar:[36.8,37.7], outArrow:[37.5,37.9], yhat:37.9, out:[38.3,39.0], land:39.0,
   fadeOut:[44.4,45.2], total:45.2
 };
-const RS = [], RD = [];
+const RS = [];                                            // start of every row
 {
   let t = T.rows0;
-  for (let i = 0; i < NR; i++){ const d = i === 0 ? T.slow : i === 1 ? T.medium : T.fast; RS.push(t); RD.push(d); t += d; }
+  for (let i = 0; i < NR; i++){ RS.push(t); t += i === 0 ? T.slow : i === 1 ? T.medium : T.fast; }
 }
 const CAPTIONS = [
   [0.0, 3.6, 'A time series: one value per time step. Here, the daily sales of a store.'],
   [3.6, 7.4, 'A model learns from past examples. Each one has a value to predict, called y.'],
-  [7.4, 12.0,'Its inputs are the values just before it, called lags. Here, 3 lags: lag_1 is the closest to y.'],
+  [7.4, 12.0,'The inputs are the values just before y, called lags. Here, 3 lags: lag_1 is the closest to y.'],
   [12.0,18.0,'Each example is a row of the training table. Its lags go from the most recent, lag_1, to the oldest.'],
   [18.0,23.9,'Moving the window one day gives the next row, until the end of the series.'],
   [23.9,28.3,'The first 3 days have no row: there are not 3 values before them. 10 days, 7 rows.'],
@@ -61,7 +61,7 @@ const CAPTIONS = [
   [33.3,39.6,'To forecast the next day, the last 3 values form a new row and the model predicts its y.'],
   [39.6,99,  'The series has become a table: now any regression model can learn from it and forecast.']
 ];
-const STEPS = [['Series',0,3.6],['Training table',3.6,28.3],['Fit',28.3,33.3],['Predict',33.3,99]];
+const STEPS = [['Series',0,12.0],['Training table',12.0,28.3],['Fit',28.3,33.3],['Predict',33.3,99]];
 
 /* ---------------------------------------------------------------- layout */
 const PN = {x:36, y:104, w:1208, h:188};                  // panel of the series
