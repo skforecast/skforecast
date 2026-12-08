@@ -277,7 +277,7 @@ By default the backend averages the forecasts of every patch size (2, 4, 8 and 1
 - **Supported quantiles**: the 21 levels the model forecasts (`0.01`, `0.05`, every multiple of `0.05` up to `0.95`, `0.99`); any other level raises a `ValueError`
 - **Point forecast**: median (quantile `0.5`)
 - **Horizon**: no limit (horizons longer than 768 steps are forecast in blocks, each continuing from the median of the previous one)
-- **Backend**: `pip install yhatmodels` (version 0.1.2 or later)
+- **Backend**: `pip install yhatmodels` (version 0.1.3 or later)
 
 | Parameter        | Type | Default  | Description                                                         |
 |------------------|------|----------|---------------------------------------------------------------------|
