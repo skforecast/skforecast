@@ -72,12 +72,15 @@ const NOTE = 'one per day to predict, built by forecaster.predict(steps=3)';
 const PN = {x:36, y:104, w:1208, h:188};                  // panel of the series
 const TP = tape({x0:112, y:214, pitch:84, lags:L, label:EX.name, tick:EX.date, fill:'bg'});
 const CH = chart({tape:TP, y0:128, y1:184, lo:11, hi:33});
-// One line, read from left to right: the new rows, the model and their y.
-const XT = table({x:260, y:366, cols:[
+// One line, read from left to right: the new rows, the model and their y. The
+// rows start under the first day of the series and y ends under the last one,
+// with the model halfway.
+const RH = 34;
+const XT = table({x:TP.x0, y:366, rowH:RH, cols:[
   {key:'index', w:76, kind:'index', label:'date'}, ...LAGS.map(l => ({key:'lag_' + l, w:88, kind:'lag'}))
 ]});
-const MD = model({x:690, y:XT.rowY(0) - 1, w:340, h:H*XT.rowH + 2, title:'Model', sub:'predicts the next day'});
-const YT = table({x:TP.x(N + H - 1) + TP.w - 88, y:366, cols:[{key:'y', w:88, kind:'target'}]});
+const YT = table({x:TP.x(N + H - 1) + TP.w - 88, y:366, rowH:RH, cols:[{key:'y', w:88, kind:'target'}]});
+const MD = model({x:(XT.x1 + YT.x0)/2 - 170, y:XT.rowY(0) - 1, w:340, h:H*RH + 2, title:'Model', sub:'predicts the next day'});
 
 /* ------------------------------------------------------- derived state */
 const isPred = (s, l) => s - l >= 0;                      // is the lag l of the step s a prediction?
