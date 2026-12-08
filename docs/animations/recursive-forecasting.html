@@ -41,29 +41,31 @@ const LAGS = [1, 2, 3];
 // enters the model (inArrow, bar), the prediction comes out (outArrow, yhat)
 // and goes up to the series (up).
 const ST = [
-  {win:[10.0,10.8], row:11.9, fly0:12.3, gap:.85, dur:.8, inArrow:[14.9,15.4], bar:[15.4,16.2], outArrow:[16.0,16.4], yhat:16.4, up:[17.3,18.3]},
-  {win:[21.0,21.7], row:21.9, fly0:22.6, gap:.75, dur:.7, inArrow:[25.0,25.4], bar:[25.4,26.1], outArrow:[26.0,26.3], yhat:26.3, up:[26.7,27.6]},
-  {win:[28.0,28.6], row:28.7, fly0:29.1, gap:.65, dur:.6, inArrow:[31.1,31.4], bar:[31.4,32.0], outArrow:[31.9,32.2], yhat:32.2, up:[32.5,33.3]}
+  {win:[10.4,11.1], row:12.0, fly0:12.4, gap:.85, dur:.8, inArrow:[15.0,15.5], bar:[15.5,16.3], outArrow:[16.1,16.5], yhat:16.5, up:[17.3,18.3]},
+  {win:[21.0,21.7], row:22.9, fly0:23.3, gap:.75, dur:.7, inArrow:[25.6,26.0], bar:[26.0,26.7], outArrow:[26.6,26.9], yhat:26.9, up:[27.2,28.1]},
+  {win:[28.2,28.8], row:28.9, fly0:29.3, gap:.65, dur:.6, inArrow:[31.3,31.6], bar:[31.6,32.2], outArrow:[32.1,32.4], yhat:32.4, up:[32.7,33.5]}
 ];
 // wlags, wy: the window over the last observed days (its lags, then its y).
-// trace: when each prediction is stressed together with the lags that reuse it.
+// err: the possible error of the first prediction goes, beat by beat, to the
+//      lags that reuse it, to the prediction of their row, and so on.
 // loop: the four arrows of the cycle (series, rows, model, y and back).
 const T = {
-  panel:[0.1,0.6], ask:[1.8,2.4,3.0], model:[5.2,5.8], wlags:[6.4,6.8], wy:[7.3,7.7], head:[11.2,11.7],
-  result:[33.6,34.2], group:[34.0,34.5], trace:[34.9,36.6], traceDur:1.4, loop:[39.5,40.0,40.4,40.8], loopDur:.45,
-  fadeOut:[44.2,45.0], total:45.0
+  panel:[0.1,0.6], ask:[1.8,2.4,3.0], model:[5.2,5.8], wlags:[6.2,6.6], wy:[7.0,7.4], head:[11.4,11.9],
+  result:[33.8,34.4], group:[34.2,34.7], err:[34.8,35.5,36.2,36.9,37.6], errDur:.7,
+  loop:[39.5,39.9,40.3,40.7], loopDur:.45, fadeOut:[44.3,45.0], total:45.0
 };
 const CAPTIONS = [
   [0.0, 5.2, 'Multi-step forecasting: predicting several days ahead, not only the next one. Here, the next 3 days.'],
-  [5.2, 10.0,'A trained model predicts one day, y, from the 3 values before it: its lags.'],
-  [10.0,17.0,'Jan 11: the first day to predict. Its lags are the last 3 observed values.'],
-  [17.0,21.0,'The prediction takes its place in the series, next to the observed values.'],
-  [21.0,28.0,'Jan 12: the lags move one day. Now lag_1 is not an observed value, but the first prediction.'],
-  [28.0,33.6,'Jan 13: the lags move again. Two of the three are now predictions.'],
-  [33.6,39.2,'The orange lags are predictions: if one is wrong, the next steps can inherit its error.'],
+  [5.2, 10.4,'The model learned from examples like this: 3 values, the lags, and the next one, y.'],
+  [10.4,17.0,'Jan 11: the first day to predict. Its lags are the last 3 observed values.'],
+  [17.0,21.0,'The prediction joins the series, next to the observed values.'],
+  [21.0,28.2,'Jan 12: the lags move one day. Now lag_1 is a prediction, not an observed value.'],
+  [28.2,33.8,'Jan 13: the lags move again. Two of the three are now predictions.'],
+  [33.8,39.2,'The orange lags are predictions: if one is wrong, the next steps can inherit its error.'],
   [39.2,99,  'Recursive forecasting: one model predicts as many days as needed by reusing its own predictions.']
 ];
-const STEPS = [['Starting point',0,10.0],['First prediction',10.0,21.0],['Next predictions',21.0,33.6],['Result',33.6,99]];
+const STEPS = [['Starting point',0,10.4],['First prediction',10.4,21.0],['Next predictions',21.0,33.8],['Result',33.8,99]];
+const NOTE = 'one per day to predict, built by forecaster.predict(steps=3)';
 
 /* ---------------------------------------------------------------- layout */
 const PN = {x:36, y:104, w:1208, h:188};                  // panel of the series
@@ -98,31 +100,40 @@ const step = t => t < ST[1].win[0] ? 0 : t < ST[2].win[0] ? 1 : 2;
 // then y), moves one day in every step and leaves at the result.
 function windowAt(t){
   return {k: N - 1 + ST.reduce((q, st) => q + ease(lin(t, ...st.win)), 0), a: 1 - P(t, ...T.result), lagsA: P(t, ...T.wlags),
-    targets: [{label:'y', c:'target', a:P(t, ...T.wy)}], emph: lagEmph(t)};
+    targets: [{c:'target', a:P(t, ...T.wy)}], emph: lagEmph(t)};
 }
-// Pulse (0 to 1 and back) of the prediction i and of the lags that reuse it.
-function trace(t, i){
-  if (i >= T.trace.length) return 0;
-  const q = lin(t, T.trace[i], T.trace[i] + T.traceDur);
+// Possible error of a prediction. Beat 2i: the prediction of the step i; beat
+// 2i + 1: the lags that reuse it. errA is the opacity of the mark of a beat and
+// errPulse its pulse (0 to 1 and back) when it appears.
+const errA = (t, k) => lin(t, T.err[k], T.err[k] + .15);
+function errPulse(t, k){
+  const q = lin(t, T.err[k], T.err[k] + T.errDur);
   return q <= 0 || q >= 1 ? 0 : Math.sin(Math.PI*q);
 }
-// Arrow that leaves down and arrives to the right, drawn up to progress p.
-function elbow(o, x0, y0, x1, y1, p, color, op = 1, r = 16){
-  if (p <= 0 || op <= 0) return;
-  o.push(`<path d="M${x0} ${y0} V${y1 - r} Q${x0} ${y1} ${x0 + r} ${y1} H${x1}" pathLength="1" style="fill:none;stroke:${color};stroke-width:2;stroke-dasharray:${r2(p)} 1;stroke-linecap:round" opacity="${r2(op)}"/>`);
-  if (p > .96) o.push(`<path d="M${x1} ${y1} l-9 -5 v10 z" style="fill:${color}" opacity="${r2(op*lin(p, .96, 1))}"/>`);
+// Mark of a possible error, at the right of the value of a table cell, and the
+// outline of the cell while it appears.
+function badge(o, x, y, a){
+  if (a > 0) o.push(text(x, y + 6.5, '±', {size:20, weight:700, anchor:'middle', fill:V('fg'), op:a}));
 }
-const ring = (o, TB, i, key, a) => {
-  const c = TB.col(key);
-  if (a > 0) o.push(rect(c.x + 2, TB.rowY(i) + 2, c.w - 4, TB.rowH - 4, {rx:4, stroke:V('targetText'), sw:2.5, op:a}));
-};
+function errMark(o, t, TB, i, key, k){
+  const c = TB.col(key), pulse = errPulse(t, k);
+  if (pulse > 0) o.push(rect(c.x + 2, TB.rowY(i) + 2, c.w - 4, TB.rowH - 4, {rx:4, stroke:V('targetText'), sw:2.5, op:pulse}));
+  badge(o, c.x + c.w/2 + 25, TB.cy(i), errA(t, k));
+}
+// Arrow that leaves down and arrives sideways, drawn up to progress p.
+function elbow(o, x0, y0, x1, y1, p, color, op = 1, r = 12){
+  if (p <= 0 || op <= 0) return;
+  const d = x1 < x0 ? -1 : 1;
+  o.push(`<path d="M${x0} ${y0} V${y1 - r} Q${x0} ${y1} ${x0 + d*r} ${y1} H${x1}" pathLength="1" style="fill:none;stroke:${color};stroke-width:2;stroke-dasharray:${r2(p)} 1;stroke-linecap:round" opacity="${r2(op)}"/>`);
+  if (p > .96) o.push(`<path d="M${x1} ${y1} l${-9*d} -5 v10 z" style="fill:${color}" opacity="${r2(op*lin(p, .96, 1))}"/>`);
+}
 
 /* ----------------------------------------------------------------- scenes */
 function series(t, o){
   const pa = P(t, ...T.panel), sub = N + ' days observed', done = ST.filter(st => t >= st.up[1]).length;
   panel(o, PN.x, PN.y, PN.w, PN.h, {title:'Daily sales', sub, a:pa});
-  if (done) o.push(text(PN.x + 16 + mw('Daily sales', 14, 700) + 12 + mw(sub, 12) + 10, PN.y + 23, '+ ' + done + ' predicted',
-    {size:12, weight:700, fill:V('targetText')}));
+  if (done) o.push(text(PN.x + 16 + mw('Daily sales', 14, 700) + 12 + mw(sub, 13) + 10, PN.y + 23, '+ ' + done + ' predicted',
+    {size:13, weight:700, fill:V('targetText')}));
   CH.draw(o, Y, {a:pa, preds: ST.map((st, i) => ({v:PRED[i], p: lin(t, st.up[1], st.up[1] + .2), ring: lin(t, st.up[1], st.up[1] + .9)}))
     .filter((q, i) => t >= ST[i].up[1])});
   const cells = Y.map(v => ({v}));
@@ -131,20 +142,25 @@ function series(t, o){
     const wait = i > 0 ? P(t, ...ST[0].win) - P(t, ...ST[i].win) : 0, a = P(t, T.ask[i], T.ask[i] + .4)*(1 - .3*wait);
     cells.push(t >= st.up[1] ? {v:PRED[i], kind:'pred'} : {kind:'ask', a, v: t > st.up[1] - .12 ? '' : undefined});
   });
-  TP.draw(o, cells, {a:pa, win:windowAt(t)});
+  const w = windowAt(t);
+  TP.draw(o, cells, {a:pa, win:w});
+  // under the day of the window: "y" while it is to be predicted and "prediction"
+  // from the moment its value lands until the window moves again
+  const got = Math.max(...ST.map((st, i) => {
+    const next = i + 1 < H ? ST[i + 1].win[0] : T.result[0];
+    return P(t, st.up[1] + .1, st.up[1] + .4)*(1 - P(t, next, next + .25));
+  }));
+  TP.tag(o, w.k, 'y', 'target', {strong:true, a: w.a*P(t, ...T.wy)*(1 - got)});
+  TP.tag(o, w.k, 'prediction', 'target', {strong:true, a: w.a*got});
   const ga = P(t, ...T.group);
   TP.frame(o, N, H, 'target', {a:ga});
   TP.tag(o, N + (H - 1)/2, 'predictions', 'target', {strong:true, a:ga});
-  for (let i = 0; i < H; i++){
-    const a = trace(t, i);
-    if (a > 0) o.push(rect(TP.x(N + i) - 1.5, TP.y - 1.5, TP.w + 3, TP.h + 3, {rx:9, stroke:V('fg'), sw:3, op:a}));
-  }
 }
 
 function rows(t, o){
   const head = P(t, ...T.head);
   if (head <= 0) return;
-  XT.title(o, 'New rows', {a:head, note:'one per day to predict'});
+  XT.title(o, 'New rows', {a:head, note:NOTE});
   XT.group(o, 'lag_1', 'lag_' + L, 'features  X', {a:head});
   YT.group(o, 'y', 'y', 'prediction', {c:'target', a:head});
   XT.header(o, head); YT.header(o, head);
@@ -153,30 +169,34 @@ function rows(t, o){
     const ra = lin(t, st.row, st.row + .15);
     if (ra <= 0) return;
     XT.rowBg(o, s, ra); YT.rowBg(o, s, ra);
-    o.push(text(XT.col('index').x - 14, XT.cy(s) + 4.5, 'step ' + (s + 1), {size:13, anchor:'end', fill:V('muted'), op:ra}));
+    o.push(text(XT.col('index').x - 14, XT.cy(s) + 4.5, 'step ' + (s + 1), {size:14, anchor:'end', fill:V('muted'), op:ra}));
     XT.value(o, s, 'index', EX.date(N + s), {a: lin(t, st.row + .1, st.row + .35)});
     for (const f of FL[s]){
       const a = landed(t, f.t1);
       if (isPred(s, f.l)){
         // a lag that is a prediction keeps the color of the predictions
-        const tr = trace(t, s - f.l);
-        XT.mark(o, s, f.key, 'target', a, .22 + .4*tr);
+        const k = 2*(s - f.l) + 1;
+        XT.mark(o, s, f.key, 'target', a, .22 + .3*errPulse(t, k));
         XT.value(o, s, f.key, f.v, {a, strong:true, fill:'targetText'});
-        ring(o, XT, s, f.key, tr);
+        errMark(o, t, XT, s, f.key, k);
       } else XT.value(o, s, f.key, f.v, {a, flash:flash(t, f.t1)});
     }
     const got = lin(t, st.yhat, st.yhat + .15);
     YT.ask(o, s, 'y', ra*(1 - got));
     YT.value(o, s, 'y', PRED[s], {a:got, flash:flash(t, st.yhat, .45, .9), strong:true, fill:'targetText'});
-    ring(o, YT, s, 'y', trace(t, s));
+    errMark(o, t, YT, s, 'y', 2*s);
     XT.outlineRows(o, s, s, {a: ra*(1 - P(t, st.yhat, st.yhat + .4))});
   });
-  // legend, from the first lag that is a prediction
-  const la = P(t, FL[1][0].t1, FL[1][0].t1 + .4), lx = XT.x0 + 2, ly = XT.rowY(H) + 30;
+  // legend: the lags that are predictions, from the first one, and the mark
+  // of a possible error, when it appears
+  const la = P(t, FL[1][0].t1, FL[1][0].t1 + .4), lx = XT.x0 + 2, ly = XT.rowY(H) + 30, s0 = 'a previous prediction, used as a lag';
   if (la > 0){
-    o.push(rect(lx, ly - 13, 18, 18, {rx:4, fill:V('target'), fo:.3, stroke:V('target'), so:.8, op:la}));
-    o.push(text(lx + 27, ly + 1, 'a previous prediction, used as a lag', {size:13.5, fill:V('muted'), op:la}));
+    o.push(rect(lx, ly - 13, 18, 18, {rx:4, fill:V('target'), fo:.45, stroke:V('target'), op:la}));
+    o.push(text(lx + 27, ly + 1, s0, {size:14, fill:V('muted'), op:la}));
   }
+  const ea = errA(t, 0), ex = lx + 27 + mw(s0, 14) + 40;
+  badge(o, ex, ly - 4, ea);
+  o.push(text(ex + 19, ly + 1, 'a possible error, inherited by the next steps', {size:14, fill:V('muted'), op:ea}));
 }
 
 function predictor(t, o){
@@ -185,7 +205,7 @@ function predictor(t, o){
   const s = step(t);
   MD.draw(o, {a,
     codes: [{s:'.predict(X)', a:P(t, ...ST[0].inArrow), c:'targetText', strong:true}],
-    status: [{s:'trained', strong:true}],
+    status: [{s:'trained once', strong:true}],
     bars: ST.map((st, i) => ({p:lin(t, ...st.bar), c:'target', a: i === s ? 1 : 0}))});
   ST.forEach((st, i) => {
     // the row enters the model at its height, and its prediction comes out
@@ -196,17 +216,19 @@ function predictor(t, o){
 }
 
 // The cycle, drawn at the end: the last values of the series form a row, the
-// model predicts it and the prediction goes back to the series.
+// model predicts the rows one by one and each prediction goes back to the series.
 function cycle(t, o){
-  const lp = i => lin(t, T.loop[i], T.loop[i] + T.loopDur), y = MD.cy, y0 = PN.y + PN.h + 5, x0 = 200, x1 = YT.cx('y'), op = .8;
+  const lp = i => lin(t, T.loop[i], T.loop[i] + T.loopDur), y = MD.cy, y0 = PN.y + PN.h + 5, op = .8;
   if (lp(0) <= 0) return;
-  // the first arrow points to the title of the rows
-  elbow(o, x0, y0, XT.col('index').x - 8, XT.y - 49, lp(0), V('series'), op, 12);
-  o.push(text(x0 - 12, XT.y - 45, 'the last 3 values', {size:13, anchor:'end', fill:V('muted'), op:lp(0)}));
+  // from under the days that feed the rows (Jan 08 to Jan 12) to the lag columns
+  const x0 = TP.cx(N - 1), xe = XT.x1 + 8, yl = XT.y - 18, x1 = YT.cx('y');
+  elbow(o, x0, y0, xe, yl, lp(0), V('series'), op);
+  o.push(text((x0 + xe)/2, yl + 21, 'the 3 values before each day', {size:14, anchor:'middle', fill:V('muted'), op:lp(0)}));
   arrow(o, XT.x1 + 8, y, MD.x - 8, y, lp(1), V('series'), op);
+  o.push(text((XT.x1 + MD.x)/2, y - 11, 'row by row', {size:14, anchor:'middle', fill:V('muted'), op:lp(1)}));
   arrow(o, MD.x1 + 8, y, YT.x0 - 6, y, lp(2), V('targetText'), op);
   arrowV(o, x1, YT.y - 32, x1, y0, lp(3), V('targetText'), op, 8);
-  o.push(text(x1 - 14, YT.y - 44, 'back to the series', {size:13, anchor:'end', fill:V('targetText'), op:lp(3)}));
+  o.push(text(x1 - 14, YT.y - 44, 'back to the series', {size:14, anchor:'end', fill:V('targetText'), op:lp(3)}));
 }
 
 function chips(t, o){
@@ -218,18 +240,20 @@ function chips(t, o){
 SkfAnim.run({
   title: 'Recursive multi-step forecasting',
   desc: 'A time series of 10 daily sales values (12, 15, 13, 17, 20, 18, 22, 25, 23, 27) is followed by 3 empty cells: the ' +
-        'next 3 days, to be predicted. A trained model predicts one day, y, from the 3 values before it, its lags: a window ' +
-        'marks them on the last observed days (lags 22, 25 and 23, y = 27). Jan 11, the first day to predict: the window ' +
+        'next 3 days, to be predicted. The model learned from examples like the one a window marks on the last observed ' +
+        'days: 3 values, the lags (22, 25 and 23), and the next one, y (27). Jan 11, the first day to predict: the window ' +
         'moves one day, the last 3 observed values (lag_1 = 27, lag_2 = 23, lag_3 = 25) form a new row, the model predicts ' +
-        '30 and the prediction takes its place in the series. Jan 12: the lags move one day, so lag_1 is now the first ' +
-        'prediction (lag_1 = 30, lag_2 = 27, lag_3 = 23) and the model predicts 28. Jan 13: two of the three lags are ' +
-        'predictions (lag_1 = 28, lag_2 = 30, lag_3 = 27) and the model predicts 32. The lags that are predictions are ' +
-        'drawn in orange: if one is wrong, the next steps can inherit its error. Four arrows close the cycle: the last 3 ' +
-        'values of the series form a row, the model predicts it and the prediction goes back to the series. This is ' +
-        'recursive forecasting: one model predicts as many days as needed by reusing its own predictions.',
+        '30 and the prediction takes its place in the series. Jan 12: the lags move one day, so lag_1 is now a prediction ' +
+        '(lag_1 = 30, lag_2 = 27, lag_3 = 23) and the model predicts 28. Jan 13: two of the three lags are predictions ' +
+        '(lag_1 = 28, lag_2 = 30, lag_3 = 27) and the model predicts 32. The lags that are predictions are drawn in orange: ' +
+        'if one is wrong, the next steps can inherit its error. A mark of a possible error goes from the first prediction ' +
+        'to the lags that reuse it, to the prediction of their rows and so on, until every prediction has it. Four arrows ' +
+        'close the cycle: the 3 values before each day form a row, the model, trained once, predicts the rows one by ' +
+        'one and each prediction goes back to the series. This is recursive forecasting: one model predicts as many days ' +
+        'as needed by reusing its own predictions.',
   total: T.total,
   height: 560,
-  still: 43.4,
+  still: 43.5,
   fadeOut: T.fadeOut,
   render(t, o){
     header(t, o, {title:'Recursive multi-step forecasting', captions:CAPTIONS, steps:STEPS});
