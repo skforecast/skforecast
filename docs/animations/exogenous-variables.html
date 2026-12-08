@@ -48,10 +48,10 @@ const ROWS = trainRows(Y, L), NR = ROWS.length;
 // Only the temperatures fly from the series to the tables, and the predictions
 // back to the series: the lags and y appear in their cells, as they are known
 // from the training table without exogenous variables.
-// Training. The first row gets its lags and its y fast and then, slowly, its
-// temperature (xframe: the cell of the same day as y is framed; xfly: its
-// value goes to the table). The other rows appear as the window slides (RS:
-// start of every row).
+// Training. The first row gets its lags and its y, under a caption that says
+// what they are, and then, slowly, its temperature (xframe: the cell of the
+// same day as y is framed; xfly: its value goes to the table). The other rows
+// appear as the window slides (RS: start of every row).
 // Prediction. Every step: the window moves one day (win; the first one marks
 // when the window appears at the end of the series), the row appears (row),
 // its lags appear (lag0, one every gap), its temperature flies from the future
@@ -63,19 +63,19 @@ const ROWS = trainRows(Y, L), NR = ROWS.length;
 // the arrows of the final frame take the place of the last ones.
 const T = {
   panel:[0.1,0.6], ask:[1.0,1.3,1.6], exog:[2.3,3.2],
-  wlags:[4.9,5.3], wy:[5.1,5.5], head:[5.6,6.1], rows0:6.0, slow:5.4, medium:1.2, fast:.55,
-  xframe:[7.6,8.0], xfly:[8.5,9.6], xmarkOut:[10.1,10.5],
-  count:[15.3,15.7], winOut:[15.8,16.2],
-  model:[16.2,16.8], fitArrow:[16.9,17.5], sweep:17.4, fitBar:[17.5,19.2], trained:[19.2,19.6],
-  tableOut:[21.0,21.4], pwin:[21.4,21.8], phead:[21.6,22.1],
-  need:[24.2,24.6], future:[27.7,28.6], futTag:[28.8,29.2], call:[29.3,29.8],
-  result:[40.8,41.2], group:[41.1,41.6], mech:[40.9,41.3],
-  fadeOut:[46.6,47.3], total:47.3
+  wlags:[4.9,5.3], wy:[5.1,5.5], head:[6.2,6.7], rows0:6.6, slow:7.2, medium:1.2, fast:.55,
+  xframe:[10.0,10.4], xfly:[10.9,12.0], xmarkOut:[12.5,12.9],
+  count:[17.7,18.1], winOut:[18.2,18.6],
+  model:[18.6,19.2], fitArrow:[19.3,19.9], sweep:19.8, fitBar:[19.9,21.6], trained:[21.6,22.0],
+  tableOut:[23.1,23.5], pwin:[23.5,23.9], phead:[23.7,24.2],
+  need:[26.3,26.7], future:[29.4,30.3], futTag:[30.4,30.8], call:[30.8,31.2],
+  result:[43.5,43.9], group:[43.8,44.3], mech:[43.6,44.0],
+  fadeOut:[49.3,50.0], total:50.0
 };
 const ST = [
-  {win:[21.4,21.8], row:22.3, lag0:22.8, gap:.5,  xfly:[29.5,30.4], inArrow:[30.6,31.0],  bar:[31.0,31.6],  outArrow:[31.5,31.8], yhat:31.8, up:[32.4,33.3]},
-  {win:[33.9,34.4], row:34.5, lag0:34.9, gap:.22, xfly:[35.5,36.0], inArrow:[36.0,36.25], bar:[36.25,36.7], outArrow:[36.6,36.8], yhat:36.8, up:[36.9,37.5]},
-  {win:[37.5,37.9], row:37.9, lag0:38.3, gap:.22, xfly:[38.8,39.3], inArrow:[39.3,39.5],  bar:[39.5,39.9],  outArrow:[39.8,40.0], yhat:40.0, up:[40.1,40.7]}
+  {win:[23.5,23.9], row:24.4, lag0:24.9, gap:.5,  xfly:[31.7,32.6], inArrow:[33.3,33.7],  bar:[33.7,34.3],  outArrow:[34.2,34.5], yhat:34.5, up:[35.1,36.0]},
+  {win:[36.6,37.1], row:37.2, lag0:37.6, gap:.22, xfly:[38.2,38.7], inArrow:[38.7,38.95], bar:[38.95,39.4], outArrow:[39.3,39.5], yhat:39.5, up:[39.6,40.2]},
+  {win:[40.2,40.6], row:40.6, lag0:41.0, gap:.22, xfly:[41.5,42.0], inArrow:[42.0,42.2],  bar:[42.2,42.6],  outArrow:[42.5,42.7], yhat:42.7, up:[42.8,43.4]}
 ];
 const RS = [];                                            // start of every training row
 {
@@ -84,15 +84,16 @@ const RS = [];                                            // start of every trai
 }
 const CAPTIONS = [
   [0.0, 4.8, 'An exogenous variable is another series that can help to predict: here, the daily temperature.'],
-  [4.8, 11.2,'In the training table, the temperature is one more column: its value on the same day as y.'],
-  [11.2,16.2,'The window slides: every row takes the temperature of its own day.'],
-  [16.2,21.0,'Fit: the model learns to predict y from the lags and the temperature.'],
-  [21.0,27.4,'To predict Jan 11, the new row needs the temperature of Jan 11: a future value.'],
-  [27.4,33.9,'The future values of an exogenous variable must be known in advance: here, a weather forecast.'],
-  [33.9,40.8,'Every day to predict takes its own future value: Jan 12, then Jan 13.'],
-  [40.8,99,  'An exogenous variable is one more column to train with, and its future values are needed to predict.']
+  [4.8, 9.8, 'A training row: the 3 previous sales, called lags, and the value to predict, y.'],
+  [9.8, 13.6,'The temperature is one more column: its value on the same day as y.'],
+  [13.6,18.6,'The window slides: every row takes the temperature of its own day.'],
+  [18.6,23.1,'Fit: the model learns to predict y from the lags and the temperature.'],
+  [23.1,29.1,'To predict Jan 11, the new row needs the temperature of Jan 11: a future value.'],
+  [29.1,36.6,'The future values of an exogenous variable must be known in advance: here, a weather forecast.'],
+  [36.6,43.5,'Every day to predict takes its own future temperature: Jan 12, then Jan 13.'],
+  [43.5,99,  'An exogenous variable is one more column to train with, and its future values are needed to predict.']
 ];
-const STEPS = [['Series',0,4.8],['Training',4.8,21.0],['Prediction',21.0,40.8],['Result',40.8,99]];
+const STEPS = [['Series',0,4.8],['Training',4.8,23.1],['Prediction',23.1,43.5],['Result',43.5,99]];
 
 /* ---------------------------------------------------------------- layout */
 // The two series, one under the other and with the same dates: the window of
@@ -124,7 +125,7 @@ const FL = ROWS.map((r, i) => {
   const st = RS[i], xf = i === 0 ? T.xfly : [st + .45, st + .95];
   return {key:XN, t0:xf[0], t1:xf[1], from:[TE.cx(r.k), TE.cy], to:[TB.cx(XN), TB.cy(i)], v:X[r.k], c:'exog', size0:TE.size};
 });
-const LAND = {lag_1: RS[0] + .4, lag_2: RS[0] + .7, lag_3: RS[0] + 1.0, y: RS[0] + 1.4};
+const LAND = {lag_1: RS[0] + .4, lag_2: RS[0] + .8, lag_3: RS[0] + 1.2, y: RS[0] + 1.7};
 function cellState(t, i, key){
   const st = RS[i];
   if (key === 'index') return {a: lin(t, st + .1, st + .35), flash:0};
@@ -310,19 +311,20 @@ SkfAnim.run({
   title: 'Exogenous variables',
   desc: 'Two daily series with the same dates: 10 values of sales (12, 15, 13, 17, 20, 18, 22, 25, 23, 27), followed by 3 empty ' +
         'cells, the next 3 days to predict, and 10 values of temperature (14, 15, 13, 16, 18, 17, 19, 21, 20, 22), an exogenous ' +
-        'variable: another series that can help to predict the sales. In the training table, built by forecaster.fit(y=sales, ' +
-        'exog=temp), it adds one column, temp, next to the lags: the temperature of the same day as y. The first row is the ' +
+        'variable: another series that can help to predict the sales. Every row of the training table, built by ' +
+        'forecaster.fit(y=sales, exog=temp), has the 3 previous sales, called lags, and the value to predict, y. The ' +
+        'temperature is one more column, temp, next to the lags: its value on the same day as y. The first row is the ' +
         'one of Jan 04: lag_1 = 13, lag_2 = 15, lag_3 = 12, temp = 16 and y = 17. A window slides over the sales and every ' +
         'row takes the temperature of its own day: 7 rows, 4 features. The model learns to predict y from the lags and the ' +
         'temperature. To predict Jan 11, the new row has its lags (27, 23, 25) but needs the temperature of Jan 11, a future ' +
         'value: the future values of an exogenous variable must be known in advance, here from a weather forecast (23, 21 ' +
         'and 24 for Jan 11, Jan 12 and Jan 13). With temp = 23 the model predicts 29.6 for Jan 11. Every day to predict takes ' +
-        'its own future value: Jan 12, with temp = 21, gives 27.2, and Jan 13, with temp = 24, gives 31.6 (their lags reuse ' +
+        'its own future temperature: Jan 12, with temp = 21, gives 27.2, and Jan 13, with temp = 24, gives 31.6 (their lags reuse ' +
         'the previous predictions, drawn in orange). An exogenous variable is one more column to train with, and its ' +
         'future values are needed to predict.',
   total: T.total,
   height: 660,
-  still: 46,
+  still: 48.7,
   fadeOut: T.fadeOut,
   render(t, o){
     header(t, o, {title:'Exogenous variables', captions:CAPTIONS, steps:STEPS});

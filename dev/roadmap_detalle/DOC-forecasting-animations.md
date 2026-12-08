@@ -19,8 +19,9 @@ borra con la PR que cierre la fila.
   que aceptó, está pendiente de su revisión. Ninguna página las usa todavía y no se ha
   borrado ninguna imagen. Faltan los cambios en las páginas (sección 6), el borrado
   (sección 7) y la nota de versión.
-- **Primer paso**: que Javier revise la cuarta animación y decida sobre su ejemplo: en él
-  `temp` es combinación lineal exacta de los lags (sección 8).
+- **Primer paso**: que Javier revise la cuarta animación. Su ejemplo se queda como está
+  (Javier, 2026-12-08), aunque en él `temp` sea combinación lineal exacta de los lags
+  (sección 8).
 - **Decidido por Javier el 2026-12-08** para la segunda: el escenario de 1280 por 560, la
   línea de la serie se mantiene, la serie de ejemplo no cambia, aunque el modelo ajustado
   sea `y = lag_3 + 5`, y el error heredado no se dibuja con una marca: se enseña la
@@ -36,14 +37,15 @@ borra con la PR que cierre la fila.
   delante; y una revisión final en busca de errores y de malas interpretaciones. La
   escalera, posterior, pasó una sexta lectura. La tercera pasó cinco: una de usuario y una de lector antes de corregirla, la revisión final, y otra de usuario y otra de lector sobre la versión corregida. Su versión actual, con una
   sola fila, "Last window", para los tres modelos (sección 4.3), no ha pasado ninguna.
-  La cuarta pasó cuatro: una de usuario y una de lector sobre la primera versión y otra de
-  cada tipo sobre la corregida; los tres cambios que salieron de las dos últimas no han
-  pasado otra (sección 4.4).
+  La cuarta pasó seis: una de usuario y una de lector sobre la primera versión, otra de
+  cada tipo sobre la corregida y, a petición de Javier, dos de quien se inicia en
+  forecasting; los dos ajustes de ritmo que salieron de la última no han pasado otra
+  (sección 4.4).
 - **Para la página** (sección 6), de esas dos últimas lecturas: el párrafo que precede a la
   animación recursiva habla de *t+n-1* y *t+n* y no menciona los lags, que es un solo
   modelo, el riesgo ni que `ForecasterRecursive` hace el bucle; conviene reescribirlo al
   incrustarla.
-- **Duración**: 45,2 s la primera, 45,6 s la segunda, 46,4 s la tercera y 47,3 s la
+- **Duración**: 45,2 s la primera, 45,6 s la segunda, 46,4 s la tercera y 50,0 s la
   cuarta, por encima del criterio de la sección 2 ("de 30 a 45 segundos", subido por
   Javier el 2026-12-07); en la tercera Javier prefiere la pausa tras el entrenamiento a
   los 45 s, y la cuarta no tiene que durar 45 s ni lo mismo que las demás (2026-12-08).
@@ -550,7 +552,7 @@ una frase que una el título de la fila con `last_window` (Javier, 2026-12-08).
 ### 4.4 `exogenous-variables.html` (construida)
 
 Título: "Exogenous variables". Pasos de la cabecera: Series, Training, Prediction, Result.
-47,3 s con la pausa final y el fundido (Javier, 2026-12-08: no tiene que durar exactamente
+50,0 s con la pausa final y el fundido (Javier, 2026-12-08: no tiene que durar exactamente
 45 s ni ser igual que las anteriores). Escenario de 1280 por 660. Javier aceptó el guion y
 sus seis decisiones el 2026-12-08; la animación construida está pendiente de su revisión.
 
@@ -580,13 +582,14 @@ Qué devuelve el código (comprobado el 2026-12-08 con las versiones de "Estado 
 | Tiempo | Qué se ve | Rótulo |
 |---|---|---|
 | 0 a 4,8 s | El panel con la cinta `sales` (10 días y tres "?"), titulado "Daily sales". A los 2,3 s se le une, debajo y alineada por fechas, la cinta `temp` (10 valores, en el color de las exógenas) y el título pasa a "Daily sales and temperature" | An exogenous variable is another series that can help to predict: here, the daily temperature. |
-| 4,8 a 11,2 s | La ventana sobre los días 1 a 4, con sus etiquetas. Después, la cabecera de la tabla ("Training table", "built by forecaster.fit(y=sales, exog=temp)"; "features X" abarca los lags y `temp`). La primera fila recibe sus lags y su `y`, que aparecen en sus celdas. Un marco rodea la celda de `temp` del día 4, justo debajo de la `y`, y su valor (16) viaja despacio a la columna `temp`, que se resalta | In the training table, the temperature is one more column: its value on the same day as y. |
-| 11,2 a 16,2 s | La ventana y el marco de `temp` recorren juntos las cintas y la tabla se completa: en la segunda fila la temperatura todavía viaja, las demás aparecen enteras. Nota al pie: "7 rows, 4 features: 3 lags and temp" | The window slides: every row takes the temperature of its own day. |
-| 16,2 a 21,0 s | Aparece el modelo; una flecha desde la tabla, `.fit(X, y)`, barra azul, "trained". Un segundo y medio de reposo | Fit: the model learns to predict y from the lags and the temperature. |
-| 21,0 a 27,4 s | La tabla se retira y el modelo se queda. La ventana va al final de la serie (25, 23, 27 y el "?" del día 11). Se forma "New rows" ("one per day to predict, built by forecaster.predict(steps=3, exog=future_temp)") con la fila del día 11: aparecen sus lags y, en la columna `temp`, un "?" que late. En la cinta `temp`, bajo el día 11, un hueco con "?" y el marco. Tres segundos de reposo | To predict Jan 11, the new row needs the temperature of Jan 11: a future value. |
-| 27,4 a 33,9 s | En la cinta `temp` aparecen, una tras otra, las tres celdas futuras (23, 21, 24), con borde discontinuo y la etiqueta "future values, known in advance". El 23 viaja a la fila; el modelo predice (`.predict(X)`) 29.6, que sube a la serie | The future values of an exogenous variable must be known in advance: here, a weather forecast. |
-| 33,9 a 40,8 s | Los días 12 y 13, deprisa: cada fila recibe sus lags (los que son predicciones, en naranja, con la leyenda "a previous prediction, used as a lag" bajo las filas) y su `temp` (21 y 24), que viaja desde la cinta; salen 27.2 y 31.6 | Every day to predict takes its own future value: Jan 12, then Jan 13. |
-| 40,8 a 47,3 s | Fotograma final | An exogenous variable is one more column to train with, and its future values are needed to predict. |
+| 4,8 a 9,8 s | La ventana sobre los días 1 a 4, con sus etiquetas. Un segundo después, la cabecera de la tabla ("Training table", "built by forecaster.fit(y=sales, exog=temp)"; "features X" abarca los lags y `temp`). La primera fila recibe sus lags y su `y`, que aparecen en sus celdas uno tras otro. Segundo y medio de reposo | A training row: the 3 previous sales, called lags, and the value to predict, y. |
+| 9,8 a 13,6 s | Un marco rodea la celda de `temp` del día 4, justo debajo de la `y`, y su valor (16) viaja despacio a la columna `temp`, que se resalta | The temperature is one more column: its value on the same day as y. |
+| 13,6 a 18,6 s | La ventana y el marco de `temp` recorren juntos las cintas y la tabla se completa: en la segunda fila la temperatura todavía viaja, las demás aparecen enteras. Nota al pie: "7 rows, 4 features: 3 lags and temp" | The window slides: every row takes the temperature of its own day. |
+| 18,6 a 23,1 s | Aparece el modelo; una flecha desde la tabla, `.fit(X, y)`, barra azul, "trained". Un segundo de reposo | Fit: the model learns to predict y from the lags and the temperature. |
+| 23,1 a 29,1 s | La tabla se retira y el modelo se queda. La ventana va al final de la serie (25, 23, 27 y el "?" del día 11). Se forma "New rows" ("one per day to predict") con la fila del día 11: aparecen sus lags y, en la columna `temp`, un "?" que late. En la cinta `temp`, bajo el día 11, un hueco con "?" y el marco. Dos segundos y medio de reposo | To predict Jan 11, the new row needs the temperature of Jan 11: a future value. |
+| 29,1 a 36,6 s | En la cinta `temp` aparecen, una tras otra, las tres celdas futuras (23, 21, 24), con borde discontinuo y la etiqueta "future values, known in advance". El título de las filas se completa con la llamada: ", built by forecaster.predict(steps=3, exog=future_temp)". Medio segundo después, el 23 viaja a la fila y sustituye al "?". Tras un reposo de 0,7 s, el modelo predice (`.predict(X)`) 29.6, que sube a la serie | The future values of an exogenous variable must be known in advance: here, a weather forecast. |
+| 36,6 a 43,5 s | Los días 12 y 13, deprisa: cada fila recibe sus lags (los que son predicciones, en naranja, con la leyenda "a previous prediction, used as a lag" bajo las filas) y su `temp` (21 y 24), que viaja desde la cinta; salen 27.2 y 31.6 | Every day to predict takes its own future temperature: Jan 12, then Jan 13. |
+| 43,5 a 50,0 s | Fotograma final | An exogenous variable is one more column to train with, and its future values are needed to predict. |
 
 Disposición: el panel de arriba tiene las dos cintas, una bajo otra y con las mismas
 fechas, y entre ellas las etiquetas de la ventana (`lag_3`, `lag_2`, `lag_1`, `y`); bajo
@@ -596,7 +599,7 @@ que une `temp` con `y`) y el modelo en el centro; en la predicción, "New rows" 
 izquierda, el modelo en el mismo sitio y la columna `y` bajo el último día, como en la
 recursiva.
 
-Fotograma final (`still`, a los 46 s): la serie con las tres predicciones y su marco
+Fotograma final (`still`, a los 48,7 s): la serie con las tres predicciones y su marco
 ("predictions"); debajo, las tres celdas futuras de `temp` con su marco y "future values,
 known in advance"; las tres filas nuevas, con la columna `temp` (23, 21, 24) contorneada
 en el mismo color y los lags que son predicciones en naranja, con su leyenda; el modelo;
@@ -635,27 +638,45 @@ En qué se aparta del guion aceptado, y por qué:
   encima.
 - **Sin flecha de la columna `y` a la serie** en el fotograma final: acababa bajo las
   temperaturas y parecía señalarlas. Quedan las dos flechas del modelo.
-- **Dos rótulos reescritos.** El segundo decía "it adds one column: the temperature of
-  the same day as y" y el "it" no tenía un referente claro. El último decía "Exogenous
-  variables: one more column to train with, and their future values to predict.", que
-  podía leerse como "sus valores futuros, por predecir".
+- **Nueve rótulos, no ocho.** El segundo del guion ("In the training table, it adds one
+  column: the temperature of the same day as y.") se parte en dos: uno para la fila, sus
+  lags y su `y`, con el vocabulario de la primera animación ("called lags", "the value
+  to predict"), y otro para la temperatura, que empieza cuando la imagen la enseña. Con
+  uno solo, el rótulo hablaba de la temperatura tres segundos antes que la imagen y nadie
+  decía qué es un lag a quien llega a la guía de exógenas sin ver las otras animaciones.
+  Cuesta 2,4 s: el rótulo nuevo, de 15 palabras, está 5 s.
+- **Otros dos rótulos reescritos.** El séptimo dice "its own future temperature", no "its
+  own future value": no decía de qué. El último decía "Exogenous variables: one more
+  column to train with, and their future values to predict.", que podía leerse como "sus
+  valores futuros, por predecir".
 - **La ventana aparece antes que la cabecera de la tabla**, medio segundo: a la vez eran
   demasiadas piezas nuevas en un fotograma.
+- **La llamada a `predict` entra en el título cuando llegan los valores futuros** que
+  pasa, y medio segundo antes de que el 23 viaje, no desde el principio: antes daba la
+  respuesta (`exog=future_temp`) seis segundos antes que la pregunta.
+- **Un reposo de 0,7 s entre que el 23 sustituye al "?" y la primera predicción**: es el
+  momento que resuelve la pregunta de la animación, y la predicción llegaba encima.
 
-Lecturas: pasó cuatro, hechas por agentes que solo veían los fotogramas (95, uno cada
-medio segundo). Sobre la primera versión, una "de usuario que no sabe de forecasting" (a
-1280 píxeles) y una "de quien lee la página de introducción" (a 937, el ancho que tiene
-en la página, con el texto de la sección delante); sobre la versión corregida, otra de
-cada tipo. Las cuatro compararon las 7 filas de entrenamiento y las 3 filas nuevas con
-las cintas y no encontraron ningún número, fecha ni etiqueta equivocados. De las dos
-primeras salen los cambios de la lista anterior, salvo los tres últimos (el segundo
-rótulo, la ventana antes que la cabecera y la llamada que aparece más tarde), que salen
-de las dos últimas y no han pasado otra lectura: se revisaron sus fotogramas.
+Lecturas: pasó seis, hechas por agentes que solo veían los fotogramas (uno cada medio
+segundo). Sobre la primera versión, una "de usuario que no sabe de forecasting" (a 1280
+píxeles) y una "de quien lee la página de introducción" (a 937, el ancho que tiene en la
+página, con el texto de la sección delante); sobre la versión corregida, otra de cada
+tipo; y, a petición de Javier, dos más "de quien se inicia en forecasting" (a 937, con
+tres preguntas de control: qué lleva cada fila, por qué aparece el "?" y qué haría falta
+para predecir 5 días), una antes y otra después de partir el segundo rótulo. Las seis
+compararon las 7 filas de entrenamiento y las 3 filas nuevas con las cintas y no
+encontraron ningún número, fecha ni etiqueta equivocados; las dos últimas respondieron
+bien a las tres preguntas. De las cuatro primeras salen los cambios de la lista
+anterior hasta el último rótulo; de la quinta, el rótulo de los lags, "future
+temperature" y la llamada separada del vuelo del 23; de la sexta, dos ajustes de ritmo
+(el rótulo de los lags pasa de 4,2 a 5 s y el reposo tras el 23), que no han pasado otra
+lectura: se revisaron sus fotogramas.
 
 Lo que las lecturas señalan y no se ha cambiado:
 
 - **`temp` es colineal con los lags** en el ejemplo: lo comprobó con números la segunda
-  lectura "de lector". Es una decisión sobre la serie de ejemplo (sección 8).
+  lectura "de lector". Javier decidió el 2026-12-08 dejar el ejemplo como está (sección
+  8).
 - **Los números de `sales` y de `temp` se confunden**: tienen el mismo rango y coinciden
   dos días (el 2, 15 y 15; el 3, 13 y 13), y hay filas con un número repetido en un lag y
   en `temp` (día 6: 17; día 10: 22; día 11: 23). Solo el color y la columna dicen de
@@ -666,8 +687,19 @@ Lo que las lecturas señalan y no se ha cambiado:
 - **"Known in advance" para un pronóstico del tiempo**: un pronóstico no se conoce con
   certeza, y el modelo se entrena con temperaturas observadas y predice con pronosticadas.
 - **Los lags en naranja y su leyenda** hablan de la predicción recursiva y compiten con
-  la columna `temp`; el séptimo rótulo no los menciona.
-- **La primera predicción ocurre bajo el sexto rótulo**, que habla de los valores futuros.
+  la columna `temp`; el octavo rótulo no los menciona. Las dos lecturas "de quien se
+  inicia" lo vieron como una idea nueva que solo explica la leyenda.
+- **La primera predicción ocurre bajo el séptimo rótulo**, que habla de los valores
+  futuros.
+- **El rótulo va por delante de la imagen** al empezar la predicción: dice que la fila
+  nueva necesita la temperatura del día 11 tres segundos antes de que aparezca el "?".
+  Funciona como anuncio, y el reposo sobre el "?" lo resuelve.
+- **Los lags se leen al revés** en la serie (`lag_3`, `lag_2`, `lag_1`) y en la tabla
+  (`lag_1`, `lag_2`, `lag_3`): 12, 15, 13 pasa a 13, 15, 12. Es lo que devuelve el código
+  y lo explica la primera animación; aquí solo se ve despacio en la primera fila.
+- **Las llamadas del título**, en gris, casi no se leen en un solo pase, y `forecaster` y
+  `exog` no se presentan. Una lectura propone colorear `exog=temp` como la cinta `temp`.
+- **Por qué 10 días dan 7 filas** no se dice (lo dice la primera animación).
 - **Dos formas de cada llamada** a la vista: `forecaster.fit(y=sales, exog=temp)` en el
   título de la tabla y `.fit(X, y)` en el modelo, y lo mismo con `predict`.
 - **Nada enseña que la exógena mejore la predicción**; el texto de la página dice "can
@@ -786,18 +818,18 @@ sin JavaScript no se ve nada, como ya ocurre en las otras cinco páginas con ani
   reduce a un 30 %. Los números de la cinta quedan en unos 6 píxeles y los rótulos de la
   cabecera, que dibuja el motor, en unos 5, como en las demás animaciones; hay que usar la
   pantalla completa. Mejorarlo exige cambiar el motor, que queda fuera de este elemento.
-- **El ejemplo de la animación de exógenas**: con la serie `sales` actual, que se ajusta
-  de forma exacta con `y = lag_3 + 5`, ninguna exógena aporta información. Hay tres
-  salidas, por valorar. (a) Dejarlo como está, propuesta: se dibuja lo que devuelve el
-  código, las predicciones dependen de los valores futuros (con 20, 20, 20 serían 28,3;
-  26,8; 29,9) y nada en pantalla es falso, pero el peso de `temp` sale de una colinealidad
-  y no de que la temperatura explique las ventas; `Ridge(alpha=1e-6)` da lo mismo. (b)
-  Cambiar un valor observado de `temp` para romper la colinealidad (por ejemplo, 16 en
-  lugar de 17 el día 6): el modelo vuelve a ser `y = lag_3 + 5`, con coeficiente 0 para
-  `temp`, y las predicciones son 30, 28 y 32, las mismas que sin exógena. (c) Otra serie
-  `sales` solo para esta animación, en la que `temp` explique parte de las ventas: es la
-  única que hace cierto "can help to predict", y rompe la serie común (Javier decidió
-  mantenerla el 2026-12-08) y obliga a rehacer los números.
+- **El ejemplo de la animación de exógenas** se queda como está (Javier, 2026-12-08).
+  Con la serie `sales` actual, que se ajusta de forma exacta con `y = lag_3 + 5`, ninguna
+  exógena aporta información, y en las filas de entrenamiento `temp` es combinación lineal
+  exacta de los lags (sección 3): el peso de `temp` sale de esa colinealidad y no de que
+  la temperatura explique las ventas. Se dibuja lo que devuelve el código, las
+  predicciones dependen de los valores futuros (con 20, 20, 20 serían 28,3; 26,8; 29,9;
+  `Ridge(alpha=1e-6)` da lo mismo que `LinearRegression`) y nada en pantalla es falso.
+  Se descartaron dos alternativas: cambiar un valor observado de `temp` para romper la
+  colinealidad (el modelo vuelve a ser `y = lag_3 + 5`, con coeficiente 0 para `temp`, y
+  las predicciones son 30, 28 y 32, las mismas que sin exógena) y otra serie `sales` solo
+  para esta animación, en la que `temp` explique parte de las ventas (rompe la serie
+  común y obliga a rehacer los números).
 - **Otra escala para `temp`** (por ejemplo, con un decimal o en otro rango) evitaría que
   sus números se confundan con los de `sales` (sección 4.4). Cambia el ejemplo del módulo
-  y los números; por valorar junto con la pregunta anterior.
+  y los números, así que no encaja con dejar el ejemplo como está; por valorar.
