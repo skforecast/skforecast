@@ -176,7 +176,7 @@ function panel(o, x, y, w, h, opt = {}){
   const a = opt.a ?? 1;
   o.push(rect(x, y, w, h, {rx:10, fill:V('panel'), fo:.6, stroke:V('border'), so:.8, op:a}));
   if (opt.title) o.push(text(x + 16, y + 23, opt.title, {size:14, weight:700, op:a}));
-  if (opt.sub) o.push(text(x + 16 + mw(opt.title || '', 14, 700) + 12, y + 23, opt.sub, {size:12, fill:V('muted'), op:a}));
+  if (opt.sub) o.push(text(x + 16 + mw(opt.title || '', 14, 700) + 12, y + 23, opt.sub, {size:13, fill:V('muted'), op:a}));
   if (opt.note) o.push(text(x + w - 16, y + 23, opt.note, {size:12, anchor:'end', fill:V('muted'), op:a}));
 }
 
