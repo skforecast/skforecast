@@ -1925,6 +1925,90 @@ def test_load_forecaster_skops_ValueError_when_object_built_by_calling_a_type_no
         )
 
 
+def _inject_protocol_0_function_node(file_name, type_module, type_name):
+    """
+    Rewrite a skops file so that a protocol 0 `FunctionNode` resolves
+    `type_module.type_name` from its `content` (which is how skops audits and
+    builds it) while its `__module__` and `__class__` name a numpy aggregation
+    function, a type of a forecaster, and is used as the key type of a dict so
+    skops would call it. A decoy `ObjectNode` of the same name as the target
+    makes `_read_skops_file_types` read the target as a type of a forecaster.
+    """
+    with zipfile.ZipFile(file_name) as file:
+        members = {info.filename: file.read(info.filename) for info in file.infolist()}
+    schema = json.loads(members['schema.json'])
+    schema['protocol'] = 0
+    function_node = {
+        '__class__': 'mean',
+        '__module__': 'numpy',
+        '__loader__': 'FunctionNode',
+        'content': {'module_path': type_module, 'function': type_name},
+    }
+    gadget = {
+        '__class__': 'dict',
+        '__module__': 'builtins',
+        '__loader__': 'DictNode',
+        'content': {
+            'value': {
+                '__class__': 'str',
+                '__module__': 'builtins',
+                '__loader__': 'JsonNode',
+                'content': '1',
+                'is_json': True,
+            }
+        },
+        'key_types': {
+            '__class__': 'list',
+            '__module__': 'builtins',
+            '__loader__': 'ListNode',
+            'content': [function_node],
+        },
+        'decoy': {
+            '__class__': type_name,
+            '__module__': type_module,
+            '__loader__': 'ObjectNode',
+        },
+    }
+    schema['content']['content']['zz_gadget'] = gadget
+    schema['content']['key_types']['content'].append(
+        {'__class__': 'str', '__module__': 'builtins', '__loader__': 'TypeNode'}
+    )
+    members['schema.json'] = json.dumps(schema).encode('utf-8')
+    with zipfile.ZipFile(file_name, 'w') as file:
+        for member, content in members.items():
+            file.writestr(member, content)
+
+
+def test_load_forecaster_skops_trusted_True_does_not_build_type_named_in_content(
+    tmp_path
+):
+    """
+    Test that `trusted=True` does not trust a type that a protocol 0
+    `FunctionNode` resolves from its `content` while its `__module__` and
+    `__class__` name a type of a forecaster (a numpy aggregation function):
+    skops builds the node from the `content`, so a type must not be read with
+    one identity and built with another. Loading raises
+    UntrustedTypesFoundException listing the type of the `content`.
+    """
+    forecaster = ForecasterRecursive(estimator=LinearRegression(), lags=3)
+    y = pd.Series(
+        np.arange(20, dtype=float),
+        index=pd.date_range('2020-01-01', periods=20, freq='D')
+    )
+    forecaster.fit(y=y)
+    file_name = str(tmp_path / 'forecaster.skops')
+    save_forecaster(
+        forecaster=forecaster, file_name=file_name, backend='skops', verbose=False
+    )
+    _inject_protocol_0_function_node(file_name, 'xgboost.core', 'DMatrix')
+
+    err_msg = re.escape(
+        "Untrusted types found in the file: ['xgboost.core.DMatrix']."
+    )
+    with pytest.raises(UntrustedTypesFoundException, match=err_msg):
+        load_forecaster(file_name=file_name, trusted=True, verbose=False)
+
+
 def test_save_forecaster_NotImplementedError_when_skops_unsupported():
     """
     Test that backend='skops' raises NotImplementedError for forecaster types
