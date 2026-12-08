@@ -148,6 +148,7 @@ publicada (P1.1 de la sección 11) y hay que pasar `/release-note consolidate`.
 | FOUND-plan-03 | TS-ICL: atributo `requires_single_series_with_exog`, `supports_past_only_covariates=False`, cuantiles vía `Decimal`, guarda de horizonte >672, aviso MPS, `context_length>4096` | P2 | FOUND-plan-02 | S a M | No empezado, prioridad alta. TSI-P2 hay que reescribirlo: desde #1479 `FoundationModel` ya quita las columnas solo pasadas | FAR `03_tsicl.md` |
 | BUG-06 | `predict()` da la media y `predict_interval()` la mediana en TabICL, Nori y TabPFN con `point_estimate` distinto de `'median'`; `backtesting_foundation` con cuantiles no devuelve `pred` | P2 | | M | No empezado. Requisito de FE-05 y de GAP-foundation-backtesting-interval | R27 §4; R27-repro/BUG-06.py |
 | QW-02 | Aviso cuando se ajusta con exog y `predict` no la recibe (Chronos-2, TimesFM 3, TS-ICL pierden el efecto en silencio) | P2 | D-QW02 | S | Decisión pendiente D-QW02 | R27 §2 |
+| BUG-found-bool-exog-nan | Una exog `bool` pasa a `object` cuando `FoundationModel` rellena con NaN una marca temporal ausente: Chronos-2 y Timestral la tratan como categórica sin aviso, y TimesFM 3, TS-ICL, TiRex-2, T0 y Nori dan `ValueError`. Convertirla a float una sola vez en `FoundationModel` | P2 (propuesta, por valorar) | | S | No empezado. Reproducido el 2026-12-08 con pandas 2.3 y 3. Propuesta, por valorar | [detalle](roadmap_detalle/BUG-found-bool-exog-nan.md) |
 | FOUND-finetune-small | Cargar Chronos-2 con `Chronos2Pipeline.from_pretrained` (LoRA, probar con `peft`); comprobar que `model_path` existe en TabICL y TS-ICL; exponer `model_path` en TS-ICL solo si se pide | P3 | | S | No empezado | Anexo A |
 | FOUND-moirai-context-length | Con objeto precargado, buscar `context_length` lo descarta; en Moirai-2 se evita con unas 6 líneas | P3 | BUG-04 | S | Después de BUG-04 | Anexo A |
 | FOUND-plan-04 | TimesFM 2.5 y 3: helper de import, `timesfm>=3.0`, quitar `_TimesFMCompat`, "media" por "mediana", `padding_mode`, kwargs reservados | P3 | FOUND-plan-02 | S a M | No empezado | FAR `04_timesfm.md` |
@@ -456,8 +457,8 @@ que dice su fila.
   tras decidir BUG-splitter-positional-cuts),
   CAT-list-incomplete y CAT-list-union (tras D-CAT-LIST, C2), CAT-T4 (C2),
   BUG-ms-weighted-average-nan (XS a S) y BUG-search-all-trials-nan (C11).
-- **Foundation:** BUG-06 (C5), FOUND-plan-02 y FOUND-plan-03 (tras D-FAR, C4) y
-  FOUND-adapter-arg (C3).
+- **Foundation:** BUG-06 (C5), FOUND-plan-02 y FOUND-plan-03 (tras D-FAR, C4),
+  FOUND-adapter-arg (C3) y BUG-found-bool-exog-nan (nivel propuesto, por valorar).
 - **Rendimiento:** PERF-expand-index-utc.
 
 ### P3 y P4
