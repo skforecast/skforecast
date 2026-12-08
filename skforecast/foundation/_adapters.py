@@ -7360,8 +7360,7 @@ class ChakraTSAdapter(_AdapterBase):
         `False`: each series is passed with its own length.
     max_series_per_call : int, None
         Maximum number of series sent to the backend in one call. `None`:
-        `yhatmodels` splits large calls into passes sized for the device
-        itself.
+        `yhatmodels` splits large calls into smaller passes itself.
     supports_nan_in_series : bool
         Whether the backend accepts NaN values in the series used as context.
         `True`: NaN values are treated as missing observations.
@@ -7407,8 +7406,11 @@ class ChakraTSAdapter(_AdapterBase):
     and boolean columns are passed as numbers. Any other column is passed as a
     categorical covariate: its labels are passed as text, and `yhatmodels`
     encodes each category as the smoothed mean of the series over the steps
-    of the context where it occurs. Whether a column is numeric is decided by its dtype. NaN values
-    in the series and in the covariates are treated as missing values.
+    of the context where it occurs. Whether a column is numeric is decided by
+    its dtype. NaN values in the series and in the numeric covariates are
+    treated as missing values; in a categorical covariate, a missing label is
+    encoded as a category of its own (except before the first observed value
+    of the series).
 
     `predict_kwargs={"cross_series": True}` forecasts the series without
     covariates in groups of 16, so the model can read related series
@@ -7760,7 +7762,10 @@ class ChakraTSAdapter(_AdapterBase):
 
         """
 
-        if pd.api.types.is_numeric_dtype(col_data) or pd.api.types.is_bool_dtype(col_data):
+        if (
+            pd.api.types.is_numeric_dtype(col_data)
+            or pd.api.types.is_bool_dtype(col_data)
+        ):
             return col_data.to_numpy(dtype=float, na_value=np.nan)
 
         # `astype(object)` keeps the labels of a categorical column as they are

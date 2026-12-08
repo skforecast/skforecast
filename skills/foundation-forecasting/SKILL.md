@@ -65,7 +65,7 @@ pip install synthefy-nori          # For Nori
 pip install "timestral @ git+https://github.com/mistralai/timestral.git"  # For Timestral (not on PyPI)
 pip install tirex-2                # For TiRex-2 (Python >= 3.11)
 pip install "h2ofm>=0.43"          # For TimeH2O (Python >= 3.12)
-pip install yhatmodels             # For ChakraTS
+pip install "yhatmodels>=0.1.3"    # For ChakraTS
 ```
 
 `uni2ts` declares `numpy~=1.26.0` and `scipy~=1.11.3`, but works with numpy 2: after `pip install uni2ts "pandas>=2.3"`, run `pip install "numpy>=2" "scipy>=1.13"` (ignore the pip conflict message about `uni2ts`).
