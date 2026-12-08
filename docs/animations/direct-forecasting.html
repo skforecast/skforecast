@@ -22,8 +22,8 @@
 <script>
 (function(){
 "use strict";
-const {cl, ease, lin, P, V, text, arrow, header} = SkfAnim;
-const {example: EX, trainRows, panel, tape, chart, table, model, fly, landed, flash, arrowV} = SkfLags;
+const {cl, ease, lin, P, V, text, header} = SkfAnim;
+const {example: EX, trainRows, panel, tape, chart, table, model, fly, landed, flash, arrow, arrowV} = SkfLags;
 
 /* ------------------------------------------------------------------ data */
 // Daily sales, 10 days, and the 3 days to predict. With
@@ -204,7 +204,7 @@ function models(t, o){
         {s:'trained', a:done, strong:true}],
       bars: [{p:lin(t, ...ft.bar), c:'lag', a:1 - predOn}, {p:lin(t, ...T.bar), c:'target', a:predOn}]});
     // fit: the training table feeds the model
-    arrow(o, TB.x1 + 24, TB.cy((NR - 1)/2), m.x - 8, m.cy, P(t, ft.t0, ft.t0 + .5), V('series'), .85*tf);
+    arrow(o, TB.x1 + 24, MD[(H - 1)/2].cy, m.x - 8, m.cy, P(t, ft.t0, ft.t0 + .5), V('series'), .85*tf);   // the middle one, straight
     // predict: the same row enters every model, and each prediction comes out
     arrow(o, XT.x1 + 14, XT.cy(0), m.x - 8, m.cy, P(t, ...T.inArrow), V('series'), .85, 70);
     arrow(o, m.x1 + 8, m.cy, YT.x - 6, m.cy, P(t, ...T.outArrow), V('targetText'));
