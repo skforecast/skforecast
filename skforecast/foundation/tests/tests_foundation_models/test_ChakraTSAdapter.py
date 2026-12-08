@@ -447,7 +447,7 @@ def test_ChakraTSAdapter_predict_ValueError_when_backend_returns_wrong_shape():
 
 def test_ChakraTSAdapter_predict_ValueError_when_backend_returns_wrong_count():
     """
-    Test that a backend returning fewer forecasts than series raises a
+    Test that a backend returning fewer forecasts than series raises a clear
     ValueError instead of silently leaving series without predictions.
     """
     class _ShortModel(FakeChakraTS):
@@ -460,7 +460,10 @@ def test_ChakraTSAdapter_predict_ValueError_when_backend_returns_wrong_count():
     }
     adapter = ChakraTSAdapter("yhatlabs/ChakraTS-OS-10M", model=_ShortModel())
 
-    with pytest.raises(ValueError, match=re.escape("zip()")):
+    err_msg = re.escape(
+        "ChakraTS returned an unexpected number of forecasts: 1. Expected 2."
+    )
+    with pytest.raises(ValueError, match=err_msg):
         adapter.predict(2, context, None, None, None)
 
 
