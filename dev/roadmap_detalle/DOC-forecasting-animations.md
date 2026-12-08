@@ -16,8 +16,10 @@ borra con la PR que cierre la fila.
   animación, `docs/animations/training-matrix.html`. Ninguna página la usa todavía y no se
   ha borrado ninguna imagen. Faltan las otras tres animaciones (secciones 4.2 a 4.4), los
   cambios en las páginas (sección 6), el borrado (sección 7) y la nota de versión.
-- **Primer paso**: que Javier revise `training-matrix.html`, que fija el lenguaje visual.
-  Las otras tres no se empiezan hasta que dé el visto bueno.
+- **Primer paso**: que Javier valore el guion propuesto de la segunda animación,
+  `recursive-forecasting.html` (sección 4.2). La primera la revisó el 2026-12-08 y sus
+  comentarios están aplicados (sección 4.1). La segunda no se construye hasta que dé el
+  visto bueno al guion.
 - **La animación se rehízo tras dos lecturas "de usuario que no sabe de forecasting"** y
   una comparación con las animaciones que ya existen (sección 4.1). Dura 45,2 s, en el
   límite superior del criterio de duración de la sección 2, que Javier subió a "de 30 a
@@ -178,18 +180,70 @@ la predicción sin etiqueta. Lo anterior responde a eso. Queda sin resolver, y p
 - **"regression model" y "scikit-learn" no se explican**: se dan por sabidos en la
   documentación.
 
-### 4.2 `recursive-forecasting.html`
+### 4.2 `recursive-forecasting.html` (guion propuesto, por valorar)
 
-Título: "Recursive multi-step forecasting". Pasos: Step 1, Step 2, Step 3, Result. Unos
-22 s.
+Título: "Recursive multi-step forecasting". Pasos de la cabecera: Goal, Step 1, Steps 2
+and 3, Result. Unos 44 s con la pausa final y el fundido. Escenario de 1280 por 560 (la
+incrustación lleva `style="--skf-ratio: 0.4375"`): sin tabla de entrenamiento, el de 640
+deja una banda vacía.
+
+Disposición, comprobada con un boceto estático de dos fotogramas hecho con el módulo
+(2026-12-08, fuera del repositorio): arriba, el mismo panel de la serie que en la primera
+animación, con la línea y la cinta, ahora de 13 celdas (los 10 días observados y los 3 que
+se predicen, con un paso de 84 píxeles). Debajo, en una sola línea que se lee de izquierda
+a derecha: la tabla "New rows" ("one per day to predict", columnas `date`, `lag_1`,
+`lag_2` y `lag_3`), una flecha, el nodo "Model" ("predicts 1 day ahead", "trained"), otra
+flecha y la columna `y` con la llave "prediction". Cada paso añade una fila, que atraviesa
+el modelo a su altura. Los lags que son predicciones van en naranja, también en la tabla:
+al final dibujan una escalera (ninguno en la primera fila, uno en la segunda, dos en la
+tercera), que es el resumen de la animación.
 
 | Tiempo | Qué se ve | Rótulo |
 |---|---|---|
-| 0 a 3 s | La cinta y un solo modelo, ya entrenado | One model, trained to predict the next step. |
-| 3 a 8 s | La ventana (25, 23, 27) entra en el modelo, que devuelve 30 | Step 1: the last 3 observed values. |
-| 8 a 13 s | La ventana se desliza a (23, 27, 30): la celda predicha, dentro de la ventana, conserva el color de predicción. Sale 28 | Step 2: the prediction becomes `lag_1`. |
-| 13 a 18 s | Ventana (27, 30, 28), con dos celdas predichas. Sale 32 | Step 3: two of the three inputs are predictions, so errors can accumulate. |
-| 18 a 22 s | Las tres predicciones resaltadas y un contador "1 model, 3 predictions" | A single model reaches any horizon. |
+| 0 a 4,2 s | El panel de la serie, ya dibujada, y tres celdas "?" que aparecen una a una para los días 11, 12 y 13 | Multi-step forecasting: predicting several days ahead, not only the next one. Here, the next 3 days. |
+| 4,2 a 8,8 s | Aparece el nodo "Model", con el estado "trained" | The model was trained to predict one day from the 3 values before it, its lags. |
+| 8,8 a 15,6 s | La ventana se coloca sobre 25, 23 y 27, con las etiquetas `lag_3`, `lag_2` y `lag_1`, y la etiqueta `y` bajo el día 11. Aparece la fila "Jan 11" y los 3 valores bajan de uno en uno, cada uno resaltado mientras viaja. La fila entra en el modelo (`.predict(X)`, barra naranja) y sale 30 a la columna `y` | Step 1: the last 3 observed values are the lags of the first day, and the model predicts it. |
+| 15,6 a 19,4 s | El 30 sube a la cinta como celda naranja, con la etiqueta "prediction", y la línea gana el punto | The prediction takes its place in the series, next to the observed values. |
+| 19,4 a 26,6 s | La ventana avanza un día: bajo el 30 la etiqueta "prediction" pasa a ser `lag_1`, resaltada. El 30 baja a la tabla en naranja y su celda queda teñida; después bajan 27 y 23. El modelo devuelve 28, que sube a la cinta | Step 2: the window moves one day. Now lag_1 is not an observed value: it is the prediction. |
+| 26,6 a 32,8 s | Lo mismo, más deprisa: ventana sobre 27, 30 y 28; en la fila, 28 y 30 en naranja. El modelo devuelve 32 | Step 3: the window moves again. Two of the three lags are now predictions. |
+| 32,8 a 37,6 s | La ventana desaparece; un marco rodea las tres celdas predichas ("predictions") y las celdas naranjas de la tabla se resaltan | Each prediction is built on the previous ones, so an error in one carries over to the next. |
+| 37,6 a 43,6 s | Todo queda a la vista, con las tres flechas de fila a modelo y de modelo a `y` atenuadas | Recursive forecasting: one model, trained once, reaches any horizon by reusing its own predictions. |
+
+Fotograma final (`still`): la serie con las tres predicciones, las tres filas con su
+escalera naranja, el modelo y la columna `y`.
+
+Lo aprendido con la primera, aplicado aquí:
+
+- **Rótulos** de 12 a 18 palabras, una idea cada uno y unos 5 s en pantalla; ninguno
+  empieza con un pronombre que dependa del anterior; "multi-step" y "recursive" se dicen en
+  llano ("several days ahead", "reusing its own predictions"); el último es la conclusión.
+- **Los pasos de la cabecera coinciden con lo que hay en pantalla** cuando se encienden.
+- **Una cosa cada vez**: los valores viajan de uno en uno y se resalta su celda, su
+  etiqueta y su cabecera; el primer paso va despacio y los siguientes más deprisa.
+- **Lo que se afirma, se ve**: "lag_1 is the prediction" es la celda naranja dentro de la
+  ventana azul y la etiqueta que cambia; "built on the previous ones" es la escalera.
+- **Las mismas palabras y colores**: "Model", "trained", "prediction", `.predict(X)` y su
+  barra en naranja, lags en azul, la serie en su panel con el título "Daily sales".
+- **Cada elemento aparece con su contenedor**, y los títulos de las tablas, a 16 píxeles y
+  con 30 de aire.
+- **El fotograma final se entiende solo**, con las flechas a la vista.
+- **Antes de entregarla**: fotogramas cada 0,4 s, una lectura de un agente que solo vea
+  los fotogramas, claro y oscuro, 390 píxeles, movimiento reducido, vídeo e incrustación
+  con su `--skf-ratio`.
+
+Lo que hay que añadir al módulo: el tinte de una celda de la tabla con el color de otro
+papel (un lag que es una predicción). El boceto lo dibuja con un rectángulo suelto.
+
+Detalles vistos en el boceto, por resolver al construirla: el punto de la tercera
+predicción choca con la nota del panel ("10 days observed"), y a la izquierda de la tabla
+queda un hueco de unos 260 píxeles.
+
+Decisiones que pide el guion, por valorar: (1) el escenario de 560 de alto, que es el
+primero que no usa la proporción por defecto; (2) mantener la línea de la serie, contra la
+propuesta anterior de quitarla en las otras tres: aquí no quita sitio a nada y las
+predicciones se leen como la continuación de la línea; (3) el paso "Goal" incluye la
+presentación del modelo; (4) la serie de ejemplo sigue dando `y = lag_3 + 5` (sección 8):
+la animación no enseña los coeficientes, así que no se ve.
 
 ### 4.3 `direct-forecasting.html`
 
@@ -295,10 +349,10 @@ sin JavaScript no se ve nada, como ya ocurre en las otras cinco páginas con ani
   reduce a un 30 %. Los números de la cinta quedan en unos 6 píxeles y los rótulos de la
   cabecera, que dibuja el motor, en unos 5, como en las demás animaciones; hay que usar la
   pantalla completa. Mejorarlo exige cambiar el motor, que queda fuera de este elemento.
-- **Propuestas para las otras tres, por valorar**: (1) sin la línea de la serie, que solo
-  hace falta en la primera y ocupa unos 100 píxeles de alto; (2) la recursiva, sin tabla,
-  en un escenario más bajo (por ejemplo 1280 por 460, con `--skf-ratio` en la
-  incrustación); (3) rótulos de unas 14 a 19 palabras con una idea cada uno, y unos 5 s en
+- **Propuestas para las otras tres, por valorar**: (1) sin la línea de la serie en la
+  directa y en la de exógenas, donde la tabla y la segunda cinta necesitan el alto (en la
+  recursiva se mantiene, sección 4.2); (2) la recursiva, en un escenario de 1280 por 560,
+  con `--skf-ratio` en la incrustación; (3) rótulos de unas 14 a 19 palabras con una idea cada uno, y unos 5 s en
   pantalla; (4) en la directa, decidir el color de cada paso: el prototipo usa `s1`, `s2`
   y `s3`, que en las otras animaciones identifican series, y las predicciones dejarían de ser
   todas naranjas; y (5) las mismas palabras y colores que la primera: "Model", "trained",
