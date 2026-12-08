@@ -15,11 +15,13 @@ borra con la PR que cierre la fila.
   estén las cuatro) están el módulo común `docs/animations/skf-lags.js`, la primera
   animación, `docs/animations/training-matrix.html` (revisada por Javier el 2026-12-08,
   sección 4.1), y la segunda, `docs/animations/recursive-forecasting.html` (sección 4.2),
-  que Javier no ha revisado. Ninguna página las usa todavía y no se ha borrado ninguna
+  que Javier dio por buena el 2026-12-08. Ninguna página las usa todavía y no se ha borrado ninguna
   imagen. Faltan las otras dos animaciones (secciones 4.3 y 4.4), los cambios en las
   páginas (sección 6), el borrado (sección 7) y la nota de versión.
-- **Primer paso**: que Javier revise la segunda animación. La tercera,
-  `direct-forecasting.html`, no se empieza hasta entonces.
+- **Primer paso**: que Javier valore el guion de la tercera, `direct-forecasting.html`
+  (sección 4.3, rehecho el 2026-12-08 con lo aprendido en las dos primeras), y sus cinco
+  decisiones. No se construye hasta entonces; hay un boceto estático de tres fotogramas
+  fuera del repositorio.
 - **Decidido por Javier el 2026-12-08** para la segunda: el escenario de 1280 por 560, la
   línea de la serie se mantiene, la serie de ejemplo no cambia, aunque el modelo ajustado
   sea `y = lag_3 + 5`, y el error heredado no se dibuja con una marca: se enseña la
@@ -114,10 +116,11 @@ que los reproduce en la cabecera de `skf-lags.js`.
 
 ## 4. Guion de las cuatro animaciones
 
-Los rótulos van en inglés, como el resto de las animaciones. La 4.1 describe lo construido;
-las 4.2 a 4.4 son el guion inicial, con tiempos orientativos que no cuentan la pausa final
-(unos 4 s) ni el fundido (0,8 s) y que son anteriores al criterio de duración de la
-sección 2: hay que alargarlos al construirlas.
+Los rótulos van en inglés, como el resto de las animaciones. Las 4.1 y 4.2 describen lo
+construido; la 4.3 es el guion de la tercera, rehecho y por valorar; la 4.4 es el guion
+inicial, con tiempos orientativos que no cuentan la pausa final (unos 4 s) ni el fundido
+(0,8 s) y que son anteriores al criterio de duración de la sección 2 y a lo aprendido: hay
+que rehacerlo antes de construirla.
 
 ### 4.1 `training-matrix.html` (construida)
 
@@ -189,7 +192,7 @@ la predicción sin etiqueta. Lo anterior responde a eso. Queda sin resolver, y p
 - **"regression model" y "scikit-learn" no se explican**: se dan por sabidos en la
   documentación.
 
-### 4.2 `recursive-forecasting.html` (construida, sin revisar por Javier)
+### 4.2 `recursive-forecasting.html` (construida)
 
 Título: "Recursive multi-step forecasting". Pasos de la cabecera: Starting point, First
 prediction, Next predictions, Result. 45,6 s con la pausa final y el fundido. Escenario de
@@ -308,17 +311,84 @@ Lo aprendido, para las dos que faltan (además de lo de la sección 4.1):
 - **Varias lecturas de agentes que solo vean los fotogramas**: cada una encontró algo que
   la corrección anterior no había resuelto.
 
-### 4.3 `direct-forecasting.html`
+### 4.3 `direct-forecasting.html` (guion por valorar, sin construir)
 
-Título: "Direct multi-step forecasting". Pasos: Training tables, Fit, Predict, Result.
-Unos 27 s.
+Guion rehecho el 2026-12-08 con lo aprendido en las dos primeras; sustituye al inicial, de
+27 s. Título: "Direct multi-step forecasting". Pasos de la cabecera: Starting point,
+Training, Prediction, Result. Unos 45 s con la pausa final y el fundido. Escenario de 1280
+por 640, como la primera.
+
+Qué devuelve el código (comprobado el 2026-12-08 con las versiones de "Estado vigente",
+`ForecasterDirect(estimator=LinearRegression(), lags=3, steps=3)`):
+
+- `create_train_X_y` devuelve `X_train`, de 5 filas, con `lag_1`, `lag_2` y `lag_3`, y
+  `y_train`, un diccionario con tres series de 5 valores llamadas `y_step_1`, `y_step_2` e
+  `y_step_3`. La primera fila es `lag_1=13`, `lag_2=15`, `lag_3=12` con 17, 20 y 18.
+- El índice de `X_train` es la fecha del último objetivo de cada fila (el día 6 para la
+  fila cuyos lags son los días 1 a 3), y cada serie de `y_train` lleva sus propias fechas.
+- Los tres modelos ajustados son `y = lag_3 + 5`, `y = lag_2 + 5` e `y = lag_1 + 5`.
+- `predict()` devuelve 30, 28 y 32, lo mismo que el recursivo (sección 8), y
+  `create_predict_X()`, tres filas idénticas (27, 23, 25) con las fechas de los días 11 a
+  13: una por modelo.
+- `predict(steps=4)` lanza `ValueError`: el horizonte queda fijado al crear el forecaster.
 
 | Tiempo | Qué se ve | Rótulo |
 |---|---|---|
-| 0 a 10 s | La misma tabla de lags. Aparecen una a una las columnas `y_step_1`, `y_step_2` e `y_step_3`, cada una con su color; las filas sin los tres objetivos se retiran y quedan 5 | Same lags, one target for each step of the horizon. |
-| 10 a 15 s | Tres modelos, cada uno unido a los lags y a su columna objetivo | One model per step: 3 models for a horizon of 3. |
-| 15 a 23 s | La ventana (25, 23, 27) se reparte a la vez a los tres modelos, que devuelven 30, 28 y 32. No hay ninguna flecha de vuelta | Every model predicts its own step from the same observed values. Predictions are never used as inputs. |
-| 23 a 27 s | Contador "3 models, 3 predictions" | The horizon is fixed when the forecaster is created (`steps`). |
+| 0 a 4,6 s | El panel de la serie con tres celdas "?" (días 11 a 13). Aparecen tres nodos, "Model 1", "Model 2" y "Model 3" ("predicts 1 day ahead", "2 days ahead", "3 days ahead"), sin entrenar | Direct forecasting: the next 3 days are predicted by 3 models, one per day. |
+| 4,6 a 10,6 s | Una ventana con los 3 lags y 3 objetivos (`y_step_1`, `y_step_2`, `y_step_3`) sobre los seis primeros días. Se forma la primera fila de la tabla: los lags y, uno a uno, los tres objetivos (17, 20, 18) | To train them, each row has 3 lags and 3 targets: the values of the 3 days that follow. |
+| 10,6 a 14,4 s | La ventana recorre la serie y la tabla se completa deprisa. Nota al pie: "5 rows: each one needs 3 lags and the 3 days after them" | The window slides over the series and fills the training table: 5 rows. |
+| 14,4 a 23 s | Los modelos se entrenan de uno en uno: se resalta la columna objetivo de cada uno y se atenúan las otras dos; `.fit(X, y_step_1)`, barra azul, "trained". El segundo va más despacio | Each model learns a different target: the value 1, 2 or 3 days after the lags. |
+| 23 a 31 s | La tabla de entrenamiento se retira y los modelos se quedan en su sitio. La ventana va al final de la serie (25, 23, 27 y los tres "?"). En el lugar de la tabla se forma "New rows": tres filas, "step 1" a "step 3", con los mismos lags | To predict, every model gets the same lags: the last 3 observed values. |
+| 31 a 37,5 s | Las tres filas entran a la vez, cada una en su modelo; salen 30, 28 y 32 y suben a la vez a la serie | Each model predicts its own day. No prediction is used as a lag. |
+| 37,5 a 45 s | Fotograma final | Direct forecasting avoids reusing predictions, at a cost: one model to train per day of the horizon. |
+
+Disposición: arriba, el panel de la serie de las otras dos, con la línea. Debajo, en el
+entrenamiento, la tabla a la izquierda (lags y, separadas, las tres columnas objetivo) y
+los tres nodos a la derecha, uno bajo otro. En la predicción, la misma línea de la
+recursiva, de izquierda a derecha: "New rows", los modelos y la columna `y`, pero con tres
+carriles paralelos (fila, modelo y predicción) en lugar de un modelo y un ciclo. Las filas
+de "New rows" tienen el alto de un nodo para que cada carril sea recto.
+
+Fotograma final: la serie con las tres predicciones; las tres filas idénticas, todas en
+azul (en la recursiva dibujaban la escalera naranja); los tres carriles con sus flechas;
+una llave bajo los días 8 a 10, "the last 3 observed values, in every row"; la leyenda
+"every lag is an observed value: no prediction is reused"; y una flecha "to the series",
+sin vuelta a las filas.
+
+Decisiones, por valorar (la primera opción es la propuesta):
+
+1. **Un solo color para los tres pasos**: los objetivos y las predicciones, en naranja,
+   como en las dos primeras, y cada modelo se une a su columna resaltándola cuando se
+   entrena, y a su día por el carril. La alternativa, un color por paso (el prototipo de
+   2026-12-07), une modelo, columna y día de un vistazo, pero rompe "naranja es lo que se
+   predice" y usa los colores que en las animaciones de multiseries identifican series.
+2. **Dos actos**: la tabla de entrenamiento se retira al predecir y "New rows" ocupa su
+   sitio, para que el final se compare con el de la recursiva, que en la página queda justo
+   encima. La alternativa, mantener la tabla y predecir con una sola fila pequeña, como en
+   la primera, no enseña las tres filas idénticas que devuelve `create_predict_X()`.
+3. **La tabla de entrenamiento, sin columna de fecha**: el índice real es la fecha del
+   último objetivo, que junto a unos lags de tres días antes confunde más que ayuda. La
+   ventana enseña de dónde sale cada fila. "New rows" sí lleva la fecha, como en la
+   recursiva.
+4. **La misma serie de ejemplo**, aunque dé las mismas predicciones que la recursiva: una
+   sola serie en las cuatro (sección 2). Ningún rótulo compara la precisión de las dos
+   estrategias.
+5. **El último rótulo dice un solo coste**, un modelo por día. El horizonte fijo solo
+   aparece en la nota de la tabla, "(lags=3, steps=3)".
+
+Lo aprendido, aplicado: ningún rótulo lleva una palabra numerada (dice "a different
+target: the value 1, 2 or 3 days after", no "model 2"); los modelos y la ventana se
+enseñan antes de que un rótulo los nombre; rótulos de 12 a 18 palabras a unas 3 por
+segundo; el final dibuja el mecanismo (tres carriles, sin ciclo); las mismas palabras y
+colores ("Model", "trained", "New rows", "step 1", "prediction", azul para `.fit` y naranja
+para `.predict`); y los textos propios, a 14 píxeles como mínimo.
+
+El módulo necesita un añadido: un nodo de modelo compacto, de dos líneas (título y
+llamada; qué predice y estado). El boceto ya deja ver tres cosas que resolver al
+construirla: en el nodo, la segunda línea queda pegada a la barra; la etiqueta de la llave
+pisa la cabecera de `lag_3`; y mientras se forma la primera fila queda un hueco bajo la
+tabla. Para la página (sección 6): el párrafo que la precede pone el ejemplo de 5 valores
+y 5 modelos; conviene que diga 3.
 
 ### 4.4 `exogenous-variables.html`
 
@@ -421,20 +491,15 @@ sin JavaScript no se ve nada, como ya ocurre en las otras cinco páginas con ani
   con coeficiente 0, así que con este ejemplo un error no pasaría de un paso a otro dentro
   de los 3 días, y recursivo y directo dan lo mismo. Javier decidió el 2026-12-08 dejarla
   para la recursiva (las predicciones enteras se leen mejor). Queda por valorar si la
-  directa, que da las mismas tres predicciones, necesita otra.
+  directa, que da las mismas tres predicciones, necesita otra (propuesta: no; decisión 4
+  de la sección 4.3).
 - **El tamaño del texto en un teléfono**: a 390 píxeles de ancho el escenario de 1280 se
   reduce a un 30 %. Los números de la cinta quedan en unos 6 píxeles y los rótulos de la
   cabecera, que dibuja el motor, en unos 5, como en las demás animaciones; hay que usar la
   pantalla completa. Mejorarlo exige cambiar el motor, que queda fuera de este elemento.
-- **Propuestas para las dos que faltan, por valorar**: (1) sin la línea de la serie en la
-  directa y en la de exógenas, donde la tabla y la segunda cinta necesitan el alto; (2)
-  rótulos de 12 a 18 palabras con una idea cada uno, a unas 3 palabras por segundo; (3) en
-  la directa, decidir el color de cada paso: el prototipo usa `s1`, `s2` y `s3`, que en
-  las otras animaciones identifican series, y las predicciones dejarían de ser todas
-  naranjas; (4) las mismas palabras y colores que las dos primeras: "Model", "trained"
-  ("trained once" en la recursiva), "prediction", "New rows", "step 1", la serie dentro de
-  su panel, y azul para `.fit` y
-  naranja para `.predict` (en la directa choca con el color por paso del punto 3); y (5)
-  los guiones de las secciones 4.3 y 4.4 son anteriores a lo aprendido con las dos
-  primeras y hay que rehacerlos antes de construirlas (duran 27 y 25 s y sus rótulos no
-  siguen esas reglas).
+- **Propuestas para la de exógenas, por valorar**: (1) decidir si mantiene la línea de la
+  serie, porque la segunda cinta necesita alto (la directa la mantiene: cabe en el
+  escenario de 640); (2) las mismas reglas de rótulos, palabras y colores que las tres
+  primeras (secciones 4.2 y 4.3); y (3) el guion de la sección 4.4 es anterior a lo
+  aprendido y hay que rehacerlo antes de construirla (dura 25 s y sus rótulos no siguen
+  esas reglas).
