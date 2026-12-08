@@ -335,7 +335,9 @@ Título: "Exogenous variables". Pasos: Series, Training, Predict, Future values.
     futuras sin valor; papel `series` o `exog` (segunda cinta); ventana con los lags y uno
     o varios objetivos, que se desliza con posiciones fraccionarias, cuyas dos partes
     pueden aparecer por separado y que puede resaltar un lag; `frame` y `tag` para marcar
-    celdas sueltas.
+    celdas sueltas. Los marcos contiguos de la ventana (lags y objetivo, o dos objetivos)
+    estrechan su margen en la junta (`padL`, `padR` de `frame`) para no solaparse: el
+    margen normal, 5 px, no cabe dos veces en los 6 px que separan dos celdas.
   - `chart`: la serie como línea, alineada con las celdas de una cinta.
   - `table`: la tabla, con columnas de tipo índice, lag, exógena u objetivo (y color propio
     por columna), que pueden aparecer una a una; filas y celdas se dibujan por separado;

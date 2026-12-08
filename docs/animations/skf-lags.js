@@ -107,7 +107,7 @@ function trainRows(y, lags, steps = 1){
    show the two parts at different times. emph = {lag, a} stresses one lag. */
 function tape(cfg){
   const T = Object.assign({x0:112, y:216, pitch:84, h:46, gap:6, size:21, tagSize:13.5, tickSize:12.5, lags:3, label:'', role:'series', tick:null, fill:'panel'}, cfg);
-  const w = T.w = T.pitch - T.gap, exog = T.role === 'exog', pad = 5;
+  const w = T.w = T.pitch - T.gap, exog = T.role === 'exog', pad = 5, joint = Math.min(pad, T.gap/2 - 1.5);
   T.x  = k => T.x0 + k*T.pitch;
   T.cx = k => T.x(k) + w/2;
   T.cy = T.y + T.h/2;
@@ -144,8 +144,13 @@ function tape(cfg){
     if (win) T.window(o, win);
   };
 
-  T.frame = (o, k, n, c, opt = {}) => o.push(rect(T.x(k) - pad, T.y - pad, (n - 1)*T.pitch + w + 2*pad, T.h + 2*pad,
-    {rx:11, stroke:V(c), sw: opt.sw || 2, dash: opt.dash || '', op: opt.a ?? 1}));
+  // padL, padR: margin at the left and at the right (`joint` where another frame
+  // follows, so that two frames side by side do not overlap)
+  T.frame = (o, k, n, c, opt = {}) => {
+    const pl = opt.padL ?? pad, pr = opt.padR ?? pad;
+    o.push(rect(T.x(k) - pl, T.y - pad, (n - 1)*T.pitch + w + pl + pr, T.h + 2*pad,
+      {rx:11, stroke:V(c), sw: opt.sw || 2, dash: opt.dash || '', op: opt.a ?? 1}));
+  };
   T.tag = (o, k, s, c, opt = {}) => o.push(text(T.cx(k), T.y1 + pad + 17, s,
     {size:T.tagSize, cls:'m', weight: opt.strong ? 700 : 400, anchor:'middle', fill:V(ink(c)), op: opt.a ?? 1}));
   T.window = (o, win) => {
@@ -155,13 +160,13 @@ function tape(cfg){
     const em = win.emph && win.emph.a > 0 ? win.emph : null;
     if (L > 0){
       const la = a*(win.lagsA ?? 1);
-      T.frame(o, k - L, L, 'lag', {a:la});
+      T.frame(o, k - L, L, 'lag', {a:la, padR: targets.length ? joint : pad});
       if (em) o.push(rect(T.x(k - em.lag) - 1.5, T.y - 1.5, w + 3, T.h + 3, {rx:9, stroke:V('lag'), sw:3, op:la*em.a}));
       if (tags) for (let l = 1; l <= L; l++) T.tag(o, k - l, 'lag_' + l, 'lag', {a:la, strong: !!em && em.lag === l});
     }
     targets.forEach((tg, n) => {
       const ta = a*(tg.a ?? 1);
-      T.frame(o, k + n, 1, tg.c || 'target', {a:ta});
+      T.frame(o, k + n, 1, tg.c || 'target', {a:ta, padL: L > 0 || n > 0 ? joint : pad, padR: n < targets.length - 1 ? joint : pad});
       if (tags && tg.label) T.tag(o, k + n, tg.label, tg.c || 'target', {a:ta, strong:true});
     });
   };
