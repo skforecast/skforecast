@@ -353,6 +353,12 @@ _MODEL_LICENSES: dict[str, tuple[str, str | None, bool, str | None]] = {
         "H2O Model Non-Commercial Licence v1.0 (non-commercial and "
         "non-production use only)",
     ),
+    "yhatlabs/ChakraTS": (
+        "chakra-nc-1.0",
+        "https://huggingface.co/yhatlabs/ChakraTS-OS-10M/blob/main/LICENSE.md",
+        True,
+        "Chakra Non-Commercial Model License v1.0",
+    ),
 }
 
 

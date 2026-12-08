@@ -22,10 +22,11 @@ from skforecast.foundation._foundation_model import FoundationModel
         "mistralai/Timestral-28M",
         "NX-AI/TiRex-2",
         "h2oai/timeh2o-v1",
+        "yhatlabs/ChakraTS-OS-10M",
     ],
     ids=[
         "chronos", "timesfm", "timesfm3", "moirai", "tabicl", "tabpfn", "t0",
-        "tsicl", "nori", "timestral", "tirex2", "timeh2o",
+        "tsicl", "nori", "timestral", "tirex2", "timeh2o", "chakrats",
     ],
 )
 def test_clone_round_trip_every_adapter_default_params(model_id):
