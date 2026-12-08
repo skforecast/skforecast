@@ -148,7 +148,7 @@ publicada (P1.1 de la sección 11) y hay que pasar `/release-note consolidate`.
 | FOUND-plan-03 | TS-ICL: atributo `requires_single_series_with_exog`, `supports_past_only_covariates=False`, cuantiles vía `Decimal`, guarda de horizonte >672, aviso MPS, `context_length>4096` | P2 | FOUND-plan-02 | S a M | No empezado, prioridad alta. TSI-P2 hay que reescribirlo: desde #1479 `FoundationModel` ya quita las columnas solo pasadas | FAR `03_tsicl.md` |
 | BUG-06 | `predict()` da la media y `predict_interval()` la mediana en TabICL, Nori y TabPFN con `point_estimate` distinto de `'median'`; `backtesting_foundation` con cuantiles no devuelve `pred` | P2 | | M | No empezado. Requisito de FE-05 y de GAP-foundation-backtesting-interval | R27 §4; R27-repro/BUG-06.py |
 | QW-02 | Aviso cuando se ajusta con exog y `predict` no la recibe (Chronos-2, TimesFM 3, TS-ICL pierden el efecto en silencio) | P2 | D-QW02 | S | Decisión pendiente D-QW02 | R27 §2 |
-| BUG-found-bool-exog-nan | Una exog `bool` pasa a `object` cuando `FoundationModel` rellena con NaN una marca temporal ausente: Chronos-2 y Timestral la tratan como categórica sin aviso, y TimesFM 3, TS-ICL, TiRex-2, T0 y Nori dan `ValueError`. Convertirla a float una sola vez en `FoundationModel` | P2 (propuesta, por valorar) | | S | No empezado. Reproducido el 2026-12-08 con pandas 2.3 y 3. Propuesta, por valorar | [detalle](roadmap_detalle/BUG-found-bool-exog-nan.md) |
+| BUG-found-bool-exog-nan | Una exog `bool` pasa a `object` cuando `FoundationModel` rellena con NaN una marca temporal ausente: Chronos-2, Timestral y ChakraTS la tratan como categórica sin aviso, y TimesFM 3, TS-ICL, TiRex-2, T0 y Nori dan `ValueError`. Convertirla a float una sola vez en `FoundationModel` | P2 (propuesta, por valorar) | | S | No empezado. Reproducido el 2026-12-08 con pandas 2.3 y 3. Propuesta, por valorar | [detalle](roadmap_detalle/BUG-found-bool-exog-nan.md) |
 | FOUND-finetune-small | Cargar Chronos-2 con `Chronos2Pipeline.from_pretrained` (LoRA, probar con `peft`); comprobar que `model_path` existe en TabICL y TS-ICL; exponer `model_path` en TS-ICL solo si se pide | P3 | | S | No empezado | Anexo A |
 | FOUND-moirai-context-length | Con objeto precargado, buscar `context_length` lo descarta; en Moirai-2 se evita con unas 6 líneas | P3 | BUG-04 | S | Después de BUG-04 | Anexo A |
 | FOUND-plan-04 | TimesFM 2.5 y 3: helper de import, `timesfm>=3.0`, quitar `_TimesFMCompat`, "media" por "mediana", `padding_mode`, kwargs reservados | P3 | FOUND-plan-02 | S a M | No empezado | FAR `04_timesfm.md` |
@@ -163,8 +163,8 @@ publicada (P1.1 de la sección 11) y hay que pasar `/release-note consolidate`.
 | FE-02 | `past_only_exog` en `backtesting_foundation` y `bayesian_search_foundation` | P3 | | S | No empezado (BUG-10, requisito, hecho en #1479) | R27 §3 |
 | GAP-foundation-backtesting-interval | `interval` en `backtesting_foundation` (hoy solo `quantiles`) | P3 | BUG-06 | S | Después de BUG-06 | R27 §6 |
 | PERF-01 | `backtesting_foundation` llama al modelo una vez por fold aunque es zero-shot (3,4 veces más rápido con una serie, nada con 50) | P3 | | M | No empezado | R27 §4; R27-repro/PERF-01.py |
-| FOUND-adapters-split | Dividir `foundation/_adapters.py` (7.333 líneas, 12 adaptadores) en un paquete `_adapters/` con un módulo por adaptador, sin cambiar la API pública ni la ruta `skforecast.foundation._adapters`, para que los forecasters guardados sigan cargando | P3 | | S | No empezado. Bloqueado: después de las PR externas #1561 y #1532 (abiertas, cada una añade un adaptador al mismo archivo). Una PR solo de movimiento | [detalle](roadmap_detalle/FOUND-adapters-split.md) |
-| FOUND-adapter-helpers | Unificar código repetido y nombres internos en los adaptadores, sin cambiar la API pública: el aviso de covariables constantes (Timestral y TimeH2O), `_validate_predict_kwargs` (cuatro copias), las ramas para un exog `pd.Series`, que nunca llega, y los nombres de los helpers de covariables | P3 (propuesta, por valorar) | | S | No empezado. Propuesta, por valorar: sale de la implementación del adaptador TimeH2O (2026-12-01) | [detalle](roadmap_detalle/FOUND-adapter-helpers.md) |
+| FOUND-adapters-split | Dividir `foundation/_adapters.py` (7.960 líneas, 13 adaptadores) en un paquete `_adapters/` con un módulo por adaptador, sin cambiar la API pública ni la ruta `skforecast.foundation._adapters`, para que los forecasters guardados sigan cargando | P3 | | S | No empezado. Bloqueado: después de la PR externa #1532 (abierta, añade un adaptador al mismo archivo). Una PR solo de movimiento | [detalle](roadmap_detalle/FOUND-adapters-split.md) |
+| FOUND-adapter-helpers | Unificar código repetido y nombres internos en los adaptadores, sin cambiar la API pública: el aviso de covariables constantes (Timestral y TimeH2O), `_validate_predict_kwargs` (cinco copias), las ramas para un exog `pd.Series`, que nunca llega, y los nombres de los helpers de covariables | P3 (propuesta, por valorar) | | S | No empezado. Propuesta, por valorar: sale de la implementación del adaptador TimeH2O (2026-12-01) | [detalle](roadmap_detalle/FOUND-adapter-helpers.md) |
 | FOUND-ci-ideas | XC-7 (invariantes genéricas en el smoke), XC-12 (carril de CI con la versión mínima de cada backend), matriz del workflow generada desde `adapters.toml` | P4 | | S a M | Ideas sin plan propio | FAR `evidence/cross_cutting.md`; `10_docs_ci.md` §8 |
 | FOUND-t0-options | Opciones de `tfc-t0` que #1478 dejó en el valor por defecto: `symmetric_averaging`, `clip_nonnegative`, `snap_integers`, covariables HISTORICAL, `drop_constant_covariates` (T0-P8, D5) | P4 | | S | Pospuesto en #1478 | `91a8d2f13:dev/foundation_adapters_review/01_t0.md`; `evidence/t0/options_060.log` |
 | FOUND-suppress-warnings | `suppress_warnings` en `ForecasterFoundation.predict*` (hueco de consistencia con ML) | P4 | | S | No empezado | R27 §5 |
@@ -319,7 +319,7 @@ publicada (P1.1 de la sección 11) y hay que pasar `/release-note consolidate`.
 | DOC-intro-forecasting-review | Seguimiento de la revisión de la página de introducción y de la guía de backtesting: comparar impresiones y vistas a los tres meses de publicarse, y decidir sobre los tres diagramas PNG de backtesting | P3 | | S | Lo demás está hecho en la rama `docs/intro-forecasting-review`; las imágenes de lags y estrategias pasan a DOC-forecasting-animations. Prioridad propuesta, por valorar | [detalle](roadmap_detalle/DOC-intro-forecasting-review.md) |
 | DOC-forecasting-animations | Sustituir las nueve imágenes de lags, entrenamiento y estrategias recursiva y directa de cinco páginas por cuatro animaciones con un único lenguaje visual: tabla de entrenamiento, recursivo, directo y exógenas | P3 | | L | Decidido por Javier el 2026-12-06. Solo hay diseño y guion, por validar; va en una rama nueva tras fusionar `docs/intro-forecasting-review`. Prioridad propuesta, por valorar | [detalle](roadmap_detalle/DOC-forecasting-animations.md) |
 | QW-07 | Mensajes de error accionables en cuatro puntos | P3 | | S | (a) y (b) reproducidos con los mensajes antiguos. El prototipo no se guardó | R27 §2; R27-verify/QW-07-qw.md |
-| DOC-foundation-install-notes | Quitar las notas "tirex-2 requires Python >= 3.11", redundantes desde que la 0.28 exige Python 3.11: los docstrings y el mensaje del `ImportError` de `TiRex2Adapter`, su test, los skills de foundation, `tools/ai/llms-base.txt` y una celda de la guía de foundation | P3 | | XS | Bloqueado: después de #1561 y #1532 (externas, abiertas), que cambian las mismas líneas; si se cierran sin fusionar, se puede hacer ya | [detalle](roadmap_detalle/DOC-foundation-install-notes.md) |
+| DOC-foundation-install-notes | Quitar las notas "tirex-2 requires Python >= 3.11", redundantes desde que la 0.28 exige Python 3.11: los docstrings y el mensaje del `ImportError` de `TiRex2Adapter`, su test, los skills de foundation, `tools/ai/llms-base.txt` y una celda de la guía de foundation | P3 | | XS | Bloqueado: después de #1532 (externa, abierta), que cambia las mismas líneas; si se cierra sin fusionar, se puede hacer ya | [detalle](roadmap_detalle/DOC-foundation-install-notes.md) |
 | DOC-lightgbm-reproducibility | Con `n_jobs=None` (su valor por defecto), LightGBM 4.7 entrena con todos los núcleos físicos, ignora `OMP_NUM_THREADS` y sus resultados cambian de una ejecución a otra: dos backtestings idénticos del código actual difieren; con 600 árboles y submuestreo el MAE de algunas series cambia hasta 0,4 entre dos ejecuciones, y hasta un 8 % frente a los valores publicados en el artículo. Nota en la documentación (FAQ de reproducibilidad o guías con LightGBM): fijar `n_jobs` (comprobado con `n_jobs=1`) o `deterministic=True` (documentado por LightGBM, sin comprobar aquí). En los tests, 211 creaciones de `LGBMRegressor` no fijan `n_jobs`; con sus datos pequeños no se han visto fallos, pero es lo primero que mirar ante uno intermitente | P3 | | XS | Visto el 2026-11-19 con el artículo py59. Visto otra vez el 2026-11-20 (informe externo, Linux, 7 ejecuciones de la búsqueda de py59 con `OneStepAheadFold`, igual en la 0.27.0 y en `0.28.x`): el mejor trial y el tercero no cambian, pero los puestos 5, 6 y 10 cambian en el primer o segundo decimal, así que el orden de una búsqueda con trials igualados puede cambiar. Al escribir la nota: LightGBM recomienda `force_row_wise=True` o `force_col_wise=True` junto a `deterministic=True` (sin comprobar aquí) | NPREV §10.2 |
 | DOC-analytics-review | Sesión de revisión, con Fable (modelo de Claude), de los datos de Google Analytics y Search Console de skforecast.org, para ver qué conclusiones se sacan para la documentación: qué páginas y consultas traen el tráfico y qué conviene proteger o mejorar | P3 | | S | Pendiente, pedida por Javier el 2026-12-04; prioridad propuesta, por valorar. El detalle tiene un primer análisis (2026-12-05) y los datos que faltan | [detalle](roadmap_detalle/DOC-analytics-review.md) |
 | DOC-old-versions-followup | Lo que queda tras DOC-old-versions-canonical (#1575) y el `_redirects` de Netlify: comparar Search Console el 2027-01-03 y el 2027-01-31 con la exportación previa; valorar con Analytics reglas para la documentación sin versión de la raíz (`/api/`, `/guides/`) y más entradas en `RENAMED`; el banner de las versiones antiguas dice "unstable development version" | P3 | | S | Propuesta del 2026-12-06, por valorar | [#1575](https://github.com/skforecast/skforecast/pull/1575); [#1576](https://github.com/skforecast/skforecast/pull/1576) |
@@ -417,11 +417,10 @@ sección 13: BUG-backtesting-ytrue-missing-date (#1556), DOC-warning-panel-paths
 DOC-skills-percentiles-stale (#1555), y MAINT-test-deps e ISSUE-1507 (#1554).
 
 **PR abiertas contra la 0.28.x:** entran las dos PR externas que añaden un adaptador de
-foundation, en este orden (decisión de Joaquín, 2026-12-08, que cambia la del
-2026-12-01): #1561 (ChakraTS), a través de la rama `feature/chakrats-adapter`, y después
-#1532 (ci-proto), con la condición de que el valor por defecto de `context_length` sea
-un entero y no `None`. Para las demás PR abiertas sigue la decisión del 2026-12-01: no
-entran en esta versión.
+foundation (decisión de Joaquín, 2026-12-08, que cambia la del 2026-12-01). #1561
+(ChakraTS) está hecha (FOUND-chakrats, sección 13). Queda #1532 (ci-proto), con la
+condición de que el valor por defecto de `context_length` sea un entero y no `None`.
+Para las demás PR abiertas sigue la decisión del 2026-12-01: no entran en esta versión.
 
 **Aplazado el 2026-12-01 (Joaquín):** MAINT-pandas3-final-crossenv, el A/B de las
 búsquedas, no se mide para la 0.28.0 (sección 2).
@@ -527,8 +526,8 @@ orden de la subsección "Rendimiento y numpy interno".
   #1538).
 - **C9. Notas, mensajes y contexto IA:** QW-07 (b), con los docstrings de `interval` que
   dicen que los percentiles se retiraron en la 0.23.0 (fue en la 0.25.0; los skills se
-  corrigieron en #1555); DOC-foundation-install-notes después de #1561 y #1532. El
-  contexto IA se regenera una vez por PR, al final.
+  corrigieron en #1555); DOC-foundation-install-notes después de #1532. El contexto IA
+  se regenera una vez por PR, al final.
 - **C10. Guardar y cargar:** BUG-skops-tz-dst (después de #1536, que toca la misma FAQ y
   `save-load-forecaster.ipynb`). MAINT-save-versions, UTILS-save-path y
   FE-load-pytz-zoneinfo, sobre el mismo código, si se hacen.
@@ -995,6 +994,19 @@ Se vacía al publicar la 0.28.0. Todo fusionado en `0.28.x`.
   las condiciones aceptadas. La especificación y sus experimentos se leen en `d5cbf5601:dev/timeh2o_adapter/research_timeh2o_adapter.md`;
   lo que queda, en FOUND-adapter-helpers. La fila retirada se lee en el historial
   (`git show d5cbf5601:dev/ROADMAP.md`).
+- FOUND-chakrats: #1561 (PR externa) y #1581, que la incluye con los cambios de la
+  revisión; issue #1560. `ChakraTSAdapter` para YHat Labs ChakraTS
+  (`yhatlabs/ChakraTS-OS-10M`; `yhatmodels>=0.1.3`): covariables pasadas, conocidas y
+  categóricas, cada serie con su longitud y sus covariables en una sola llamada, 21
+  cuantiles y sin límite de horizonte. Licencia no comercial (`LicenseWarning`), que
+  `yhatmodels` pide aceptar una vez con una cuenta de yhatlabs.com; skforecast no la acepta
+  por el usuario. Con `device='auto'` el dispositivo lo elige `yhatmodels`. Comprobado el
+  2026-12-08 con los pesos publicados (revisión `1338bcf`) y pandas 2.3.3 y 3.1.1: el
+  backtesting de la guía da un MAE de 114,0190 en CPU, el de las salidas de #1561, y de
+  114,15 en CUDA; la guía no se reejecutó. Sin probar: MPS y el job `chakrats` de
+  `foundation-backends.yml`, que no guarda los pesos en caché y necesita el secreto
+  `YHAT_MODELS_TOKEN`. Lo que queda, en BUG-found-bool-exog-nan y FOUND-adapter-helpers.
+  No tuvo fila propia.
 - PERF-predict-numpy, bloque A: #1516.
 - PERF-multiseries-names-pyarrow: #1530 (`predict` y backtesting de multiserie, del 21 al 86 %,
   mismos resultados; informe en MSPERF `MEDIDAS.md` §17). Hallazgos previos sin tocar, en MSPERF

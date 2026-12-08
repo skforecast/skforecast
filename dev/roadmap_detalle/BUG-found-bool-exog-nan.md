@@ -20,7 +20,7 @@ que cierre la fila.
   |---|---|---|
   | Chronos-2 | `_to_covariate_array` | La devuelve como `object`, sin aviso. Según el docstring del adaptador, Chronos-2 lee una columna que no es numérica como categórica |
   | Timestral | `_is_categorical` | `True`: la codifica como categórica, sin aviso |
-  | ChakraTS (PR externa #1561, sin fusionar en esta fecha) | `_to_covariate_array` | Texto (`['True', 'False', None, 'True']`): `yhatmodels` la codifica como categórica, sin aviso |
+  | ChakraTS | `_to_covariate_array` | Texto (`['True', 'False', None, 'True']`): `yhatmodels` la codifica como categórica, sin aviso |
   | TimesFM 3.0 | `_to_covariate_array` | `ValueError` ("supports only numeric covariates. Column 'promo' has dtype object") |
   | TS-ICL | `_to_covariate_array` | El mismo `ValueError` |
   | TiRex-2 | `_to_covariate_array` | El mismo `ValueError` |
@@ -68,8 +68,8 @@ que cierre la fila.
 
 ## Reproducción
 
-Con los adaptadores de la rama `0.28.x` (el de ChakraTS, cuando esté, se llama igual que el
-de Chronos-2):
+Con ocho de los nueve adaptadores de la tabla (el de ChakraTS,
+`ChakraTSAdapter._to_covariate_array`, se llama igual que el de Chronos-2):
 
 ```python
 import pandas as pd

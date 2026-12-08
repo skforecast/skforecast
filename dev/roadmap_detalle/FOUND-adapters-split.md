@@ -77,12 +77,13 @@ La prioridad, lo que requiere y el orden están en la fila y en la cadena C4 de 
   archivo (en GitHub tampoco); en local se sigue con `git blame -C -C`. Los documentos de
   `dev/foundation_adapters_review/` citan líneas de `_adapters.py`: el código se busca por
   nombre de clase o función.
-- **Orden**: después de FOUND-timeh2o (#1563) y de las PR externas #1561 (ChakraTS) y
-  #1532 (ci-proto), abiertas, que añaden cada una un adaptador en el mismo archivo y
-  entran en la 0.28.0 (sección 11, "Selección de la 0.28.0"); la que se cierre sin
-  fusionar deja de bloquear. Antes de FOUND-plan-02 a 09, BUG-04 y
-  FOUND-adapter-helpers, que tocan varios adaptadores: así cada plan toca solo el módulo de
-  su adaptador. El orden es una propuesta, por valorar (cadena C4).
+- **Orden**: después de FOUND-timeh2o (#1563), de FOUND-chakrats (#1581, que dejó el
+  archivo en 7.960 líneas y 13 adaptadores) y de la PR externa #1532 (abierta, añade el
+  adaptador ci-proto en el mismo archivo y entra en la 0.28.0: sección 11, "Selección
+  de la 0.28.0"); si #1532 se cierra sin fusionar, deja de bloquear. Antes de
+  FOUND-plan-02 a 09, BUG-04 y FOUND-adapter-helpers, que tocan varios adaptadores: así
+  cada plan toca solo el módulo de su adaptador. El orden es una propuesta, por valorar
+  (cadena C4).
 - **Fuera de alcance**: unificar código repetido. Los cuatro métodos auxiliares de TabICL y
   TabPFN (`_get_timestamps`, `_get_future_timestamps`, `_build_context_df` y
   `_build_future_df`) son casi idénticos (similitud textual de 0,99 o más), pero

@@ -36,11 +36,13 @@ que cierre la fila.
   numérica en el futuro, el método actual avisa y después falla al convertir el texto, y el
   helper no avisa; con un infinito en un contexto por lo demás constante, el método actual
   no avisa y el helper sí.
-- **Candidato 2, `_validate_predict_kwargs`**: hay cuatro copias (`TimesFM3Adapter`,
-  `TimestralAdapter`, `TiRex2Adapter` y `TimeH2OAdapter`). Las de TimesFM 3.0 y Timestral
-  son idénticas; la de TiRex-2 tiene otro mensaje de error ("TiRex2Adapter predict_kwargs
-  cannot include adapter-managed arguments: [...]"), así que unificarlas cambia el mensaje
-  de un adaptador publicado y su test.
+- **Candidato 2, `_validate_predict_kwargs`**: hay cinco copias (`TimesFM3Adapter`,
+  `TimestralAdapter`, `TiRex2Adapter`, `TimeH2OAdapter` y `ChakraTSAdapter`). Las de
+  TimesFM 3.0 y Timestral son idénticas, y la de ChakraTS es igual a la de Timestral
+  salvo el nombre del adaptador (comparadas el 2026-12-08); la de TiRex-2 tiene otro
+  mensaje de error ("TiRex2Adapter predict_kwargs cannot include adapter-managed
+  arguments: [...]"), así que unificarlas cambia el mensaje de un adaptador publicado y
+  su test.
 - **Coste del aviso de TimeH2O** (medido el 2026-12-02 con pandas 3.1.1, en CPU): unos 70
   microsegundos por columna y serie, y unos 0,5 milisegundos si la columna es booleana con
   ausentes (dtype `object`). Siempre cuesta menos que construir las filas de covariables
@@ -66,8 +68,8 @@ que cierre la fila.
   TimeH2O (parte 2 de FOUND-timeh2o) lo dejó aquí a propósito, en lugar de cambiar ocho
   adaptadores en el PR de TimeH2O.
 - **Candidato 4, los nombres internos de los helpers de covariables** (inventario del
-  2026-12-08, leído del código con `ast`, al revisar el adaptador ChakraTS de la PR externa
-  #1561, sin fusionar en esta fecha). Los adaptadores hacen lo mismo con nombres distintos:
+  2026-12-08, leído del código con `ast`, al revisar el adaptador ChakraTS, #1581). Los
+  adaptadores hacen lo mismo con nombres distintos:
   - Convertir una columna a un array numérico: `_to_covariate_array` (Chronos-2, TimesFM
     3.0, TS-ICL, TiRex-2 y ChakraTS) y `_to_float_array` (T0, Nori y Timestral). El
     argumento se llama `col_data` en todos menos en TiRex-2 (`values`).
