@@ -271,6 +271,15 @@ cuatro lecturas de agentes que solo veían los fotogramas):
   que llega su valor; el valor que sube a la serie se curva para no tapar la columna `y`;
   los textos propios de la animación van a 14 píxeles (13 el subtítulo del panel), porque
   en la columna de la página el escenario se ve al 73 %.
+- **Composición** (2026-12-08, con el criterio que Javier pidió para la directa: nada
+  apretado y sin huecos sin usar): la tabla "New rows" empieza bajo el primer día de la
+  serie (antes, 150 px más a la derecha, con el margen izquierdo vacío), la columna `y`
+  acaba bajo el último y el modelo queda a medio camino. Así el título de la tabla ya no
+  roza la llave de los días 8 a 12, "row by row" deja de estar encajado entre la tabla y
+  el modelo, y el ciclo del final se lee como un lazo que ocupa todo el ancho. Las filas
+  pasan de 30 a 34 px de alto. En la directa la tabla sigue 150 px más a la derecha: ahí
+  el hueco lo ocupa la nota de `lag_1`, y los modelos no pueden moverse porque en el
+  entrenamiento tienen la tabla a su izquierda.
 
 Lo que las lecturas señalan y no se ha cambiado: el orden de los lags se invierte entre la
 serie (`lag_3`, `lag_2`, `lag_1`) y la tabla (`lag_1` primero), que es lo que devuelve el
