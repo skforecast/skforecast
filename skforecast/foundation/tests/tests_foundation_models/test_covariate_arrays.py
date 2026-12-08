@@ -11,6 +11,7 @@ from skforecast.foundation._adapters import (
     TimestralAdapter,
     TiRex2Adapter,
     TSICLAdapter,
+    ChakraTSAdapter,
 )
 
 
@@ -24,8 +25,10 @@ from skforecast.foundation._adapters import (
         (T0Adapter._to_float_array, np.float32),
         (NoriAdapter._to_float_array, np.float32),
         (TimestralAdapter._to_float_array, np.float64),
+        (ChakraTSAdapter._to_covariate_array, np.float64),
     ],
-    ids=["chronos", "timesfm3", "tsicl", "tirex2", "t0", "nori", "timestral"],
+    ids=["chronos", "timesfm3", "tsicl", "tirex2", "t0", "nori", "timestral",
+         "chakrats"],
 )
 @pytest.mark.parametrize(
     "dtype, values",

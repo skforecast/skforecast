@@ -73,6 +73,8 @@ The main changes in this release are:
 
 + New <code>[TimeH2OAdapter]</code> in the `foundation` module for **H2O.ai TimeH2O** (`'h2oai/timeh2o-*'` ids). It accepts known-future numeric and categorical exogenous variables and any quantile level. The weights are gated on the Hugging Face Hub and released under a license that excludes commercial and production use, so loading them raises a <code>[LicenseWarning]</code>; the backend (`pip install "h2ofm>=0.43"`) requires Python >= 3.12. [User guide](../user_guides/foundation-forecasting-models.ipynb#h2oai-timeh2o) ([#1563](https://github.com/skforecast/skforecast/pull/1563))
 
++ New <code>[ChakraTSAdapter]</code> in the `foundation` module for **YHat Labs ChakraTS** (`'yhatlabs/ChakraTS-OS-10M'`), a model of 10.6M parameters that runs locally with `yhatmodels`. It accepts past-only, known-future and categorical exogenous variables and returns 21 quantile levels (`0.01`, `0.05`, every multiple of `0.05` up to `0.95`, and `0.99`), with no horizon limit. The weights are licensed under the [Chakra Non-Commercial Model License v1.0](https://huggingface.co/yhatlabs/ChakraTS-OS-10M/blob/main/LICENSE.md) for non-commercial purposes only, so loading them raises a <code>[LicenseWarning]</code>, and `yhatmodels` asks once to accept the license with a yhatlabs.com account. Built with ChakraTS-OS by YHat Labs. [User guide](../user_guides/foundation-forecasting-models.ipynb#yhat-labs-chakrats) ([#1560](https://github.com/skforecast/skforecast/issues/1560))
+
 
 **Changed**
 
@@ -2398,6 +2400,7 @@ Version 0.4 has undergone a huge code refactoring. Main changes are related to i
 [TimestralAdapter]: ../api/FoundationModel.md#skforecast.foundation._adapters.TimestralAdapter
 [TiRex2Adapter]: ../api/FoundationModel.md#skforecast.foundation._adapters.TiRex2Adapter
 [TimeH2OAdapter]: ../api/FoundationModel.md#skforecast.foundation._adapters.TimeH2OAdapter
+[ChakraTSAdapter]: ../api/FoundationModel.md#skforecast.foundation._adapters.ChakraTSAdapter
 
 <!-- stats -->
 [stats]: ../api/stats.md

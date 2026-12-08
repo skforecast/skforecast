@@ -217,4 +217,16 @@ BACKEND_CONTRACTS = {
         {"target": "h2ofm:TimeH2O.config"},
         {"target": "h2ofm.timeh2o:Forecast", "kwargs": ["quantiles"]},
     ],
+    "chakrats": [
+        {
+            "target": "yhatmodels:ChakraTS.from_pretrained",
+            "n_positional": 1,
+            "kwargs": ["device"],
+        },
+        {
+            "target": "yhatmodels:ChakraTS.forecast",
+            "n_positional": 1,
+            "kwargs": ["h", "quantiles", "past", "known"],
+        },
+    ],
 }
