@@ -4,7 +4,7 @@ Detalle de la fila FOUND-adapter-helpers de [`dev/ROADMAP.md`](../ROADMAP.md) (s
 La prioridad, lo que requiere y el orden están en la fila. Este fichero se borra con la PR
 que cierre la fila.
 
-## Estado vigente (2026-12-02)
+## Estado vigente (2026-12-08)
 
 - **Qué es**: un PR propio, posterior al del adaptador TimeH2O (FOUND-timeh2o), que unifica
   código repetido en los adaptadores sin cambiar la API pública. Al implementar TimeH2O se
@@ -65,5 +65,29 @@ que cierre la fila.
   (`col_data`, `values`) no forman parte de este candidato. La revisión de los tests de
   TimeH2O (parte 2 de FOUND-timeh2o) lo dejó aquí a propósito, en lugar de cambiar ocho
   adaptadores en el PR de TimeH2O.
+- **Candidato 4, los nombres internos de los helpers de covariables** (inventario del
+  2026-12-08, leído del código con `ast`, al revisar el adaptador ChakraTS de la PR externa
+  #1561, sin fusionar en esta fecha). Los adaptadores hacen lo mismo con nombres distintos:
+  - Convertir una columna a un array numérico: `_to_covariate_array` (Chronos-2, TimesFM
+    3.0, TS-ICL, TiRex-2 y ChakraTS) y `_to_float_array` (T0, Nori y Timestral). El
+    argumento se llama `col_data` en todos menos en TiRex-2 (`values`).
+  - Construir las covariables de una serie: `_build_covariates` (TimesFM 3.0, Timestral,
+    TiRex-2 y ChakraTS), `_build_future_covariates` (T0 y TimeH2O), `_build_chronos_input`,
+    `_build_tsicl_input` y `_featurize` (Nori).
+  - Los argumentos con las columnas de cada tipo: `past_only_cols` y `fut_cols` (TimesFM
+    3.0 y Timestral, también en `_categorical_columns` y
+    `_warn_if_constant_known_covariates`) y `past_cols` y `future_cols` (TiRex-2 y
+    ChakraTS).
+
+  Propuesta, por valorar: elegir un nombre por concepto y renombrar al unificar el código
+  de los candidatos 1 a 3, en el mismo PR, porque ese PR ya toca esas funciones en todos los
+  adaptadores. Los tests llaman a estos helpers por su nombre (`test_covariate_arrays.py` y
+  el fichero de tests de cada adaptador), así que cambian con ellos.
+- **Fuera del candidato 4**: `_load_pipeline` (Chronos-2) y `_load_module` (Moirai-2), que
+  en los otros once adaptadores es `_load_model`, y los atributos `_pipeline`, `_module` y
+  `_forecast_obj`, que en los otros es `_model`. Siguen al nombre del parámetro público del
+  constructor (`pipeline`, `module`, `model`), que es API pública, y un atributo de
+  instancia renombrado cambia el estado de los forecasters guardados. Sin comprobar: si
+  `save_forecaster` guarda esos atributos (QW-05 trata los pesos en el estado).
 - **Otros candidatos**: los que aparezcan al revisar el adaptador TimeH2O junto a los demás
   se apuntan aquí.
