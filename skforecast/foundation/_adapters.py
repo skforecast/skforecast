@@ -8049,15 +8049,12 @@ class CIprotoAdapter(_AdapterBase):
 
     **Inference on CPU.** ci-proto is meant for a GPU. The inference settings
     published with the weights run the model in half precision (`bfloat16`),
-    also on CPU, where it makes a forecast about ten times slower than single
-    precision. With continuousintelligence 0.3.0 or later, the model can be
-    loaded in single precision and passed as `model`:
-    `load_model(model_id, device="cpu", tta_overrides={"bfloat16": False})`.
-    The forecasts differ slightly from those of the published settings. This
-    only works when `FoundationModel` is used directly: `ForecasterFoundation`
-    clones its estimator, and a clone loads the model again with the published
-    settings, as `set_params` does when `model_id`, `device` or `revision`
-    change.
+    which on CPU makes a forecast about ten times slower than single
+    precision. When the model is loaded on CPU, the adapter therefore turns
+    that setting off (`tta_overrides={"bfloat16": False}` in `load_model`),
+    so the forecasts on CPU differ slightly from those on CUDA, where the
+    published settings are used. A model passed as `model` keeps the settings
+    it was loaded with.
 
     For each series, columns present in its future `exog` become known
     covariates spanning `context + horizon`, built by concatenating the
@@ -8122,7 +8119,7 @@ class CIprotoAdapter(_AdapterBase):
     requires_provider_auth: bool = False
     weights_repo_id: str | None = None
     weights_in_hf_cache: bool = True
-    backend_package: str = "continuousintelligence>=0.2.0"
+    backend_package: str = "continuousintelligence>=0.3.0"
     default_model_id: str = "ContinuousIntelligence/ci-proto"
 
     _model_id_prefix: str = "ContinuousIntelligence/ci-proto"
@@ -8542,13 +8539,16 @@ class CIprotoAdapter(_AdapterBase):
         This method is a no-op when `self._model` is already populated
         (either by a prior call or by the `model` constructor argument). The
         model is imported lazily from `continuousintelligence` and loaded with
-        `load_model(self.model_id, device=..., revision=...)`, which downloads
-        (or loads from the Hugging Face cache) the two checkpoints and the
-        inference settings of the repository given by `model_id`, resolving
-        `self.device` to a concrete device name first. continuousintelligence
-        only runs on CPU and CUDA, so MPS falls back to CPU with a warning.
-        An `ImportError` with the install instruction is raised if
-        `continuousintelligence` is not installed or is older than 0.2.0.
+        `load_model(self.model_id, device=..., revision=..., tta_overrides=...)`,
+        which downloads (or loads from the Hugging Face cache) the two
+        checkpoints and the inference settings of the repository given by
+        `model_id`, resolving `self.device` to a concrete device name first.
+        continuousintelligence only runs on CPU and CUDA, so MPS falls back to
+        CPU with a warning. On CPU, `tta_overrides` turns off the `bfloat16`
+        setting published with the weights (see the Notes of the class); on
+        CUDA the published settings are used as they are. An `ImportError`
+        with the install instruction is raised if `continuousintelligence` is
+        not installed or is older than 0.3.0.
 
         """
 
@@ -8571,29 +8571,34 @@ class CIprotoAdapter(_AdapterBase):
             installed = None
 
         # Only the numeric components are compared, so that pre-releases
-        # (`0.2.0rc1`) are accepted. Without metadata the check is skipped.
+        # (`0.3.0rc1`) are accepted. Without metadata the check is skipped.
         release = tuple(
             int(part) for part in re.findall(r"\d+", installed or "")[:3]
         )
-        if release and release < (0, 2, 0):
+        if release and release < (0, 3, 0):
             raise ImportError(
-                f"CIprotoAdapter requires `continuousintelligence>=0.2.0`, but "
+                f"CIprotoAdapter requires `continuousintelligence>=0.3.0`, but "
                 f"continuousintelligence {installed} is installed. Upgrade "
                 f'with `pip install -U "{self.backend_package}"`.'
             )
 
+        device = _resolve_torch_device(
+            self.device,
+            mps_fallback_message=(
+                "MPS device is not supported by ci-proto because the "
+                "continuousintelligence library only runs on CPU and CUDA. "
+                "Falling back to CPU."
+            ),
+            stacklevel=6,
+        )
+        # The inference settings published with the weights run the model in
+        # `bfloat16`, which on CPU is about ten times slower than single
+        # precision, so on CPU that setting is turned off.
         self._model = load_model(
             self.model_id,
-            device   = _resolve_torch_device(
-                           self.device,
-                           mps_fallback_message=(
-                               "MPS device is not supported by ci-proto because "
-                               "the continuousintelligence library only runs on "
-                               "CPU and CUDA. Falling back to CPU."
-                           ),
-                           stacklevel=6,
-                       ),
-            revision = self.revision,
+            device        = device,
+            revision      = self.revision,
+            tta_overrides = {"bfloat16": False} if device == "cpu" else None,
         )
 
 

@@ -233,7 +233,7 @@ BACKEND_CONTRACTS = {
         {
             "target": "continuousintelligence:load_model",
             "n_positional": 1,
-            "kwargs": ["device", "revision"],
+            "kwargs": ["device", "revision", "tta_overrides"],
         },
         {"target": "continuousintelligence:Forecaster.quantiles"},
         {

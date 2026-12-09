@@ -76,7 +76,7 @@ def test_CIprotoAdapter_init_default_params():
     assert CIprotoAdapter.requires_provider_auth is False
     assert CIprotoAdapter.weights_repo_id is None
     assert CIprotoAdapter.weights_in_hf_cache is True
-    assert CIprotoAdapter.backend_package == "continuousintelligence>=0.2.0"
+    assert CIprotoAdapter.backend_package == "continuousintelligence>=0.3.0"
     assert CIprotoAdapter.default_model_id == MODEL_ID
 
 
@@ -687,30 +687,31 @@ def test_CIprotoAdapter_load_model_ImportError_when_backend_missing(monkeypatch)
 
     err_msg = re.escape(
         'continuousintelligence is required for CIprotoAdapter. Install it '
-        'with `pip install "continuousintelligence>=0.2.0"`.'
+        'with `pip install "continuousintelligence>=0.3.0"`.'
     )
     with pytest.raises(ImportError, match=err_msg):
         adapter._load_model()
 
 
 @pytest.mark.parametrize(
-    "installed", ["0.1.1", "0.1.0"], ids=lambda v: f"continuousintelligence={v}"
+    "installed", ["0.2.0", "0.1.1"], ids=lambda v: f"continuousintelligence={v}"
 )
-def test_CIprotoAdapter_load_model_ImportError_when_backend_older_than_0_2_0(
+def test_CIprotoAdapter_load_model_ImportError_when_backend_older_than_0_3_0(
     monkeypatch, installed
 ):
     """
     Test that _load_model raises an ImportError with the upgrade instruction
-    when the installed continuousintelligence is older than 0.2.0, before
-    loading the weights.
+    when the installed continuousintelligence is older than 0.3.0 (the first
+    version whose `load_model` takes `tta_overrides`), before loading the
+    weights.
     """
     fake_continuousintelligence_module(monkeypatch, version=installed)
     adapter = CIprotoAdapter(model_id=MODEL_ID)
 
     err_msg = re.escape(
-        f"CIprotoAdapter requires `continuousintelligence>=0.2.0`, but "
+        f"CIprotoAdapter requires `continuousintelligence>=0.3.0`, but "
         f"continuousintelligence {installed} is installed. Upgrade with "
-        f'`pip install -U "continuousintelligence>=0.2.0"`.'
+        f'`pip install -U "continuousintelligence>=0.3.0"`.'
     )
     with pytest.raises(ImportError, match=err_msg):
         adapter._load_model()
@@ -718,26 +719,29 @@ def test_CIprotoAdapter_load_model_ImportError_when_backend_older_than_0_2_0(
 
 
 @pytest.mark.parametrize(
-    "device, cuda_available, expected_device, revision",
+    "device, cuda_available, expected_device, revision, expected_overrides",
     [
-        ("auto", True, "cuda", None),
-        ("auto", False, "cpu", None),
-        ("cpu", True, "cpu", "abc123"),
-        ("cuda", True, "cuda", None),
-        ("cuda:1", True, "cuda:1", None),
+        ("auto", True, "cuda", None, None),
+        ("auto", False, "cpu", None, {"bfloat16": False}),
+        ("cpu", True, "cpu", "abc123", {"bfloat16": False}),
+        ("cuda", True, "cuda", None, None),
+        ("cuda:1", True, "cuda:1", None, None),
     ],
     ids=["auto with CUDA", "auto without CUDA", "cpu", "cuda", "cuda:1"],
 )
 def test_CIprotoAdapter_load_model_forwards_arguments_without_LicenseWarning(
-    monkeypatch, device, cuda_available, expected_device, revision
+    monkeypatch, device, cuda_available, expected_device, revision,
+    expected_overrides
 ):
     """
     Test that _load_model forwards the model_id as the checkpoint, and the
     resolved device ("auto" is CUDA when it is available, otherwise CPU; an
     explicit device is passed as it is and left to the backend to accept) and
-    the revision by keyword, to `load_model`; that it issues no warning (the
-    license of ci-proto allows commercial use, so no LicenseWarning); and
-    that it is a no-op once the model is loaded.
+    the revision by keyword, to `load_model`; that the `bfloat16` setting
+    published with the weights is turned off with `tta_overrides` only when
+    the resolved device is CPU; that it issues no warning (the license of
+    ci-proto allows commercial use, so no LicenseWarning); and that it is a
+    no-op once the model is loaded.
     """
     fake_continuousintelligence_module(monkeypatch)
     mock_torch = MagicMock()
@@ -752,7 +756,8 @@ def test_CIprotoAdapter_load_model_forwards_arguments_without_LicenseWarning(
 
     assert isinstance(adapter._model, FakeCIprotoForecaster)
     assert FakeCIprotoForecaster.loaded_with == {
-        "checkpoint": MODEL_ID, "device": expected_device, "revision": revision
+        "checkpoint": MODEL_ID, "device": expected_device, "revision": revision,
+        "tta_overrides": expected_overrides,
     }
     assert not any(issubclass(w.category, LicenseWarning) for w in caught)
     assert caught == []
@@ -789,6 +794,7 @@ def test_CIprotoAdapter_load_model_mps_falls_back_to_cpu_with_warning(
             adapter._load_model()
 
     assert FakeCIprotoForecaster.loaded_with["device"] == "cpu"
+    assert FakeCIprotoForecaster.loaded_with["tta_overrides"] == {"bfloat16": False}
 
 
 def test_CIprotoAdapter_load_model_is_noop_when_model_injected():
