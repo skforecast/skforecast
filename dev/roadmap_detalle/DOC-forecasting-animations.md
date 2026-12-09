@@ -14,8 +14,9 @@ borra con la PR que cierre la fila.
 - **Estado**: en la rama `docs/forecasting-animations` (sin pull request) están el módulo
   común `docs/animations/skf-lags.js`, las cuatro animaciones (secciones 4.1 a 4.4), que
   Javier dio por buenas el 2026-12-08 (las tres primeras) y el 2026-12-09 (la cuarta), los
-  cambios en las cinco páginas (sección 6), el borrado de ocho de las nueve imágenes (sección 7)
-  y la nota de versión, en "Documentation" de la 0.28.0, sin enlace a la pull request.
+  cambios en las cinco páginas (sección 6), el borrado de ocho de las nueve imágenes y de
+  los tres diagramas PNG de backtesting (sección 7) y la nota de versión, una sola entrada
+  en "Documentation" de la 0.28.0, sin enlace a la pull request.
 - **Falta**: que Javier revise las páginas y pida la pull request; al abrirla, añadir su
   enlace a la nota de versión y mover la fila a la sección 13 del roadmap.
 - **El ejemplo de la cuarta** se queda como está (Javier, 2026-12-08), aunque en él `temp`
@@ -868,6 +869,10 @@ Aplicado el 2026-12-09, a petición de Javier, con las vistas de Google Analytic
   `api/ForecasterRecursive` es la décima página más vista (623) y solo tenía la
   referencia. Sin enlace: `preprocessing`, `utils`, `exceptions` y `experimental`, que no
   tienen una guía única.
+- **La portada enlaza a la introducción bajo los botones**: "New to forecasting? Start
+  with the Introduction to forecasting". Ya la enlazaba la sección "Start here", al final
+  de la página. No se añade un cuarto botón: la introducción es la tercera página más
+  vista (1.919 vistas, el doble que el quick start, que sí tiene botón).
 - **Enlazan a la introducción**: el quick start (903 vistas), el índice de guías (1.481)
   y las guías recursiva y directa (a la comparación de "Multi-step forecasting") y de
   exógenas (a "Machine learning for forecasting").
@@ -881,6 +886,13 @@ Ocho de los nueve archivos de la sección 1, de `docs/img/` (todos menos
 `diagram-direct-multi-step-forecasting.png`, ver más abajo). Solo los usaban las cinco páginas de la
 sección 6 (comprobado el 2026-12-06 y otra vez el 2026-12-09, antes de borrar, buscando
 cada nombre en los ficheros del repositorio).
+
+También se quitan de la guía de backtesting y se borran sus tres diagramas PNG de 2021
+y 2022 (`diagram-backtesting-no-refit.png`, `diagram-backtesting-refit.png` y
+`diagram-backtesting-refit-fixed-train-size.png`), cada uno junto a un GIF que cuenta lo
+mismo (Javier, 2026-12-09). Era lo que quedaba por decidir en
+DOC-intro-forecasting-review. Solo los usaba esa guía, y en GitHub no aparece ningún
+enlace externo a ellos.
 
 Uso fuera del repositorio, buscando cada nombre en el código público de GitHub
 (2026-12-09): el tutorial `probabl-ai/forecasting`
@@ -945,21 +957,20 @@ sin JavaScript no se ve nada, como ya ocurre en las otras cinco páginas con ani
      dice. El texto conserva "predict the next value (step)".
   2. La primera celda de código de las guías recursiva y directa usa `window_features`
      sin explicarlo, justo después de animaciones donde las "features" son solo lags.
-- **Tráfico entre páginas, lo que queda** (propuestas, por valorar; lo aplicado está en la
-  sección 6):
-  1. **Animación en el quick start**: propuesta de no ponerla. Tiene 903 vistas, ningún
-     clic de búsqueda (se llega desde la portada) y 64 s de permanencia media; promete
-     código. Ya enlaza a la introducción.
-  2. **Botón "Intro to forecasting" en la portada**: propuesta de no añadir un cuarto
-     botón. La introducción ya es la tercera página más vista (1.919 vistas, el doble que
-     el quick start, que sí tiene botón) y casi todas llegan por navegación (48 clics de
-     búsqueda en 6 meses). Alternativa: una línea de texto bajo los botones.
-  3. **Adónde mandan al lector las páginas con más clics de búsqueda** (backtesting, ETS,
-     CRPS, foundation, ARIMA, drift): sin revisar.
+- **Animación en el quick start**: propuesta de no ponerla, sin respuesta de Javier.
+  Tiene 903 vistas, ningún clic de búsqueda (se llega desde la portada) y 64 s de
+  permanencia media; promete código. Ya enlaza a la introducción.
+- **Descartado por Javier el 2026-12-09**, de lo que se propuso aprovechar: una quinta
+  animación de window features con el mismo módulo; un evento de Analytics que mida si
+  las animaciones se ven (tocaría el motor); y reutilizar los vídeos exportados.
+- **Adónde mandan al lector las páginas con más clics de búsqueda** pasa a
+  DOC-search-landing-links, que se hace en otra rama junto con DOC-notebook-img-alt
+  (Javier, 2026-12-09).
+- **Aviso a `probabl-ai/forecasting`** de que su tutorial enlaza una imagen que ya no usa
+  ninguna página (sección 7): lo envía Javier, con un borrador de issue que se le dio el
+  2026-12-09. Mientras tanto el PNG restaurado lo mantiene funcionando.
 - **El directo con exógenas** no aparece en ninguna animación (sus columnas son por paso).
   Se deja a la FAQ de matrices, salvo que se quiera una quinta escena.
-- **Los tres diagramas PNG de la guía de backtesting** (2021 y 2022) siguen con el estilo
-  antiguo. No entran aquí; son candidatos a una animación o a un rediseño aparte.
 - **La serie de ejemplo hace que el modelo sea `y = lag_3 + 5`** (sección 3). No se ve en
   ninguna animación, pero en la recursiva las predicciones entran como `lag_1` y `lag_2`
   con coeficiente 0, así que con este ejemplo un error no pasaría de un paso a otro dentro

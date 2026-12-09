@@ -11,6 +11,8 @@ que cierre la fila.
   `alt="No description has been provided for this image"`. No son las gráficas que
   generan las celdas de código (194 en 44 cuadernos), que reciben ese mismo texto y que no
   se propone cambiar: exigirían una descripción por gráfica en cada ejecución.
+- **Cuándo**: en una rama aparte, la misma que DOC-search-landing-links (Javier,
+  2026-12-09).
 - **Recuento** (2026-12-09, en la rama `docs/forecasting-animations`, buscando `<img ` en
   las celdas de texto): 20 imágenes en 12 cuadernos, sin contar
   `user_guides/backtesting.ipynb`; 16 no llevan `alt`. El 2026-12-06 eran 27 en 15

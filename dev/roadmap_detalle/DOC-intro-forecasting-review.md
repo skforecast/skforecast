@@ -18,8 +18,8 @@ borra con la PR que cierre la fila.
   Javier, 2026-12-06; hecho en la rama `docs/forecasting-animations`, que borra esos
   archivos). Los GIF de backtesting están hechos (sección "Aplicado").
 - **Queda en esta fila**: el seguimiento a tres meses de publicar la documentación
-  (sección 7) y decidir qué se hace con los tres diagramas PNG de backtesting, que siguen
-  en la guía con el estilo de 2021.
+  (sección 7). Los tres diagramas PNG de backtesting se quitan de la guía y se borran en
+  DOC-forecasting-animations (Javier, 2026-12-09).
 - **Riesgo para el tráfico, bajo** (datos verificados, sección 2): la página es la segunda
   más vista del sitio en Google Analytics (4.708 vistas de 76.829 en 2026), pero el
   buscador le trae 200 clics en 6 meses, de los que solo 48 llegan a la URL de `latest`.
