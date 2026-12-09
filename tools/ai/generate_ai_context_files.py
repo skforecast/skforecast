@@ -16,6 +16,7 @@ Usage
 -----
     python tools/ai/generate_ai_context_files.py          # generate all files
     python tools/ai/generate_ai_context_files.py --check  # CI mode: fail if stale
+    python tools/ai/generate_ai_context_files.py --tokens # tokens of each skill file
 """
 
 from __future__ import annotations
@@ -85,6 +86,37 @@ IDE_TARGETS: list[str] = [
     "AGENTS.md",
 ]
 
+# Size limits of a skill, checked by `--check`. The limits in lines keep a file
+# readable. They do not bound what it costs to load: a table row or a paragraph
+# is a single line, so a file can grow several times over without adding many
+# lines. The limits in tokens bound that cost, both for an agent that loads the
+# file and for skforecast-ai, which puts the skill in the prompt of `ask()`
+# within a token budget. Tokens are estimated as characters // 4, the estimate
+# skforecast-ai uses, with no tokenizer dependency.
+#
+# Calibrated in December 2026, a few percent above the largest file of each
+# kind (`feature-engineering/SKILL.md`, 6244 tokens, and
+# `complete-api-reference/references/forecaster-methods.md`, 5124). A file that
+# reaches its limit is split or moved to references; raising a limit is a
+# decision to take with the consumers of the skills, not a fix.
+SKILL_MAX_LINES = 500
+REFERENCE_MAX_LINES = 1000
+SKILL_MAX_TOKENS = 6500
+REFERENCE_MAX_TOKENS = 5500
+CHARS_PER_TOKEN = 4
+
+# Foundation adapters: one reference file per registered adapter class, named
+# after the class, plus one file shared by all of them (see "Foundation adapter
+# references" in tools/ai/README.md). Consumers outside this repository rely on
+# these names.
+FOUNDATION_ADAPTERS_PATH = (
+    ROOT / "skforecast" / "foundation" / "_adapters" / "__init__.py"
+)
+FOUNDATION_REFS_DIR = ROOT / "skills" / "foundation-forecasting" / "references"
+FOUNDATION_COMMON_REF = "adapters-common.md"
+# The `model_id` prefix must be visible in the first lines of an adapter file.
+FOUNDATION_REF_HEAD_LINES = 10
+
 # Marker delimiting the generated skill roster inside CLAUDE.md
 SKILLS_LIST_START = "<!-- SKILLS-LIST:START"
 SKILLS_LIST_END = "<!-- SKILLS-LIST:END -->"
@@ -135,6 +167,11 @@ def read_source(path: Path, label: str) -> str:
     if not content.strip():
         sys.exit(f"ERROR: source file is empty: {path}")
     return content
+
+
+def estimate_tokens(text: str) -> int:
+    """Estimate the tokens of a text as characters // 4."""
+    return len(text) // CHARS_PER_TOKEN
 
 
 def validate_skill(skill_dir: Path) -> list[str]:
@@ -200,8 +237,18 @@ def validate_skill(skill_dir: Path) -> list[str]:
 
     # --- line count ---
     line_count = body.count("\n") + 1
-    if line_count > 500:
-        errors.append(f"  {name}: SKILL.md body is {line_count} lines (max 500)")
+    if line_count > SKILL_MAX_LINES:
+        errors.append(
+            f"  {name}: SKILL.md body is {line_count} lines (max {SKILL_MAX_LINES})"
+        )
+
+    # --- token count (whole file, frontmatter included) ---
+    tokens = estimate_tokens(raw)
+    if tokens > SKILL_MAX_TOKENS:
+        errors.append(
+            f"  {name}: SKILL.md is {tokens} tokens (max {SKILL_MAX_TOKENS}); "
+            f"move detail to references/ (see the sizes with --tokens)"
+        )
 
     # --- references ---
     refs_dir = skill_dir / "references"
@@ -216,10 +263,17 @@ def validate_skill(skill_dir: Path) -> list[str]:
             if not ref_body.strip():
                 errors.append(f"  {name}: references/{ref_file.name} is empty")
             ref_line_count = ref_body.count("\n") + 1
-            if ref_line_count > 1000:
+            if ref_line_count > REFERENCE_MAX_LINES:
                 errors.append(
                     f"  {name}: references/{ref_file.name} is "
-                    f"{ref_line_count} lines (max 1000)"
+                    f"{ref_line_count} lines (max {REFERENCE_MAX_LINES})"
+                )
+            ref_tokens = estimate_tokens(ref_body)
+            if ref_tokens > REFERENCE_MAX_TOKENS:
+                errors.append(
+                    f"  {name}: references/{ref_file.name} is {ref_tokens} tokens "
+                    f"(max {REFERENCE_MAX_TOKENS}); split it into several files "
+                    f"(see the sizes with --tokens)"
                 )
             # Claude previews long files with partial reads, so the full scope
             # has to be visible from the top.
@@ -243,6 +297,53 @@ def validate_skill(skill_dir: Path) -> list[str]:
                 )
 
     return errors
+
+
+def skill_token_table(skills_dir: Path) -> list[tuple[str, str, int, int]]:
+    """Return (skill, file, tokens, limit) for every SKILL.md and reference."""
+    rows: list[tuple[str, str, int, int]] = []
+    for skill_name in discover_skills(skills_dir):
+        skill_dir = skills_dir / skill_name
+        skill_text = (skill_dir / "SKILL.md").read_text(encoding="utf-8")
+        rows.append(
+            (skill_name, "SKILL.md", estimate_tokens(skill_text), SKILL_MAX_TOKENS)
+        )
+        for ref_file in sorted((skill_dir / "references").glob("*.md")):
+            rows.append((
+                skill_name,
+                f"references/{ref_file.name}",
+                estimate_tokens(ref_file.read_text(encoding="utf-8")),
+                REFERENCE_MAX_TOKENS,
+            ))
+    return rows
+
+
+def print_token_table(skills_dir: Path) -> bool:
+    """Print the tokens of each skill file.  Returns True if all are in limit."""
+    rows = skill_token_table(skills_dir)
+    totals: dict[str, int] = {}
+    for skill_name, _, tokens, _ in rows:
+        totals[skill_name] = totals.get(skill_name, 0) + tokens
+
+    width = max(len(file) for _, file, _, _ in rows) + 2
+    print(
+        f"Tokens estimated as characters // {CHARS_PER_TOKEN}. Limits: "
+        f"SKILL.md {SKILL_MAX_TOKENS}, reference {REFERENCE_MAX_TOKENS}.\n"
+    )
+    print(f"{'file':<{width}}  tokens  % of limit")
+    current = None
+    for skill_name, file, tokens, limit in rows:
+        if skill_name != current:
+            current = skill_name
+            print(f"\n{skill_name}  (total {totals[skill_name]})")
+        flag = "  OVER LIMIT" if tokens > limit else ""
+        print(f"  {file:<{width}}{tokens:>6}  {tokens / limit:>9.0%}{flag}")
+
+    over = sum(tokens > limit for _, _, tokens, limit in rows)
+    print(f"\nAll skills: {sum(totals.values())} tokens in {len(rows)} files.")
+    if over:
+        print(f"{over} file(s) over their limit.")
+    return not over
 
 
 def validate_version_consistency() -> list[str]:
@@ -431,6 +532,119 @@ def validate_imports_consistency() -> list[str]:
             errors.append(
                 f"  llms-base.txt missing imports from skforecast.{pkg}: "
                 f"{', '.join(sorted(missing))}"
+            )
+
+    return errors
+
+
+def foundation_adapter_ref_name(class_name: str) -> str:
+    """Return the reference file name of a foundation adapter class.
+
+    The class name without the ``Adapter`` suffix, in lowercase:
+    ``TimesFM25Adapter`` -> ``adapter-timesfm25.md``.
+    """
+    return f"adapter-{class_name.removesuffix('Adapter').lower()}.md"
+
+
+def registered_foundation_adapters() -> dict[str, list[str]]:
+    """Return the registered foundation adapter classes and their prefixes.
+
+    ``_ADAPTER_REGISTRY`` is read from the source of
+    ``skforecast/foundation/_adapters/__init__.py`` with ``ast``, so neither
+    skforecast nor its dependencies are imported.
+    """
+    tree = ast.parse(FOUNDATION_ADAPTERS_PATH.read_text(encoding="utf-8"))
+    adapters: dict[str, list[str]] = {}
+    for node in tree.body:
+        if isinstance(node, ast.AnnAssign):
+            targets = [node.target]
+        elif isinstance(node, ast.Assign):
+            targets = node.targets
+        else:
+            continue
+        if not any(
+            isinstance(t, ast.Name) and t.id == "_ADAPTER_REGISTRY" for t in targets
+        ) or not isinstance(node.value, ast.Dict):
+            continue
+        for key, value in zip(node.value.keys, node.value.values):
+            if isinstance(key, ast.Constant) and isinstance(value, ast.Name):
+                adapters.setdefault(value.id, []).append(key.value)
+    return adapters
+
+
+def validate_foundation_adapter_references() -> list[str]:
+    """Check that each registered foundation adapter has its reference file.
+
+    Every adapter class in ``_ADAPTER_REGISTRY`` needs
+    ``adapter-<name>.md`` in the references of the ``foundation-forecasting``
+    skill, with its ``model_id`` prefixes in the first lines and a mention of
+    the common file, and no ``adapter-*.md`` file may be left without a
+    registered class.
+
+    A missing registry file or references folder is an error, never a reason
+    to skip the check: a skipped check passes, and that hides the day the
+    registry or the skill is moved.
+    """
+    errors: list[str] = []
+    registry_path = FOUNDATION_ADAPTERS_PATH.relative_to(ROOT).as_posix()
+    refs = f"{FOUNDATION_REFS_DIR.relative_to(ROOT).as_posix()}/"
+    unchecked = "the reference files of the foundation adapters cannot be checked"
+
+    if not FOUNDATION_ADAPTERS_PATH.is_file():
+        errors.append(
+            f"  {registry_path} not found: {unchecked}. If _ADAPTER_REGISTRY "
+            f"has moved, update FOUNDATION_ADAPTERS_PATH in "
+            f"tools/ai/generate_ai_context_files.py"
+        )
+    if not FOUNDATION_REFS_DIR.is_dir():
+        errors.append(
+            f"  {refs} not found: {unchecked}. If the references of the "
+            f"foundation skill have moved, update FOUNDATION_REFS_DIR in "
+            f"tools/ai/generate_ai_context_files.py"
+        )
+    if errors:
+        return errors
+
+    adapters = registered_foundation_adapters()
+    if not adapters:
+        return [
+            f"  _ADAPTER_REGISTRY not found in {registry_path}: {unchecked}. "
+            f"If it has moved, update FOUNDATION_ADAPTERS_PATH in "
+            f"tools/ai/generate_ai_context_files.py"
+        ]
+
+    if not (FOUNDATION_REFS_DIR / FOUNDATION_COMMON_REF).exists():
+        errors.append(f"  {refs}{FOUNDATION_COMMON_REF} not found")
+
+    expected = {foundation_adapter_ref_name(cls): cls for cls in adapters}
+    for ref_name, cls in sorted(expected.items()):
+        ref_file = FOUNDATION_REFS_DIR / ref_name
+        if not ref_file.exists():
+            errors.append(
+                f"  {refs}{ref_name} not found: {cls} is registered in "
+                f"_ADAPTER_REGISTRY and needs its own reference file"
+            )
+            continue
+        text = ref_file.read_text(encoding="utf-8")
+        head = "\n".join(text.splitlines()[:FOUNDATION_REF_HEAD_LINES])
+        for prefix in adapters[cls]:
+            if prefix not in head:
+                errors.append(
+                    f"  {refs}{ref_name}: the model_id prefix '{prefix}' of {cls} "
+                    f"must appear in the first {FOUNDATION_REF_HEAD_LINES} lines"
+                )
+        if FOUNDATION_COMMON_REF not in text:
+            errors.append(
+                f"  {refs}{ref_name}: must name '{FOUNDATION_COMMON_REF}' "
+                f"(plain text, not a link)"
+            )
+
+    for ref_file in sorted(FOUNDATION_REFS_DIR.glob("adapter-*.md")):
+        if ref_file.name not in expected:
+            errors.append(
+                f"  {refs}{ref_file.name} does not match any adapter class "
+                f"registered in _ADAPTER_REGISTRY (expected one of: "
+                f"{', '.join(sorted(expected))})"
             )
 
     return errors
@@ -859,6 +1073,9 @@ def generate(*, check_only: bool = False) -> bool:
     # ── validate imports consistency ─────────────────────────────────
     all_errors.extend(validate_imports_consistency())
 
+    # ── validate foundation adapter references ───────────────────────
+    all_errors.extend(validate_foundation_adapter_references())
+
     # ── validate Python snippets ─────────────────────────────────────
     all_errors.extend(validate_python_snippets())
 
@@ -940,7 +1157,18 @@ def main() -> None:
         metavar="SUBSTR",
         help="Skip URLs containing these substrings (e.g. llms-full.txt).",
     )
+    parser.add_argument(
+        "--tokens",
+        action="store_true",
+        help=(
+            "Print the estimated tokens of every SKILL.md and reference file, "
+            "by skill, and exit without generating anything."
+        ),
+    )
     args = parser.parse_args()
+
+    if args.tokens:
+        sys.exit(0 if print_token_table(ROOT / "skills") else 1)
 
     ok = generate(check_only=args.check)
 

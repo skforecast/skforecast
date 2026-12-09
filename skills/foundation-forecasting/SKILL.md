@@ -43,12 +43,12 @@ Scan before writing code. Each row lists a rule, the symptom when it is broken, 
 |------|---------|----------|
 | `fit()` stores context only; it never trains the model | Expecting training to happen or weights to update | Treat the model as pre-trained; evaluate with `backtesting_foundation` |
 | `cv.refit` and `cv.fixed_train_size` are overridden by `backtesting_foundation` | `IgnoredArgumentWarning` when `refit=True` or `fixed_train_size=False` | Leave them at their defaults; the context window expands per fold either way |
-| Only Chronos-2, TimesFM 3.0, TabICL, TabPFN-TS, T0, Nori, TS-ICL, Timestral, TiRex-2, TimeH2O, ChakraTS, and ci-proto use `exog`; TimesFM 2.5 and Moirai-2 ignore it | `IgnoredArgumentWarning`, forecast made without `exog` | Pick an exog-capable adapter when covariates matter |
-| TimesFM (2.5 and 3.0), Moirai-2, TiRex-2 and ci-proto restrict quantiles to `[0.1, 0.2, ..., 0.9]`; TS-ICL to a 0.01 grid; Timestral and ChakraTS to 21 levels (`0.01`, `0.05`, `0.1`, ..., `0.95`, `0.99`) | Requested quantile rejected or unsupported | Request only supported quantiles, or use an adapter allowing any quantile in (0, 1) |
+| Not every adapter uses `exog`, and fewer use past-only or categorical covariates (column "Exog" in [Choosing a Model](#choosing-a-model)) | `IgnoredArgumentWarning`, forecast made without `exog` | Pick an exog-capable adapter when covariates matter |
+| Several adapters accept only a fixed set of quantile levels (column "Quantiles") | Requested quantile rejected or unsupported | Request only supported quantiles, or use an adapter allowing any quantile in (0, 1) |
 | Each backend library must be installed separately | `ModuleNotFoundError` / `ImportError` on first use | `pip install` the matching backend (see Installation) |
 | Tuning uses `bayesian_search_foundation`, never `bayesian_search_forecaster*` | `TypeError` on the forecaster type or on `OneStepAheadFold` | Call `bayesian_search_foundation` with a `TimeSeriesFold` |
-| Weights for TimesFM 3.0, Moirai-2, TabPFN-TS, TS-ICL, Timestral, TimeH2O, and ChakraTS are released under licenses that restrict commercial use (terms vary, e.g. TabPFN-TS allows commercial use under an enterprise license, Timestral excludes companies above USD 20 million of monthly revenue, TimeH2O excludes commercial use and also production use); no warning does not mean a model is unrestricted | `LicenseWarning` on first model load | Review the linked license before commercial use; suppress the warning with `suppress_warnings=True` if already reviewed |
-| TimeH2O weights are gated on the Hugging Face Hub | `GatedRepoError` on first model load | Accept the conditions on the model card with a Hugging Face account and authenticate (`hf auth login` or the `HF_TOKEN` environment variable) |
+| Weights marked "Restricted" in the column "Commercial use" are released under licenses that restrict commercial use (terms vary by provider); no warning does not mean a model is unrestricted | `LicenseWarning` on first model load | Review the linked license (`get_model_info(model_id).license_url`) and the reference of the adapter before commercial use; suppress the warning with `suppress_warnings=True` if already reviewed |
+| Some weights need an account before the first download: TimeH2O (gated on the Hugging Face Hub), TabPFN-TS (Prior Labs token) and ChakraTS (license accepted with a yhatlabs.com account) | `GatedRepoError`, or a first model load that fails or waits for a browser | Follow the reference of the adapter before the first use, above all in unattended runs (CI, executed notebooks) |
 
 ## Installation
 
@@ -57,7 +57,8 @@ Foundation model backends are **not** bundled with skforecast. Install only the 
 ```bash
 pip install chronos-forecasting    # For Chronos-2
 pip install "timesfm[torch]"       # For TimesFM 2.5 and 3.0
-pip install uni2ts "pandas>=2.3"  # For Moirai-2 (see the note below)
+pip install uni2ts "pandas>=2.3"  # For Moirai-2
+pip install "numpy>=2" "scipy>=1.13"  # After uni2ts, which downgrades them (ignore the pip conflict message)
 pip install tabicl[forecast]       # For TabICL
 pip install "tabpfn-time-series>=1.3"  # For TabPFN-TS
 pip install "tfc-t0[torch]>=0.6"   # For T0
@@ -70,9 +71,7 @@ pip install "yhatmodels>=0.1.3"    # For ChakraTS
 pip install "continuousintelligence>=0.3.0"  # For ci-proto
 ```
 
-`uni2ts` declares `numpy~=1.26.0` and `scipy~=1.11.3`, but works with numpy 2: after `pip install uni2ts "pandas>=2.3"`, run `pip install "numpy>=2" "scipy>=1.13"` (ignore the pip conflict message about `uni2ts`).
-
-Models are downloaded from HuggingFace on first use. The TimeH2O weights are gated: accept their conditions on the model card of each checkpoint (`h2oai/timeh2o-v1` and `h2oai/timeh2o-v1-tiny` are separate repositories) with a Hugging Face account and authenticate (`hf auth login` or the `HF_TOKEN` environment variable) before the first use.
+Models are downloaded from HuggingFace on first use.
 
 The backends of Moirai-2 and TabPFN-TS depend on `gluonts`, which requires pandas 2: installing them in an environment with pandas 3 downgrades it to pandas 2.3.
 
@@ -88,7 +87,7 @@ data = pd.read_csv('data.csv', index_col='date', parse_dates=True).asfreq('h')
 # 1. Configure a foundation model (adapter is resolved from model_id)
 model = FoundationModel(
     model_id='autogluon/chronos-2-small',
-    context_length=2048,      # Adapter-specific default: see reference
+    context_length=2048,      # Adapter-specific default: see Choosing a Model
     device_map='auto',        # 'auto' picks CUDA > MPS > CPU
 )
 
@@ -125,19 +124,9 @@ predictions = forecaster.predict(steps=24)
 predictions = forecaster.predict(steps=24, levels=['series_1', 'series_2'])
 ```
 
-Chronos-2 supports `cross_learning=True` to share information across series
-in the batch (ignored in single-series mode):
+## With Exogenous Variables
 
-```python
-model = FoundationModel(
-    model_id='autogluon/chronos-2-small',
-    cross_learning=True,
-)
-```
-
-## With Exogenous Variables (Chronos-2, TimesFM 3.0, TabICL, TabPFN-TS, TFC-T0, Nori, TS-ICL, Timestral, TiRex-2, TimeH2O, ChakraTS, and ci-proto)
-
-Chronos-2, TimesFM 3.0, TabICL, TabPFN-TS, TFC-T0, Nori, TS-ICL, Timestral, TiRex-2, TimeH2O, ChakraTS, and ci-proto (`allow_exog=True`) accept exogenous variables. TimesFM 2.5 and Moirai-2 ignore them. At predict time the future `exog` columns are validated per series against the historical exog: a future column with no history raises `ValueError`; a historical column with no future values is a past-only covariate, used by Chronos-2, TS-ICL, TimesFM 3.0, Timestral, TiRex-2, ChakraTS and ci-proto (`supports_past_only_covariates=True`) and ignored with an `IgnoredArgumentWarning` by TabICL, TabPFN-TS, TFC-T0, Nori and TimeH2O. Series in a multi-series input may differ in length and in their exog columns: each series is forecast with its own columns, and adapters whose backend needs identical columns per batch (`supports_heterogeneous_covariates=False`: Chronos-2, TS-ICL, TabICL, TimesFM 3.0, TFC-T0, Timestral) are called once per group of series sharing the same columns, so the forecast of a series never depends on the exog of the others.
+The column "Exog" of the table in [Choosing a Model](#choosing-a-model) says what each adapter uses: `future` (covariates whose values are known over the horizon), `past` (past-only covariates) and `categorical` (non-numeric columns, passed natively). An adapter with "No" ignores `exog` with an `IgnoredArgumentWarning`. At predict time the future `exog` columns are validated per series against the historical exog: a future column with no history raises `ValueError`; a historical column with no future values is a past-only covariate, used by the adapters with `past` (`supports_past_only_covariates=True`) and ignored with an `IgnoredArgumentWarning` by the others. Series in a multi-series input may differ in length and in their exog columns: each series is forecast with its own columns, and adapters whose backend needs identical columns per batch (`supports_heterogeneous_covariates=False`) are called once per group of series sharing the same columns, so the forecast of a series never depends on the exog of the others.
 
 ```python
 # Historical + future exog (must cover the forecast horizon)
@@ -166,28 +155,30 @@ predictions = forecaster.predict_quantiles(
 # Columns: ['level', 'q_0.1', 'q_0.5', 'q_0.9']
 ```
 
-For TimesFM (2.5 and 3.0), Moirai-2, TiRex-2 and ci-proto, requested quantiles must be a subset of `[0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]`. TS-ICL accepts any level on a finer 0.01 grid in `[0.01, 0.99]` (e.g. `0.05`, `0.37`); off-grid levels raise a `ValueError`. Timestral and ChakraTS return 21 fixed levels: `0.01`, `0.05`, every multiple of `0.05` up to `0.95`, and `0.99`; any other level raises a `ValueError`. Chronos-2, TabICL, TabPFN-TS, TFC-T0, Nori and TimeH2O support any quantile in `(0, 1)`; TimeH2O predicts the nine deciles and extrapolates the levels outside `[0.1, 0.9]`.
+The levels that can be requested depend on the adapter (column "Quantiles" in [Choosing a Model](#choosing-a-model)): `any` level in `(0, 1)`; `deciles`, a subset of `[0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]`; `0.01 grid`, any level on a 0.01 grid in `[0.01, 0.99]` (e.g. `0.05`, `0.37`); or `21 levels`: `0.01`, `0.05`, every multiple of `0.05` up to `0.95`, and `0.99`. Any other level raises a `ValueError`.
 
 ## Choosing a Model
 
-| Model (`model_id` prefix)              | Exog | Default context | Best for                                          |
-|----------------------------------------|:----:|----------------:|---------------------------------------------------|
-| `autogluon/chronos-2-*` (Amazon)       | Yes  | 8192            | General-purpose, exog-friendly, cross-series info |
-| `google/timesfm-2.5-*` (Google)        | No   | 512             | Long-horizon point/quantile forecasts             |
-| `google/timesfm-3.0-*` (Google)        | Yes  | 2048            | Long-horizon point/quantile forecasts, exog-aware |
-| `Salesforce/moirai-2.0-*` (Salesforce) | No   | 2048            | Multivariate pretraining, probabilistic forecasts |
-| `soda-inria/tabicl` (Soda-INRIA)       | Yes  | 4096            | Tabular in-context learning, exog-aware           |
-| `priorlabs/tabpfn-ts` (Prior Labs)     | Yes  | 32768           | Tabular foundation model, exog-aware, long context |
-| `theforecastingcompany/t0` (TFC)       | Yes  | 8192            | Probabilistic forecasts, exog-aware (future covariates) |
-| `Synthefy/Nori` (Synthefy)             | Yes  | 4096            | Tabular foundation model, exog-aware               |
-| `taharnbl/TS-ICL` (EDF Lab)            | Yes  | 4096            | Past & future covariates, fine-grained (0.01) quantile grid |
-| `mistralai/Timestral-*` (Mistral AI)   | Yes  | 4096            | Long context, past, future and categorical covariates (the 209M checkpoint is the most accurate) |
-| `NX-AI/TiRex-2` (NX-AI)                | Yes  | 2048            | Past & future covariates, series with different covariates in one call, horizons up to 320 steps |
-| `h2oai/timeh2o-*` (H2O.ai)             | Yes  | 16384           | Long context, future and categorical covariates, series with different covariates in one call, any quantile |
-| `yhatlabs/ChakraTS-OS-10M` (YHat Labs) | Yes  | 32768           | Small (10.6M parameters, fast on CPU), past, future and categorical covariates, 21 quantile levels |
-| `ContinuousIntelligence/ci-proto` (Continuous Intelligence) | Yes  | 16384           | Long context (a second checkpoint for more than 16384 observations), past, future and categorical covariates, non-negative and integer forecasts for count series; one backend call per series |
+| Model (`model_id` prefix) | Exog | Quantiles | Commercial use | Default context | Best for | Reference |
+|---|---|---|---|---:|---|---|
+| `autogluon/chronos-2-*` (Amazon) | past, future, categorical | any | - | 8192 | General-purpose, cross-series info | [chronos](references/adapter-chronos.md) |
+| `google/timesfm-2.5-*` (Google) | No | deciles | - | 512 | Long-horizon point/quantile forecasts | [timesfm25](references/adapter-timesfm25.md) |
+| `google/timesfm-3.0-*` (Google) | past, future | deciles | Restricted | 2048 | Long-horizon point/quantile forecasts | [timesfm3](references/adapter-timesfm3.md) |
+| `Salesforce/moirai-2.0-*` (Salesforce) | No | deciles | Restricted | 2048 | Multivariate pretraining, probabilistic forecasts | [moirai](references/adapter-moirai.md) |
+| `soda-inria/tabicl` (Soda-INRIA) | future | any | - | 4096 | Tabular in-context learning | [tabicl](references/adapter-tabicl.md) |
+| `priorlabs/tabpfn-ts` (Prior Labs) | future | any | Restricted | 32768 | Tabular foundation model, long context | [tabpfn](references/adapter-tabpfn.md) |
+| `theforecastingcompany/t0` (TFC) | future | any | - | 8192 | Probabilistic forecasts | [t0](references/adapter-t0.md) |
+| `Synthefy/Nori` (Synthefy) | future | any | - | 4096 | Tabular foundation model | [nori](references/adapter-nori.md) |
+| `taharnbl/TS-ICL` (EDF Lab) | past, future | 0.01 grid | Restricted | 4096 | Fine-grained quantile grid | [tsicl](references/adapter-tsicl.md) |
+| `mistralai/Timestral-*` (Mistral AI) | past, future, categorical | 21 levels | Restricted | 4096 | Long context (the 209M checkpoint is the most accurate) | [timestral](references/adapter-timestral.md) |
+| `NX-AI/TiRex-2` (NX-AI) | past, future | deciles | - | 2048 | Series with different covariates in one call, horizons up to 320 steps | [tirex2](references/adapter-tirex2.md) |
+| `h2oai/timeh2o-*` (H2O.ai) | future, categorical | any | Restricted | 16384 | Long context, series with different covariates in one call | [timeh2o](references/adapter-timeh2o.md) |
+| `yhatlabs/ChakraTS-OS-10M` (YHat Labs) | past, future, categorical | 21 levels | Restricted | 32768 | Small (10.6M parameters, fast on CPU) | [chakrats](references/adapter-chakrats.md) |
+| `ContinuousIntelligence/ci-proto` (Continuous Intelligence) | past, future, categorical | deciles | - | 16384 | Long context (a second checkpoint for more than 16384 observations), non-negative and integer forecasts for count series; one backend call per series | [ciproto](references/adapter-ciproto.md) |
 
 The adapter is resolved automatically from the `model_id` prefix — no need to import adapter classes directly.
+
+Each model has its own reference file (last column). Read the one of the model in use together with [references/adapters-common.md](references/adapters-common.md), which applies to every adapter.
 
 To check what a model supports before installing its backend or loading its weights, use `get_model_info` (one `model_id`) or `list_adapters` (one entry per adapter, or a DataFrame with `as_frame=True`). Both return a frozen `FoundationModelInfo` read from the adapter classes, so it always matches the installed skforecast version; prefer it over hard-coding the table above.
 
@@ -207,7 +198,7 @@ info.weights_in_hf_cache                   # False when the weights are not in t
 list_adapters(as_frame=True)  # DataFrame, one row per adapter; default: list of FoundationModelInfo
 ```
 
-TimesFM 3.0, Moirai-2, TabPFN-TS, TS-ICL, Timestral, and TimeH2O weights are released under licenses that restrict commercial use (Timestral grants no rights to companies above USD 20 million of monthly revenue; TimeH2O allows only non-commercial and non-production use, such as research, testing and evaluation); loading them raises a `LicenseWarning` naming the license and a link to the model card. Terms vary by provider (e.g. TabPFN-TS permits commercial use under an enterprise license), so review the linked license rather than the warning text alone. A model id not covered by this warning is not confirmed to be unrestricted.
+"Restricted" in the column "Commercial use" means that loading the weights raises a `LicenseWarning` naming the license and a link to it; a `-` is not a confirmation that the model is unrestricted.
 
 ## Backtesting
 
@@ -268,7 +259,7 @@ Keys are validated against the adapter's `get_params()`. Search
 settings (`device`, `torch_dtype`, `mode`, `show_progress`, `max_horizon`) are
 accepted but cannot improve accuracy, and several parameters force an expensive
 model reload per trial. Per-adapter matrix:
-[references/adapter-parameters.md](references/adapter-parameters.md).
+[references/adapters-common.md](references/adapters-common.md).
 
 ## Override the Stored Context
 
@@ -291,23 +282,21 @@ automatically to the last `context_length` observations.
 
 1. **Expecting `fit()` to train the model**: it only stores context. The weights come from HuggingFace.
 2. **Index without frequency**: call `series.asfreq('h')` (or similar) before `fit` — skforecast requires a frequency.
-3. **Passing `exog` to TimesFM 2.5 / Moirai-2**: ignored with an `IgnoredArgumentWarning`. Only Chronos-2, TimesFM 3.0, TabICL, TabPFN-TS, TFC-T0, Nori, TS-ICL, Timestral, TiRex-2, TimeH2O, ChakraTS, and ci-proto support exogenous variables (the `h2oai/timeh2o-v1-tiny` checkpoint ignores them, with a warning from the backend).
-4. **Requesting unsupported quantiles**: TimesFM (2.5 and 3.0), Moirai-2, TiRex-2 and ci-proto are restricted to the nine deciles `0.1 … 0.9` ; TS-ICL is restricted to a 0.01 grid in `[0.01, 0.99]`; Timestral and ChakraTS to their 21 levels (`0.01`, `0.05`, `0.1`, ..., `0.95`, `0.99`).
+3. **Passing `exog` to an adapter that ignores it** (TimesFM 2.5, Moirai-2): ignored with an `IgnoredArgumentWarning`. Check the column "Exog" in [Choosing a Model](#choosing-a-model).
+4. **Requesting unsupported quantiles**: only the adapters with `any` in the column "Quantiles" accept arbitrary levels; the others raise a `ValueError` outside their fixed levels.
 5. **Large model downloads**: first call can be slow; consider using smaller variants (`*-small`) for experimentation.
-6. **Forgetting to install the backend**: each foundation model requires its own library (`chronos-forecasting`, `timesfm`, `uni2ts`, `tabicl`, `tabpfn-time-series`, `tfc-t0`, `synthefy-nori`, `tsicl`, `timestral`, `tirex-2`, `h2ofm`, `yhatmodels`, `continuousintelligence`). Install only the one(s) you need. `tfc-t0` needs its PyTorch runtime, the `torch` extra (`pip install "tfc-t0[torch]>=0.6"`). `tirex-2` requires Python >= 3.11 and `h2ofm` Python >= 3.12.
-7. **Tuning a parameter that forces a model reload**: `model_id` and device/dtype arguments reload the model on every trial, and `context_length` does the same on TimesFM 2.5 (but **not** TimesFM 3.0), Moirai-2, TabICL and TabPFN-TS. On TimeH2O, `batch_size` also reloads the model, and it does not change the forecasts.
-8. **Assuming TimesFM 3.0 accepts categorical covariates**: it does not, and neither do Nori, T0, TS-ICL, and TiRex-2 (`ValueError`). Only Chronos-2, Timestral, TimeH2O, ChakraTS and ci-proto accept them natively. `ForecasterFoundation` has no `transformer_exog`, so encode categoricals as numbers in `exog` before passing it to `fit` and `predict`.
+6. **Forgetting to install the backend**: each foundation model requires its own library (see [Installation](#installation)). Install only the one(s) you need.
+7. **Tuning a parameter that forces a model reload**: `model_id` and device/dtype arguments reload the model on every trial, and `context_length` does the same on TimesFM 2.5 (but **not** TimesFM 3.0), Moirai-2, TabICL and TabPFN-TS. Full matrix: [references/adapters-common.md](references/adapters-common.md).
+8. **Passing categorical covariates to an adapter that does not accept them**: only the adapters with `categorical` in the column "Exog" take non-numeric columns natively; the others need numeric covariates (most raise a `ValueError` otherwise). `ForecasterFoundation` has no `transformer_exog`, so encode categoricals as numbers in `exog` before passing it to `fit` and `predict`.
 9. **Passing a future `exog` column that was not in the historical exog** (`fit` without that column, or `context` without `context_exog`): `ValueError` on every adapter. Pass the same columns to `fit` (or `context_exog`) and to `predict`.
-10. **Predicting without `exog` after fitting with exog on TabICL, TabPFN-TS, T0, Nori or TimeH2O**: the historical columns are ignored (`IgnoredArgumentWarning`) and the forecast uses no covariates, as if the model had been fitted without exog. Only Chronos-2, TS-ICL, TimesFM 3.0, Timestral, TiRex-2, ChakraTS and ci-proto use them as past-only covariates.
-11. **Timestral or TimeH2O with a known covariate that is constant over the context and changes over the horizon** (a price that has not moved, or a 0/1 holiday or promotion indicator that is 0 over the whole context): the upper quantiles, and sometimes the median, can become very large ([mistralai/timestral#7](https://github.com/mistralai/timestral/issues/7)). The adapter issues a `FeatureOutOfRangeWarning` naming the series and columns; set the historical values of those columns to NaN. With known covariates, Timestral's forecast of the first steps also depends on `steps`, so do not compare backtests with a different `steps` step by step. TimeH2O behaves the same way (very wide prediction intervals, the same warning, first steps that depend on `steps`), but its remedy is a `context_length` that includes earlier changes of the column, or removing the column. Future values outside what the context contains, without the context being constant, raise no warning: check them with a `RangeDriftDetector` fitted on the context window.
-12. **Asking TiRex-2 for more than 320 steps**: `NX-AI/TiRex-2` forecasts at most 320 steps ahead (`future_len` of the checkpoint; 928 for the gifteval checkpoints), so a longer `steps` raises a `ValueError` (the backend would silently return a shorter forecast). Use another adapter for longer horizons.
-13. **Running TimeH2O on CPU with many short series and the default settings**: several times slower than with `predict_kwargs={'patch_ensemble': False}`, which costs some accuracy (see [adapter-parameters.md](references/adapter-parameters.md)). Use a GPU when possible; if it runs out of memory, lower `batch_size` (default 64).
-14. **Loading ChakraTS for the first time in an unattended run** (CI, an executed notebook): `yhatmodels` asks once to accept the license with a yhatlabs.com account before the first download and waits for the browser. Set `YHAT_MODELS_TOKEN` to the token of an account that has accepted it (or run `yhatmodels accept-license` once), and `YHATMODELS_NONINTERACTIVE=1` so that a missing acceptance raises a `LicenseNotAcceptedError` at once. skforecast never accepts the license on the user's behalf.
-15. **Running ci-proto on CPU with long series, or with many series, and the default `context_length`**: the time of a forecast grows with the length of the context (roughly in proportion to its length: on a laptop, a forecast of one series with 512 observations takes about 0.4 s on an 8 GB GPU and about 3 s on CPU, and with 16384 observations about 7 s on the GPU and about 85 s on CPU), and the adapter calls the model once per series (`max_series_per_call = 1`, because a call with several series would be forecast jointly), so the time also grows in proportion to the number of series. Lower `context_length` (e.g. 2048) or use a GPU. On CPU the adapter already loads the model in single precision, because the half-precision (`bfloat16`) setting published with the weights is about ten times slower there (see [adapter-parameters.md](references/adapter-parameters.md)).
-16. **Raising ci-proto's `context_length` above 16384 without noticing the change of weights**: series with more than 16384 observations are then forecast with the long-context checkpoint, which has other weights and needs more memory (32768 observations take about 5 GB of GPU memory, and 65536 do not fit in 8 GB). In a backtesting whose series grow past 16384 observations, the first folds use one checkpoint and the last ones the other, so compare models with a `context_length` that keeps every fold on the same side.
+10. **Predicting without `exog` after fitting with exog on an adapter without `past` in the column "Exog"**: the historical columns are ignored (`IgnoredArgumentWarning`) and the forecast uses no covariates, as if the model had been fitted without exog. Only the adapters with `past` use them as past-only covariates.
+11. **Skipping the reference of the adapter in use**: it holds the behavior of that backend that changes the forecast, or its cost, without raising an error. Two cases give misleading results:
+    - Timestral and TimeH2O with a known covariate that is constant over the context and changes over the horizon (a price that has not moved, or a 0/1 indicator that is 0 over the whole context): the upper quantiles, and sometimes the median, can become very large (`FeatureOutOfRangeWarning`), and the first steps of the forecast depend on `steps`. See [adapter-timestral.md](references/adapter-timestral.md) and [adapter-timeh2o.md](references/adapter-timeh2o.md).
+    - ci-proto with a `context_length` above 16384: series longer than that are forecast with a second checkpoint, which has other weights, with no warning. See [adapter-ciproto.md](references/adapter-ciproto.md).
 
 ## References
 
-See [references/adapter-parameters.md](references/adapter-parameters.md) for the per-adapter constructor parameters of `ChronosAdapter`, `TimesFM25Adapter`, `TimesFM3Adapter`, `MoiraiAdapter`, `TabICLAdapter`, `TabPFNAdapter`, `T0Adapter`, `NoriAdapter`, `TSICLAdapter`, `TimestralAdapter`, `TiRex2Adapter`, `TimeH2OAdapter`, `ChakraTSAdapter`, and `CIprotoAdapter`. Each adapter section is self-contained; the last two sections (tunable parameters and model reload cost, common behavior) apply to every adapter, so read them too.
+- One file per adapter, linked in the column "Reference" of the table in [Choosing a Model](#choosing-a-model): `references/adapter-<name>.md`, where `<name>` is the adapter class name without the `Adapter` suffix, in lowercase (`ChronosAdapter`: `adapter-chronos.md`). It holds the `model_id` prefix, capabilities, quantiles, backend, constructor parameters, known issues, cost and license terms of that adapter. Read only the file of the adapter in use.
+- [references/adapters-common.md](references/adapters-common.md): what applies to every adapter (tunable parameters and model reload cost, how exog, NaN and batches of series are handled, and how exog columns are validated at predict time). Read it together with the adapter file.
 
 See the user guide [Foundation models with heterogeneous series](https://skforecast.org/latest/user_guides/foundation-forecasting-with-heterogeneous-series.html) for a worked example with series of different lengths, different exog columns and NaN, and for the table of what each backend requires and tolerates.
