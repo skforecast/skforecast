@@ -10,62 +10,44 @@ To apply machine learning models to forecasting problems, the **time series need
 
 This transformation is essential for machine learning models to **capture the dependencies and patterns** that exist between past and future values in a time series. By using lags as input features, machine learning models can learn from the past and make predictions about future values. The number of **lags** used as input features in the matrix is an **important hyperparameter** that needs to be carefully tuned to obtain the best performance of the model.
 
-<figure markdown="span" class="skf-figure">
-  ![Animation of a time series of 10 values being transformed into a matrix of 5 lags and a target vector](../img/transform_timeseries.gif){ width="759" height="194" style="width: 500px;" }
-  <figcaption>Time series transformation into a matrix of 5 lags and a vector with the value of the series that follows each row of the matrix</figcaption>
-</figure>
+Once data have been rearranged into this matrix, or training table, any regression model can be trained to predict the next value (step) of the series. During model training, every row is considered a separate data instance, where the values of the lags are the predictors and the value of the series that follows them is the target. To predict the next value, the last values of the series form a new row, and the trained model predicts from it.
+
+<div class="skf-anim-embed">
+  <iframe src="../animations/training-matrix.html" title="Animation: a time series is transformed into a training table of lags, a model is trained and it predicts the next value" loading="lazy" allowfullscreen></iframe>
+</div>
 
 This transformation also allows including [exogenous variables](#exogenous-variables-features).
-
-Once data have been rearranged into the new shape, any regression model can be trained to predict the next value (step) of the series. During model training, every row is considered a separate data instance, where the values of the lags are the predictors and the value of the series that follows them is the target.
-
-<figure markdown="span" class="skf-figure">
-  ![Diagram: the matrix of lags X and the target vector y are used to train a model that predicts the next step](../img/diagram-training-forecaster.png){ width="1386" height="440" loading="lazy" style="width: 600px;" }
-  <figcaption>Diagram of training a machine learning model with time series data</figcaption>
-</figure>
-
-
-## Single-step forecasting
-
-Single-step prediction is used when the goal is to predict only the next value of the series.
-
-<figure markdown="span" class="skf-figure">
-  ![Diagram of single-step forecasting: the last four observed values are used as lags to predict the next value](../img/diagram-single-step-forecasting.png){ width="1428" height="768" loading="lazy" style="width: 500px;" }
-  <figcaption>Diagram of single-step forecasting</figcaption>
-</figure>
 
 
 ## Multi-step forecasting { #multi-step-forecasting }
 
-When working with time series, it is seldom needed to predict only the next element in the series (*t+1*). Instead, the most common goal is to predict a whole future interval (*t+1, ..., t+n*) or a far point in time (*t+n*). Several strategies allow generating this type of prediction.
+When working with time series, it is seldom needed to predict only the next element in the series (*t+1*). Instead, the most common goal is to predict a whole future interval (*t+1, ..., t+n*) or a far point in time (*t+n*). Several strategies allow generating this type of prediction. The two most common ones, recursive and direct, differ in how many models they train and in whether they reuse their own predictions:
+
+| | Recursive | Direct |
+|:--|:--|:--|
+| Models trained | One | One per step to predict |
+| Predictions used as lags | Yes: an error can be inherited by later steps | No |
+| Cost | Lower: a single training | Higher: it grows with the number of steps |
 
 
 ### Recursive multi-step forecasting { #recursive-multi-step-forecasting }
 
-Since the value at *t+n-1* is needed to predict *t+n* and it is not yet known, a recursive process is applied in which **each new prediction is based on the previous one**. This process is known as **recursive forecasting** or recursive multi-step forecasting and can be easily generated with the [`ForecasterRecursive`](../user_guides/autoregressive-forecaster.ipynb) class.
+A model trained as described above predicts only the next value of the series. To predict several steps, **recursive forecasting** (also known as recursive multi-step forecasting) applies that single model once per step. The lags of the second step include the value of the first one, which is not yet known, so **each new prediction is used as a lag to predict the next step**. In exchange, an error in one prediction can be inherited by the steps that follow. The [`ForecasterRecursive`](../user_guides/autoregressive-forecaster.ipynb) class automates this process.
 
-<figure markdown="span" class="skf-figure">
-  ![Diagram of recursive multi-step forecasting: each prediction is added to the lags used to predict the next step](../img/diagram-recursive-mutistep-forecasting.png){ width="1996" height="978" loading="lazy" style="width: 500px;" }
-  <figcaption>Diagram of recursive multi-step forecasting</figcaption>
-</figure>
-<figure markdown="span" class="skf-figure">
-  ![Animation of recursive forecasting: a single model predicts five steps, using its own previous predictions as lags](../img/recursive-forecasting-gif.gif){ width="600" height="338" loading="lazy" style="width: 500px;" }
-  <figcaption>Recursive forecasting</figcaption>
-</figure>
+<div class="skf-anim-embed" style="--skf-ratio: 0.4375">
+  <iframe src="../animations/recursive-forecasting.html" title="Animation: recursive multi-step forecasting, a single model predicts three days using its own previous predictions as lags" loading="lazy" allowfullscreen></iframe>
+</div>
 
 
 ### Direct multi-step forecasting { #direct-multi-step-forecasting }
 
-Direct multi-step forecasting consists of **training a different model for each step** of the forecast horizon. For example, to predict the next 5 values of a time series, 5 different models are trained, one for each step. As a result, the **predictions are independent of each other**. This entire process is automated in the [`ForecasterDirect`](../user_guides/direct-multi-step-forecasting.ipynb) class.
+Direct multi-step forecasting consists of **training a different model for each step** of the forecast horizon. For example, to predict the next 3 values of a time series, 3 different models are trained, one for each step. All of them receive the same lags, the last observed values of the series (the last window), so no prediction is used as a lag and the **predictions are independent of each other**. In exchange, there are as many models to train as steps, and the number of steps is set when the forecaster is created. This entire process is automated in the [`ForecasterDirect`](../user_guides/direct-multi-step-forecasting.ipynb) class.
 
-<figure markdown="span" class="skf-figure">
-  ![Diagram of direct multi-step forecasting: a different model predicts each step from the same lags](../img/diagram-direct-multi-step-forecasting.png){ width="2179" height="1039" loading="lazy" style="width: 500px;" }
-  <figcaption>Diagram of direct multi-step forecasting</figcaption>
-</figure>
-<figure markdown="span" class="skf-figure">
-  ![Animation of direct forecasting: a different model predicts each of the five steps from the same observed lags](../img/direct-forecasting-gif.gif){ width="600" height="338" loading="lazy" style="width: 500px;" }
-  <figcaption>Direct forecasting</figcaption>
-</figure>
+<div class="skf-anim-embed">
+  <iframe src="../animations/direct-forecasting.html" title="Animation: direct multi-step forecasting, three models predict one day each from the same lags" loading="lazy" allowfullscreen></iframe>
+</div>
+
+With the short series of these animations, both strategies return the same predictions. With real data they usually differ, and which one is more accurate depends on the series.
 
 
 ### Multiple output forecasting
@@ -73,16 +55,15 @@ Direct multi-step forecasting consists of **training a different model for each 
 Some models, such as foundation models and recurrent neural networks, **predict the whole horizon in a single pass**. This is how [`ForecasterFoundation`](../user_guides/foundation-forecasting-models.ipynb) and [`ForecasterRnn`](../user_guides/forecasting-with-deep-learning-rnn-lstm.ipynb) work.
 
 
-## Exogenous variables (features) { #exogenous-variables-features }
+## Exogenous variables { #exogenous-variables-features }
 
 Exogenous variables are predictors other than the series itself, such as calendar, weather or price variables, and **their future values must be known** for the forecast horizon. Including them can **enhance the accuracy of forecasts**.
 
 In skforecast, [exogenous variables](../user_guides/exogenous-variables.ipynb) can be included as predictors in most forecasters (see the [table of forecasters](#forecasters)). They must be provided both when training and when predicting.
 
-<figure markdown="span" class="skf-figure">
-  ![Time series and exogenous variable transformed into a training matrix with 5 lags, one exogenous column and a target vector](../img/matrix_transformation_with_exog_variable.png){ width="783" height="297" loading="lazy" style="width: 500px;" }
-  <figcaption>Time series transformation including an exogenous variable</figcaption>
-</figure>
+<div class="skf-anim-embed" style="--skf-ratio: 0.515625">
+  <iframe src="../animations/exogenous-variables.html" title="Animation: an exogenous variable is one more column of the training table, and its future values are needed to predict" loading="lazy" allowfullscreen></iframe>
+</div>
 
 
 ## Forecasting with statistical models
