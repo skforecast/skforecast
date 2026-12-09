@@ -107,14 +107,14 @@ const TB = table({x:44, y:396, rowH:27, cols:[
   {key:'index', w:76, kind:'index', label:'date'}, ...LAGS.map(l => ({key:'lag_' + l, w:66, kind:'lag'})),
   {key:XN, w:66, kind:'exog'}, {key:'y', w:76, kind:'target', gap:16}
 ]});
-// Prediction: the new rows, the model and their y, as in the recursive
-// animation, with higher rows. The model does not move between the two parts.
-const RH = 42;
+// Prediction: the new rows, the model and their y, with the sizes of the
+// recursive animation. The model does not move between the two parts.
+const RH = 34;
 const XT = table({x:TP.x0, y:396, rowH:RH, cols:[
   {key:'index', w:76, kind:'index', label:'date'}, ...LAGS.map(l => ({key:'lag_' + l, w:80, kind:'lag'})), {key:XN, w:80, kind:'exog'}
 ]});
 const YT = table({x:TP.x(N + H - 1) + TP.w - 88, y:396, rowH:RH, cols:[{key:'y', w:88, kind:'target'}]});
-const MD = model({x:(XT.x1 + YT.x0)/2 - 160, y:XT.rowY(0) - 1, w:320, h:H*RH + 2, title:'Model', sub:'predicts the next day'});
+const MD = model({x:(XT.x1 + YT.x0)/2 - 170, y:XT.rowY(0) - 1, w:340, h:H*RH + 2, title:'Model', sub:'predicts the next day'});
 const KEYS = [...LAGS.map(l => 'lag_' + l), XN, 'y'];
 
 /* ------------------------------------------------------- derived state */
