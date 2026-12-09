@@ -7,7 +7,6 @@ from unittest.mock import MagicMock, patch
 import pytest
 import numpy as np
 import pandas as pd
-from skforecast.exceptions import LicenseWarning
 from skforecast.foundation import ForecasterFoundation, FoundationModel
 from skforecast.foundation._adapters import CIprotoAdapter
 from .fixtures_adapters import (
@@ -759,7 +758,6 @@ def test_CIprotoAdapter_load_model_forwards_arguments_without_LicenseWarning(
         "checkpoint": MODEL_ID, "device": expected_device, "revision": revision,
         "tta_overrides": expected_overrides,
     }
-    assert not any(issubclass(w.category, LicenseWarning) for w in caught)
     assert caught == []
 
     loaded = adapter._model
