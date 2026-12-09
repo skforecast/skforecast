@@ -643,7 +643,7 @@ camino de código es un coste permanente, así que entra con condiciones.
   del dispositivo (CPU o CUDA) y la 0.27.0 y la 0.28 dan lo mismo en el mismo dispositivo.
   Las salidas publicadas son de CUDA (2026-12-01) y la guía ya avisa de diferencias entre
   hardware y versiones. La fila retirada se lee en el historial
-  (`git show e6f276232:dev/ROADMAP.md`).
+  (`git show d0ff90de8:dev/ROADMAP.md`).
 - Otros descartes de la 0.27.0 (TODOs internos, modelos locales de stats en multiserie,
   `cudf.pandas`, deep learning, categorías nuevas en `predict`, fricciones de foundation,
   ensembles, reconciliación jerárquica, diferenciación estacional, ventanas expanding): R27 §7.
@@ -1061,7 +1061,7 @@ Se vacía al publicar la 0.28.0. Todo fusionado en `0.28.x`.
   (`tfc-t0` 0.3.2, anterior al mínimo). Los backends simulados de los tests se reparten
   igual: cada adaptador tiene su `fixtures_<adaptador>.py`, y `fixtures_adapters.py` (antes
   1.254 líneas) conserva lo que comparten varios. La fila retirada y su detalle se leen en
-  el historial (`git show 6e565292d:dev/roadmap_detalle/FOUND-adapters-split.md`).
+  el historial (`git show d473c73b7:dev/roadmap_detalle/FOUND-adapters-split.md`).
 - PERF-predict-numpy, bloque A: #1516.
 - PERF-multiseries-names-pyarrow: #1530 (`predict` y backtesting de multiserie, del 21 al 86 %,
   mismos resultados; informe en MSPERF `MEDIDAS.md` §17). Hallazgos previos sin tocar, en MSPERF
@@ -1083,20 +1083,20 @@ Se vacía al publicar la 0.28.0. Todo fusionado en `0.28.x`.
   `skforecast.utils.utils.save_forecaster` deja de existir (la fila pedía conservarla), y
   `skforecast/utils/__init__.py` exporta una lista explícita con `__all__` en lugar de
   `from .utils import *`. La fila retirada y su detalle se leen en el historial
-  (`git show d85868bf1:dev/ROADMAP.md`).
+  (`git show 458c67832:dev/ROADMAP.md`).
 - DOC-old-versions-canonical: #1575. Las páginas de la 0.12.0 a la 0.20.1 declaran como
   canónica su equivalente en `/latest/` (`gh-pages` `d1036ba`, 1.000 ficheros); de la 0.21.0
   a la 0.27.0, 65 canónicos pasan a minúsculas o a su propia URL (`895c686`), y se actualiza
   `robots.txt` (`c67d2df`). Las páginas sin equivalente declaran su propia URL. El script
   `tools/docs/canonical_old_versions.py` se vuelve a pasar tras cada despliegue (README de
   `tools/docs/site_root/`). Lo que queda, en DOC-old-versions-followup. La fila retirada y su
-  detalle se leen en el historial (`git show 511f0ef1a:dev/ROADMAP.md`).
+  detalle se leen en el historial (`git show 34056cfb0:dev/ROADMAP.md`).
 - DOC-crps-guide-arviz: sin PR, resuelto fuera del repositorio. `arviz-plots` 1.2.0 deja de
   usar `matplotlib.style.core` con matplotlib 3.11 (comprobado el 2026-12-06 con matplotlib
   3.11.2: la 1.3.2 importa y la 1.0.0 da el `AttributeError`), y `pymc-marketing` 1.5.0 exige
   `arviz-plots>=1.2.0`. La guía `faq/probabilistic-forecasting-crps-score` se reejecutó sin
   errores en #1558. Sin comprobar: el cuaderno entero con matplotlib 3.11. La fila retirada
-  se lee en el historial (`git show e6f276232:dev/ROADMAP.md`).
+  se lee en el historial (`git show d0ff90de8:dev/ROADMAP.md`).
 - DOC-forecasting-animations: #1584 (cuatro animaciones, `training-matrix`,
   `recursive-forecasting`, `direct-forecasting` y `exogenous-variables`, con el módulo común
   `docs/animations/skf-lags.js`, sustituyen a las imágenes de lags, entrenamiento y
@@ -1108,8 +1108,8 @@ Se vacía al publicar la 0.28.0. Todo fusionado en `0.28.x`.
   un teléfono real, sin comprobar. Lo que queda, en REL-probabl-hotlink-notice,
   DOC-search-landing-links y DOC-notebook-img-alt. Los guiones, las decisiones y las
   propuestas sin valorar (otra escala para `temp`, el tamaño del texto en un teléfono, que
-  exige cambiar el motor) se leen en el historial
-  (`git show 1f688a8f7:dev/roadmap_detalle/DOC-forecasting-animations.md`).
+  exige cambiar el motor) estaban en el detalle de la fila, que se quitó del historial del
+  repositorio el 2026-12-09 junto con las cifras de analítica que contenía.
 - DOC-foundation-skill-split y MAINT-skill-token-limits (sin fila previa; pedido por Javier
   el 2026-12-09): #1586. El skill `foundation-forecasting` tiene un fichero de referencia
   por adaptador, `references/adapter-<nombre>.md` (el nombre de la clase sin `Adapter`, en

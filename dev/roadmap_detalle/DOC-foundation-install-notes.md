@@ -9,7 +9,7 @@ borra con la PR que cierre la fila.
 - **Qué queda**: quitar las notas "tirex-2 requires Python >= 3.11". El texto es cierto,
   solo redundante: la 0.28 exige Python 3.11, así que se cumple siempre (la nota
   equivalente de T0 ya se quitó).
-- **Dónde están** (comprobado el 2026-12-09 sobre la rama de #1586 en `7e23fdd95`, que
+- **Dónde están** (comprobado el 2026-12-09 sobre la rama de #1586 en `81f8ed319`, que
   incluye #1585):
   - `skforecast/foundation/_adapters/_tirex2.py`: dos docstrings y el mensaje del
     `ImportError` de `TiRex2Adapter` (3 sitios).

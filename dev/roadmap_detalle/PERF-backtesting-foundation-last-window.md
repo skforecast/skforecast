@@ -16,7 +16,7 @@ borra con la PR que cierre la fila.
 - **La propuesta**: dar `window_size=1` a ese `TimeSeriesFold`. No cambia la API ni los
   resultados.
 - **Por qué no cambian los folds** (comprobado el 2026-12-09 sobre `0.28.x` en
-  `48fa9083e`, leyendo el código y con la medida de abajo): de cada fold,
+  `453bdbc3d`, leyendo el código y con la medida de abajo): de cada fold,
   `_backtesting_foundation` usa el tramo de entrenamiento, los dos tramos de test y el
   final de la última ventana (`fold[2][1]`, que es el inicio del test). Ninguno depende de
   `window_size`: solo depende de él el inicio de la última ventana. En la medida, esos

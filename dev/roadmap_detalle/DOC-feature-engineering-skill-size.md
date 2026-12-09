@@ -18,7 +18,7 @@ borra con la PR que cierre la fila.
   de otro tema, puede fallar por el tamaño.
 - **Medidas** (tokens = caracteres // 4, con
   `python tools/ai/generate_ai_context_files.py --tokens`, sobre la rama de #1586 en
-  `7e23fdd95`):
+  `81f8ed319`):
   - `SKILL.md`: 6.244 tokens (96 % del límite), en 461 líneas.
   - Sus secciones mayores: "Rolling Features (Window Statistics)", 1.918 tokens en 120
     líneas; "Categorical Exogenous Variables", 916; "Calendar Features", 868; "Common

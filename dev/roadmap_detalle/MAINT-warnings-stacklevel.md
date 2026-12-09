@@ -14,7 +14,7 @@
   `stacklevel` del primer frame fuera del paquete (los tests de skforecast cuentan como
   código de fuera). Solo lo usan 11 avisos de `model_selection/_utils.py`, y sus tests
   comprueban que el aviso señala al llamador (`test_search_warnings.py`).
-- **Recuento** del 2026-12-06 sobre `0.28.x` (`4628206bf`): llamadas a `warnings.warn` del
+- **Recuento** del 2026-12-06 sobre `0.28.x` (`7e30086c2`): llamadas a `warnings.warn` del
   paquete, sin tests, leídas con `ast`. "Dinámico" es `_find_stack_level` o una variable
   que la función calcula con él; "fijo", un número, también cuando llega como parámetro
   (`_resolve_torch_device`, `_warn_deprecated_params` y `_warn_nan_training_rows` lo
