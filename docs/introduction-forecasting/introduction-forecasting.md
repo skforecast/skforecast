@@ -10,79 +10,70 @@ To apply machine learning models to forecasting problems, the **time series need
 
 This transformation is essential for machine learning models to **capture the dependencies and patterns** that exist between past and future values in a time series. By using lags as input features, machine learning models can learn from the past and make predictions about future values. The number of **lags** used as input features in the matrix is an **important hyperparameter** that needs to be carefully tuned to obtain the best performance of the model.
 
-<figure markdown="span" class="skf-figure">
-  ![Animation of a time series of 10 values being transformed into a matrix of 5 lags and a target vector](../img/transform_timeseries.gif){ width="759" height="194" style="width: 500px;" }
-  <figcaption>Time series transformation into a matrix of 5 lags and a vector with the value of the series that follows each row of the matrix</figcaption>
-</figure>
+Once data have been rearranged into this matrix, or training table, any regression model can be trained to predict the next value (step) of the series. During model training, every row is considered a separate data instance, where the values of the lags are the predictors and the value of the series that follows them is the target. To predict the next value, the last values of the series form a new row, and the trained model predicts from it.
+
+In skforecast, this work is done by a **forecaster**: an object that wraps the regression model, builds the training table from the series, trains the model and builds the rows needed to predict (see [Forecasters](#forecasters)).
+
+<div class="skf-anim-embed">
+  <iframe src="../animations/training-matrix.html" title="Animation: a time series is transformed into a training table of lags, a model is trained and it predicts the next value" loading="lazy" allowfullscreen></iframe>
+</div>
 
 This transformation also allows including [exogenous variables](#exogenous-variables-features).
-
-Once data have been rearranged into the new shape, any regression model can be trained to predict the next value (step) of the series. During model training, every row is considered a separate data instance, where the values of the lags are the predictors and the value of the series that follows them is the target.
-
-<figure markdown="span" class="skf-figure">
-  ![Diagram: the matrix of lags X and the target vector y are used to train a model that predicts the next step](../img/diagram-training-forecaster.png){ width="1386" height="440" loading="lazy" style="width: 600px;" }
-  <figcaption>Diagram of training a machine learning model with time series data</figcaption>
-</figure>
-
-
-## Single-step forecasting
-
-Single-step prediction is used when the goal is to predict only the next value of the series.
-
-<figure markdown="span" class="skf-figure">
-  ![Diagram of single-step forecasting: the last four observed values are used as lags to predict the next value](../img/diagram-single-step-forecasting.png){ width="1428" height="768" loading="lazy" style="width: 500px;" }
-  <figcaption>Diagram of single-step forecasting</figcaption>
-</figure>
 
 
 ## Multi-step forecasting { #multi-step-forecasting }
 
-When working with time series, it is seldom needed to predict only the next element in the series (*t+1*). Instead, the most common goal is to predict a whole future interval (*t+1, ..., t+n*) or a far point in time (*t+n*). Several strategies allow generating this type of prediction.
+When working with time series, it is seldom needed to predict only the next element in the series (*t+1*). Instead, the most common goal is to predict a whole future interval (*t+1, ..., t+n*) or a far point in time (*t+n*). Several strategies allow generating this type of prediction. The two most common ones, recursive and direct, differ in how many models they train and in whether they reuse their own predictions:
+
+| | Recursive | Direct |
+|:--|:--|:--|
+| Models trained | One | One per step to predict |
+| Predictions used as lags | Yes: errors can accumulate from step to step | No: errors do not accumulate |
+| Cost | Lower: a single training | Higher: the number of models grows with the number of steps |
 
 
 ### Recursive multi-step forecasting { #recursive-multi-step-forecasting }
 
-Since the value at *t+n-1* is needed to predict *t+n* and it is not yet known, a recursive process is applied in which **each new prediction is based on the previous one**. This process is known as **recursive forecasting** or recursive multi-step forecasting and can be easily generated with the [`ForecasterRecursive`](../user_guides/autoregressive-forecaster.ipynb) class.
+A model trained as described above predicts only the next value of the series. To predict several steps, **recursive forecasting** (also known as recursive multi-step forecasting) applies that single model once per step. The lags of the second step include the first step, whose real value is not yet known, so the prediction takes its place: **each new prediction is used as a lag to predict the next step**. In exchange, an error in one prediction can be inherited by the steps that follow, which is known as **error accumulation**. The `ForecasterRecursive` class automates this process.
 
-<figure markdown="span" class="skf-figure">
-  ![Diagram of recursive multi-step forecasting: each prediction is added to the lags used to predict the next step](../img/diagram-recursive-mutistep-forecasting.png){ width="1996" height="978" loading="lazy" style="width: 500px;" }
-  <figcaption>Diagram of recursive multi-step forecasting</figcaption>
-</figure>
-<figure markdown="span" class="skf-figure">
-  ![Animation of recursive forecasting: a single model predicts five steps, using its own previous predictions as lags](../img/recursive-forecasting-gif.gif){ width="600" height="338" loading="lazy" style="width: 500px;" }
-  <figcaption>Recursive forecasting</figcaption>
-</figure>
+<div class="skf-anim-embed" style="--skf-ratio: 0.4375">
+  <iframe src="../animations/recursive-forecasting.html" title="Animation: recursive multi-step forecasting, a single model predicts three days using its own previous predictions as lags" loading="lazy" allowfullscreen></iframe>
+</div>
+
+**User guide:** [Recursive multi-step forecasting](../user_guides/autoregressive-forecaster.ipynb)
 
 
 ### Direct multi-step forecasting { #direct-multi-step-forecasting }
 
-Direct multi-step forecasting consists of **training a different model for each step** of the forecast horizon. For example, to predict the next 5 values of a time series, 5 different models are trained, one for each step. As a result, the **predictions are independent of each other**. This entire process is automated in the [`ForecasterDirect`](../user_guides/direct-multi-step-forecasting.ipynb) class.
+Direct multi-step forecasting consists of **training a different model for each step** of the forecast horizon. For example, to predict the next 3 values of a time series, 3 different models are trained, one for each step. All of them receive the same lags, the last observed values of the series (the last window), so no prediction is used as a lag, errors do not accumulate from one step to the next and the **predictions are independent of each other**. In exchange, there are as many models to train as steps, and the number of steps is set when the forecaster is created. This entire process is automated in the `ForecasterDirect` class.
 
-<figure markdown="span" class="skf-figure">
-  ![Diagram of direct multi-step forecasting: a different model predicts each step from the same lags](../img/diagram-direct-multi-step-forecasting.png){ width="2179" height="1039" loading="lazy" style="width: 500px;" }
-  <figcaption>Diagram of direct multi-step forecasting</figcaption>
-</figure>
-<figure markdown="span" class="skf-figure">
-  ![Animation of direct forecasting: a different model predicts each of the five steps from the same observed lags](../img/direct-forecasting-gif.gif){ width="600" height="338" loading="lazy" style="width: 500px;" }
-  <figcaption>Direct forecasting</figcaption>
-</figure>
+<div class="skf-anim-embed">
+  <iframe src="../animations/direct-forecasting.html" title="Animation: direct multi-step forecasting, three models predict one day each from the same lags" loading="lazy" allowfullscreen></iframe>
+</div>
+
+The series of these animations follows an exact pattern (each value is the value 3 days earlier plus 5), so both strategies learn it and return the same predictions. With real data they usually differ, and which one is more accurate depends on the series.
+
+**User guide:** [Direct multi-step forecasting](../user_guides/direct-multi-step-forecasting.ipynb)
 
 
 ### Multiple output forecasting
 
-Some models, such as foundation models and recurrent neural networks, **predict the whole horizon in a single pass**. This is how [`ForecasterFoundation`](../user_guides/foundation-forecasting-models.ipynb) and [`ForecasterRnn`](../user_guides/forecasting-with-deep-learning-rnn-lstm.ipynb) work.
+Some models, such as foundation models and recurrent neural networks, **predict the whole horizon in a single pass**. This is how `ForecasterFoundation` and `ForecasterRnn` work.
+
+**User guides:** [Forecasting with foundation models](../user_guides/foundation-forecasting-models.ipynb) and [Forecasting with deep learning](../user_guides/forecasting-with-deep-learning-rnn-lstm.ipynb)
 
 
-## Exogenous variables (features) { #exogenous-variables-features }
+## Exogenous variables { #exogenous-variables-features }
 
-Exogenous variables are predictors other than the series itself, such as calendar, weather or price variables, and **their future values must be known** for the forecast horizon. Including them can **enhance the accuracy of forecasts**.
+Exogenous variables, also called exogenous features, are predictors other than the series itself, such as calendar, weather or price variables, and **their future values must be known** for the forecast horizon. Including them can **enhance the accuracy of forecasts**.
 
-In skforecast, [exogenous variables](../user_guides/exogenous-variables.ipynb) can be included as predictors in most forecasters (see the [table of forecasters](#forecasters)). They must be provided both when training and when predicting.
+In skforecast, exogenous variables can be included as predictors in most forecasters (see the [table of forecasters](#forecasters)). They must be provided both when training and when predicting.
 
-<figure markdown="span" class="skf-figure">
-  ![Time series and exogenous variable transformed into a training matrix with 5 lags, one exogenous column and a target vector](../img/matrix_transformation_with_exog_variable.png){ width="783" height="297" loading="lazy" style="width: 500px;" }
-  <figcaption>Time series transformation including an exogenous variable</figcaption>
-</figure>
+<div class="skf-anim-embed" style="--skf-ratio: 0.515625">
+  <iframe src="../animations/exogenous-variables.html" title="Animation: an exogenous variable is one more column of the training table, and its future values are needed to predict" loading="lazy" allowfullscreen></iframe>
+</div>
+
+**User guide:** [Exogenous variables](../user_guides/exogenous-variables.ipynb)
 
 
 ## Forecasting with statistical models
@@ -101,7 +92,9 @@ Key characteristics of statistical models:
 
 Statistical models are particularly well-suited for **univariate forecasting** with clear trend and seasonal patterns, and when **interpretability** is a priority. However, they may struggle with highly complex, non-linear relationships where machine learning approaches excel.
 
-The [`ForecasterStats`](../user_guides/forecasting-statistical-models.ipynb) class in skforecast provides a unified interface for statistical models, allowing them to be used with the same API as machine learning forecasters, including backtesting and hyperparameter tuning capabilities.
+The `ForecasterStats` class in skforecast provides a unified interface for statistical models, allowing them to be used with the same API as machine learning forecasters, including backtesting and hyperparameter tuning capabilities.
+
+**User guide:** [Forecasting with statistical models](../user_guides/forecasting-statistical-models.ipynb)
 
 
 ## Global forecasting models { #global-forecasting-models }
@@ -120,25 +113,33 @@ Skforecast implements several strategies to build global forecasting models. A c
 
 In **independent multi-series forecasting**, a single model is trained using all time series, but each series is treated independently: past values of one series are not used to predict another. Modeling them together is still beneficial when the series share similar temporal dynamics. For example, sales of products A and B in the same store may not be directly related, but both are influenced by the same underlying store-level patterns. To predict the next *n* steps, the strategy of [recursive multi-step forecasting](#recursive-multi-step-forecasting) is applied.
 
-The [`ForecasterRecursiveMultiSeries`](../user_guides/independent-multi-time-series-forecasting.ipynb) class covers this process.
+The `ForecasterRecursiveMultiSeries` class covers this process.
+
+**User guide:** [Independent multi-series forecasting](../user_guides/independent-multi-time-series-forecasting.ipynb)
 
 ### Dependent multi-series forecasting (multivariate time series)
 
 In **dependent multi-series forecasting** (also known as **multivariate time series forecasting**), all series are modeled jointly under the assumption that each series depends not only on its own past values, but also on the past values of the other series. A typical example is the set of sensor readings (such as flow, temperature, and pressure) collected from an industrial machine like a compressor, where the variables influence each other over time.
 
-Using the [`ForecasterDirectMultiVariate`](../user_guides/dependent-multi-series-multivariate-forecasting.ipynb) class, it is possible to easily build machine learning models for **multivariate forecasting**.
+Using the `ForecasterDirectMultiVariate` class, it is possible to easily build machine learning models for **multivariate forecasting**.
+
+**User guide:** [Dependent multi-series forecasting (multivariate forecasting)](../user_guides/dependent-multi-series-multivariate-forecasting.ipynb)
 
 ### Forecasting with foundation models
 
 **Foundation models**, such as Chronos-2, TimesFM or Moirai-2, are pre-trained on large collections of time series from many domains. They forecast any number of series in a single call **without training** (zero-shot), which makes them a strong option even for short or new series. In exchange, they need more computing resources to predict, usually a GPU.
 
-The [`ForecasterFoundation`](../user_guides/foundation-forecasting-models.ipynb) class integrates them with the rest of skforecast, so they can be backtested and compared with any other forecaster.
+The `ForecasterFoundation` class integrates them with the rest of skforecast, so they can be backtested and compared with any other forecaster.
+
+**User guide:** [Forecasting with foundation models](../user_guides/foundation-forecasting-models.ipynb)
 
 ### Forecasting with deep learning
 
 **Deep learning** models, such as recurrent neural networks (RNN and LSTM), can learn **non-linear relationships and complex temporal patterns** from several series at once, but they need more data and more tuning than the other options.
 
-Using the [`ForecasterRnn`](../user_guides/forecasting-with-deep-learning-rnn-lstm.ipynb) class, it is possible to easily build machine learning models using **deep learning**.
+Using the `ForecasterRnn` class, it is possible to easily build machine learning models using **deep learning**.
+
+**User guide:** [Forecasting with deep learning](../user_guides/forecasting-with-deep-learning-rnn-lstm.ipynb)
 
 
 ## Classification forecasting { #forecasting-classification }
@@ -155,7 +156,9 @@ Common use cases include:
 
 - **Threshold crossing:** Forecasting if electricity demand will exceed a specific limit (Binary classification).
 
-The [`ForecasterRecursiveClassifier`](../user_guides/autoregressive-classification-forecasting.ipynb) class in skforecast is designed specifically to handle these scenarios, allowing users to apply standard scikit-learn classifiers to time series problems.
+The `ForecasterRecursiveClassifier` class in skforecast is designed specifically to handle these scenarios, allowing users to apply standard scikit-learn classifiers to time series problems.
+
+**User guide:** [Classification forecasting](../user_guides/autoregressive-classification-forecasting.ipynb)
 
 
 ## Forecasters { #forecasters }
@@ -186,7 +189,7 @@ There are **several types of forecasters**, each suited to a different combinati
 [ForecasterRecursiveClassifier]: ../user_guides/autoregressive-classification-forecasting.ipynb
 [ForecasterEquivalentDate]: ../user_guides/forecasting-baseline.ipynb
 
-To see how these model families compare on real data, read [Comparing forecasting models](../user_guides/comparing-forecasting-models.ipynb).
+The name of each forecaster links to its user guide. To see how these model families compare on real data, read [Comparing forecasting models](../user_guides/comparing-forecasting-models.ipynb).
 
 To understand what can be done when initializing a forecaster with **skforecast** visit [Forecaster parameters](../quick-start/forecaster-parameters.md) and [Forecaster attributes](../quick-start/forecaster-attributes.ipynb).
 
@@ -222,81 +225,26 @@ The training set grows with each fold while the temporal order of the data is pr
 </figure>
 
 
-### Backtesting with refit and fixed training size (rolling origin)
+### Other strategies: rolling origin, intermittent refit, gap and fold stride
 
-In this approach, the **model is trained with a fixed-size window of the most recent observations**, which moves forward with each fold (rolling or sliding window). It is useful when old data is no longer representative of the series, and it keeps the cost of each training constant.
+The two strategies above can be adapted to most use cases:
 
-<figure markdown="span" class="skf-figure">
-  ![Animation of backtesting with refit and a fixed-size training window that slides forward](../img/time-series-backtesting-forecasting-refit-fixed-train-size.gif){ width="1080" height="480" loading="lazy" style="width: 650px;" }
-  <figcaption>Backtesting with refit and fixed training size (rolling origin)</figcaption>
-</figure>
+- **Fixed training size (rolling origin)**: the model is retrained with a fixed-size window of the most recent observations, which moves forward with each fold. It is useful when old data is no longer representative of the series.
 
+- **Intermittent refit**: the model is retrained every *n* folds, for example a model that is updated weekly but generates daily forecasts. It usually achieves a good balance between the cost of retraining and avoiding model degradation.
 
-### Backtesting with intermittent refit
+- **Gap**: a time gap is left between the training and test sets, to replicate a scenario where predictions cannot be made immediately after the end of the training data.
 
-The model is **retrained every *n* iterations**, which is useful when the retraining frequency differs from the prediction frequency. For example, a model may be updated weekly but used to generate daily forecasts.
+- **Fold stride**: controls how far the test set moves forward between folds, for example to forecast the next 30 days every 7 days.
 
-This strategy usually achieves a **good balance** between the **computational cost** of retraining and **avoiding model degradation**. It can be combined with either an expanding or a fixed-size training window.
-
-<figure markdown="span" class="skf-figure">
-  ![Animation of backtesting with intermittent refit: the model is retrained every four folds](../img/time-series-backtesting-forecasting-intermittent-refit.gif){ width="1080" height="480" loading="lazy" style="width: 650px;" }
-  <figcaption>Backtesting with intermittent refit</figcaption>
-</figure>
-
-
-### Backtesting including gap
-
-This approach introduces a **time gap between the training and test sets**, replicating a scenario where predictions cannot be made immediately after the end of the training data.
-
-For example, consider the goal of predicting the 24 hours of day D+1, but the predictions need to be made at 11:00 to allow sufficient flexibility. At 11:00 on day D, the task is to forecast hours [12 - 23] of the same day and hours [0 - 23] of day D+1. Thus, a total of 36 hours into the future must be predicted, with only the last 24 hours to be stored (`steps=24`, `gap=12`).
-
-<figure markdown="span" class="skf-figure">
-  ![Animation of backtesting with a gap between the end of the training set and the start of the test set](../img/time-series-backtesting-forecasting-with-gap.gif){ width="1080" height="480" loading="lazy" style="width: 650px;" }
-  <figcaption>Backtesting with refit and gap</figcaption>
-</figure>
-
-
-### Backtesting with fold stride
-
-This method involves **controlling how far the test set moves forward between folds**. For example, you might want to forecast the next 30 days but generate a new forecast every 7 days. In this setup, each test window is 30 days long (`steps=30`), while the stride between folds is one week (`fold_stride=7`). This means forecasts overlap, and the same observations are predicted multiple times, which provides a richer view of model consistency and stability across different forecast origins.
-
-<figure markdown="span" class="skf-figure">
-  ![Animation of backtesting with fold stride: the test windows overlap because the stride is shorter than the forecast horizon](../img/time-series-backtesting-forecasting-fold-stride.gif){ width="1080" height="480" loading="lazy" style="width: 650px;" }
-  <figcaption>Backtesting with fold stride</figcaption>
-</figure>
+**User guide:** [Backtesting](../user_guides/backtesting.ipynb), with an animation and the code of each strategy.
 
 
 ### Which strategy should I use?
 
-To ensure an accurate evaluation of your model and gain confidence in its predictive performance on new data, it is critical to employ an **appropriate backtesting strategy**.
+To ensure an accurate evaluation of your model and gain confidence in its predictive performance on new data, it is critical to employ an **appropriate backtesting strategy**. The choice depends on the use case, the available computing resources and the time interval between predictions, which determine the **prediction horizon** and the **refit strategy**.
 
-The choice depends on **factors** such as the use case, available computing resources, and the time interval between predictions. These will determine both the **prediction horizon** and the **refit strategy**.
-
-- **Prediction horizon**: Suppose you need to forecast the users of an app every Monday for the whole week. In this case, each iteration of backtesting would be a seven-step prediction, representing the seven days of the week.
-
-- **Refit strategy**: Continuing with the example above, at the end of each week you must decide whether to update the model. Retraining with additional data can improve accuracy but increases time and computational cost. A reasonable approach is to retrain only when the error metric shows a consistent upward trend. This behavior can be effectively simulated with the backtesting framework.
-
-As an illustration, the same backtesting (`steps=24`, one fold per day) is run with four values of `refit` on two hourly series of `skforecast.datasets` that behave differently: the electricity demand of this [skforecast example](https://cienciadedatos.net/documentos/py29-forecasting-electricity-power-demand-python.html), which has a stable seasonal pattern, and the users of a bike sharing service, which grow over time. The last column is the change in the mean absolute error (MAE) with respect to never retraining, with an approximate 95% interval: if the interval contains 0, the difference cannot be told apart from noise.
-
-**Electricity demand (stable seasonal pattern)**: 26,304 hourly observations, 368 folds of 24 steps, first training set of 17,482 observations.
-
-| `refit`: the model is retrained | Trainings | Time | MAE | Change in MAE (95% interval) |
-|:--|--:|--:|--:|--:|
-| `False`: never | 1 | 0.6 s (1x) | 262.5 | reference |
-| `30`: every 30 days | 13 | 2.7 s (4x) | 263.4 | +0.4% (-2.2 to +3.3) |
-| `7`: every 7 days | 53 | 9.1 s (14x) | 261.4 | -0.4% (-2.6 to +2.1) |
-| `True`: every day | 368 | 59.6 s (93x) | 258.7 | -1.4% (-4.2 to +1.5) |
-
-**Bike sharing users (growing over time)**: 17,544 hourly observations, 366 folds of 24 steps, first training set of 8,760 observations.
-
-| `refit`: the model is retrained | Trainings | Time | MAE | Change in MAE (95% interval) |
-|:--|--:|--:|--:|--:|
-| `False`: never | 1 | 0.6 s (1x) | 93.4 | reference |
-| `30`: every 30 days | 13 | 2.0 s (3x) | 71.1 | -23.9% (-28.3 to -19.5) |
-| `7`: every 7 days | 53 | 6.8 s (11x) | 70.2 | -24.9% (-29.3 to -20.4) |
-| `True`: every day | 366 | 45.0 s (72x) | 70.7 | -24.4% (-29.1 to -19.6) |
-
-<small>`ForecasterRecursive` with a LightGBM regressor and 24 lags, expanding training set. Median time of 3 runs with skforecast 0.28.0 and LightGBM 4.7.0 on a 4-core Linux machine. Intervals from a block bootstrap of the folds.</small>
+A [comparison of four refit strategies](../user_guides/backtesting.ipynb#which-strategy-should-i-use) on two series, a stable one and one that grows over time, with a LightGBM regressor, shows that:
 
 - **The cost grows with the number of trainings**: retraining at every fold takes 70 to 90 times longer than training once.
 
@@ -314,5 +262,5 @@ As an illustration, the same backtesting (`steps=24`, one fold per day) is run w
 ## Next steps
 
 - [Quick start](../quick-start/quick-start-skforecast.ipynb): train a forecaster and predict in a few lines.
-- [Backtesting](../user_guides/backtesting.ipynb): the strategies above, with code.
+- [Backtesting](../user_guides/backtesting.ipynb): every strategy above, with code.
 - [Probabilistic forecasting](../user_guides/probabilistic-forecasting-overview.md): prediction intervals and distributions.

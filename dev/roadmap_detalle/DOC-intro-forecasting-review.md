@@ -4,7 +4,7 @@ Detalle de la fila DOC-intro-forecasting-review de [`dev/ROADMAP.md`](../ROADMAP
 (sección 8). La prioridad, lo que requiere y el orden están en la fila. Este fichero se
 borra con la PR que cierre la fila.
 
-## Estado vigente (2026-12-05)
+## Estado vigente (2026-12-09)
 
 - **Qué es**: la revisión de `docs/introduction-forecasting/introduction-forecasting.md`
   ("Introduction to forecasting"), hecha el 2026-12-04 y el 2026-12-05 sobre `0.28.x`, y el
@@ -14,21 +14,28 @@ borra con la PR que cierre la fila.
   sección "Aplicado" de este fichero dice qué se hizo, con las diferencias respecto a lo
   propuesto y lo que se comprobó.
 - **Las imágenes de lags y de las estrategias recursiva y directa** (lo que quedaba de la
-  fase 2) pasan a DOC-forecasting-animations: en lugar de retocarlas se sustituyen por
-  cuatro animaciones (decisión de Javier, 2026-12-06). Los GIF de backtesting están
-  hechos (sección "Aplicado").
+  fase 2) se sustituyen por cuatro animaciones en DOC-forecasting-animations (decisión de
+  Javier, 2026-12-06; hecho en la rama `docs/forecasting-animations`, que borra esos
+  archivos). Los GIF de backtesting están hechos (sección "Aplicado").
 - **Queda en esta fila**: el seguimiento a tres meses de publicar la documentación
-  (sección 7) y decidir qué se hace con los tres diagramas PNG de backtesting, que siguen
-  en la guía con el estilo de 2021.
+  (sección 7). Los tres diagramas PNG de backtesting se quitan de la guía y se borran en
+  DOC-forecasting-animations (Javier, 2026-12-09).
 - **Riesgo para el tráfico, bajo** (datos verificados, sección 2): la página es la segunda
   más vista del sitio en Google Analytics (4.708 vistas de 76.829 en 2026), pero el
   buscador le trae 200 clics en 6 meses, de los que solo 48 llegan a la URL de `latest`.
   Los otros 152 van a versiones antiguas (DOC-old-versions-canonical, hecho en #1575; lo
   que queda, en DOC-old-versions-followup).
 - **No se ha tocado ni se toca**: la URL, el título y la descripción de `page_meta.yml`, el
-  H1, el texto de los seis encabezados con impresiones en Search Console y los nombres de
-  archivo de las imágenes (sección 3). Los 24 ids de encabezado de la página siguen siendo
-  los mismos.
+  H1 y los ids de los encabezados con impresiones en Search Console o con enlaces
+  entrantes (sección 3). DOC-forecasting-animations cambia dos cosas de las que esta
+  revisión dejó como estaban (Javier, 2026-12-09): el texto de uno de los seis
+  encabezados con impresiones, "Exogenous variables (features)", que pasa a "Exogenous
+  variables" con el mismo id (46 impresiones en 6 meses, ninguna en `latest`), y la
+  sección "Single-step forecasting", que desaparece con su id (sin impresiones ni enlaces
+  entrantes). También reduce la sección de backtesting a dos estrategias con GIF, una
+  lista de las demás y las conclusiones de "Which strategy should I use?", con enlace a
+  la guía: esta revisión lo había descartado a falta de datos de scroll (sección 8). Hay
+  que tenerlo en cuenta en el seguimiento a tres meses.
 - **Sin comprobar**: la búsqueda de imágenes, la página de destino y el scroll (no están en
   las exportaciones); el build completo de la documentación con `validation` (se renderizó
   solo esta página); y si existen fuera del repositorio las fuentes de los diagramas

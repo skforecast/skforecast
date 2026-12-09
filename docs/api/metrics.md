@@ -1,5 +1,7 @@
 # `Metrics`
 
+**User guide:** [Metrics](../user_guides/metrics.ipynb)
+
 ::: skforecast.metrics.mean_absolute_scaled_error
 ::: skforecast.metrics.root_mean_squared_scaled_error
 ::: skforecast.metrics.symmetric_mean_absolute_percentage_error
