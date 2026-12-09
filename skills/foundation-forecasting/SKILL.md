@@ -170,24 +170,26 @@ For TimesFM (2.5 and 3.0), Moirai-2, TiRex-2 and ci-proto, requested quantiles m
 
 ## Choosing a Model
 
-| Model (`model_id` prefix)              | Exog | Default context | Best for                                          |
-|----------------------------------------|:----:|----------------:|---------------------------------------------------|
-| `autogluon/chronos-2-*` (Amazon)       | Yes  | 8192            | General-purpose, exog-friendly, cross-series info |
-| `google/timesfm-2.5-*` (Google)        | No   | 512             | Long-horizon point/quantile forecasts             |
-| `google/timesfm-3.0-*` (Google)        | Yes  | 2048            | Long-horizon point/quantile forecasts, exog-aware |
-| `Salesforce/moirai-2.0-*` (Salesforce) | No   | 2048            | Multivariate pretraining, probabilistic forecasts |
-| `soda-inria/tabicl` (Soda-INRIA)       | Yes  | 4096            | Tabular in-context learning, exog-aware           |
-| `priorlabs/tabpfn-ts` (Prior Labs)     | Yes  | 32768           | Tabular foundation model, exog-aware, long context |
-| `theforecastingcompany/t0` (TFC)       | Yes  | 8192            | Probabilistic forecasts, exog-aware (future covariates) |
-| `Synthefy/Nori` (Synthefy)             | Yes  | 4096            | Tabular foundation model, exog-aware               |
-| `taharnbl/TS-ICL` (EDF Lab)            | Yes  | 4096            | Past & future covariates, fine-grained (0.01) quantile grid |
-| `mistralai/Timestral-*` (Mistral AI)   | Yes  | 4096            | Long context, past, future and categorical covariates (the 209M checkpoint is the most accurate) |
-| `NX-AI/TiRex-2` (NX-AI)                | Yes  | 2048            | Past & future covariates, series with different covariates in one call, horizons up to 320 steps |
-| `h2oai/timeh2o-*` (H2O.ai)             | Yes  | 16384           | Long context, future and categorical covariates, series with different covariates in one call, any quantile |
-| `yhatlabs/ChakraTS-OS-10M` (YHat Labs) | Yes  | 32768           | Small (10.6M parameters, fast on CPU), past, future and categorical covariates, 21 quantile levels |
-| `ContinuousIntelligence/ci-proto` (Continuous Intelligence) | Yes  | 16384           | Long context (a second checkpoint for more than 16384 observations), past, future and categorical covariates, non-negative and integer forecasts for count series; one backend call per series |
+| Model (`model_id` prefix)              | Exog | Default context | Best for                                          | Reference |
+|----------------------------------------|:----:|----------------:|---------------------------------------------------|-----------|
+| `autogluon/chronos-2-*` (Amazon)       | Yes  | 8192            | General-purpose, exog-friendly, cross-series info | [chronos](references/adapter-chronos.md) |
+| `google/timesfm-2.5-*` (Google)        | No   | 512             | Long-horizon point/quantile forecasts             | [timesfm25](references/adapter-timesfm25.md) |
+| `google/timesfm-3.0-*` (Google)        | Yes  | 2048            | Long-horizon point/quantile forecasts, exog-aware | [timesfm3](references/adapter-timesfm3.md) |
+| `Salesforce/moirai-2.0-*` (Salesforce) | No   | 2048            | Multivariate pretraining, probabilistic forecasts | [moirai](references/adapter-moirai.md) |
+| `soda-inria/tabicl` (Soda-INRIA)       | Yes  | 4096            | Tabular in-context learning, exog-aware           | [tabicl](references/adapter-tabicl.md) |
+| `priorlabs/tabpfn-ts` (Prior Labs)     | Yes  | 32768           | Tabular foundation model, exog-aware, long context | [tabpfn](references/adapter-tabpfn.md) |
+| `theforecastingcompany/t0` (TFC)       | Yes  | 8192            | Probabilistic forecasts, exog-aware (future covariates) | [t0](references/adapter-t0.md) |
+| `Synthefy/Nori` (Synthefy)             | Yes  | 4096            | Tabular foundation model, exog-aware               | [nori](references/adapter-nori.md) |
+| `taharnbl/TS-ICL` (EDF Lab)            | Yes  | 4096            | Past & future covariates, fine-grained (0.01) quantile grid | [tsicl](references/adapter-tsicl.md) |
+| `mistralai/Timestral-*` (Mistral AI)   | Yes  | 4096            | Long context, past, future and categorical covariates (the 209M checkpoint is the most accurate) | [timestral](references/adapter-timestral.md) |
+| `NX-AI/TiRex-2` (NX-AI)                | Yes  | 2048            | Past & future covariates, series with different covariates in one call, horizons up to 320 steps | [tirex2](references/adapter-tirex2.md) |
+| `h2oai/timeh2o-*` (H2O.ai)             | Yes  | 16384           | Long context, future and categorical covariates, series with different covariates in one call, any quantile | [timeh2o](references/adapter-timeh2o.md) |
+| `yhatlabs/ChakraTS-OS-10M` (YHat Labs) | Yes  | 32768           | Small (10.6M parameters, fast on CPU), past, future and categorical covariates, 21 quantile levels | [chakrats](references/adapter-chakrats.md) |
+| `ContinuousIntelligence/ci-proto` (Continuous Intelligence) | Yes  | 16384           | Long context (a second checkpoint for more than 16384 observations), past, future and categorical covariates, non-negative and integer forecasts for count series; one backend call per series | [ciproto](references/adapter-ciproto.md) |
 
 The adapter is resolved automatically from the `model_id` prefix — no need to import adapter classes directly.
+
+Each model has its own reference file (last column): `model_id` prefix, capabilities, quantiles, backend and constructor parameters. Read the one of the model in use together with [references/adapters-common.md](references/adapters-common.md), which applies to every adapter.
 
 To check what a model supports before installing its backend or loading its weights, use `get_model_info` (one `model_id`) or `list_adapters` (one entry per adapter, or a DataFrame with `as_frame=True`). Both return a frozen `FoundationModelInfo` read from the adapter classes, so it always matches the installed skforecast version; prefer it over hard-coding the table above.
 
@@ -268,7 +270,7 @@ Keys are validated against the adapter's `get_params()`. Search
 settings (`device`, `torch_dtype`, `mode`, `show_progress`, `max_horizon`) are
 accepted but cannot improve accuracy, and several parameters force an expensive
 model reload per trial. Per-adapter matrix:
-[references/adapter-parameters.md](references/adapter-parameters.md).
+[references/adapters-common.md](references/adapters-common.md).
 
 ## Override the Stored Context
 
@@ -301,13 +303,15 @@ automatically to the last `context_length` observations.
 10. **Predicting without `exog` after fitting with exog on TabICL, TabPFN-TS, T0, Nori or TimeH2O**: the historical columns are ignored (`IgnoredArgumentWarning`) and the forecast uses no covariates, as if the model had been fitted without exog. Only Chronos-2, TS-ICL, TimesFM 3.0, Timestral, TiRex-2, ChakraTS and ci-proto use them as past-only covariates.
 11. **Timestral or TimeH2O with a known covariate that is constant over the context and changes over the horizon** (a price that has not moved, or a 0/1 holiday or promotion indicator that is 0 over the whole context): the upper quantiles, and sometimes the median, can become very large ([mistralai/timestral#7](https://github.com/mistralai/timestral/issues/7)). The adapter issues a `FeatureOutOfRangeWarning` naming the series and columns; set the historical values of those columns to NaN. With known covariates, Timestral's forecast of the first steps also depends on `steps`, so do not compare backtests with a different `steps` step by step. TimeH2O behaves the same way (very wide prediction intervals, the same warning, first steps that depend on `steps`), but its remedy is a `context_length` that includes earlier changes of the column, or removing the column. Future values outside what the context contains, without the context being constant, raise no warning: check them with a `RangeDriftDetector` fitted on the context window.
 12. **Asking TiRex-2 for more than 320 steps**: `NX-AI/TiRex-2` forecasts at most 320 steps ahead (`future_len` of the checkpoint; 928 for the gifteval checkpoints), so a longer `steps` raises a `ValueError` (the backend would silently return a shorter forecast). Use another adapter for longer horizons.
-13. **Running TimeH2O on CPU with many short series and the default settings**: several times slower than with `predict_kwargs={'patch_ensemble': False}`, which costs some accuracy (see [adapter-parameters.md](references/adapter-parameters.md)). Use a GPU when possible; if it runs out of memory, lower `batch_size` (default 64).
+13. **Running TimeH2O on CPU with many short series and the default settings**: several times slower than with `predict_kwargs={'patch_ensemble': False}`, which costs some accuracy (see [adapter-timeh2o.md](references/adapter-timeh2o.md)). Use a GPU when possible; if it runs out of memory, lower `batch_size` (default 64).
 14. **Loading ChakraTS for the first time in an unattended run** (CI, an executed notebook): `yhatmodels` asks once to accept the license with a yhatlabs.com account before the first download and waits for the browser. Set `YHAT_MODELS_TOKEN` to the token of an account that has accepted it (or run `yhatmodels accept-license` once), and `YHATMODELS_NONINTERACTIVE=1` so that a missing acceptance raises a `LicenseNotAcceptedError` at once. skforecast never accepts the license on the user's behalf.
-15. **Running ci-proto on CPU with long series, or with many series, and the default `context_length`**: the time of a forecast grows with the length of the context (roughly in proportion to its length: on a laptop, a forecast of one series with 512 observations takes about 0.4 s on an 8 GB GPU and about 3 s on CPU, and with 16384 observations about 7 s on the GPU and about 85 s on CPU), and the adapter calls the model once per series (`max_series_per_call = 1`, because a call with several series would be forecast jointly), so the time also grows in proportion to the number of series. Lower `context_length` (e.g. 2048) or use a GPU. On CPU the adapter already loads the model in single precision, because the half-precision (`bfloat16`) setting published with the weights is about ten times slower there (see [adapter-parameters.md](references/adapter-parameters.md)).
+15. **Running ci-proto on CPU with long series, or with many series, and the default `context_length`**: the time of a forecast grows with the length of the context (roughly in proportion to its length: on a laptop, a forecast of one series with 512 observations takes about 0.4 s on an 8 GB GPU and about 3 s on CPU, and with 16384 observations about 7 s on the GPU and about 85 s on CPU), and the adapter calls the model once per series (`max_series_per_call = 1`, because a call with several series would be forecast jointly), so the time also grows in proportion to the number of series. Lower `context_length` (e.g. 2048) or use a GPU. On CPU the adapter already loads the model in single precision, because the half-precision (`bfloat16`) setting published with the weights is about ten times slower there (see [adapter-ciproto.md](references/adapter-ciproto.md)).
 16. **Raising ci-proto's `context_length` above 16384 without noticing the change of weights**: series with more than 16384 observations are then forecast with the long-context checkpoint, which has other weights and needs more memory (32768 observations take about 5 GB of GPU memory, and 65536 do not fit in 8 GB). In a backtesting whose series grow past 16384 observations, the first folds use one checkpoint and the last ones the other, so compare models with a `context_length` that keeps every fold on the same side.
 
 ## References
 
-See [references/adapter-parameters.md](references/adapter-parameters.md) for the per-adapter constructor parameters of `ChronosAdapter`, `TimesFM25Adapter`, `TimesFM3Adapter`, `MoiraiAdapter`, `TabICLAdapter`, `TabPFNAdapter`, `T0Adapter`, `NoriAdapter`, `TSICLAdapter`, `TimestralAdapter`, `TiRex2Adapter`, `TimeH2OAdapter`, `ChakraTSAdapter`, and `CIprotoAdapter`. Each adapter section is self-contained; the last two sections (tunable parameters and model reload cost, common behavior) apply to every adapter, so read them too.
+One reference file per adapter, linked in the table of [Choosing a Model](#choosing-a-model), with the `model_id` prefix, capabilities, quantiles, backend and constructor parameters of that adapter: `references/adapter-<name>.md`, where `<name>` is the adapter class name without the `Adapter` suffix, in lowercase (`ChronosAdapter`: `adapter-chronos.md`). Read only the file of the adapter in use.
+
+See [references/adapters-common.md](references/adapters-common.md) for what applies to every adapter: tunable parameters and model reload cost, how exog, NaN and batches of series are handled, and how exog columns are validated at predict time. Read it together with the adapter file.
 
 See the user guide [Foundation models with heterogeneous series](https://skforecast.org/latest/user_guides/foundation-forecasting-with-heterogeneous-series.html) for a worked example with series of different lengths, different exog columns and NaN, and for the table of what each backend requires and tolerates.

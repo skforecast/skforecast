@@ -85,6 +85,16 @@ IDE_TARGETS: list[str] = [
     "AGENTS.md",
 ]
 
+# Foundation adapters: one reference file per registered adapter class, named
+# after the class, plus one file shared by all of them (see "Foundation adapter
+# references" in tools/ai/README.md). Consumers outside this repository rely on
+# these names.
+FOUNDATION_ADAPTERS_PATH = ROOT / "skforecast" / "foundation" / "_adapters.py"
+FOUNDATION_REFS_DIR = ROOT / "skills" / "foundation-forecasting" / "references"
+FOUNDATION_COMMON_REF = "adapters-common.md"
+# The `model_id` prefix must be visible in the first lines of an adapter file.
+FOUNDATION_REF_HEAD_LINES = 10
+
 # Marker delimiting the generated skill roster inside CLAUDE.md
 SKILLS_LIST_START = "<!-- SKILLS-LIST:START"
 SKILLS_LIST_END = "<!-- SKILLS-LIST:END -->"
@@ -431,6 +441,100 @@ def validate_imports_consistency() -> list[str]:
             errors.append(
                 f"  llms-base.txt missing imports from skforecast.{pkg}: "
                 f"{', '.join(sorted(missing))}"
+            )
+
+    return errors
+
+
+def foundation_adapter_ref_name(class_name: str) -> str:
+    """Return the reference file name of a foundation adapter class.
+
+    The class name without the ``Adapter`` suffix, in lowercase:
+    ``TimesFM25Adapter`` -> ``adapter-timesfm25.md``.
+    """
+    return f"adapter-{class_name.removesuffix('Adapter').lower()}.md"
+
+
+def registered_foundation_adapters() -> dict[str, list[str]]:
+    """Return the registered foundation adapter classes and their prefixes.
+
+    ``_ADAPTER_REGISTRY`` is read from the source of
+    ``skforecast/foundation/_adapters.py`` with ``ast``, so neither skforecast
+    nor its dependencies are imported.
+    """
+    tree = ast.parse(FOUNDATION_ADAPTERS_PATH.read_text(encoding="utf-8"))
+    adapters: dict[str, list[str]] = {}
+    for node in tree.body:
+        if isinstance(node, ast.AnnAssign):
+            targets = [node.target]
+        elif isinstance(node, ast.Assign):
+            targets = node.targets
+        else:
+            continue
+        if not any(
+            isinstance(t, ast.Name) and t.id == "_ADAPTER_REGISTRY" for t in targets
+        ) or not isinstance(node.value, ast.Dict):
+            continue
+        for key, value in zip(node.value.keys, node.value.values):
+            if isinstance(key, ast.Constant) and isinstance(value, ast.Name):
+                adapters.setdefault(value.id, []).append(key.value)
+    return adapters
+
+
+def validate_foundation_adapter_references() -> list[str]:
+    """Check that each registered foundation adapter has its reference file.
+
+    Every adapter class in ``_ADAPTER_REGISTRY`` needs
+    ``adapter-<name>.md`` in the references of the ``foundation-forecasting``
+    skill, with its ``model_id`` prefixes in the first lines and a mention of
+    the common file, and no ``adapter-*.md`` file may be left without a
+    registered class.
+    """
+    errors: list[str] = []
+    if not FOUNDATION_ADAPTERS_PATH.exists() or not FOUNDATION_REFS_DIR.exists():
+        return errors
+
+    refs = f"{FOUNDATION_REFS_DIR.relative_to(ROOT).as_posix()}/"
+    adapters = registered_foundation_adapters()
+    if not adapters:
+        return [
+            f"  _ADAPTER_REGISTRY not found in "
+            f"{FOUNDATION_ADAPTERS_PATH.relative_to(ROOT).as_posix()}: the "
+            f"reference files of the foundation adapters cannot be checked"
+        ]
+
+    if not (FOUNDATION_REFS_DIR / FOUNDATION_COMMON_REF).exists():
+        errors.append(f"  {refs}{FOUNDATION_COMMON_REF} not found")
+
+    expected = {foundation_adapter_ref_name(cls): cls for cls in adapters}
+    for ref_name, cls in sorted(expected.items()):
+        ref_file = FOUNDATION_REFS_DIR / ref_name
+        if not ref_file.exists():
+            errors.append(
+                f"  {refs}{ref_name} not found: {cls} is registered in "
+                f"_ADAPTER_REGISTRY and needs its own reference file"
+            )
+            continue
+        text = ref_file.read_text(encoding="utf-8")
+        head = "\n".join(text.splitlines()[:FOUNDATION_REF_HEAD_LINES])
+        for prefix in adapters[cls]:
+            if prefix not in head:
+                errors.append(
+                    f"  {refs}{ref_name}: the model_id prefix '{prefix}' of {cls} "
+                    f"must appear in the first {FOUNDATION_REF_HEAD_LINES} lines"
+                )
+        if FOUNDATION_COMMON_REF not in text:
+            errors.append(
+                f"  {refs}{ref_name}: must name '{FOUNDATION_COMMON_REF}' "
+                f"(plain text, not a link)"
+            )
+
+    for ref_file in sorted(FOUNDATION_REFS_DIR.glob("adapter-*.md")):
+        if ref_file.name not in expected:
+            errors.append(
+                f"  {refs}{ref_file.name} does not match any adapter class "
+                f"registered in _ADAPTER_REGISTRY (expected one of: "
+                f"{', '.join(sorted(expected))})"
             )
 
     return errors
@@ -858,6 +962,9 @@ def generate(*, check_only: bool = False) -> bool:
 
     # ── validate imports consistency ─────────────────────────────────
     all_errors.extend(validate_imports_consistency())
+
+    # ── validate foundation adapter references ───────────────────────
+    all_errors.extend(validate_foundation_adapter_references())
 
     # ── validate Python snippets ─────────────────────────────────────
     all_errors.extend(validate_python_snippets())
