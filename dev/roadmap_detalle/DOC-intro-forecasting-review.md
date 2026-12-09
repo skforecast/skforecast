@@ -32,7 +32,10 @@ borra con la PR que cierre la fila.
   encabezados con impresiones, "Exogenous variables (features)", que pasa a "Exogenous
   variables" con el mismo id (46 impresiones en 6 meses, ninguna en `latest`), y la
   sección "Single-step forecasting", que desaparece con su id (sin impresiones ni enlaces
-  entrantes). Hay que tenerlo en cuenta en el seguimiento a tres meses.
+  entrantes). También reduce la sección de backtesting a dos estrategias con GIF, una
+  lista de las demás y las conclusiones de "Which strategy should I use?", con enlace a
+  la guía: esta revisión lo había descartado a falta de datos de scroll (sección 8). Hay
+  que tenerlo en cuenta en el seguimiento a tres meses.
 - **Sin comprobar**: la búsqueda de imágenes, la página de destino y el scroll (no están en
   las exportaciones); el build completo de la documentación con `validation` (se renderizó
   solo esta página); y si existen fuera del repositorio las fuentes de los diagramas

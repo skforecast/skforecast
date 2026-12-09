@@ -847,6 +847,31 @@ Aplicado tras la revisión final (Javier, 2026-12-09):
 - En `forecaster-parameters.md`, el ejemplo de "Estimator" pasa de `lags = None`, que
   lanzaba `ValueError`, a `lags = 5` (cambio de Javier).
 
+Aplicado el 2026-12-09, a petición de Javier, con las vistas de Google Analytics de
+`latest` (2026-01-01 a 2026-12-05) y los clics de Search Console de 6 meses:
+
+- **La sección de backtesting de la introducción se reduce** de 120 a 65 líneas: quedan
+  la definición, dos estrategias con su GIF (sin reentrenar y con reentrenamiento y
+  ventana creciente), una lista de las otras cuatro (ventana fija, reentrenamiento
+  intermitente, gap y fold stride) bajo el encabezado "Other strategies: rolling origin,
+  intermittent refit, gap and fold stride", que conserva los términos con búsquedas, y
+  "Which strategy should I use?" con las cuatro conclusiones y un enlace a la comparación
+  de la guía, sin las dos tablas. La guía de backtesting tiene los seis GIF y las tablas,
+  y es la página con más clics de búsqueda (155). Desaparecen cuatro ids de subsección
+  (ninguno con impresiones ni enlaces entrantes); los dos ids fijados de la sección se
+  conservan. DOC-intro-forecasting-review lo había descartado a falta de datos de
+  scroll, que sigue sin haber: la razón ahora es que la página lleva cinco animaciones y
+  que la permanencia media (125 s) no da para llegar al final.
+- **Las páginas de la API enlazan a su guía** con una línea "User guide:" bajo el título:
+  los nueve forecasters, `FoundationModel`, `stats`, `model_selection`,
+  `feature_selection`, `drift_detection`, `metrics`, `plot` y `datasets`.
+  `api/ForecasterRecursive` es la décima página más vista (623) y solo tenía la
+  referencia. Sin enlace: `preprocessing`, `utils`, `exceptions` y `experimental`, que no
+  tienen una guía única.
+- **Enlazan a la introducción**: el quick start (903 vistas), el índice de guías (1.481)
+  y las guías recursiva y directa (a la comparación de "Multi-step forecasting") y de
+  exógenas (a "Machine learning for forecasting").
+
 Con esto desaparecen 7 de las 23 imágenes sin `alt` de DOC-notebook-img-alt (las de las
 guías recursiva, directa y de exógenas) y la de `forecaster-parameters.md`.
 
@@ -920,26 +945,17 @@ sin JavaScript no se ve nada, como ya ocurre en las otras cinco páginas con ani
      dice. El texto conserva "predict the next value (step)".
   2. La primera celda de código de las guías recursiva y directa usa `window_features`
      sin explicarlo, justo después de animaciones donde las "features" son solo lags.
-- **Tráfico entre páginas** (propuestas, por valorar, tras preguntarlo Javier el
-  2026-12-09; vistas de Google Analytics de `latest` del 2026-01-01 al 2026-12-05 y
-  clics de Search Console de 6 meses):
-  1. **Reducir la sección de backtesting de la introducción** (120 de 321 líneas, 6 GIF,
-     0,9 MB) a la definición, dos GIF (sin reentrenar y con reentrenamiento) y una lista
-     de las demás variantes con enlace a la guía, que tiene los mismos seis GIF y es la
-     página con más clics de búsqueda (155). DOC-intro-forecasting-review lo descartó a
-     falta de datos de scroll, que sigue sin haber; ahora la página lleva además cinco
-     animaciones. Los ids de las subsecciones que se quiten no tienen impresiones.
-  2. **Animación en el quick start**: propuesta de no ponerla. Tiene 903 vistas, ningún
+- **Tráfico entre páginas, lo que queda** (propuestas, por valorar; lo aplicado está en la
+  sección 6):
+  1. **Animación en el quick start**: propuesta de no ponerla. Tiene 903 vistas, ningún
      clic de búsqueda (se llega desde la portada) y 64 s de permanencia media; promete
-     código. Sí un enlace a la introducción, que hoy no tiene.
-  3. **Botón "Intro to forecasting" en la portada**: propuesta de no añadir un cuarto
+     código. Ya enlaza a la introducción.
+  2. **Botón "Intro to forecasting" en la portada**: propuesta de no añadir un cuarto
      botón. La introducción ya es la tercera página más vista (1.919 vistas, el doble que
      el quick start, que sí tiene botón) y casi todas llegan por navegación (48 clics de
      búsqueda en 6 meses). Alternativa: una línea de texto bajo los botones.
-  4. **Las páginas de la API no enlazan a su guía**: `api/ForecasterRecursive` es la
-     décima página más vista (623) y solo contiene la referencia.
-  5. **Las guías recursiva, directa y de exógenas, el quick start y el índice de guías
-     (1.481 vistas) no enlazan a la introducción.**
+  3. **Adónde mandan al lector las páginas con más clics de búsqueda** (backtesting, ETS,
+     CRPS, foundation, ARIMA, drift): sin revisar.
 - **El directo con exógenas** no aparece en ninguna animación (sus columnas son por paso).
   Se deja a la FAQ de matrices, salvo que se quiera una quinta escena.
 - **Los tres diagramas PNG de la guía de backtesting** (2021 y 2022) siguen con el estilo

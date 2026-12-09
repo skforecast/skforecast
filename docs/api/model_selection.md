@@ -1,5 +1,7 @@
 # `model_selection`
 
+**User guides:** [Backtesting](../user_guides/backtesting.ipynb) and [Hyperparameter tuning and lags selection](../user_guides/hyperparameter-tuning-and-lags-selection.ipynb)
+
 ::: skforecast.model_selection._validation.backtesting_forecaster
 ::: skforecast.model_selection._search.grid_search_forecaster
 ::: skforecast.model_selection._search.random_search_forecaster

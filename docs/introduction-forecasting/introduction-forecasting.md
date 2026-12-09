@@ -225,81 +225,26 @@ The training set grows with each fold while the temporal order of the data is pr
 </figure>
 
 
-### Backtesting with refit and fixed training size (rolling origin)
+### Other strategies: rolling origin, intermittent refit, gap and fold stride
 
-In this approach, the **model is trained with a fixed-size window of the most recent observations**, which moves forward with each fold (rolling or sliding window). It is useful when old data is no longer representative of the series, and it keeps the cost of each training constant.
+The two strategies above can be adapted to most use cases:
 
-<figure markdown="span" class="skf-figure">
-  ![Animation of backtesting with refit and a fixed-size training window that slides forward](../img/time-series-backtesting-forecasting-refit-fixed-train-size.gif){ width="1080" height="480" loading="lazy" style="width: 650px;" }
-  <figcaption>Backtesting with refit and fixed training size (rolling origin)</figcaption>
-</figure>
+- **Fixed training size (rolling origin)**: the model is retrained with a fixed-size window of the most recent observations, which moves forward with each fold. It is useful when old data is no longer representative of the series.
 
+- **Intermittent refit**: the model is retrained every *n* folds, for example a model that is updated weekly but generates daily forecasts. It usually achieves a good balance between the cost of retraining and avoiding model degradation.
 
-### Backtesting with intermittent refit
+- **Gap**: a time gap is left between the training and test sets, to replicate a scenario where predictions cannot be made immediately after the end of the training data.
 
-The model is **retrained every *n* iterations**, which is useful when the retraining frequency differs from the prediction frequency. For example, a model may be updated weekly but used to generate daily forecasts.
+- **Fold stride**: controls how far the test set moves forward between folds, for example to forecast the next 30 days every 7 days.
 
-This strategy usually achieves a **good balance** between the **computational cost** of retraining and **avoiding model degradation**. It can be combined with either an expanding or a fixed-size training window.
-
-<figure markdown="span" class="skf-figure">
-  ![Animation of backtesting with intermittent refit: the model is retrained every four folds](../img/time-series-backtesting-forecasting-intermittent-refit.gif){ width="1080" height="480" loading="lazy" style="width: 650px;" }
-  <figcaption>Backtesting with intermittent refit</figcaption>
-</figure>
-
-
-### Backtesting including gap
-
-This approach introduces a **time gap between the training and test sets**, replicating a scenario where predictions cannot be made immediately after the end of the training data.
-
-For example, consider the goal of predicting the 24 hours of day D+1, but the predictions need to be made at 11:00 to allow sufficient flexibility. At 11:00 on day D, the task is to forecast hours [12 - 23] of the same day and hours [0 - 23] of day D+1. Thus, a total of 36 hours into the future must be predicted, with only the last 24 hours to be stored (`steps=24`, `gap=12`).
-
-<figure markdown="span" class="skf-figure">
-  ![Animation of backtesting with a gap between the end of the training set and the start of the test set](../img/time-series-backtesting-forecasting-with-gap.gif){ width="1080" height="480" loading="lazy" style="width: 650px;" }
-  <figcaption>Backtesting with refit and gap</figcaption>
-</figure>
-
-
-### Backtesting with fold stride
-
-This method involves **controlling how far the test set moves forward between folds**. For example, you might want to forecast the next 30 days but generate a new forecast every 7 days. In this setup, each test window is 30 days long (`steps=30`), while the stride between folds is one week (`fold_stride=7`). This means forecasts overlap, and the same observations are predicted multiple times, which provides a richer view of model consistency and stability across different forecast origins.
-
-<figure markdown="span" class="skf-figure">
-  ![Animation of backtesting with fold stride: the test windows overlap because the stride is shorter than the forecast horizon](../img/time-series-backtesting-forecasting-fold-stride.gif){ width="1080" height="480" loading="lazy" style="width: 650px;" }
-  <figcaption>Backtesting with fold stride</figcaption>
-</figure>
+**User guide:** [Backtesting](../user_guides/backtesting.ipynb), with an animation and the code of each strategy.
 
 
 ### Which strategy should I use?
 
-To ensure an accurate evaluation of your model and gain confidence in its predictive performance on new data, it is critical to employ an **appropriate backtesting strategy**.
+To ensure an accurate evaluation of your model and gain confidence in its predictive performance on new data, it is critical to employ an **appropriate backtesting strategy**. The choice depends on the use case, the available computing resources and the time interval between predictions, which determine the **prediction horizon** and the **refit strategy**.
 
-The choice depends on **factors** such as the use case, available computing resources, and the time interval between predictions. These will determine both the **prediction horizon** and the **refit strategy**.
-
-- **Prediction horizon**: Suppose you need to forecast the users of an app every Monday for the whole week. In this case, each iteration of backtesting would be a seven-step prediction, representing the seven days of the week.
-
-- **Refit strategy**: Continuing with the example above, at the end of each week you must decide whether to update the model. Retraining with additional data can improve accuracy but increases time and computational cost. A reasonable approach is to retrain only when the error metric shows a consistent upward trend. This behavior can be effectively simulated with the backtesting framework.
-
-As an illustration, the same backtesting (`steps=24`, one fold per day) is run with four values of `refit` on two hourly series of `skforecast.datasets` that behave differently: the electricity demand of this [skforecast example](https://cienciadedatos.net/documentos/py29-forecasting-electricity-power-demand-python.html), which has a stable seasonal pattern, and the users of a bike sharing service, which grow over time. The last column is the change in the mean absolute error (MAE) with respect to never retraining, with an approximate 95% interval: if the interval contains 0, the difference cannot be told apart from noise.
-
-**Electricity demand (stable seasonal pattern)**: 26,304 hourly observations, 368 folds of 24 steps, first training set of 17,482 observations.
-
-| `refit`: the model is retrained | Trainings | Time | MAE | Change in MAE (95% interval) |
-|:--|--:|--:|--:|--:|
-| `False`: never | 1 | 0.6 s (1x) | 262.5 | reference |
-| `30`: every 30 days | 13 | 2.7 s (4x) | 263.4 | +0.4% (-2.2 to +3.3) |
-| `7`: every 7 days | 53 | 9.1 s (14x) | 261.4 | -0.4% (-2.6 to +2.1) |
-| `True`: every day | 368 | 59.6 s (93x) | 258.7 | -1.4% (-4.2 to +1.5) |
-
-**Bike sharing users (growing over time)**: 17,544 hourly observations, 366 folds of 24 steps, first training set of 8,760 observations.
-
-| `refit`: the model is retrained | Trainings | Time | MAE | Change in MAE (95% interval) |
-|:--|--:|--:|--:|--:|
-| `False`: never | 1 | 0.6 s (1x) | 93.4 | reference |
-| `30`: every 30 days | 13 | 2.0 s (3x) | 71.1 | -23.9% (-28.3 to -19.5) |
-| `7`: every 7 days | 53 | 6.8 s (11x) | 70.2 | -24.9% (-29.3 to -20.4) |
-| `True`: every day | 366 | 45.0 s (72x) | 70.7 | -24.4% (-29.1 to -19.6) |
-
-<small>`ForecasterRecursive` with a LightGBM regressor and 24 lags, expanding training set. Median time of 3 runs with skforecast 0.28.0 and LightGBM 4.7.0 on a 4-core Linux machine. Intervals from a block bootstrap of the folds.</small>
+A [comparison of four refit strategies](../user_guides/backtesting.ipynb#which-strategy-should-i-use) on two series, a stable one and one that grows over time, with a LightGBM regressor, shows that:
 
 - **The cost grows with the number of trainings**: retraining at every fold takes 70 to 90 times longer than training once.
 
@@ -317,5 +262,5 @@ As an illustration, the same backtesting (`steps=24`, one fold per day) is run w
 ## Next steps
 
 - [Quick start](../quick-start/quick-start-skforecast.ipynb): train a forecaster and predict in a few lines.
-- [Backtesting](../user_guides/backtesting.ipynb): the strategies above, with code.
+- [Backtesting](../user_guides/backtesting.ipynb): every strategy above, with code.
 - [Probabilistic forecasting](../user_guides/probabilistic-forecasting-overview.md): prediction intervals and distributions.

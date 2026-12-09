@@ -1,6 +1,6 @@
 # User Guides
 
-Every feature of skforecast explained with runnable examples, grouped by topic.
+Every feature of skforecast explained with runnable examples, grouped by topic. New to forecasting? Start with the [Introduction to forecasting](../introduction-forecasting/introduction-forecasting.md).
 
 <!-- The cards below are generated at build time from the `User Guides` entry
      of `nav` in mkdocs.yml and tools/docs/hooks/toc_cards.yml by
