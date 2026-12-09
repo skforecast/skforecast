@@ -229,4 +229,19 @@ BACKEND_CONTRACTS = {
             "kwargs": ["h", "quantiles", "past", "known"],
         },
     ],
+    "ciproto": [
+        {
+            "target": "continuousintelligence:load_model",
+            "n_positional": 1,
+            "kwargs": ["device", "revision", "tta_overrides"],
+        },
+        {"target": "continuousintelligence:Forecaster.quantiles"},
+        {
+            "target": "continuousintelligence:Forecaster.forecast",
+            "kwargs": [
+                "history", "horizon", "past_covariates", "future_covariates",
+                "categorical_past", "categorical_future", "timestamps", "freq",
+            ],
+        },
+    ],
 }
