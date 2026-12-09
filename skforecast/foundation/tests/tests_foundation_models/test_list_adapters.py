@@ -29,6 +29,7 @@ def test_list_adapters_output():
         ("TimestralAdapter", "mistralai/Timestral-28M"),
         ("TimeH2OAdapter", "h2oai/timeh2o-v1"),
         ("ChakraTSAdapter", "yhatlabs/ChakraTS-OS-10M"),
+        ("CIprotoAdapter", "ContinuousIntelligence/ci-proto"),
     ]
 
     assert all(isinstance(info, FoundationModelInfo) for info in adapters)
