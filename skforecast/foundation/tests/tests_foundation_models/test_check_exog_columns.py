@@ -22,7 +22,8 @@ from skforecast.foundation._adapters import (
     ChakraTSAdapter,
     CIprotoAdapter,
 )
-from .fixtures_adapters import y, y_wide, exog_shared, FakePipeline
+from .fixtures_adapters import y, y_wide, exog_shared
+from .fixtures_chronos import FakePipeline
 
 
 # Fixtures

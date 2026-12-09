@@ -1,7 +1,7 @@
 # Backend API used by each foundation model adapter
 # ==============================================================================
 # For every entry of `adapters.toml`, the symbols of the backend library that
-# the adapter in `skforecast/foundation/_adapters.py` imports and the arguments
+# the adapter in `skforecast/foundation/_adapters/` imports and the arguments
 # it passes to them. `test_contract.py` compares them with the signatures of
 # the installed backend, so a rename in a new release of the backend is
 # detected without downloading any weights.
@@ -9,8 +9,8 @@
 # Update this file whenever an adapter changes how it calls its backend. To
 # list the calls of the adapters:
 #
-#     grep -n "self._model\.\|self._pipeline\.\|self._forecast_obj\." \
-#         skforecast/foundation/_adapters.py
+#     grep -rn "self._model\.\|self._pipeline\.\|self._forecast_obj\." \
+#         skforecast/foundation/_adapters/
 #
 # Keys of each call:
 #

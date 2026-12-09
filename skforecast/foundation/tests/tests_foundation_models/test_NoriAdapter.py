@@ -14,10 +14,10 @@ from .fixtures_adapters import (
     exog,
     y_dict,
     y_range,
-    FakeNoriRegressor,
     prepare_fit_args,
     prepare_predict_args,
 )
+from .fixtures_nori import FakeNoriRegressor
 
 
 # ==============================================================================

@@ -12,9 +12,9 @@ from skforecast.foundation._adapters import T0Adapter
 from skforecast.foundation._foundation_model import FoundationModel
 from .fixtures_adapters import (
     y, exog,
-    FakeT0Forecaster,
     prepare_fit_args, prepare_predict_args
 )
+from .fixtures_t0 import FakeT0Forecaster
 
 
 # ==============================================================================

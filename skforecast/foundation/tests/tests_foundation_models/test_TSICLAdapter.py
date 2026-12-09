@@ -12,9 +12,9 @@ from skforecast.foundation._adapters import TSICLAdapter
 from skforecast.exceptions import LicenseWarning
 from .fixtures_adapters import (
     y, exog, y_wide, y_dict, exog_shared,
-    FakeTSICL,
     prepare_fit_args, prepare_predict_args
 )
+from .fixtures_tsicl import FakeTSICL
 
 
 # ==============================================================================
@@ -430,7 +430,7 @@ def test_TSICLAdapter_predict_caches_resolved_device_across_calls(monkeypatch):
     multiple predict calls (the resolved device is cached), and that it
     is re-invoked after `set_params(device=...)` invalidates the cache.
     """
-    import skforecast.foundation._adapters as adapters_module
+    import skforecast.foundation._adapters._tsicl as adapters_module
 
     call_count = {"n": 0}
     original = adapters_module._resolve_torch_device

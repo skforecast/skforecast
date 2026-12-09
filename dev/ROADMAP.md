@@ -165,7 +165,6 @@ publicada (P1.1 de la sección 11) y hay que pasar `/release-note consolidate`.
 | FE-02 | `past_only_exog` en `backtesting_foundation` y `bayesian_search_foundation` | P3 | | S | No empezado (BUG-10, requisito, hecho en #1479) | R27 §3 |
 | GAP-foundation-backtesting-interval | `interval` en `backtesting_foundation` (hoy solo `quantiles`) | P3 | BUG-06 | S | Después de BUG-06 | R27 §6 |
 | PERF-01 | `backtesting_foundation` llama al modelo una vez por fold aunque es zero-shot (3,4 veces más rápido con una serie, nada con 50) | P3 | | M | No empezado | R27 §4; R27-repro/PERF-01.py |
-| FOUND-adapters-split | Dividir `foundation/_adapters.py` (8.654 líneas, 14 adaptadores) en un paquete `_adapters/` con un módulo por adaptador, sin cambiar la API pública ni la ruta `skforecast.foundation._adapters`, para que los forecasters guardados sigan cargando | P3 | | S | No empezado. Sin bloqueo: #1532, la última PR que añadía un adaptador al mismo archivo, está fusionada (#1582). Una PR solo de movimiento | [detalle](roadmap_detalle/FOUND-adapters-split.md) |
 | FOUND-adapter-helpers | Unificar código repetido y nombres internos en los adaptadores, sin cambiar la API pública: el aviso de covariables constantes (Timestral y TimeH2O), `_validate_predict_kwargs` (cinco copias), las ramas para un exog `pd.Series`, que nunca llega, y los nombres de los helpers de covariables | P3 (propuesta, por valorar) | | S | No empezado. Propuesta, por valorar: sale de la implementación del adaptador TimeH2O (2026-12-01) | [detalle](roadmap_detalle/FOUND-adapter-helpers.md) |
 | FOUND-ci-ideas | XC-7 (invariantes genéricas en el smoke), XC-12 (carril de CI con la versión mínima de cada backend), matriz del workflow generada desde `adapters.toml` | P4 | | S a M | Ideas sin plan propio | FAR `evidence/cross_cutting.md`; `10_docs_ci.md` §8 |
 | FOUND-t0-options | Opciones de `tfc-t0` que #1478 dejó en el valor por defecto: `symmetric_averaging`, `clip_nonnegative`, `snap_integers`, covariables HISTORICAL, `drop_constant_covariates` (T0-P8, D5) | P4 | | S | Pospuesto en #1478 | `91a8d2f13:dev/foundation_adapters_review/01_t0.md`; `evidence/t0/options_060.log` |
@@ -504,9 +503,14 @@ orden de la subsección "Rendimiento y numpy interno".
 - **C4. Planes de foundation:** D-FAR, FOUND-plan-02 (con MAINT-far-freeze-files), después 03,
   04, 05, 06 y 09 en cualquier orden, y 07 antes de 08 (MAINT-numpy-timedelta-warning
   puede ir antes, por separado, y 07 lo da por hecho); al final, FOUND-plan-10-rerun. FOUND-plan-10-ci es independiente.
-  FOUND-adapters-split va antes que FOUND-plan-02, BUG-04 y FOUND-adapter-helpers, y no en
-  paralelo con ningún otro cambio de los adaptadores: con un módulo por adaptador, cada plan
-  toca solo el suyo (orden propuesto, por valorar).
+  Cada adaptador tiene su módulo en `foundation/_adapters/` (FOUND-adapters-split, #1585),
+  así que cada plan toca solo el suyo. Tres scripts de
+  `dev/foundation_adapters_review/evidence/` sustituyen un nombre en
+  `skforecast.foundation._adapters` y tienen que hacerlo en el módulo del adaptador antes de
+  reutilizarse en FOUND-plan-07, 08, 09 y 10-rerun: `tabicl/proto_fixes.py` y
+  `tabicl/verification/verify_tabicl.py` (`adapters.contextlib`, en `_adapters._tabicl`), que
+  no fallan pero dejan de tener efecto, y `nori/verification/verify_nori.py` (`mod.np`,
+  en `_adapters._nori`), que falla con `AttributeError`.
 - **C5. Backtesting foundation:** BUG-06 antes de GAP-foundation-backtesting-interval y de
   FE-05. FE-02 y PERF-01 tocan también `backtesting_foundation`: seguidas, no en paralelo con
   BUG-06.
@@ -1037,6 +1041,26 @@ Se vacía al publicar la 0.28.0. Todo fusionado en `0.28.x`.
   propios kernels).
   Lo que queda, en BUG-found-bool-exog-nan, BUG-found-exog-dtype-mismatch y
   FOUND-adapter-helpers. No tuvo fila propia.
+- FOUND-adapters-split: #1585. `foundation/_adapters.py` (8.654 líneas, 14 adaptadores) pasa
+  a ser el paquete `foundation/_adapters/`, con un módulo por adaptador (los dos de TimesFM
+  comparten `_timesfm.py`) y el registro en su `__init__.py`. `_resolve_torch_device` pasa a
+  `foundation/_utils.py` y `_adapter_base.py` no se mueve. Es solo movimiento: los bloques
+  movidos, unidos en su orden original, reproducen byte a byte el archivo anterior. La ruta
+  `skforecast.foundation._adapters.<Clase>` se conserva y un test la fija: cargan los 45
+  archivos guardados con el código anterior (los 14 adaptadores con joblib, pickle y
+  cloudpickle, y Chronos-2 tras `predict`). Un forecaster guardado después no carga en una
+  versión anterior a la 0.28.0.
+  `docs/api/FoundationModel.md` no cambia y genera las mismas anclas. El tiempo propio de
+  importar los adaptadores pasa de 1,4 a 7,2 ms, sobre unos 1.720 ms de
+  `import skforecast.foundation` (Windows, Python 3.13). Con los backends reales: los 14
+  jobs de `foundation-backends.yml` pasan sobre la rama (ejecución 48336834732,
+  2026-12-09), y la guía de modelos foundation se ejecutó ese día en CUDA con 10 de los 14
+  modelos, con el mismo error de backtesting que el guardado (diferencias de hasta el
+  0,17 %); sin ejecutar allí Moirai, TabPFN-TS y TiRex-2 (backends no instalados) ni T0
+  (`tfc-t0` 0.3.2, anterior al mínimo). Los backends simulados de los tests se reparten
+  igual: cada adaptador tiene su `fixtures_<adaptador>.py`, y `fixtures_adapters.py` (antes
+  1.254 líneas) conserva lo que comparten varios. La fila retirada y su detalle se leen en
+  el historial (`git show 6e565292d:dev/roadmap_detalle/FOUND-adapters-split.md`).
 - PERF-predict-numpy, bloque A: #1516.
 - PERF-multiseries-names-pyarrow: #1530 (`predict` y backtesting de multiserie, del 21 al 86 %,
   mismos resultados; informe en MSPERF `MEDIDAS.md` §17). Hallazgos previos sin tocar, en MSPERF
