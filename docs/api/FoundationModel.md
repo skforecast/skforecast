@@ -1,5 +1,7 @@
 # `FoundationModel`
 
+**User guide:** [Forecasting with foundation models](../user_guides/foundation-forecasting-models.ipynb)
+
 ::: skforecast.foundation._foundation_model.FoundationModel
 ::: skforecast.foundation._adapters.ChronosAdapter
     options:
