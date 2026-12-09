@@ -12,15 +12,12 @@ borra con la PR que cierre la fila.
   página de introducción (DOC-intro-forecasting-review): se busca la mejor solución, aunque
   suponga rediseñar y borrar, no retocar lo que hay.
 - **Estado**: en la rama `docs/forecasting-animations` (sin pull request) están el módulo
-  común `docs/animations/skf-lags.js` y las cuatro animaciones: `training-matrix.html`
-  (sección 4.1), `recursive-forecasting.html` (sección 4.2), `direct-forecasting.html`
-  (sección 4.3) y `exogenous-variables.html` (sección 4.4). Javier dio por buenas las tres
-  primeras el 2026-12-08 y la cuarta el 2026-12-09. Ninguna página las usa todavía y no
-  se ha borrado ninguna imagen. Faltan los cambios en las páginas (sección 6), el borrado
-  (sección 7) y la nota de versión.
-- **Primer paso**: los cambios en las cinco páginas de la sección 6, que Javier aún no ha
-  pedido. Antes hay que decidir la tabla "recursive vs direct" y el encabezado
-  "Exogenous variables (features)" de la introducción (secciones 6 y 8).
+  común `docs/animations/skf-lags.js`, las cuatro animaciones (secciones 4.1 a 4.4), que
+  Javier dio por buenas el 2026-12-08 (las tres primeras) y el 2026-12-09 (la cuarta), los
+  cambios en las cinco páginas (sección 6), el borrado de las nueve imágenes (sección 7)
+  y la nota de versión, en "Documentation" de la 0.28.0, sin enlace a la pull request.
+- **Falta**: que Javier revise las páginas y pida la pull request; al abrirla, añadir su
+  enlace a la nota de versión y mover la fila a la sección 13 del roadmap.
 - **El ejemplo de la cuarta** se queda como está (Javier, 2026-12-08), aunque en él `temp`
   sea combinación lineal exacta de los lags (sección 8).
 - **Decidido por Javier el 2026-12-08** para la segunda: el escenario de 1280 por 560, la
@@ -42,10 +39,6 @@ borra con la PR que cierre la fila.
   cada tipo sobre la corregida y, a petición de Javier, dos de quien se inicia en
   forecasting; los dos ajustes de ritmo que salieron de la última no han pasado otra
   (sección 4.4).
-- **Para la página** (sección 6), de esas dos últimas lecturas: el párrafo que precede a la
-  animación recursiva habla de *t+n-1* y *t+n* y no menciona los lags, que es un solo
-  modelo, el riesgo ni que `ForecasterRecursive` hace el bucle; conviene reescribirlo al
-  incrustarla.
 - **Duración**: 45,2 s la primera, 45,6 s la segunda, 46,4 s la tercera y 52,3 s la
   cuarta, por encima del criterio de la sección 2 ("de 30 a 45 segundos", subido por
   Javier el 2026-12-07); en la tercera Javier prefiere la pausa tras el entrenamiento a
@@ -57,10 +50,15 @@ borra con la PR que cierre la fila.
   `iframe` de la sección 5 (la segunda, con `--skf-ratio: 0.4375`; la cuarta, con
   `--skf-ratio: 0.515625`) en un sitio de prueba de MkDocs Material fuera del repositorio,
   con el tema sincronizado.
-- **Sin comprobar**: las animaciones dentro del sitio completo de la documentación, en un
-  teléfono real y con una persona que no sepa de forecasting.
-- **Esfuerzo estimado** de lo que falta: uno o dos días para las páginas, el borrado y la
-  nota de versión.
+- **Comprobado el 2026-12-09**: el sitio completo se construye con `mkdocs build` sin
+  avisos de enlaces ni de anclas (mkdocs 1.6.1, mkdocs-material 9.7.7, mkdocs-jupyter
+  0.26.3); las cinco páginas vistas en ese sitio con Chrome, a 1440 píxeles (la
+  introducción en claro; las tres guías y la de parámetros en oscuro) y la introducción a
+  390; ningún fichero del repositorio, fuera de `dev/`, nombra las imágenes borradas.
+- **Sin comprobar**: las páginas en un teléfono real y con una persona que no sepa de
+  forecasting; si alguna página de fuera del repositorio enlaza las imágenes borradas; y
+  el texto nuevo de la introducción no ha pasado una lectura de agentes como las de las
+  animaciones.
 - **Sin decidir**: las preguntas de la sección 8.
 
 ## 1. Por qué
@@ -774,30 +772,54 @@ Lo que las lecturas señalan y no se ha cambiado:
   sacan con el Chrome y el `puppeteer-core` de esa herramienta, abriendo la página con
   `?t=<segundos>&theme=light|dark`; en el entorno local no hay Playwright.
 
-## 6. Cambios en las páginas
+## 6. Cambios en las páginas (hechos el 2026-12-09)
 
 | Página | Cambio |
 |---|---|
-| `introduction-forecasting/introduction-forecasting.md` | "Machine learning for forecasting": `training-matrix.html` en lugar del GIF de 2021 y del diagrama de entrenamiento. "Single-step forecasting" deja de ser sección propia, porque predecir un paso es el final de esa animación (su ancla no tiene enlaces entrantes ni impresiones). Secciones recursiva y directa: una animación cada una, sin diagrama ni GIF. "Exogenous variables": `exogenous-variables.html`. En "Multi-step forecasting", una tabla de tres filas "recursive vs direct" (modelos que se entrenan, si usa sus propias predicciones, coste) |
-| `user_guides/autoregressive-forecaster.ipynb` | `recursive-forecasting.html` en lugar del diagrama y del GIF; `training-matrix.html` en lugar de la matriz con exógenas |
-| `user_guides/direct-multi-step-forecasting.ipynb` | `direct-forecasting.html` en lugar del diagrama, del GIF y del diagrama de matrices; para el detalle de las matrices por paso, enlace a `faq/how-forecasters-create-training-matrices.md` |
+| `introduction-forecasting/introduction-forecasting.md` | "Machine learning for forecasting": `training-matrix.html` en lugar del GIF de 2021 y del diagrama de entrenamiento, tras el párrafo del entrenamiento, que ahora dice "this matrix, or training table" (la palabra de la animación) y acaba con cómo se predice el siguiente valor. "Single-step forecasting" ya no es sección. "Multi-step forecasting": tabla de tres filas "Recursive" frente a "Direct" (modelos que se entrenan, predicciones usadas como lags, coste). Secciones recursiva y directa: una animación cada una y el párrafo reescrito. "Exogenous variables": `exogenous-variables.html` |
+| `user_guides/autoregressive-forecaster.ipynb` | `recursive-forecasting.html` en lugar del diagrama y del GIF; `training-matrix.html` en lugar de la matriz con exógenas. El texto no cambia |
+| `user_guides/direct-multi-step-forecasting.ipynb` | `direct-forecasting.html` en lugar del diagrama, del GIF y del diagrama de matrices; la frase de las matrices dice que los modelos comparten los lags y cada uno tiene su objetivo, y enlaza a `faq/how-forecasters-create-training-matrices.html#forecasterdirect` |
 | `user_guides/exogenous-variables.ipynb` | `exogenous-variables.html` en lugar del PNG de 2021 |
-| `quick-start/forecaster-parameters.md` | `training-matrix.html` en el apartado de lags |
+| `quick-start/forecaster-parameters.md` | `training-matrix.html` en el apartado de lags, antes del enlace a la introducción |
 
-En la sección "Exogenous variables (features)" de la introducción, "features" es sinónimo
-de exógenas en el encabezado, mientras que la animación llama "features X" a todas las
-columnas (lags y `temp`), como las otras tres: conviene revisar el encabezado sin cambiar
-su ancla, que tiene el id fijado. El `figcaption` de la figura actual ("5 lags") se va con
-ella.
+Decidido por Javier el 2026-12-09, sobre cuatro propuestas:
 
-Al tocar esas celdas de texto se resuelven 7 de las 23 imágenes sin `alt` de
-DOC-notebook-img-alt (las de las guías recursiva, directa y de exógenas) y la de
-`forecaster-parameters.md`. Las anclas con el id fijado de la introducción no cambian.
+- **La tabla "Recursive" frente a "Direct"** se pone, en la entrada de "Multi-step
+  forecasting", antes de las dos subsecciones: dice en qué fijarse en las dos animaciones.
+- **El encabezado "Exogenous variables (features)" pasa a "Exogenous variables"**, con el
+  mismo id (`#exogenous-variables-features`): la animación llama "features X" a todas las
+  columnas, lags incluidos. Ese id es una de las seis anclas con impresiones de
+  DOC-intro-forecasting-review, la menor (46 en 6 meses, ninguna en `latest`, sin clics),
+  y aquella revisión no tocó el texto de esos encabezados: esto no se dijo al proponer el
+  cambio. La guía de usuario conserva su título, "Exogenous variables (features)".
+- **"Single-step forecasting" deja de ser sección**: predecir un paso es el final de la
+  primera animación, y su ancla (`#single-step-forecasting`) no tiene enlaces entrantes ni
+  impresiones. Los demás ids de encabezado de la página no cambian.
+- **El párrafo de la recursiva se reescribe**: parte del modelo que predice un valor, dice
+  que es un solo modelo aplicado una vez por paso, que cada predicción se usa como lag,
+  que un error puede heredarse y que `ForecasterRecursive` lo automatiza. Conserva en
+  negrita "recursive forecasting" y el nombre "recursive multi-step forecasting", los
+  términos con clics.
 
-## 7. Lo que se borra
+Además, de las lecturas de las animaciones (secciones 4.2 a 4.4):
 
-Los nueve archivos de la sección 1, de `docs/img/`. Solo los usan las cinco páginas de la
-sección 6 (comprobado el 2026-12-06 buscando cada nombre en `docs/`).
+- **El párrafo de la directa** pone el ejemplo de 3 valores y 3 modelos (decía 5), nombra
+  la última ventana ("the last window", el título de la fila de la animación) y dice que
+  el número de pasos se fija al crear el forecaster.
+- **Una frase tras la animación directa** avisa de que las dos estrategias dan las mismas
+  predicciones con la serie de las animaciones, y de que con datos reales suelen diferir.
+  Es lo que el último lector dio como más grave (sección 4.3).
+- **Los `iframe`** llevan un `title` que describe la animación, y `--skf-ratio` de
+  `0.4375` (recursiva) y `0.515625` (exógenas).
+
+Con esto desaparecen 7 de las 23 imágenes sin `alt` de DOC-notebook-img-alt (las de las
+guías recursiva, directa y de exógenas) y la de `forecaster-parameters.md`.
+
+## 7. Lo que se borra (hecho el 2026-12-09)
+
+Los nueve archivos de la sección 1, de `docs/img/`. Solo los usaban las cinco páginas de la
+sección 6 (comprobado el 2026-12-06 y otra vez el 2026-12-09, antes de borrar, buscando
+cada nombre en los ficheros del repositorio).
 
 Costes aceptados: estas páginas se quedan sin imágenes indexables en este bloque (el
 contenido de un `iframe` no cuenta como imagen, y no hay datos de búsqueda de imágenes), y
@@ -842,8 +864,6 @@ sin JavaScript no se ve nada, como ya ocurre en las otras cinco páginas con ani
   objetivos, lo nuevo, mientras sus lags viajan deprisa. Sin efecto visible: el fundido
   final dura 0,8 s en la primera y 0,7 s en las otras, y el margen izquierdo de la tabla
   de entrenamiento es de 40 píxeles en la primera y de 44 en las otras.
-- **La tabla "recursive vs direct"** de la introducción añade contenido a una página que
-  debe ser ligera: tres filas, por valorar.
 - **El directo con exógenas** no aparece en ninguna animación (sus columnas son por paso).
   Se deja a la FAQ de matrices, salvo que se quiera una quinta escena.
 - **Los tres diagramas PNG de la guía de backtesting** (2021 y 2022) siguen con el estilo
