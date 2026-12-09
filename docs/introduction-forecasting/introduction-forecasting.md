@@ -12,6 +12,8 @@ This transformation is essential for machine learning models to **capture the de
 
 Once data have been rearranged into this matrix, or training table, any regression model can be trained to predict the next value (step) of the series. During model training, every row is considered a separate data instance, where the values of the lags are the predictors and the value of the series that follows them is the target. To predict the next value, the last values of the series form a new row, and the trained model predicts from it.
 
+In skforecast, this work is done by a **forecaster**: an object that wraps the regression model, builds the training table from the series, trains the model and builds the rows needed to predict (see [Forecasters](#forecasters)).
+
 <div class="skf-anim-embed">
   <iframe src="../animations/training-matrix.html" title="Animation: a time series is transformed into a training table of lags, a model is trained and it predicts the next value" loading="lazy" allowfullscreen></iframe>
 </div>
@@ -26,22 +28,24 @@ When working with time series, it is seldom needed to predict only the next elem
 | | Recursive | Direct |
 |:--|:--|:--|
 | Models trained | One | One per step to predict |
-| Predictions used as lags | Yes: an error can be inherited by later steps | No |
+| Predictions used as lags | Yes: errors can accumulate from step to step | No: errors do not accumulate |
 | Cost | Lower: a single training | Higher: the number of models grows with the number of steps |
 
 
 ### Recursive multi-step forecasting { #recursive-multi-step-forecasting }
 
-A model trained as described above predicts only the next value of the series. To predict several steps, **recursive forecasting** (also known as recursive multi-step forecasting) applies that single model once per step. The lags of the second step include the first step, whose real value is not yet known, so the prediction takes its place: **each new prediction is used as a lag to predict the next step**. In exchange, an error in one prediction can be inherited by the steps that follow. The [`ForecasterRecursive`](../user_guides/autoregressive-forecaster.ipynb) class automates this process.
+A model trained as described above predicts only the next value of the series. To predict several steps, **recursive forecasting** (also known as recursive multi-step forecasting) applies that single model once per step. The lags of the second step include the first step, whose real value is not yet known, so the prediction takes its place: **each new prediction is used as a lag to predict the next step**. In exchange, an error in one prediction can be inherited by the steps that follow, which is known as **error accumulation**. The `ForecasterRecursive` class automates this process.
 
 <div class="skf-anim-embed" style="--skf-ratio: 0.4375">
   <iframe src="../animations/recursive-forecasting.html" title="Animation: recursive multi-step forecasting, a single model predicts three days using its own previous predictions as lags" loading="lazy" allowfullscreen></iframe>
 </div>
 
+**User guide:** [Recursive multi-step forecasting](../user_guides/autoregressive-forecaster.ipynb)
+
 
 ### Direct multi-step forecasting { #direct-multi-step-forecasting }
 
-Direct multi-step forecasting consists of **training a different model for each step** of the forecast horizon. For example, to predict the next 3 values of a time series, 3 different models are trained, one for each step. All of them receive the same lags, the last observed values of the series (the last window), so no prediction is used as a lag and the **predictions are independent of each other**. In exchange, there are as many models to train as steps, and the number of steps is set when the forecaster is created. This entire process is automated in the [`ForecasterDirect`](../user_guides/direct-multi-step-forecasting.ipynb) class.
+Direct multi-step forecasting consists of **training a different model for each step** of the forecast horizon. For example, to predict the next 3 values of a time series, 3 different models are trained, one for each step. All of them receive the same lags, the last observed values of the series (the last window), so no prediction is used as a lag, errors do not accumulate from one step to the next and the **predictions are independent of each other**. In exchange, there are as many models to train as steps, and the number of steps is set when the forecaster is created. This entire process is automated in the `ForecasterDirect` class.
 
 <div class="skf-anim-embed">
   <iframe src="../animations/direct-forecasting.html" title="Animation: direct multi-step forecasting, three models predict one day each from the same lags" loading="lazy" allowfullscreen></iframe>
@@ -49,21 +53,27 @@ Direct multi-step forecasting consists of **training a different model for each 
 
 The series of these animations follows an exact pattern (each value is the value 3 days earlier plus 5), so both strategies learn it and return the same predictions. With real data they usually differ, and which one is more accurate depends on the series.
 
+**User guide:** [Direct multi-step forecasting](../user_guides/direct-multi-step-forecasting.ipynb)
+
 
 ### Multiple output forecasting
 
-Some models, such as foundation models and recurrent neural networks, **predict the whole horizon in a single pass**. This is how [`ForecasterFoundation`](../user_guides/foundation-forecasting-models.ipynb) and [`ForecasterRnn`](../user_guides/forecasting-with-deep-learning-rnn-lstm.ipynb) work.
+Some models, such as foundation models and recurrent neural networks, **predict the whole horizon in a single pass**. This is how `ForecasterFoundation` and `ForecasterRnn` work.
+
+**User guides:** [Forecasting with foundation models](../user_guides/foundation-forecasting-models.ipynb) and [Forecasting with deep learning](../user_guides/forecasting-with-deep-learning-rnn-lstm.ipynb)
 
 
 ## Exogenous variables { #exogenous-variables-features }
 
-Exogenous variables are predictors other than the series itself, such as calendar, weather or price variables, and **their future values must be known** for the forecast horizon. Including them can **enhance the accuracy of forecasts**.
+Exogenous variables, also called exogenous features, are predictors other than the series itself, such as calendar, weather or price variables, and **their future values must be known** for the forecast horizon. Including them can **enhance the accuracy of forecasts**.
 
-In skforecast, [exogenous variables](../user_guides/exogenous-variables.ipynb) can be included as predictors in most forecasters (see the [table of forecasters](#forecasters)). They must be provided both when training and when predicting.
+In skforecast, exogenous variables can be included as predictors in most forecasters (see the [table of forecasters](#forecasters)). They must be provided both when training and when predicting.
 
 <div class="skf-anim-embed" style="--skf-ratio: 0.515625">
   <iframe src="../animations/exogenous-variables.html" title="Animation: an exogenous variable is one more column of the training table, and its future values are needed to predict" loading="lazy" allowfullscreen></iframe>
 </div>
+
+**User guide:** [Exogenous variables](../user_guides/exogenous-variables.ipynb)
 
 
 ## Forecasting with statistical models
@@ -82,7 +92,9 @@ Key characteristics of statistical models:
 
 Statistical models are particularly well-suited for **univariate forecasting** with clear trend and seasonal patterns, and when **interpretability** is a priority. However, they may struggle with highly complex, non-linear relationships where machine learning approaches excel.
 
-The [`ForecasterStats`](../user_guides/forecasting-statistical-models.ipynb) class in skforecast provides a unified interface for statistical models, allowing them to be used with the same API as machine learning forecasters, including backtesting and hyperparameter tuning capabilities.
+The `ForecasterStats` class in skforecast provides a unified interface for statistical models, allowing them to be used with the same API as machine learning forecasters, including backtesting and hyperparameter tuning capabilities.
+
+**User guide:** [Forecasting with statistical models](../user_guides/forecasting-statistical-models.ipynb)
 
 
 ## Global forecasting models { #global-forecasting-models }
@@ -101,25 +113,33 @@ Skforecast implements several strategies to build global forecasting models. A c
 
 In **independent multi-series forecasting**, a single model is trained using all time series, but each series is treated independently: past values of one series are not used to predict another. Modeling them together is still beneficial when the series share similar temporal dynamics. For example, sales of products A and B in the same store may not be directly related, but both are influenced by the same underlying store-level patterns. To predict the next *n* steps, the strategy of [recursive multi-step forecasting](#recursive-multi-step-forecasting) is applied.
 
-The [`ForecasterRecursiveMultiSeries`](../user_guides/independent-multi-time-series-forecasting.ipynb) class covers this process.
+The `ForecasterRecursiveMultiSeries` class covers this process.
+
+**User guide:** [Independent multi-series forecasting](../user_guides/independent-multi-time-series-forecasting.ipynb)
 
 ### Dependent multi-series forecasting (multivariate time series)
 
 In **dependent multi-series forecasting** (also known as **multivariate time series forecasting**), all series are modeled jointly under the assumption that each series depends not only on its own past values, but also on the past values of the other series. A typical example is the set of sensor readings (such as flow, temperature, and pressure) collected from an industrial machine like a compressor, where the variables influence each other over time.
 
-Using the [`ForecasterDirectMultiVariate`](../user_guides/dependent-multi-series-multivariate-forecasting.ipynb) class, it is possible to easily build machine learning models for **multivariate forecasting**.
+Using the `ForecasterDirectMultiVariate` class, it is possible to easily build machine learning models for **multivariate forecasting**.
+
+**User guide:** [Dependent multi-series forecasting (multivariate forecasting)](../user_guides/dependent-multi-series-multivariate-forecasting.ipynb)
 
 ### Forecasting with foundation models
 
 **Foundation models**, such as Chronos-2, TimesFM or Moirai-2, are pre-trained on large collections of time series from many domains. They forecast any number of series in a single call **without training** (zero-shot), which makes them a strong option even for short or new series. In exchange, they need more computing resources to predict, usually a GPU.
 
-The [`ForecasterFoundation`](../user_guides/foundation-forecasting-models.ipynb) class integrates them with the rest of skforecast, so they can be backtested and compared with any other forecaster.
+The `ForecasterFoundation` class integrates them with the rest of skforecast, so they can be backtested and compared with any other forecaster.
+
+**User guide:** [Forecasting with foundation models](../user_guides/foundation-forecasting-models.ipynb)
 
 ### Forecasting with deep learning
 
 **Deep learning** models, such as recurrent neural networks (RNN and LSTM), can learn **non-linear relationships and complex temporal patterns** from several series at once, but they need more data and more tuning than the other options.
 
-Using the [`ForecasterRnn`](../user_guides/forecasting-with-deep-learning-rnn-lstm.ipynb) class, it is possible to easily build machine learning models using **deep learning**.
+Using the `ForecasterRnn` class, it is possible to easily build machine learning models using **deep learning**.
+
+**User guide:** [Forecasting with deep learning](../user_guides/forecasting-with-deep-learning-rnn-lstm.ipynb)
 
 
 ## Classification forecasting { #forecasting-classification }
@@ -136,7 +156,9 @@ Common use cases include:
 
 - **Threshold crossing:** Forecasting if electricity demand will exceed a specific limit (Binary classification).
 
-The [`ForecasterRecursiveClassifier`](../user_guides/autoregressive-classification-forecasting.ipynb) class in skforecast is designed specifically to handle these scenarios, allowing users to apply standard scikit-learn classifiers to time series problems.
+The `ForecasterRecursiveClassifier` class in skforecast is designed specifically to handle these scenarios, allowing users to apply standard scikit-learn classifiers to time series problems.
+
+**User guide:** [Classification forecasting](../user_guides/autoregressive-classification-forecasting.ipynb)
 
 
 ## Forecasters { #forecasters }
@@ -167,7 +189,7 @@ There are **several types of forecasters**, each suited to a different combinati
 [ForecasterRecursiveClassifier]: ../user_guides/autoregressive-classification-forecasting.ipynb
 [ForecasterEquivalentDate]: ../user_guides/forecasting-baseline.ipynb
 
-To see how these model families compare on real data, read [Comparing forecasting models](../user_guides/comparing-forecasting-models.ipynb).
+The name of each forecaster links to its user guide. To see how these model families compare on real data, read [Comparing forecasting models](../user_guides/comparing-forecasting-models.ipynb).
 
 To understand what can be done when initializing a forecaster with **skforecast** visit [Forecaster parameters](../quick-start/forecaster-parameters.md) and [Forecaster attributes](../quick-start/forecaster-attributes.ipynb).
 
