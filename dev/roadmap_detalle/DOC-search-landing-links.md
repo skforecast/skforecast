@@ -63,14 +63,22 @@ borra con la PR que cierre la fila.
   ARIMA y FAQ de CRPS vistas en Chrome, en claro y en oscuro.
 - **Sin datos**: la exportación no cruza consultas con páginas ni dice qué enlaces se
   pulsan; no hay datos de scroll (DOC-analytics-review).
-- **Visto al leer las páginas y no tocado** (no es parte de esta fila; por valorar):
-  - FAQ de CRPS: dice que el CRPS "measures the area between the two CDFs", pero la
-    fórmula que da es la integral del cuadrado de la diferencia; y termina con "The
-    skforecast team is working on validating the implementation of the CRPS function",
-    sin fecha.
-  - Guías de ETS y ARIMA: la nota de backtesting dice que el reajuste es obligatorio
-    ("Because refitting is mandatory") y, dos frases antes, que `refit=True` es
-    "typically required"; la guía de modelos estadísticos tiene una sección sobre
-    `freeze_params`.
-  - `quick-start/ai-assisted-forecasting.md` usa rayas largas en las listas, contra la
-    regla de estilo de la documentación.
+- **Visto al leer las páginas** (no es parte de esta fila; Javier decidió el 2026-12-09
+  qué se corregía en esta rama):
+  - Corregido en esta rama, FAQ de CRPS (4 celdas de texto, sin ejecutar el cuaderno):
+    decía que el CRPS "measures the area between the two CDFs", cuando la fórmula que da
+    es la integral del cuadrado de la diferencia, y lo mismo en los pasos de cálculo;
+    ahora dice lo que dice la fórmula. Y terminaba con "The skforecast team is working
+    on validating the implementation of the CRPS function", sin fecha: ahora explica de
+    dónde sale la diferencia con `properscoring` (un 0,15 %), que es la integración
+    numérica de `crps_from_quantiles`. Las medidas y la propuesta de hacerla exacta
+    están en MAINT-crps-quantiles-exact. La leyenda del GIF de esa página sigue diciendo
+    "Area between step functions" (DOC-notebook-img-redo).
+  - Corregido en esta rama: `quick-start/ai-assisted-forecasting.md` usaba rayas largas
+    en 15 líneas, contra la regla de estilo de la documentación; ahora llevan dos puntos
+    o coma. No cambia ninguna otra palabra.
+  - Sin tocar, por valorar. Guías de ETS y ARIMA: la nota de backtesting dice que el
+    reajuste es obligatorio ("Because refitting is mandatory") y, dos frases antes, que
+    `refit=True` es "typically required"; la guía de modelos estadísticos tiene una
+    sección sobre `freeze_params`. No tiene fila: al borrarse este fichero con la pull
+    request, se pierde si no se apunta o se corrige antes.
