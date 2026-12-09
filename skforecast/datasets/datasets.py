@@ -699,7 +699,8 @@ datasets = {
             'per country (holiday_spain, holiday_portugal, ...) flags its national '
             'public holidays, using the local date of each country. It includes '
             'real events such as the COVID-19 lockdowns of 2020 and the Iberian '
-            'blackout of 2025-04-28 (Spain has no data during the blackout).'
+            'blackout of 2025-04-28 (Spain has no data during the blackout). '
+            'France has 49 missing hours.'
         ),
         'source': (
             'Energy-Charts.info, Fraunhofer Institute for Solar Energy Systems ISE, '
