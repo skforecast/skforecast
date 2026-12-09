@@ -94,7 +94,8 @@ backend_package = "yhatmodels>=0.1.3"
 model_id = "yhatlabs/ChakraTS-OS-10M"
 secrets = ["YHAT_MODELS_TOKEN"]
 
-[ci_proto]
+# Two checkpoints of 670 MB each, downloaded together.
+[ciproto]
 adapter = "CIprotoAdapter"
 backend_package = "continuousintelligence>=0.2.0"
 model_id = "ContinuousIntelligence/ci-proto"
