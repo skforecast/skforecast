@@ -39,12 +39,6 @@ y_wide = pd.DataFrame({"s1": _y_s1, "s2": _y_s2})
 y_dict = {"s1": _y_s1.copy(), "s2": _y_s2.copy()}
 exog_shared = pd.DataFrame({"feat": np.arange(30, dtype=float)}, index=_idx_ms)
 
-# Single-column exog for predict tests (aligned to y index)
-exog_single = pd.DataFrame(
-    {"feat_a": np.arange(50, dtype=float)},
-    index=_idx_single,
-)
-
 # Air-passengers series (longer series for value-based tests)
 data = pd.Series(
     np.array([
