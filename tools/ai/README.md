@@ -185,7 +185,7 @@ budget, so do not rename these files without coordinating the change there.
   where `<name>` is the name of the adapter class without the `Adapter` suffix,
   in lowercase (`ChronosAdapter`: `adapter-chronos.md`, `TimesFM25Adapter`:
   `adapter-timesfm25.md`, `CIprotoAdapter`: `adapter-ciproto.md`). The classes
-  are those registered in `_ADAPTER_REGISTRY` (`skforecast/foundation/_adapters.py`);
+  are those registered in `_ADAPTER_REGISTRY` (`skforecast/foundation/_adapters/__init__.py`);
   a class registered under several prefixes has one file.
 - **Content of an adapter file**: everything that is specific to that adapter
   (capabilities, quantiles, backend, constructor parameters, known issues,
@@ -287,7 +287,7 @@ removed) still fails the check.
 | **Skill size in tokens** | Every `SKILL.md` ≤ 6500 tokens (whole file, frontmatter included) and every reference ≤ 5500 tokens (see "Size limits in tokens") |
 | **Version consistency** | `Version:` in `llms-base.txt` and the plugin `version` in `.claude-plugin/marketplace.json` match `__version__` in `skforecast/__init__.py`. `CITATION.cff` has no version on purpose; if one is added, it must match too |
 | **Distribution manifests** | `context7.json` and `.claude-plugin/marketplace.json` are valid JSON, every non-glob `excludeFolders` entry and the plugin `source` exist, and each Context7 rule is at most 255 characters |
-| **Foundation adapter references** | Every adapter class in `_ADAPTER_REGISTRY` has its `adapter-<name>.md` in `skills/foundation-forecasting/references/`, with its `model_id` prefixes in the first 10 lines and a mention of `adapters-common.md`; no `adapter-*.md` is left without a registered class; `adapters-common.md` exists. The registry is read from the source with `ast`, without importing skforecast |
+| **Foundation adapter references** | Every adapter class in `_ADAPTER_REGISTRY` has its `adapter-<name>.md` in `skills/foundation-forecasting/references/`, with its `model_id` prefixes in the first 10 lines and a mention of `adapters-common.md`; no `adapter-*.md` is left without a registered class; `adapters-common.md` exists. The registry is read from the source with `ast`, without importing skforecast. A registry file or a references folder that is not found fails the check, so moving either of them cannot turn it off |
 | **Imports consistency** | Every public export in subpackage `__init__.py` files appears as an import in `llms-base.txt` |
 | **File freshness** | Each generated file matches what the script would produce right now |
 
