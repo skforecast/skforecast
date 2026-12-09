@@ -5,10 +5,10 @@ import warnings
 import pytest
 import numpy as np
 from skforecast.foundation._adapters import (
-    _resolve_torch_device,
     ChronosAdapter,
     MoiraiAdapter,
 )
+from skforecast.foundation._utils import _resolve_torch_device
 from .fixtures_adapters import (
     y, y_dict,
     FakePipeline, FakeMoirai2Forecast,
@@ -319,7 +319,7 @@ def test_MoiraiAdapter_ensure_forecast_obj_calls_to_with_resolved_device():
     )
 
     with patch(
-        "skforecast.foundation._adapters._resolve_torch_device",
+        "skforecast.foundation._adapters._moirai._resolve_torch_device",
         return_value="cuda"
     ) as mock_resolve:
         with patch.dict(

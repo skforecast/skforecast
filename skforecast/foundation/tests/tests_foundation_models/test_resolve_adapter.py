@@ -1,6 +1,7 @@
 # Unit test _resolve_adapter FoundationModel
 # ==============================================================================
 import re
+import pickle
 import pytest
 from skforecast.foundation._adapters import (
     ChronosAdapter,
@@ -158,6 +159,27 @@ def test_ADAPTER_REGISTRY_contains_all_expected_entries():
     assert _ADAPTER_REGISTRY[TimesFM25Adapter._model_id_prefix] is TimesFM25Adapter
     assert _ADAPTER_REGISTRY[TimesFM3Adapter._model_id_prefix] is TimesFM3Adapter
     assert _ADAPTER_REGISTRY[TimeH2OAdapter._model_id_prefix] is TimeH2OAdapter
+
+
+@pytest.mark.parametrize(
+    "adapter_cls",
+    list(dict.fromkeys(_ADAPTER_REGISTRY.values())),
+    ids=lambda cls: cls.__name__,
+)
+def test_ADAPTER_REGISTRY_classes_are_unpickled_from_the_adapters_package(adapter_cls):
+    """
+    Test that every registered adapter class is unpickled from the reference
+    `skforecast.foundation._adapters.<AdapterClass>`. Forecasters saved when
+    all the adapters lived in a single `_adapters.py` module store that
+    reference, so the package must keep exposing the classes under it.
+    """
+    # A pickle that only holds the reference to the class (protocol 0), which
+    # is resolved in the same way as the one stored in a saved forecaster.
+    old_reference = (
+        b"cskforecast.foundation._adapters\n" + adapter_cls.__name__.encode() + b"\n."
+    )
+
+    assert pickle.loads(old_reference) is adapter_cls
 
 
 # Tests TimesFM adapters parameter surfaces
