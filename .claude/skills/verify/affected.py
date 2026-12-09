@@ -46,9 +46,10 @@ SHARED_PREFIXES = (
     "skforecast/model_selection/_utils.py",
 )
 # Modules whose tests do not follow `tests/tests_<module>/` or `tests/test_<module>.py`.
+# A key that ends with "/" covers every file of that folder, its `__init__.py` included.
 EXCEPTIONS = {
     "skforecast/foundation/_adapter_base.py": "skforecast/foundation/tests/tests_foundation_models",
-    "skforecast/foundation/_adapters.py": "skforecast/foundation/tests/tests_foundation_models",
+    "skforecast/foundation/_adapters/": "skforecast/foundation/tests/tests_foundation_models",
     "skforecast/foundation/_foundation_model.py": "skforecast/foundation/tests/tests_foundation_models",
     "skforecast/foundation/_model_info.py": "skforecast/foundation/tests/tests_foundation_models",
     "skforecast/foundation/_utils.py": "skforecast/foundation/tests/tests_foundation_models",
@@ -205,6 +206,9 @@ def tests_for_module(path, root):
 
     if path in EXCEPTIONS:
         return EXCEPTIONS[path], ""
+    for prefix, test_path in EXCEPTIONS.items():
+        if prefix.endswith("/") and path.startswith(prefix):
+            return test_path, ""
     pkg, filename = os.path.split(path)
     if filename == "__init__.py":
         if path == "skforecast/__init__.py":

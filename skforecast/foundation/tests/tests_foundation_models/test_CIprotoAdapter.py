@@ -9,11 +9,8 @@ import numpy as np
 import pandas as pd
 from skforecast.foundation import ForecasterFoundation, FoundationModel
 from skforecast.foundation._adapters import CIprotoAdapter
-from .fixtures_adapters import (
-    FakeCIprotoForecaster,
-    FakeTorch,
-    fake_continuousintelligence_module,
-)
+from .fixtures_adapters import FakeTorch
+from .fixtures_ciproto import FakeCIprotoForecaster, fake_continuousintelligence_module
 
 
 # Fixtures

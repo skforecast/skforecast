@@ -6,8 +6,9 @@
 # Contract shared by every foundation model adapter. `FoundationModel` and
 # `get_model_info` rely on it, so a change here affects all the adapters:
 # modify it only when the contract itself changes. To add a new backend,
-# subclass `_AdapterBase` in `_adapters.py`, declare every class attribute in
-# `_required_class_attributes` and register the class in `_ADAPTER_REGISTRY`.
+# subclass `_AdapterBase` in a module of its own inside `_adapters/`, declare
+# every class attribute in `_required_class_attributes`, and import the class
+# and register it in `_ADAPTER_REGISTRY` in `_adapters/__init__.py`.
 
 from __future__ import annotations
 from abc import ABC, abstractmethod
