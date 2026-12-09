@@ -4,7 +4,7 @@ Detalle de la fila BUG-found-bool-exog-nan de [`dev/ROADMAP.md`](../ROADMAP.md) 
 La prioridad, lo que requiere y el orden están en la fila. Este fichero se borra con la PR
 que cierre la fila.
 
-## Estado vigente (2026-12-08)
+## Estado vigente (2026-12-09)
 
 - **Qué pasa**: `FoundationModel` alinea la exog de cada serie con `reindex`: el histórico
   en `align_context_exog` (`skforecast/foundation/_utils.py`) y los valores futuros en
@@ -21,6 +21,7 @@ que cierre la fila.
   | Chronos-2 | `_to_covariate_array` | La devuelve como `object`, sin aviso. Según el docstring del adaptador, Chronos-2 lee una columna que no es numérica como categórica |
   | Timestral | `_is_categorical` | `True`: la codifica como categórica, sin aviso |
   | ChakraTS | `_to_covariate_array` | Texto (`['True', 'False', None, 'True']`): `yhatmodels` la codifica como categórica, sin aviso |
+  | ci-proto | `_is_categorical` | `True`: la envía como códigos de categoría, sin aviso (medido el 2026-12-09) |
   | TimesFM 3.0 | `_to_covariate_array` | `ValueError` ("supports only numeric covariates. Column 'promo' has dtype object") |
   | TS-ICL | `_to_covariate_array` | El mismo `ValueError` |
   | TiRex-2 | `_to_covariate_array` | El mismo `ValueError` |
@@ -38,6 +39,14 @@ que cierre la fila.
   pasada y la conocida. `yhatmodels` codifica el texto con la media de la serie por
   categoría, en lugar de usar 0 y 1, así que el pronóstico cambia según haya o no un
   ausente.
+- **Extremo a extremo con ci-proto** (2026-12-09, pandas 2.3.3 y 3.1.1, con el backend
+  falso de sus tests, `FakeCIprotoForecaster`): con una marca ausente en la exog de `fit`,
+  una covariable solo pasada se envía como códigos de categoría (`[0, 1, nan, 0, 1, 0]`
+  en lugar de `[1, 0, nan, 1, 0, 1]`), y una covariable conocida se envía bien, como
+  números, porque ese adaptador decide por el dtype de los valores futuros; con una marca
+  ausente en la exog futura, la covariable conocida se envía entera como códigos de
+  categoría, también su parte histórica. El backend codifica cada categoría con la media
+  de la serie, así que el pronóstico cambia según haya o no un ausente.
 - **Cuándo no pasa**: cuando no falta ninguna marca temporal, y cuando la columna tiene el
   dtype anulable `boolean` de pandas, que se conserva tras el `reindex` y que todos los
   adaptadores convierten a float con NaN (lo cubre `test_covariate_arrays.py`).
@@ -58,18 +67,21 @@ que cierre la fila.
     versión con esa advertencia.
 - **Prioridad**: P2 es una propuesta, por valorar. El caso necesita una exog booleana de
   NumPy a la que además le falte alguna marca temporal: resultado distinto sin aviso en
-  tres adaptadores y un error visible, con un mensaje que no orienta, en cinco.
+  cuatro adaptadores y un error visible, con un mensaje que no orienta, en cinco.
 - **Origen**: revisión del adaptador ChakraTS (2026-12-08). Se propone no copiar
   `_bool_to_float` en ese adaptador y arreglarlo aquí, por la regla de los adaptadores
   finos (`.claude/rules/foundation.md`).
 - **Relacionado**: BUG-ms-exog-none-bool e ISSUE-1509 son el mismo síntoma (una `bool` que
   pasa a `object`) en los forecasters multiserie de machine learning. No comparten código
-  con este.
+  con este. BUG-found-exog-dtype-mismatch (validar que una columna tiene la misma clase de
+  dtype en el histórico y en los valores futuros) requiere este arreglo: sin él, una `bool`
+  con una marca ausente daría un error falso.
 
 ## Reproducción
 
-Con ocho de los nueve adaptadores de la tabla (el de ChakraTS,
-`ChakraTSAdapter._to_covariate_array`, se llama igual que el de Chronos-2):
+Con ocho de los diez adaptadores de la tabla (el de ChakraTS,
+`ChakraTSAdapter._to_covariate_array`, se llama igual que el de Chronos-2, y el de
+ci-proto, `CIprotoAdapter._is_categorical`, igual que el de Timestral):
 
 ```python
 import pandas as pd
