@@ -1032,9 +1032,8 @@ Se vacía al publicar la 0.28.0. Todo fusionado en `0.28.x`.
   media). El job `ciproto` de `foundation-backends.yml` pasa en `0.28.x` (ejecución
   48291613601, contrato y humo, 66 s en total con `continuousintelligence` 0.3.0 y
   torch 2.15.0 de CPU): no guarda los pesos en caché (1,3 GB por ejecución). Sin
-  comprobar: MPS, CUDA en Linux (allí el backend instala `tilelang` para usar sus propios
-  kernels) y, con el contribuidor, si la sección 10 de la licencia alcanza a una librería
-  que solo llama al backend cuando el usuario lo instala.
+  comprobar: MPS y CUDA en Linux (allí el backend instala `tilelang` para usar sus
+  propios kernels).
   Lo que queda, en BUG-found-bool-exog-nan, BUG-found-exog-dtype-mismatch y
   FOUND-adapter-helpers. No tuvo fila propia.
 - PERF-predict-numpy, bloque A: #1516.
