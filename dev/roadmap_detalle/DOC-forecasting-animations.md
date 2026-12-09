@@ -4,7 +4,7 @@ Detalle de la fila DOC-forecasting-animations de [`dev/ROADMAP.md`](../ROADMAP.m
 (sección 8). La prioridad, lo que requiere y el orden están en la fila. Este fichero se
 borra con la PR que cierre la fila.
 
-## Estado vigente (2026-12-08)
+## Estado vigente (2026-12-09)
 
 - **Qué es**: sustituir las nueve imágenes que explican los lags, el entrenamiento y las
   estrategias recursiva y directa por cuatro animaciones del sistema de `docs/animations/`,
@@ -582,7 +582,7 @@ Qué devuelve el código (comprobado el 2026-12-08 con las versiones de "Estado 
 | Tiempo | Qué se ve | Rótulo |
 |---|---|---|
 | 0 a 4,8 s | El panel con la cinta `sales` (10 días y tres "?"), titulado "Daily sales". A los 2,3 s se le une, debajo y alineada por fechas, la cinta `temp` (10 valores, en el color de las exógenas) y el título pasa a "Daily sales and temperature" | An exogenous variable is another series that can help to predict: here, the daily temperature. |
-| 4,8 a 9,8 s | La ventana sobre los días 1 a 4, con sus etiquetas. Un segundo después, la cabecera de la tabla ("Training table", "built by forecaster.fit(y=sales, exog=temp)"; "features X" abarca los lags y `temp`). La primera fila recibe sus lags y su `y`, que aparecen en sus celdas uno tras otro. Segundo y medio de reposo | A training row: the 3 previous sales, called lags, and the value to predict, y. |
+| 4,8 a 9,8 s | La ventana sobre los días 1 a 4, con sus etiquetas. Un segundo después, la cabecera de la tabla ("Training table", "built by forecaster.fit(y=sales, exog=temp)"; "features X" abarca los lags y `temp`). La primera fila recibe sus lags y su `y`, que aparecen en sus celdas uno tras otro; cada uno se resalta a la vez en la ventana y en su cabecera. Un segundo de reposo | A training row: the 3 previous sales, called lags, and the value to predict, y. |
 | 9,8 a 13,6 s | Un marco rodea la celda de `temp` del día 4, justo debajo de la `y`, y su valor (16) viaja despacio a la columna `temp`, que se resalta | The temperature is one more column: its value on the same day as y. |
 | 13,6 a 18,6 s | La ventana y el marco de `temp` recorren juntos las cintas y la tabla se completa: en la segunda fila la temperatura todavía viaja, las demás aparecen enteras. Nota al pie: "7 rows, 4 features: 3 lags and temp" | The window slides: every row takes the temperature of its own day. |
 | 18,6 a 23,1 s | Aparece el modelo; una flecha desde la tabla, `.fit(X, y)`, barra azul, "trained". Un segundo de reposo | Fit: the model learns to predict y from the lags and the temperature. |
@@ -630,8 +630,10 @@ En qué se aparta del guion aceptado, y por qué:
   Su incrustación lleva `--skf-ratio: 0.515625` (sección 5).
 - **Solo viajan las temperaturas y las predicciones.** Los lags y la `y` aparecen en sus
   celdas con un destello: al viajar cruzaban la cinta `temp`, y en esta animación lo que
-  hay que seguir con la vista es la temperatura. Cómo se forman los lags lo cuenta la
-  primera animación.
+  hay que seguir con la vista es la temperatura. En la primera fila, cada lag se resalta
+  a la vez en la ventana y en su cabecera, como en las otras tres animaciones (añadido el
+  2026-12-09, a propuesta aceptada por Javier): sin los vuelos, nada unía `lag_1` con el
+  valor más cercano a la `y`.
 - **Las tres celdas futuras aparecen una tras otra**, no a la vez.
 - **Una leyenda bajo las filas nuevas** explica los lags en naranja ("a previous
   prediction, used as a lag"): en la guía de exógenas la animación no tiene la recursiva
@@ -670,7 +672,9 @@ bien a las tres preguntas. De las cuatro primeras salen los cambios de la lista
 anterior hasta el último rótulo; de la quinta, el rótulo de los lags, "future
 temperature" y la llamada separada del vuelo del 23; de la sexta, dos ajustes de ritmo
 (el rótulo de los lags pasa de 4,2 a 5 s y el reposo tras el 23), que no han pasado otra
-lectura: se revisaron sus fotogramas.
+lectura: se revisaron sus fotogramas. Tampoco la han pasado dos cambios del 2026-12-09,
+pedidos por Javier: el modelo y las filas nuevas con el tamaño de los de la recursiva
+(el modelo, más alto, quedaba con una banda vacía) y el resaltado de los lags.
 
 Lo que las lecturas señalan y no se ha cambiado:
 
@@ -696,7 +700,8 @@ Lo que las lecturas señalan y no se ha cambiado:
   Funciona como anuncio, y el reposo sobre el "?" lo resuelve.
 - **Los lags se leen al revés** en la serie (`lag_3`, `lag_2`, `lag_1`) y en la tabla
   (`lag_1`, `lag_2`, `lag_3`): 12, 15, 13 pasa a 13, 15, 12. Es lo que devuelve el código
-  y lo explica la primera animación; aquí solo se ve despacio en la primera fila.
+  y lo explica la primera animación; aquí lo enseña el resaltado de la primera fila. El
+  orden de las columnas no se cambia (sección 8).
 - **Las llamadas del título**, en gris, casi no se leen en un solo pase, y `forecaster` y
   `exog` no se presentan. Una lectura propone colorear `exog=temp` como la cinta `temp`.
 - **Por qué 10 días dan 7 filas** no se dice (lo dice la primera animación).
@@ -801,6 +806,13 @@ sin JavaScript no se ve nada, como ya ocurre en las otras cinco páginas con ani
   "prediction", como en la fila nueva de la primera animación; `predict()` devuelve una
   serie llamada `pred`. Propuesta, por valorar: dejar `y`, que es la palabra de los
   rótulos y de `.fit(X, y)`. La directa hace lo mismo, con la columna `date` a su lado.
+- **El orden de las columnas de lags** es el del código, `lag_1`, `lag_2`, `lag_3`, en
+  las cuatro animaciones (Javier, 2026-12-09). Se valoró dibujarlas como `lag_3`, `lag_2`,
+  `lag_1`, para que la fila fuese una copia literal de la ventana: el espejo es lo que
+  más repiten las lecturas. Se descartó porque ese orden no se puede obtener de skforecast
+  (ordena los lags con `np.sort`), porque las páginas imprimen debajo `X_train` con el
+  orden real, y porque en las lecturas el espejo costó una pausa pero ninguna respuesta
+  equivocada. A cambio, las cuatro resaltan cada lag en la ventana y en su cabecera.
 - **La tabla "recursive vs direct"** de la introducción añade contenido a una página que
   debe ser ligera: tres filas, por valorar.
 - **El directo con exógenas** no aparece en ninguna animación (sus columnas son por paso).

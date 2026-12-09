@@ -125,7 +125,13 @@ const FL = ROWS.map((r, i) => {
   const st = RS[i], xf = i === 0 ? T.xfly : [st + .45, st + .95];
   return {key:XN, t0:xf[0], t1:xf[1], from:[TE.cx(r.k), TE.cy], to:[TB.cx(XN), TB.cy(i)], v:X[r.k], c:'exog', size0:TE.size};
 });
-const LAND = {lag_1: RS[0] + .4, lag_2: RS[0] + .8, lag_3: RS[0] + 1.2, y: RS[0] + 1.7};
+const LAND = {lag_1: RS[0] + .4, lag_2: RS[0] + 1.0, lag_3: RS[0] + 1.6, y: RS[0] + 2.2};
+// First row: each lag is stressed in the window and in its header while its
+// value appears, as in the other animations: lag_1 is the closest to y, so
+// the order of the columns is the reverse of the order of the series.
+const EM = [...LAGS.map(l => ({key:'lag_' + l, lag:l})), {key:'y'}].map(e => ({...e, t0: LAND[e.key] - .35, t1: LAND[e.key] + .2}));
+const emphA = (t, e) => P(t, e.t0, e.t0 + .3)*(1 - P(t, e.t1, e.t1 + .3));
+const lagEmph = t => EM.slice(0, L).map(e => ({lag:e.lag, a:emphA(t, e)})).reduce((m, e) => e.a > m.a ? e : m);
 function cellState(t, i, key){
   const st = RS[i];
   if (key === 'index') return {a: lin(t, st + .1, st + .35), flash:0};
@@ -174,7 +180,7 @@ function series(t, o){
   let win, xk, xa;
   if (t < T.tableOut[0]){
     const tw = trainWindow(t);
-    win = {k:tw.k, a:tw.a, lagsA:P(t, ...T.wlags), targets:[{label:'y', c:'target', a:P(t, ...T.wy)}]};
+    win = {k:tw.k, a:tw.a, lagsA:P(t, ...T.wlags), targets:[{label:'y', c:'target', a:P(t, ...T.wy)}], emph:lagEmph(t)};
     xk = tw.k; xa = tw.a*P(t, ...T.xframe);
   } else {
     win = {k:predK(t), a:P(t, ...T.pwin)*(1 - P(t, ...T.result)), targets:[{label:'y', c:'target'}]};
@@ -211,6 +217,7 @@ function trainTable(t, o){
   TB.header(o, head*f);
   // the new column is stressed while its first value comes
   TB.headerMark(o, XN, P(t, ...T.xframe)*(1 - P(t, ...T.xmarkOut)));
+  for (const e of EM) TB.headerMark(o, e.key, emphA(t, e));
   for (let i = 0; i < NR; i++){
     TB.rowBg(o, i, lin(t, RS[i], RS[i] + .15)*f);
     TB.sweep(o, i, cl(1 - Math.abs(t - (T.sweep + i*.12))/.3));
