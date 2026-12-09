@@ -718,13 +718,16 @@ datasets = {
         'freq': 'D',
         'file_type': 'csv',
         'description': (
-            'Five daily series (id_1000 to id_1004) of different lengths in 2016, '
-            'one of them with gaps. Long format: one row per series and date, '
-            'with the columns series_id and value. Its exogenous variables are in '
-            'the dataset demo_multi_series_exog.'
+            'Daily energy consumption of five buildings (id_1000 to id_1004) of the '
+            'ASHRAE - Great Energy Predictor III competition in 2016, cut to '
+            'different lengths, one of them with gaps. Long format: one row per '
+            'series and date, with the columns series_id and value. Its exogenous '
+            'variables are in the dataset demo_multi_series_exog.'
         ),
         'source': (
-            'Demo data of the skforecast documentation.'
+            "Kaggle competition Addison Howard, Chris Balbach, Clayton Miller, "
+            "Jeff Haberl, Krishnan Gowri, Sohier Dane. (2019). ASHRAE - Great Energy "
+            "Predictor III. Kaggle. https://www.kaggle.com/c/ashrae-energy-prediction/overview"
         )
     },
     'demo_multi_series_exog': {
@@ -739,12 +742,16 @@ datasets = {
         'file_type': 'csv',
         'description': (
             'Exogenous variables of the dataset demo_multi_series for the whole of '
-            '2016: day of the week encoded as sine and cosine, air temperature and '
-            'wind speed. Long format: one row per series and date, with the column '
+            '2016: day of the week encoded as sine and cosine, and the daily mean '
+            'air temperature and wind speed of all the buildings of the ASHRAE - '
+            'Great Energy Predictor III competition (the same values for every '
+            'series). Long format: one row per series and date, with the column '
             'series_id.'
         ),
         'source': (
-            'Demo data of the skforecast documentation.'
+            "Kaggle competition Addison Howard, Chris Balbach, Clayton Miller, "
+            "Jeff Haberl, Krishnan Gowri, Sohier Dane. (2019). ASHRAE - Great Energy "
+            "Predictor III. Kaggle. https://www.kaggle.com/c/ashrae-energy-prediction/overview"
         )
     },
 }
