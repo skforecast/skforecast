@@ -8079,11 +8079,11 @@ class CIprotoAdapter(_AdapterBase):
     days for monthly and quarterly series; none for other frequencies. The
     holidays are fixed (1 January, 24, 25, 26 and 31 December, Good Friday,
     Easter Monday and the Thanksgiving of the United States) and cannot be
-    changed from the adapter. The dates are
-    passed as absolute instants, so for an index with a time zone the
-    calendar features are those of UTC, not of the local time; use an index
-    without a time zone to get the features of the local time. With a pandas
-    RangeIndex no calendar features are used.
+    changed from the adapter. The dates are passed as absolute instants, so
+    for an index with a time zone the calendar features are those of UTC, not
+    of the local time; use an index without a time zone to get the features
+    of the local time. With a pandas RangeIndex no calendar features are
+    used.
 
     **License.** The ci-proto weights and the `continuousintelligence` library
     are released under the ci-proto Code and Model Licence 1.0 [3]_, which is
@@ -8092,8 +8092,11 @@ class CIprotoAdapter(_AdapterBase):
     whoever distributes the code or the weights, or makes available outside
     their organisation a product or service that uses them (to include the
     licence, to display an attribution notice and to notify Continuous
-    Intelligence once); internal use is exempt. Read the licence before
-    distributing a product that uses ci-proto.
+    Intelligence once); internal use is exempt. The same conditions apply to
+    an AI model that is distributed or made available after being trained,
+    fine-tuned or distilled with the code, the weights or the forecasts of
+    ci-proto. Read the licence before distributing a product that uses
+    ci-proto.
 
     References
     ----------
