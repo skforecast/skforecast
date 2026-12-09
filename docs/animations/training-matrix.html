@@ -123,7 +123,8 @@ const tableFocus = t => 1 - .45*(P(t, ...T.predWin) - P(t, T.land + .3, T.land +
 function series(t, o){
   const pa = P(t, ...T.panel), dp = lin(t, ...T.draw)*(N - 1), pk = P(t, ...T.predWin);
   const focus = 1 - .4*(P(t, ...T.head) - P(t, T.land, T.land + .6));
-  panel(o, PN.x, PN.y, PN.w, PN.h, {title:'Daily sales', note: N + ' days', a:pa});
+  panel(o, PN.x, PN.y, PN.w, PN.h, {title:'Daily sales', sub: N + ' days observed', a:pa,
+    more: t >= T.land ? [{s:'+ 1 predicted', weight:700, fill:V('targetText')}] : []});
   CH.draw(o, Y, {a: pa*focus, p: dp, guides: 1 - P(t, ...T.guidesOut),
     preds: [{v:YHAT, p: lin(t, T.land, T.land + .3), ring: lin(t, T.land, T.land + .9)}]});
   const cells = Y.map((v, k) => ({v, a: cl((dp - k + .3)/.3)}));
