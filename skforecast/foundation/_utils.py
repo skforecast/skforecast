@@ -268,12 +268,6 @@ def _tensor_to_numpy(values: Any) -> np.ndarray:
 # commercial-use restriction, it does not mean the license has been confirmed
 # permissive.
 _MODEL_LICENSES: dict[str, tuple[str, str | None, bool, str | None]] = {
-    "ContinuousIntelligence/ci-proto": (
-        "ci-proto-licence",
-        "https://github.com/continuousintelligence/ci/blob/main/LICENCE",
-        False,
-        None,
-    ),
     "amazon/chronos-2": (
         "Apache-2.0",
         None,
@@ -364,6 +358,12 @@ _MODEL_LICENSES: dict[str, tuple[str, str | None, bool, str | None]] = {
         "https://huggingface.co/yhatlabs/ChakraTS-OS-10M/blob/main/LICENSE.md",
         True,
         "Chakra Non-Commercial Model License v1.0",
+    ),
+    "ContinuousIntelligence/ci-proto": (
+        "ci-proto-licence",
+        "https://huggingface.co/ContinuousIntelligence/ci-proto/blob/main/LICENCE",
+        False,
+        None,
     ),
 }
 

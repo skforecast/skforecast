@@ -174,7 +174,7 @@ class FoundationModel:
           (dict, default None).
         - **Continuous Intelligence ci-proto** (`CIprotoAdapter`):
           `context_length` (int, default 16384), `device` (str, default
-          `'auto'`, CUDA or CPU), `revision` (str, default None).
+          `'auto'`), `revision` (str, default None).
 
     Attributes
     ----------
@@ -261,8 +261,7 @@ class FoundationModel:
       style: Chronos, T0.
     - `device` string, resolved internally to a concrete accelerator:
       Moirai, TS-ICL, TimesFM 3.0, Timestral, TiRex-2, TimeH2O, ChakraTS
-      (whose `'auto'` lets `yhatmodels` choose the device), ci-proto (only
-      `'auto'`, `'cuda'` or `'cpu'`).
+      (whose `'auto'` lets `yhatmodels` choose the device), ci-proto.
     - Through the backend configuration dict: TabICL (`tabicl_config`),
       TabPFN (`tabpfn_model_config`), Nori (`nori_config`).
     - No device parameter: TimesFM 2.5, which relies on its backend's own
@@ -341,6 +340,12 @@ class FoundationModel:
 
     .. [24] YHat Labs ChakraTS-OS-10M - HuggingFace model card.
             https://huggingface.co/yhatlabs/ChakraTS-OS-10M
+
+    .. [25] Continuous Intelligence ci - GitHub repository.
+            https://github.com/continuousintelligence/ci
+
+    .. [26] Continuous Intelligence ci-proto - HuggingFace model card.
+            https://huggingface.co/ContinuousIntelligence/ci-proto
 
     """
 

@@ -20,6 +20,7 @@ from skforecast.foundation._adapters import (
     TiRex2Adapter,
     TimeH2OAdapter,
     ChakraTSAdapter,
+    CIprotoAdapter,
 )
 from .fixtures_adapters import y, y_wide, exog_shared, FakePipeline
 
@@ -41,6 +42,7 @@ _EXOG_ADAPTERS = [
     "NX-AI/TiRex-2",
     "h2oai/timeh2o-v1",
     "yhatlabs/ChakraTS-OS-10M",
+    "ContinuousIntelligence/ci-proto",
 ]
 _PAST_ONLY_ADAPTERS = [
     "autogluon/chronos-2-small",
@@ -49,6 +51,7 @@ _PAST_ONLY_ADAPTERS = [
     "mistralai/Timestral-28M",
     "NX-AI/TiRex-2",
     "yhatlabs/ChakraTS-OS-10M",
+    "ContinuousIntelligence/ci-proto",
 ]
 _FUTURE_ONLY_ADAPTERS = [
     "soda-inria/tabicl",
@@ -94,6 +97,7 @@ def _make_model(model_id="autogluon/chronos-2-small"):
         (TiRex2Adapter, True),
         (TimeH2OAdapter, False),
         (ChakraTSAdapter, True),
+        (CIprotoAdapter, True),
     ],
     ids=lambda x: f"{getattr(x, '__name__', x)}",
 )
