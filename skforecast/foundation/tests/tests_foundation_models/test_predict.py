@@ -1005,6 +1005,7 @@ def _count_past_only_warnings(record):
         ("mistralai/Timestral-28M", ["p", "k"]),
         ("NX-AI/TiRex-2", ["p", "k"]),
         ("yhatlabs/ChakraTS-OS-10M", ["p", "k"]),
+        ("ContinuousIntelligence/ci-proto", ["p", "k"]),
         ("soda-inria/tabicl", ["k"]),
         ("priorlabs/tabpfn-ts", ["k"]),
         ("theforecastingcompany/t0-alpha", ["k"]),

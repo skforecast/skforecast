@@ -28,7 +28,7 @@ from skforecast.foundation._foundation_model import FoundationModel
     ids=[
         "chronos", "timesfm", "timesfm3", "moirai", "tabicl", "tabpfn", "t0",
         "tsicl", "nori", "timestral", "tirex2", "timeh2o", "chakrats",
-        "ci_proto",
+        "ciproto",
     ],
 )
 def test_clone_round_trip_every_adapter_default_params(model_id):
