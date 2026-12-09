@@ -1085,6 +1085,18 @@ Se vacía al publicar la 0.28.0. Todo fusionado en `0.28.x`.
   propuestas sin valorar (otra escala para `temp`, el tamaño del texto en un teléfono, que
   exige cambiar el motor) se leen en el historial
   (`git show 1f688a8f7:dev/roadmap_detalle/DOC-forecasting-animations.md`).
+- DOC-foundation-skill-split y MAINT-skill-token-limits (sin fila previa; pedido por Javier
+  el 2026-12-09): #1586. El skill `foundation-forecasting` tiene un fichero de referencia
+  por adaptador, `references/adapter-<nombre>.md` (el nombre de la clase sin `Adapter`, en
+  minúsculas), y uno común, `adapters-common.md`; sustituyen a `adapter-parameters.md`, con
+  el texto trasladado sin cambios. skforecast-ai depende de esos nombres (contrato en
+  `tools/ai/README.md`, "Foundation adapter references"). Lo que es de un solo adaptador
+  sale del `SKILL.md`, que baja de 6.324 a 5.276 tokens (caracteres // 4); lo que lee un
+  agente para un adaptador baja de 18.122 a entre 8.417 y 9.513. `--check` comprueba que
+  cada adaptador de `_ADAPTER_REGISTRY` tenga su fichero y falla por encima de 6.500 tokens
+  en un `SKILL.md` y de 5.500 en una referencia; `--tokens` muestra la tabla. Sin hacer: el
+  detalle de DOC-foundation-install-notes nombra todavía `adapter-parameters.md` (la nota
+  está ahora en `adapter-tirex2.md`).
 
 ---
 
