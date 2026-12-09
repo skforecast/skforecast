@@ -52,7 +52,7 @@ from skforecast.recursive import ForecasterRecursive
 
 forecaster = ForecasterRecursive(
                  estimator = LGBMRegressor(random_state=123, verbose=-1),
-                 lags      = None
+                 lags      = 5
              )
 ```
 

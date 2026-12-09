@@ -14,7 +14,7 @@ borra con la PR que cierre la fila.
 - **Estado**: en la rama `docs/forecasting-animations` (sin pull request) están el módulo
   común `docs/animations/skf-lags.js`, las cuatro animaciones (secciones 4.1 a 4.4), que
   Javier dio por buenas el 2026-12-08 (las tres primeras) y el 2026-12-09 (la cuarta), los
-  cambios en las cinco páginas (sección 6), el borrado de las nueve imágenes (sección 7)
+  cambios en las cinco páginas (sección 6), el borrado de ocho de las nueve imágenes (sección 7)
   y la nota de versión, en "Documentation" de la 0.28.0, sin enlace a la pull request.
 - **Falta**: que Javier revise las páginas y pida la pull request; al abrirla, añadir su
   enlace a la nota de versión y mover la fila a la sección 13 del roadmap.
@@ -825,12 +825,35 @@ Corregido tras la revisión final (2026-12-09), en dos frases escritas ese mismo
   leía como la primera predicción, que sí se conoce. Ahora dice que lo que no se conoce
   es el valor real del primer paso, y que la predicción ocupa su lugar.
 
+Aplicado tras la revisión final (Javier, 2026-12-09):
+
+- **Qué es un forecaster**: una frase antes de la primera animación dice que es el objeto
+  que envuelve al modelo de regresión, construye la tabla, lo entrena y construye las
+  filas para predecir. Las animaciones usan la palabra (`built automatically by the
+  forecaster`, `forecaster.predict(steps=3)`) y el texto no la definía hasta mucho
+  después.
+- **"Error accumulation"**: el párrafo de la recursiva nombra el término, la tabla dice
+  "errors can accumulate from step to step" y "errors do not accumulate", y el párrafo de
+  la directa, que los errores no se acumulan de un paso a otro. Search Console tiene unas
+  800 impresiones en 6 meses de consultas con ese término, sin clics.
+- **"Also called exogenous features"** en la primera frase de la sección de exógenas:
+  "exogenous features" tiene 8 clics en 6 meses, en posición 2.
+- **Los enlaces a las guías se ven**: los nombres de las clases del texto ya no son
+  enlaces (parecían llevar a la referencia de la API) y cada sección acaba con una línea
+  "**User guide:** título de la guía". En la tabla de forecasters los nombres siguen
+  enlazando a su guía, y una frase lo dice. Javier pidió conservar los nombres de las
+  clases y hacer visible el enlace; quitar el enlace del nombre es decisión de diseño de
+  quien lo aplicó, por valorar.
+- En `forecaster-parameters.md`, el ejemplo de "Estimator" pasa de `lags = None`, que
+  lanzaba `ValueError`, a `lags = 5` (cambio de Javier).
+
 Con esto desaparecen 7 de las 23 imágenes sin `alt` de DOC-notebook-img-alt (las de las
 guías recursiva, directa y de exógenas) y la de `forecaster-parameters.md`.
 
 ## 7. Lo que se borra (hecho el 2026-12-09)
 
-Los nueve archivos de la sección 1, de `docs/img/`. Solo los usaban las cinco páginas de la
+Ocho de los nueve archivos de la sección 1, de `docs/img/` (todos menos
+`diagram-direct-multi-step-forecasting.png`, ver más abajo). Solo los usaban las cinco páginas de la
 sección 6 (comprobado el 2026-12-06 y otra vez el 2026-12-09, antes de borrar, buscando
 cada nombre en los ficheros del repositorio).
 
@@ -839,8 +862,8 @@ Uso fuera del repositorio, buscando cada nombre en el código público de GitHub
 (`content/python_files/multiple_horizons_prediction.py`) enlaza
 `https://skforecast.org/latest/img/diagram-direct-multi-step-forecasting.png`, que dejará
 de existir al publicar la 0.28; `davidusb-geek/emhass` enlaza la imagen de la recursiva
-en `/0.11.0/`, que no cambia. Propuesta, por valorar: restaurar ese PNG (155 KB) en
-`docs/img/`, sin usarlo en ninguna página. Los enlaces desde otras webs no se han
+en `/0.11.0/`, que no cambia. Por eso ese PNG (155 KB) sigue en `docs/img/`, sin que lo
+use ninguna página (Javier, 2026-12-09): se borran ocho archivos, no nueve. Los enlaces desde otras webs no se han
 buscado.
 
 Costes aceptados: estas páginas se quedan sin imágenes indexables en este bloque (el
@@ -886,31 +909,37 @@ sin JavaScript no se ve nada, como ya ocurre en las otras cinco páginas con ani
   objetivos, lo nuevo, mientras sus lags viajan deprisa. Sin efecto visible: el fundido
   final dura 0,8 s en la primera y 0,7 s en las otras, y el margen izquierdo de la tabla
   de entrenamiento es de 40 píxeles en la primera y de 44 en las otras.
-- **Lo que la revisión final señala y no se ha cambiado** (propuestas, por valorar):
-  1. La introducción usa "forecaster" en las animaciones (`built automatically by the
-     forecaster`, `forecaster.predict(steps=3)`) antes de que el texto diga qué es, y
-     "The `ForecasterRecursive` class automates this process" puede leerse como solo el
-     bucle. Propuesta: una frase en "Machine learning for forecasting" que diga que un
-     forecaster envuelve al modelo de regresión, construye la tabla, lo entrena y
-     construye las filas para predecir.
-  2. La animación de exógenas da 29,6; 27,2 y 31,6 frente a 30, 28 y 32, sin nada que
-     permita juzgarlas, y no dice que usa la estrategia recursiva. Propuesta: una frase
-     tras la animación que lo diga y que remita al backtesting para saber si una exógena
-     mejora la predicción.
-  3. Las consultas de Search Console sobre "error accumulation" en recursivo y directo
-     (unas 800 impresiones en 6 meses, sin clics, posiciones 2,5 a 8,7) no encuentran ese
-     término: el texto dice "inherited". Propuesta: nombrarlo en el párrafo de la
-     recursiva y en la tabla.
-  4. "exogenous features" tiene 8 clics en 6 meses (posición 2); la exportación no dice a
-     qué página. La guía conserva "(features)" en su título. Propuesta: "also called
-     exogenous features" en la primera frase de la sección de la introducción.
-  5. Las consultas de "one step ahead" (unas 250 impresiones y 3 clics en 6 meses) pueden
+- **De la revisión final, decidido por Javier el 2026-12-09**: se aplican tres propuestas
+  (sección 6) y se descarta la cuarta: una frase tras la animación de exógenas que
+  explicase por qué sus predicciones (29,6; 27,2; 31,6) difieren de las anteriores y que
+  usa la estrategia recursiva. Su razón: en un diagrama de introducción importa ver la
+  metodología, no el resultado.
+- **Lo que la revisión final señala y sigue igual**:
+  1. Las consultas de "one step ahead" (unas 250 impresiones y 3 clics en 6 meses) pueden
      llegar a la sección "Single-step forecasting", que ya no existe; la exportación no lo
      dice. El texto conserva "predict the next value (step)".
-  6. Fuera de este trabajo: en `forecaster-parameters.md`, el ejemplo de "Estimator" crea
-     un forecaster con `lags=None` y sin `window_features`, que lanza `ValueError`
-     (comprobado); y la primera celda de código de las guías recursiva y directa usa
-     `window_features` sin explicarlo.
+  2. La primera celda de código de las guías recursiva y directa usa `window_features`
+     sin explicarlo, justo después de animaciones donde las "features" son solo lags.
+- **Tráfico entre páginas** (propuestas, por valorar, tras preguntarlo Javier el
+  2026-12-09; vistas de Google Analytics de `latest` del 2026-01-01 al 2026-12-05 y
+  clics de Search Console de 6 meses):
+  1. **Reducir la sección de backtesting de la introducción** (120 de 321 líneas, 6 GIF,
+     0,9 MB) a la definición, dos GIF (sin reentrenar y con reentrenamiento) y una lista
+     de las demás variantes con enlace a la guía, que tiene los mismos seis GIF y es la
+     página con más clics de búsqueda (155). DOC-intro-forecasting-review lo descartó a
+     falta de datos de scroll, que sigue sin haber; ahora la página lleva además cinco
+     animaciones. Los ids de las subsecciones que se quiten no tienen impresiones.
+  2. **Animación en el quick start**: propuesta de no ponerla. Tiene 903 vistas, ningún
+     clic de búsqueda (se llega desde la portada) y 64 s de permanencia media; promete
+     código. Sí un enlace a la introducción, que hoy no tiene.
+  3. **Botón "Intro to forecasting" en la portada**: propuesta de no añadir un cuarto
+     botón. La introducción ya es la tercera página más vista (1.919 vistas, el doble que
+     el quick start, que sí tiene botón) y casi todas llegan por navegación (48 clics de
+     búsqueda en 6 meses). Alternativa: una línea de texto bajo los botones.
+  4. **Las páginas de la API no enlazan a su guía**: `api/ForecasterRecursive` es la
+     décima página más vista (623) y solo contiene la referencia.
+  5. **Las guías recursiva, directa y de exógenas, el quick start y el índice de guías
+     (1.481 vistas) no enlazan a la introducción.**
 - **El directo con exógenas** no aparece en ninguna animación (sus columnas son por paso).
   Se deja a la FAQ de matrices, salvo que se quiera una quinta escena.
 - **Los tres diagramas PNG de la guía de backtesting** (2021 y 2022) siguen con el estilo
