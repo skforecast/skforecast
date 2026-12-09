@@ -1056,8 +1056,10 @@ Se vacía al publicar la 0.28.0. Todo fusionado en `0.28.x`.
   2026-12-09), y la guía de modelos foundation se ejecutó ese día en CUDA con 10 de los 14
   modelos, con el mismo error de backtesting que el guardado (diferencias de hasta el
   0,17 %); sin ejecutar allí Moirai, TabPFN-TS y TiRex-2 (backends no instalados) ni T0
-  (`tfc-t0` 0.3.2, anterior al mínimo). La fila retirada y su detalle se leen en el historial
-  (`git show 6e565292d:dev/roadmap_detalle/FOUND-adapters-split.md`).
+  (`tfc-t0` 0.3.2, anterior al mínimo). Los backends simulados de los tests se reparten
+  igual: cada adaptador tiene su `fixtures_<adaptador>.py`, y `fixtures_adapters.py` (antes
+  1.254 líneas) conserva lo que comparten varios. La fila retirada y su detalle se leen en
+  el historial (`git show 6e565292d:dev/roadmap_detalle/FOUND-adapters-split.md`).
 - PERF-predict-numpy, bloque A: #1516.
 - PERF-multiseries-names-pyarrow: #1530 (`predict` y backtesting de multiserie, del 21 al 86 %,
   mismos resultados; informe en MSPERF `MEDIDAS.md` §17). Hallazgos previos sin tocar, en MSPERF
