@@ -12,9 +12,9 @@ from skforecast.foundation._adapters import TSICLAdapter
 from skforecast.exceptions import LicenseWarning
 from .fixtures_adapters import (
     y, exog, y_wide, y_dict, exog_shared,
-    FakeTSICL,
     prepare_fit_args, prepare_predict_args
 )
+from .fixtures_tsicl import FakeTSICL
 
 
 # ==============================================================================

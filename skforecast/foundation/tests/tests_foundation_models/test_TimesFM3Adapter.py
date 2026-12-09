@@ -11,9 +11,9 @@ from skforecast.foundation._adapters import TimesFM3Adapter
 from skforecast.exceptions import LicenseWarning
 from .fixtures_adapters import (
     y, y_wide, y_dict,
-    FakeTimesFM3Forecaster,
     prepare_fit_args, prepare_predict_args
 )
+from .fixtures_timesfm import FakeTimesFM3Forecaster
 
 
 # Helpers

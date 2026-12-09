@@ -9,9 +9,9 @@ from skforecast.foundation._adapters import TabICLAdapter
 from skforecast.foundation._foundation_model import FoundationModel
 from .fixtures_adapters import (
     y, exog, y_wide, y_dict, exog_shared,
-    FakeTabICLForecaster,
     prepare_fit_args, prepare_predict_args,
 )
+from .fixtures_tabicl import FakeTabICLForecaster
 
 
 # ==============================================================================

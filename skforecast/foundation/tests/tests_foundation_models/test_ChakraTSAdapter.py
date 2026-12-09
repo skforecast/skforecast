@@ -9,7 +9,7 @@ import pandas as pd
 from skforecast.exceptions import LicenseWarning
 from skforecast.foundation import ForecasterFoundation, FoundationModel
 from skforecast.foundation._adapters import ChakraTSAdapter
-from .fixtures_adapters import FakeChakraTS, fake_yhatmodels_module
+from .fixtures_chakrats import FakeChakraTS, fake_yhatmodels_module
 
 
 # Fixtures

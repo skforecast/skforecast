@@ -20,9 +20,9 @@ from skforecast.exceptions import (
 )
 from .fixtures_adapters import (
     y, y_wide, y_dict,
-    FakeTimeH2O,
     prepare_fit_args, prepare_predict_args
 )
+from .fixtures_timeh2o import FakeTimeH2O
 
 
 # Helpers

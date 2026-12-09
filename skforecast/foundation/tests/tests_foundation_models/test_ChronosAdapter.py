@@ -7,9 +7,9 @@ import pandas as pd
 from skforecast.foundation._adapters import ChronosAdapter
 from .fixtures_adapters import (
     y, exog, y_wide, y_dict, exog_shared,
-    FakePipeline,
     prepare_fit_args, prepare_predict_args
 )
+from .fixtures_chronos import FakePipeline
 
 
 # ==============================================================================
