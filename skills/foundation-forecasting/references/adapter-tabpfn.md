@@ -16,3 +16,5 @@ Read this file with `adapters-common.md`, which applies to every adapter: tunabl
 | `tabpfn_model_config` | dict  | `None`     | Extra config forwarded to the underlying TabPFN regressor (e.g. `model_path`, `device`). |
 | `temporal_features`   | list  | `None`     | `FeatureGenerator` instances applied before inference. `None` = TabPFN-TS defaults; `[]` = disable all. |
 | `show_progress`       | bool  | `False`    | Show the backend progress bar during inference.                                  |
+
+**License**: the weights are released under a license that restricts commercial use (it is permitted under an enterprise license); loading them raises a `LicenseWarning` naming the license and a link to it.

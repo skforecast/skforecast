@@ -16,3 +16,5 @@ Read this file with `adapters-common.md`, which applies to every adapter: tunabl
 | `allow_auto_download`  | bool | `True`             | Whether to allow automatic download of the checkpoint from Hugging Face Hub. |
 
 Covariates must be numeric; encode categoricals as numbers before passing them.
+
+**License**: the weights are released under a license that restricts commercial use; loading them raises a `LicenseWarning` naming the license and a link to it.

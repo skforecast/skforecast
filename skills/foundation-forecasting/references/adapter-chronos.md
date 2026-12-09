@@ -15,3 +15,5 @@ Read this file with `adapters-common.md`, which applies to every adapter: tunabl
 | `device_map`     | str     | `'auto'` | Device placement: `'auto'` (CUDA > MPS > CPU), `'cuda'`, `'mps'`, `'cpu'`.     |
 | `torch_dtype`    | object  | `None`   | Torch dtype for `from_pretrained` (e.g. `torch.bfloat16`).                     |
 | `cross_learning` | bool    | `False`  | If `True`, shares information across series in multi-series batches.           |
+
+`cross_learning` is ignored in single-series mode.
