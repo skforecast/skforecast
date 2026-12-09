@@ -13,10 +13,9 @@ from skforecast.foundation._adapters import TimestralAdapter
 from skforecast.exceptions import FeatureOutOfRangeWarning, LicenseWarning
 from .fixtures_adapters import (
     y, y_wide, y_dict,
-    FakeTimestralForecaster,
-    TIMESTRAL_QUANTILES,
     prepare_fit_args, prepare_predict_args
 )
+from .fixtures_timestral import FakeTimestralForecaster, TIMESTRAL_QUANTILES
 
 
 # Helpers

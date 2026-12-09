@@ -11,9 +11,10 @@ from skforecast.foundation._adapters import (
 from skforecast.foundation._utils import _resolve_torch_device
 from .fixtures_adapters import (
     y, y_dict,
-    FakePipeline, FakeMoirai2Forecast,
     prepare_fit_args, prepare_predict_args
 )
+from .fixtures_chronos import FakePipeline
+from .fixtures_moirai import FakeMoirai2Forecast
 
 
 # ==============================================================================
