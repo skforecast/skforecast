@@ -45,7 +45,7 @@ borra con la PR que cierre la fila.
   animación recursiva habla de *t+n-1* y *t+n* y no menciona los lags, que es un solo
   modelo, el riesgo ni que `ForecasterRecursive` hace el bucle; conviene reescribirlo al
   incrustarla.
-- **Duración**: 45,2 s la primera, 45,6 s la segunda, 46,4 s la tercera y 50,8 s la
+- **Duración**: 45,2 s la primera, 45,6 s la segunda, 46,4 s la tercera y 52,3 s la
   cuarta, por encima del criterio de la sección 2 ("de 30 a 45 segundos", subido por
   Javier el 2026-12-07); en la tercera Javier prefiere la pausa tras el entrenamiento a
   los 45 s, y la cuarta no tiene que durar 45 s ni lo mismo que las demás (2026-12-08).
@@ -147,7 +147,8 @@ contenido acaba en el segundo 39 y siguen la pausa y el fundido. Escenario de 12
 el de la incrustación sin `--skf-ratio`.
 
 Disposición, que es la propuesta para las cuatro: arriba, la serie dentro de un panel con
-título ("Daily sales", "10 days"), como los paneles de las otras animaciones, con la línea
+título ("Daily sales", "10 days observed" y, cuando llega la predicción, "+ 1 predicted",
+como en las otras tres desde el 2026-12-09; antes decía "10 days" a la derecha), con la línea
 y, debajo, la cinta de celdas con la fecha sobre cada una; abajo a la izquierda, la tabla
 de entrenamiento con su título; y abajo a la derecha, bajo el final de la cinta, la fila
 que se predice y el modelo.
@@ -552,7 +553,7 @@ una frase que una el título de la fila con `last_window` (Javier, 2026-12-08).
 ### 4.4 `exogenous-variables.html` (construida)
 
 Título: "Exogenous variables". Pasos de la cabecera: Series, Training, Prediction, Result.
-50,8 s con la pausa final y el fundido (Javier, 2026-12-08: no tiene que durar exactamente
+52,3 s con la pausa final y el fundido (Javier, 2026-12-08: no tiene que durar exactamente
 45 s ni ser igual que las anteriores). Escenario de 1280 por 660. Javier aceptó el guion y
 sus seis decisiones el 2026-12-08; la animación construida está pendiente de su revisión.
 
@@ -586,10 +587,10 @@ Qué devuelve el código (comprobado el 2026-12-08 con las versiones de "Estado 
 | 10,6 a 14,4 s | Un marco rodea la celda de `temp` del día 4, justo debajo de la `y`, y su valor (16) viaja despacio a la columna `temp`, que se resalta | The temperature is one more column: its value on the same day as y. |
 | 14,4 a 19,4 s | La ventana y el marco de `temp` recorren juntos las cintas y la tabla se completa: en la segunda fila la temperatura todavía viaja, las demás aparecen enteras. Nota al pie: "7 rows, 4 features: 3 lags and temp" | The window slides: every row takes the temperature of its own day. |
 | 19,4 a 23,9 s | Aparece el modelo; una flecha desde la tabla, `.fit(X, y)`, barra azul, "trained". Un segundo de reposo | Fit: the model learns to predict y from the lags and the temperature. |
-| 23,9 a 29,9 s | La tabla se retira y el modelo se queda. La ventana va al final de la serie (25, 23, 27 y el "?" del día 11). Se forma "New rows" ("one per day to predict") con la fila del día 11: aparecen sus lags y, en la columna `temp`, un "?" que late. En la cinta `temp`, bajo el día 11, un hueco con "?" y el marco. Dos segundos y medio de reposo | To predict Jan 11, the new row needs the temperature of Jan 11: a future value. |
-| 29,9 a 37,4 s | En la cinta `temp` aparecen, una tras otra, las tres celdas futuras (23, 21, 24), con borde discontinuo y la etiqueta "future values, known in advance". El título de las filas se completa con la llamada: ", built by forecaster.predict(steps=3, exog=future_temp)". Medio segundo después, el 23 viaja a la fila y sustituye al "?". Tras un reposo de 0,7 s, el modelo predice (`.predict(X)`) 29.6, que sube a la serie | The future values of an exogenous variable must be known in advance: here, a weather forecast. |
-| 37,4 a 44,3 s | Los días 12 y 13, deprisa: cada fila recibe sus lags (los que son predicciones, en naranja, con la leyenda "a previous prediction, used as a lag" bajo las filas) y su `temp` (21 y 24), que viaja desde la cinta; salen 27.2 y 31.6 | Every day to predict takes its own future temperature: Jan 12, then Jan 13. |
-| 44,3 a 50,8 s | Fotograma final | An exogenous variable is one more column to train with, and its future values are needed to predict. |
+| 23,9 a 30,8 s | La tabla se retira y el modelo se queda. La ventana va al final de la serie (25, 23, 27 y el "?" del día 11). Se forma "New rows" ("one per day to predict") con la fila del día 11: aparecen sus lags, uno cada 0,85 s y resaltado cada uno 1,2 s en la ventana y en su cabecera, y, en la columna `temp`, un "?" que late. En la cinta `temp`, bajo el día 11, un hueco con "?" y el marco. Dos segundos y medio de reposo | To predict Jan 11, the new row needs the temperature of Jan 11: a future value. |
+| 30,8 a 38,9 s | En la cinta `temp` aparecen, una tras otra, las tres celdas futuras (23, 21, 24), con borde discontinuo y la etiqueta "future values, known in advance". El título de las filas se completa con la llamada: ", built by forecaster.predict(steps=3, exog=future_temp)". Medio segundo después, el 23 viaja a la fila y sustituye al "?". Tras un reposo de 0,7 s, el modelo predice (`.predict(X)`) 29.6, que sube a la serie; bajo su celda, la etiqueta "y" pasa a "prediction" hasta que la ventana se mueve, 1,2 s después | The future values of an exogenous variable must be known in advance: here, a weather forecast. |
+| 38,9 a 45,8 s | Los días 12 y 13, deprisa: cada fila recibe sus lags (los que son predicciones, en naranja, con la leyenda "a previous prediction, used as a lag" bajo las filas) y su `temp` (21 y 24), que viaja desde la cinta; salen 27.2 y 31.6 | Every day to predict takes its own future temperature: Jan 12, then Jan 13. |
+| 45,8 a 52,3 s | Fotograma final | An exogenous variable is one more column to train with, and its future values are needed to predict. |
 
 Disposición: el panel de arriba tiene las dos cintas, una bajo otra y con las mismas
 fechas, y entre ellas las etiquetas de la ventana (`lag_3`, `lag_2`, `lag_1`, `y`); bajo
@@ -599,7 +600,7 @@ que une `temp` con `y`) y el modelo en el centro; en la predicción, "New rows" 
 izquierda, el modelo en el mismo sitio y la columna `y` bajo el último día, como en la
 recursiva.
 
-Fotograma final (`still`, a los 49,5 s): la serie con las tres predicciones y su marco
+Fotograma final (`still`, a los 51,0 s): la serie con las tres predicciones y su marco
 ("predictions"); debajo, las tres celdas futuras de `temp` con su marco y "future values,
 known in advance"; las tres filas nuevas, con la columna `temp` (23, 21, 24) contorneada
 en el mismo color y los lags que son predicciones en naranja, con su leyenda; el modelo;
@@ -673,9 +674,10 @@ bien a las tres preguntas. De las cuatro primeras salen los cambios de la lista
 anterior hasta el último rótulo; de la quinta, el rótulo de los lags, "future
 temperature" y la llamada separada del vuelo del 23; de la sexta, dos ajustes de ritmo
 (el rótulo de los lags pasa de 4,2 a 5 s y el reposo tras el 23), que no han pasado otra
-lectura: se revisaron sus fotogramas. Tampoco la han pasado dos cambios del 2026-12-09,
-pedidos por Javier: el modelo y las filas nuevas con el tamaño de los de la recursiva
-(el modelo, más alto, quedaba con una banda vacía) y el resaltado de los lags.
+lectura: se revisaron sus fotogramas. Tampoco la han pasado los cambios del 2026-12-09,
+pedidos o aceptados por Javier: el modelo y las filas nuevas con el tamaño de los de la
+recursiva (el modelo, más alto, quedaba con una banda vacía), el resaltado de los lags
+en la primera fila de entrenamiento y en la del día 11, y la etiqueta "prediction".
 
 Lo que las lecturas señalan y no se ha cambiado:
 
@@ -815,19 +817,20 @@ sin JavaScript no se ve nada, como ya ocurre en las otras cinco páginas con ani
   orden real, y porque en las lecturas el espejo costó una pausa pero ninguna respuesta
   equivocada. A cambio, las cuatro resaltan cada lag en la ventana y en su cabecera.
 - **Diferencias entre las cuatro animaciones sin una razón**, de una comparación de sus
-  elementos comunes (2026-12-09), por valorar:
-  1. El panel de la primera dice "10 days", a la derecha, y no cuenta su predicción; las
-     otras tres dicen "10 days observed" junto al título y "+ n predicted".
-  2. En la fila de predicción del día 11 de la de exógenas, los lags ni viajan ni se
-     resaltan; en todas las demás filas que se construyen despacio hacen una de las dos
-     cosas. Resaltarlos con la cadencia común cuesta alrededor de un segundo.
-  3. La fila nueva de la primera no lleva las llaves "features X" y "prediction", que las
-     otras tres ponen sobre sus filas de predicción.
-  4. En la de exógenas, la celda que recibe una predicción no muestra la etiqueta
-     "prediction", como en la primera y en la recursiva.
-  5. Los pasos de la cabecera: "Predict" en la primera y "Prediction" en la directa y en
+  elementos comunes (2026-12-09). Javier aceptó corregir tres, hechas ese día: el panel
+  de la primera dice "10 days observed" y "+ 1 predicted", como los otros (decía "10
+  days", a la derecha, y no contaba su predicción); en la de exógenas, los lags de la
+  fila del día 11 se resaltan en la ventana y en su cabecera, con la cadencia común (ni
+  viajaban ni se resaltaban; cuesta 0,9 s); y, también en ella, la celda que recibe la
+  primera predicción muestra "prediction", como en la recursiva (cuesta 0,6 s de reposo
+  para que se lea, no "nada", como se estimó al proponerlo). Quedan dos, que no se
+  corrigen (Javier pidió aplicar solo las otras tres; la propuesta era dejarlas):
+  1. La fila nueva de la primera no lleva las llaves "features X" y "prediction", que las
+     otras tres ponen sobre sus filas de predicción: está junto a la tabla de
+     entrenamiento, que lleva las suyas.
+  2. Los pasos de la cabecera: "Predict" en la primera y "Prediction" en la directa y en
      la de exógenas; "Series" en la primera y en la de exógenas y "Starting point" en las
-     otras dos.
+     otras dos. La primera tiene otra estructura: el ajuste es un paso propio.
 
   Con razón, y se dejan: la de exógenas no tiene la línea de la serie (dos cintas); el
   tamaño del modelo en la primera y en la directa (otra disposición); "trained once" y
