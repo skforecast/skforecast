@@ -109,7 +109,9 @@ CHARS_PER_TOKEN = 4
 # after the class, plus one file shared by all of them (see "Foundation adapter
 # references" in tools/ai/README.md). Consumers outside this repository rely on
 # these names.
-FOUNDATION_ADAPTERS_PATH = ROOT / "skforecast" / "foundation" / "_adapters.py"
+FOUNDATION_ADAPTERS_PATH = (
+    ROOT / "skforecast" / "foundation" / "_adapters" / "__init__.py"
+)
 FOUNDATION_REFS_DIR = ROOT / "skills" / "foundation-forecasting" / "references"
 FOUNDATION_COMMON_REF = "adapters-common.md"
 # The `model_id` prefix must be visible in the first lines of an adapter file.
@@ -548,8 +550,8 @@ def registered_foundation_adapters() -> dict[str, list[str]]:
     """Return the registered foundation adapter classes and their prefixes.
 
     ``_ADAPTER_REGISTRY`` is read from the source of
-    ``skforecast/foundation/_adapters.py`` with ``ast``, so neither skforecast
-    nor its dependencies are imported.
+    ``skforecast/foundation/_adapters/__init__.py`` with ``ast``, so neither
+    skforecast nor its dependencies are imported.
     """
     tree = ast.parse(FOUNDATION_ADAPTERS_PATH.read_text(encoding="utf-8"))
     adapters: dict[str, list[str]] = {}
@@ -578,18 +580,37 @@ def validate_foundation_adapter_references() -> list[str]:
     skill, with its ``model_id`` prefixes in the first lines and a mention of
     the common file, and no ``adapter-*.md`` file may be left without a
     registered class.
+
+    A missing registry file or references folder is an error, never a reason
+    to skip the check: a skipped check passes, and that hides the day the
+    registry or the skill is moved.
     """
     errors: list[str] = []
-    if not FOUNDATION_ADAPTERS_PATH.exists() or not FOUNDATION_REFS_DIR.exists():
+    registry_path = FOUNDATION_ADAPTERS_PATH.relative_to(ROOT).as_posix()
+    refs = f"{FOUNDATION_REFS_DIR.relative_to(ROOT).as_posix()}/"
+    unchecked = "the reference files of the foundation adapters cannot be checked"
+
+    if not FOUNDATION_ADAPTERS_PATH.is_file():
+        errors.append(
+            f"  {registry_path} not found: {unchecked}. If _ADAPTER_REGISTRY "
+            f"has moved, update FOUNDATION_ADAPTERS_PATH in "
+            f"tools/ai/generate_ai_context_files.py"
+        )
+    if not FOUNDATION_REFS_DIR.is_dir():
+        errors.append(
+            f"  {refs} not found: {unchecked}. If the references of the "
+            f"foundation skill have moved, update FOUNDATION_REFS_DIR in "
+            f"tools/ai/generate_ai_context_files.py"
+        )
+    if errors:
         return errors
 
-    refs = f"{FOUNDATION_REFS_DIR.relative_to(ROOT).as_posix()}/"
     adapters = registered_foundation_adapters()
     if not adapters:
         return [
-            f"  _ADAPTER_REGISTRY not found in "
-            f"{FOUNDATION_ADAPTERS_PATH.relative_to(ROOT).as_posix()}: the "
-            f"reference files of the foundation adapters cannot be checked"
+            f"  _ADAPTER_REGISTRY not found in {registry_path}: {unchecked}. "
+            f"If it has moved, update FOUNDATION_ADAPTERS_PATH in "
+            f"tools/ai/generate_ai_context_files.py"
         ]
 
     if not (FOUNDATION_REFS_DIR / FOUNDATION_COMMON_REF).exists():
