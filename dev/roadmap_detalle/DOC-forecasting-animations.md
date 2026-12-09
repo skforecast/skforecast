@@ -56,9 +56,13 @@ borra con la PR que cierre la fila.
   introducción en claro; las tres guías y la de parámetros en oscuro) y la introducción a
   390; ningún fichero del repositorio, fuera de `dev/`, nombra las imágenes borradas.
 - **Sin comprobar**: las páginas en un teléfono real y con una persona que no sepa de
-  forecasting; si alguna página de fuera del repositorio enlaza las imágenes borradas; y
-  el texto nuevo de la introducción no ha pasado una lectura de agentes como las de las
-  animaciones.
+  forecasting; y si alguna web, fuera de lo que busca GitHub, enlaza las imágenes
+  borradas (sección 7).
+- **Revisión final (2026-12-09)**: tres lecturas de agentes con el papel de quien se
+  inicia en forecasting (la introducción en dos mitades y las cuatro páginas restantes,
+  con el texto y un fotograma por segundo de cada animación a 937 píxeles) no encuentran
+  nada crítico: ni números, fechas o etiquetas equivocados, ni contradicciones entre el
+  texto y las animaciones. Lo que señalan está en las secciones 6 y 8.
 - **Sin decidir**: las preguntas de la sección 8.
 
 ## 1. Por qué
@@ -776,7 +780,7 @@ Lo que las lecturas señalan y no se ha cambiado:
 
 | Página | Cambio |
 |---|---|
-| `introduction-forecasting/introduction-forecasting.md` | "Machine learning for forecasting": `training-matrix.html` en lugar del GIF de 2021 y del diagrama de entrenamiento, tras el párrafo del entrenamiento, que ahora dice "this matrix, or training table" (la palabra de la animación) y acaba con cómo se predice el siguiente valor. "Single-step forecasting" ya no es sección. "Multi-step forecasting": tabla de tres filas "Recursive" frente a "Direct" (modelos que se entrenan, predicciones usadas como lags, coste). Secciones recursiva y directa: una animación cada una y el párrafo reescrito. "Exogenous variables": `exogenous-variables.html` |
+| `introduction-forecasting/introduction-forecasting.md` | "Machine learning for forecasting": `training-matrix.html` en lugar del GIF de 2021 y del diagrama de entrenamiento, tras el párrafo del entrenamiento, que ahora dice "this matrix, or training table" (la palabra de la animación) y acaba con cómo se predice el siguiente valor. "Single-step forecasting" ya no es sección. "Multi-step forecasting": tabla de tres filas "Recursive" frente a "Direct" (modelos que se entrenan, predicciones usadas como lags, coste; la celda del coste de la directa, "the number of models grows with the number of steps", es de Javier, 2026-12-09). Secciones recursiva y directa: una animación cada una y el párrafo reescrito. "Exogenous variables": `exogenous-variables.html` |
 | `user_guides/autoregressive-forecaster.ipynb` | `recursive-forecasting.html` en lugar del diagrama y del GIF; `training-matrix.html` en lugar de la matriz con exógenas. El texto no cambia |
 | `user_guides/direct-multi-step-forecasting.ipynb` | `direct-forecasting.html` en lugar del diagrama, del GIF y del diagrama de matrices; la frase de las matrices dice que los modelos comparten los lags y cada uno tiene su objetivo, y enlaza a `faq/how-forecasters-create-training-matrices.html#forecasterdirect` |
 | `user_guides/exogenous-variables.ipynb` | `exogenous-variables.html` en lugar del PNG de 2021 |
@@ -812,6 +816,15 @@ Además, de las lecturas de las animaciones (secciones 4.2 a 4.4):
 - **Los `iframe`** llevan un `title` que describe la animación, y `--skf-ratio` de
   `0.4375` (recursiva) y `0.515625` (exógenas).
 
+Corregido tras la revisión final (2026-12-09), en dos frases escritas ese mismo día:
+
+- La frase tras la animación directa decía "With the short series of these animations":
+  la causa de que las dos estrategias coincidan no es que la serie sea corta, sino que
+  sigue un patrón exacto (cada valor es el de 3 días antes más 5). Ahora lo dice.
+- En el párrafo de la recursiva, "the value of the first one, which is not yet known" se
+  leía como la primera predicción, que sí se conoce. Ahora dice que lo que no se conoce
+  es el valor real del primer paso, y que la predicción ocupa su lugar.
+
 Con esto desaparecen 7 de las 23 imágenes sin `alt` de DOC-notebook-img-alt (las de las
 guías recursiva, directa y de exógenas) y la de `forecaster-parameters.md`.
 
@@ -820,6 +833,15 @@ guías recursiva, directa y de exógenas) y la de `forecaster-parameters.md`.
 Los nueve archivos de la sección 1, de `docs/img/`. Solo los usaban las cinco páginas de la
 sección 6 (comprobado el 2026-12-06 y otra vez el 2026-12-09, antes de borrar, buscando
 cada nombre en los ficheros del repositorio).
+
+Uso fuera del repositorio, buscando cada nombre en el código público de GitHub
+(2026-12-09): el tutorial `probabl-ai/forecasting`
+(`content/python_files/multiple_horizons_prediction.py`) enlaza
+`https://skforecast.org/latest/img/diagram-direct-multi-step-forecasting.png`, que dejará
+de existir al publicar la 0.28; `davidusb-geek/emhass` enlaza la imagen de la recursiva
+en `/0.11.0/`, que no cambia. Propuesta, por valorar: restaurar ese PNG (155 KB) en
+`docs/img/`, sin usarlo en ninguna página. Los enlaces desde otras webs no se han
+buscado.
 
 Costes aceptados: estas páginas se quedan sin imágenes indexables en este bloque (el
 contenido de un `iframe` no cuenta como imagen, y no hay datos de búsqueda de imágenes), y
@@ -864,6 +886,31 @@ sin JavaScript no se ve nada, como ya ocurre en las otras cinco páginas con ani
   objetivos, lo nuevo, mientras sus lags viajan deprisa. Sin efecto visible: el fundido
   final dura 0,8 s en la primera y 0,7 s en las otras, y el margen izquierdo de la tabla
   de entrenamiento es de 40 píxeles en la primera y de 44 en las otras.
+- **Lo que la revisión final señala y no se ha cambiado** (propuestas, por valorar):
+  1. La introducción usa "forecaster" en las animaciones (`built automatically by the
+     forecaster`, `forecaster.predict(steps=3)`) antes de que el texto diga qué es, y
+     "The `ForecasterRecursive` class automates this process" puede leerse como solo el
+     bucle. Propuesta: una frase en "Machine learning for forecasting" que diga que un
+     forecaster envuelve al modelo de regresión, construye la tabla, lo entrena y
+     construye las filas para predecir.
+  2. La animación de exógenas da 29,6; 27,2 y 31,6 frente a 30, 28 y 32, sin nada que
+     permita juzgarlas, y no dice que usa la estrategia recursiva. Propuesta: una frase
+     tras la animación que lo diga y que remita al backtesting para saber si una exógena
+     mejora la predicción.
+  3. Las consultas de Search Console sobre "error accumulation" en recursivo y directo
+     (unas 800 impresiones en 6 meses, sin clics, posiciones 2,5 a 8,7) no encuentran ese
+     término: el texto dice "inherited". Propuesta: nombrarlo en el párrafo de la
+     recursiva y en la tabla.
+  4. "exogenous features" tiene 8 clics en 6 meses (posición 2); la exportación no dice a
+     qué página. La guía conserva "(features)" en su título. Propuesta: "also called
+     exogenous features" en la primera frase de la sección de la introducción.
+  5. Las consultas de "one step ahead" (unas 250 impresiones y 3 clics en 6 meses) pueden
+     llegar a la sección "Single-step forecasting", que ya no existe; la exportación no lo
+     dice. El texto conserva "predict the next value (step)".
+  6. Fuera de este trabajo: en `forecaster-parameters.md`, el ejemplo de "Estimator" crea
+     un forecaster con `lags=None` y sin `window_features`, que lanza `ValueError`
+     (comprobado); y la primera celda de código de las guías recursiva y directa usa
+     `window_features` sin explicarlo.
 - **El directo con exógenas** no aparece en ninguna animación (sus columnas son por paso).
   Se deja a la FAQ de matrices, salvo que se quiera una quinta escena.
 - **Los tres diagramas PNG de la guía de backtesting** (2021 y 2022) siguen con el estilo

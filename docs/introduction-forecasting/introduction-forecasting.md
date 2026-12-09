@@ -27,12 +27,12 @@ When working with time series, it is seldom needed to predict only the next elem
 |:--|:--|:--|
 | Models trained | One | One per step to predict |
 | Predictions used as lags | Yes: an error can be inherited by later steps | No |
-| Cost | Lower: a single training | Higher: it grows with the number of steps |
+| Cost | Lower: a single training | Higher: the number of models grows with the number of steps |
 
 
 ### Recursive multi-step forecasting { #recursive-multi-step-forecasting }
 
-A model trained as described above predicts only the next value of the series. To predict several steps, **recursive forecasting** (also known as recursive multi-step forecasting) applies that single model once per step. The lags of the second step include the value of the first one, which is not yet known, so **each new prediction is used as a lag to predict the next step**. In exchange, an error in one prediction can be inherited by the steps that follow. The [`ForecasterRecursive`](../user_guides/autoregressive-forecaster.ipynb) class automates this process.
+A model trained as described above predicts only the next value of the series. To predict several steps, **recursive forecasting** (also known as recursive multi-step forecasting) applies that single model once per step. The lags of the second step include the first step, whose real value is not yet known, so the prediction takes its place: **each new prediction is used as a lag to predict the next step**. In exchange, an error in one prediction can be inherited by the steps that follow. The [`ForecasterRecursive`](../user_guides/autoregressive-forecaster.ipynb) class automates this process.
 
 <div class="skf-anim-embed" style="--skf-ratio: 0.4375">
   <iframe src="../animations/recursive-forecasting.html" title="Animation: recursive multi-step forecasting, a single model predicts three days using its own previous predictions as lags" loading="lazy" allowfullscreen></iframe>
@@ -47,7 +47,7 @@ Direct multi-step forecasting consists of **training a different model for each 
   <iframe src="../animations/direct-forecasting.html" title="Animation: direct multi-step forecasting, three models predict one day each from the same lags" loading="lazy" allowfullscreen></iframe>
 </div>
 
-With the short series of these animations, both strategies return the same predictions. With real data they usually differ, and which one is more accurate depends on the series.
+The series of these animations follows an exact pattern (each value is the value 3 days earlier plus 5), so both strategies learn it and return the same predictions. With real data they usually differ, and which one is more accurate depends on the series.
 
 
 ### Multiple output forecasting
