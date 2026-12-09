@@ -4,7 +4,7 @@ Detalle de la fila FOUND-adapters-split de [`dev/ROADMAP.md`](../ROADMAP.md) (se
 La prioridad, lo que requiere y el orden están en la fila y en la cadena C4 de la sección
 11. Este fichero se borra con la PR que cierre la fila.
 
-## Estado vigente (2026-12-08)
+## Estado vigente (2026-12-09)
 
 - **Qué es**: convertir `skforecast/foundation/_adapters.py` en un paquete
   `skforecast/foundation/_adapters/` con un módulo por adaptador. Es una reorganización
@@ -28,7 +28,7 @@ La prioridad, lo que requiere y el orden están en la fila y en la cadena C4 de 
 
   ```
   foundation/_adapters/
-      __init__.py     # importa las 12 clases, _ADAPTER_REGISTRY y _resolve_adapter
+      __init__.py     # importa las 14 clases, _ADAPTER_REGISTRY y _resolve_adapter
       _base.py        # el actual foundation/_adapter_base.py (_AdapterBase)
       _common.py      # _resolve_torch_device
       _chronos.py
@@ -42,6 +42,8 @@ La prioridad, lo que requiere y el orden están en la fila y en la cadena C4 de 
       _timestral.py
       _tirex2.py
       _timeh2o.py
+      _chakrats.py
+      _ciproto.py
   ```
 
   `pyproject.toml` encuentra el subpaquete solo (`include = ["skforecast*"]`).
@@ -77,10 +79,9 @@ La prioridad, lo que requiere y el orden están en la fila y en la cadena C4 de 
   archivo (en GitHub tampoco); en local se sigue con `git blame -C -C`. Los documentos de
   `dev/foundation_adapters_review/` citan líneas de `_adapters.py`: el código se busca por
   nombre de clase o función.
-- **Orden**: después de FOUND-timeh2o (#1563), de FOUND-chakrats (#1581, que dejó el
-  archivo en 7.960 líneas y 13 adaptadores) y de la PR externa #1532 (abierta, añade el
-  adaptador ci-proto en el mismo archivo y entra en la 0.28.0: sección 11, "Selección
-  de la 0.28.0"); si #1532 se cierra sin fusionar, deja de bloquear. Antes de
+- **Orden**: nada lo bloquea. Las tres PR que añadían un adaptador al archivo están
+  fusionadas: FOUND-timeh2o (#1563), FOUND-chakrats (#1581) y FOUND-ciproto (#1582, que
+  dejó el archivo en 8.654 líneas y 14 adaptadores). Antes de
   FOUND-plan-02 a 09, BUG-04 y FOUND-adapter-helpers, que tocan varios adaptadores: así
   cada plan toca solo el módulo de su adaptador. El orden es una propuesta, por valorar
   (cadena C4).
