@@ -38,7 +38,14 @@
   aplicarse a los avisos que pasen a señalar el código del usuario; los filtros por
   categoría y `suppress_warnings` no cambian. Necesita una línea en la nota de versión.
 - **Sin decidir**: si los `stacklevel` fijos (sobre todo los de foundation) pasan también
-  a `_find_stack_level`; los de los adaptadores foundation ya están en FOUND-plan-02. Cómo
+  a `_find_stack_level`. Los de foundation son 19 valores en `923fa3152` (las 15 llamadas
+  de la tabla más los 4 que Moirai-2, Timestral, TimeH2O y ci-proto pasan a
+  `_resolve_torch_device`); su lista está en la sección 3.5 de
+  `dev/foundation_adapters_review/02_common.md`, que propone hacerlos en esta fila, en un
+  PR propio, y no dentro de FOUND-plan-02 (propuesta, por valorar). Medido el 2026-12-09:
+  con `_find_stack_level`, el `LicenseWarning` de un modelo foundation pasa de señalar una
+  línea del adaptador a señalar la línea del usuario
+  (`evidence/cross_cutting/warning_locations_2026-12-09.log` de esa carpeta). Cómo
   se comportan los avisos que vienen de procesos de joblib y se reemiten en el proceso
   principal (`_reemit_worker_warnings`): sin mirar.
 - **Al hacerlo**: un test por aviso o por grupo que compruebe que señala al llamador, como

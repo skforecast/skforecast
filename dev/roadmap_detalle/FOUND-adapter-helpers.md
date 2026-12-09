@@ -42,7 +42,11 @@ que cierre la fila.
   salvo el nombre del adaptador (comparadas el 2026-12-08); la de TiRex-2 tiene otro
   mensaje de error ("TiRex2Adapter predict_kwargs cannot include adapter-managed
   arguments: [...]"), así que unificarlas cambia el mensaje de un adaptador publicado y
-  su test.
+  su test. Solape con los planes de foundation (triaje del 2026-12-09,
+  `dev/foundation_adapters_review/TRIAJE.md`, sección 11): T25-P4 de FOUND-plan-04
+  (`forecast_config_kwargs` de `TimesFM25Adapter`) y CHR-P8 de FOUND-plan-05
+  (`predict_kwargs` de `ChronosAdapter`) añaden una validación gemela cada uno. Si esta
+  fila va antes, los dos planes usan el helper común; si va después, son siete copias.
 - **Coste del aviso de TimeH2O** (medido el 2026-12-02 con pandas 3.1.1, en CPU): unos 70
   microsegundos por columna y serie, y unos 0,5 milisegundos si la columna es booleana con
   ausentes (dtype `object`). Siempre cuesta menos que construir las filas de covariables

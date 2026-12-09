@@ -4,6 +4,8 @@ Material de la revisión (2026-11-06) de la alineación del código de 9 adaptad
 
 Todos los comandos se ejecutan desde la raíz del repositorio.
 
+> **2026-12-09.** Para los planes 02 y 03 la evidencia se repitió contra `0.28.x` (`923fa3152`), en Windows y con las versiones nuevas de los backends: ver la sección "Repetición del 2026-12-09 (planes 02 y 03)", al final. El resto de este fichero describe la revisión de noviembre (Linux, `0.27.x`) y no se ha reescrito.
+
 ## Estructura
 
 ```
@@ -140,6 +142,45 @@ Backtest de la guía (solo antes y después de un cambio que altere predicciones
 ~/.venvs/fm-review-<key>/bin/python dev/foundation_adapters_review/evidence/common/backtest_guide.py \
     --model-id <model_id> --exog --out dev/foundation_adapters_review/evidence/<key>/<nombre>.csv
 ```
+
+## Repetición del 2026-12-09 (planes 02 y 03)
+
+Base: `0.28.x` en `923fa3152`. Los logs muestran `5ba4674da`: es ese mismo commit antes de que el 2026-12-09 se reescribiera el historial de `0.28.x`, con el paquete `skforecast/` idéntico. Máquina: Windows 11, con una GPU CUDA de 8 GB. No se usaron los entornos `~/.venvs/fm-review-<key>` (eran de la máquina Linux de noviembre), sino tres entornos, todos con el skforecast del checkout (`PYTHONPATH=<raíz del repo>`):
+
+| Entorno | Contenido | Para |
+|---|---|---|
+| Desarrollo | Python 3.13.18, numpy 2.5.5, pandas 3.1.1, torch 2.14.1+cu130; chronos-forecasting 2.3.2, timesfm 3.0.2, tabicl 2.2.0, synthefy-nori 0.23.0, tsicl 0.2.1, timestral 1.0.0, h2ofm 0.43.1, yhatmodels 0.1.3 | Sondas de `cross_cutting/`, línea base de TS-ICL con 0.2.1 (etiqueta `tsicl021`) y pruebas de CUDA |
+| `venv-tsicl030` | Python 3.12.3, tsicl 0.3.0, torch 2.9.1+cpu, numpy 2.3.5, pandas 3.0.6, numba 0.63.1, aeon 1.6.0, scikit-learn 1.9.1 | TS-ICL con 0.3.0 (etiquetas `tsicl030_v1` y `tsicl030_v2`), contrato, smoke y unitarios |
+| `venv-chronos300` | Python 3.12.3, chronos-forecasting 3.0.0, torch 2.15.0+cpu, numpy 2.5.5, pandas 3.1.2, transformers 5.27.0 | Contexto todo NaN y tipos de cuantil con Chronos-2 |
+
+Los dos entornos aparte se crearon con `python -m venv` y `pip` (receta en la sección 1 de `../03_tsicl.md`); `make_env.sh` no se usó, porque instala skforecast en modo editable y aquí se usa el checkout por `PYTHONPATH`. Para las pruebas de CUDA con `tsicl` 0.3.0 (etiqueta `_overlay`), `tsicl` 0.3.0 y `aeon` 1.6.0 se instalaron sin sus dependencias en un directorio aparte (`pip install --no-deps --target <dir>`), que se antepuso al `PYTHONPATH` del entorno de desarrollo, el que tiene torch con CUDA.
+
+Ficheros nuevos:
+
+- `common/run_evidence.py <script> [--ckpt tsicl-v2.ckpt]`: ejecuta un script de evidencia con el skforecast del checkout. Hace que `importlib.metadata.version("skforecast")` devuelva la versión del checkout (los scripts la imprimen y fallarían sin la distribución instalada) y, con `--ckpt`, cambia el checkpoint por defecto de `TSICLAdapter` solo en ese proceso. No pasa argumentos al script: los que los necesitan se ejecutan directamente.
+- `cross_cutting/` (plan 02): `all_nan_context_backends.py <model_id>`, `quantile_types_backends.py <model_id>`, `warning_locations.py <model_id> [--all-nan] [--dynamic]` (un proceso por modelo, con los pesos reales) y `version_check_semantics.py` (no necesita ningún backend). Logs: `<script>_2026-12-09.log`, con un bloque por modelo, más `probe_shared_2026-12-09.log` y `hub_listing_2026-12-09.log` (listado del Hub de los 15 prefijos del registro).
+- `tsicl/` (plan 03): `check_backend_upgrade.py <salida>.npz [checkpoint]` y `--compare <a>.npz <b>.npz` (qué cambia al actualizar de 0.2.1 a 0.3.0; los `.npz` no se guardan en el repositorio), `check_rollout_levels.py [checkpoint]`, `check_cuda_precision.py [checkpoint]` y `check_cpu_precision_time.py [checkpoint]` (los dos últimos, solo con torch CUDA). Logs en `tsicl/rerun_2026-12-09/<script>__<etiqueta>.log`.
+
+Scripts de noviembre que se editaron para que funcionen con el código actual y en Windows (el fake de Chronos está en `fixtures_chronos.py`, `supported_quantiles` va en minúsculas, y las rutas de los tracebacks llevan barra invertida): `cross_cutting/probe_shared.py` (que además comprueba el id nuevo `t0-gamma-onnx-fp16`), `tsicl/check_covariates_rollout.py`, `tsicl/check_quantile_grid.py`, `tsicl/verification/check_quantile_exact_types.py` y `tsicl/verification/verify_backend_direct.py`. Los logs de noviembre (`<script>.log`) no se han tocado.
+
+Cómo se ejecutó (Git Bash; `V` es el Python de `venv-tsicl030`):
+
+```bash
+export PYTHONPATH="<raíz del repo>" PYTHONIOENCODING=utf-8
+R=dev/foundation_adapters_review/evidence
+$V $R/common/run_evidence.py $R/tsicl/check_covariates_rollout.py < /dev/null                      # tsicl030_v1
+$V $R/common/run_evidence.py $R/tsicl/check_covariates_rollout.py --ckpt tsicl-v2.ckpt < /dev/null # tsicl030_v2
+$V $R/tsicl/check_rollout_levels.py tsicl-v2.ckpt < /dev/null
+$V -m pytest tools/foundation_compat/tests/test_contract.py --backend tsicl -q -p no:cacheprovider
+```
+
+Las listas completas de comandos y los valores esperados están en la sección 4 de `../02_common.md` y de `../03_tsicl.md`.
+
+Notas de esta repetición:
+
+- En los logs, las rutas absolutas de la máquina se recortaron (quedan relativas a la raíz del repositorio o al paquete instalado) y se quitaron las líneas de progreso de las descargas; el resto es la salida tal cual.
+- Caché de Hugging Face: al descargar `tsicl-v2.ckpt`, `refs/main` de `taharnbl/TS-ICL` pasa a una instantánea que no contiene `tsicl-v1.ckpt` hasta que se vuelve a pedir con conexión. Con `HF_HUB_OFFLINE=1` la carga del otro checkpoint falla (`LocalEntryNotFoundError`).
+- Sin medir: Moirai-2, TabPFN-TS, TiRex-2, ci-proto y T0 (no instalados), `tabicl` 2.2.1, `synthefy-nori` 0.24.0 y cualquier cosa en MPS.
 
 ## Notas
 

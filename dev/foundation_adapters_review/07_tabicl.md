@@ -1,5 +1,7 @@
 # 07. TabICL (tabicl)
 
+> **Triaje del 2026-12-09** ([TRIAJE.md](TRIAJE.md), sección 7): `tabicl` 2.2.1 no cambia `tabicl.forecast` y ninguna propuesta está hecha. Necesitan reescritura TAB-P1 (hay código parecido en `skforecast/utils/_warnings.py`), TAB-P3 (D-VER) y TPF-P5 (el aviso solo sale con pandas 2). TAB-P1 y TAB-P6 solapan con la fila BUG-06 del roadmap, y TPF-P5, con MAINT-numpy-timedelta-warning, que es el mismo cambio. Este plan no se ha reescrito: describe `0.27.x` en `d9b8f4f` y los backends del 2026-11-06.
+
 - **Rama propuesta**: `fix/tabicl-alignment`, creada desde `origin/0.27.x`.
 - **Prioridad**: media, la que asigna la revisión. El adaptador está alineado con tabicl 2.2.0 [probado]. Los problemas son de otro tipo: warnings del backend ocultos con `show_progress=False`, niveles de cuantil `int` o `numpy.float32` rechazados, ningún mínimo declarado (2.0.2 falla) y textos desfasados [probado].
 - **Adaptadores afectados**: `TabICLAdapter`. Este PR crea también dos helpers comunes en `skforecast/foundation/_utils.py`, que `TabPFNAdapter` adoptará en `08_tabpfn.md`.

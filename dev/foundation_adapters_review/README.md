@@ -1,10 +1,13 @@
 # Planes de implementación: alineación de los adaptadores foundation con sus backends
 
-> **Estado a 2026-11-19** (el seguimiento está en [`dev/ROADMAP.md`](../ROADMAP.md), filas FOUND-plan-02 a FOUND-plan-10):
+> **Estado a 2026-12-09** (el seguimiento está en [`dev/ROADMAP.md`](../ROADMAP.md), filas FOUND-plan-02 a FOUND-plan-10):
 >
+> - **Triaje hecho el 2026-12-09**: [TRIAJE.md](TRIAJE.md) dice, propuesta a propuesta, qué sigue valiendo con el código de `0.28.x` y con las versiones nuevas de los backends (5 de los 9 tienen una), y la columna "Triaje" de la sección 4 lo resume por decisión. Hay que leerlo antes que cualquier plan de 04 a 10: esos planes no se han reescrito y describen el 2026-11-06. Las secciones 1 a 3 y 5 a 7 de este índice solo se han actualizado en lo que toca a 02 y 03; el resto de sus correcciones están en "Correcciones comunes a todos los planes" de TRIAJE.md.
 > - **01 (T0) hecho** en #1478 (fusionada en `0.27.x` el 2026-11-11; cierra #1385), con D1, D2 y D3 en la opción (a). D5 (T0-P8) quedó pospuesta: fila FOUND-t0-options del roadmap. `01_t0.md` y casi toda `evidence/t0/` se borraron el 2026-11-19: se leen con `git show 91a8d2f13:dev/foundation_adapters_review/<ruta>`. De `evidence/t0/` quedan los 7 ficheros que cita 02 (ids ONNX y D-REG).
 > - **10, parte de guías, hecho** en #1480 (2026-11-11). La parte de CI (3.5 a 3.7) sigue pendiente, y las comprobaciones 3.2 y 3.3 hay que repetirlas cuando se fusionen 02 a 09.
-> - **02 a 09 sin empezar.** Ramas desde `origin/0.28.x` y PR contra `0.28.x` (no `0.27.x` como dicen los planes); nota de versión en la sección 0.28.0. Correcciones conocidas: desde #1479 `FoundationModel` quita las columnas solo de pasado antes de llamar al adaptador (afecta a TSI-P2 de 03 y a NORI-P9 de 09, cuyo `_known_future_columns` ya no existe); el helper de `stacklevel` de 02 §3.5 ya existe como `skforecast/utils/_warnings.py:_find_stack_level`; skforecast exige Python >=3.11; TSI-P1 son 11 adaptadores (con `TiRex2Adapter`); los `requirements-freeze.txt` se borraron en `a1a837b4a` (se leen con `git show a1a837b4a^:<ruta>`).
+> - **02 a 09 sin implementar.** Ramas desde la rama de release en curso (hoy `origin/0.28.x`) y PR contra ella (no `0.27.x` como dicen los planes 04 a 10); nota de versión en la sección de la versión en desarrollo.
+> - **Revisión a fondo de 02 y 03, hecha el 2026-12-09**: los dos planes están reescritos contra `0.28.x` (`923fa3152`) y con la evidencia repetida ese día, así que se leen directamente (las secciones 2 y 3 del triaje quedan como registro de lo que había que comprobar). [02](02_common.md) conserva sus seis propuestas, ahora con medidas de 9 backends, y propone pasar la 3.5 (`stacklevel`) a la fila MAINT-warnings-stacklevel. [03](03_tsicl.md) cambia de contenido: `tsicl` 0.3.0 corrige en el backend lo que el plan sorteaba en skforecast, así que se reduce a exigir esa versión y a cuatro decisiones nuevas (D34 a D37: checkpoint por defecto, precisión, `tta` y `device="auto"`); ya no cambia el contrato de los adaptadores. Las versiones de noviembre se leen con `git show 923fa3152:dev/foundation_adapters_review/<fichero>`.
+> - **Revisión a fondo de 04 a 10, pendiente**: cada plan, justo antes de implementarlo; el siguiente candidato es 05, por la versión mayor de `chronos-forecasting`.
 
 Índice de los planes de implementación que salen de la revisión del 2026-11-06 de los adaptadores de `skforecast.foundation`. Cada plan corresponde a un pull request futuro y es autocontenido: para implementarlo basta con abrir ese fichero y la evidencia que enlaza.
 
@@ -15,7 +18,7 @@ Cómo recrear los entornos de la revisión y volver a ejecutar sus comprobacione
 - **Objetivo**: implementar, en un PR por adaptador más un PR de cambios comunes y otro final de guía y CI, la alineación de los adaptadores foundation con la última versión de sus backends y de sus checkpoints que encontró la revisión del 2026-11-06 [documentado] (`evidence/diagnosis_report.md`, sección 1).
 - **Base de la revisión**: `origin/0.27.x`, commit `d9b8f4f` (skforecast 0.27.0 en desarrollo) [verificado en código]. Las líneas que citan los planes son de ese commit y se dan como "aprox. línea N en d9b8f4f". `origin/0.27.x` ha avanzado después: por ejemplo, el commit `2282824` cambia `_to_covariate_array` en cada adaptador (conversión a `float32` sin `Series` intermedia) [verificado en código]. Hay que localizar el código por nombre de clase y método, no por número de línea.
 - **Adaptadores en el alcance (9)**: `T0Adapter`, `TSICLAdapter`, `TimesFM25Adapter`, `TimesFM3Adapter`, `ChronosAdapter`, `MoiraiAdapter`, `TabPFNAdapter`, `TabICLAdapter` y `NoriAdapter` [documentado].
-- **Excluidos**: Timestral y TimeH2O, a petición del mantenedor [documentado]. `TimestralAdapter` solo aparece en los planes de forma indirecta: recibe el atributo de capacidad nuevo de `03_tsicl.md` y su sección de la guía se re-ejecuta en `10_docs_ci.md` [verificado en código].
+- **Excluidos**: Timestral y TimeH2O, a petición del mantenedor [documentado]. `TimestralAdapter` solo aparece en los planes de forma indirecta: su sección de la guía se re-ejecuta en `10_docs_ci.md` [verificado en código] (el atributo de capacidad nuevo que le añadía `03_tsicl.md` desaparece en la revisión del 2026-12-09).
 - **Fuera de alcance**: medir si un modelo o una versión del backend es más rápido, más lento o más preciso (tiempos, barridos de `batch_size`, dtype, `torch.compile`, comparaciones de precisión entre versiones o variantes) [documentado]. Sí entran las comprobaciones de corrección: la salida del adaptador debe coincidir con una llamada directa al backend sobre la misma entrada, y el backtest de la guía (`evidence/common/backtest_guide.py`) se usa solo como comprobación antes y después de un cambio que pueda alterar predicciones.
 
 ## 2. Resumen por adaptador
@@ -25,7 +28,7 @@ Valores de la sección 2 de `evidence/diagnosis_report.md`, ya corregidos por la
 | Adaptador | Versión probada antes | Última versión | Estado | Prioridad | Plan |
 |---|---|---|---|---|---|
 | `T0Adapter` | tfc-t0 0.3.2, la última que funciona según la issue #1385; el CI del 2026-11-06 instaló 0.6.0 y falló [probado] | tfc-t0 0.6.0 (2026-10-13) [documentado] | roto [probado] | alta | [01_t0.md](01_t0.md) |
-| `TSICLAdapter` | tsicl 0.2.1 (CI: contrato 3, smoke 6) [probado] | tsicl 0.2.1 (2026-06-25); `main` con el arreglo del rollout sin publicar [verificado en código] | desfasado [probado] | alta | [03_tsicl.md](03_tsicl.md) |
+| `TSICLAdapter` | tsicl 0.2.1 (CI: contrato 3, smoke 6) [probado]; el 2026-12-09, tsicl 0.3.0 (contrato 3, smoke 6 más 1 omitido) [probado] | tsicl 0.3.0 (2026-12-08), con `tsicl-v2.ckpt` como checkpoint por defecto [documentado] | funciona con 0.3.0 sin tocarlo; con 0.2.1, resultados erróneos sin aviso [probado] | alta | [03_tsicl.md](03_tsicl.md) |
 | `TimesFM25Adapter` | timesfm 3.0.2 (CI: contrato 6, smoke 5 más 1 skipped) [probado] | timesfm 3.0.2 (2026-09-09) [documentado] | alineado [probado] | media | [04_timesfm.md](04_timesfm.md) |
 | `TimesFM3Adapter` | timesfm 3.0.2 (CI: contrato 3, smoke 6) [probado] | timesfm 3.0.2 (2026-09-09) [documentado] | alineado [probado] | media | [04_timesfm.md](04_timesfm.md) |
 | `ChronosAdapter` | chronos-forecasting 2.3.2 (CI: contrato 3, smoke 6) [probado] | chronos-forecasting 2.3.2 (2026-09-08) [documentado] | alineado [probado] | media | [05_chronos.md](05_chronos.md) |
@@ -43,8 +46,8 @@ Todas las ramas se crean desde `origin/0.27.x` y todos los PR se abren contra `0
 | Nº | Fichero | Rama propuesta | Prioridad | Depende de | Contenido |
 |---|---|---|---|---|---|
 | 01 | [01_t0.md](01_t0.md) | `fix/t0-tfc-t0-0.6` | alta y urgente | nada | T0 con `tfc-t0[torch]>=0.6`: API nueva (`model_input`, `quantile_levels`), extra torch y mínimo con ImportError claro, relleno como PAD (`trim_leading_missing=True`), `supports_heterogeneous_covariates=False`, `torch_dtype`, fakes, contrato y docs; cierra skforecast/skforecast#1385. |
-| 02 | [02_common.md](02_common.md) | `fix/foundation-common-guards` (opcionalmente dividido con `chore/foundation-backend-version-helper`) | alta (X-1); media (X-2, X-3, X-4); baja (X-6, X-8) | nada | Código común en `FoundationModel`, el registro y `_utils.py`: error con contexto todo NaN, tabla central de ids no soportados, niveles de cuantil a `float`, helper opcional de comprobación de versión, `stacklevel` de los avisos y matiz de la garantía de independencia entre series. |
-| 03 | [03_tsicl.md](03_tsicl.md) | `fix/tsicl-alignment` | alta | 02 (parcial) | TS-ICL: atributo de capacidad nuevo y partición central con exog, `supports_past_only_covariates=False`, niveles de cuantil vía `Decimal`, guarda de horizonte >672 con exog futura, docs de Python>=3.12 y torch<2.10, tests y smoke. |
+| 02 | [02_common.md](02_common.md) | `fix/foundation-all-nan-context` (3.1), `chore/foundation-backend-version-check` (3.4) y `fix/foundation-common-guards` (3.2, 3.3 y 3.6); o todo en la última | alta (X-1); media (X-2, X-3, X-4); baja (X-6, X-8) | nada | Código común en `FoundationModel`, el registro y `_utils.py`: error con contexto todo NaN, tabla central de ids no soportados, niveles de cuantil a `float`, helper de comprobación de versión que sustituye las tres copias de T0, ChakraTS y ci-proto, y matiz de la garantía de independencia entre series. El `stacklevel` de los avisos (3.5) se propone pasarlo a la fila MAINT-warnings-stacklevel. (Fila reescrita el 2026-12-09.) |
+| 03 | [03_tsicl.md](03_tsicl.md) | `fix/tsicl-alignment` (opcionalmente, además `feature/tsicl-v2-default`) | alta | 02 (solo 3.4) | TS-ICL: exigir `tsicl>=0.3.0`, checkpoint por defecto (D34), `fp32` cuando no se ejecuta en CUDA (D35), `tta` (D36), `device="auto"` sin MPS (D37), aviso de `context_length` mayor que el máximo del checkpoint, docs de instalación, fake y tests. Sin cambio del contrato de los adaptadores. (Fila reescrita el 2026-12-09.) |
 | 04 | [04_timesfm.md](04_timesfm.md) | `fix/timesfm-alignment` | media | 02 (suave) | TimesFM 2.5 y 3: helper de import de `timesfm` (TV-1), `timesfm>=3.0` para 2.5 y retirada de `_TimesFMCompat`, "mediana" en lugar de "media", `padding_mode`, kwargs reservados y docs. |
 | 05 | [05_chronos.md](05_chronos.md) | `fix/chronos-alignment` | media | 02 (CHR-P1 y, con D-VER (b), el helper de versión) | Chronos-2: mínimo `chronos-forecasting>=2.2`, contrato de `cross_learning`, `pd.Categorical` numérica enviada como categórica, `device_map` y textos. |
 | 06 | [06_moirai.md](06_moirai.md) | `fix/moirai-alignment` | media | 02 | Moirai-2: `uni2ts>=2.0` y mensaje claro en Python>=3.13, no recargar pesos en `set_params`, guarda de niveles de cuantil, `stacklevel` del aviso MPS y docs. |
@@ -58,53 +61,63 @@ Todas las ramas se crean desde `origin/0.27.x` y todos los PR se abren contra `0
 - **01 es independiente y urgente**: `T0Adapter` está roto con la instalación por defecto (`pip install tfc-t0` instala 0.6.0 sin torch) [probado]. No espera a 02. Si 01 se fusiona antes que 02, la entrada de los ids ONNX de T0 en la tabla central de ids no soportados y, si se adopta D-VER (b), la migración de la comprobación de versión de T0 al helper común se hacen en 02 sobre el código ya fusionado de 01.
 - **02 va antes de los PR de adaptador que lo citan** (03 a 09): allí viven la comprobación de contexto todo NaN (D11), la tabla de ids no soportados (D-REG), la conversión de cuantiles (D-Q) y el helper de versión (D-VER). Cada plan de adaptador describe qué hacer si 02 aún no está fusionado o si se eligió otra opción.
 - **07 va antes de 08**: 07 crea en `skforecast/foundation/_utils.py` los helpers que 08 aplica a `TabPFNAdapter`.
-- **03 antes de 04 a 09 en el orden de fusión**: su atributo de capacidad nuevo entra en `_AdapterBase._REQUIRED_CLASS_ATTRIBUTES` y obliga a declararlo en el cuerpo de clase de todos los adaptadores [verificado en código]; los PR siguientes deben rebasar sobre él.
+- **03 ya no condiciona el orden de 04 a 09** (revisión del 2026-12-09): el plan no añade ningún atributo al contrato de los adaptadores, así que los PR siguientes no tienen que rebasar sobre él. De 02 solo necesita el helper de versión (3.4).
 - **03 a 09 en serie, no en paralelo**: tocan zonas cercanas de `skforecast/foundation/_adapters.py`, `fixtures_adapters.py`, `tools/foundation_compat/adapters.toml`, `tools/ai/llms-base.txt` y `skills/foundation-forecasting/`.
 - **10 va el último**, cuando 01 a 09 están fusionados en `0.27.x`, y conviene fusionarlo poco antes del PR de release a `main`.
-- **`stacklevel` de los avisos**: el arreglo compartido (`_warn_if_non_commercial`, `_resolve_torch_device` y el traslado de `_stacklevel_user_code` a `skforecast/utils/utils.py`) está solo en `02_common.md`, sección 3.5; `06_moirai.md` se limita a quitar el `stacklevel=7` propio del aviso MPS de Moirai.
+- **`stacklevel` de los avisos**: el arreglo compartido (`_warn_if_non_commercial`, `_resolve_torch_device` y los demás valores fijos de `skforecast/foundation/`, 19 en total) está descrito en `02_common.md`, sección 3.5, que propone hacerlo como la parte de foundation de la fila MAINT-warnings-stacklevel del roadmap. El helper ya existe (`skforecast/utils/_warnings.py:_find_stack_level`). `06_moirai.md` se limita a quitar el `stacklevel=7` propio del aviso MPS de Moirai.
 
 **Regla para la guía de usuario**: cada PR de adaptador (01 y 03 a 09) edita solo el texto de su propio adaptador en `docs/user_guides/foundation-forecasting-models.ipynb` (su fila de la tabla de modelos, su sección y, si toca, su fila de la guía de series heterogéneas) y **no re-ejecuta** el cuaderno. 10 lo re-ejecuta una sola vez. Motivos: una re-ejecución cambia salidas y `execution_count` de todas las celdas de código, así que varios PR que re-ejecutan chocarían en el JSON [inferido]; la tabla comparativa final lee las variables `metrics_*` de todas las secciones y exige un único kernel con todos los backends y el `TABPFN_TOKEN` [verificado en código].
 
 ## 4. Decisiones pendientes
 
-Ninguna decisión está tomada: todas están **pendientes** del mantenedor. Los ids son los de la sección 6 de `evidence/diagnosis_report.md` (no existen D4 ni D22 en esa numeración). `evidence/cross_cutting.md` usa otra numeración propia (XC-n para los hallazgos y D1 a D14 para sus decisiones) [verificado en código]; los planes usan siempre los ids del informe (X-n, TV-n, Dn, D-REG, D-VER, D-Q).
+D1, D2 y D3 se tomaron en #1478 con la opción (a) y D5 quedó pospuesta; las demás (34, contando D34 a D37, que añade la revisión a fondo de 03) están **pendientes** del mantenedor. La columna "Triaje" resume [TRIAJE.md](TRIAJE.md) y, para las decisiones de 02 y 03, la revisión a fondo del 2026-12-09 (las filas que empiezan por "Revisada"; en ellas la recomendación es la del plan reescrito): "se puede decidir" significa que la premisa y la recomendación siguen valiendo; "volver a probar", que antes conviene repetir la evidencia con la versión nueva del backend; y "reabrir", que las opciones o la recomendación hay que replantearlas. Hoy 28 se pueden decidir, 3 hay que replantearlas (D12, D15 y D24) y 3 esperan a repetir la evidencia (D18, D23 y D25). Los ids son los de la sección 6 de `evidence/diagnosis_report.md` (no existen D4 ni D22 en esa numeración). `evidence/cross_cutting.md` usa otra numeración propia (XC-n para los hallazgos y D1 a D14 para sus decisiones) [verificado en código]; los planes usan siempre los ids del informe (X-n, TV-n, Dn, D-REG, D-VER, D-Q).
 
-| Id | Decisión | Plan donde se describe | Recomendación | Estado |
-|---|---|---|---|---|
-| D1 | Mínimo de T0 (T0-P1) | 01 | (a) `tfc-t0[torch]>=0.6` | pendiente |
-| D2 | Relleno de lote en T0 (T0-P2) | 01 | (a) `trim_leading_missing=True` | pendiente |
-| D3 | Covariables heterogéneas en T0 (T0-P3) | 01 | (a) `supports_heterogeneous_covariates=False`; complementaria de D2 | pendiente |
-| D5 | Opciones de inferencia de T0 (T0-P8) | 01 | (a) posponer | pendiente |
-| D6 | `padding_mode` de TimesFM 3 (TFM3-P2) | 04 | (a) mantener "edge" y corregir el docstring, más (c) configurable por `predict_kwargs` | pendiente |
-| D7 | Opciones de carga de TimesFM 3 (TFM3-P4) | 04 | (a) nada por ahora; decidir (b) `model_kwargs` de forma común | pendiente |
-| D8 | Mínimo de TimesFM 2.5 (T25-P1) | 04 | A: `>=3.0` con ImportError y sin `_TimesFMCompat` | pendiente |
-| D9 | Prefijo de TimesFM 2.5 (T25-P3) | 02 y 04 | B, como entrada de la tabla central de D-REG (a) (02, sección 3.2); A (prefijo exacto `google/timesfm-2.5-200m-pytorch`) solo si D-REG se resuelve con (c) | pendiente |
-| D10 | XReg de TimesFM 2.5 (T25-P7) | 04 | A: no implementar y matizar docs | pendiente |
-| D11 | Contexto todo NaN (CHR-P1, MOI-P5, TV-2) | 02 (citada en 05, 06 y 09) | (a) ValueError que nombre las series | pendiente |
-| D12 | Mínimo de Chronos (CHR-P2) | 05 | (a) `>=2.2`; (b) `>=2.3.2` si se quiere garantizar transformers 5 | pendiente |
-| D13 | `pd.Categorical` numérica en Chronos (CHR-P4) | 05 | (a) enviarla como categórica | pendiente |
-| D14 | `device_map="auto"` en Chronos (CHR-P6) | 05 | (a) documentar el comportamiento de accelerate | pendiente |
-| D15 | Mínimo y mensaje de Moirai (MOI-P1) | 06 | (c) mensaje, `uni2ts>=2.0`, Python<=3.12 y conflicto con pip, con comillas | pendiente |
-| D16 | Covariables en Moirai (MOI-P7) | 06 | (a) mantener sin exog | pendiente |
-| D17 | Opciones de `TabPFNTSPipeline` (TPF-P2) | 08 | A: `pipeline_kwargs` reenviado solo si no es None | pendiente |
-| D18 | Categóricas en TabPFN (TPF-P6) | 08 | A: mantener False hasta probar con TabPFN-3.5 y token | pendiente |
-| D19 | Mínimo de TabPFN-TS (TPF-P8) | 08 | B: `>=1.4` (arrastra tabpfn>=9.2.0) | pendiente |
-| D20 | Mínimo de TabICL (TAB-P3) | 07 | (b) `>=2.2.0`, con comprobación en ejecución si se adopta D-VER | pendiente |
-| D21 | Papel de `model_id` en TabICL (TAB-P4) | 07 | (a) documentar | pendiente |
-| D23 | NaN en covariables de Nori (NORI-P2) | 09 | (a) aplicar | pendiente |
-| D24 | Mínimo de Nori (NORI-P3) | 09 | (a) `synthefy-nori>=0.22` con comillas; (c) si se adopta D-VER | pendiente |
-| D25 | Categóricas nativas de Nori (NORI-P6) | 09 | (a) adoptar DataFrame con dtypes, con baja prioridad | pendiente |
-| D26 | Cobertura CI de Nori-1-5 (NORI-P7) | 09 (se implementa en 10) | (a) segunda entrada | pendiente |
-| D27 | Featurización de Nori (NORI-P9) | 09 | (b) mantener la propia | pendiente |
-| D28 | Checkpoint por defecto de Nori (NORI-P10) | 09 | (a) mantener `Synthefy/Nori` 6M | pendiente |
-| D29 | Agrupación de TS-ICL con exog (TSI-P1) | 03 | (b) una serie por llamada, revisable cuando upstream cierre #8 y #10 | pendiente |
-| D30 | Covariables solo de pasado en TS-ICL (TSI-P2) | 03 | (a) False hasta que se publiquen #4 y #6 | pendiente |
-| D31 | Niveles de cuantil de TS-ICL (TSI-P3) | 03 | (d) traducir a un `Decimal` exacto de la rejilla (`Decimal(round(q * 100)) / 100`, ver 03) más (c) reportar upstream | pendiente |
-| D32 | Horizonte de TS-ICL (TSI-P4) | 03 | (a) guarda y docs ahora; después (b) subir el mínimo | pendiente |
-| D33 | `context_length>4096` en TS-ICL (TSI-P6) | 03 | docstring más aviso | pendiente |
-| D-REG | Ids aceptados por prefijo que no cargan (X-3: NORI-P1, T0-P5, T25-P3) | 02 (citada en 01, 04 y 09) | (a) tabla central de ids no soportados en `_resolve_adapter`; (c) solo para TimesFM 2.5 si se prefiere | pendiente |
-| D-VER | Política de versión mínima (X-4) | 02 (citada en 03 a 09) | (b) mínimo en `backend_package` más un helper común pequeño de comprobación en ejecución | pendiente |
-| D-Q | Tipo de los niveles de cuantil (X-2, TAB-P2) | 02 (citada en 03 y 07) | (a) convertir a `float` en `FoundationModel` | pendiente |
+| Id | Decisión | Plan donde se describe | Recomendación | Estado | Triaje (2026-12-09) |
+|---|---|---|---|---|---|
+| D1 | Mínimo de T0 (T0-P1) | 01 | (a) `tfc-t0[torch]>=0.6` | tomada: (a), en #1478 |  |
+| D2 | Relleno de lote en T0 (T0-P2) | 01 | (a) `trim_leading_missing=True` | tomada: (a), en #1478 |  |
+| D3 | Covariables heterogéneas en T0 (T0-P3) | 01 | (a) `supports_heterogeneous_covariates=False`; complementaria de D2 | tomada: (a), en #1478 |  |
+| D5 | Opciones de inferencia de T0 (T0-P8) | 01 | (a) posponer | pospuesta en #1478 | Fila FOUND-t0-options del roadmap |
+| D6 | `padding_mode` de TimesFM 3 (TFM3-P2) | 04 | (a) mantener "edge" y corregir el docstring, más (c) configurable por `predict_kwargs` | pendiente | Se puede decidir. Nada cambió |
+| D7 | Opciones de carga de TimesFM 3 (TFM3-P4) | 04 | (a) nada por ahora; decidir (b) `model_kwargs` de forma común | pendiente | Se puede decidir. Precedente nuevo: `CIprotoAdapter` expone un `revision` propio |
+| D8 | Mínimo de TimesFM 2.5 (T25-P1) | 04 | A: `>=3.0` con ImportError y sin `_TimesFMCompat` | pendiente | Se puede decidir; reforzada: T0, ChakraTS y ci-proto ya aplican una cota más un `ImportError`. La forma depende de D-VER |
+| D9 | Prefijo de TimesFM 2.5 (T25-P3) | 02 y 04 | B, como entrada de la tabla central de D-REG (a) (02, sección 3.2); A (prefijo exacto `google/timesfm-2.5-200m-pytorch`) solo si D-REG se resuelve con (c) | pendiente | Se puede decidir, con D-REG. Los dos repos (`-flax` y `-transformers`) siguen en el Hub el 2026-12-09 (listado en 02, sección 1) |
+| D10 | XReg de TimesFM 2.5 (T25-P7) | 04 | A: no implementar y matizar docs | pendiente | Se puede decidir. Es el estado del código; faltan los textos |
+| D11 | Contexto todo NaN (CHR-P1, MOI-P5, TV-2) | 02 (citada en 05, 06 y 09) | (a) ValueError que nombre las series | pendiente | Revisada. Se puede decidir. Medido el 2026-12-09 con 9 backends: seis devuelven valores sin sentido o ceros (cinco de ellos sin ningún aviso) y tres hacen fallar toda la llamada. 02 propone para ella una rama propia (`fix/foundation-all-nan-context`) |
+| D12 | Mínimo de Chronos (CHR-P2) | 05 | (a) `>=2.2`; (b) `>=2.3.2` si se quiere garantizar transformers 5 | pendiente | Reabrir. Se recomendó con 2.3.2 como última: la 3.0.0 exige transformers >=5 y torch >=2.7, y ya no traduce `torch_dtype` |
+| D13 | `pd.Categorical` numérica en Chronos (CHR-P4) | 05 | (a) enviarla como categórica | pendiente | Se puede decidir; reforzada: Timestral, ci-proto y ChakraTS ya lo hacen. Las medidas hay que repetirlas con 3.0.0. Subdecisión nueva: el `Categorical` de booleanos |
+| D14 | `device_map="auto"` en Chronos (CHR-P6) | 05 | (a) documentar el comportamiento de accelerate | pendiente | Se puede decidir. (b) gana peso: 8 adaptadores usan ya `_resolve_torch_device` |
+| D15 | Mínimo y mensaje de Moirai (MOI-P1) | 06 | (c) mensaje, `uni2ts>=2.0`, Python<=3.12 y conflicto con pip, con comillas | pendiente | Reabrir. #1500 documentó la instalación con otra receta (numpy 2); quedan el mínimo, el mensaje con casos y decir que solo funciona en Python 3.11 y 3.12 |
+| D16 | Covariables en Moirai (MOI-P7) | 06 | (a) mantener sin exog | pendiente | Se puede decidir. Es el estado del código |
+| D17 | Opciones de `TabPFNTSPipeline` (TPF-P2) | 08 | A: `pipeline_kwargs` reenviado solo si no es None | pendiente | Se puede decidir. Antes de documentar `compile`, probarlo en CUDA con `tabpfn` 10.3.0 |
+| D18 | Categóricas en TabPFN (TPF-P6) | 08 | A: mantener False hasta probar con TabPFN-3.5 y token | pendiente | Volver a probar. Ya hay `TABPFN_TOKEN`, que era el motivo de aplazarla, y `tabpfn` 10.3.0 cambia la limpieza de las categóricas |
+| D19 | Mínimo de TabPFN-TS (TPF-P8) | 08 | B: `>=1.4` (arrastra tabpfn>=9.2.0) | pendiente | Se puede decidir; reforzada: 1.4.0 es lo que prueba el CI, con `tabpfn` 10.3.0 |
+| D20 | Mínimo de TabICL (TAB-P3) | 07 | (b) `>=2.2.0`, con comprobación en ejecución si se adopta D-VER | pendiente | Se puede decidir, con otra justificación: el CI prueba 2.2.1 desde el 2026-12-04. Elegir entre `>=2.2.0` y `>=2.2.1` |
+| D21 | Papel de `model_id` en TabICL (TAB-P4) | 07 | (a) documentar | pendiente | Se puede decidir. Nada cambió |
+| D23 | NaN en covariables de Nori (NORI-P2) | 09 | (a) aplicar | pendiente | Volver a probar con 0.24.0 y con el Nori-1-5 nuevo. El script del prototipo ya no funciona |
+| D24 | Mínimo de Nori (NORI-P3) | 09 | (a) `synthefy-nori>=0.22` con comillas; (c) si se adopta D-VER | pendiente | Reabrir. Nori-1-5 exige `synthefy-nori` 0.24.0 desde el 2026-11-24 |
+| D25 | Categóricas nativas de Nori (NORI-P6) | 09 | (a) adoptar DataFrame con dtypes, con baja prioridad | pendiente | Volver a probar: `synthefy` pasó de 8 a 10 y falta pandas 3 |
+| D26 | Cobertura CI de Nori-1-5 (NORI-P7) | 09 (se implementa en 10) | (a) segunda entrada | pendiente | Se puede decidir; más urgente: los pesos nuevos de Nori-1-5 no tienen cobertura. Cambiar el mínimo de la entrada |
+| D27 | Featurización de Nori (NORI-P9) | 09 | (b) mantener la propia | pendiente | Se puede decidir; (b) reforzada. `_known_future_columns` ya no existe; el resto de la propuesta sigue |
+| D28 | Checkpoint por defecto de Nori (NORI-P10) | 09 | (a) mantener `Synthefy/Nori` 6M | pendiente | Se puede decidir; (a) reforzada: Nori-1-5 cambió de pesos sin aviso |
+| D29 | Partición de llamadas de TS-ICL con exog (TSI-P1) | 03 | (a) no partir y exigir `tsicl>=0.3.0` | pendiente; se resuelve con D32 | Revisada. Con `tsicl` 0.3.0 el defecto no se reproduce (una serie junto a otra más corta da lo mismo que sola). Ya no hay atributo nuevo del contrato ni hace falta `max_series_per_call=1` |
+| D30 | Covariables solo de pasado en TS-ICL (TSI-P2) | 03 | La que corresponda al checkpoint por defecto: `True` con el v2, `False` con el v1 | pendiente; se resuelve con D34 | Revisada. El v1 las ignora y el v2 las usa (medido con 0.3.0) |
+| D31 | Niveles de cuantil de TS-ICL (TSI-P3) | 03 | (a) nada: lo corrige la versión mínima | pendiente; se resuelve con D32 | Revisada. Con 0.3.0, ningún nivel de la rejilla rechazado: el backend compara con tolerancia |
+| D32 | Versión mínima de `tsicl` (TSI-P4; antes "Horizonte de TS-ICL") | 03 | (b) exigir `tsicl>=0.3.0` | pendiente | Revisada. Se puede decidir. La 0.3.0 corrige el rollout, la exog con longitudes distintas y los niveles de cuantil. Actualizar cambia las predicciones con el mismo checkpoint y puede bajar numpy, pandas y numba |
+| D33 | `context_length` mayor que el máximo del checkpoint, en TS-ICL (TSI-P6) | 03 | (a) docstring y aviso al cargar, con el límite leído del modelo | pendiente | Revisada. Se puede decidir. Límite comprobado: 4096 con el v1 y 8192 con el v2 |
+| D34 | Checkpoint por defecto de TS-ICL (TSI-P9) | 03 | (a) `tsicl-v2.ckpt`, como upstream | pendiente, nueva | Revisada. Se puede decidir. Cambia todas las predicciones de TS-ICL de quien no fije el checkpoint. No se ha medido cuál de los dos predice mejor |
+| D35 | Precisión de TS-ICL (TSI-P10) | 03 | (b) `fp32` cuando el dispositivo no es CUDA, más una issue upstream | pendiente, nueva | Revisada. Se puede decidir. En una máquina con CUDA, `device="cpu"` ejecuta en bf16: unas 5 veces más lento y con otros números (medido) |
+| D36 | `tta` de TS-ICL (TSI-P11) | 03 | (a) dejar `"lite"`, el valor por defecto del backend, y documentarlo | pendiente, nueva | Revisada. Se puede decidir. `"lite"` ordena los cuantiles y redondea o recorta los pronósticos de series enteras o no negativas |
+| D37 | `device="auto"` de TS-ICL en Apple Silicon (TSI-P5) | 03 | (a) `auto` elige CUDA o CPU, y MPS solo si se pide | pendiente, nueva | Revisada. Se puede decidir. Leído en el código de `tsicl` 0.3.0 (MPS experimental); sin probar en MPS |
+| D-REG | Ids aceptados por prefijo que no cargan (X-3: NORI-P1, T0-P5, T25-P3) | 02 (citada en 04 y 09) | (a) tabla central de ids no soportados en `_resolve_adapter`; (c) solo para TimesFM 2.5 si se prefiere | pendiente | Revisada. Se puede decidir. Hub listado el 2026-12-09 para los 15 prefijos: 8 ids entran en la tabla, uno de ellos nuevo (`t0-gamma-onnx-fp16`); bajo los 5 prefijos nuevos no hay ninguno |
+| D-VER | Política de versión mínima (X-4) | 02 (citada en 03 a 09) | (b) mínimo en `backend_package` más un helper común que sustituye las tres comprobaciones iguales (T0, ChakraTS y ci-proto) y acepta versiones preliminares del mínimo | pendiente | Revisada. Se puede decidir. El helper propuesto acepta y rechaza lo mismo que las tres copias en los casos de sus tests y corrige dos rarezas (medido). La comprobación de TimesFM 3, distinta, queda para 04 |
+| D-Q | Tipo de los niveles de cuantil (X-2, TAB-P2) | 02 (citada en 07) | (a) convertir a `float` en `FoundationModel` | pendiente | Revisada. Se puede decidir. De 9 backends probados, solo TabICL 2.2.0 rechaza `int` y `float32`. 03 ya no la necesita |
+
+Decisiones que el triaje añade, todavía sin id (se numeran en la revisión a fondo de cada plan; la de TS-ICL ya es D34):
+
+- **Chronos (05)**: qué hacer con `torch_dtype` si `chronos-forecasting` 3.0.0 no lo acepta (por probar), y si se da soporte a Chronos-3.
+- **CI (10, sección 3.5)**: si la licencia de TabPFN-3.5 permite cachear sus pesos, con el criterio que el workflow ya aplica a TimeH2O, ChakraTS y ci-proto.
+- **Guía (10, sección 3.1)**: si la reejecución sigue siendo "una vez, en un solo kernel" o se mantiene el modelo actual de secciones ejecutadas aparte con nota de origen.
 
 ## 5. Cómo usar un plan
 
@@ -131,6 +144,7 @@ Ninguna decisión está tomada: todas están **pendientes** del mantenedor. Los 
 ```
 dev/foundation_adapters_review/
 ├── README.md               este índice
+├── TRIAJE.md               triaje del 2026-12-09: qué sigue valiendo de cada plan
 ├── 01_t0.md                T0 (tfc-t0), urgente
 ├── 02_common.md            cambios comunes en FoundationModel, el registro y _utils.py
 ├── 03_tsicl.md             TS-ICL (tsicl)
@@ -145,15 +159,19 @@ dev/foundation_adapters_review/
     ├── README.md           entornos de la revisión y cómo reproducir las comprobaciones
     ├── diagnosis_report.md diagnóstico completo y verificado (hallazgos, propuestas, decisiones)
     ├── cross_cutting.md    revisión transversal del código común
-    ├── cross_cutting/      sondas del código común (probe_shared.py y su log)
-    ├── common/             make_env.sh, pypi_info.py, hub_info.py, backtest_guide.py
+    ├── cross_cutting/      sondas del código común: probe_shared.py y, desde el 2026-12-09,
+    │                       all_nan_context_backends.py, quantile_types_backends.py,
+    │                       version_check_semantics.py y warning_locations.py, con sus logs
+    ├── common/             make_env.sh, pypi_info.py, hub_info.py, backtest_guide.py,
+    │                       run_evidence.py (ejecuta un script con el skforecast del checkout)
     └── <key>/              una carpeta por adaptador: scripts, logs, requirements-freeze.txt
-        └── verification/   segunda pasada independiente: verification.md, scripts y logs
+        ├── verification/   segunda pasada independiente: verification.md, scripts y logs
+        └── rerun_2026-12-09/  solo en tsicl: logs de la repetición con tsicl 0.2.1 y 0.3.0
 ```
 
 Claves de adaptador (`<key>`, iguales a las entradas de `tools/foundation_compat/adapters.toml`): `t0`, `tsicl`, `timesfm25`, `timesfm3`, `chronos`, `moirai`, `tabpfn`, `tabicl`, `nori` [verificado en código].
 
-Fuentes, por orden de autoridad: `evidence/<key>/verification/verification.md` (confirma, corrige o refuta cada hallazgo y propuesta) y `evidence/diagnosis_report.md` (solo da como hechos los hallazgos confirmados o corregidos, en su forma corregida); `evidence/cross_cutting.md` es la base de los cambios comunes de 02. Los planes solo recogen hallazgos confirmados o corregidos; los refutados aparecen en la sub-lista "Descartado" de cada plan.
+Fuentes, por orden de autoridad: `evidence/<key>/verification/verification.md` (confirma, corrige o refuta cada hallazgo y propuesta) y `evidence/diagnosis_report.md` (solo da como hechos los hallazgos confirmados o corregidos, en su forma corregida); `evidence/cross_cutting.md` es la base de los cambios comunes de 02. Los planes solo recogen hallazgos confirmados o corregidos; los refutados aparecen en la sub-lista "Descartado" de cada plan. Para 02 y 03, el plan reescrito el 2026-12-09 y sus logs de ese día prevalecen sobre esas fuentes, que describen noviembre.
 
 ## 7. Leyenda de etiquetas y límites de la revisión
 
@@ -176,3 +194,4 @@ Límites de la revisión [documentado] (`evidence/diagnosis_report.md`, sección
 - El código sin publicar de `main` upstream de tsicl (arreglo del rollout, PR #1) no se ejecutó.
 - `tools/foundation_compat/run.py` solo se ejecutó para Chronos; para el resto, el CI del mismo día (run 42212742430 del workflow Foundation Backends Compatibility, rama 0.27.x) lo ejecutó con las mismas versiones, y en la revisión se corrieron contrato y smoke directamente.
 - Todas las pruebas se hicieron en Linux x86_64 con 4 CPU, sin GPU, Python 3.12.3 y torch CPU (versiones exactas por entorno en `evidence/README.md` y en cada `evidence/<key>/requirements-freeze.txt`) [probado].
+- La revisión a fondo de 02 y 03 (2026-12-09) no comparte estos límites: se hizo en Windows 11, con CUDA (una GPU de 8 GB) y con `tsicl` 0.3.0 ejecutado. Sus propios límites están en cada plan (sección 1 y "Fuera de alcance"): sin MPS, y sin los backends que no estaban instalados (Moirai-2, TabPFN-TS, TiRex-2, ci-proto y T0).

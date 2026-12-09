@@ -130,9 +130,9 @@ joint_nan = arr(fc([
 rep("a joint (b exog NaN) vs a joint (no NaN)", joint_nan, joint_eq)
 rep("a joint (no NaN) vs a alone", joint_eq, full)
 
-print("\n== V6 quantile grid: SUPPORTED_QUANTILES rejected by the backend")
+print("\n== V6 quantile grid: supported_quantiles rejected by the backend")
 rejected = []
-for q in TSICLAdapter.SUPPORTED_QUANTILES:
+for q in TSICLAdapter.supported_quantiles:
     try:
         tsicl._get_quantile_indices([q])
     except ValueError:
@@ -158,7 +158,7 @@ for steps, with_exog in [(700, False), (1344, False), (700, True)]:
         print(f"  steps={steps} exog={with_exog}: shape={tuple(o[0].shape)} finite={bool(np.isfinite(np.asarray(o[0])).all())}")
     except Exception as exc:
         tb = traceback.extract_tb(exc.__traceback__)[-1]
-        print(f"  steps={steps} exog={with_exog}: {type(exc).__name__}: {str(exc).splitlines()[0][:150]} at {tb.filename.split('site-packages/')[-1]}:{tb.lineno}")
+        print(f"  steps={steps} exog={with_exog}: {type(exc).__name__}: {str(exc).splitlines()[0][:150]} at {tb.filename.replace(chr(92), '/').split('site-packages/')[-1]}:{tb.lineno}")
 
 print("\n== V8 device and context_length clipping")
 print(f"  _get_device(mps) -> {tsicl._get_device(torch.device('mps'))}")

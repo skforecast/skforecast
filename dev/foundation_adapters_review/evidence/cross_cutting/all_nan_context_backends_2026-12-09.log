@@ -1,0 +1,116 @@
+######## autogluon/chronos-2-small (chronos-forecasting 2.3.2)
+model_id=autogluon/chronos-2-small adapter=ChronosAdapter backend=chronos-forecasting 2.3.2 | python 3.13.18 numpy 2.5.5 pandas 3.1.1 skforecast 0.28.0
+supports_nan_in_series=True
+healthy alone: predict returned, warnings=[]
+    healthy: q0.1 [46.06, 49.3] q0.5 [46.69, 50.12] q0.9 [47.48, 50.99] nan=False
+gap alone (window all NaN): predict returned, warnings=[]
+    gap: q0.1 [-8.114e+04, -5.728e+04] q0.5 [-0.543, -0.1355] q0.9 [5.844e+04, 7.863e+04] nan=False
+healthy + gap: predict returned, warnings=[]
+    healthy: q0.1 [46.06, 49.3] q0.5 [46.69, 50.12] q0.9 [47.48, 50.99] nan=False
+    gap: q0.1 [-8.114e+04, -5.728e+04] q0.5 [-0.543, -0.1355] q0.9 [5.844e+04, 7.863e+04] nan=False
+healthy q0.5, joint vs alone: max_abs_diff=0.000e+00
+exit=0
+######## autogluon/chronos-2-small (chronos-forecasting 3.0.0, separate environment)
+model_id=autogluon/chronos-2-small adapter=ChronosAdapter backend=chronos-forecasting 3.0.0 | python 3.12.3 numpy 2.5.5 pandas 3.1.2 skforecast 0.28.0
+supports_nan_in_series=True
+healthy alone: predict returned, warnings=[]
+    healthy: q0.1 [46.06, 49.3] q0.5 [46.69, 50.12] q0.9 [47.48, 50.99] nan=False
+gap alone (window all NaN): predict returned, warnings=[]
+    gap: q0.1 [-8.114e+04, -5.728e+04] q0.5 [-0.543, -0.1355] q0.9 [5.844e+04, 7.863e+04] nan=False
+healthy + gap: predict returned, warnings=[]
+    healthy: q0.1 [46.06, 49.3] q0.5 [46.69, 50.12] q0.9 [47.48, 50.99] nan=False
+    gap: q0.1 [-8.114e+04, -5.728e+04] q0.5 [-0.543, -0.1355] q0.9 [5.844e+04, 7.863e+04] nan=False
+healthy q0.5, joint vs alone: max_abs_diff=0.000e+00
+exit=0
+######## google/timesfm-2.5-200m-pytorch
+model_id=google/timesfm-2.5-200m-pytorch adapter=TimesFM25Adapter backend=timesfm 3.0.2 | python 3.13.18 numpy 2.5.5 pandas 3.1.1 skforecast 0.28.0
+supports_nan_in_series=True
+healthy alone: predict returned, warnings=[]
+    healthy: q0.1 [45.76, 49.32] q0.5 [46.6, 50.06] q0.9 [47.39, 50.8] nan=False
+gap alone (window all NaN): raised ValueError: The truth value of an empty array is ambiguous. Use `array.size > 0` to check that an array is not empty.
+healthy + gap: raised ValueError: The truth value of an empty array is ambiguous. Use `array.size > 0` to check that an array is not empty.
+exit=0
+######## google/timesfm-3.0-pytorch
+model_id=google/timesfm-3.0-pytorch adapter=TimesFM3Adapter backend=timesfm 3.0.2 | python 3.13.18 numpy 2.5.5 pandas 3.1.1 skforecast 0.28.0
+supports_nan_in_series=True
+healthy alone: predict returned, warnings=['LicenseWarning']
+    healthy: q0.1 [45.71, 49.29] q0.5 [46.57, 50.16] q0.9 [47.44, 50.97] nan=False
+gap alone (window all NaN): predict returned, warnings=[]
+    gap: q0.1 [0, 0] q0.5 [0, 0] q0.9 [0, 0] nan=False
+healthy + gap: predict returned, warnings=[]
+    healthy: q0.1 [45.71, 49.29] q0.5 [46.57, 50.16] q0.9 [47.44, 50.97] nan=False
+    gap: q0.1 [0, 0] q0.5 [0, 0] q0.9 [0, 0] nan=False
+healthy q0.5, joint vs alone: max_abs_diff=0.000e+00
+exit=0
+######## soda-inria/tabicl
+model_id=soda-inria/tabicl adapter=TabICLAdapter backend=tabicl 2.2.0 | python 3.13.18 numpy 2.5.5 pandas 3.1.1 skforecast 0.28.0
+supports_nan_in_series=True
+healthy alone: predict returned, warnings=[]
+    healthy: q0.1 [45.53, 49.66] q0.5 [46.68, 50.24] q0.9 [47.69, 50.86] nan=False
+gap alone (window all NaN): predict returned, warnings=[]
+    gap: q0.1 [-0.001072, -0.0003409] q0.5 [4.037e-05, 0.0003055] q0.9 [0.0006746, 0.001723] nan=False
+healthy + gap: predict returned, warnings=[]
+    healthy: q0.1 [45.53, 49.66] q0.5 [46.68, 50.24] q0.9 [47.69, 50.86] nan=False
+    gap: q0.1 [-0.001072, -0.0003409] q0.5 [4.037e-05, 0.0003055] q0.9 [0.0006746, 0.001723] nan=False
+healthy q0.5, joint vs alone: max_abs_diff=0.000e+00
+exit=0
+######## Synthefy/Nori
+model_id=Synthefy/Nori adapter=NoriAdapter backend=synthefy-nori 0.23.0 | python 3.13.18 numpy 2.5.5 pandas 3.1.1 skforecast 0.28.0
+supports_nan_in_series=True
+healthy alone: predict returned, warnings=[]
+    healthy: q0.1 [46.15, 49.45] q0.5 [47.88, 50.38] q0.9 [49.56, 51.33] nan=False
+gap alone (window all NaN): raised ValueError: Series 'gap' has no context rows without NaN in the target and the covariates. NoriAdapter cannot predict it.
+healthy + gap: raised ValueError: Series 'gap' has no context rows without NaN in the target and the covariates. NoriAdapter cannot predict it.
+exit=0
+######## taharnbl/TS-ICL (tsicl 0.2.1)
+model_id=taharnbl/TS-ICL adapter=TSICLAdapter backend=tsicl 0.2.1 | python 3.13.18 numpy 2.5.5 pandas 3.1.1 skforecast 0.28.0
+supports_nan_in_series=True
+healthy alone: predict returned, warnings=['LicenseWarning']
+    healthy: q0.1 [45.94, 49.39] q0.5 [47.01, 50.14] q0.9 [47.78, 50.85] nan=False
+gap alone (window all NaN): raised ValueError: Input tensor of shape torch.Size([1, 64, 1]) contains at least one sample full of NaNs, stop here
+healthy + gap: raised ValueError: Input tensor of shape torch.Size([2, 64, 1]) contains at least one sample full of NaNs, stop here
+exit=0
+######## taharnbl/TS-ICL (tsicl 0.3.0, separate environment)
+model_id=taharnbl/TS-ICL adapter=TSICLAdapter backend=tsicl 0.3.0 | python 3.12.3 numpy 2.3.5 pandas 3.0.6 skforecast 0.28.0
+supports_nan_in_series=True
+healthy alone: predict returned, warnings=['LicenseWarning']
+    healthy: q0.1 [45.94, 49.39] q0.5 [47.01, 50.14] q0.9 [47.78, 50.85] nan=False
+gap alone (window all NaN): raised ValueError: Input tensor of shape torch.Size([1, 64, 1]) contains at least one sample full of NaNs, stop here
+healthy + gap: raised ValueError: Input tensor of shape torch.Size([2, 64, 1]) contains at least one sample full of NaNs, stop here
+exit=0
+######## mistralai/Timestral-5M
+model_id=mistralai/Timestral-5M adapter=TimestralAdapter backend=timestral 1.0.0 | python 3.13.18 numpy 2.5.5 pandas 3.1.1 skforecast 0.28.0
+supports_nan_in_series=True
+healthy alone: predict returned, warnings=['LicenseWarning']
+    healthy: q0.1 [45.48, 49.3] q0.5 [46.64, 50.21] q0.9 [47.82, 51.08] nan=False
+gap alone (window all NaN): predict returned, warnings=[]
+    gap: q0.1 [-0.005024, -0.005004] q0.5 [0, 0] q0.9 [0.005004, 0.005024] nan=False
+healthy + gap: predict returned, warnings=[]
+    healthy: q0.1 [45.48, 49.3] q0.5 [46.64, 50.21] q0.9 [47.82, 51.08] nan=False
+    gap: q0.1 [-0.005024, -0.005004] q0.5 [0, 0] q0.9 [0.005004, 0.005024] nan=False
+healthy q0.5, joint vs alone: max_abs_diff=0.000e+00
+exit=0
+######## h2oai/timeh2o-v1-tiny
+model_id=h2oai/timeh2o-v1-tiny adapter=TimeH2OAdapter backend=h2ofm 0.43.1 | python 3.13.18 numpy 2.5.5 pandas 3.1.1 skforecast 0.28.0
+supports_nan_in_series=True
+healthy alone: predict returned, warnings=['LicenseWarning']
+    healthy: q0.1 [46.07, 49.41] q0.5 [46.83, 50.15] q0.9 [47.71, 50.92] nan=False
+gap alone (window all NaN): predict returned, warnings=[]
+    gap: q0.1 [-1.718e-10, -1.553e-10] q0.5 [0, 0] q0.9 [1.553e-10, 1.718e-10] nan=False
+healthy + gap: predict returned, warnings=[]
+    healthy: q0.1 [46.07, 49.41] q0.5 [46.83, 50.15] q0.9 [47.71, 50.92] nan=False
+    gap: q0.1 [-1.718e-10, -1.553e-10] q0.5 [0, 0] q0.9 [1.553e-10, 1.718e-10] nan=False
+healthy q0.5, joint vs alone: max_abs_diff=3.815e-06
+exit=0
+######## yhatlabs/ChakraTS-OS-10M
+model_id=yhatlabs/ChakraTS-OS-10M adapter=ChakraTSAdapter backend=yhatmodels 0.1.3 | python 3.13.18 numpy 2.5.5 pandas 3.1.1 skforecast 0.28.0
+supports_nan_in_series=True
+healthy alone: predict returned, warnings=['LicenseWarning']
+    healthy: q0.1 [45.76, 49.22] q0.5 [46.63, 50.04] q0.9 [47.54, 50.84] nan=False
+gap alone (window all NaN): predict returned, warnings=['UserWarning']
+    gap: q0.1 [-5839, -3077] q0.5 [0, 0] q0.9 [3077, 5839] nan=False
+healthy + gap: predict returned, warnings=['UserWarning']
+    healthy: q0.1 [45.77, 49.23] q0.5 [46.63, 50.04] q0.9 [47.55, 50.84] nan=False
+    gap: q0.1 [-5811, -3056] q0.5 [0, 0] q0.9 [3056, 5811] nan=False
+healthy q0.5, joint vs alone: max_abs_diff=2.464e-03
+exit=0
