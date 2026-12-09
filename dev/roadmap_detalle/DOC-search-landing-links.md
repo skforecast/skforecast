@@ -10,10 +10,11 @@ borra con la PR que cierre la fila.
   más se llega desde el buscador, y añadir los enlaces que falten hacia las guías
   relacionadas y hacia la introducción. Quien llega desde una búsqueda no pasa por la
   portada ni por el índice de guías.
-- **Propuesta de enlaces hecha el 2026-12-09, por valorar por Javier**: está en la tabla
-  "Enlaces de salida y propuesta", más abajo. No se ha aplicado ningún enlace. Se hace en
-  la rama `docs/search-landing-links`, la misma que DOC-notebook-img-alt (el 2026-12-09
-  la rama es local: sin publicar en GitHub y sin pull request).
+- **Hecho en la rama `docs/search-landing-links`**, la misma que DOC-notebook-img-alt
+  (el 2026-12-09 la rama es local: sin publicar en GitHub y sin pull request): 13 enlaces
+  en 7 de las 10 páginas, los de la tabla "Enlaces de salida y enlaces añadidos", más
+  abajo. Javier decidió el 2026-12-09 cuáles se aplicaban. La fila se cierra cuando se
+  abra la pull request.
 - **Páginas revisadas**: las diez de `latest` a las que más se llega desde el buscador
   (exportación de Search Console de los 6 meses hasta el 2026-12-05), de más a menos:
   `user_guides/backtesting`, `user_guides/forecasting-ets`,
@@ -33,22 +34,33 @@ borra con la PR que cierre la fila.
   definición (qué es el CRPS, SARIMAX, ETS), no de uso de skforecast. Que quien llega a
   estas páginas busca entender el concepto es una inferencia: la exportación no cruza
   consultas con páginas.
-- **Enlaces de salida y propuesta** (enlaces internos de cada página, sin contar los de
-  la API ni los externos; leído el 2026-12-09). La columna "Propuesta" está por valorar:
+- **Enlaces de salida y enlaces añadidos** (enlaces internos que tenía cada página, sin
+  contar los de la API ni los externos, y lo que se añade en esta rama):
 
-  | Página | Enlaces a otras guías hoy | Propuesta |
+  | Página | Enlaces a otras guías que tenía | Añadido |
   |---|---|---|
-  | `user_guides/backtesting` | Paralelización, probabilístico, exógenas, matrices de entrenamiento | Tras `TimeSeriesFold`, "User guide:" a la búsqueda de hiperparámetros; "commonly used metrics" enlaza a la guía de métricas. Opcional: una frase con las funciones de backtesting de multiserie, estadísticos y foundation |
-  | `user_guides/forecasting-ets` | Backtesting y `ForecasterStats`, solo en la última sección | Tras la tabla "ETS vs. ARIMA", "User guides:" a la guía de ARIMA y a la comparación de modelos |
-  | `faq/probabilistic-forecasting-crps-score` | Ninguno: el único enlace interno apunta a la propia página | Sustituir ese enlace por la guía de métricas probabilísticas; "probabilistic forecasting" enlaza a la guía general. Opcional: enlace de `crps_from_predictions` a la API |
+  | `user_guides/backtesting` | Paralelización, probabilístico, exógenas, matrices de entrenamiento | "User guide:" a la búsqueda de hiperparámetros tras `TimeSeriesFold`; "commonly used metrics" enlaza a la guía de métricas; una frase en "Backtest" enlaza al backtesting de multiserie, de modelos estadísticos y de foundation |
+  | `user_guides/forecasting-ets` | Backtesting y `ForecasterStats`, solo en la última sección | "User guides:" a la guía de ARIMA y a la comparación de modelos, tras la tabla "ETS vs. ARIMA" |
+  | `faq/probabilistic-forecasting-crps-score` | Ninguno: el único enlace interno apuntaba a la propia página | Ese enlace apunta ahora a la guía de métricas probabilísticas; "probabilistic forecasting" enlaza a la guía general |
   | `user_guides/foundation-forecasting-models` | Backtesting, búsqueda de hiperparámetros | "User guide:" a la comparación de modelos; enlace a "Machine learning for forecasting" de la introducción donde se comparan contexto y lags; enlace a la guía de series de distinta longitud en "Multiple series" |
-  | `user_guides/forecasting-sarimax-arima` | Búsqueda de hiperparámetros, exógenas, backtesting, `ForecasterStats` (al final), paralelización; "Arima" enlaza a la propia página | "User guides:" a la guía de modelos estadísticos y a ETS tras "ARIMA implementations"; el enlace de "Arima" pasa a la API |
-  | `user_guides/drift-detection` | Variables de calendario, forecaster en producción | "backtesting" enlaza a su guía en el párrafo sobre concept drift. Opcional: frase sobre la frecuencia de reentrenamiento |
+  | `user_guides/forecasting-sarimax-arima` | Búsqueda de hiperparámetros, exógenas, backtesting, `ForecasterStats` (al final), paralelización; "Arima" enlazaba a la propia página | "User guides:" a la guía de modelos estadísticos y a ETS tras "ARIMA implementations"; "Arima" enlaza a la API |
+  | `user_guides/drift-detection` | Variables de calendario, forecaster en producción | "backtesting" enlaza a su guía en el párrafo sobre concept drift |
   | `faq/cyclical-features-time-series` | Ninguno | "User guide:" a "Cyclical encoding" de la guía de variables de calendario |
-  | `introduction-forecasting/introduction-forecasting` | Un "User guide:" por sección y "Next steps" | Ninguna: ya orienta |
-  | `user_guides/direct-multi-step-forecasting` | FAQ de matrices, introducción, paralelización, guía de matrices | Ninguna: ya orienta |
-  | `quick-start/ai-assisted-forecasting` | skforecast-ai, `llms-full.txt`, `llms.txt` | Opcional: "backtesting" enlaza a su guía en el último consejo |
+  | `introduction-forecasting/introduction-forecasting` | Un "User guide:" por sección y "Next steps" | Nada: ya orienta |
+  | `user_guides/direct-multi-step-forecasting` | FAQ de matrices, introducción, paralelización, guía de matrices | Nada: ya orienta |
+  | `quick-start/ai-assisted-forecasting` | skforecast-ai, `llms-full.txt`, `llms.txt` | Nada |
 
+- **Propuestos y no aplicados** (Javier, 2026-12-09): enlace de `crps_from_predictions`
+  a la API en la FAQ de CRPS; una frase sobre la frecuencia de reentrenamiento en la
+  guía de drift; y "backtesting" enlazado en el último consejo de
+  `ai-assisted-forecasting`.
+- **Introducción**: solo la guía de foundation enlaza a ella. En backtesting, ETS, ARIMA
+  y CRPS no se añade: quien llega buscando el concepto ya está en la página que lo
+  explica.
+- **Comprobado el 2026-12-09**: `mkdocs build` sin avisos; los 13 enlaces resuelven a una
+  página y a un ancla que existen en el sitio construido (MkDocs no valida los enlaces
+  de las celdas de los cuadernos, se ha comprobado aparte); guías de backtesting, ETS y
+  ARIMA y FAQ de CRPS vistas en Chrome, en claro y en oscuro.
 - **Sin datos**: la exportación no cruza consultas con páginas ni dice qué enlaces se
   pulsan; no hay datos de scroll (DOC-analytics-review).
 - **Visto al leer las páginas y no tocado** (no es parte de esta fila; por valorar):
