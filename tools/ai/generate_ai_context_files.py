@@ -16,6 +16,7 @@ Usage
 -----
     python tools/ai/generate_ai_context_files.py          # generate all files
     python tools/ai/generate_ai_context_files.py --check  # CI mode: fail if stale
+    python tools/ai/generate_ai_context_files.py --tokens # tokens of each skill file
 """
 
 from __future__ import annotations
@@ -85,6 +86,25 @@ IDE_TARGETS: list[str] = [
     "AGENTS.md",
 ]
 
+# Size limits of a skill, checked by `--check`. The limits in lines keep a file
+# readable. They do not bound what it costs to load: a table row or a paragraph
+# is a single line, so a file can grow several times over without adding many
+# lines. The limits in tokens bound that cost, both for an agent that loads the
+# file and for skforecast-ai, which puts the skill in the prompt of `ask()`
+# within a token budget. Tokens are estimated as characters // 4, the estimate
+# skforecast-ai uses, with no tokenizer dependency.
+#
+# Calibrated in December 2026, a few percent above the largest file of each
+# kind (`feature-engineering/SKILL.md`, 6244 tokens, and
+# `complete-api-reference/references/forecaster-methods.md`, 5124). A file that
+# reaches its limit is split or moved to references; raising a limit is a
+# decision to take with the consumers of the skills, not a fix.
+SKILL_MAX_LINES = 500
+REFERENCE_MAX_LINES = 1000
+SKILL_MAX_TOKENS = 6500
+REFERENCE_MAX_TOKENS = 5500
+CHARS_PER_TOKEN = 4
+
 # Foundation adapters: one reference file per registered adapter class, named
 # after the class, plus one file shared by all of them (see "Foundation adapter
 # references" in tools/ai/README.md). Consumers outside this repository rely on
@@ -145,6 +165,11 @@ def read_source(path: Path, label: str) -> str:
     if not content.strip():
         sys.exit(f"ERROR: source file is empty: {path}")
     return content
+
+
+def estimate_tokens(text: str) -> int:
+    """Estimate the tokens of a text as characters // 4."""
+    return len(text) // CHARS_PER_TOKEN
 
 
 def validate_skill(skill_dir: Path) -> list[str]:
@@ -210,8 +235,18 @@ def validate_skill(skill_dir: Path) -> list[str]:
 
     # --- line count ---
     line_count = body.count("\n") + 1
-    if line_count > 500:
-        errors.append(f"  {name}: SKILL.md body is {line_count} lines (max 500)")
+    if line_count > SKILL_MAX_LINES:
+        errors.append(
+            f"  {name}: SKILL.md body is {line_count} lines (max {SKILL_MAX_LINES})"
+        )
+
+    # --- token count (whole file, frontmatter included) ---
+    tokens = estimate_tokens(raw)
+    if tokens > SKILL_MAX_TOKENS:
+        errors.append(
+            f"  {name}: SKILL.md is {tokens} tokens (max {SKILL_MAX_TOKENS}); "
+            f"move detail to references/ (see the sizes with --tokens)"
+        )
 
     # --- references ---
     refs_dir = skill_dir / "references"
@@ -226,10 +261,17 @@ def validate_skill(skill_dir: Path) -> list[str]:
             if not ref_body.strip():
                 errors.append(f"  {name}: references/{ref_file.name} is empty")
             ref_line_count = ref_body.count("\n") + 1
-            if ref_line_count > 1000:
+            if ref_line_count > REFERENCE_MAX_LINES:
                 errors.append(
                     f"  {name}: references/{ref_file.name} is "
-                    f"{ref_line_count} lines (max 1000)"
+                    f"{ref_line_count} lines (max {REFERENCE_MAX_LINES})"
+                )
+            ref_tokens = estimate_tokens(ref_body)
+            if ref_tokens > REFERENCE_MAX_TOKENS:
+                errors.append(
+                    f"  {name}: references/{ref_file.name} is {ref_tokens} tokens "
+                    f"(max {REFERENCE_MAX_TOKENS}); split it into several files "
+                    f"(see the sizes with --tokens)"
                 )
             # Claude previews long files with partial reads, so the full scope
             # has to be visible from the top.
@@ -253,6 +295,53 @@ def validate_skill(skill_dir: Path) -> list[str]:
                 )
 
     return errors
+
+
+def skill_token_table(skills_dir: Path) -> list[tuple[str, str, int, int]]:
+    """Return (skill, file, tokens, limit) for every SKILL.md and reference."""
+    rows: list[tuple[str, str, int, int]] = []
+    for skill_name in discover_skills(skills_dir):
+        skill_dir = skills_dir / skill_name
+        skill_text = (skill_dir / "SKILL.md").read_text(encoding="utf-8")
+        rows.append(
+            (skill_name, "SKILL.md", estimate_tokens(skill_text), SKILL_MAX_TOKENS)
+        )
+        for ref_file in sorted((skill_dir / "references").glob("*.md")):
+            rows.append((
+                skill_name,
+                f"references/{ref_file.name}",
+                estimate_tokens(ref_file.read_text(encoding="utf-8")),
+                REFERENCE_MAX_TOKENS,
+            ))
+    return rows
+
+
+def print_token_table(skills_dir: Path) -> bool:
+    """Print the tokens of each skill file.  Returns True if all are in limit."""
+    rows = skill_token_table(skills_dir)
+    totals: dict[str, int] = {}
+    for skill_name, _, tokens, _ in rows:
+        totals[skill_name] = totals.get(skill_name, 0) + tokens
+
+    width = max(len(file) for _, file, _, _ in rows) + 2
+    print(
+        f"Tokens estimated as characters // {CHARS_PER_TOKEN}. Limits: "
+        f"SKILL.md {SKILL_MAX_TOKENS}, reference {REFERENCE_MAX_TOKENS}.\n"
+    )
+    print(f"{'file':<{width}}  tokens  % of limit")
+    current = None
+    for skill_name, file, tokens, limit in rows:
+        if skill_name != current:
+            current = skill_name
+            print(f"\n{skill_name}  (total {totals[skill_name]})")
+        flag = "  OVER LIMIT" if tokens > limit else ""
+        print(f"  {file:<{width}}{tokens:>6}  {tokens / limit:>9.0%}{flag}")
+
+    over = sum(tokens > limit for _, _, tokens, limit in rows)
+    print(f"\nAll skills: {sum(totals.values())} tokens in {len(rows)} files.")
+    if over:
+        print(f"{over} file(s) over their limit.")
+    return not over
 
 
 def validate_version_consistency() -> list[str]:
@@ -1047,7 +1136,18 @@ def main() -> None:
         metavar="SUBSTR",
         help="Skip URLs containing these substrings (e.g. llms-full.txt).",
     )
+    parser.add_argument(
+        "--tokens",
+        action="store_true",
+        help=(
+            "Print the estimated tokens of every SKILL.md and reference file, "
+            "by skill, and exit without generating anything."
+        ),
+    )
     args = parser.parse_args()
+
+    if args.tokens:
+        sys.exit(0 if print_token_table(ROOT / "skills") else 1)
 
     ok = generate(check_only=args.check)
 

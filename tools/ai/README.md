@@ -252,6 +252,9 @@ python tools/ai/generate_ai_context_files.py
 # CI mode: fail if any generated file is stale or missing
 python tools/ai/generate_ai_context_files.py --check
 
+# Table of estimated tokens of every SKILL.md and reference file, by skill
+python tools/ai/generate_ai_context_files.py --tokens
+
 # Validate URLs in llms.txt are reachable
 python tools/ai/generate_ai_context_files.py --check-urls
 
@@ -280,12 +283,39 @@ removed) still fails the check.
 
 | Check | What it verifies |
 |-------|-----------------|
-| **Skill structure** | Every `skills/*/SKILL.md` has valid YAML frontmatter, `name` matches directory, body ≤ 500 lines |
+| **Skill structure** | Every `skills/*/SKILL.md` has valid YAML frontmatter, `name` matches directory, body ≤ 500 lines; every reference ≤ 1000 lines, with a `## Contents` section above 100 lines, linked from `SKILL.md` and without links to other files |
+| **Skill size in tokens** | Every `SKILL.md` ≤ 6500 tokens (whole file, frontmatter included) and every reference ≤ 5500 tokens (see "Size limits in tokens") |
 | **Version consistency** | `Version:` in `llms-base.txt` and the plugin `version` in `.claude-plugin/marketplace.json` match `__version__` in `skforecast/__init__.py`. `CITATION.cff` has no version on purpose; if one is added, it must match too |
 | **Distribution manifests** | `context7.json` and `.claude-plugin/marketplace.json` are valid JSON, every non-glob `excludeFolders` entry and the plugin `source` exist, and each Context7 rule is at most 255 characters |
 | **Foundation adapter references** | Every adapter class in `_ADAPTER_REGISTRY` has its `adapter-<name>.md` in `skills/foundation-forecasting/references/`, with its `model_id` prefixes in the first 10 lines and a mention of `adapters-common.md`; no `adapter-*.md` is left without a registered class; `adapters-common.md` exists. The registry is read from the source with `ast`, without importing skforecast |
 | **Imports consistency** | Every public export in subpackage `__init__.py` files appears as an import in `llms-base.txt` |
 | **File freshness** | Each generated file matches what the script would produce right now |
+
+### Size limits in tokens
+
+A skill is paid for in tokens each time it is loaded: by an agent that reads
+`SKILL.md` and the references it needs, and by skforecast-ai, which puts the
+skill in the prompt of `ask()` within a token budget. The limits in lines do not
+bound that cost, because a table row or a long paragraph is one line: the
+`foundation-forecasting` skill grew from 1705 to 6324 tokens in `SKILL.md`, and
+to 11798 in one reference, without getting near them.
+
+| File | Limit | Largest today |
+|------|------:|---------------|
+| `skills/*/SKILL.md` (whole file) | 6500 tokens | `feature-engineering`, 6244 |
+| `skills/*/references/*.md` | 5500 tokens | `complete-api-reference/references/forecaster-methods.md`, 5124 |
+
+- Tokens are estimated as `characters // 4`, the estimate skforecast-ai uses, so
+  the numbers are comparable and no tokenizer is needed.
+- The limits are the constants `SKILL_MAX_TOKENS` and `REFERENCE_MAX_TOKENS` of
+  the generator, set a few percent above the largest file of each kind
+  (December 2026). `--check` fails above them.
+- `python tools/ai/generate_ai_context_files.py --tokens` prints the tokens of
+  every file, by skill, with the total of each skill and the share of the limit
+  each file uses. It exits with 1 if a file is over its limit.
+- A file that reaches its limit is split, or its detail moves to a reference
+  that is read on demand; do not trim useful guidance to fit. Raising a limit
+  raises what every consumer pays, so agree it with them first.
 
 ### CI enforcement
 
@@ -343,13 +373,13 @@ skforecast/
 
 1. Create `skills/<skill-name>/SKILL.md` with YAML frontmatter (`name`, `description`)
 2. Add the skill name to `SKILL_ORDER` in `generate_ai_context_files.py`
-3. Optionally add `skills/<skill-name>/references/*.md` for supplementary content
+3. Optionally add `skills/<skill-name>/references/*.md` for supplementary content (size limits: see "Size limits in tokens")
 4. Run `python tools/ai/generate_ai_context_files.py`
 
 **Document a new foundation adapter:**
 
 1. Create `skills/foundation-forecasting/references/adapter-<name>.md` (see "Foundation adapter references" for the name and the content)
-2. Add its row, with the link to the file, to the table of "Choosing a Model" in `skills/foundation-forecasting/SKILL.md`, and its row to the table of tunable parameters in `references/adapters-common.md`
+2. In `skills/foundation-forecasting/SKILL.md`, add its row, with the link to the file, to the table of "Choosing a Model", its `pip install` line to "Installation" and its name to the `description`; what is specific to the adapter goes in its file, not in `SKILL.md`. Add its row to the table of tunable parameters in `references/adapters-common.md`
 3. Run `python tools/ai/generate_ai_context_files.py`; `--check` fails while the file of a registered adapter is missing
 
 **Add a new instruction file:**
