@@ -222,7 +222,7 @@ def test_get_model_info_output_TimeH2O():
         ("yhatlabs/ChakraTS-OS-10M",
          ("ChakraTSAdapter", 32768, "yhatmodels>=0.1.3", True, True, False)),
         ("ContinuousIntelligence/ci-proto",
-         ("CIprotoAdapter", 16384, "continuousintelligence>=0.2.0",
+         ("CIprotoAdapter", 16384, "continuousintelligence>=0.3.0",
           True, True, False)),
     ],
     ids=lambda x: str(x),

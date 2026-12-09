@@ -1242,7 +1242,8 @@ def fake_continuousintelligence_module(monkeypatch, version="0.3.0"):
         tta_overrides=None,
     ):
         FakeCIprotoForecaster.loaded_with = {
-            "checkpoint": checkpoint, "device": device, "revision": revision
+            "checkpoint": checkpoint, "device": device, "revision": revision,
+            "tta_overrides": tta_overrides,
         }
         return FakeCIprotoForecaster()
 
