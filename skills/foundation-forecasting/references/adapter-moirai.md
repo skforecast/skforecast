@@ -13,3 +13,5 @@ Read this file with `adapters-common.md`, which applies to every adapter: tunabl
 | `module`         | obj  | `None`   | Pre-loaded `Moirai2Module`. If `None`, loaded lazily.                    |
 | `context_length` | int  | `2048`   | Max historical observations kept as context.                             |
 | `device`         | str  | `'auto'` | Device placement: `'auto'` (CUDA, otherwise CPU), `'cuda'`, `'cpu'`. MPS is not supported by uni2ts: `'mps'` (or `'auto'` on Apple Silicon without CUDA) falls back to CPU with a warning. |
+
+**License**: the weights are released under a license that restricts commercial use (CC-BY-NC-4.0); loading them raises a `LicenseWarning` naming the license and a link to the model card.
