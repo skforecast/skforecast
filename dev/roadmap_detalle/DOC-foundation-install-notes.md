@@ -9,14 +9,15 @@ borra con la PR que cierre la fila.
 - **Qué queda**: quitar las notas "tirex-2 requires Python >= 3.11". El texto es cierto,
   solo redundante: la 0.28 exige Python 3.11, así que se cumple siempre (la nota
   equivalente de T0 ya se quitó).
-- **Dónde están** (comprobado el 2026-12-09 sobre `0.28.x` en `0da414163`):
-  - `skforecast/foundation/_adapters.py`: dos docstrings y el mensaje del `ImportError`
-    de `TiRex2Adapter` (3 sitios).
+- **Dónde están** (comprobado el 2026-12-09 sobre la rama de #1586 en `7e23fdd95`, que
+  incluye #1585):
+  - `skforecast/foundation/_adapters/_tirex2.py`: dos docstrings y el mensaje del
+    `ImportError` de `TiRex2Adapter` (3 sitios).
   - `skforecast/foundation/tests/tests_foundation_models/test_TiRex2Adapter.py`: el
     mensaje esperado.
-  - `skills/foundation-forecasting/SKILL.md`: el bloque de instalación y "Common
-    mistakes".
-  - `skills/foundation-forecasting/references/adapter-parameters.md`.
+  - `skills/foundation-forecasting/SKILL.md`: el comentario de la línea
+    `pip install tirex-2` del bloque de instalación.
+  - `skills/foundation-forecasting/references/adapter-tirex2.md`: la línea "Backend".
   - `tools/ai/llms-base.txt`: el párrafo de foundation.
   - `docs/user_guides/foundation-forecasting-models.ipynb`: una celda de markdown.
 - **Sin bloqueo**: las dos PR externas que cambiaban las mismas líneas están
@@ -45,9 +46,10 @@ de foundation nuevo).
 Python 3.11 (la de T0 ya se quitó): los docstrings y el mensaje del `ImportError` de
 `TiRex2Adapter` en `foundation/_adapters.py` (3 sitios) y el mensaje esperado en
 `test_TiRex2Adapter.py`, `skills/foundation-forecasting/SKILL.md` (bloque de instalación y
-"Common mistakes"), `skills/foundation-forecasting/references/adapter-parameters.md`, el
-párrafo de foundation de `tools/ai/llms-base.txt` y una celda de markdown de
-`foundation-forecasting-models.ipynb`.
+"Common mistakes"), `skills/foundation-forecasting/references/adapter-parameters.md`
+[nota del 2026-12-09: ese fichero ya no existe; desde #1586 la nota está en
+`references/adapter-tirex2.md`], el párrafo de foundation de `tools/ai/llms-base.txt` y
+una celda de markdown de `foundation-forecasting-models.ipynb`.
 
 (2) La entrada de Added de pandas 3 (#1501) de las notas dice que instalar los backends de
 `MoiraiAdapter` y `TabPFNAdapter` "downgrades pandas to 2.3": con Moirai solo es así con
