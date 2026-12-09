@@ -1,0 +1,506 @@
+################################################################################
+#                    skforecast.foundation._adapters._tsicl                    #
+#                                                                              #
+# This work by skforecast team is licensed under the BSD 3-Clause License.     #
+################################################################################
+
+from __future__ import annotations
+from typing import Any
+import numpy as np
+import pandas as pd
+
+from .._adapter_base import _AdapterBase
+from .._utils import (
+    _validate_positive_int,
+    _tensor_to_numpy,
+    _resolve_torch_device,
+    _apply_set_params,
+    _warn_if_non_commercial,
+)
+
+
+class TSICLAdapter(_AdapterBase):
+    """
+    Adapter for EDF Lab TS-ICL foundation model.
+
+    Parameters
+    ----------
+    model_id : str
+        Model ID, e.g. `"taharnbl/TS-ICL"`. Used only to resolve this
+        adapter; the underlying checkpoint is always downloaded from the
+        `taharnbl/TS-ICL` Hugging Face repository, controlled by
+        `checkpoint_version`.
+    model : object, default None
+        Pre-instantiated `TSICL` model instance. If `None`, a new instance
+        is created lazily on the first call to `predict`. Intended for
+        testing only.
+    checkpoint_version : str, default 'tsicl-v1.ckpt'
+        Checkpoint filename to download from the `taharnbl/TS-ICL`
+        Hugging Face repository.
+    context_length : int, default 4096
+        Maximum number of historical observations to use as context. At fit
+        time only the last `context_length` observations are stored. At
+        predict time, if `context` is longer than `context_length` it is
+        trimmed to this length; if it is shorter, all available observations
+        are used as-is. Must be a positive integer.
+    device : str, default 'auto'
+        Device placement for inference. `"auto"` selects the best available
+        accelerator (CUDA > MPS > CPU). Also accepts explicit values such as
+        `"cuda"`, `"mps"`, or `"cpu"`. Note that TS-ICL currently falls back
+        to CPU whenever CUDA is unavailable, so `"mps"` has no effect on
+        Apple Silicon.
+    allow_auto_download : bool, default True
+        Whether to allow automatic download of the checkpoint from Hugging
+        Face Hub if it is not already cached locally.
+
+    Attributes
+    ----------
+    model_id : str
+        Model ID.
+    context_ : dict
+        Stored training series after fitting.
+    context_exog_ : dict
+        Stored historical exogenous variables after fitting.
+    checkpoint_version : str
+        Checkpoint filename downloaded from Hugging Face Hub.
+    context_length : int
+        Maximum number of historical observations used as context.
+    device : str
+        Device placement for inference.
+    allow_auto_download : bool
+        Whether automatic checkpoint download is allowed.
+    supports_heterogeneous_covariates : bool
+        Whether series with different covariate columns can be forecast in
+        the same backend call. `False` for TS-ICL: `FoundationModel` groups
+        the series by covariate signature and calls `predict` once per group.
+    requires_equal_length_context : bool
+        Whether the backend needs every series of a call to have the same
+        context length, so that `FoundationModel` left-pads them with NaN.
+        `False`: each series is passed with its own length.
+    max_series_per_call : int, None
+        Maximum number of series sent to the backend in one call. `None`:
+        `FoundationModel` sends every series of a group in one call.
+    supports_nan_in_series : bool
+        Whether the backend accepts NaN values in the series used as
+        context.
+    supports_categorical_covariates : bool
+        Whether the backend supports non-numeric covariates natively, so
+        they do not have to be encoded as numbers. `False` also when the
+        adapter forwards them unchanged but skforecast does not verify how
+        the backend handles them.
+    supported_quantiles : list, None
+        Quantile levels accepted by the backend. `None` means any level in
+        `(0, 1)`.
+    requires_hf_auth : bool
+        Whether the checkpoints served by this adapter are gated on the
+        Hugging Face Hub, so an authenticated account that has accepted the
+        model license is needed. Declared per adapter, not per checkpoint.
+    requires_provider_auth : bool
+        Whether the model provider requires its own account or license
+        acceptance, outside the Hugging Face Hub, before the weights can be
+        used.
+    weights_repo_id : str, None
+        Hugging Face repository the backend downloads the weights from when
+        it is not `model_id`. `None` means the repository is `model_id`.
+        `'taharnbl/TS-ICL'` for TS-ICL: the backend downloads its
+        checkpoints from that repository whatever the `model_id`.
+    weights_in_hf_cache : bool
+        Whether the downloaded weights are stored in the Hugging Face Hub
+        cache, under `weights_repo_id`.
+    backend_package : str
+        Package that provides the backend, as passed to `pip install`.
+    default_model_id : str
+        Model ID used by default for this adapter (e.g. by skforecast
+        documentation and tools that need a concrete checkpoint).
+    is_fitted : bool
+        Whether the adapter has been fitted.
+
+    Notes
+    -----
+    TS-ICL conditions on covariates that are known over the context, the
+    forecast horizon, or both. skforecast exogenous variables map directly
+    onto this channel: historical values (`context_exog`) are forwarded as
+    `past_covariates` and future values (`exog`) as `future_covariates`.
+    Covariates must be numeric; encode categoricals as numbers before
+    passing them.
+
+    TS-ICL only supports quantile levels on a 0.01 grid in `[0.01, 0.99]`
+    (i.e. a subset of `[0.01, 0.02, ..., 0.99]`); requesting any other level
+    raises a `ValueError` from the underlying library.
+
+    References
+    ----------
+    .. [1] https://github.com/EDF-Lab/ts-icl
+
+    .. [2] https://huggingface.co/taharnbl/TS-ICL
+
+    """
+
+    # Validation of this grid is delegated to the tsicl library.
+    supported_quantiles: list[float] = [round(0.01 * i, 2) for i in range(1, 100)]
+    allow_exog: bool = True
+    supports_past_only_covariates: bool = True
+    supports_categorical_covariates: bool = False
+    supports_heterogeneous_covariates: bool = False
+    requires_equal_length_context: bool = False
+    max_series_per_call: int | None = None
+    supports_nan_in_series: bool = True
+    requires_hf_auth: bool = False
+    requires_provider_auth: bool = False
+    weights_repo_id: str | None = "taharnbl/TS-ICL"
+    weights_in_hf_cache: bool = True
+    backend_package: str = "tsicl"
+    default_model_id: str = "taharnbl/TS-ICL"
+
+    def __init__(
+        self,
+        model_id: str,
+        *,
+        model: Any | None = None,
+        checkpoint_version: str = "tsicl-v1.ckpt",
+        context_length: int = 4096,
+        device: str = "auto",
+        allow_auto_download: bool = True,
+    ) -> None:
+        """
+        Initialise the adapter.
+
+        Parameters
+        ----------
+        model_id : str
+            Model ID, e.g. `"taharnbl/TS-ICL"`. Used only to resolve this
+            adapter.
+        model : object, default None
+            Pre-instantiated `TSICL` model instance. If `None`, a new
+            instance is created lazily on the first call to `predict`.
+        checkpoint_version : str, default 'tsicl-v1.ckpt'
+            Checkpoint filename to download from the `taharnbl/TS-ICL`
+            Hugging Face repository.
+        context_length : int, default 4096
+            Maximum number of historical observations to retain as context.
+            At `fit` time only the last `context_length` observations of
+            `series` (and `exog`) are stored. At `predict` time, if
+            `context` is longer than `context_length` it is trimmed to
+            this length before inference; if it is shorter, all available
+            observations are passed as-is. Must be a positive integer.
+        device : str, default 'auto'
+            Device placement for inference. `"auto"` selects the best
+            available accelerator (CUDA > MPS > CPU).
+        allow_auto_download : bool, default True
+            Whether to allow automatic download of the checkpoint from
+            Hugging Face Hub if it is not already cached locally.
+
+        """
+
+        _validate_positive_int("context_length", context_length)
+
+        self.model_id             = model_id
+        self._model               = model
+        self._resolved_device     = None
+        self.context_             = None
+        self.context_exog_        = None
+        self.checkpoint_version   = checkpoint_version
+        self.context_length       = context_length
+        self.device               = device
+        self.allow_auto_download  = allow_auto_download
+        self.is_fitted            = False
+
+    def get_params(self) -> dict:
+        """
+        Return the adapter's constructor parameters.
+
+        Returns
+        -------
+        params : dict
+            Keys: `model_id`, `checkpoint_version`, `context_length`,
+            `device`, `allow_auto_download`.
+
+        """
+        return {
+            'model_id':             self.model_id,
+            'checkpoint_version':   self.checkpoint_version,
+            'context_length':       self.context_length,
+            'device':               self.device,
+            'allow_auto_download':  self.allow_auto_download,
+        }
+
+    def set_params(self, **params) -> TSICLAdapter:
+        """
+        Set adapter parameters. Resets the model when `checkpoint_version`
+        or `allow_auto_download` changes, since those control which
+        checkpoint is loaded.
+
+        Parameters
+        ----------
+        **params :
+            Valid keys: `model_id`, `checkpoint_version`, `context_length`,
+            `device`, `allow_auto_download`.
+
+        Returns
+        -------
+        self : TSICLAdapter
+
+        """
+
+        def validate(candidate_params: dict) -> dict:
+            if "context_length" in candidate_params:
+                _validate_positive_int(
+                    "context_length", candidate_params["context_length"]
+                )
+            return candidate_params
+
+        return _apply_set_params(
+            self, params,
+            validate=validate,
+            resets=(
+                (
+                    {"checkpoint_version", "allow_auto_download"},
+                    lambda: setattr(self, "_model", None),
+                ),
+                ({"device"}, lambda: setattr(self, "_resolved_device", None)),
+            ),
+        )
+
+    def fit(
+        self,
+        context: dict[str, pd.Series],
+        context_exog: dict[str, pd.DataFrame | pd.Series | None] | None,
+    ) -> TSICLAdapter:
+        """
+        Store the training series and optional historical exogenous variables.
+        No model training occurs since TS-ICL is a zero-shot inference model.
+
+        All input normalization and validation is performed upstream by
+        `FoundationModel`; this method receives canonical dicts only.
+
+        Parameters
+        ----------
+        context : dict pandas Series
+            Normalized training series, one entry per series.
+        context_exog : dict pandas DataFrame, pandas Series, or None
+            Per-series historical exogenous variables (past covariates).
+
+        Returns
+        -------
+        self : TSICLAdapter
+
+        """
+
+        return super().fit(context=context, context_exog=context_exog)
+
+    def predict(
+        self,
+        steps: int,
+        context: dict[str, pd.Series],
+        context_exog: dict[str, pd.DataFrame | pd.Series | None] | None,
+        exog: dict[str, pd.DataFrame | pd.Series | None] | None,
+        quantiles: list[float] | tuple[float, ...] | None
+    ) -> dict[str, np.ndarray]:
+        """
+        Generate predictions using the TS-ICL model.
+
+        All input normalization, validation, and context trimming is
+        performed upstream by `FoundationModel`; this method receives
+        pre-processed dicts only.
+
+        Parameters
+        ----------
+        steps : int
+            Number of steps ahead to forecast.
+        context : dict
+            Per-series context windows (already trimmed to
+            `context_length`).
+        context_exog : dict
+            Per-series past covariates (already trimmed).
+        exog : dict
+            Per-series future covariates for the forecast horizon.
+        quantiles : list of float or None
+            Quantile levels to return. If `None`, a point forecast
+            (median, quantile 0.5) is produced.
+
+        Returns
+        -------
+        predictions : dict
+            Keys are series names. Each value is a 2-D array of shape
+            `(steps, n_quantiles)`.
+
+        """
+
+        # NOTE: the model is loaded lazily here so that the adapter can be
+        # instantiated and fitted without requiring tsicl to be installed.
+        self._load_model()
+
+        import torch
+
+        quantile_list = list(quantiles) if quantiles is not None else None
+        query_levels = quantile_list if quantile_list is not None else [0.5]
+
+        series_names_in = list(context.keys())
+        inputs_list = [
+            self._build_tsicl_input(
+                context      = context[series_name].to_numpy(),
+                context_exog = (
+                    context_exog.get(series_name) if context_exog is not None else None
+                ),
+                exog         = exog.get(series_name) if exog is not None else None,
+            )
+            for series_name in series_names_in
+        ]
+
+        if self._resolved_device is None:
+            self._resolved_device = _resolve_torch_device(self.device)
+        device = torch.device(self._resolved_device)
+
+        _, quantile_preds = self._model.forecast(
+            inputs            = inputs_list,
+            prediction_length = steps,
+            quantile_levels   = query_levels,
+            context_length    = self.context_length,
+            device            = device,
+            denormalize       = True,
+            squeeze_output    = False,
+        )
+
+        predictions: dict[str, np.ndarray] = {}
+        for i, series_name in enumerate(series_names_in):
+            q_arr = _tensor_to_numpy(quantile_preds[i])
+            predictions[series_name] = q_arr[0]  # drop the single-variate dim
+
+        return predictions
+
+    def _load_model(self) -> None:
+        """
+        Load the TS-ICL model into `self._model` if not already set.
+
+        Returns
+        -------
+        None
+
+        Notes
+        -----
+        The model is imported lazily from `tsicl` and instantiated via
+        `TSICL(checkpoint_version=..., allow_auto_download=...)`, which
+        downloads (or loads from cache) the checkpoint from the
+        `taharnbl/TS-ICL` Hugging Face repository. This method is a no-op
+        when `self._model` is already populated. A `LicenseWarning` is
+        issued after the import succeeds, immediately before the checkpoint
+        is loaded. `tsicl` must be installed; an `ImportError` is raised
+        otherwise.
+
+        """
+
+        if self._model is not None:
+            return
+        try:
+            from tsicl import TSICL
+        except ImportError as exc:
+            raise ImportError(
+                f"{self.backend_package} is required for TSICLAdapter. "
+                f"Install it with `pip install {self.backend_package}`."
+            ) from exc
+
+        _warn_if_non_commercial(self.model_id)
+
+        self._model = TSICL(
+            checkpoint_version   = self.checkpoint_version,
+            allow_auto_download  = self.allow_auto_download,
+        )
+
+    @staticmethod
+    def _to_covariate_array(col_data: Any) -> np.ndarray:
+        """
+        Convert a covariate column to a `float32` numpy array.
+
+        Parameters
+        ----------
+        col_data : array-like
+            A single covariate column (e.g. a pandas Series or 1-D array).
+
+        Returns
+        -------
+        col_array : numpy ndarray
+            A 1-D `float32` numpy array.
+
+        Notes
+        -----
+        A `ValueError` is raised if the column is neither numeric nor
+        boolean. TS-ICL only conditions on numeric covariates; categoricals
+        must be encoded as numbers.
+
+        """
+
+        if isinstance(col_data, pd.Series):
+            if pd.api.types.is_numeric_dtype(col_data) or pd.api.types.is_bool_dtype(col_data):
+                return col_data.to_numpy(dtype=np.float32, na_value=np.nan)
+            raise ValueError(
+                f"TSICLAdapter supports only numeric covariates. Column "
+                f"{col_data.name!r} has dtype {col_data.dtype}. Encode "
+                f"categorical covariates as numeric values before passing them."
+            )
+
+        arr = np.asarray(col_data)
+        if arr.dtype.kind in ("i", "u", "f", "b"):  # integer, unsigned int, float, bool
+            return arr.astype(np.float32)
+
+        raise ValueError(
+            f"TSICLAdapter supports only numeric covariates. Got array of "
+            f"dtype {arr.dtype}. Encode categorical covariates as numeric "
+            f"values before passing them."
+        )
+
+    def _build_tsicl_input(
+        self,
+        context: np.ndarray,
+        context_exog: pd.DataFrame | pd.Series | None = None,
+        exog: pd.DataFrame | pd.Series | None = None,
+    ) -> dict[str, Any]:
+        """
+        Build the input dict consumed by `TSICL.forecast`.
+
+        Parameters
+        ----------
+        context : numpy ndarray
+            1-D array of observed time series values used as context. Must be
+            castable to `float32`.
+        context_exog : pandas DataFrame, pandas Series, default None
+            Historical exogenous variables whose index is aligned to
+            `context`. Each column (or the single Series, referenced by
+            its name) becomes an entry in the returned "past_covariates"
+            dict. Must be numeric or boolean.
+        exog : pandas DataFrame, pandas Series, default None
+            Future-known exogenous variables covering the forecast horizon.
+            Must have exactly `steps` rows. Each column becomes an entry in
+            the returned "future_covariates" dict. Must be numeric or
+            boolean.
+
+        Returns
+        -------
+        input_dict : dict
+            Dictionary with mandatory key "target" (1-D `float32`
+            `numpy ndarray`) and optional keys "past_covariates" and
+            "future_covariates", each mapping column names to 1-D
+            `float32` arrays.
+
+        """
+
+        input_dict = {"target": np.asarray(context, dtype=np.float32)}
+        if context_exog is not None:
+            df = (
+                context_exog
+                if isinstance(context_exog, pd.DataFrame)
+                else context_exog.to_frame()
+            )
+            input_dict["past_covariates"] = {
+                col: TSICLAdapter._to_covariate_array(df[col]) for col in df.columns
+            }
+        if exog is not None:
+            df = (
+                exog
+                if isinstance(exog, pd.DataFrame)
+                else exog.to_frame()
+            )
+            input_dict["future_covariates"] = {
+                col: TSICLAdapter._to_covariate_array(df[col]) for col in df.columns
+            }
+
+        return input_dict
