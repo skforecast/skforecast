@@ -8,10 +8,7 @@ import numpy as np
 import pandas as pd
 from skforecast.foundation import FoundationModel
 from skforecast.foundation._adapters import TiRex2Adapter
-from .fixtures_adapters import (
-    FakeTirex2Model,
-    fake_tirex2_modules,
-)
+from .fixtures_tirex2 import FakeTirex2Model, fake_tirex2_modules
 
 
 # Fixtures

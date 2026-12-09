@@ -816,3 +816,51 @@ def _left_pad_context(
             padded_exog[series_name] = series_exog
 
     return padded_context, padded_exog
+
+
+def _resolve_torch_device(
+    device: str,
+    mps_fallback_message: str | None = None,
+    stacklevel: int = 2,
+) -> str:
+    """
+    Resolve a device string to a concrete PyTorch device name.
+
+    If `device` is `"auto"`, the best available accelerator is selected
+    in priority order: CUDA > MPS (Apple Silicon) > CPU.
+
+    Parameters
+    ----------
+    device : str
+        Device string. Use `"auto"` for automatic selection, or an
+        explicit name such as `"cuda"`, `"mps"`, or `"cpu"`.
+    mps_fallback_message : str, default None
+        For backends that do not run on MPS. If given and the resolved
+        device is MPS (`"auto"` on Apple Silicon without CUDA, or an
+        explicit `"mps"` or `"mps:<index>"`), this message is issued as a
+        `UserWarning` and `"cpu"` is returned. If `None`, MPS is allowed.
+    stacklevel : int, default 2
+        `stacklevel` of the warning, so that it points to the user's call.
+
+    Returns
+    -------
+    device : str
+        Resolved device name.
+
+    """
+
+    if device == "auto":
+        import torch
+
+        if torch.cuda.is_available():
+            device = "cuda"
+        elif torch.backends.mps.is_available():
+            device = "mps"
+        else:
+            device = "cpu"
+
+    if mps_fallback_message is not None and device.startswith("mps"):
+        warnings.warn(mps_fallback_message, stacklevel=stacklevel)
+        device = "cpu"
+
+    return device
