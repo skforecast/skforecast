@@ -7,7 +7,7 @@ Detalle de la fila REL-probabl-hotlink-notice de [`dev/ROADMAP.md`](../ROADMAP.m
 
 - **Qué es**: avisar a los mantenedores del tutorial `probabl-ai/forecasting` de que
   incrustan una imagen de la documentación de skforecast que ya no usa ninguna página, y
-  ofrecerles las animaciones nuevas. Sale de DOC-forecasting-animations.
+  ofrecerles las animaciones nuevas. Sale de DOC-forecasting-animations (#1584).
 - **Qué enlazan** (búsqueda en el código público de GitHub, 2026-12-09): el fichero
   `content/python_files/multiple_horizons_prediction.py`, líneas 49 a 51, enlaza la
   sección `#direct-multi-step-forecasting` de la introducción, cuyo ancla no cambia, e

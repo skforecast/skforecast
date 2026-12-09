@@ -28,7 +28,7 @@ borra con la PR que cierre la fila.
   | `user_guides/direct-multi-step-forecasting` | 44 | 5.632 |
   | `quick-start/ai-assisted-forecasting` | 42 | 1.793 |
 
-- **Ya hecho en DOC-forecasting-animations** (rama `docs/forecasting-animations`): la
+- **Ya hecho en DOC-forecasting-animations** (#1584): la
   introducción acaba cada sección con un enlace "User guide:"; 17 páginas de la API
   enlazan a su guía; y el quick start, el índice de guías y las guías recursiva, directa
   y de exógenas enlazan a la introducción.
