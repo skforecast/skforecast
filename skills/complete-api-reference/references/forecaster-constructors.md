@@ -174,6 +174,7 @@ FoundationModel(
                                #   (TiRex-2 uses only context_length, device, predict_kwargs)
                                #   (TimeH2O uses only context_length, device, batch_size, predict_kwargs)
                                #   (ChakraTS uses only context_length, device, predict_kwargs)
+                               #   (ci-proto uses only context_length, device, revision)
 )
 
 ForecasterFoundation(

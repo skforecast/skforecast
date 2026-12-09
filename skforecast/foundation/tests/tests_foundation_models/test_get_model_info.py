@@ -221,6 +221,9 @@ def test_get_model_info_output_TimeH2O():
          ("TimeH2OAdapter", 16384, "h2ofm>=0.43", True, True, True)),
         ("yhatlabs/ChakraTS-OS-10M",
          ("ChakraTSAdapter", 32768, "yhatmodels>=0.1.3", True, True, False)),
+        ("ContinuousIntelligence/ci-proto",
+         ("CIprotoAdapter", 16384, "continuousintelligence>=0.3.0",
+          True, True, False)),
     ],
     ids=lambda x: str(x),
 )
@@ -255,6 +258,8 @@ def test_get_model_info_output_for_each_adapter(model_id, expected):
         ("h2oai/timeh2o-v1", None),
         ("yhatlabs/ChakraTS-OS-10M",
          (0.01,) + tuple(round(0.05 * i, 2) for i in range(1, 20)) + (0.99,)),
+        ("ContinuousIntelligence/ci-proto",
+         (0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9)),
     ],
     ids=lambda x: str(x)[:40],
 )
@@ -288,6 +293,7 @@ def test_get_model_info_supported_quantiles(model_id, expected):
         ("theforecastingcompany/t0-alpha", "theforecastingcompany/t0", False),
         ("Synthefy/Nori", "Synthefy/Nori", False),
         ("NX-AI/TiRex-2", "NX-AI/TiRex-2", False),
+        ("ContinuousIntelligence/ci-proto", "ContinuousIntelligence/ci-proto", False),
     ],
     ids=lambda x: str(x),
 )
@@ -327,6 +333,8 @@ def test_get_model_info_license_fields_match_LicenseWarning_registry(
          "https://huggingface.co/h2oai/timeh2o-v1/blob/main/LICENSE"),
         ("yhatlabs/ChakraTS-OS-10M",
          "https://huggingface.co/yhatlabs/ChakraTS-OS-10M/blob/main/LICENSE.md"),
+        ("ContinuousIntelligence/ci-proto",
+         "https://huggingface.co/ContinuousIntelligence/ci-proto/blob/main/LICENCE"),
     ],
     ids=lambda x: str(x),
 )
@@ -362,6 +370,8 @@ def test_get_model_info_license_url(model_id, expected):
         ("NX-AI/TiRex-2", ("NX-AI/TiRex-2", True, False)),
         ("h2oai/timeh2o-v1", ("h2oai/timeh2o-v1", True, False)),
         ("yhatlabs/ChakraTS-OS-10M", ("yhatlabs/ChakraTS-OS-10M", True, True)),
+        ("ContinuousIntelligence/ci-proto",
+         ("ContinuousIntelligence/ci-proto", True, False)),
     ],
     ids=lambda x: str(x),
 )

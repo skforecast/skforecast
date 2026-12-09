@@ -169,6 +169,13 @@ REMOVED_WARNINGS = [
         r"(?:  [^\n]*(?:\n|$))?",
         re.MULTILINE,
     ),
+    # continuousintelligence (ci-proto) on CUDA without its compiled kernels, the
+    # usual case outside Linux x86-64
+    re.compile(
+        r"^[^\n]*RuntimeWarning: Fused Mamba-3 is unavailable"
+        r"[^\n]*(?:\n|$)(?:  [^\n]*(?:\n|$))?",
+        re.MULTILINE,
+    ),
 ]
 
 

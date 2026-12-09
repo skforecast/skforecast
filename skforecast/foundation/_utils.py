@@ -359,6 +359,12 @@ _MODEL_LICENSES: dict[str, tuple[str, str | None, bool, str | None]] = {
         True,
         "Chakra Non-Commercial Model License v1.0",
     ),
+    "ContinuousIntelligence/ci-proto": (
+        "ci-proto-licence",
+        "https://huggingface.co/ContinuousIntelligence/ci-proto/blob/main/LICENCE",
+        False,
+        None,
+    ),
 }
 
 
