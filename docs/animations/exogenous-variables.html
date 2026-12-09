@@ -63,19 +63,19 @@ const ROWS = trainRows(Y, L), NR = ROWS.length;
 // the arrows of the final frame take the place of the last ones.
 const T = {
   panel:[0.1,0.6], ask:[1.0,1.3,1.6], exog:[2.3,3.2],
-  wlags:[4.9,5.3], wy:[5.1,5.5], head:[6.2,6.7], rows0:6.6, slow:7.2, medium:1.2, fast:.55,
-  xframe:[10.0,10.4], xfly:[10.9,12.0], xmarkOut:[12.5,12.9],
-  count:[17.7,18.1], winOut:[18.2,18.6],
-  model:[18.6,19.2], fitArrow:[19.3,19.9], sweep:19.8, fitBar:[19.9,21.6], trained:[21.6,22.0],
-  tableOut:[23.1,23.5], pwin:[23.5,23.9], phead:[23.7,24.2],
-  need:[26.3,26.7], future:[29.4,30.3], futTag:[30.4,30.8], call:[30.8,31.2],
-  result:[43.5,43.9], group:[43.8,44.3], mech:[43.6,44.0],
-  fadeOut:[49.3,50.0], total:50.0
+  wlags:[4.9,5.3], wy:[5.1,5.5], head:[6.2,6.7], rows0:6.6, slow:8.0, medium:1.2, fast:.55,
+  xframe:[10.8,11.2], xfly:[11.7,12.8], xmarkOut:[13.3,13.7],
+  count:[18.5,18.9], winOut:[19.0,19.4],
+  model:[19.4,20.0], fitArrow:[20.1,20.7], sweep:20.6, fitBar:[20.7,22.4], trained:[22.4,22.8],
+  tableOut:[23.9,24.3], pwin:[24.3,24.7], phead:[24.5,25.0],
+  need:[27.1,27.5], future:[30.2,31.1], futTag:[31.2,31.6], call:[31.6,32.0],
+  result:[44.3,44.7], group:[44.6,45.1], mech:[44.4,44.8],
+  fadeOut:[50.1,50.8], total:50.8
 };
 const ST = [
-  {win:[23.5,23.9], row:24.4, lag0:24.9, gap:.5,  xfly:[31.7,32.6], inArrow:[33.3,33.7],  bar:[33.7,34.3],  outArrow:[34.2,34.5], yhat:34.5, up:[35.1,36.0]},
-  {win:[36.6,37.1], row:37.2, lag0:37.6, gap:.22, xfly:[38.2,38.7], inArrow:[38.7,38.95], bar:[38.95,39.4], outArrow:[39.3,39.5], yhat:39.5, up:[39.6,40.2]},
-  {win:[40.2,40.6], row:40.6, lag0:41.0, gap:.22, xfly:[41.5,42.0], inArrow:[42.0,42.2],  bar:[42.2,42.6],  outArrow:[42.5,42.7], yhat:42.7, up:[42.8,43.4]}
+  {win:[24.3,24.7], row:25.2, lag0:25.7, gap:.5,  xfly:[32.5,33.4], inArrow:[34.1,34.5],  bar:[34.5,35.1],  outArrow:[35.0,35.3], yhat:35.3, up:[35.9,36.8]},
+  {win:[37.4,37.9], row:38.0, lag0:38.4, gap:.22, xfly:[39.0,39.5], inArrow:[39.5,39.75], bar:[39.75,40.2], outArrow:[40.1,40.3], yhat:40.3, up:[40.4,41.0]},
+  {win:[41.0,41.4], row:41.4, lag0:41.8, gap:.22, xfly:[42.3,42.8], inArrow:[42.8,43.0],  bar:[43.0,43.4],  outArrow:[43.3,43.5], yhat:43.5, up:[43.6,44.2]}
 ];
 const RS = [];                                            // start of every training row
 {
@@ -84,16 +84,16 @@ const RS = [];                                            // start of every trai
 }
 const CAPTIONS = [
   [0.0, 4.8, 'An exogenous variable is another series that can help to predict: here, the daily temperature.'],
-  [4.8, 9.8, 'A training row: the 3 previous sales, called lags, and the value to predict, y.'],
-  [9.8, 13.6,'The temperature is one more column: its value on the same day as y.'],
-  [13.6,18.6,'The window slides: every row takes the temperature of its own day.'],
-  [18.6,23.1,'Fit: the model learns to predict y from the lags and the temperature.'],
-  [23.1,29.1,'To predict Jan 11, the new row needs the temperature of Jan 11: a future value.'],
-  [29.1,36.6,'The future values of an exogenous variable must be known in advance: here, a weather forecast.'],
-  [36.6,43.5,'Every day to predict takes its own future temperature: Jan 12, then Jan 13.'],
-  [43.5,99,  'An exogenous variable is one more column to train with, and its future values are needed to predict.']
+  [4.8, 10.6,'A training row: the 3 previous sales, called lags, and the value to predict, y.'],
+  [10.6,14.4,'The temperature is one more column: its value on the same day as y.'],
+  [14.4,19.4,'The window slides: every row takes the temperature of its own day.'],
+  [19.4,23.9,'Fit: the model learns to predict y from the lags and the temperature.'],
+  [23.9,29.9,'To predict Jan 11, the new row needs the temperature of Jan 11: a future value.'],
+  [29.9,37.4,'The future values of an exogenous variable must be known in advance: here, a weather forecast.'],
+  [37.4,44.3,'Every day to predict takes its own future temperature: Jan 12, then Jan 13.'],
+  [44.3,99,  'An exogenous variable is one more column to train with, and its future values are needed to predict.']
 ];
-const STEPS = [['Series',0,4.8],['Training',4.8,23.1],['Prediction',23.1,43.5],['Result',43.5,99]];
+const STEPS = [['Series',0,4.8],['Training',4.8,23.9],['Prediction',23.9,44.3],['Result',44.3,99]];
 
 /* ---------------------------------------------------------------- layout */
 // The two series, one under the other and with the same dates: the window of
@@ -125,11 +125,13 @@ const FL = ROWS.map((r, i) => {
   const st = RS[i], xf = i === 0 ? T.xfly : [st + .45, st + .95];
   return {key:XN, t0:xf[0], t1:xf[1], from:[TE.cx(r.k), TE.cy], to:[TB.cx(XN), TB.cy(i)], v:X[r.k], c:'exog', size0:TE.size};
 });
-const LAND = {lag_1: RS[0] + .4, lag_2: RS[0] + 1.0, lag_3: RS[0] + 1.6, y: RS[0] + 2.2};
+const LAND = {lag_1: RS[0] + .5, lag_2: RS[0] + 1.35, lag_3: RS[0] + 2.2, y: RS[0] + 3.05};
 // First row: each lag is stressed in the window and in its header while its
 // value appears, as in the other animations: lag_1 is the closest to y, so
-// the order of the columns is the reverse of the order of the series.
-const EM = [...LAGS.map(l => ({key:'lag_' + l, lag:l})), {key:'y'}].map(e => ({...e, t0: LAND[e.key] - .35, t1: LAND[e.key] + .2}));
+// the order of the columns is the reverse of the order of the series. One
+// every .85 s and 1.2 s each, as in the first animation, where the value flies
+// during that time; here it appears at the start.
+const EM = [...LAGS.map(l => ({key:'lag_' + l, lag:l})), {key:'y'}].map(e => ({...e, t0: LAND[e.key] - .3, t1: LAND[e.key] + .9}));
 const emphA = (t, e) => P(t, e.t0, e.t0 + .3)*(1 - P(t, e.t1, e.t1 + .3));
 const lagEmph = t => EM.slice(0, L).map(e => ({lag:e.lag, a:emphA(t, e)})).reduce((m, e) => e.a > m.a ? e : m);
 function cellState(t, i, key){
@@ -331,7 +333,7 @@ SkfAnim.run({
         'future values are needed to predict.',
   total: T.total,
   height: 660,
-  still: 48.7,
+  still: 49.5,
   fadeOut: T.fadeOut,
   render(t, o){
     header(t, o, {title:'Exogenous variables', captions:CAPTIONS, steps:STEPS});
