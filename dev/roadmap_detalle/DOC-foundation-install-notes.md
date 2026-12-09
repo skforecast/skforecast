@@ -4,12 +4,12 @@ Detalle de la fila DOC-foundation-install-notes de [`dev/ROADMAP.md`](../ROADMAP
 (sección 8). La prioridad, lo que requiere y el orden están en la fila. Este fichero se
 borra con la PR que cierre la fila.
 
-## Estado vigente (2026-12-08)
+## Estado vigente (2026-12-09)
 
 - **Qué queda**: quitar las notas "tirex-2 requires Python >= 3.11". El texto es cierto,
   solo redundante: la 0.28 exige Python 3.11, así que se cumple siempre (la nota
   equivalente de T0 ya se quitó).
-- **Dónde están** (comprobado el 2026-12-06 sobre `0.28.x` en `e6f276232`):
+- **Dónde están** (comprobado el 2026-12-09 sobre `0.28.x` en `0da414163`):
   - `skforecast/foundation/_adapters.py`: dos docstrings y el mensaje del `ImportError`
     de `TiRex2Adapter` (3 sitios).
   - `skforecast/foundation/tests/tests_foundation_models/test_TiRex2Adapter.py`: el
@@ -19,9 +19,8 @@ borra con la PR que cierre la fila.
   - `skills/foundation-forecasting/references/adapter-parameters.md`.
   - `tools/ai/llms-base.txt`: el párrafo de foundation.
   - `docs/user_guides/foundation-forecasting-models.ipynb`: una celda de markdown.
-- **Por qué espera**: la PR #1532 (externa, abierta: un adaptador de foundation nuevo)
-  cambia las mismas líneas. Si se cierra sin fusionar, se puede hacer ya. La otra PR
-  que las cambiaba, #1561 (ChakraTS), está fusionada (#1581).
+- **Sin bloqueo**: las dos PR externas que cambiaban las mismas líneas están
+  fusionadas, #1561 (ChakraTS, en #1581) y #1532 (ci-proto, en #1582).
 - **Al hacerlo**: cambia un mensaje de error y su test; hay que regenerar el contexto IA;
   la celda del notebook se edita sin reejecutar.
 - **Ya hecho**: el punto (2) de la fila original, la entrada de Added de pandas 3 (#1501)
