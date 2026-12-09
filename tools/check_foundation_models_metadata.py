@@ -137,7 +137,7 @@ def main() -> int:
         print(
             f"\n{n_errors} mismatch(es). Update `_MODEL_LICENSES` in "
             "skforecast/foundation/_utils.py or the adapter class attributes "
-            "in skforecast/foundation/_adapters.py."
+            "in skforecast/foundation/_adapters/."
         )
         return 1
 

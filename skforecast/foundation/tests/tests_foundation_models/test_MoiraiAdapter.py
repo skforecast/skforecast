@@ -12,9 +12,9 @@ from skforecast.foundation._adapters import MoiraiAdapter
 from skforecast.exceptions import LicenseWarning
 from .fixtures_adapters import (
     y, y_wide, y_dict,
-    FakeMoirai2Forecast,
     prepare_fit_args, prepare_predict_args
 )
+from .fixtures_moirai import FakeMoirai2Forecast
 
 
 # Helpers

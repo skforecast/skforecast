@@ -3,7 +3,8 @@
 from skforecast.foundation._foundation_model import FoundationModel
 
 # Fixtures
-from .fixtures_adapters import FakePipeline, y
+from .fixtures_adapters import y
+from .fixtures_chronos import FakePipeline
 
 
 def _make_model(**kwargs):

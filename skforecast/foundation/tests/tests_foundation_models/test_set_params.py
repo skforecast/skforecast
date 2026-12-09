@@ -3,7 +3,8 @@
 import re
 import pytest
 from skforecast.foundation._foundation_model import FoundationModel
-from .fixtures_adapters import y, exog, FakePipeline
+from .fixtures_adapters import y, exog
+from .fixtures_chronos import FakePipeline
 
 
 # Tests set_params

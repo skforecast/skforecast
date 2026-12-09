@@ -4,7 +4,7 @@
 #
 # One table per environment:
 #
-# - adapter:         adapter class in `skforecast/foundation/_adapters.py`.
+# - adapter:         adapter class in `skforecast/foundation/_adapters/`.
 # - backend_package: same value as the `backend_package` attribute of the
 #                    adapter. Installed as is, as a user does.
 # - model_id:        checkpoint loaded by the smoke tests.

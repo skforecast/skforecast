@@ -18,7 +18,7 @@ on:
       - main
       - '*.x'
     paths:
-      - 'skforecast/foundation/_adapters.py'
+      - 'skforecast/foundation/_adapters/**'
       - 'skforecast/foundation/_utils.py'
       - 'skforecast/foundation/_model_info.py'
       - 'tools/check_foundation_models_metadata.py'
