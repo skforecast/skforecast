@@ -2843,16 +2843,22 @@ class ConformalIntervalCalibrator:
                 f"   `y_pred_interval` series names : {list(y_pred_interval.keys())}"
             )
         
+        series_without_valid_rows = []
         for k in y_true.keys():
-            
+
             if not y_true[k].index.equals(y_pred_interval[k].index):
                 raise IndexError(
                     f"Index of `y_true` and `y_pred_interval` must match. Different "
                     f"indices found for series '{k}'."
                 )
-            
-            y_true_ = np.asarray(y_true[k], dtype=float)
-            y_pred_interval_ = np.asarray(y_pred_interval[k], dtype=float)
+
+            # NOTE: `to_numpy` with `na_value` is used instead of `np.asarray`
+            # because the latter raises an error when a DataFrame has `pd.NA`
+            # (nullable and pyarrow dtypes).
+            y_true_ = y_true[k].to_numpy(dtype=float, na_value=np.nan)
+            y_pred_interval_ = y_pred_interval[k].to_numpy(
+                dtype=float, na_value=np.nan
+            )
 
             # NOTE: Rows with a missing true value or bound (for example, the
             # gaps of a series in the backtesting predictions) are left out, as
@@ -2860,11 +2866,10 @@ class ConformalIntervalCalibrator:
             # missing value makes the correction factors NaN.
             is_valid = ~np.isnan(y_true_) & ~np.isnan(y_pred_interval_).any(axis=1)
             if not is_valid.any():
-                raise ValueError(
-                    f"Series '{k}' has no rows where `y_true`, 'lower_bound' and "
-                    f"'upper_bound' are all available, so its correction factors "
-                    f"cannot be learned."
-                )
+                # NOTE: The error is raised after the loop, so it names all
+                # the series without valid rows and not only the first one.
+                series_without_valid_rows.append(k)
+                continue
             y_true_ = y_true_[is_valid]
             y_pred_interval_ = y_pred_interval_[is_valid]
 
@@ -2893,6 +2898,14 @@ class ConformalIntervalCalibrator:
                                 upper_bound = upper_bound,
                             )
             self.fit_coverage_[k] = float(coverage_fit_)
+
+        if series_without_valid_rows:
+            raise ValueError(
+                f"Series {series_without_valid_rows} have no rows where `y_true`, "
+                f"'lower_bound' and 'upper_bound' are all available, so their "
+                f"correction factors cannot be learned. Remove them from `y_true` "
+                f"and `y_pred_interval`."
+            )
 
         self.is_fitted = True
         self.fit_series_names_ = list(y_true.keys())
@@ -2965,7 +2978,11 @@ class ConformalIntervalCalibrator:
             correction_factor_upper = self.correction_factor_upper_[k]
 
             index = y_pred_interval_.index
-            y_pred_interval_ = y_pred_interval_.to_numpy()
+            # NOTE: The bounds are converted to float. Otherwise, the correction
+            # is truncated when they are integers, and bounds with nullable or
+            # pyarrow dtypes give an array of dtype object (which raises an
+            # error if it has missing values).
+            y_pred_interval_ = y_pred_interval_.to_numpy(dtype=float, na_value=np.nan)
             y_pred_interval_conformal = y_pred_interval_.copy()
 
             if self.symmetric_calibration:

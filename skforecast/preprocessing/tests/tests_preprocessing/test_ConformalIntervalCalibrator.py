@@ -654,20 +654,49 @@ def test_fit_single_series_ignores_rows_with_missing_values():
     assert not np.isnan(results[['lower_bound', 'upper_bound']].to_numpy()).any()
 
 
-@pytest.mark.parametrize("symmetric_calibration", [True, False])
+@pytest.mark.parametrize(
+    "symmetric_calibration, expected_bounds",
+    [
+        (
+            True,
+            {
+                'lower_bound': [0.8, 1.8, 2.8, 3.8, 4.8, 5.8,
+                                9.6, 18.6, 29.6, np.nan, 49.6, 61.6],
+                'upper_bound': [1.2, 2.2, 3.2, 4.2, 5.2, 6.2,
+                                10.4, 21.4, 30.4, 40.4, 50.4, 64.4]
+            }
+        ),
+        (
+            False,
+            {
+                'lower_bound': [1.0, 2.0, 3.0, 4.0, 5.0, 6.0,
+                                8.8, 17.8, 28.8, np.nan, 48.8, 60.8],
+                'upper_bound': [1.6, 2.6, 3.6, 4.6, 5.6, 6.6,
+                                10.0, 21.0, 30.0, 40.0, 50.0, 64.0]
+            }
+        ),
+    ],
+    ids=['symmetric_calibration: True', 'symmetric_calibration: False']
+)
+@pytest.mark.parametrize(
+    "dtype", ['float64', 'Float64'], ids=lambda dtype: f'dtype: {dtype}'
+)
 def test_fit_and_transform_multi_series_ignores_rows_with_missing_values(
-    symmetric_calibration
+    symmetric_calibration, expected_bounds, dtype
 ):
     """
     Test fit and transform for multiple series when a true value of one series
-    and a bound of another are missing. Each series gets the correction factors
-    of its rows without missing values.
+    and a bound of another are missing, with numpy (NaN) and nullable (pd.NA)
+    dtypes. Each series gets the correction factors of its rows without missing
+    values, and only the interval that already had a missing bound stays
+    missing.
     """
     index = pd.date_range(start='2024-01-01', periods=6, freq='D')
     y_true = {
         'series_1': pd.Series([1.0, 2.0, np.nan, 4.0, 5.0, 7.0], index=index),
         'series_2': pd.Series([10.0, 20.0, 30.0, 40.0, 50.0, 60.0], index=index),
     }
+    y_true = {k: v.astype(dtype) for k, v in y_true.items()}
     y_pred_interval = pd.DataFrame({
         'level': ['series_1'] * 6 + ['series_2'] * 6,
         'lower_bound': [0.5, 1.5, 2.5, 3.5, 4.5, 5.5,
@@ -675,69 +704,95 @@ def test_fit_and_transform_multi_series_ignores_rows_with_missing_values(
         'upper_bound': [1.5, 2.5, 3.5, 4.5, 5.5, 6.5,
                         11.0, 22.0, 31.0, 41.0, 51.0, 65.0]
     }, index=index.append(index))
+    y_pred_interval = y_pred_interval.astype(
+        {'lower_bound': dtype, 'upper_bound': dtype}
+    )
 
     calibrator = ConformalIntervalCalibrator(
         nominal_coverage=0.8, symmetric_calibration=symmetric_calibration
     )
     calibrator.fit(y_true=y_true, y_pred_interval=y_pred_interval)
-
-    for level in ['series_1', 'series_2']:
-        interval_level = y_pred_interval.loc[
-            y_pred_interval['level'] == level, ['lower_bound', 'upper_bound']
-        ]
-        is_valid = y_true[level].notna() & interval_level.notna().all(axis=1)
-        calibrator_dropna = ConformalIntervalCalibrator(
-            nominal_coverage=0.8, symmetric_calibration=symmetric_calibration
-        )
-        calibrator_dropna.fit(
-            y_true=y_true[level][is_valid].rename(level),
-            y_pred_interval=interval_level[is_valid],
-        )
-        assert np.isfinite(calibrator.correction_factor_[level])
-        assert np.isfinite(calibrator.correction_factor_lower_[level])
-        assert np.isfinite(calibrator.correction_factor_upper_[level])
-        assert (
-            calibrator.correction_factor_[level]
-            == calibrator_dropna.correction_factor_[level]
-        )
-        assert (
-            calibrator.correction_factor_lower_[level]
-            == calibrator_dropna.correction_factor_lower_[level]
-        )
-        assert (
-            calibrator.correction_factor_upper_[level]
-            == calibrator_dropna.correction_factor_upper_[level]
-        )
-        assert calibrator.fit_coverage_[level] == calibrator_dropna.fit_coverage_[level]
-
-    # Only the interval that already had a missing bound stays missing.
     results = calibrator.transform(y_pred_interval)
-    is_missing = y_pred_interval[['lower_bound', 'upper_bound']].isna().any(axis=1)
-    bounds = results.loc[~is_missing.to_numpy(), ['lower_bound', 'upper_bound']]
-    assert not np.isnan(bounds.to_numpy()).any()
+
+    expected_results = pd.DataFrame(
+        {'level': ['series_1'] * 6 + ['series_2'] * 6, **expected_bounds},
+        index=index.append(index)
+    )
+
+    # Rows without missing values of series_2: conformity scores of the lower
+    # bound [-1, -2, -1, -1, 1] and of the upper bound [-1, -2, -1, -1, -5].
+    assert calibrator.correction_factor_ == {
+        'series_1': -0.2999999999999998,
+        'series_2': -0.5999999999999996,
+    }
+    assert calibrator.correction_factor_lower_ == {
+        'series_1': -0.5,
+        'series_2': 0.20000000000000018,
+    }
+    assert calibrator.correction_factor_upper_ == {
+        'series_1': 0.10000000000000009,
+        'series_2': -1.0,
+    }
+    assert calibrator.fit_coverage_ == {'series_1': 0.8, 'series_2': 0.8}
+    assert calibrator.fit_series_names_ == ['series_1', 'series_2']
+    pd.testing.assert_frame_equal(results, expected_results)
 
 
-def test_fit_ValueError_when_a_series_has_no_rows_without_missing_values():
+def test_fit_ValueError_when_series_have_no_rows_without_missing_values():
     """
-    Test fit raises a ValueError when every row of a series has a missing
-    true value or bound, so no correction factor can be learned for it.
+    Test fit raises a ValueError that names all the series in which every row
+    has a missing true value or bound, so no correction factor can be learned
+    for them.
     """
     index = pd.date_range(start='2024-01-01', periods=3, freq='D')
     y_true = {
         'series_1': pd.Series([1.0, 2.0, 3.0], index=index),
         'series_2': pd.Series([np.nan, np.nan, np.nan], index=index),
+        'series_3': pd.Series([1.0, 2.0, 3.0], index=index),
     }
     y_pred_interval = pd.DataFrame({
-        'level': ['series_1'] * 3 + ['series_2'] * 3,
-        'lower_bound': [0.5, 1.5, 2.5, 0.5, 1.5, 2.5],
-        'upper_bound': [1.5, 2.5, 3.5, 1.5, 2.5, 3.5]
-    }, index=index.append(index))
+        'level': ['series_1'] * 3 + ['series_2'] * 3 + ['series_3'] * 3,
+        'lower_bound': [0.5, 1.5, 2.5, 0.5, 1.5, 2.5, np.nan, 1.5, np.nan],
+        'upper_bound': [1.5, 2.5, 3.5, 1.5, 2.5, 3.5, 1.5, np.nan, 3.5]
+    }, index=index.append(index).append(index))
 
     calibrator = ConformalIntervalCalibrator(nominal_coverage=0.8)
     err_msg = re.escape(
-        "Series 'series_2' has no rows where `y_true`, 'lower_bound' and "
-        "'upper_bound' are all available, so its correction factors cannot "
-        "be learned."
+        "Series ['series_2', 'series_3'] have no rows where `y_true`, "
+        "'lower_bound' and 'upper_bound' are all available, so their "
+        "correction factors cannot be learned. Remove them from `y_true` "
+        "and `y_pred_interval`."
     )
     with pytest.raises(ValueError, match=err_msg):
         calibrator.fit(y_true=y_true, y_pred_interval=y_pred_interval)
+
+    assert not calibrator.is_fitted
+
+
+@pytest.mark.parametrize(
+    "dtype", ['float64', 'int64', 'Int64'], ids=lambda dtype: f'dtype: {dtype}'
+)
+def test_transform_output_when_bounds_are_integers(dtype):
+    """
+    Test transform applies the whole correction factor when the bounds are
+    integers, instead of truncating the calibrated bounds to integers.
+    """
+    y_true = pd.Series([1.0, 2.0, 3.0, 4.0, 5.0, 9.5], name='y')
+    y_pred_interval = pd.DataFrame({
+        'lower_bound': [0, 1, 2, 3, 4, 5],
+        'upper_bound': [2, 3, 4, 5, 6, 7]
+    }).astype(dtype)
+
+    # Conformity scores [-1, -1, -1, -1, -1, 2.5]: the 0.9 quantile is 0.75.
+    calibrator = ConformalIntervalCalibrator(nominal_coverage=0.9)
+    calibrator.fit(y_true=y_true, y_pred_interval=y_pred_interval)
+    results = calibrator.transform(y_pred_interval)
+
+    expected_results = pd.DataFrame({
+        'level': ['y'] * 6,
+        'lower_bound': [-0.75, 0.25, 1.25, 2.25, 3.25, 4.25],
+        'upper_bound': [2.75, 3.75, 4.75, 5.75, 6.75, 7.75]
+    })
+
+    assert calibrator.correction_factor_ == {'y': 0.75}
+    pd.testing.assert_frame_equal(results, expected_results)
