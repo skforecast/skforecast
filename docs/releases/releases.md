@@ -75,6 +75,8 @@ The main changes in this release are:
 
 + New <code>[ChakraTSAdapter]</code> in the `foundation` module for **YHat Labs ChakraTS** (`'yhatlabs/ChakraTS-OS-10M'`). It accepts past-only, known-future and categorical exogenous variables and returns 21 quantile levels, from `0.01` to `0.99`, with no horizon limit. The weights are licensed under the [Chakra Non-Commercial Model License v1.0](https://huggingface.co/yhatlabs/ChakraTS-OS-10M/blob/main/LICENSE.md) for non-commercial purposes only, so loading them raises a <code>[LicenseWarning]</code>, and the backend (`pip install "yhatmodels>=0.1.3"`) asks once to accept the license with a yhatlabs.com account. Built with ChakraTS-OS by YHat Labs. Thanks to [shubham-forum](https://github.com/shubham-forum) for contributing this adapter. [User guide](../user_guides/foundation-forecasting-models.ipynb#yhat-labs-chakrats) ([#1560](https://github.com/skforecast/skforecast/issues/1560), [#1561](https://github.com/skforecast/skforecast/pull/1561), [#1581](https://github.com/skforecast/skforecast/pull/1581))
 
++ New datasets in <code>[fetch_dataset]</code>: `europe_electricity_load`, hourly electricity load (MW) of Spain, Portugal, France, Italy and Germany from 2019 to 2025, with one column per country that flags its national public holidays; and `demo_multi_series` and `demo_multi_series_exog`, five daily series of different lengths and their exogenous variables, in long format.
+
 
 **Changed**
 
