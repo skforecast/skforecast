@@ -302,7 +302,7 @@ For each series, columns present in its future `exog` become known covariates sp
 - **Supported quantiles**: `[0.1, 0.2, ..., 0.9]`; any other level raises a `ValueError`
 - **Point forecast**: median (quantile `0.5`)
 - **Horizon**: no limit
-- **Backend**: `pip install "continuousintelligence>=0.2.0"` (the first prediction downloads the two checkpoints, 1.3 GB, from the Hugging Face Hub, without an account or a token)
+- **Backend**: `pip install "continuousintelligence>=0.3.0"` (the first prediction downloads the two checkpoints, 1.3 GB, from the Hugging Face Hub, without an account or a token)
 
 | Parameter        | Type | Default  | Description                                                         |
 |------------------|------|----------|---------------------------------------------------------------------|
@@ -314,20 +314,9 @@ For each series, columns present in its future `exog` become known covariates sp
 
 For each series, columns present in its future `exog` become known covariates spanning `context + horizon`, and columns present only in its `context_exog` become past covariates. Numeric and boolean columns are passed as numbers; any other column is passed as a categorical covariate (its labels as integer codes), which the backend encodes per series. NaN in the series and in the numeric covariates are missing values; a missing label of a categorical covariate is a category of its own; infinite values raise a `ValueError` in the backend. With a `DatetimeIndex`, the backend adds calendar features derived from the dates (such as the hour of the day, the day of the week and a fixed set of holidays); for an index with a time zone they are those of UTC, not of the local time. With the settings published with the weights, the forecasts are not negative when the history has no negative values, and they are rounded to integers, quantiles included, when every observed value is an integer.
 
-**Context length and cost**: the repository holds two checkpoints, and the backend chooses between them by the length of the history it receives: the standard one up to 16384 observations and the long-context one above. With the default `context_length` only the standard checkpoint is used. With a larger value, a series with more than 16384 observations is forecast with the long-context checkpoint, which has other weights and is kept in memory together with the standard one. The time and the memory of a forecast grow with the length of the context: on a laptop with an 8 GB GPU, a forecast of 24 steps of one series takes about 0.4 s with 512 observations, 7 s with 16384 and 15 s with 32768 (about 5 GB of GPU memory; 65536 observations do not fit). ci-proto is meant for a GPU: on CPU, the half-precision (`bfloat16`) setting published with the weights makes it much slower (about 40 s with 512 observations), so lower `context_length` or use a GPU.
+**Context length and cost**: the repository holds two checkpoints, and the backend chooses between them by the length of the history it receives: the standard one up to 16384 observations and the long-context one above. With the default `context_length` only the standard checkpoint is used. With a larger value, a series with more than 16384 observations is forecast with the long-context checkpoint, which has other weights and is kept in memory together with the standard one. The time and the memory of a forecast grow with the length of the context: on a laptop with an 8 GB GPU, a forecast of 24 steps of one series takes about 0.4 s with 512 observations, 7 s with 16384 and 15 s with 32768 (about 5 GB of GPU memory; 65536 observations do not fit). ci-proto is meant for a GPU: on the CPU of the same laptop it takes about 3 s with 512 observations and about 85 s with 16384, so lower `context_length` or use a GPU.
 
-**CPU**: with `continuousintelligence>=0.3.0`, the model can be loaded in single precision and passed already loaded as `model`. On the same laptop the forecast of 512 observations goes from about 40 s to about 3 s, with slightly different forecasts:
-
-```python
-from continuousintelligence import load_model
-from skforecast.foundation import FoundationModel
-
-model_id = "ContinuousIntelligence/ci-proto"
-backend = load_model(model_id, device="cpu", tta_overrides={"bfloat16": False})
-estimator = FoundationModel(model_id, model=backend)
-```
-
-This only works when `FoundationModel` is used directly. `ForecasterFoundation` clones its estimator, and the clone loads the model again with the published settings (as `set_params` does when `model_id`, `device` or `revision` change), so it has no effect through `ForecasterFoundation` or `backtesting_foundation`.
+**CPU**: the settings published with the weights run the model in half precision (`bfloat16`), which on CPU is about ten times slower than single precision. When the model is loaded on CPU (`device='cpu'`, or `'auto'` without CUDA), the adapter turns that setting off (`tta_overrides={"bfloat16": False}` in `load_model`), also in the clones made by `ForecasterFoundation` and `backtesting_foundation`. The forecasts on CPU therefore differ slightly from those on CUDA, where the published settings are used. A model passed as `model` keeps the settings it was loaded with.
 
 **License**: the weights and the library are released under the [ci-proto Code and Model Licence 1.0](https://huggingface.co/ContinuousIntelligence/ci-proto/blob/main/LICENCE), based on Apache 2.0, which allows research and commercial use, so loading the model raises no `LicenseWarning`. Its section 10 adds conditions (to include the licence, to display an attribution notice and to notify Continuous Intelligence once) for whoever distributes the code or the weights, or makes available outside their organisation a product or service that uses them; internal use is exempt.
 
