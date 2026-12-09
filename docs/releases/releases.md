@@ -168,7 +168,7 @@ The main changes in this release are:
 
 + Four new animations explain how a time series becomes a training table of lags, recursive and direct multi-step forecasting, and exogenous variables. They replace the old diagrams and GIFs of the [Introduction to forecasting](../introduction-forecasting/introduction-forecasting.md) page, which is shorter and links each section to its user guide, and of the user guides of [recursive](../user_guides/autoregressive-forecaster.ipynb) and [direct](../user_guides/direct-multi-step-forecasting.ipynb) forecasting and [exogenous variables](../user_guides/exogenous-variables.ipynb). ([#1584](https://github.com/skforecast/skforecast/pull/1584))
 
-+ The diagrams, GIFs and charts inserted in 12 user guides and FAQ pages (probabilistic forecasting, foundation models, deep learning, drift detection...) have an alternative text that describes what they show, and reserve their space while the page loads.
++ The user guides and FAQ pages that receive most visits from search engines (backtesting, ETS, ARIMA, foundation models, drift detection, CRPS and cyclical features) link to the related guides where the reader needs them. The diagrams, GIFs and charts inserted in 12 user guides and FAQ pages have an alternative text that describes what they show, and reserve their space while the page loads.
 
 + Removed the FAQ page *Profiling skforecast*, an outdated profiling example run with skforecast 0.26.0. The speed of the main methods across versions is in [Benchmarking skforecast](../faq/skforecast-benchmark.ipynb). ([#1557](https://github.com/skforecast/skforecast/pull/1557))
 
