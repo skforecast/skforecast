@@ -15,13 +15,14 @@ borra con la PR que cierre la fila.
   común `docs/animations/skf-lags.js` y las cuatro animaciones: `training-matrix.html`
   (sección 4.1), `recursive-forecasting.html` (sección 4.2), `direct-forecasting.html`
   (sección 4.3) y `exogenous-variables.html` (sección 4.4). Javier dio por buenas las tres
-  primeras el 2026-12-08; la cuarta, construida ese día con el guion y las seis decisiones
-  que aceptó, está pendiente de su revisión. Ninguna página las usa todavía y no se ha
-  borrado ninguna imagen. Faltan los cambios en las páginas (sección 6), el borrado
+  primeras el 2026-12-08 y la cuarta el 2026-12-09. Ninguna página las usa todavía y no
+  se ha borrado ninguna imagen. Faltan los cambios en las páginas (sección 6), el borrado
   (sección 7) y la nota de versión.
-- **Primer paso**: que Javier revise la cuarta animación. Su ejemplo se queda como está
-  (Javier, 2026-12-08), aunque en él `temp` sea combinación lineal exacta de los lags
-  (sección 8).
+- **Primer paso**: los cambios en las cinco páginas de la sección 6, que Javier aún no ha
+  pedido. Antes hay que decidir la tabla "recursive vs direct" y el encabezado
+  "Exogenous variables (features)" de la introducción (secciones 6 y 8).
+- **El ejemplo de la cuarta** se queda como está (Javier, 2026-12-08), aunque en él `temp`
+  sea combinación lineal exacta de los lags (sección 8).
 - **Decidido por Javier el 2026-12-08** para la segunda: el escenario de 1280 por 560, la
   línea de la serie se mantiene, la serie de ejemplo no cambia, aunque el modelo ajustado
   sea `y = lag_3 + 5`, y el error heredado no se dibuja con una marca: se enseña la
@@ -58,9 +59,8 @@ borra con la PR que cierre la fila.
   con el tema sincronizado.
 - **Sin comprobar**: las animaciones dentro del sitio completo de la documentación, en un
   teléfono real y con una persona que no sepa de forecasting.
-- **Esfuerzo estimado** de lo que falta: la revisión de la cuarta (cada una de las otras
-  necesitó dos o tres rondas) y uno o dos días para las páginas, el borrado y la nota de
-  versión.
+- **Esfuerzo estimado** de lo que falta: uno o dos días para las páginas, el borrado y la
+  nota de versión.
 - **Sin decidir**: las preguntas de la sección 8.
 
 ## 1. Por qué
