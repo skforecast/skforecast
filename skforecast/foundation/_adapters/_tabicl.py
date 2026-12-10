@@ -463,7 +463,7 @@ class TabICLAdapter(_AdapterBase):
         except ImportError as exc:
             raise ImportError(
                 f"{self.backend_package} is required for TabICLAdapter. "
-                f"Install it with `pip install {self.backend_package}`."
+                f'Install it with `pip install "{self.backend_package}"`.'
             ) from exc
         
         self._model = TabICLForecaster(

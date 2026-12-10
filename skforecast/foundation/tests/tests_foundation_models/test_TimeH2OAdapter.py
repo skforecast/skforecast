@@ -4,6 +4,7 @@ import re
 import sys
 import types
 import warnings
+import importlib.metadata
 from unittest.mock import MagicMock, patch
 import pytest
 import numpy as np
@@ -908,10 +909,24 @@ class _RecordingTimeH2O(FakeTimeH2O):
         return super().from_pretrained(pretrained_model_name_or_path, **kwargs)
 
 
-def _mock_h2ofm_module():
+def _mock_h2ofm_module(monkeypatch, version="0.43.1"):
+    """
+    Replace `h2ofm` with a module whose `TimeH2O` is `_RecordingTimeH2O`, and
+    make `importlib.metadata.version` return `version` as the installed
+    version, so that the tests do not depend on the h2ofm of the machine.
+    `version=None` means that the package has no metadata.
+    """
     module = types.ModuleType("h2ofm")
     module.TimeH2O = _RecordingTimeH2O
-    return module
+    _RecordingTimeH2O.last_args = None
+    monkeypatch.setitem(sys.modules, "h2ofm", module)
+
+    def fake_version(name):
+        if version is None:
+            raise importlib.metadata.PackageNotFoundError(name)
+        return version
+
+    monkeypatch.setattr(importlib.metadata, "version", fake_version)
 
 
 @pytest.mark.parametrize(
@@ -928,7 +943,7 @@ def test_TimeH2OAdapter_load_model_LicenseWarning_and_forwards_device_and_batch_
     once the model is loaded. The `h2ofm` module is mocked so no network
     call happens.
     """
-    monkeypatch.setitem(sys.modules, "h2ofm", _mock_h2ofm_module())
+    _mock_h2ofm_module(monkeypatch)
     adapter = TimeH2OAdapter(model_id="h2oai/timeh2o-v1", device="cpu", **kwargs)
 
     warn_msg = re.escape(
@@ -975,6 +990,53 @@ def test_TimeH2OAdapter_load_model_ImportError_when_h2ofm_not_installed_no_Licen
     assert not any(issubclass(w.category, LicenseWarning) for w in caught)
 
 
+@pytest.mark.parametrize(
+    "installed", ["0.42.0", "0.42.9.post1"], ids=lambda v: f"h2ofm={v}"
+)
+def test_TimeH2OAdapter_load_model_ImportError_when_h2ofm_older_than_0_43_no_LicenseWarning(
+    monkeypatch, installed
+):
+    """
+    Test that _load_model raises an ImportError with the upgrade command when
+    the installed h2ofm is older than 0.43, before the LicenseWarning and
+    without loading the weights.
+    """
+    _mock_h2ofm_module(monkeypatch, version=installed)
+    adapter = TimeH2OAdapter(model_id="h2oai/timeh2o-v1", device="cpu")
+
+    err_msg = re.escape(
+        f"TimeH2OAdapter requires `h2ofm>=0.43`, but h2ofm {installed} is "
+        f'installed. Upgrade with `pip install -U "h2ofm>=0.43"`.'
+    )
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        with pytest.raises(ImportError, match=err_msg):
+            adapter._load_model()
+    assert not any(issubclass(w.category, LicenseWarning) for w in caught)
+    assert adapter._model is None
+    assert _RecordingTimeH2O.last_args is None
+
+
+@pytest.mark.parametrize(
+    "installed", ["0.43.0", "0.43.0rc1", "0.43", None], ids=lambda v: f"h2ofm={v}"
+)
+def test_TimeH2OAdapter_load_model_accepts_0_43_its_pre_releases_and_missing_metadata(
+    monkeypatch, installed
+):
+    """
+    Test that _load_model loads the model with h2ofm 0.43, a pre-release of
+    it, and without package metadata (`None`), where the check is skipped.
+    """
+    _mock_h2ofm_module(monkeypatch, version=installed)
+    adapter = TimeH2OAdapter(model_id="h2oai/timeh2o-v1", device="cpu")
+
+    with pytest.warns(LicenseWarning):
+        adapter._load_model()
+
+    assert isinstance(adapter._model, _RecordingTimeH2O)
+    assert _RecordingTimeH2O.last_args[0] == "h2oai/timeh2o-v1"
+
+
 @pytest.mark.parametrize("device", ["auto", "mps", "mps:0"])
 def test_TimeH2OAdapter_load_model_mps_falls_back_to_cpu_with_warning(
     monkeypatch, device
@@ -983,7 +1045,7 @@ def test_TimeH2OAdapter_load_model_mps_falls_back_to_cpu_with_warning(
     Test that MPS, selected by "auto" or requested explicitly, falls back to
     CPU with a UserWarning, since h2ofm only runs on CPU and CUDA.
     """
-    monkeypatch.setitem(sys.modules, "h2ofm", _mock_h2ofm_module())
+    _mock_h2ofm_module(monkeypatch)
     mock_torch = MagicMock()
     mock_torch.cuda.is_available.return_value = False
     mock_torch.backends.mps.is_available.return_value = True

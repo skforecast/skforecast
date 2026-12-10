@@ -715,6 +715,29 @@ def test_CIprotoAdapter_load_model_ImportError_when_backend_older_than_0_3_0(
 
 
 @pytest.mark.parametrize(
+    "installed",
+    ["0.3", "0.3.0rc1", "0.3.0.dev1", "0.4.0", None],
+    ids=lambda v: f"continuousintelligence={v}",
+)
+def test_CIprotoAdapter_load_model_accepts_0_3_its_pre_releases_and_missing_metadata(
+    monkeypatch, installed
+):
+    """
+    Test that _load_model loads the model with `0.3` (the same release as
+    0.3.0), with a pre-release or a development release of 0.3.0, with a later
+    version, and without package metadata (`None`), where the check is
+    skipped.
+    """
+    fake_continuousintelligence_module(monkeypatch, version=installed)
+    adapter = CIprotoAdapter(model_id=MODEL_ID, device="cpu")
+
+    adapter._load_model()
+
+    assert isinstance(adapter._model, FakeCIprotoForecaster)
+    assert FakeCIprotoForecaster.loaded_with["checkpoint"] == MODEL_ID
+
+
+@pytest.mark.parametrize(
     "device, cuda_available, expected_device, revision, expected_overrides",
     [
         ("auto", True, "cuda", None, None),

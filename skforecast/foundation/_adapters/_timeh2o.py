@@ -18,6 +18,7 @@ from .._utils import (
     _resolve_torch_device,
     _apply_set_params,
     _warn_if_non_commercial,
+    _check_backend_version,
     get_exog_signature,
 )
 
@@ -714,8 +715,8 @@ class TimeH2OAdapter(_AdapterBase):
         `TimeH2O.from_pretrained`, resolving `self.device` to a concrete
         device name first. h2ofm only runs on CPU and CUDA (it rejects MPS
         and uses float64 operations internally), so MPS falls back to CPU
-        with a warning. `h2ofm` must be installed (it requires
-        Python >= 3.12); an `ImportError` is raised otherwise. A
+        with a warning. `h2ofm` 0.43 or later must be installed (it
+        requires Python >= 3.12); an `ImportError` is raised otherwise. A
         `LicenseWarning` is issued immediately before the weights are
         loaded. The checkpoints are gated on the Hugging Face Hub: without
         an authenticated account that has accepted their conditions, the
@@ -733,6 +734,8 @@ class TimeH2OAdapter(_AdapterBase):
                 f'`pip install "{self.backend_package}"` (h2ofm requires '
                 f"Python >= 3.12)."
             ) from exc
+
+        _check_backend_version(type(self))
 
         _warn_if_non_commercial(self.model_id)
 

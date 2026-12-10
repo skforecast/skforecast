@@ -538,7 +538,7 @@ def test_ChakraTSAdapter_load_model_ImportError_when_backend_missing_no_LicenseW
 
 
 @pytest.mark.parametrize(
-    "installed", ["0.1.2", "0.0.9"], ids=lambda v: f"yhatmodels={v}"
+    "installed", ["0.1.2", "0.0.9", "0.1rc3"], ids=lambda v: f"yhatmodels={v}"
 )
 def test_ChakraTSAdapter_load_model_ImportError_when_yhatmodels_older_than_0_1_3(
     monkeypatch, installed
@@ -546,7 +546,8 @@ def test_ChakraTSAdapter_load_model_ImportError_when_yhatmodels_older_than_0_1_3
     """
     Test that _load_model raises an ImportError with the upgrade instruction
     when the installed yhatmodels is older than 0.1.3, before loading the
-    weights.
+    weights. `0.1rc3` is a pre-release of 0.1 (the `3` of the pre-release
+    suffix is not part of the release number).
     """
     fake_yhatmodels_module(monkeypatch, version=installed)
     adapter = ChakraTSAdapter(model_id="yhatlabs/ChakraTS-OS-10M")
@@ -559,6 +560,29 @@ def test_ChakraTSAdapter_load_model_ImportError_when_yhatmodels_older_than_0_1_3
     with pytest.raises(ImportError, match=err_msg):
         adapter._load_model()
     assert FakeChakraTS.loaded_with is None
+
+
+@pytest.mark.parametrize(
+    "installed",
+    ["0.1.3rc1", "0.1.3.dev1", "0.2", None],
+    ids=lambda v: f"yhatmodels={v}",
+)
+def test_ChakraTSAdapter_load_model_accepts_pre_release_of_0_1_3_and_missing_metadata(
+    monkeypatch, installed
+):
+    """
+    Test that _load_model loads the model with a pre-release or a development
+    release of 0.1.3, with a later version, and without package metadata
+    (`None`), where the check is skipped.
+    """
+    fake_yhatmodels_module(monkeypatch, version=installed)
+    adapter = ChakraTSAdapter(model_id="yhatlabs/ChakraTS-OS-10M")
+
+    with pytest.warns(LicenseWarning):
+        adapter._load_model()
+
+    assert isinstance(adapter._model, FakeChakraTS)
+    assert FakeChakraTS.loaded_with["model"] == "yhatlabs/ChakraTS-OS-10M"
 
 
 @pytest.mark.parametrize(

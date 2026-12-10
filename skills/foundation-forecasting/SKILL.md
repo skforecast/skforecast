@@ -59,7 +59,7 @@ pip install chronos-forecasting    # For Chronos-2
 pip install "timesfm[torch]"       # For TimesFM 2.5 and 3.0
 pip install uni2ts "pandas>=2.3"  # For Moirai-2
 pip install "numpy>=2" "scipy>=1.13"  # After uni2ts, which downgrades them (ignore the pip conflict message)
-pip install tabicl[forecast]       # For TabICL
+pip install "tabicl[forecast]"     # For TabICL
 pip install "tabpfn-time-series>=1.3"  # For TabPFN-TS
 pip install "tfc-t0[torch]>=0.6"   # For T0
 pip install tsicl                  # For TS-ICL

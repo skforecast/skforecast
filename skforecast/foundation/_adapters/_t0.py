@@ -6,7 +6,6 @@
 
 from __future__ import annotations
 from typing import Any
-import re
 import numpy as np
 import pandas as pd
 
@@ -16,6 +15,7 @@ from .._utils import (
     _tensor_to_numpy,
     _resolve_torch_device,
     _apply_set_params,
+    _check_backend_version,
 )
 
 
@@ -426,24 +426,7 @@ class T0Adapter(_AdapterBase):
                 f'Install it with `pip install "{self.backend_package}"`.'
             ) from exc
 
-        from importlib.metadata import PackageNotFoundError, version
-
-        try:
-            installed = version("tfc-t0")
-        except PackageNotFoundError:
-            installed = None
-
-        # Only the numeric components are compared, so that pre-releases
-        # (`0.6.0rc1`) are accepted. Without metadata the check is skipped.
-        release = tuple(
-            int(part) for part in re.findall(r"\d+", installed or "")[:2]
-        )
-        if release and release < (0, 6):
-            raise ImportError(
-                f"T0Adapter requires `tfc-t0>=0.6`, but tfc-t0 {installed} is "
-                f"installed. Upgrade with "
-                f'`pip install -U "{self.backend_package}"`.'
-            )
+        _check_backend_version(type(self))
 
         # Since tfc-t0 0.6 the PyTorch runtime is an optional extra: `t0`
         # imports without torch, but `T0Forecaster` does not.

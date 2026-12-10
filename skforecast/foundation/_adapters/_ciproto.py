@@ -6,7 +6,6 @@
 
 from __future__ import annotations
 from typing import Any
-import re
 import numpy as np
 import pandas as pd
 
@@ -19,6 +18,7 @@ from .._utils import (
     _tensor_to_numpy,
     _resolve_torch_device,
     _apply_set_params,
+    _check_backend_version,
     _match_quantile_indices,
     get_exog_signature,
 )
@@ -678,24 +678,7 @@ class CIprotoAdapter(_AdapterBase):
                 f'Install it with `pip install "{self.backend_package}"`.'
             ) from exc
 
-        from importlib.metadata import PackageNotFoundError, version
-
-        try:
-            installed = version("continuousintelligence")
-        except PackageNotFoundError:
-            installed = None
-
-        # Only the numeric components are compared, so that pre-releases
-        # (`0.3.0rc1`) are accepted. Without metadata the check is skipped.
-        release = tuple(
-            int(part) for part in re.findall(r"\d+", installed or "")[:3]
-        )
-        if release and release < (0, 3, 0):
-            raise ImportError(
-                f"CIprotoAdapter requires `continuousintelligence>=0.3.0`, but "
-                f"continuousintelligence {installed} is installed. Upgrade "
-                f'with `pip install -U "{self.backend_package}"`.'
-            )
+        _check_backend_version(type(self))
 
         device = _resolve_torch_device(
             self.device,

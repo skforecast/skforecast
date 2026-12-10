@@ -6,7 +6,6 @@
 
 from __future__ import annotations
 from typing import Any
-import re
 import numpy as np
 import pandas as pd
 
@@ -17,6 +16,7 @@ from .._utils import (
     _validate_supported_quantiles,
     _apply_set_params,
     _warn_if_non_commercial,
+    _check_backend_version,
     _match_quantile_indices,
     get_exog_signature,
 )
@@ -621,24 +621,7 @@ class ChakraTSAdapter(_AdapterBase):
                 f'Install it with `pip install "{self.backend_package}"`.'
             ) from exc
 
-        from importlib.metadata import PackageNotFoundError, version
-
-        try:
-            installed = version("yhatmodels")
-        except PackageNotFoundError:
-            installed = None
-
-        # Only the numeric components are compared, so that pre-releases
-        # (`0.1.3rc1`) are accepted. Without metadata the check is skipped.
-        release = tuple(
-            int(part) for part in re.findall(r"\d+", installed or "")[:3]
-        )
-        if release and release < (0, 1, 3):
-            raise ImportError(
-                f"ChakraTSAdapter requires `yhatmodels>=0.1.3`, but yhatmodels "
-                f"{installed} is installed. Upgrade with "
-                f'`pip install -U "{self.backend_package}"`.'
-            )
+        _check_backend_version(type(self))
 
         _warn_if_non_commercial(self.model_id)
 
