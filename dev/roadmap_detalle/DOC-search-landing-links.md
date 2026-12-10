@@ -77,12 +77,14 @@ borra con la PR que cierre la fila.
   - Corregido en esta rama: `quick-start/ai-assisted-forecasting.md` usaba rayas largas
     en 15 líneas, contra la regla de estilo de la documentación; ahora llevan dos puntos
     o coma. No cambia ninguna otra palabra.
-  - Corregido en esta rama, guías de ETS y ARIMA (una celda de texto en cada una, sin
-    ejecutar los cuadernos): la nota de backtesting decía que el reajuste es obligatorio
+  - Corregido en esta rama, en las cuatro guías que tienen la nota (ETS, ARIMA, ARAR y
+    modelos estadísticos; una celda de texto en cada una, sin ejecutar los
+    cuadernos): la nota de backtesting decía que el reajuste es obligatorio
     ("Because refitting is mandatory") y, dos frases antes, que `refit=True` es
     "typically required". Lo cierto es lo primero: `backtesting_stats` sustituye
     cualquier otro `refit` por `True` con un `IgnoredArgumentWarning`, salvo con
     `skforecast.stats.Sarimax` (probado el 2026-12-09 con `Ets`, `Arima` y `Sarimax` y
-    `refit=False`). La nota dice ahora eso, y la excepción de la guía de ARIMA añade que
-    `Sarimax` es el único modelo que admite `refit=False`. En la de ETS, además, una
-    raya larga pasa a punto y coma.
+    `refit=False`). La nota dice ahora eso, y la excepción de las guías de ARIMA y de
+    modelos estadísticos añade que `Sarimax` es el único modelo que admite
+    `refit=False`. En las de ETS, ARAR y modelos estadísticos, además, una raya larga
+    pasa a punto y coma.
