@@ -126,7 +126,6 @@ publicada (P1.1 de la sección 11) y hay que pasar `/release-note consolidate`.
 | TEST-unused-imports | 15 imports sin usar en 6 ficheros de tests (`ruff --select F401,F811`): multiserie `test_recursive_predict_bootstrapping.py`, stats `test_predict_interval.py`, clasificador `test_create_predict_X.py`, `test_align_series_and_exog_multiseries.py`, `test_initialize_transformer_series.py` | P3 | | XS | Comprobado el 2026-11-19 | UTILS §4 (T9, N-08) |
 | TEST-inplace-transformer-fast-path | Seis tests de #1504 que dicen comprobar que un transformador que escribe en su entrada no la modifica no pasan por la copia de `transform_numpy`: usan `StandardScaler(copy=False)` con `fit=False`, que toma el camino rápido (`_transform_numpy_fast_path` calcula en un array nuevo) y sale antes de copiar. Son `test_set_out_sample_residuals_does_not_modify_y_true_y_pred_with_in_place_transformer` de Recursive, Direct, MultiSeries y DMV, el caso `StandardScaler(copy=False)` de `test_predict_and_calculate_metrics_one_step_ahead_multiseries_ForecasterDirectMultiVariate_with_in_place_transformer` y `test_revert_differentiation_one_step_ahead_with_in_place_transformer`. Añadirles un caso con un `FunctionTransformer` in situ (como en `test_transform_numpy`), con valores esperados fijos | P3 | | XS | Sin empezar. Comprobado el 2026-11-23: sin las tres copias de #1504, esos seis pasan con pandas 2 y 3 (el de `ForecasterRnn` sí falla). La copia la siguen vigilando los tests de las funciones auxiliares y los de `predict`, backtesting y `_calculate_metrics_one_step_ahead` | Revisión de #1504 del 2026-11-23 (scripts no versionados) |
 | MAINT-numpy-timedelta-warning | `DeprecationWarning` de numpy (unidad `generic` de timedelta) con pandas 2, de `pd.Timedelta(days=n)` en `_get_future_timestamps` de TabICL y TabPFN (series con `RangeIndex`) | P3 | | XS | Comprobado el 2026-12-02: sale con pandas 2.3.3 y numpy 2.5.5, no con pandas 3.1.1. Se puede hacer ya, sin esperar a FOUND-plan-07, que también lo incluye | P3 §10 (línea 2234 aprox.); coincide con FOUND-plan-07 |
-| MAINT-far-freeze-files | `make_env.sh` de `foundation_adapters_review/evidence/common/` escribe `requirements-freeze.txt` dentro del repo y reactiva Dependabot: escribirlos fuera o no commitearlos | P3 | | XS | No empezado. Va en un commit propio, antes de FOUND-plan-03 (cadena C4) | FAR `evidence/README.md` |
 | MAINT-drop-pandas2 | Retirar pandas 2: módulo de compatibilidad, tests condicionados (`PANDAS_GE_3`), celda `pandas<3` de CI, pin y documentación | P3 | | M | Bloqueado: `gluonts` (backends de `MoiraiAdapter` y `TabPFNAdapter`) exige pandas 2. La lista de cambios, con dos errores conocidos, está en el detalle | [detalle](roadmap_detalle/MAINT-drop-pandas2.md) |
 | MAINT-pandas3-final-crossenv | A/B acotado de las búsquedas de hiperparámetros con pandas 2 y pandas 3 (con y sin `pyarrow`), para confirmar o no la pérdida del 10 al 20 % que vio un informe externo | P3 (propuesta, por valorar) | | S | Aplazado (Joaquín, 2026-12-01): no se mide para la 0.28.0 ni bloquea ninguna versión. Confirmado en parte con la validación de los artículos (2026-12-04, py42 +14 %, con `pyarrow`); falta sin `pyarrow` y el perfilado | [detalle](roadmap_detalle/MAINT-pandas3-final-crossenv.md) |
 | MAINT-latest-deps-pandas4 | Actualizar el filtro de `unit-tests-latest-deps.yml` cuando salga pandas 4 | P3 | | XS | Bloqueado: hasta que salga pandas 4. Anotado en un comentario del workflow | #1501 |
@@ -511,9 +510,8 @@ orden de la subsección "Rendimiento y numpy interno".
   `TimeH2OAdapter` (FOUND-timeh2o, hecho en #1563). Los planes revisados el 2026-12-09
   (FOUND-plan-02 y 03) ya no lo cambian, así que BUG-04 no tiene que coordinarse con ellos
   por ese motivo; cuándo se hace sigue aplazado (ver su fila).
-- **C4. Planes de foundation:** FOUND-plan-03, con sus decisiones tomadas, y antes
-  MAINT-far-freeze-files, en un commit propio (el resto de FOUND-plan-02 sigue la cadena
-  C14); luego, cada uno tras sus decisiones de D-FAR, 04, 05, 06 y 09
+- **C4. Planes de foundation:** FOUND-plan-03, con sus decisiones tomadas (el resto de
+  FOUND-plan-02 sigue la cadena C14); luego, cada uno tras sus decisiones de D-FAR, 04, 05, 06 y 09
   en cualquier orden, y 07 antes de 08 (MAINT-numpy-timedelta-warning
   puede ir antes, por separado, y 07 lo da por hecho); al final, FOUND-plan-10-rerun. FOUND-plan-10-ci es independiente.
   Cada adaptador tiene su módulo en `foundation/_adapters/` (FOUND-adapters-split, #1585),
@@ -1166,6 +1164,11 @@ Se vacía al publicar la 0.28.0. Todo fusionado en `0.28.x`.
   de T0, ChakraTS y ci-proto; TimeH2O comprueba ahora `h2ofm>=0.43`; TabICL y el skill
   entrecomillan `pip install "tabicl[forecast]"`). Lo que queda, 3.1, 3.2, 3.3 y 3.6, en su
   fila.
+- MAINT-far-freeze-files: sin PR, commit directo a `0.28.x`. `make_env.sh` de
+  `foundation_adapters_review/evidence/common/` escribe `pip-freeze.log`, que git ignora, en
+  lugar de `requirements-freeze.txt`, que GitHub lee como manifiesto de dependencias y que
+  abría alertas de Dependabot (los de la revisión se borraron en `a1a837b4a`). Los planes y
+  `evidence/README.md` dicen dónde leer los borrados.
 
 ---
 

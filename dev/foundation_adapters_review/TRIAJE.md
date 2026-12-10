@@ -392,8 +392,7 @@ CHANGELOG). El adaptador no cambió. TPF-P4 está hecha. Reescritura: media.
 | TPF-P7 | Cachear `~/.cache/tabpfn` en el CI de compatibilidad (se implementa en 10) | vigente con cambios | Ver 3.5 del plan 10: el paso de caché tiene ahora un criterio de licencias que hay que aplicar a TabPFN-3.5 | |
 
 Otras referencias desfasadas del plan 08: "skforecast fija `pandas<3`" (TPF-F14); la
-línea base (smoke 7, `tabpfn` 10.3.0, `tabpfn-client` 0.11.4); los criterios de la sección
-7 que citan `evidence/tabpfn/requirements-freeze.txt`; el smoke del CI muestra un
+línea base (smoke 7, `tabpfn` 10.3.0, `tabpfn-client` 0.11.4); el smoke del CI muestra un
 `DeprecationWarning` nuevo (`tabpfn.model.loading` pasa a `tabpfn.model_loading`), sin
 identificar quién lo dispara; las citas al código de `tabpfn` 9.2.0 (`_download_model`,
 `ensure_license_accepted`) no se han vuelto a leer en 10.3.0.

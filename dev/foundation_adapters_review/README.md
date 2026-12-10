@@ -171,7 +171,7 @@ dev/foundation_adapters_review/
     │                       warning_locations.py, con sus logs
     ├── common/             make_env.sh, pypi_info.py, hub_info.py, backtest_guide.py,
     │                       run_evidence.py (ejecuta un script con el skforecast del checkout)
-    └── <key>/              una carpeta por adaptador: scripts, logs, requirements-freeze.txt
+    └── <key>/              una carpeta por adaptador: scripts y logs (también pip-freeze.log)
         ├── verification/   segunda pasada independiente: verification.md, scripts y logs
         └── rerun_2026-12-09/  solo en tsicl: logs de la repetición con tsicl 0.2.1 y 0.3.0
 ```
@@ -200,5 +200,5 @@ Límites de la revisión [documentado] (`evidence/diagnosis_report.md`, sección
 - Ningún checkpoint del alcance está gated en el Hub; TabPFN-3.5 exige aceptar la licencia de Prior Labs mediante token propio.
 - El código sin publicar de `main` upstream de tsicl (arreglo del rollout, PR #1) no se ejecutó.
 - `tools/foundation_compat/run.py` solo se ejecutó para Chronos; para el resto, el CI del mismo día (run 42212742430 del workflow Foundation Backends Compatibility, rama 0.27.x) lo ejecutó con las mismas versiones, y en la revisión se corrieron contrato y smoke directamente.
-- Todas las pruebas se hicieron en Linux x86_64 con 4 CPU, sin GPU, Python 3.12.3 y torch CPU (versiones exactas por entorno en `evidence/README.md` y en cada `evidence/<key>/requirements-freeze.txt`) [probado].
+- Todas las pruebas se hicieron en Linux x86_64 con 4 CPU, sin GPU, Python 3.12.3 y torch CPU (versiones exactas por entorno en `evidence/README.md`) [probado].
 - La revisión a fondo de 02 y 03 (2026-12-09) no comparte estos límites: se hizo en Windows 11, con CUDA (una GPU de 8 GB) y con `tsicl` 0.3.0 ejecutado. Sus propios límites están en cada plan (sección 1 y "Fuera de alcance"): sin MPS, y sin los backends que no estaban instalados (Moirai-2, TabPFN-TS, TiRex-2, ci-proto y T0).

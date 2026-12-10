@@ -30,7 +30,7 @@ Base de la revisión: commit `d9b8f4f` de `origin/0.27.x`, con skforecast 0.27.0
 | main upstream | | 2 commits sin release tras v2.2.0: `c91f00d` (2026-10-09) y `d83091b` (2026-10-27); HEAD `d83091b` [probado]. No son 20: esos 20 commits son v2.1.1..v2.2.0 [probado] |
 | Mínimo real | | 2.0.3: con 2.0.2 falla el constructor [probado, evidence/tabicl/verification/old_backend_2.0.2.log, evidence/tabicl/verification/old_backend_2.0.3.log, evidence/tabicl/verification/old_backend_2.0.3_smoke.log] |
 | Requisitos de tabicl 2.2.0 | | `requires_python >=3.10` y `torch>=2.2`. El extra `forecast` pide `pandas>=2.1.2`, `statsmodels>=0.14.5` y `matplotlib>=3.10.3`, y ya no incluye gluonts [documentado, evidence/tabicl/pypi_tabicl.log, evidence/tabicl/verification/pypi_tabicl.log] (de 2.0.2 a 2.1.1 el `pyproject.toml` pedía `gluonts>=0.16.0`; retirado en 2.2.0 por el PR #108, `CHANGES.md` de v2.2.0) [verificado en código, tags v2.0.2 a v2.2.0 del clon upstream de "Antes de empezar"; evidence/tabicl/upstream_issues.log]. Son compatibles con las dependencias de skforecast [verificado en código] |
-| Entorno de revisión | Python 3.12.3, tabicl 2.2.0, torch 2.15.0+cpu, numpy 2.5.4, pandas 2.3.3, scikit-learn 1.9.1, huggingface-hub 2.4.0, statsmodels 0.15.0, matplotlib 3.11.2, einops 0.8.2; Linux x86_64, 4 CPU, sin GPU [probado, evidence/tabicl/requirements-freeze.txt, evidence/tabicl/env.log] | |
+| Entorno de revisión | Python 3.12.3, tabicl 2.2.0, torch 2.15.0+cpu, numpy 2.5.4, pandas 2.3.3, scikit-learn 1.9.1, huggingface-hub 2.4.0, statsmodels 0.15.0, matplotlib 3.11.2, einops 0.8.2; Linux x86_64, 4 CPU, sin GPU [probado, evidence/tabicl/requirements-freeze.txt (borrado en `a1a837b4a`), evidence/tabicl/env.log] | |
 
 ### Checkpoints en el Hub
 
@@ -70,7 +70,7 @@ gh api search/issues -X GET -f q="repo:soda-inria/tabicl fourier"
 bash dev/foundation_adapters_review/evidence/common/make_env.sh tabicl "tabicl[forecast]" 3.12
 ```
 
-`make_env.sh` sobrescribe `evidence/tabicl/requirements-freeze.txt`; no incluir ese cambio en el PR salvo que se quiera actualizar la evidencia [verificado en código].
+`make_env.sh` escribe `evidence/tabicl/pip-freeze.log`, que git ignora, así que no entra en el PR [verificado en código].
 
 Si apareció una versión nueva de tabicl o un checkpoint nuevo:
 

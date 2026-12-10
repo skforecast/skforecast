@@ -29,7 +29,7 @@
 | `tabpfn-client` | 0.7.1 | 0.7.1 (0.7.0 y 0.7.1 del 2026-10-28 y 2026-10-30) | Sus cambios son internos (jobs en segundo plano, `thinking_effort`) y sigue el alias `v3.5_default`; no afectan al adaptador, que no llama a `tabpfn-client` directamente [documentado: CHANGELOG del sdist, recogido en `evidence/tabpfn/verification/verification.md`] |
 | `tabpfn-common-utils` | 0.2.23 | 0.2.23 | [documentado: `evidence/tabpfn/pypi_tabpfn-common-utils.log`] |
 
-Las versiones exactas del entorno de la revisión (Python 3.12.3, torch 2.15.0+cpu, numpy 2.5.4, pandas 2.3.3, scikit-learn 1.9.0, gluonts 0.17.0, fev 0.10.0, huggingface-hub 1.33.0) están en `evidence/tabpfn/requirements-freeze.txt` y `evidence/tabpfn/env.log` [probado].
+Las versiones exactas del entorno de la revisión (Python 3.12.3, torch 2.15.0+cpu, numpy 2.5.4, pandas 2.3.3, scikit-learn 1.9.0, gluonts 0.17.0, fev 0.10.0, huggingface-hub 1.33.0) están en `evidence/tabpfn/requirements-freeze.txt` (borrado en `a1a837b4a`) y `evidence/tabpfn/env.log` [probado].
 
 **Checkpoints en el Hub**
 
@@ -65,8 +65,8 @@ python dev/foundation_adapters_review/evidence/common/pypi_info.py tabpfn-client
 python dev/foundation_adapters_review/evidence/common/hub_info.py --repo Prior-Labs/tabpfn_3_5
 python dev/foundation_adapters_review/evidence/common/hub_info.py --repo Prior-Labs/TabPFN-v2-reg
 python dev/foundation_adapters_review/evidence/common/hub_info.py Prior-Labs
-# Recrear el entorno (usar ">=1.4" si se decide D19 B). Ojo: el script
-# sobrescribe evidence/tabpfn/requirements-freeze.txt; no lo incluyas en el PR.
+# Recrear el entorno (usar ">=1.4" si se decide D19 B). El script escribe
+# evidence/tabpfn/pip-freeze.log, que git ignora.
 bash dev/foundation_adapters_review/evidence/common/make_env.sh tabpfn "tabpfn-time-series>=1.3" 3.12
 # Último resultado del job tabpfn en el CI de compatibilidad
 gh run list --workflow foundation-backends.yml --branch 0.27.x --limit 3
@@ -481,7 +481,6 @@ Con D19 (A), repite el contrato y los unitarios en un entorno auxiliar con `tabp
 - [ ] El job `tabpfn` del workflow Foundation Backends Compatibility, con token, está en verde: contrato 5 passed y smoke 6 passed.
 - [ ] Si se tocó `skills/` o `llms-base.txt`, `python tools/ai/generate_ai_context_files.py --check` está sin diferencias.
 - [ ] Hay entrada en `docs/releases/releases.md`, coherente con la de 07.
-- [ ] `evidence/tabpfn/requirements-freeze.txt` no aparece modificado en el PR.
 - [ ] La skill `verify` está en verde antes del commit.
 
 ## 8. Fuera de alcance

@@ -17,7 +17,7 @@ dev/foundation_adapters_review/
     ├── diagnosis_report.md         diagnóstico completo y verificado
     ├── cross_cutting.md            revisión transversal
     ├── common/                     utilidades compartidas
-    │   ├── make_env.sh             crea ~/.venvs/fm-review-<key> y escribe evidence/<key>/requirements-freeze.txt
+    │   ├── make_env.sh             crea ~/.venvs/fm-review-<key> y escribe evidence/<key>/pip-freeze.log
     │   ├── pypi_info.py            historial de versiones de un paquete en PyPI
     │   ├── hub_info.py             listado del Hub (sha, fechas, licencia, gated, tamaño)
     │   └── backtest_guide.py       backtesting de la tabla comparativa de la guía de usuario
@@ -25,7 +25,7 @@ dev/foundation_adapters_review/
     │   ├── probe_shared.py
     │   └── probe_shared.log
     └── <key>/                      una carpeta por adaptador
-        ├── env.log, requirements-freeze.txt   creación del entorno y versiones exactas
+        ├── env.log, pip-freeze.log   creación del entorno y versiones exactas (git los ignora)
         ├── ci_baseline*.log        extracto del job del CI (run 42212742430, 2026-11-06)
         ├── contract.log, smoke.log, unit_tests.log
         ├── compare_direct.py/.log  adaptador frente a llamada directa al backend
@@ -46,14 +46,16 @@ Los `__pycache__/` de `common/` y `t0/` no forman parte del material. Los logs (
 - Comprobar el disco (`df -h ~`) antes de descargar checkpoints grandes.
 - `common/backtest_guide.py` solo se usa para medir antes y después de un cambio de código que pueda alterar predicciones.
 
-## Versiones usadas (de cada `<key>/requirements-freeze.txt`)
+## Versiones usadas
+
+Sacadas de los `<key>/requirements-freeze.txt` de la revisión, borrados en `a1a837b4a` (se leen con `git show a1a837b4a^:dev/foundation_adapters_review/evidence/<key>/requirements-freeze.txt`): GitHub lee cualquier `requirements*.txt` como un manifiesto de dependencias, y sus versiones fijadas abrían alertas de Dependabot. Por eso `make_env.sh` escribe ahora `<key>/pip-freeze.log`, que git ignora como los demás logs.
 
 Todos los entornos: Python 3.12.3, skforecast 0.27.0 editable, Linux x86_64, 4 CPU (Intel Xeon 2.10 GHz), 15 GB de RAM, sin GPU.
 
 | key | Backend | torch | numpy | pandas | huggingface-hub | Otros |
 |---|---|---|---|---|---|---|
 | t0 | tfc-t0 0.6.0 | 2.15.0+cpu | 2.5.4 | 2.3.3 | 2.4.0 | scikit-learn 1.9.1, scipy 1.18.1 |
-| t0 (aux. `-032`) | tfc-t0 0.3.2 | 2.15.0+cpu | 2.5.4 | 2.3.3 | 2.4.0 | `t0/requirements-freeze-032.txt` |
+| t0 (aux. `-032`) | tfc-t0 0.3.2 | 2.15.0+cpu | 2.5.4 | 2.3.3 | 2.4.0 | `t0/requirements-freeze-032.txt` (borrado en `a1a837b4a`) |
 | tsicl | tsicl 0.2.1 | 2.9.1+cpu | 2.5.4 | 2.3.3 | 2.4.0 | scikit-learn 1.9.1 |
 | timesfm25 | timesfm 3.0.2 | 2.15.0+cpu | 2.5.4 | 2.3.3 | 2.4.0 | scikit-learn 1.9.1 |
 | timesfm3 | timesfm 3.0.2 | 2.15.0+cpu | 2.5.4 | 2.3.3 | 2.4.0 | scikit-learn 1.9.1 |
