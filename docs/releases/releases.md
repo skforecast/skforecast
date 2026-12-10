@@ -221,6 +221,10 @@ The main changes in this release are:
 
 + Fixed two issues in <code>[ConformalIntervalCalibrator]</code>. `fit` learned NaN correction factors, without a warning, for a series with a missing true value or bound (for example, a gap in the backtesting predictions), so `transform` returned all its intervals as NaN, and `fit_coverage_` counted those rows as outside the interval: they are now left out, and series without any complete row raise a `ValueError`. And `transform` truncated the calibrated bounds to integers when the bounds had an integer dtype. ([#1571](https://github.com/skforecast/skforecast/pull/1571))
 
+*Foundation models*
+
++ The `ImportError` of <code>[TabICLAdapter]</code> when `tabicl` is not installed suggested `pip install tabicl[forecast]`, which fails in zsh (the default shell of macOS). The package is now quoted: `pip install "tabicl[forecast]"`.
+
 *Display in notebooks and console*
 
 + The HTML representation shown in notebooks of the forecasters, the drift detectors, <code>[RollingFeatures]</code>, <code>[TimeSeriesFold]</code> and the other objects that have one did not display the values that look like an HTML tag, because the browser read them as such: for example, a series named `sales <units>` or a transformer like `FunctionTransformer(func=np.log1p)`, whose function is shown as `<ufunc 'log1p'>`. They are now shown as text. ([#1565](https://github.com/skforecast/skforecast/pull/1565))

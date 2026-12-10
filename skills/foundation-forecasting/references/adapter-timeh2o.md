@@ -8,7 +8,7 @@ Read this file with `adapters-common.md`, which applies to every adapter: tunabl
 - **`supports_heterogeneous_covariates`**: `True` (`forecast_many` takes the covariates of each series separately, so `FoundationModel` sends every series in the same call, each with its own length and exog columns; the backend splits them into batches of about `batch_size` rows)
 - **Supported quantiles**: any level in `(0, 1)`. The model predicts nine quantiles (`0.1` to `0.9`): levels between them are interpolated, and levels outside `[0.1, 0.9]` are extrapolated with a Gaussian tail
 - **Point forecast**: median (quantile `0.5`)
-- **Backend**: `pip install "h2ofm>=0.43"` (requires Python >= 3.12)
+- **Backend**: `pip install "h2ofm>=0.43"` (requires Python >= 3.12; versions of `h2ofm` older than 0.43 raise an `ImportError`)
 - **Access**: the weights are gated on the Hugging Face Hub (`requires_hf_auth=True`). Accept the conditions on the model card of each checkpoint with a Hugging Face account and authenticate (`hf auth login` or the `HF_TOKEN` environment variable); otherwise the first prediction raises a `GatedRepoError`
 
 | Parameter        | Type | Default  | Description                                                         |

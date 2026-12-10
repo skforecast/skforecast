@@ -95,10 +95,16 @@ def fake_continuousintelligence_module(monkeypatch, version="0.3.0"):
     installed: `load_model` returns a `FakeCIprotoForecaster` and records its
     arguments in `FakeCIprotoForecaster.loaded_with`, `torch` is `FakeTorch`,
     and `version` is read as the installed version of continuousintelligence.
+    `version=None` means that the package has no metadata.
     """
     import importlib.metadata
     import sys
     from types import SimpleNamespace
+
+    def fake_version(name):
+        if version is None:
+            raise importlib.metadata.PackageNotFoundError(name)
+        return version
 
     FakeCIprotoForecaster.loaded_with = None
 
@@ -116,4 +122,4 @@ def fake_continuousintelligence_module(monkeypatch, version="0.3.0"):
         sys.modules, "continuousintelligence", SimpleNamespace(load_model=load_model)
     )
     monkeypatch.setitem(sys.modules, "torch", FakeTorch)
-    monkeypatch.setattr(importlib.metadata, "version", lambda name: version)
+    monkeypatch.setattr(importlib.metadata, "version", fake_version)

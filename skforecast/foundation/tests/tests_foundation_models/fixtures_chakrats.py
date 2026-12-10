@@ -97,14 +97,19 @@ def fake_yhatmodels_module(monkeypatch, version="0.1.3"):
     Patch `sys.modules` and `importlib.metadata.version` so that
     `ChakraTSAdapter._load_model` imports `FakeChakraTS` as
     `yhatmodels.ChakraTS` and reads `version` as the installed version of
-    yhatmodels.
+    yhatmodels. `version=None` means that the package has no metadata.
     """
     import importlib.metadata
     import sys
     from types import SimpleNamespace
 
+    def fake_version(name):
+        if version is None:
+            raise importlib.metadata.PackageNotFoundError(name)
+        return version
+
     FakeChakraTS.loaded_with = None
     monkeypatch.setitem(
         sys.modules, "yhatmodels", SimpleNamespace(ChakraTS=FakeChakraTS)
     )
-    monkeypatch.setattr(importlib.metadata, "version", lambda name: version)
+    monkeypatch.setattr(importlib.metadata, "version", fake_version)

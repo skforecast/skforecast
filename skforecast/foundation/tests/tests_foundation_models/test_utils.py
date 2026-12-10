@@ -1,6 +1,7 @@
 # Unit test skforecast.foundation._utils
 # ==============================================================================
 import re
+import importlib.metadata
 import pytest
 import warnings
 import numpy as np
@@ -19,6 +20,7 @@ from skforecast.foundation._utils import (
     _validate_supported_quantiles,
     _match_quantile_indices,
     _left_pad_context,
+    _check_backend_version,
 )
 from skforecast.foundation._adapters import _ADAPTER_REGISTRY
 from skforecast.exceptions import (
@@ -346,6 +348,133 @@ def test_validate_model_id_prefix_ValueError_when_prefix_does_not_match(model_id
     )
     with pytest.raises(ValueError, match=err_msg):
         _validate_model_id_prefix(model_id, "google/timesfm-2.5", "TimesFM25Adapter")
+
+
+# ===========================================================================
+# _check_backend_version
+# ===========================================================================
+
+def _make_adapter_cls(backend_package):
+    """Build a minimal adapter class that only declares `backend_package`."""
+    return type("FakeAdapter", (), {"backend_package": backend_package})
+
+
+@pytest.mark.parametrize(
+    "backend_package, installed, required",
+    [
+        ("fakepkg[extra]>=2.0", "1.9.0", "fakepkg>=2.0"),
+        ("fakepkg[extra]>=2.0", "1.9.0rc1", "fakepkg>=2.0"),
+        ("fakepkg[extra]>=2.0", "1.9.0.post3", "fakepkg>=2.0"),
+        ("fakepkg[extra]>=2.0", "1.9.0+cpu", "fakepkg>=2.0"),
+        ("fakepkg>=0.6,<0.7", "0.7.0", "fakepkg<0.7,>=0.6"),
+        ("fakepkg>=0.6,<0.7", "0.7.0rc1", "fakepkg<0.7,>=0.6"),
+        ("fakepkg>=0.6,<0.7", "0.5", "fakepkg<0.7,>=0.6"),
+    ],
+    ids=lambda value: f"{value}",
+)
+def test_check_backend_version_ImportError_when_installed_version_does_not_satisfy_specifier(
+    monkeypatch, backend_package, installed, required
+):
+    """
+    Test that _check_backend_version raises an ImportError with the required
+    specifier, the installed version and the quoted upgrade command when the
+    installed version is below the minimum or above an upper bound. The
+    version is read for the distribution name, without the extras.
+    """
+    requested = []
+
+    def fake_version(name):
+        requested.append(name)
+        return installed
+
+    monkeypatch.setattr(importlib.metadata, "version", fake_version)
+
+    err_msg = re.escape(
+        f"FakeAdapter requires `{required}`, but fakepkg {installed} is "
+        f'installed. Upgrade with `pip install -U "{backend_package}"`.'
+    )
+    with pytest.raises(ImportError, match=err_msg):
+        _check_backend_version(_make_adapter_cls(backend_package))
+    assert requested == ["fakepkg"]
+
+
+@pytest.mark.parametrize(
+    "backend_package, installed",
+    [
+        ("fakepkg[extra]>=2.0", "2"),
+        ("fakepkg[extra]>=2.0", "2.0.0"),
+        ("fakepkg[extra]>=2.0", "2.1"),
+        ("fakepkg[extra]>=2.0", "10.0"),
+        ("fakepkg[extra]>=2.0", "2.0.0rc1"),
+        ("fakepkg[extra]>=2.0", "2.0.0.dev1"),
+        ("fakepkg[extra]>=2.0", "2.0.0.post1"),
+        ("fakepkg[extra]>=2.0", "2.0.0+cpu"),
+        ("fakepkg>=0.6,<0.7", "0.6.5"),
+        ("fakepkg>=0.6,<0.7", "0.6.0rc1"),
+    ],
+    ids=lambda value: f"{value}",
+)
+def test_check_backend_version_no_error_when_installed_version_satisfies_specifier(
+    monkeypatch, backend_package, installed
+):
+    """
+    Test that _check_backend_version accepts every version that satisfies the
+    specifier, and also the pre-releases, development releases, post-releases
+    and local versions of an accepted release (they are compared by their
+    release number), so a pre-release of the minimum is accepted.
+    """
+    monkeypatch.setattr(importlib.metadata, "version", lambda name: installed)
+
+    assert _check_backend_version(_make_adapter_cls(backend_package)) is None
+
+
+@pytest.mark.parametrize(
+    "installed",
+    [importlib.metadata.PackageNotFoundError("fakepkg"), None, KeyError("Version"),
+     "not-a-version", "1.0.0-3-gabc123"],
+    ids=["no metadata", "no version field", "no version field (KeyError)",
+         "invalid", "not PEP 440"],
+)
+def test_check_backend_version_no_error_when_installed_version_cannot_be_read(
+    monkeypatch, installed
+):
+    """
+    Test that _check_backend_version skips the check, instead of rejecting a
+    backend that was imported, when the installed version cannot be read (no
+    package metadata, or metadata without a version, read as `None` or as a
+    `KeyError`) or is not a valid PEP 440 version.
+    """
+
+    def fake_version(name):
+        if isinstance(installed, Exception):
+            raise installed
+        return installed
+
+    monkeypatch.setattr(importlib.metadata, "version", fake_version)
+
+    assert _check_backend_version(_make_adapter_cls("fakepkg>=2.0")) is None
+
+
+@pytest.mark.parametrize(
+    "backend_package",
+    ["chronos-forecasting", "tabicl[forecast]",
+     "timestral @ git+https://github.com/mistralai/timestral.git"],
+    ids=["no specifier", "extra without specifier", "URL"],
+)
+def test_check_backend_version_skipped_when_backend_package_has_no_specifier(
+    monkeypatch, backend_package
+):
+    """
+    Test that _check_backend_version does not read the installed version when
+    `backend_package` declares no version specifier.
+    """
+
+    def fake_version(name):
+        raise AssertionError("The installed version must not be read.")
+
+    monkeypatch.setattr(importlib.metadata, "version", fake_version)
+
+    assert _check_backend_version(_make_adapter_cls(backend_package)) is None
 
 
 # ===========================================================================

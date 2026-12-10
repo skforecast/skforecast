@@ -485,6 +485,9 @@ def test_T0Adapter_load_model_ImportError_when_torch_runtime_missing(monkeypatch
         ("0.6.0", None, {}),
         ("0.6.1", "bfloat16", {"dtype": "bfloat16"}),
         ("0.10.0rc1", "float16", {"dtype": "float16"}),
+        ("0.6.0rc1", None, {}),
+        ("0.6.0.dev1", None, {}),
+        ("0.6", None, {}),
         (None, None, {}),
     ],
     ids=lambda value: f"{value}"
@@ -493,7 +496,8 @@ def test_T0Adapter_load_model_passes_torch_dtype_to_from_pretrained(
     monkeypatch, installed, torch_dtype, expected_kwargs
 ):
     """
-    Test that _load_model accepts tfc-t0>=0.6 (also a pre-release, and a
+    Test that _load_model accepts tfc-t0>=0.6 (also a pre-release or a
+    development release of 0.6, `0.6` without the patch number, and a
     package without metadata), passes `torch_dtype` to
     `T0Forecaster.from_pretrained` as `dtype` and only moves the model to the
     device: casting the weights with `model.to(dtype)` makes T0 fail at

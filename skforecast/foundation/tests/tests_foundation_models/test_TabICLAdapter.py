@@ -755,7 +755,11 @@ def test_TabICLAdapter_predict_ImportError_when_tabicl_not_installed(monkeypatch
     ctx, ctx_exog, future_exog = prepare_predict_args(adapter, steps=3)
 
     monkeypatch.setattr(builtins, "__import__", mock_import)
-    with pytest.raises(ImportError, match="tabicl\\[forecast\\]"):
+    err_msg = re.escape(
+        "tabicl[forecast] is required for TabICLAdapter. "
+        'Install it with `pip install "tabicl[forecast]"`.'
+    )
+    with pytest.raises(ImportError, match=err_msg):
         adapter.predict(
             steps=3,
             context=ctx,

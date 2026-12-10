@@ -7,9 +7,12 @@
 
 from __future__ import annotations
 from typing import Any, Callable
+import importlib.metadata
 import warnings
 import numpy as np
 import pandas as pd
+from packaging.requirements import Requirement
+from packaging.version import InvalidVersion, Version
 from ..utils import check_preprocess_series
 from ..exceptions import LicenseWarning, MissingValuesWarning
 
@@ -58,6 +61,62 @@ def _validate_model_id_prefix(model_id: str, prefix: str, adapter_name: str) -> 
         raise ValueError(
             f"`model_id` must start with {prefix!r} for {adapter_name}. "
             f"Got {model_id!r}."
+        )
+
+
+def _check_backend_version(adapter_cls: type) -> None:
+    """
+    Check that the installed backend of an adapter satisfies the version
+    specifier declared in its `backend_package` attribute.
+
+    Parameters
+    ----------
+    adapter_cls : type
+        Adapter class. Its `backend_package` must be a PEP 508 requirement,
+        e.g. `"tfc-t0[torch]>=0.6"`; its name is used in the error message.
+
+    Returns
+    -------
+    None
+
+    Notes
+    -----
+    Called by the adapters after importing the backend and before loading the
+    weights. An `ImportError` with the upgrade command is raised when the
+    installed version does not satisfy the specifier (also an upper bound, if
+    one is declared).
+
+    Pre-releases, development releases, post-releases and local versions are
+    compared by their release number (`0.6.0rc1`, `0.6.0.dev1` and `0.6.0+cpu`
+    satisfy `>=0.6`), so a pre-release of the minimum is accepted.
+
+    The check is skipped when `backend_package` has no specifier (e.g.
+    `"chronos-forecasting"` or a `name @ git+https://...` requirement), and
+    when the installed version cannot be read or parsed (no package metadata,
+    or a version that does not follow PEP 440): the import of the backend has
+    already succeeded, so the backend is not rejected without evidence.
+
+    """
+
+    requirement = Requirement(adapter_cls.backend_package)
+    if not requirement.specifier:
+        return
+
+    try:
+        # Called through the module, so that tests can replace it with
+        # monkeypatch. Metadata without a `Version` field gives `None` (a
+        # `KeyError` in future versions of Python).
+        installed = importlib.metadata.version(requirement.name)
+        release = Version(installed or "").base_version
+    except (importlib.metadata.PackageNotFoundError, KeyError, InvalidVersion):
+        return
+
+    if not requirement.specifier.contains(release):
+        raise ImportError(
+            f"{adapter_cls.__name__} requires "
+            f"`{requirement.name}{requirement.specifier}`, but "
+            f"{requirement.name} {installed} is installed. Upgrade with "
+            f'`pip install -U "{adapter_cls.backend_package}"`.'
         )
 
 
