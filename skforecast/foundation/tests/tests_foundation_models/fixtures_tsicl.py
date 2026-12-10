@@ -11,10 +11,15 @@ class FakeTSICL:
 
     `forecast()` returns quantile values equal to the quantile level itself
     for all steps (the `mean` output is ignored by `TSICLAdapter`, so its
-    content is irrelevant). Records last call arguments for inspection.
+    content is irrelevant). As tsicl does with `squeeze_output=False`, each
+    output is one stacked array of shape `(n_series, 1, steps, n_quantiles)`
+    when every series has the same length, and a list of arrays of shape
+    `(1, steps, n_quantiles)` otherwise. Records the constructor keyword
+    arguments (`init_kwargs`) and the last call arguments for inspection.
     """
 
     def __init__(self, *args, **kwargs):
+        self.init_kwargs = kwargs
         self.last_inputs = None
         self.last_prediction_length = None
         self.last_quantile_levels = None
@@ -53,4 +58,28 @@ class FakeTSICL:
         mean = [mean_arr.copy() for _ in inputs]
         quantiles = [quantile_arr.copy() for _ in inputs]
 
+        if len({len(series_input["target"]) for series_input in inputs}) == 1:
+            mean = np.stack(mean)
+            quantiles = np.stack(quantiles)
+
         return mean, quantiles
+
+
+def fake_tsicl_module(monkeypatch, version="0.3.0"):
+    """
+    Patch `sys.modules` and `importlib.metadata.version` so that
+    `TSICLAdapter._load_model` can run without tsicl installed: `TSICL` is
+    `FakeTSICL` and `version` is read as the installed version of tsicl.
+    `version=None` means that the package has no metadata.
+    """
+    import importlib.metadata
+    import sys
+    from types import SimpleNamespace
+
+    def fake_version(name):
+        if version is None:
+            raise importlib.metadata.PackageNotFoundError(name)
+        return version
+
+    monkeypatch.setitem(sys.modules, "tsicl", SimpleNamespace(TSICL=FakeTSICL))
+    monkeypatch.setattr(importlib.metadata, "version", fake_version)

@@ -3,18 +3,25 @@
 Read this file with `adapters-common.md`, which applies to every adapter: tunable parameters and model reload cost, handling of exog, NaN and batches of series.
 
 - **`model_id` prefix**: `taharnbl/TS-ICL`. Used only for adapter resolution; the checkpoint is always downloaded from the `taharnbl/TS-ICL` Hugging Face repository, controlled by `checkpoint_version`.
+- **Backend**: `tsicl>=0.3.0` (Python >= 3.12, torch < 2.10). An older `tsicl` raises an `ImportError` with the upgrade command when the model is loaded. Installing it can downgrade numpy, pandas and numba, so a separate environment is recommended.
 - **`allow_exog`**: `True` (past and future covariates, mirroring `ChronosAdapter`'s `past_covariates`/`future_covariates` format)
+- **`supports_past_only_covariates`**: `True`, which holds for the default checkpoint. `'tsicl-v1.ckpt'` ignores the historical columns without future values, without a warning: the forecast is the same as without them.
 - **Quantiles**: subset of a 0.01 grid in `[0.01, 0.99]` (e.g. `0.05`, `0.5`, `0.37`); other levels raise a `ValueError`
+- **Horizon**: no limit. Above 720 steps (672 with `'tsicl-v1.ckpt'`) the backend chains several passes.
 
 | Parameter              | Type | Default            | Description                                                                |
 |------------------------|------|--------------------|------------------------------------------------------------------------------|
 | `model_id`             | str  | —                  | Model ID (e.g. `taharnbl/TS-ICL`). Used only for adapter resolution.        |
 | `model`                | obj  | `None`             | Pre-instantiated `TSICL` model. If `None`, created lazily on first `predict`.|
-| `checkpoint_version`   | str  | `'tsicl-v1.ckpt'`  | Checkpoint filename downloaded from the `taharnbl/TS-ICL` Hugging Face repo. |
-| `context_length`       | int  | `4096`             | Max historical observations kept as context.                                |
-| `device`               | str  | `'auto'`           | Device placement: `'auto'` (CUDA > MPS > CPU), `'cuda'`, `'mps'`, `'cpu'`. Verified empirically: the installed `tsicl` version currently falls back to CPU internally whenever CUDA is unavailable, regardless of the requested device, so `'mps'` has no effect on Apple Silicon. |
-| `allow_auto_download`  | bool | `True`             | Whether to allow automatic download of the checkpoint from Hugging Face Hub. |
+| `checkpoint_version`   | str  | `'tsicl-v2.ckpt'`  | Checkpoint filename downloaded from the `taharnbl/TS-ICL` Hugging Face repo. `'tsicl-v2.ckpt'` (about 354 MB) reads up to 8192 observations of context; `'tsicl-v1.ckpt'` reads up to 4096 and ignores past-only covariates. |
+| `context_length`       | int  | `4096`             | Max historical observations kept as context. The backend reads at most the maximum context of the checkpoint: a larger value is trimmed to it without a warning. |
+| `device`               | str  | `'auto'`           | Device placement: `'auto'` (CUDA if available, otherwise CPU), `'cuda'`, `'mps'`, `'cpu'`. MPS is experimental in `tsicl`, so it is used only when requested explicitly. |
+| `allow_auto_download`  | bool | `True`             | Whether to allow automatic download of the checkpoint from Hugging Face Hub. If `False` and the checkpoint is not cached, loading the model raises a `ValueError`. If `True`, `tsicl` also requests a small file of the repository on every load (a failed request is ignored). |
 
 Covariates must be numeric; encode categoricals as numbers before passing them.
+
+**Precision**: the model is loaded in bfloat16 when the device is CUDA and in float32 on any other device, so forecasts on CUDA and on CPU differ slightly with `'tsicl-v2.ckpt'`. With `'tsicl-v1.ckpt'` the difference is larger: use `device='cpu'` to run that checkpoint in float32. Changing `device` with `set_params` reloads the model.
+
+**Post-processing**: `tsicl` applies its default test-time adjustments (`tta='lite'`), which the adapter does not change: quantiles are sorted, the forecasts of a series whose context has no negative values are clipped at 0, and those of a series whose context has only integer values are rounded. Both conditions are evaluated on the context the model reads, so they can change with `context_length`.
 
 **License**: the weights are released under a license that restricts commercial use; loading them raises a `LicenseWarning` naming the license and a link to it.

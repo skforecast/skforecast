@@ -62,7 +62,7 @@ pip install "numpy>=2" "scipy>=1.13"  # After uni2ts, which downgrades them (ign
 pip install "tabicl[forecast]"     # For TabICL
 pip install "tabpfn-time-series>=1.3"  # For TabPFN-TS
 pip install "tfc-t0[torch]>=0.6"   # For T0
-pip install tsicl                  # For TS-ICL
+pip install "tsicl>=0.3.0"         # For TS-ICL (Python >= 3.12)
 pip install synthefy-nori          # For Nori
 pip install "timestral @ git+https://github.com/mistralai/timestral.git"  # For Timestral (not on PyPI)
 pip install tirex-2                # For TiRex-2 (Python >= 3.11)

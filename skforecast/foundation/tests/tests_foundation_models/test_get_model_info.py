@@ -212,7 +212,7 @@ def test_get_model_info_output_TimeH2O():
         ("Synthefy/Nori",
          ("NoriAdapter", 4096, "synthefy-nori", True, False, False)),
         ("taharnbl/TS-ICL",
-         ("TSICLAdapter", 4096, "tsicl", True, False, False)),
+         ("TSICLAdapter", 4096, "tsicl>=0.3.0", True, False, False)),
         ("mistralai/Timestral-28M",
          ("TimestralAdapter", 4096,
           "timestral @ git+https://github.com/mistralai/timestral.git",
