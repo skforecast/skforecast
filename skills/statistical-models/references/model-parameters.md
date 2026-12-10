@@ -80,7 +80,7 @@ Arima(
 | Mode | How to activate | Description |
 |------|----------------|-------------|
 | **Manual** | `order=(p,d,q)` | User specifies exact order |
-| **Auto** | `order=None` (non-seasonal, with the default `seasonal_order` and `m=1`) or `order=None, seasonal_order=None, m=...` (seasonal) | Automatic order selection via stepwise algorithm. For a seasonal series set both to `None`: with `order=None` alone and `m > 1`, the seasonal differencing stays at the `D` of `seasonal_order` (0 by default) |
+| **Auto** | `order=None` (non-seasonal, with the default `seasonal_order` and `m=1`) or `order=None, seasonal_order=None, m=...` (seasonal) | Automatic order selection via stepwise algorithm. The selection chooses both orders: any other mix of `None` and a tuple raises a `ValueError` |
 
 After fitting (auto mode), the selected model is available in
 `forecaster.estimators_[0].best_params_`: `order`, `seasonal_order`, `m`,

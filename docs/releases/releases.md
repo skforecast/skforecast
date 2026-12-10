@@ -66,6 +66,8 @@ The main changes in this release are:
 
     + <code>[ForecasterRecursiveMultiSeries]</code> with series of `RangeIndex`: the prediction methods raise a `ValueError` when the index of `exog` starts before the first step predicted. Select the values from the first step: `exog.loc[first_step:]`.
 
+    + <code>[Arima]</code> with automatic selection: mixing `None` with a tuple raises a `ValueError`. Replace `Arima(order=None, m=12)` with `Arima(order=None, seasonal_order=None, m=12)`, which also selects the seasonal differencing. With a given `order`, replace `seasonal_order=None` with `(0, 0, 0)` (the default) for a model without a seasonal component, or set `order=None` too to select both.
+
 
 **Added**
 
@@ -143,6 +145,10 @@ The main changes in this release are:
 + The `m5` dataset of <code>[fetch_dataset]</code> now includes the 28 days of the official test period of the competition (d_1942 to d_1969, up to 2016-06-19). It is built from the data published by the organizers, sorted by date and with `int8` SNAP columns, and hosted on Hugging Face, so every version of skforecast reads the new file. ([#1547](https://github.com/skforecast/skforecast/pull/1547))
 
 + The panels of <code>[show_datasets_info]</code>, <code>[fetch_dataset]</code>, <code>[load_demo_dataset]</code> and the out-of-range summary of <code>[RangeDriftDetector]</code> are 88 characters wide, like the skforecast warnings, and the URL of each dataset is a clickable link. ([#1493](https://github.com/skforecast/skforecast/pull/1493))
+
+*Statistical models*
+
++ <code>[Arima]</code> with automatic selection accepts only its two forms: `order=None` alone (non-seasonal, `m=1`) and `order=None, seasonal_order=None` (seasonal, with `m`). Mixing `None` with a tuple raises a `ValueError`: the tuple was not respected (`Arima(order=(3, 0, 2), seasonal_order=None)` selected `p` and `q` anyway, and `Arima(order=None, m=12)` selected seasonal terms without seasonal differencing). ([#1550](https://github.com/skforecast/skforecast/pull/1550))
 
 *Documentation*
 

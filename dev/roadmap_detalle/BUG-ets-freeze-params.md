@@ -20,8 +20,8 @@ que cierre la fila, junto con la carpeta de sus scripts, `dev/ets_freeze_params/
   descrito abajo. Arregla el fallo, pero empeora o rechaza algunos ajustes válidos de
   modelos multiplicativos con `model` fijado (batería del 2026-12-01).
 - **Fuera de #1550 desde el 2026-12-10**: Joaquín decidió el 2026-12-01 que el arreglo no
-  entrara en la 0.28.0, y la rama `docs/forecaster-finder` volvió a dejar `skforecast/stats`
-  y `test_backtesting_stats.py` como en `0.28.x`. El arreglo queda sin versión asignada,
+  entrara en la 0.28.0, y la rama `docs/forecaster-finder` volvió a dejar el código de `Ets`
+  (`_ets.py`, `_ets_base.py`, sus tests y `test_backtesting_stats.py`) como en `0.28.x`. El arreglo queda sin versión asignada,
   para decidir con Javier entre él y la propuesta en dos fases de abajo. El commit
   `5f020a070` sigue en la historia de esa rama (y en `refs/pull/1550/head` de GitHub): si
   la PR se fusiona con squash y la rama se borra, se lee desde ahí.

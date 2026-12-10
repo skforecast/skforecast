@@ -41,7 +41,7 @@ Scan before writing code. Each row lists a rule, the symptom when it is broken, 
 | Model | Class | Description |
 |-------|-------|-------------|
 | **ARIMA** | `Arima` | AutoRegressive Integrated Moving Average |
-| **Auto-ARIMA** | `Arima(order=None)` or `Arima(order=None, seasonal_order=None, m=...)` | Automatic order selection: non-seasonal with `order=None` alone (`m=1`), seasonal with `seasonal_order=None` too and `m`. For a seasonal series set both to `None`: `Arima(order=None, m=12)` keeps the `D=0` of the default `seasonal_order` (no seasonal differencing) |
+| **Auto-ARIMA** | `Arima(order=None)` or `Arima(order=None, seasonal_order=None, m=...)` | Automatic order selection: non-seasonal with `order=None` alone (`m=1`), seasonal with `seasonal_order=None` and `m`. Any other mix of `None` and a tuple (`Arima(order=None, m=12)`, `Arima(order=(1, 1, 1), seasonal_order=None)`) raises a `ValueError` |
 | **SARIMAX** | `Sarimax` | ARIMA with exogenous variables (seasonal) |
 | **ETS** | `Ets` | Exponential Smoothing (Error-Trend-Seasonal) |
 | **ARAR** | `Arar` | Autoregressive model with memory shortening |

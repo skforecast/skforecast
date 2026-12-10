@@ -49,9 +49,9 @@ script que funciona tal cual.
 7. Fuente única (`finder.py`) y ficheros generados; el CI se ejecuta solo en las PR que
    tocan el selector o su estudio, sin ejecución semanal.
 8. Analítica: GA4 con el consentimiento que ya existe.
-9. Los cambios de `Ets` y `Arima` que salieron del estudio no viajan en la PR: se retiraron
-   de la rama el 2026-12-10 y siguen abiertos en el roadmap (BUG-ets-freeze-params,
-   QW-ets-m-over-24-silent y QW-arima-partial-auto).
+9. De los cambios de la librería que salieron del estudio, el de `Arima` viaja en la misma
+   PR (QW-arima-partial-auto). El de `Ets` se retiró de la rama el 2026-12-10 y sigue
+   abierto en el roadmap (BUG-ets-freeze-params y QW-ets-m-over-24-silent).
 
 ## 4. Lo que enseñaron las tres revisiones como usuario
 
@@ -72,6 +72,8 @@ Leer antes de cambiar las preguntas, el bloque de datos o los textos.
 
 ## 5. Al publicar
 
+- Revisar el cambio de `Arima` como cambio de la librería (su evaluación, en
+  `dev/roadmap_detalle/QW-arima-partial-auto.md`).
 - Fusionar la PR con squash: los commits antiguos de la rama llevan unos 6 MB de ficheros de
   trabajo borrados después.
 - Construir el sitio con el plugin `privacy` (en la sesión de desarrollo no pudo descargar
