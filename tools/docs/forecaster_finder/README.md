@@ -19,7 +19,7 @@ tools/docs/forecaster_finder/
 ├── finder.py                # SOURCE: questions, rules, texts and code templates
 ├── build.py                 # Runs every script and writes the generated files
 ├── check_snippets.py        # Runs each kind of script with its minimum history
-└── first_comparison.ipynb   # GENERATED: notebook opened by "Run it in Google Colab"
+└── first_comparison.ipynb   # GENERATED: notebook opened by "Open in Colab"
 docs/
 ├── quick-start/choose-a-forecaster.md   # The page; three GENERATED blocks between markers
 ├── javascripts/finder-data.json         # GENERATED: every state and every script
@@ -116,5 +116,5 @@ packages as the scripts tell the reader to, without pinned versions. It runs on
 the pull requests that touch the finder or its study, and by hand from the
 Actions tab.
 
-The link of "Run it in Google Colab" points to `first_comparison.ipynb` on the
+The link of "Open in Colab" points to `first_comparison.ipynb` on the
 `main` branch (`COLAB` in `finder.py`), so it works once this folder is there.

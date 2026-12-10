@@ -52,7 +52,12 @@ It is not part of the performance benchmarks of `benchmarks/run_benchmarks.py`.
 - The search improved LightGBM in 18 of the 33 dataset and type of data pairs
   and made it worse by more than 5% in 11.
 - In the 8 monthly and quarterly datasets with one series, AutoARIMA had a
-  lower error than the LightGBM of the page in 6 and than Chronos-2 in 3.
+  lower error than the LightGBM of the page in 7 and than Chronos-2 in 4. One
+  of the 8 has variables known in advance (`h2o_exog`): the count uses
+  AutoARIMA with them (`arima_exog`), as the scripts of the page run it.
+  Without them it is 6 and 3. In the four daily cases measured with and
+  without them, they made AutoARIMA better in one, worse in two and left it
+  the same in one.
 
 Limits: public datasets (Chronos-2 may have seen some of them; the control
 with `autogluon/chronos-2-synth`, trained only on synthetic data, is in the

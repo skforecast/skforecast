@@ -82,14 +82,13 @@
   function mount(root, D) {
     var state = {};
     var previous = {};        // Text of each block in the last render, to flash what changed
-    var showImports = false;
+    var folded = { imports: true, data: true };   // Blocks of the script shown as one line
     var editing = null;       // Question reopened from its chip (narrow screens)
     var lastLines = null;     // Lines of the last complete script, to flash the ones that change
     var open = {};            // Folded sections that are open
     var narrow = window.matchMedia("(max-width: 59.99em)");
 
     root.innerHTML =
-      '<p class="skf-head">' + esc(D.intro) + "</p>" +
       '<form class="skf-rows"></form>' +
       '<div class="skf-result" aria-live="polite"><div class="skf-answer"></div>' +
       '<div class="skf-script"></div></div>';
@@ -132,19 +131,36 @@
     }
 
     /* ---------- questions ---------- */
-    function rowHtml(r, n) {
+    /* Line under the options of a question: the example of the option under the
+       pointer or with the focus (`value`), or of the chosen one, or the hint of
+       the question. */
+    function helpText(r, value) {
+      var o = r.options.filter(function (x) { return x[0] === (value || state[r.id]); })[0];
+      return (o && o[2]) || r.hint || "";
+    }
+
+    /* `next`: the first question without an answer, the one to look at */
+    function rowHtml(r, n, next) {
       var chosen = state[r.id];
-      return '<fieldset class="skf-row' + (chosen ? " done" : "") + '" data-row="' + r.id +
+      return '<fieldset class="skf-row' + (chosen ? " done" : next ? " next" : "") + '" data-row="' + r.id +
         '" role="radiogroup" aria-labelledby="skf-lg-' + r.id + '">' +
         '<legend id="skf-lg-' + r.id + '"><span class="skf-n">' + n + "</span>" + esc(r.text) +
-        "</legend>" + (r.hint ? '<div class="skf-hint">' + esc(r.hint) + "</div>" : "") +
+        "</legend>" +
         '<div class="skf-opts">' + r.options.map(function (o, i) {
           var tab = chosen ? chosen === o[0] : i === 0;
           return '<button type="button" class="skf-opt" role="radio" data-row="' + r.id +
             '" data-value="' + o[0] + '" aria-checked="' + (chosen === o[0]) + '" tabindex="' +
-            (tab ? 0 : -1) + '">' + esc(o[1]) + (o[2] ? "<small>" + esc(o[2]) + "</small>" : "") +
-            "</button>";
-        }).join("") + "</div></fieldset>";
+            (tab ? 0 : -1) + '" data-label="' + esc(o[1]) + '"' +
+            (o[2] ? ' aria-description="' + esc(o[2]) + '"' : "") + ">" +
+            esc(o[1]) + "</button>";
+        }).join("") + '</div><div class="skf-help">' + esc(helpText(r)) + "</div></fieldset>";
+    }
+
+    function showHelp(e, leaving) {
+      var b = e.target.closest(".skf-opt"); if (!b) return;
+      var r = D.rows.filter(function (x) { return x.id === b.getAttribute("data-row"); })[0];
+      var help = b.closest(".skf-row").querySelector(".skf-help");
+      if (r && help) help.textContent = helpText(r, leaving ? null : b.getAttribute("data-value"));
     }
 
     function chipText(r, o) {
@@ -157,13 +173,15 @@
       var rows = rowsShown();
       var reset = Object.keys(state).length
         ? '<button type="button" class="skf-reset">Start over</button>' : "";
+      var pending = rows.filter(function (r) { return !state[r.id]; })[0];
       if (!narrow.matches) {
-        elRows.innerHTML = rows.map(function (r, n) { return rowHtml(r, n + 1); }).join("") + reset;
+        elRows.innerHTML = rows.map(function (r, n) {
+          return rowHtml(r, n + 1, r === pending);
+        }).join("") + reset;
         return;
       }
       /* Narrow screens: one question open at a time, so the answer box stays in
          view right below it. The answered ones become chips that reopen them. */
-      var pending = rows.filter(function (r) { return !state[r.id]; })[0];
       var openRow = (editing && rows.some(function (r) { return r.id === editing; }))
         ? editing : (pending ? pending.id : null);
       var chips = rows.filter(function (r) { return state[r.id] && r.id !== openRow; })
@@ -174,10 +192,22 @@
         }).join("");
       var n = rows.map(function (r) { return r.id; }).indexOf(openRow);
       elRows.innerHTML = (chips ? '<div class="skf-chips">' + chips + "</div>" : "") +
-        (openRow ? rowHtml(rows[n], n + 1) : "") + reset;
+        (openRow ? rowHtml(rows[n], n + 1, pending && rows[n] === pending) : "") + reset;
     }
 
     /* ---------- answer box ---------- */
+    /* Each model has a color, the one of the home page: it marks its card, its
+       name in the headline and its section of the script. */
+    function modelKey(text) {
+      return /LightGBM|classifier/.test(text) ? "lgbm" : /Chronos/.test(text) ? "chronos"
+        : /ARIMA/.test(text) ? "arima" : "base";
+    }
+    function colorModels(html) {
+      return html.replace(/LightGBM|Chronos-2|ARIMA/g, function (name) {
+        return '<span class="skf-m-' + modelKey(name) + '">' + name + "</span>";
+      });
+    }
+
     function blockHtml(b, changed) {
       var pending = b.forecasters.length > 1;
       var fc = b.forecasters.map(function (f, n) {
@@ -185,22 +215,20 @@
           esc(f.cls).replace(/([a-z])([A-Z])/g, "$1<wbr>$2") +
           (f.when ? "<small>" + esc(f.when) + "</small>" : "") + "</span>";
       }).join("");
-      var guides = b.forecasters.map(function (f) {
-        return '<a href="../' + f.guide + '" data-cta="guide">' +
-          (pending ? esc(f.cls) + " guide →" : "User guide →") + "</a>";
-      }).join("");
-      return '<div class="skf-block' + (changed ? " flash" : "") + '"><span class="skf-role">' +
-        esc(b.role) + "</span>" + fc + '<span class="skf-model">' + esc(b.model) + "</span>" +
-        '<span class="skf-what">' + esc(b.text) + "</span>" +
-        b.tags.map(function (t) { return '<span class="skf-tag">' + esc(t) + "</span>"; }).join("") +
-        '<span class="skf-guides">' + guides + "</span></div>";
+      /* The link to the guide comes when the answers decide the forecaster */
+      var guide = pending ? "" : '<a class="skf-guide" href="../' + b.forecasters[0].guide +
+        '" data-cta="guide">User guide →</a>';
+      return '<div class="skf-block skf-m-' + modelKey(b.model) + (changed ? " flash" : "") + '">' + fc +
+        '<span class="skf-model">' + esc(b.model) + "</span>" +
+        '<span class="skf-what">' + esc(b.text) + "</span>" + guide + "</div>";
     }
 
     function renderAnswer() {
       var P = D.partial[key()];
       var total = rowsShown().length, done = total - P.missing.length;
-      var head = '<div class="skf-eyebrow"><span>Your starting point</span><span>' + done +
-        " of " + total + " answered</span></div>";
+      /* The count is shown only while an answer is missing */
+      var head = done < total ? '<div class="skf-eyebrow">' + done + " of " + total +
+        " answered</div>" : "";
       if (!P.headline) {
         elAnswer.innerHTML = head +
           '<p class="skf-headline pending">Answer the first question to see which forecasters to compare.</p>' +
@@ -217,12 +245,13 @@
       }).join("");
       previous = now;
       var c = D.combos[key()], B = P.baseline;
-      var why = c ? '<div class="skf-why">' + c.why.map(function (w) {
-        return "<p>" + esc(w) + "</p>";
-      }).join("") + '<p><a href="#how-we-chose-these-rules" data-how>How we chose these rules</a></p></div>' : "";
-      var base = '<p class="skf-base">' + esc(B.text) + (B.cls ? " <code>" + esc(B.cls) +
-        '</code> · <a href="../' + B.guide + '" data-cta="guide">User guide →</a>' : "") + "</p>";
-      elAnswer.innerHTML = head + '<p class="skf-headline">' + esc(P.headline) + "</p>" +
+      var how = ' <a href="#how-we-chose-these-rules" data-how>How we tested →</a>';
+      var why = c ? '<div class="skf-why">' + c.why.map(function (w, n) {
+        return "<p>" + esc(w) + (n === c.why.length - 1 ? how : "") + "</p>";
+      }).join("") + "</div>" : "";
+      var base = '<p class="skf-base">' + esc(B.text) + (B.cls ? ' <a href="../' + B.guide +
+        '" data-cta="guide"><code>' + esc(B.cls) + "</code></a>" : "") + "</p>";
+      elAnswer.innerHTML = head + '<p class="skf-headline">' + colorModels(esc(P.headline)) + "</p>" +
         '<div class="skf-blocks">' + blocks + "</div>" + base + why;
     }
 
@@ -234,9 +263,22 @@
       return html.map(function (h, n) {
         var cls = first ? "skf-ln reveal"
           : (lastLines[lines[n]] || !lines[n].trim() ? "skf-ln" : "skf-ln changed");
+        /* Title of the section of a model ("# 2. Machine learning: LightGBM..."), in its color */
+        if (/^# \d+\. /.test(lines[n])) cls += " skf-sec skf-m-" + modelKey(lines[n]);
         var delay = first ? ' style="animation-delay:' + Math.min(n * 14, 700) + 'ms"' : "";
         return '<span class="' + cls + '"' + delay + ">" + (h || " ") + "</span>";
       }).join("\n");
+    }
+
+    /* Icons of Material Design Icons (Apache 2.0), the ones the docs use */
+    var ICON_COPY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19 21H8V7h11m0-2H8a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2m-3-4H4a2 2 0 0 0-2 2v14h2V3h12z"/></svg>';
+    var ICON_DONE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M21 7 9 19l-5.5-5.5 1.41-1.41L9 16.17 19.59 5.59z"/></svg>';
+
+    /* Short block of code with its own small copy button, like the script */
+    function mini(code, kind) {
+      return '<div class="skf-copyable"><pre class="skf-mini"><code>' +
+        highlight(code.replace(/\s+$/, "")) + '</code></pre><button type="button" class="skf-copy" data-copy="' +
+        kind + '">Copy</button></div>';
     }
 
     function more(id, title, body) {
@@ -264,53 +306,63 @@
         return;
       }
       var code = D.snippets[c.snippet], lines = code.split("\n");
-      /* Install comments first, then the imports (folded), then the rest */
+      /* Install comments first, then the imports and the sample data (each one
+         folded into a line: what is copied is always the whole script), then
+         the comparison */
       var start = 0;
       while (lines[start].charAt(0) === "#") start += 1;
       var end = lines.indexOf("", start);
+      var dataEnd = lines.indexOf("", end + 1);
       var head = lines.slice(0, start).join("\n");
-      var imports = lines.slice(start, end).join("\n");
-      var body = lines.slice(end + 1).join("\n");
-      var fold = '<button type="button" class="skf-fold" aria-expanded="' + showImports + '">' +
-        (showImports ? "▾" : "▸") + " imports (" + (end - start) + " lines)</button>";
-      var shown = head + "\n" + (showImports ? imports + "\n" : "") + "\n" + body;
-      var html = codeHtml(head) + "\n" + fold + (showImports ? "\n" + codeHtml(imports) : "") +
-        "\n" + codeHtml("\n" + body);
+      var blocks = {
+        imports: { text: lines.slice(start, end).join("\n"), label: "imports", n: end - start },
+        data: { text: lines.slice(end + 1, dataEnd).join("\n"),
+                label: "sample data: replace it with yours", n: dataEnd - end - 1 }
+      };
+      var rest = lines.slice(dataEnd + 1).join("\n");
+      var shown = head, html = codeHtml(head);
+      ["imports", "data"].forEach(function (id) {
+        var b = blocks[id], isOpen = !folded[id];
+        html += "\n" + '<button type="button" class="skf-fold" data-fold="' + id +
+          '" aria-expanded="' + isOpen + '">' + (isOpen ? "▾ " : "▸ ") + b.label + " (" + b.n +
+          " lines)</button>" + (isOpen ? "\n" + codeHtml(b.text) + "\n" : "");
+        if (isOpen) shown += "\n" + b.text;
+      });
+      shown += "\n\n" + rest;
+      html += "\n" + codeHtml("\n" + rest);
       var kind = state.target === "category" ? "category" : "number";
       var next = D.next[kind];
       var forecast = more("forecast", "Forecast with the model you keep",
-        "<p>The script compares the models. To forecast, add these lines after it: they train each model on all your data and predict the next periods. Keep the lines of the " +
+        "<p>Add these lines after the script: they train each model on all your data and predict the next periods. Keep the lines of the " +
         (kind === "category" ? "classifier if it beats the rule" : "model with the lowest error") + ".</p>" +
-        '<pre class="skf-mini"><code>' + highlight(c.forecast.replace(/\s+$/, "")) + "</code></pre>" +
-        '<div class="skf-actions"><button type="button" class="skf-btn" data-copy="forecast">Copy lines</button></div>');
-      var ai = c.skforecast_ai ? more("ai", "Let skforecast-ai compare more models for you",
-        "<p>skforecast-ai is a separate package that chooses the settings of each model from your data and tries more of them. Add these lines after the script: they use the same data and the same test periods. Its ranking can differ from the one above.</p>" +
-        '<pre class="skf-mini"><code>' + highlight(c.skforecast_ai.replace(/\s+$/, "")) + "</code></pre>" +
-        '<div class="skf-actions"><button type="button" class="skf-btn" data-copy="ai">Copy lines</button>' +
-        '<a class="skf-btn" href="https://ai.skforecast.org/" target="_blank" rel="noopener" data-cta="skforecast-ai">skforecast-ai docs</a></div>') : "";
+        mini(c.forecast, "forecast"));
+      var ai = c.skforecast_ai ? more("ai", "Compare more models with skforecast-ai",
+        '<p><a href="https://ai.skforecast.org/" target="_blank" rel="noopener" data-cta="skforecast-ai">skforecast-ai</a>, a separate package, chooses the settings of each model from your data and tries more models. Add these lines after the script: same data, same test periods.</p>' +
+        mini(c.skforecast_ai, "ai")) : "";
       var mcp = c.agent ?
         '<div class="skf-opt2"><p><b>If it supports MCP</b> (Claude Code, Cursor, VS Code, Codex, Claude Desktop): connect the ' +
         '<a href="https://ai.skforecast.org/stable/user-guides/mcp-server.html" target="_blank" rel="noopener" data-cta="mcp">skforecast-ai MCP server</a>' +
-        " and ask it in plain language. It runs the comparison with tools and returns the script that ran.</p>" +
-        '<div class="skf-say">' + esc(c.agent) + "</div>" +
-        '<p class="skf-caption">The file, the column names and the horizon are examples: change them to yours.</p>' +
-        '<div><button type="button" class="skf-btn" data-copy="agent">Copy message</button></div></div>' : "";
+        " and ask it in plain language:</p>" +
+        '<div class="skf-say skf-copyable">' + esc(c.agent) +
+        '<button type="button" class="skf-copy icon" data-copy="agent" aria-label="Copy message" title="Copy message">' +
+        ICON_COPY + "</button></div>" +
+        '<p class="skf-caption">Change the file, the column names and the horizon to yours.</p></div>' : "";
       elScript.innerHTML =
         "<h3>" + esc(D.script_title) + "</h3>" +
         '<p class="skf-intro">' + esc(D.script_intro[kind]) + "</p>" +
         '<div class="skf-window">' + bar + '<button type="button" data-copy="code">Copy</button></div>' +
         "<pre><code>" + html + "</code></pre></div>" +
-        '<p class="skf-caption">Runs as it is, with the sample data it includes: every script is tested each time it changes. ' +
-        esc(c.needs) + "</p>" +
+        '<p class="skf-caption">Runs as it is with its sample data. ' + esc(c.needs) + "</p>" +
         '<div class="skf-actions"><button type="button" class="skf-btn primary" data-copy="code">Copy script</button>' +
-        '<a class="skf-btn" href="' + D.colab + '" target="_blank" rel="noopener" data-copy="colab">Run it in Google Colab</a>' +
+        '<a class="skf-btn" href="' + D.colab + '" target="_blank" rel="noopener" data-copy="colab">Open in Colab</a>' +
         '<span class="skf-status" role="status"></span></div>' +
         '<p class="skf-next">Next step: <a href="../' + next[1] + '" data-cta="next">' + esc(next[0]) + "</a>.</p>" +
         forecast + ai +
         more("assistant", "Using an AI assistant?", mcp +
           '<div class="skf-opt2"><p><b>' + (c.agent ? "If it does not" : "Any assistant") +
-          "</b>: copy the script with instructions to adapt it to your data. The assistant is told to ask for a sample of your data first and to keep the forecasters as they are until the script runs.</p>" +
-          '<div><button type="button" class="skf-btn" data-copy="prompt">Copy script as a prompt</button></div></div>') +
+          '</b>: copy the script with instructions to adapt it to your data. ' +
+          '<button type="button" class="skf-copy icon in-text" data-copy="prompt" aria-label="Copy script as a prompt" title="Copy script as a prompt">' +
+          ICON_COPY + "</button></p></div>") +
         more("notes", "Good to know", "<ul>" + D.notes[kind].map(function (n) {
           return "<li>" + esc(n).replace(/`([^`]+)`/g, "<code>$1</code>") + "</li>";
         }).join("") + "</ul>") +
@@ -340,11 +392,10 @@
         }
         if (status) status.textContent = message || "";
         if (button.tagName !== "BUTTON") return;
-        var label = button.getAttribute("data-label") || button.textContent;
-        button.setAttribute("data-label", label);
-        button.textContent = "Copied ✓";
+        if (button.skfLabel === undefined) button.skfLabel = button.innerHTML;
+        button.innerHTML = button.classList.contains("icon") ? ICON_DONE : "Copied ✓";
         button.classList.add("copied");
-        setTimeout(function () { button.textContent = label; button.classList.remove("copied"); }, 1600);
+        setTimeout(function () { button.innerHTML = button.skfLabel; button.classList.remove("copied"); }, 1600);
       }
       try { navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(false); }); }
       catch (e) { done(false); }
@@ -375,10 +426,10 @@
     /* ---------- interaction ---------- */
     elRows.addEventListener("click", function (e) {
       if (e.target.closest(".skf-reset")) {
-        clear(); showImports = false; editing = null; open = {}; update(true);
+        clear(); folded = { imports: true, data: true }; editing = null; open = {}; update(true);
         track("finder_reset");
-        /* Back to the first question, in view and with the focus */
-        root.scrollIntoView({ block: "start" });
+        /* Back to the top of the page, with the focus on the first question */
+        window.scrollTo(0, 0);
         var firstOption = elRows.querySelector(".skf-opt");
         if (firstOption) firstOption.focus({ preventScroll: true });
         return;
@@ -406,6 +457,10 @@
         elAnswer.scrollIntoView({ block: "start", behavior: "smooth" });
       }
     });
+    elRows.addEventListener("mouseover", function (e) { showHelp(e, false); });
+    elRows.addEventListener("focusin", function (e) { showHelp(e, false); });
+    elRows.addEventListener("mouseout", function (e) { showHelp(e, true); });
+    elRows.addEventListener("focusout", function (e) { showHelp(e, true); });
     elRows.addEventListener("keydown", function (e) {
       var b = e.target.closest(".skf-opt"); if (!b) return;
       var dir = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!dir) return;
@@ -433,9 +488,11 @@
         t.parentElement.innerHTML = useful ? "Thanks for telling us." :
           'Thanks for telling us. If something failed or was not clear, <a href="https://github.com/skforecast/skforecast/issues/new?title=Feedback%20on%20%22Which%20forecaster%20should%20I%20use%3F%22" target="_blank" rel="noopener" data-cta="issue">tell us what</a>.';
       } else if (t.classList.contains("skf-fold")) {
-        showImports = !showImports;
+        var block = t.getAttribute("data-fold");
+        folded[block] = !folded[block];
         renderScript();
-        var fold = elScript.querySelector(".skf-fold"); if (fold) fold.focus();
+        var fold = elScript.querySelector('.skf-fold[data-fold="' + block + '"]');
+        if (fold) fold.focus();
       } else {
         track("finder_cta", { target: t.getAttribute("data-cta") });
       }

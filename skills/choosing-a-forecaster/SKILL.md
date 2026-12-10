@@ -61,7 +61,7 @@ Pass the same `TimeSeriesFold(refit=True, fixed_train_size=False)` to every back
 | A number, several series | `ForecasterRecursiveMultiSeries` with LightGBM and `ForecasterFoundation` with Chronos-2 | `ForecasterEquivalentDate`, one per series |
 | A category | `ForecasterRecursiveClassifier` with a LightGBM classifier | The category one season before (`y.shift(season)`) |
 
-If you know variables in advance (holidays, promotions, prices), pass them as `exog` to the forecasters. ARIMA is run without them.
+If you know variables in advance (holidays, promotions, prices), pass them as `exog` to the forecasters you compare. The baseline does not use them.
 
 Chronos-2 is `FoundationModel("autogluon/chronos-2-small")` (Apache-2.0, no training). LightGBM is the model the user trains and shapes with their own variables.
 
@@ -83,7 +83,7 @@ Evidence (26 public datasets, MASE, every model using all the data before each t
 | One series, variables known in advance | 5 of 7 | 1 of 7 |
 | Several series | 8 of 10 | 2 of 10 |
 
-Chronos-2 did not do worse than the baseline in any dataset. With an automatic search of 20 trials, LightGBM had a lower error than Chronos-2 in 7 of 33 cases. In the 8 monthly and quarterly datasets with one series, ARIMA had a lower error than LightGBM in 6. Domain features and knowledge of the problem are not measured: on a given dataset a trained model can still win.
+Chronos-2 did not do worse than the baseline in any dataset. With an automatic search of 20 trials, LightGBM had a lower error than Chronos-2 in 7 of 33 cases. In the 8 monthly and quarterly datasets with one series, ARIMA had a lower error than LightGBM in 7. Domain features and knowledge of the problem are not measured: on a given dataset a trained model can still win.
 <!-- FORECASTER-FINDER:END -->
 
 The rest of this skill says which forecaster class fits each shape of data and

@@ -7,7 +7,7 @@ Generate everything the forecaster finder publishes from its single source
 - The generated blocks of docs/quick-start/choose-a-forecaster.md (evidence,
   rules and an example script), which are the page without JavaScript.
 - The rules block of skills/choosing-a-forecaster/SKILL.md.
-- first_comparison.ipynb, the notebook that "Run it in Google Colab" opens.
+- first_comparison.ipynb, the notebook that "Open in Colab" opens.
 
 Before writing, every distinct script (it includes its sample data) is run in
 an empty namespace, as pasted into a new notebook, followed by the lines that
@@ -85,7 +85,10 @@ def evidence():
     runs = pd.read_csv(STUDY / "rules_runs.csv")
     tuned = pd.read_csv(STUDY / "rules_tuned.csv")
     clf = pd.read_csv(STUDY / "extra_classification.csv").set_index("model")
+    # ARIMA as the scripts run it: with the variables known in advance where the
+    # dataset has them (`arima_exog`), like LightGBM and Chronos-2
     low = runs[(runs.n_series == 1) & runs.freq.isin(["monthly", "quarterly"])]
+    low = low.assign(arima=low.arima_exog.fillna(low.arima))
     low = low.groupby("dataset")[["fm", "ml", "arima"]].mean()
     names = {"one series, nothing known in advance": ("one-none", "One series, nothing known in advance"),
              "one series, known in advance": ("one-known", "One series, variables known in advance"),
@@ -130,11 +133,10 @@ def evidence_markdown(facts):
     s, t = facts["stats"], facts["search"]
     clf, rule = facts["category"]["classifier"], facts["category"]["rule"]
     return (
-        f"Each model was run with the same backtesting on {facts['datasets']} public datasets, "
-        "with every model using all the data before each test period. The error is the MASE "
-        "(the mean absolute error, scaled so that datasets can be compared). Each row counts "
-        "datasets, not runs. Some datasets are in more than one row, with and without their "
-        f"known variables or with one and several series, so the rows add up to "
+        f"Each model was run with the same backtesting on {facts['datasets']} public datasets "
+        "and compared by its MASE (the mean absolute error, scaled so that datasets can be "
+        "compared). Some datasets are in more than one row (with and without their known "
+        "variables, with one and several series), so the rows add up to "
         f"{sum(r['datasets'] for r in facts['table'])} cases.\n\n"
         "| Your data | Datasets | Lower error: Chronos-2 | Lower error: LightGBM "
         "| LightGBM worse than the baseline |\n"
@@ -145,7 +147,8 @@ def evidence_markdown(facts):
         f"{t['pairs']} cases and had a lower error than Chronos-2 in {t['lightgbm_ahead']}.\n"
         f"- In the {s['datasets']} monthly and quarterly datasets with one series, ARIMA had a "
         f"lower error than LightGBM in {s['arima_ahead_of_lightgbm']} and than Chronos-2 in "
-        f"{s['arima_ahead_of_chronos']}.\n"
+        f"{s['arima_ahead_of_chronos']}. One of them has variables known in advance, and ARIMA "
+        "uses them like the other two models.\n"
         "- For a category there is one test, on an hourly dataset with three categories: "
         f"the classifier was right {clf.accuracy:.0%} of the time and the simple rule "
         f"{rule.accuracy:.0%}. Counting each category equally, {clf.balanced_accuracy:.0%} "
@@ -179,7 +182,7 @@ def rules_markdown(link):
     return (
         "| Your data | Forecasters to compare | Baseline |\n|:--|:--|:--|\n" + rows + "\n\n"
         "If you know variables in advance (holidays, promotions, prices), pass them as `exog` "
-        "to the forecasters. ARIMA is run without them."
+        "to the forecasters you compare. The baseline does not use them."
     )
 
 
@@ -290,7 +293,6 @@ def page_data(facts):
         }
     data = {
         "rows": finder.ROWS, "notes": finder.NOTES,
-        "intro": finder.INTRO.format(datasets=facts["datasets"]),
         "script_title": finder.SCRIPT_TITLE, "script_intro": finder.SCRIPT_INTRO,
         "colab": finder.COLAB,
         "next": finder.NEXT,

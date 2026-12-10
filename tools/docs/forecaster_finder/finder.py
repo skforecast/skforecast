@@ -15,10 +15,14 @@ here by `benchmarks/forecaster_finder/study.py --snippet`.
 
 from __future__ import annotations
 
+# Each option is (value, label, example). The page shows one small line under the
+# options of a question: the example of the option under the pointer or of the
+# chosen one, or the `hint` of the question when there is none.
 ROWS = [
     {
         "id": "target",
         "text": "What do you want to forecast?",
+        "hint": "A number: sales. A category: low or high",
         "options": [
             ("number", "A number", "Sales, energy demand, website visits"),
             ("category", "A category", "Low, medium or high demand; failure or no failure"),
@@ -27,8 +31,7 @@ ROWS = [
     {
         "id": "series",
         "text": "How many time series?",
-        "hint": "A time series is one column of values recorded over time, such as the "
-                "daily sales of one store.",
+        "hint": "A time series is one column of values over time",
         "options": [
             ("one", "One", "The total sales of a company"),
             ("several", "Several", "The sales of each store or each product"),
@@ -37,25 +40,24 @@ ROWS = [
     },
     {
         "id": "freq",
-        "text": "Your data has one value per...",
-        "hint": "skforecast calls this the frequency of the series.",
+        "text": "One value per...",
+        "hint": "The frequency of your data",
         "options": [
             ("hourly", "Hour", ""),
             ("daily", "Day", ""),
             ("weekly", "Week", ""),
             ("monthly", "Month", ""),
             ("quarterly", "Quarter", ""),
-            ("other", "Something else", "15 minutes, a year..."),
+            ("other", "Other", "15 minutes, a year..."),
         ],
     },
     {
         "id": "extra",
-        "text": "Will you know anything else in advance?",
-        "hint": "Things that affect the values and that you know for future dates. "
-                "skforecast calls them exogenous variables.",
+        "text": "Variables known in advance?",
+        "hint": "Other data you know for future dates (exogenous variables)",
         "options": [
             ("yes", "Yes", "Holidays, planned promotions, prices, weather forecasts"),
-            ("no", "No", "Choose this too if you only know them up to today, like sensor readings"),
+            ("no", "No", "Also if you only know them up to today, like sensor readings"),
         ],
     },
 ]
@@ -83,7 +85,7 @@ FREQ = {
                       window=None, calendar='["quarter"]',
                       season_text="same quarter the year before", min_history=24, history_text="6 years"),
 }
-# "Something else": the daily settings, marked as values to edit
+# "Other": the daily settings, marked as values to edit
 FREQ["other"] = dict(FREQ["daily"], season_text="value one season before", edit=True,
                      history_text=None)
 
@@ -104,31 +106,23 @@ ML = "ml"
 FM = "foundation"
 
 HEADLINE = "Compare two forecasters: LightGBM and Chronos-2"
-HEADLINE_STATS = ", and keep ARIMA as a reference"
+HEADLINE_STATS = ", with ARIMA as a reference"
 HEADLINE_CATEGORY = "Start with a machine learning classifier and compare it with a simple rule"
-
-INTRO = (
-    "We tested each kind of model on {datasets} public datasets, always with the same "
-    "backtesting, to see where each one works best. Your answers pick a starting point; "
-    "the comparison on your own data decides."
-)
 
 # One plain sentence per result. The figures behind each one are on the section
 # "How we chose these rules"; build.py fails if the results of the study stop
 # supporting a sentence (CHECKS in build.py).
 REASON = {
-    "one-none": "In our tests on single series like yours, Chronos-2 was usually the most "
-                "accurate without any setup, and LightGBM often needed work on its features "
-                "to beat the baseline.",
-    "one-known": "In our tests Chronos-2 was ahead more often, also with variables known in "
-                 "advance, but this is where LightGBM came closest and sometimes won.",
+    "one-none": "In our tests Chronos-2 was usually the most accurate without any setup, and "
+                "LightGBM often needed work on its features to beat the baseline.",
+    "one-known": "In our tests Chronos-2 was ahead more often, but with known variables "
+                 "LightGBM came closest and sometimes won.",
     "several": "In our tests with several series Chronos-2 was ahead more often, and "
                "LightGBM won in some datasets.",
     "stats": "ARIMA is the classic reference for monthly and quarterly data: in our tests it "
-             "often did better than LightGBM out of the box.",
-    "category": "A classifier is the model for categories. In our one test it was not "
-                "clearly better than the simple rule, so check that it beats the rule on "
-                "your data.",
+             "often beat LightGBM out of the box.",
+    "category": "In our one test the classifier was not clearly better than the simple "
+                "rule: check that it beats the rule on your data.",
 }
 
 NOTES = {
@@ -180,13 +174,10 @@ COLAB = ("https://colab.research.google.com/github/skforecast/skforecast/blob/ma
 # to compare, and the script is that comparison
 SCRIPT_TITLE = "Run the comparison on your data"
 SCRIPT_INTRO = {
-    "number": "This script does it. It keeps your last periods apart as a test, forecasts "
-              "them with each model using only the data before, and prints the error of "
-              "each one: keep what beats the baseline.",
-    "category": "This script does it. It keeps your last periods apart as a test, forecasts "
-                "them with the classifier using only the data before, and prints how often "
-                "the classifier and the simple rule are right: keep the classifier only if "
-                "it beats the rule.",
+    "number": "It tests each model on your last periods and prints its error: keep what "
+              "beats the baseline.",
+    "category": "It tests the classifier on your last periods and prints how often it and "
+                "the simple rule are right: keep the classifier only if it beats the rule.",
 }
 
 
@@ -197,10 +188,12 @@ def blocks(a: dict) -> dict:
     adds something, so the box is built as the user answers.
 
     skforecast provides forecasters, so each block is headed by its
-    forecaster class (with the link to its user guide), then the model it
-    wraps. While the number of series is not known, the block of LightGBM
-    shows its two possible forecasters. The baseline, which is the same in
-    every case, is a line under the blocks.
+    forecaster class, then the model it wraps and one short sentence with
+    its role (the model you train, or the one that needs no training),
+    followed on the page by the link to its user guide. While the number of
+    series is not known, the block of LightGBM shows its two possible
+    forecasters. The baseline, which is the same in every case, is a line
+    under the blocks.
     """
     target = a.get("target")
     missing = [r["id"] for r in ROWS if r["id"] not in a
@@ -210,23 +203,21 @@ def blocks(a: dict) -> dict:
                 "complete": False, "outline": []}
     f = FREQ.get(a.get("freq"))
     season = f["season_text"] if f else None
-    exog = a.get("extra") == "yes"
     out = []
 
-    def block(role, forecasters, model, text, tags=()):
+    def block(forecasters, model, text):
         out.append({
-            "role": role, "model": model, "text": text, "tags": list(tags),
+            "model": model, "text": text,
             "forecasters": [{"cls": cls, "guide": GUIDES[cls], "when": when}
                             for cls, when in forecasters],
         })
 
     if target == "category":
         headline = HEADLINE_CATEGORY
-        block("You train it", [("ForecasterRecursiveClassifier", "")],
-              "with a LightGBM classifier", "Machine learning classifier trained on your data.",
-              ["uses your known variables"] if exog else [])
+        block([("ForecasterRecursiveClassifier", "")], "with a LightGBM classifier",
+              "You train it on your data.")
         baseline = {"cls": None, "guide": None,
-                    "text": "Always compared with a simple rule: the category "
+                    "text": "Simple rule to beat: the category "
                             + ("one season before" if f is None or f.get("edit")
                                else "of the " + season) + "."}
     else:
@@ -236,22 +227,19 @@ def blocks(a: dict) -> dict:
               "several": [("ForecasterRecursiveMultiSeries", "")]}.get(
                   series, [("ForecasterRecursive", "one series"),
                            ("ForecasterRecursiveMultiSeries", "several series")])
-        tags = ["uses your known variables"] if exog else []
         # Two candidates with different roles, in no order of preference: the
         # sentence under them says which one is usually ahead (REASON)
-        block("You train it", ml, "with LightGBM",
-              ("One machine learning model for all your series" if series == "several" else
-               "Machine learning model trained on your data")
-              + ": add your own variables, explain it, tune it.", tags)
-        block("No training", [("ForecasterFoundation", "")], "with Chronos-2",
-              "Foundation model, ready to use. Usually the most accurate before any tuning.",
-              tags)
+        block(ml, "with LightGBM",
+              "One model you train on all your series." if series == "several" else
+              "You train it on your data.")
+        block([("ForecasterFoundation", "")], "with Chronos-2",
+              "Pre-trained: it needs no training.")
         if series == "one" and a.get("freq") in ("monthly", "quarterly"):
             headline += HEADLINE_STATS
-            block("Reference", [("ForecasterStats", "")], "with ARIMA", "Classic statistical model.")
+            block([("ForecasterStats", "")], "with ARIMA", "Classic statistical reference.")
         # The baseline is the same in every case: a line under the blocks, not a block
         baseline = {"cls": "ForecasterEquivalentDate", "guide": GUIDES["ForecasterEquivalentDate"],
-                    "text": "Always compared with a seasonal baseline"
+                    "text": "Baseline to beat"
                             + (", one per series" if series == "several" else "") + ": the "
                             + (season or "value one season before") + "."}
     return {"headline": headline, "blocks": out, "baseline": baseline, "missing": missing,
@@ -662,10 +650,11 @@ def render(a: dict, leaf: dict, n: int | None = None) -> str:
             imp["skforecast.stats"] = {"Arima"}
             imp["skforecast.model_selection"].add("backtesting_stats")
             blocks.append(
-                f"# {k}. Statistical reference: ARIMA with automatic order selection\n"
+                f"# {k}. Statistical reference: ARIMA with automatic order selection"
+                + (" and exog" if use_exog else "") + "\n"
                 f"arima = ForecasterStats(estimator=Arima(order=None, seasonal_order=None, m=season))\n"
                 f"error, _ = backtesting_stats(\n"
-                f"    arima, y=y, cv=cv, metric=metric,\n"
+                f"    arima, y=y{exog_arg}, cv=cv, metric=metric,\n"
                 f"    suppress_warnings=True,  # convergence notices of the orders it tries\n"
                 f")\n"
                 + show("ARIMA")
@@ -768,8 +757,8 @@ def forecast_snippet(a: dict, leaf: dict) -> str:
     ]
     if not category:
         if leaf["stats"]:
-            lines += ["arima.fit(y=y, suppress_warnings=True)  # ARIMA",
-                      "print(arima.predict(steps=steps))"]
+            lines += [f"arima.fit(y=y{fit_exog}, suppress_warnings=True)  # ARIMA",
+                      f"print(arima.predict(steps=steps{pred_exog}))"]
         lines += [
             f"chronos.fit(series={'series' if several else 'y'}{fit_exog})  # Chronos-2",
             f"print(chronos.predict(steps=steps{pred_exog}))",
