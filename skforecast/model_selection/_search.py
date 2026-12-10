@@ -45,6 +45,7 @@ from ..model_selection._utils import (
     _drop_series_too_short_refit,
     _SearchWarnings,
     _skip_trial,
+    _warn_n_jobs_study_optimize,
     _optimize_study,
     select_n_jobs_backtesting,
     N_EVALUATED_NAME,
@@ -820,7 +821,8 @@ def bayesian_search_forecaster(
         Additional keyword arguments (key, value mappings) to pass to study.optimize().
         The trials whose evaluation raises an error are marked as failed and
         skipped, also when `catch` is passed (its errors are kept). An error in
-        `search_space` stops the search.
+        `search_space` stops the search. `n_jobs` is ignored with an
+        `IgnoredArgumentWarning`: the trials are evaluated one at a time.
 
     Returns
     -------
@@ -1067,6 +1069,7 @@ def bayesian_search_forecaster(
             )
 
     kwargs_study_optimize = kwargs_study_optimize.copy() if kwargs_study_optimize is not None else {}
+    _warn_n_jobs_study_optimize(kwargs_study_optimize)
     if show_progress:
         kwargs_study_optimize['show_progress_bar'] = True
     else:
@@ -2099,7 +2102,8 @@ def bayesian_search_forecaster_multiseries(
         Additional keyword arguments (key, value mappings) to pass to study.optimize().
         The trials whose evaluation raises an error are marked as failed and
         skipped, also when `catch` is passed (its errors are kept). An error in
-        `search_space` stops the search.
+        `search_space` stops the search. `n_jobs` is ignored with an
+        `IgnoredArgumentWarning`: the trials are evaluated one at a time.
 
     Returns
     -------
@@ -2439,6 +2443,7 @@ def bayesian_search_forecaster_multiseries(
             )
     
     kwargs_study_optimize = kwargs_study_optimize.copy() if kwargs_study_optimize is not None else {}
+    _warn_n_jobs_study_optimize(kwargs_study_optimize)
     if show_progress:
         kwargs_study_optimize['show_progress_bar'] = True
     else:
@@ -2757,7 +2762,8 @@ def bayesian_search_foundation(
         Additional keyword arguments passed to `study.optimize()`.
         The trials whose evaluation raises an error are marked as failed and
         skipped, also when `catch` is passed (its errors are kept). An error in
-        `search_space` stops the search.
+        `search_space` stops the search. `n_jobs` is ignored with an
+        `IgnoredArgumentWarning`: the trials are evaluated one at a time.
 
     Returns
     -------
@@ -2935,6 +2941,7 @@ def bayesian_search_foundation(
     kwargs_study_optimize = (
         kwargs_study_optimize.copy() if kwargs_study_optimize is not None else {}
     )
+    _warn_n_jobs_study_optimize(kwargs_study_optimize)
     if show_progress:
         kwargs_study_optimize["show_progress_bar"] = True
     else:

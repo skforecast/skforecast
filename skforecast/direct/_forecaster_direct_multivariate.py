@@ -31,6 +31,7 @@ from ..exceptions import (
 from ..utils import _pandas_compat as compat
 from ..utils import (
     _all_samples_removed_message,
+    _exog_to_numpy,
     _prefers_c_contiguous_X,
     _warn_nan_training_rows_direct,
     initialize_lags,
@@ -59,6 +60,8 @@ from ..utils import (
     cast_catboost_categorical_columns,
     _get_catboost_cat_feature_indices,
     manage_warnings,
+    _escape_control_chars,
+    _escape_html,
     get_style_repr_html,
     _build_predict_function,
     _check_differentiation_last_values,
@@ -119,7 +122,13 @@ class ForecasterDirectMultiVariate(ForecasterBase):
     categorical_features : str, list, default 'auto'
         Specifies which exogenous variables should be treated as categorical
         features. Categorical features are encoded using an `OrdinalEncoder`
-        internally managed by the forecaster.
+        internally managed by the forecaster. If the estimator supports
+        categorical features natively (LightGBM, CatBoost, XGBoost and
+        scikit-learn HistGradientBoosting), it is also configured to treat
+        them as categorical. This is not done when the estimator is a
+        scikit-learn Pipeline, since its previous steps may transform the
+        columns: the categorical features reach its last step with their
+        ordinal encoding, as numeric columns.
 
         - If `'auto'`: after applying `transformer_exog`, any column with a
         non-numeric dtype is treated as categorical.
@@ -686,7 +695,7 @@ class ForecasterDirectMultiVariate(ForecasterBase):
             f"Forecaster id: {self.forecaster_id} \n"
         )
 
-        return info
+        return _escape_control_chars(info)
 
     def _repr_html_(self) -> str:
         """
@@ -717,23 +726,23 @@ class ForecasterDirectMultiVariate(ForecasterBase):
             <details open>
                 <summary>General Information</summary>
                 <ul>
-                    <li><strong>Estimator:</strong> {type(self.estimator).__name__}</li>
-                    <li><strong>Target series (level):</strong> {self.level}</li>
-                    <li><strong>Lags:</strong> {self.lags}</li>
-                    <li><strong>Window features:</strong> {self.window_features_names}</li>
-                    <li><strong>Calendar features:</strong> {self.calendar_features_names}</li>
-                    <li><strong>Window size:</strong> {self.window_size}</li>
-                    <li><strong>Maximum steps to predict:</strong> {self.max_step}</li>
-                    <li><strong>Exogenous included:</strong> {self.exog_in_}</li>
-                    <li><strong>Categorical features:</strong> {self.categorical_features}</li>
-                    <li><strong>Weight function included:</strong> {self.weight_func is not None}</li>
-                    <li><strong>Differentiation order:</strong> {self.differentiation}</li>
-                    <li><strong>Drop NaN from series:</strong> {self.dropna_from_series}</li>
-                    <li><strong>Creation date:</strong> {self.creation_date}</li>
-                    <li><strong>Last fit date:</strong> {self.fit_date}</li>
-                    <li><strong>Skforecast version:</strong> {self.skforecast_version}</li>
-                    <li><strong>Python version:</strong> {self.python_version}</li>
-                    <li><strong>Forecaster id:</strong> {self.forecaster_id}</li>
+                    <li><strong>Estimator:</strong> {_escape_html(type(self.estimator).__name__)}</li>
+                    <li><strong>Target series (level):</strong> {_escape_html(self.level)}</li>
+                    <li><strong>Lags:</strong> {_escape_html(self.lags)}</li>
+                    <li><strong>Window features:</strong> {_escape_html(self.window_features_names)}</li>
+                    <li><strong>Calendar features:</strong> {_escape_html(self.calendar_features_names)}</li>
+                    <li><strong>Window size:</strong> {_escape_html(self.window_size)}</li>
+                    <li><strong>Maximum steps to predict:</strong> {_escape_html(self.max_step)}</li>
+                    <li><strong>Exogenous included:</strong> {_escape_html(self.exog_in_)}</li>
+                    <li><strong>Categorical features:</strong> {_escape_html(self.categorical_features)}</li>
+                    <li><strong>Weight function included:</strong> {_escape_html(self.weight_func is not None)}</li>
+                    <li><strong>Differentiation order:</strong> {_escape_html(self.differentiation)}</li>
+                    <li><strong>Drop NaN from series:</strong> {_escape_html(self.dropna_from_series)}</li>
+                    <li><strong>Creation date:</strong> {_escape_html(self.creation_date)}</li>
+                    <li><strong>Last fit date:</strong> {_escape_html(self.fit_date)}</li>
+                    <li><strong>Skforecast version:</strong> {_escape_html(self.skforecast_version)}</li>
+                    <li><strong>Python version:</strong> {_escape_html(self.python_version)}</li>
+                    <li><strong>Forecaster id:</strong> {_escape_html(self.forecaster_id)}</li>
                 </ul>
             </details>
             <details>
@@ -744,17 +753,17 @@ class ForecasterDirectMultiVariate(ForecasterBase):
                 <summary>Data Transformations</summary>
                 <ul>
                     <li><strong>Transformer for series:</strong> {transformer_series}</li>
-                    <li><strong>Transformer for exog:</strong> {self.transformer_exog}</li>
+                    <li><strong>Transformer for exog:</strong> {_escape_html(self.transformer_exog)}</li>
                 </ul>
             </details>
             <details>
                 <summary>Training Information</summary>
                 <ul>
-                    <li><strong>Target series (level):</strong> {self.level}</li>
+                    <li><strong>Target series (level):</strong> {_escape_html(self.level)}</li>
                     <li><strong>Multivariate series:</strong> {series_names_in_}</li>
-                    <li><strong>Training range:</strong> {self.training_range_.to_list() if self.is_fitted else 'Not fitted'}</li>
-                    <li><strong>Training index type:</strong> {str(self.index_type_).split('.')[-1][:-2] if self.is_fitted else 'Not fitted'}</li>
-                    <li><strong>Training index frequency:</strong> {self.index_freq_.freqstr if hasattr(self.index_freq_, 'freqstr') else str(self.index_freq_) if self.is_fitted else 'Not fitted'}</li>
+                    <li><strong>Training range:</strong> {_escape_html(self.training_range_.to_list() if self.is_fitted else 'Not fitted')}</li>
+                    <li><strong>Training index type:</strong> {_escape_html(str(self.index_type_).split('.')[-1][:-2] if self.is_fitted else 'Not fitted')}</li>
+                    <li><strong>Training index frequency:</strong> {_escape_html(self.index_freq_.freqstr if hasattr(self.index_freq_, 'freqstr') else str(self.index_freq_) if self.is_fitted else 'Not fitted')}</li>
                 </ul>
             </details>
             <details>
@@ -766,7 +775,7 @@ class ForecasterDirectMultiVariate(ForecasterBase):
             <details>
                 <summary>Fit Kwargs</summary>
                 <ul>
-                    {self.fit_kwargs}
+                    {_escape_html(self.fit_kwargs)}
                 </ul>
             </details>
             <p>
@@ -1214,7 +1223,7 @@ class ForecasterDirectMultiVariate(ForecasterBase):
             X_train_exog_names_out_ = exog.columns.to_list()
             exog_dtypes_out_ = get_exog_dtypes(exog=exog)
 
-            exog = exog.to_numpy()
+            exog = _exog_to_numpy(exog)
 
             if len_exog == len_series:
                 if not exog_index.equals(series_index):
@@ -2406,9 +2415,10 @@ class ForecasterDirectMultiVariate(ForecasterBase):
             # missing values: it is skipped when the values, which are extracted
             # anyway, cannot have them (integer or boolean array) or are a float
             # array without NaN.
-            exog_values = exog.to_numpy()
+            exog_dtypes = exog.dtypes.tolist()
+            exog_values = _exog_to_numpy(exog, dtypes=exog_dtypes)
             if not (
-                exog.dtypes.tolist() == list(self.exog_dtypes_out_.values())
+                exog_dtypes == list(self.exog_dtypes_out_.values())
                 and exog.columns.tolist() == list(self.exog_dtypes_out_)
             ):
                 check_exog_dtypes(exog=exog)

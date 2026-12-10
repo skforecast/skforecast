@@ -1,22 +1,32 @@
 # Unit test fit ForecasterRecursiveMultiSeries
 # ==============================================================================
+import json
+import os
+import pickle
 import re
+import subprocess
+import sys
+import textwrap
+import warnings
+from pathlib import Path
 import pytest
 from pytest import approx
 import numpy as np
 import pandas as pd
 from sklearn.compose import ColumnTransformer
+from sklearn.compose import TransformedTargetRegressor
 from sklearn.linear_model import LinearRegression
 from sklearn.ensemble import HistGradientBoostingRegressor
 from sklearn.impute import SimpleImputer
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 from sklearn.preprocessing import OneHotEncoder
+from sklearn.preprocessing import FunctionTransformer
 from catboost import CatBoostRegressor
 from lightgbm import LGBMRegressor
 from xgboost import XGBRegressor
 
-from skforecast.exceptions import MissingExogWarning
+from skforecast.exceptions import DataTypeWarning, MissingExogWarning
 from skforecast.preprocessing import RollingFeatures, CalendarFeatures
 from ....recursive import ForecasterRecursiveMultiSeries
 
@@ -1314,6 +1324,76 @@ def test_fit_no_categoricals_with_supported_estimators(estimator):
 
 
 @pytest.mark.parametrize(
+    "estimator, check_fn",
+    [
+        (
+            CatBoostRegressor(
+                iterations=10, random_seed=123, verbose=0,
+                allow_writing_files=False
+            ),
+            lambda model: model.get_cat_feature_indices() == []
+        ),
+        (
+            LGBMRegressor(verbose=-1, random_state=123),
+            lambda model: (
+                model.booster_.params.get('categorical_column') is None
+                and model.booster_.pandas_categorical is None
+            )
+        ),
+        (
+            XGBRegressor(random_state=123),
+            lambda model: model.get_params()['feature_types'] is None
+        ),
+        (
+            HistGradientBoostingRegressor(random_state=123),
+            lambda model: (
+                model.get_params()['categorical_features'] == 'from_dtype'
+                and model.is_categorical_ is None
+            )
+        ),
+    ],
+    ids=['CatBoostRegressor', 'LGBMRegressor', 'XGBRegressor', 'HistGradientBoostingRegressor']
+)
+def test_fit_does_not_configure_categorical_features_when_estimator_is_Pipeline(
+    estimator, check_fn
+):
+    """
+    Test that fit does not configure native categorical features when the
+    estimator is a Pipeline, whatever its last step is (CatBoostRegressor,
+    LGBMRegressor, XGBRegressor, HistGradientBoostingRegressor): the previous
+    steps may transform the columns, so the categorical exogenous variable and
+    the series identifier of `encoding='ordinal_category'` reach the last step
+    with their ordinal encoding, as numeric columns.
+    """
+    series = {
+        'l1': pd.Series(np.arange(20, dtype=float)),
+        'l2': pd.Series(np.arange(20, dtype=float))
+    }
+    exog = pd.DataFrame({
+        'exog_num': np.arange(100, 120, dtype=float),
+        'exog_cat': pd.Categorical(['a', 'b'] * 10)
+    })
+
+    forecaster = ForecasterRecursiveMultiSeries(
+        estimator=make_pipeline(StandardScaler(), estimator),
+        lags=3,
+        encoding='ordinal_category',
+        transformer_series=None,
+        categorical_features='auto'
+    )
+    forecaster.fit(series=series, exog=exog, suppress_warnings=True)
+
+    assert forecaster.is_fitted
+    assert forecaster.categorical_features_names_in_ == ['exog_cat']
+    assert 'exog_cat' in forecaster.X_train_features_names_out_
+    assert '_level_skforecast' in forecaster.X_train_features_names_out_
+    assert check_fn(forecaster.estimator[-1])
+
+    # fit_kwargs must not be mutated
+    assert forecaster.fit_kwargs == {}
+
+
+@pytest.mark.parametrize(
     "exog_format",
     ['wide', 'dict'],
     ids=lambda exog_format: f'exog_format: {exog_format}'
@@ -1361,3 +1441,496 @@ def test_fit_and_predict_when_exog_index_is_descending(exog_format):
     assert forecaster.exog_in_
     assert forecaster.exog_names_in_ == ['exog_1']
     pd.testing.assert_frame_equal(results, expected)
+
+
+@pytest.mark.parametrize(
+    "estimator",
+    [
+        CatBoostRegressor(iterations=2, verbose=0, allow_writing_files=False),
+        make_pipeline(
+            StandardScaler(),
+            CatBoostRegressor(iterations=2, verbose=0, allow_writing_files=False)
+        ),
+    ],
+    ids=["CatBoostRegressor", "Pipeline"]
+)
+def test_fit_replaces_fitted_CatBoost_estimator_with_unfitted_clone(estimator):
+    """
+    Test that the first fit keeps the estimator object and that a CatBoost
+    estimator that is already fitted, also as the last step of a Pipeline or in
+    a forecaster copied with pickle, is replaced with a clone before it is
+    fitted again. No categorical features are used: CatBoost can block when a
+    fitted model with categorical features is fitted again.
+    """
+    forecaster = ForecasterRecursiveMultiSeries(estimator=estimator, lags=3)
+    estimator_new = forecaster.estimator
+    forecaster.fit(series=series_wide_range)
+    estimator_first_fit = forecaster.estimator
+    forecaster_copy = pickle.loads(pickle.dumps(forecaster))
+    estimator_copy = forecaster_copy.estimator
+    forecaster.fit(series=series_wide_range)
+    forecaster_copy.fit(series=series_wide_range)
+
+    assert estimator_first_fit is estimator_new
+    assert forecaster.estimator is not estimator_first_fit
+    assert forecaster_copy.estimator is not estimator_copy
+    assert forecaster.is_fitted
+    assert forecaster_copy.is_fitted
+
+
+@pytest.mark.parametrize(
+    "estimator",
+    [LinearRegression(), LGBMRegressor(n_estimators=2, verbose=-1)],
+    ids=lambda estimator: f"estimator: {type(estimator).__name__}"
+)
+def test_fit_keeps_estimator_object_when_fitted_again_and_not_CatBoost(estimator):
+    """
+    Test that an estimator that is not a CatBoost model is fitted again without
+    being replaced with a clone.
+    """
+    forecaster = ForecasterRecursiveMultiSeries(estimator=estimator, lags=3)
+    estimator_new = forecaster.estimator
+    forecaster.fit(series=series_wide_range)
+    forecaster.fit(series=series_wide_range)
+
+    assert forecaster.estimator is estimator_new
+
+
+def test_fit_predict_output_when_CatBoost_with_categorical_features_fitted_again():
+    """
+    Test that a forecaster with a CatBoost estimator and categorical features
+    that is fitted again, the same object or a copy made with pickle, predicts
+    as a new forecaster fitted with the same data. With categorical features,
+    CatBoost does not give the model of a new object when a fitted model is
+    fitted again, and `predict` can block forever with a copy, so the fits run
+    in a subprocess with a time limit.
+    """
+    code = textwrap.dedent("""
+        import json
+        import pickle
+        import numpy as np
+        import pandas as pd
+        from catboost import CatBoostRegressor
+        from skforecast.recursive import ForecasterRecursiveMultiSeries
+
+        rng = np.random.RandomState(7)
+        n = 260
+        index = pd.date_range("2020-01-01", periods=n, freq="D")
+        codes = rng.permutation(np.arange(n) % 6)
+        effect = np.array([5.0, -3.0, 9.0, 0.0, -8.0, 2.0])
+        l1 = effect[codes] + rng.normal(scale=0.3, size=n)
+        exog = pd.DataFrame(
+            {"c": pd.Categorical(codes), "x": rng.normal(size=n)}, index=index
+        )
+        l2 = 0.5 * effect[codes] + rng.normal(scale=0.3, size=n)
+        series = pd.DataFrame({"l1": l1, "l2": l2}, index=index)
+
+        def create_forecaster():
+            return ForecasterRecursiveMultiSeries(
+                estimator=CatBoostRegressor(
+                    iterations=30, depth=3, verbose=0, thread_count=1,
+                    random_seed=1, allow_writing_files=False
+                ),
+                lags=3,
+                encoding="ordinal"
+            )
+
+        forecaster = create_forecaster()
+        forecaster.fit(series=series.iloc[:200], exog=exog.iloc[:200])
+        forecasters = {
+            "new": create_forecaster(),
+            "pickle": pickle.loads(pickle.dumps(forecaster)),
+            "same": forecaster
+        }
+        predictions = {}
+        for name, forecaster in forecasters.items():
+            forecaster.fit(series=series.iloc[50:250], exog=exog.iloc[50:250])
+            predictions[name] = forecaster.predict(
+                steps=5, exog=exog.iloc[250:255]
+            )["pred"].to_list()
+        print(json.dumps(predictions))
+    """)
+    repo_root = Path(__file__).resolve().parents[4]
+
+    result = subprocess.run(
+        [sys.executable, "-c", code],
+        capture_output = True,
+        encoding       = "utf-8",
+        errors         = "replace",
+        cwd            = repo_root,
+        env            = {**os.environ, "PYTHONPATH": str(repo_root)},
+        timeout        = 120
+    )
+
+    assert result.returncode == 0, result.stderr
+    predictions = json.loads(result.stdout.splitlines()[-1])
+
+    # NOTE: CatBoost results with categorical features change between platforms
+    # (Linux, macOS), so the expected values are not hardcoded. They are the
+    # predictions of a new forecaster fitted with the same data in the subprocess.
+    expected = np.array(predictions["new"])
+
+    assert expected.shape == (10,)
+    np.testing.assert_array_almost_equal(predictions["same"], expected)
+    np.testing.assert_array_almost_equal(predictions["pickle"], expected)
+
+
+exog_category = pd.DataFrame(
+    {'exog_1': exog_wide_range['exog_1'].to_numpy(),
+     'exog_cat': pd.Categorical([10, 20, 30, 40, 50] * 10),
+     'exog_cat_2': pd.Categorical([3, 1, 2, 0, 4] * 10)}
+)
+
+
+class LinearRegressionSpy(LinearRegression):
+    """
+    LinearRegression that stores a copy of the matrix it is fitted with.
+    """
+
+    def fit(self, X, y, sample_weight=None):
+        self.X_fit_ = X.copy()
+        return super().fit(X, y, sample_weight=sample_weight)
+
+
+@pytest.mark.parametrize(
+    "categorical_features",
+    [None, ['exog_cat_2']],
+    ids=lambda cf: f'categorical_features: {cf}'
+)
+def test_fit_DataTypeWarning_when_category_exog_not_in_categorical_features(
+    categorical_features
+):
+    """
+    Test DataTypeWarning is issued when an exogenous variable of dtype
+    category is not included in `categorical_features`.
+    """
+    forecaster = ForecasterRecursiveMultiSeries(
+                     estimator            = LinearRegression(),
+                     lags                 = 3,
+                     categorical_features = categorical_features
+                 )
+    not_managed = ['exog_cat', 'exog_cat_2'] if categorical_features is None else ['exog_cat']
+
+    warn_msg = re.escape(
+        f"The exogenous variables {not_managed} have dtype `category` but "
+        f"are not included in `categorical_features`, so the forecaster does "
+        f"not encode them: the estimator receives their values, not their "
+        f"category codes. To let the forecaster handle them as categorical "
+        f"features, include them in `categorical_features` or use "
+        f"`categorical_features='auto'`."
+    )
+    with pytest.warns(DataTypeWarning, match=warn_msg):
+        forecaster.fit(series=series_wide_range, exog=exog_category)
+
+
+@pytest.mark.parametrize(
+    "categorical_features",
+    ['auto', ['exog_cat', 'exog_cat_2']],
+    ids=lambda cf: f'categorical_features: {cf}'
+)
+def test_fit_no_DataTypeWarning_when_category_exog_in_categorical_features(
+    categorical_features
+):
+    """
+    Test that no DataTypeWarning is issued when the exogenous variables of
+    dtype category are encoded by the forecaster.
+    """
+    forecaster = ForecasterRecursiveMultiSeries(
+                     estimator            = LinearRegression(),
+                     lags                 = 3,
+                     categorical_features = categorical_features
+                 )
+
+    with warnings.catch_warnings(record=True) as record:
+        warnings.simplefilter('always')
+        forecaster.fit(series=series_wide_range, exog=exog_category)
+
+    assert not [w for w in record if issubclass(w.category, DataTypeWarning)]
+
+
+@pytest.mark.parametrize(
+    "column",
+    [pd.Categorical(['a', 'b', 'c', 'd', 'e'] * 10),
+     pd.Categorical(['1', '2', '3', '4', '5'] * 10)],
+    ids=['text', 'numeric strings']
+)
+def test_fit_TypeError_when_category_exog_not_numeric_not_in_categorical_features(
+    column
+):
+    """
+    Test TypeError is raised in `fit`, with the name of the column, when an
+    exogenous variable of dtype category whose categories are not numbers is
+    not included in the list of `categorical_features`. The DataTypeWarning of
+    the columns passed with their values is not issued before the error.
+    """
+    exog = exog_category.assign(exog_cat=column)
+    forecaster = ForecasterRecursiveMultiSeries(
+                     estimator            = LinearRegression(),
+                     lags                 = 3,
+                     categorical_features = ['exog_cat_2']
+                 )
+
+    err_msg = re.escape(
+        "The exogenous variables ['exog_cat'] have dtype `category` and their "
+        "categories are not numbers, so they cannot be passed to the "
+        "estimator with their values. Include them in `categorical_features`, "
+        "or use `categorical_features='auto'`, so that the forecaster encodes "
+        "them."
+    )
+    with warnings.catch_warnings(record=True) as record:
+        warnings.simplefilter("always")
+        with pytest.raises(TypeError, match=err_msg):
+            forecaster.fit(series=series_wide_range, exog=exog)
+
+    assert not [w for w in record if issubclass(w.category, DataTypeWarning)]
+
+
+@pytest.mark.parametrize(
+    "categorical_features",
+    [None, ['exog_cat_2']],
+    ids=lambda cf: f'categorical_features: {cf}'
+)
+@pytest.mark.parametrize(
+    "encoding",
+    ['ordinal', 'ordinal_category'],
+    ids=lambda encoding: f'encoding: {encoding}'
+)
+def test_fit_estimator_receives_values_of_category_exog_not_in_categorical_features(
+    encoding, categorical_features
+):
+    """
+    Test that the estimator is fitted with a DataFrame where an exogenous
+    variable of dtype category that is not included in `categorical_features`
+    has its values (10, 20...) as float, not its codes, as in `predict`. The
+    series identifier of `encoding='ordinal_category'` keeps its dtype, the
+    exog of the user is not modified and `create_train_X_y` returns the
+    matrix the estimator is fitted with.
+    """
+    exog = exog_category.copy()
+    exog_copy = exog.copy()
+    forecaster = ForecasterRecursiveMultiSeries(
+                     estimator            = LinearRegressionSpy(),
+                     lags                 = 3,
+                     encoding             = encoding,
+                     categorical_features = categorical_features
+                 )
+    forecaster.fit(series=series_wide_range, exog=exog, suppress_warnings=True)
+    X_fit = forecaster.estimator.X_fit_
+    X_train, _ = forecaster.create_train_X_y(
+        series=series_wide_range, exog=exog, suppress_warnings=True
+    )
+
+    level_dtype = 'category' if encoding == 'ordinal_category' else 'float64'
+    assert isinstance(X_fit, pd.DataFrame)
+    assert X_fit.columns.to_list() == forecaster.X_train_features_names_out_
+    assert X_fit.columns.to_list() == [
+        'lag_1', 'lag_2', 'lag_3', '_level_skforecast', 'exog_1', 'exog_cat',
+        'exog_cat_2'
+    ]
+    assert X_fit.dtypes.astype(str).to_list() == [
+        'float64', 'float64', 'float64', level_dtype, 'float64', 'float64',
+        'float64'
+    ]
+    assert X_fit.shape == (94, 7)
+    np.testing.assert_array_equal(
+        X_fit['exog_cat'].to_numpy()[:5], np.array([40., 50., 10., 20., 30.])
+    )
+    np.testing.assert_array_equal(
+        X_fit['exog_cat_2'].to_numpy()[:5], np.array([0., 4., 3., 1., 2.])
+    )
+    assert X_fit['_level_skforecast'].to_list() == [0] * 47 + [1] * 47
+    pd.testing.assert_frame_equal(X_train, X_fit)
+    pd.testing.assert_frame_equal(exog, exog_copy)
+
+
+@pytest.mark.parametrize(
+    "cat_features_constructor, fit_kwargs",
+    [(None, {'cat_features': ['exog_cat']}),
+     (None, {'cat_features': [5]}),
+     ((5,), None),
+     (('exog_cat',), None)],
+    ids=['fit_kwargs by name', 'fit_kwargs by position',
+         'constructor by position', 'constructor by name']
+)
+def test_fit_predict_when_CatBoost_cat_features_set_by_the_user_and_category_exog(
+    cat_features_constructor, fit_kwargs
+):
+    """
+    Test fit and predict with `categorical_features=None`, an exogenous
+    variable of dtype category whose values (10, 20...) are not its codes and
+    a CatBoostRegressor where the user sets the column as categorical, by name
+    or by position, in `fit_kwargs` or in the constructor. CatBoost receives
+    the values of the column in `fit` and in `predict`, so the predictions are
+    those obtained when the column is passed as integers.
+    """
+    exog = exog_category[['exog_1', 'exog_cat']]
+    exog_predict = exog.copy()
+    exog_predict.index = pd.RangeIndex(start=50, stop=100)
+
+    forecaster = ForecasterRecursiveMultiSeries(
+                     estimator            = CatBoostRegressor(
+                                                iterations=10, random_seed=123,
+                                                verbose=0, thread_count=1,
+                                                allow_writing_files=False,
+                                                cat_features=cat_features_constructor
+                                            ),
+                     lags                 = 3,
+                     encoding             = 'ordinal',
+                     categorical_features = None,
+                     fit_kwargs           = fit_kwargs
+                 )
+    forecaster.fit(series=series_wide_range, exog=exog, suppress_warnings=True)
+    predictions = forecaster.predict(steps=5, exog=exog_predict)
+
+    forecaster_int = ForecasterRecursiveMultiSeries(
+                         estimator            = CatBoostRegressor(
+                                                    iterations=10, random_seed=123,
+                                                    verbose=0, thread_count=1,
+                                                    allow_writing_files=False
+                                                ),
+                         lags                 = 3,
+                         encoding             = 'ordinal',
+                         categorical_features = None,
+                         fit_kwargs           = {'cat_features': [5]}
+                     )
+    forecaster_int.fit(
+        series=series_wide_range, exog=exog.astype({'exog_cat': int})
+    )
+    predictions_int = forecaster_int.predict(
+        steps=5, exog=exog_predict.astype({'exog_cat': int})
+    )
+
+    assert forecaster.estimator.get_cat_feature_indices() == [5]
+    pd.testing.assert_frame_equal(predictions, predictions_int)
+
+
+@pytest.mark.parametrize(
+    "cat_features_constructor, fit_kwargs",
+    [(None, {'cat_features': ['exog_1']}),
+     (None, {'cat_features': [4]}),
+     (('exog_1',), None),
+     ((4,), None)],
+    ids=['fit_kwargs by name', 'fit_kwargs by position',
+         'constructor by name', 'constructor by position']
+)
+def test_fit_TypeError_when_CatBoost_cat_features_column_has_non_integer_values(
+    cat_features_constructor, fit_kwargs
+):
+    """
+    Test TypeError is raised in `fit`, with the name of the column, when the
+    user sets as categorical feature of a CatBoostRegressor, in `fit_kwargs`
+    or in the constructor, a column whose values are not integers. Its values
+    are not truncated to integers.
+    """
+    forecaster = ForecasterRecursiveMultiSeries(
+                     estimator            = CatBoostRegressor(
+                                                iterations=10, random_seed=123,
+                                                verbose=0, thread_count=1,
+                                                allow_writing_files=False,
+                                                cat_features=cat_features_constructor
+                                            ),
+                     lags                 = 3,
+                     encoding             = 'ordinal',
+                     categorical_features = None,
+                     fit_kwargs           = fit_kwargs
+                 )
+
+    err_msg = re.escape(
+        "The column 'exog_1' is included in `cat_features` of the CatBoost "
+        "estimator, but its values are not integers. CatBoost only accepts "
+        "integers or strings as categorical features. Remove it from "
+        "`cat_features`, or include it in `categorical_features` so that the "
+        "forecaster encodes it."
+    )
+    with pytest.raises(TypeError, match=err_msg):
+        forecaster.fit(
+            series=series_wide_range, exog=exog_category[['exog_1', 'exog_cat']],
+            suppress_warnings=True
+        )
+
+
+@pytest.mark.parametrize(
+    "estimator",
+    [HistGradientBoostingRegressor(max_iter=5, monotonic_cst={'lag_1': 1}),
+     XGBRegressor(n_estimators=5, monotone_constraints={'lag_1': 1}),
+     XGBRegressor(
+         n_estimators=5,
+         interaction_constraints=[['lag_1', 'lag_2'], ['lag_3']]
+     )],
+    ids=['HistGradientBoostingRegressor monotonic_cst',
+         'XGBRegressor monotone_constraints',
+         'XGBRegressor interaction_constraints']
+)
+def test_fit_predict_when_estimator_params_refer_to_features_by_name(estimator):
+    """
+    Test that the parameters of the estimator that refer to the features by
+    name (monotonic and interaction constraints) work: the estimator is fitted
+    with a DataFrame, so it knows the names of the features. With a monotonic
+    constraint, the predictions of the estimator do not decrease with `lag_1`.
+    """
+    forecaster = ForecasterRecursiveMultiSeries(
+                     estimator = estimator,
+                     lags      = 3,
+                     encoding  = 'ordinal'
+                 )
+    forecaster.fit(series=series_wide_range)
+    predictions = forecaster.predict(steps=3)
+
+    feature_names = ['lag_1', 'lag_2', 'lag_3', '_level_skforecast']
+    assert forecaster.X_train_features_names_out_ == feature_names
+    assert list(forecaster.estimator.feature_names_in_) == feature_names
+    assert predictions.shape == (6, 2)
+    assert not predictions['pred'].isna().any()
+
+    params = forecaster.estimator.get_params()
+    if params.get('monotonic_cst') or params.get('monotone_constraints'):
+        X_grid = pd.DataFrame(
+                     {'lag_1': np.linspace(0, 1, 20),
+                      'lag_2': 0.5,
+                      'lag_3': 0.5,
+                      '_level_skforecast': 0}
+                 )
+        predictions_grid = forecaster.estimator.predict(X_grid)
+        assert np.all(np.diff(predictions_grid) >= 0)
+        assert predictions_grid[-1] > predictions_grid[0]
+
+
+@pytest.mark.parametrize(
+    "estimator, get_model",
+    [(TransformedTargetRegressor(
+          regressor=LGBMRegressor(n_estimators=5, verbose=-1, random_state=123)
+      ),
+      lambda estimator: estimator.regressor_),
+     (make_pipeline(
+          FunctionTransformer(),
+          LGBMRegressor(n_estimators=5, verbose=-1, random_state=123)
+      ),
+      lambda estimator: estimator[-1])],
+    ids=['TransformedTargetRegressor', 'Pipeline']
+)
+def test_fit_level_is_categorical_in_wrapped_LGBMRegressor_when_ordinal_category(
+    estimator, get_model
+):
+    """
+    Test that, with `encoding='ordinal_category'`, a LGBMRegressor inside a
+    TransformedTargetRegressor or a Pipeline that keeps its input receives the
+    series identifier `_level_skforecast` as a column of dtype category and
+    treats it as a categorical feature. The forecaster does not configure the
+    categorical features of a wrapped estimator, LightGBM detects the column
+    by its dtype since the estimator is fitted with a DataFrame.
+    """
+    forecaster = ForecasterRecursiveMultiSeries(
+                     estimator = estimator,
+                     lags      = 3,
+                     encoding  = 'ordinal_category'
+                 )
+    forecaster.fit(series=series_wide_range)
+    predictions = forecaster.predict(steps=3)
+    model = get_model(forecaster.estimator)
+
+    assert model.booster_.pandas_categorical == [[0, 1]]
+    assert model.booster_.feature_name() == [
+        'lag_1', 'lag_2', 'lag_3', '_level_skforecast'
+    ]
+    assert predictions.shape == (6, 2)
+    assert not predictions['pred'].isna().any()

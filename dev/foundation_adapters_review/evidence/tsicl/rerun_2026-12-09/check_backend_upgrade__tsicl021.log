@@ -1,0 +1,12 @@
+tsicl=0.2.1 checkpoint=tsicl-v1.ckpt torch=2.14.1+cu130 numpy=2.5.5 python=3.13.18
+Checkpoint 'tsicl-v1.ckpt' not cached.
+ Downloading from Hugging Face Hub (taharnbl/TS-ICL).
+
+  smooth_no_exog: first row [34.6114, 35.2894, 35.8102]
+  smooth_exog: first row [34.7935, 35.2469, 35.6224]
+  nan_in_context: first row [34.5298, 35.2015, 35.7284]
+  counts: first row [2.4967, 5.017, 8.4194]
+  signed: first row [-0.2349, 0.0851, 0.4065]
+  ragged_a: first row [34.6114, 35.2894, 35.8102]
+  ragged_b: first row [-0.2498, 0.0871, 0.4122]
+  counts forecast is integer-valued: False | min: 0.9095683097839355

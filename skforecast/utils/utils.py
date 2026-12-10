@@ -7,24 +7,20 @@
 
 from __future__ import annotations
 from copy import copy, deepcopy
-import dis
-from functools import lru_cache, partial
+from functools import lru_cache
+import html
 from importlib.metadata import PackageNotFoundError, version
 from importlib.util import find_spec
 import inspect
 import math
 import os
 from packaging.requirements import Requirement
-from pathlib import Path
 import platform
 import sys
-import textwrap
 from typing import Any, Callable
 import uuid
 import warnings
-import zoneinfo
 import joblib
-import pickle
 import numpy as np
 import pandas as pd
 from scipy.special import comb
@@ -44,12 +40,9 @@ from ..exceptions import (
     MissingExogWarning,
     MissingValuesWarning,
     ResidualsUsageWarning,
-    SaveLoadSkforecastWarning,
-    SkforecastVersionWarning,
     UnknownLevelWarning,
     InputTypeWarning
 )
-from ._warnings import manage_warnings
 
 # sklearn estimators that natively support NaN values in the input features.
 # Tree-based models gained this support in scikit-learn 1.3 (decision trees),
@@ -81,6 +74,22 @@ _SKLEARN_C_CONTIGUOUS_ESTIMATORS = frozenset({
     'LinearRegression',
     'Ridge',
 })
+
+# Nullable (masked) dtypes of pandas that `_exog_to_numpy` converts to float.
+# Listed with their public classes: their common base class is private.
+_NULLABLE_NUMERIC_DTYPES = (
+    pd.BooleanDtype,
+    pd.Int8Dtype,
+    pd.Int16Dtype,
+    pd.Int32Dtype,
+    pd.Int64Dtype,
+    pd.UInt8Dtype,
+    pd.UInt16Dtype,
+    pd.UInt32Dtype,
+    pd.UInt64Dtype,
+    pd.Float32Dtype,
+    pd.Float64Dtype,
+)
 
 # Appended (it starts with a space) to the errors raised when a timezone-aware
 # DatetimeIndex has no frequency. Empty with pandas 2, where `tz_convert`
@@ -623,11 +632,18 @@ def configure_estimator_categorical_features(
     CatBoostRegressor/CatBoostClassifier, XGBRegressor/XGBClassifier,
     HistGradientBoostingRegressor/HistGradientBoostingClassifier (sklearn).
 
+    If the estimator is a Pipeline, nothing is configured: `fit_kwargs` is
+    returned unchanged and the params of its steps are neither set nor reset.
+    The previous steps may transform, reorder or drop the columns, so the
+    column indices and the ordinal codes of the categorical features are not
+    guaranteed to reach the last step. The categorical features are passed
+    with their ordinal encoding, as for any other estimator.
+
     Parameters
     ----------
     estimator : object
-        Estimator object. If the estimator is a Pipeline, the last step is
-        used.
+        Estimator object. If the estimator is a Pipeline, native categorical
+        features are not configured.
     categorical_features_names_in_ : list, None
         Names of the categorical features. If `None` or empty, any previously
         set categorical configuration on the estimator is reset.
@@ -646,7 +662,7 @@ def configure_estimator_categorical_features(
     """
 
     if isinstance(estimator, Pipeline):
-        estimator = estimator[-1]
+        return fit_kwargs
 
     estimator_name = type(estimator).__name__
     module = type(estimator).__module__.split('.')[0]
@@ -745,8 +761,10 @@ def cast_catboost_categorical_columns(
     `-1` before casting. `-1` cannot collide with the encoder's output range
     (`0..n-1`) and is treated by CatBoost as a novel category.
 
-    No-op if `cat_features` is not in `fit_kwargs` or the estimator (or the
-    last step of a Pipeline) is not a CatBoost model.
+    No-op if `cat_features` is not in `fit_kwargs` or the estimator is not a
+    CatBoost model. A Pipeline is never cast, also when its last step is
+    CatBoost, since `configure_estimator_categorical_features` does not
+    configure native categorical features inside a Pipeline.
 
     Parameters
     ----------
@@ -758,7 +776,7 @@ def cast_catboost_categorical_columns(
         `'cat_features'` (a list of int indices) for the cast to run.
     estimator : object
         Estimator the matrix will be passed to. The cast only runs if this
-        is a CatBoost estimator (or a `Pipeline` whose last step is).
+        is a CatBoost estimator.
 
     Returns
     -------
@@ -771,10 +789,7 @@ def cast_catboost_categorical_columns(
     if 'cat_features' not in fit_kwargs:
         return X
 
-    target_estimator = estimator
-    if isinstance(target_estimator, Pipeline):
-        target_estimator = target_estimator[-1]
-    if type(target_estimator).__module__.split('.')[0] != 'catboost':
+    if type(estimator).__module__.split('.')[0] != 'catboost':
         return X
 
     cat_idx = np.asarray(fit_kwargs['cat_features'])
@@ -799,22 +814,33 @@ def cast_catboost_categorical_columns_dataframe(
     * `pandas.Categorical` — converted via `.cat.codes` (NaN -> -1 by default).
     * float (with NaN from the `OrdinalEncoder`) — `fillna(-1).astype(int)`.
 
-    No-op if `cat_features` is not in `fit_kwargs` or the estimator (or the
-    last step of a Pipeline) is not a CatBoost model.
+    The categorical columns are those of `cat_features` in `fit_kwargs` or,
+    if it is not there, those of the `cat_features` given by the user in the
+    constructor of the estimator. Both can contain positions or names.
+
+    A float column with values that are not integers raises a `TypeError`,
+    since the cast would truncate them.
+
+    No-op if there are no `cat_features` or the estimator is not a CatBoost
+    model. A Pipeline is never cast, also when its last step is CatBoost,
+    since `configure_estimator_categorical_features` does not configure
+    native categorical features inside a Pipeline.
 
     Parameters
     ----------
     X : pandas DataFrame
         Training matrix.
     fit_kwargs : dict
-        Keyword arguments to pass to `estimator.fit`. Must contain the key
-        `'cat_features'` (a list of int indices) for the cast to run.
+        Keyword arguments to pass to `estimator.fit`. If it contains the key
+        `'cat_features'` (positions or names of columns), those are the
+        columns that are cast.
     estimator : object
         Estimator the matrix will be passed to. The cast only runs if this
-        is a CatBoost estimator (or a `Pipeline` whose last step is).
+        is a CatBoost estimator. Its `cat_features` parameter is used when
+        `fit_kwargs` does not contain `'cat_features'`.
     feature_names : list of str
         Column names of `X` in positional order; used to translate the
-        integer indices in `fit_kwargs['cat_features']` to column labels.
+        integer indices of `cat_features` to column labels.
 
     Returns
     -------
@@ -824,22 +850,112 @@ def cast_catboost_categorical_columns_dataframe(
 
     """
 
-    if 'cat_features' not in fit_kwargs:
+    if type(estimator).__module__.split('.')[0] != 'catboost':
         return X
 
-    target_estimator = estimator
-    if isinstance(target_estimator, Pipeline):
-        target_estimator = target_estimator[-1]
-    if type(target_estimator).__module__.split('.')[0] != 'catboost':
+    cat_features = fit_kwargs.get('cat_features')
+    if cat_features is None:
+        cat_features = estimator.get_params().get('cat_features')
+    if cat_features is None or len(cat_features) == 0:
         return X
 
     X = X.copy()
-    cat_cols = [feature_names[i] for i in fit_kwargs['cat_features']]
+    cat_cols = [
+        col if isinstance(col, str) else feature_names[col]
+        for col in cat_features
+    ]
     for col in cat_cols:
         if hasattr(X[col].dtype, 'categories'):
             X[col] = X[col].cat.codes.astype(int)
         else:
+            if pd.api.types.is_float_dtype(X[col].dtype):
+                values = X[col].to_numpy(dtype=float, na_value=np.nan)
+                if not np.all(np.isnan(values) | (values == np.floor(values))):
+                    raise TypeError(
+                        f"The column '{col}' is included in `cat_features` of "
+                        f"the CatBoost estimator, but its values are not "
+                        f"integers. CatBoost only accepts integers or strings "
+                        f"as categorical features. Remove it from "
+                        f"`cat_features`, or include it in "
+                        f"`categorical_features` so that the forecaster "
+                        f"encodes it."
+                    )
             X[col] = X[col].fillna(-1).astype(int)
+
+    return X
+
+
+def _category_columns_to_values(
+    X: pd.DataFrame,
+    warn: bool = False
+) -> pd.DataFrame:
+    """
+    Replace the exogenous variables of dtype `category` of a matrix of
+    predictors `X` of `ForecasterRecursiveMultiSeries` by their values (their
+    categories, not their codes) as float, the values the estimator receives
+    in `predict`.
+
+    The categorical features encoded by the forecaster are float columns at
+    this point, so a column of dtype `category` is an exogenous variable that
+    is not included in `categorical_features` (`None`, or a list without it).
+    A pandas DataFrame with such a column gives its codes to estimators like
+    LightGBM or XGBoost, which would be fitted with the codes and predict
+    with the values. The series identifier of `encoding='ordinal_category'`
+    (`_level_skforecast`) is kept: its values are its codes.
+
+    Parameters
+    ----------
+    X : pandas DataFrame
+        Training or prediction values (predictors).
+    warn : bool, default False
+        If `True`, a `DataTypeWarning` names the columns that are replaced.
+
+    Returns
+    -------
+    X : pandas DataFrame
+        Matrix of predictors. The same object if there is nothing to replace,
+        otherwise a shallow copy with the columns replaced: the input is not
+        modified.
+
+    """
+
+    columns = [
+        col for col, dtype in X.dtypes.items()
+        if isinstance(dtype, pd.CategoricalDtype) and col != '_level_skforecast'
+    ]
+    if not columns:
+        return X
+
+    not_numeric = [
+        col for col in columns
+        if not (
+            pd.api.types.is_integer_dtype(X[col].cat.categories.dtype)
+            or pd.api.types.is_float_dtype(X[col].cat.categories.dtype)
+        )
+    ]
+    if not_numeric:
+        raise TypeError(
+            f"The exogenous variables {not_numeric} have dtype `category` and "
+            f"their categories are not numbers, so they cannot be passed to "
+            f"the estimator with their values. Include them in "
+            f"`categorical_features`, or use `categorical_features='auto'`, "
+            f"so that the forecaster encodes them."
+        )
+
+    if warn:
+        warnings.warn(
+            f"The exogenous variables {columns} have dtype `category` but are "
+            f"not included in `categorical_features`, so the forecaster does "
+            f"not encode them: the estimator receives their values, not their "
+            f"category codes. To let the forecaster handle them as "
+            f"categorical features, include them in `categorical_features` or "
+            f"use `categorical_features='auto'`.",
+            DataTypeWarning
+        )
+
+    X = X.copy(deep=False)
+    for col in columns:
+        X[col] = X[col].to_numpy(dtype=float, na_value=np.nan)
 
     return X
 
@@ -945,14 +1061,70 @@ def _get_catboost_cat_feature_indices(estimator: object) -> np.ndarray:
     return np.array(estimator.get_cat_feature_indices(), dtype=int)
 
 
+def _is_fitted_catboost(estimator: object) -> bool:
+    """
+    Check if an estimator is a CatBoost model (regressor or classifier) that is
+    already fitted. If the estimator is a scikit-learn Pipeline, its last step
+    is checked.
+
+    Parameters
+    ----------
+    estimator : object
+        Estimator or Pipeline.
+
+    Returns
+    -------
+    is_fitted_catboost : bool
+        `True` if the estimator, or the last step of the Pipeline, is a fitted
+        CatBoost model, also when it is a copy of one made with `pickle` or
+        `copy.deepcopy`.
+
+    Notes
+    -----
+    Workaround for a bug of CatBoost, seen in version 1.2.10. With categorical
+    features, fitting again a model that is already fitted does not give the
+    model of a new object, and a copy of a fitted model (`pickle`,
+    `copy.deepcopy`, the processes of a parallel backtesting) that is fitted
+    again can block `predict` forever or end the process. An unfitted clone is
+    not affected, so the forecasters that fit the same estimator object in
+    every `fit` replace it with a clone when this function returns `True`.
+
+    The case of the copy is reported in [1]_ (with version 1.2.8) and fixed in
+    the CatBoost repository after version 1.2.10. That fix trains into a new
+    model object, so it may also cover the model fitted twice without a copy,
+    but this has not been checked.
+
+    This function and its calls in `fit` can be removed when the CatBoost
+    versions with the bug (1.2.10 and earlier) are no longer supported. The
+    tests of `fit` and of backtesting with refit that compare a CatBoost model
+    with categorical features with a new forecaster must pass without them.
+
+    References
+    ----------
+    .. [1] Deepcopy of model with categorical features causes infinite hang
+           during prediction after refitting. CatBoost issue 2905.
+           https://github.com/catboost/catboost/issues/2905
+
+    """
+
+    if isinstance(estimator, Pipeline):
+        estimator = estimator[-1]
+    if type(estimator).__module__.split(".")[0] != "catboost":
+        return False
+
+    return estimator.is_fitted()
+
+
 def _get_estimator_categorical_set_params(
     forecaster: object
 ) -> dict[str, object]:
     """
     Return the current values of the estimator-level params that
     `configure_estimator_categorical_features` sets via `set_params` for
-    XGBoost and HistGradientBoosting estimators.  For all other estimators an
-    empty dict is returned so callers can treat this as a no-op.
+    XGBoost and HistGradientBoosting estimators.  For all other estimators,
+    including a Pipeline whose last step is one of them (nothing is configured
+    inside a Pipeline), an empty dict is returned so callers can treat this as
+    a no-op.
 
     The function selects the estimator object that is actually mutated by
     `configure_estimator_categorical_features`:
@@ -979,9 +1151,6 @@ def _get_estimator_categorical_set_params(
     else:
         estimator = forecaster.estimator
 
-    if isinstance(estimator, Pipeline):
-        estimator = estimator[-1]
-
     module = type(estimator).__module__.split('.')[0]
     estimator_name = type(estimator).__name__
 
@@ -1006,7 +1175,8 @@ def _restore_estimator_categorical_set_params(
 ) -> None:
     """
     Restore the estimator-level params previously captured by
-    `_get_estimator_categorical_set_params`.  No-op when `params` is empty.
+    `_get_estimator_categorical_set_params`.  No-op when `params` is empty,
+    which is always the case when the estimator is a Pipeline.
 
     Parameters
     ----------
@@ -1024,9 +1194,6 @@ def _restore_estimator_categorical_set_params(
         estimator = forecaster.estimators_[1]
     else:
         estimator = forecaster.estimator
-
-    if isinstance(estimator, Pipeline):
-        estimator = estimator[-1]
 
     estimator.set_params(**params)
 
@@ -1137,6 +1304,94 @@ def get_exog_dtypes(
         exog_dtypes = exog.dtypes.to_dict()
     
     return exog_dtypes
+
+
+def _exog_to_numpy(
+    exog: pd.DataFrame,
+    dtypes: list | None = None
+) -> np.ndarray:
+    """
+    Values of `exog` as a numpy array that is never of dtype `object` when all
+    its columns are boolean, integer or float.
+
+    `DataFrame.to_numpy()` returns an `object` array when the dtypes of the
+    columns cannot be combined by numpy: a `bool` column next to numeric ones,
+    or nullable (`boolean`, `Int64`, `Float64`...) and pyarrow columns next to
+    any other column. An `object` array of numbers is slower and uses more
+    memory in the estimators, its missing values (`pd.NA`) cannot be converted
+    to float, and some estimators do not accept it.
+
+    The decision depends only on the dtypes, never on the values:
+
+    - If any column is not boolean, integer, float (numpy, nullable or
+    pyarrow) or a category with integer categories, the result is
+    `exog.to_numpy()`. Text, dates, timedeltas, categories with other
+    categories, complex and decimal numbers, and sparse columns are not
+    converted.
+    - Otherwise, if there is a nullable, pyarrow or category column, or
+    numpy booleans next to numpy integers or floats, the result is a float64
+    array where the missing values are NaN. The values of a category are
+    its categories, not its codes.
+    - Otherwise (numpy dtypes that numpy combines: all float, all integer,
+    integer and float, all boolean), the result is `exog.to_numpy()`.
+
+    Parameters
+    ----------
+    exog : pandas DataFrame
+        Exogenous variable/s included as predictor/s.
+    dtypes : list, default None
+        Dtypes of the columns of `exog`, in the same order
+        (`exog.dtypes.tolist()`). If `None`, they are extracted from `exog`.
+        It avoids extracting them twice when the caller already has them.
+
+    Returns
+    -------
+    exog_values : numpy ndarray
+        Values of `exog`.
+
+    Notes
+    -----
+    Integers above 2^53 are rounded when they are converted to float64, so
+    they are not recovered exactly when the array is cast back to the integer
+    dtype (as `create_train_X_y` and `create_predict_X` do). If the rounded
+    value is outside the range of the dtype (values next to 2^63 or 2^64),
+    the cast back overflows without error with a numpy dtype and raises a
+    `TypeError` with a nullable one.
+
+    """
+
+    if dtypes is None:
+        dtypes = exog.dtypes.tolist()
+
+    has_bool = False
+    has_number = False
+    has_extension = False
+    for dtype in dtypes:
+        if isinstance(dtype, np.dtype):
+            kind = dtype.kind
+            if kind in "iuf":
+                has_number = True
+            elif kind == "b":
+                has_bool = True
+            else:
+                return exog.to_numpy()
+        elif isinstance(dtype, _NULLABLE_NUMERIC_DTYPES):
+            has_extension = True
+        elif isinstance(dtype, pd.ArrowDtype):
+            if dtype.kind not in "biuf":
+                return exog.to_numpy()
+            has_extension = True
+        elif isinstance(dtype, pd.CategoricalDtype):
+            if not pd.api.types.is_integer_dtype(dtype.categories.dtype):
+                return exog.to_numpy()
+            has_extension = True
+        else:
+            return exog.to_numpy()
+
+    if has_extension or (has_bool and has_number):
+        return exog.to_numpy(dtype=float, na_value=np.nan)
+
+    return exog.to_numpy()
 
 
 def check_exog_dtypes(
@@ -1293,12 +1548,77 @@ def check_interval(
             )
 
 
+def _check_exog_range_index_start(
+    exog_name: str,
+    exog_index: pd.RangeIndex,
+    expected_index: pd.RangeIndex
+) -> None:
+    """
+    Check that an `exog` with a `RangeIndex` that is aligned with the
+    predictions by its index (`ForecasterRecursiveMultiSeries`) has no values
+    before the first step predicted. A `ValueError` is raised otherwise.
+
+    The labels of a `RangeIndex` are positions, not dates, so an `exog` with
+    labels before the first step predicted can be one whose index was reset
+    (it starts at 0): aligning it by its index would use the values of other
+    steps without any warning. It cannot be told apart from an `exog` that
+    includes the values previous to the steps predicted, so both are rejected.
+
+    Parameters
+    ----------
+    exog_name : str
+        Name of `exog` used in the error message.
+    exog_index : pandas RangeIndex
+        Index of `exog`.
+    expected_index : pandas RangeIndex
+        Index of the steps predicted, from 1 to the last step. It is created
+        with `expand_index` from the index of `last_window`.
+
+    Returns
+    -------
+    None
+
+    """
+
+    if len(exog_index) == 0:
+        return
+
+    # NOTE: The earliest label, in the direction of the series, is compared
+    # instead of the first one, so the order of `exog` does not matter: one in
+    # descending order is aligned in the same way.
+    step = expected_index.step
+    first_step = expected_index[0]
+    earliest = exog_index.min() if step > 0 else exog_index.max()
+    if (earliest - first_step) * step >= 0:
+        return
+
+    new_index = (
+        f"pd.RangeIndex(start={first_step}, stop={first_step} + n)"
+        if step == 1
+        else f"pd.RangeIndex(start={first_step}, "
+             f"stop={first_step} + {step} * n, step={step})"
+    )
+    raise ValueError(
+        f"{exog_name} has values before the first step predicted.\n"
+        f"    Earliest index of {exog_name} : {earliest}.\n"
+        f"    First step predicted : {first_step}.\n"
+        f"With a RangeIndex, `exog` is aligned with the predictions by the "
+        f"labels of its index, not by position, and they would not match the "
+        f"steps predicted if the index was reset.\n"
+        f"    - If it includes values previous to the steps predicted, select "
+        f"the values from the first step, for example with "
+        f"`.loc[{first_step}:]`.\n"
+        f"    - If its index was reset, set an index that starts at the first "
+        f"step: `{new_index}`, where `n` is its number of rows."
+    )
+
+
 def _check_exog_alignment(
     exog_name: str,
     exog_index: pd.Index,
     expected_index: pd.Index,
     align_by_index: bool
-) -> None:
+) -> bool:
     """
     Check that `exog` has a value for each of the steps predicted.
 
@@ -1311,7 +1631,8 @@ def _check_exog_alignment(
     the dates of the steps predicted. A `MissingValuesWarning` is issued if
     some of them are missing, since their values are filled with NaN, and a
     `ValueError` is raised if its index has duplicated dates, since it cannot
-    be aligned.
+    be aligned. That a `RangeIndex` has no values before the first step
+    predicted must have already been checked.
 
     Parameters
     ----------
@@ -1329,7 +1650,8 @@ def _check_exog_alignment(
 
     Returns
     -------
-    None
+    has_warned : bool
+        `True` if a `MissingValuesWarning` was issued, `False` otherwise.
 
     """
 
@@ -1340,9 +1662,9 @@ def _check_exog_alignment(
     if len(exog_index) > 0 and exog_index[0] == expected_index[0]:
         if isinstance(expected_index, pd.RangeIndex):
             if exog_index.step == expected_index.step:
-                return
+                return False
         elif exog_index.freq is not None and exog_index.freq == expected_index.freq:
-            return
+            return False
 
     last_step = len(expected_index)
     # NOTE: If `exog` has fewer values than steps, a warning or an error has
@@ -1372,6 +1694,7 @@ def _check_exog_alignment(
                 f"Prediction method may fail.",
                 MissingValuesWarning
             )
+            return True
         else:
             raise ValueError(
                 f"{exog_name} must have consecutive values following the "
@@ -1388,6 +1711,8 @@ def _check_exog_alignment(
                 f"is the window used to predict (by default, the last window "
                 f"stored in the forecaster)."
             )
+
+    return False
 
 
 def check_predict_input(
@@ -1609,10 +1934,33 @@ def check_predict_input(
     last_window_to_check = last_window
     if forecaster_name != 'ForecasterStats' and len(last_window) > window_size:
         last_window_to_check = last_window_to_check.iloc[-window_size:]
-    if forecaster_name == 'ForecasterRecursiveMultiSeries':
-        last_window_to_check = last_window_to_check[levels]
-    elif forecaster_name in ['ForecasterDirectMultiVariate', 'ForecasterRnn']:
-        last_window_to_check = last_window_to_check[series_names_in_]
+    if forecaster_name in [
+        "ForecasterRecursiveMultiSeries",
+        "ForecasterDirectMultiVariate",
+        "ForecasterRnn"
+    ]:
+        names_to_check = (
+            levels if forecaster_name == 'ForecasterRecursiveMultiSeries'
+            else series_names_in_
+        )
+        # NOTE: The check of missing values does not depend on the order of
+        # the columns, so they are not selected when the names to check are
+        # the columns of `last_window`. Duplicated names do not matter: the
+        # selection takes every column with a selected name, so with the same
+        # set of names it also checks all the columns. Only for names of type
+        # `str` or `int`, in both lists: with other types, Python and pandas
+        # can match names differently (a list of booleans selects rows, `None`
+        # in an object index raises in pandas 3), and the selection keeps
+        # raising its error. The lengths are compared first.
+        check_all_columns = (
+            isinstance(names_to_check, list)
+            and len(names_to_check) == len(last_window_cols)
+            and set(map(type, names_to_check)) <= {str, int}
+            and set(map(type, last_window_cols)) <= {str, int}
+            and set(names_to_check) == set(last_window_cols)
+        )
+        if not check_all_columns:
+            last_window_to_check = last_window_to_check[names_to_check]
     # NOTE: `pd.isna` on the numpy values is faster than `DataFrame.isna` for
     # the few rows of the window. The rows are selected before `to_numpy`
     # because it copies the data and, with extension dtypes (nullable,
@@ -1687,16 +2035,41 @@ def check_predict_input(
         # by index and column, so missing values are filled with NaN and only a
         # warning is issued. The rest of forecasters use `exog` by position.
         align_by_index = forecaster_name in ['ForecasterRecursiveMultiSeries']
+        # NOTE: The same object can be the `exog` of several series, for
+        # example when a wide `exog` is shared by all series in backtesting.
+        # The checks only depend on the object, so one that passed them without
+        # warnings is not checked again. One that issued warnings is checked
+        # for each series, so each warning names its series as before.
+        exog_ids_checked = set()
         for exog_name, exog_to_check in exogs_to_check:
+
+            if id(exog_to_check) in exog_ids_checked:
+                continue
+            exog_has_warned = False
 
             if not isinstance(exog_to_check, (pd.Series, pd.DataFrame)):
                 raise TypeError(
                     f"{exog_name} must be a pandas Series or DataFrame. Got {type(exog_to_check)}"
                 )
 
+            # NOTE: Checked before the warnings about missing values: they say
+            # that the values are filled with NaN, and this error would follow.
+            # An index of another type raises its own error below.
+            if (
+                align_by_index
+                and isinstance(expected_index, pd.RangeIndex)
+                and isinstance(exog_to_check.index, pd.RangeIndex)
+            ):
+                _check_exog_range_index_start(
+                    exog_name      = exog_name,
+                    exog_index     = exog_to_check.index,
+                    expected_index = expected_index
+                )
+
             # NOTE: `exog` can be long and of any dtype, `DataFrame.isna` checks
             # each column in its own dtype without converting it to object.
             if exog_to_check.isna().to_numpy().any():
+                exog_has_warned = True
                 warnings.warn(
                     f"{exog_name} has missing values. Most of machine learning models "
                     f"do not allow missing values. Prediction method may fail.", 
@@ -1706,6 +2079,7 @@ def check_predict_input(
             # Check exog has many values as distance to max step predicted
             if len(exog_to_check) < last_step:
                 if align_by_index:
+                    exog_has_warned = True
                     warnings.warn(
                         f"{exog_name} doesn't have as many values as steps "
                         f"predicted, {last_step}. Missing values are filled "
@@ -1721,7 +2095,15 @@ def check_predict_input(
 
             # Check name/columns are in exog_names_in_
             if isinstance(exog_to_check, pd.DataFrame):
-                exog_columns = exog_to_check.columns.to_list()
+                # NOTE: When `exog` is aligned by index, its columns are only
+                # compared with `exog_names_in_` as a set, so the Index is used
+                # as is: converting it to a list is slower with the text
+                # columns of pandas >= 3 backed by `pyarrow`. The rest of
+                # forecasters keep the list, which the error message shows.
+                if align_by_index:
+                    exog_columns = exog_to_check.columns
+                else:
+                    exog_columns = exog_to_check.columns.to_list()
             else:
                 if exog_to_check.name is None:
                     raise ValueError(
@@ -1730,6 +2112,7 @@ def check_predict_input(
 
                 if exog_to_check.name not in exog_names_in_:
                     if align_by_index:
+                        exog_has_warned = True
                         warnings.warn(
                             f"'{exog_to_check.name}' was not observed during training. "
                             f"{exog_name} is ignored. Exogenous variables must be one "
@@ -1746,6 +2129,7 @@ def check_predict_input(
             col_missing = set(exog_names_in_).difference(exog_columns)
             if col_missing:
                 if align_by_index:
+                    exog_has_warned = True
                     warnings.warn(
                         f"{col_missing} not present in {exog_name}. All "
                         f"values will be NaN.",
@@ -1777,12 +2161,16 @@ def check_predict_input(
                     f"    Expected index : {expected_index[0]}."
                 )
 
-            _check_exog_alignment(
+            if _check_exog_alignment(
                 exog_name      = exog_name,
                 exog_index     = exog_index,
                 expected_index = expected_index,
                 align_by_index = align_by_index
-            )
+            ):
+                exog_has_warned = True
+
+            if not exog_has_warned:
+                exog_ids_checked.add(id(exog_to_check))
 
     # Checks ForecasterStats
     if forecaster_name == 'ForecasterStats':
@@ -3042,926 +3430,6 @@ def transform_dataframe(
     return df_transformed
 
 
-def _decompose_offset(offset: Any) -> Any:
-    """
-    Replace a generic `pandas.DateOffset` (e.g. `pd.DateOffset(days=7)`), which
-    skops cannot serialize, with a plain dict.
-
-    The other pandas offsets (e.g. `Day`, `MonthBegin` or `CustomBusinessDay`)
-    and any other value are returned unchanged.
-
-    Parameters
-    ----------
-    offset : object
-        Value to decompose.
-
-    Returns
-    -------
-    offset : object
-        Plain dict with the `n`, `normalize` and keyword arguments of the
-        `pandas.DateOffset`, or the value itself. The `offset_type_` key marks a
-        decomposed offset.
-
-    """
-
-    if type(offset) is pd.DateOffset:
-        offset = {
-            'offset_type_': 'DateOffset',
-            'n': offset.n,
-            'normalize': offset.normalize,
-            'kwds': offset.kwds,
-        }
-
-    return offset
-
-
-def _compose_offset(offset: Any) -> Any:
-    """
-    Rebuild a `pandas.DateOffset` from the dict produced by `_decompose_offset`.
-
-    Parameters
-    ----------
-    offset : object
-        Plain dict representation of the `pandas.DateOffset`, as returned by
-        `_decompose_offset`, or a value that was not decomposed.
-
-    Returns
-    -------
-    offset : object
-        Reconstructed `pandas.DateOffset`. A value that was not decomposed is
-        returned unchanged.
-
-    """
-
-    if isinstance(offset, dict) and offset.get('offset_type_') == 'DateOffset':
-        offset = pd.DateOffset(
-            n=offset['n'], normalize=offset['normalize'], **offset['kwds']
-        )
-
-    return offset
-
-
-def _decompose_index(index: pd.Index) -> dict[str, Any]:
-    """
-    Decompose a pandas Index into a plain dict that skops can serialize.
-
-    A `DatetimeIndex` stores its values as integers since the epoch (UTC)
-    together with their unit, time zone name and frequency, a `RangeIndex`
-    stores its `start`, `stop`, and `step`, and any other index type stores its
-    values as a list.
-
-    Parameters
-    ----------
-    index : pandas Index
-        Index to decompose.
-
-    Returns
-    -------
-    payload : dict
-        Plain dict representation of the index. The `index_type_` key
-        (`'datetime'`, `'range'`, or `'other'`) selects how it is rebuilt.
-
-    """
-
-    if isinstance(index, pd.DatetimeIndex):
-        # NOTE: The time zone is stored by name, since skops cannot serialize
-        # the time zone objects. A time zone that cannot be rebuilt from its
-        # name (e.g. from dateutil, or a datetime.timezone with a custom name)
-        # raises an error here, instead of failing or changing when loading.
-        tz = None if index.tz is None else str(index.tz)
-        tz_zoneinfo = isinstance(index.tz, zoneinfo.ZoneInfo)
-        if tz is not None:
-            try:
-                tz_rebuilt = zoneinfo.ZoneInfo(tz) if tz_zoneinfo else tz
-                is_rebuilt = (
-                    pd.DatetimeTZDtype(unit=index.unit, tz=tz_rebuilt) == index.dtype
-                )
-            except (KeyError, ValueError):
-                is_rebuilt = False
-            if not is_rebuilt:
-                raise ValueError(
-                    f"The time zone {index.tz!r} of the index cannot be saved with "
-                    f"backend='skops' because it cannot be rebuilt from its name "
-                    f"{tz!r}. Convert the index to a named time zone (e.g. "
-                    f"'Europe/Madrid') or use another backend."
-                )
-        payload = {
-            'index_type_': 'datetime',
-            'index': index.asi8,
-            'unit': index.unit,
-            'tz': tz,
-            'tz_zoneinfo': tz_zoneinfo,
-            'freq': _decompose_offset(index.freq),
-            'index_name': index.name,
-        }
-    elif isinstance(index, pd.RangeIndex):
-        payload = {
-            'index_type_': 'range',
-            'range': [index.start, index.stop, index.step],
-            'index_name': index.name,
-        }
-    else:
-        payload = {
-            'index_type_': 'other',
-            'index': index.to_list(),
-            'index_name': index.name,
-        }
-
-    return payload
-
-
-def _compose_index(payload: dict[str, Any]) -> pd.Index:
-    """
-    Rebuild a pandas Index from the dict produced by `_decompose_index`.
-
-    Parameters
-    ----------
-    payload : dict
-        Plain dict representation of the index, as returned by
-        `_decompose_index`.
-
-    Returns
-    -------
-    index : pandas Index
-        Reconstructed index, matching the original type: `DatetimeIndex` (with
-        its time zone and frequency restored), `RangeIndex`, or a generic
-        `Index`.
-
-    """
-
-    if payload['index_type_'] == 'datetime':
-        if 'unit' in payload:
-            values = np.asarray(payload['index'], dtype=np.int64)
-            index = pd.DatetimeIndex(values.view(f"M8[{payload['unit']}]"))
-            if payload['tz'] is not None:
-                tz = payload['tz']
-                if payload['tz_zoneinfo']:
-                    tz = zoneinfo.ZoneInfo(tz)
-                index = index.tz_localize('UTC').tz_convert(tz)
-        else:
-            # NOTE: Files saved with skforecast < 0.26 store the timestamps as
-            # strings, which only keep the UTC offset of each one. They are
-            # rebuilt with the offset of the first one (or without time zone).
-            index = pd.to_datetime(payload['index'], format='ISO8601', utc=True)
-            index = index.tz_convert(pd.Timestamp(payload['index'][0]).tz)
-        index = pd.DatetimeIndex(
-            index, freq=_compose_offset(payload['freq']), name=payload['index_name']
-        )
-    elif payload['index_type_'] == 'range':
-        start, stop, step = payload['range']
-        index = pd.RangeIndex(
-            start=start, stop=stop, step=step, name=payload['index_name']
-        )
-    else:
-        index = pd.Index(payload['index'], name=payload['index_name'])
-
-    return index
-
-
-def _decompose_pandas_object(
-    obj: pd.Series | pd.DataFrame | pd.Index
-) -> dict[str, Any]:
-    """
-    Decompose a pandas object into a plain dict that skops can serialize.
-
-    The values are kept as a numpy array (serialized natively by skops, preserving
-    dtype) and the index is decomposed with `_decompose_index`. The `object_type_`
-    marker records the original type so `_compose_pandas_object` can invert it.
-
-    Note that `to_numpy()` collapses a DataFrame to a single dtype, so per-column
-    dtypes are not preserved. This is fine for the attributes this is used on
-    (`last_window_` is homogeneous numeric, `training_range_` is an Index).
-
-    Parameters
-    ----------
-    obj : pandas Series, pandas DataFrame, pandas Index
-        Object to decompose.
-
-    Returns
-    -------
-    payload : dict
-        Plain dict representation of `obj`.
-
-    """
-
-    if isinstance(obj, pd.DataFrame):
-        payload = {
-            'object_type_': 'DataFrame',
-            'data': obj.to_numpy(),
-            'columns': obj.columns.to_list(),
-            **_decompose_index(obj.index),
-        }
-    elif isinstance(obj, pd.Series):
-        payload = {
-            'object_type_': 'Series',
-            'data': obj.to_numpy(),
-            'name': obj.name,
-            **_decompose_index(obj.index),
-        }
-    else:
-        payload = {
-            'object_type_': 'Index',
-            **_decompose_index(obj),
-        }
-
-    return payload
-
-
-def _compose_pandas_object(
-    payload: dict[str, Any]
-) -> pd.Series | pd.DataFrame | pd.Index:
-    """
-    Rebuild a pandas object from the dict produced by `_decompose_pandas_object`.
-
-    Parameters
-    ----------
-    payload : dict
-        Plain dict representation of the pandas object, including the
-        `object_type_` type marker.
-
-    Returns
-    -------
-    obj : pandas Series, pandas DataFrame, pandas Index
-        Reconstructed pandas object, matching the original type.
-
-    """
-
-    index = _compose_index(payload)
-
-    if payload['object_type_'] == 'DataFrame':
-        obj = pd.DataFrame(
-            data=payload['data'], index=index, columns=payload['columns']
-        )
-    elif payload['object_type_'] == 'Series':
-        obj = pd.Series(data=payload['data'], index=index, name=payload['name'])
-    else:
-        obj = index
-
-    return obj
-
-
-def _decompose_dtype(dtype: Any) -> Any:
-    """
-    Replace a pandas dtype that skops cannot serialize with a plain dict.
-
-    A `CategoricalDtype` stores its categories as a numpy ndarray and whether
-    they are ordered, while an `ArrowDtype` or a `DatetimeTZDtype` stores its
-    name. Any other dtype is returned unchanged.
-
-    Parameters
-    ----------
-    dtype : object
-        Dtype to decompose.
-
-    Returns
-    -------
-    dtype : object
-        Plain dict representation of the dtype, or the dtype itself if skops
-        can serialize it. The `dtype_type_` key (`'category'` or `'name'`)
-        selects how it is rebuilt.
-
-    """
-
-    if isinstance(dtype, pd.CategoricalDtype):
-        dtype = {
-            'dtype_type_': 'category',
-            'categories': dtype.categories.to_numpy(),
-            'ordered': dtype.ordered,
-        }
-    elif isinstance(dtype, (pd.ArrowDtype, pd.DatetimeTZDtype)):
-        dtype = {'dtype_type_': 'name', 'name': str(dtype)}
-
-    return dtype
-
-
-def _compose_dtype(dtype: Any) -> Any:
-    """
-    Rebuild a pandas dtype from the dict produced by `_decompose_dtype`.
-
-    Parameters
-    ----------
-    dtype : object
-        Plain dict representation of the dtype, as returned by
-        `_decompose_dtype`, or a dtype that was not decomposed.
-
-    Returns
-    -------
-    dtype : object
-        Reconstructed dtype. A dtype that was not decomposed is returned
-        unchanged.
-
-    """
-
-    if isinstance(dtype, dict) and dtype.get('dtype_type_') == 'category':
-        dtype = pd.CategoricalDtype(
-            categories=dtype['categories'], ordered=dtype['ordered']
-        )
-    elif isinstance(dtype, dict) and dtype.get('dtype_type_') == 'name':
-        dtype = pd.api.types.pandas_dtype(dtype['name'])
-
-    return dtype
-
-
-def _skops_decompose_forecaster(forecaster: object) -> object:
-    """
-    Return a shallow copy of a forecaster whose attributes that skops cannot
-    serialize are replaced with plain dicts. The forecaster itself is not
-    modified.
-
-    The decomposed attributes are:
-
-    - `last_window_` and `training_range_`, which may be a pandas object
-    (single-series forecasters) or a dict of pandas objects (multi-series
-    forecasters).
-    - `exog_dtypes_in_` and `exog_dtypes_out_`, whose categorical, pyarrow and
-    time zone aware dtypes are decomposed with `_decompose_dtype`.
-    - `index_freq_`, `offset` and `window_size`, when they are a generic
-    `pandas.DateOffset` (`offset` and `window_size` in `ForecasterEquivalentDate`).
-
-    Parameters
-    ----------
-    forecaster : Forecaster
-        Forecaster created with skforecast library.
-
-    Returns
-    -------
-    forecaster_decomposed : Forecaster
-        Shallow copy of the forecaster with the decomposed attributes.
-
-    """
-
-    forecaster_decomposed = copy(forecaster)
-    for attr in ('last_window_', 'training_range_'):
-        value = getattr(forecaster, attr, None)
-        if isinstance(value, dict):
-            value = {k: _decompose_pandas_object(v) for k, v in value.items()}
-        elif isinstance(value, (pd.Series, pd.DataFrame, pd.Index)):
-            value = _decompose_pandas_object(value)
-        else:
-            continue
-        setattr(forecaster_decomposed, attr, value)
-    for attr in ('exog_dtypes_in_', 'exog_dtypes_out_'):
-        value = getattr(forecaster, attr, None)
-        if isinstance(value, dict):
-            value = {k: _decompose_dtype(v) for k, v in value.items()}
-            setattr(forecaster_decomposed, attr, value)
-    for attr in ('index_freq_', 'offset', 'window_size'):
-        if hasattr(forecaster, attr):
-            value = _decompose_offset(getattr(forecaster, attr))
-            setattr(forecaster_decomposed, attr, value)
-
-    return forecaster_decomposed
-
-
-def _skops_reconstruct_forecaster(forecaster: object) -> None:
-    """
-    Rebuild the attributes of a forecaster decomposed by
-    `_skops_decompose_forecaster`.
-
-    Operates in place on `last_window_`, `training_range_`, `exog_dtypes_in_`,
-    `exog_dtypes_out_`, `index_freq_`, `offset` and `window_size`. The
-    `object_type_` marker key distinguishes a single decomposed object from a
-    multi-series dict of decomposed objects.
-
-    Parameters
-    ----------
-    forecaster : Forecaster
-        Forecaster loaded from a skops file.
-
-    Returns
-    -------
-    None
-
-    """
-
-    for attr in ('last_window_', 'training_range_'):
-        value = getattr(forecaster, attr, None)
-        if not isinstance(value, dict):
-            continue
-        if 'object_type_' in value and 'index_type_' in value:
-            value = _compose_pandas_object(value)
-        else:
-            value = {k: _compose_pandas_object(v) for k, v in value.items()}
-        setattr(forecaster, attr, value)
-    for attr in ('exog_dtypes_in_', 'exog_dtypes_out_'):
-        value = getattr(forecaster, attr, None)
-        if isinstance(value, dict):
-            value = {k: _compose_dtype(v) for k, v in value.items()}
-            setattr(forecaster, attr, value)
-    for attr in ('index_freq_', 'offset', 'window_size'):
-        if hasattr(forecaster, attr):
-            setattr(forecaster, attr, _compose_offset(getattr(forecaster, attr)))
-
-
-def _get_source_with_imports(fun: Callable) -> tuple[str, list[str]]:
-    """
-    Return the source code of a function preceded by the import statements of
-    the modules, functions and classes it uses from its global namespace, so
-    that the code can be saved as a module that works on its own.
-
-    Parameters
-    ----------
-    fun : Callable
-        Function whose source code is returned.
-
-    Returns
-    -------
-    source_code : str
-        Source code of the function, preceded by the import statements.
-    names_not_imported : list
-        Names of the other objects the function uses from outside its body,
-        which cannot be written as an import: global variables that are not a
-        module, function or class of an importable module, and variables of
-        an enclosing function.
-
-    """
-
-    def get_global_names(code):
-        # NOTE: The names are read from the bytecode, including nested code
-        # (comprehensions, generator expressions and lambdas), because
-        # `inspect.getclosurevars` misses nested code and takes attribute names
-        # (e.g. `month` in `index.month`) as global variables.
-        global_names = {
-            instruction.argval
-            for instruction in dis.get_instructions(code)
-            if instruction.opname in ('LOAD_GLOBAL', 'LOAD_NAME')
-        }
-        for constant in code.co_consts:
-            if inspect.iscode(constant):
-                global_names |= get_global_names(constant)
-
-        return global_names
-
-    # NOTE: The source code is compiled as a module, so that the names used in
-    # the signature (annotations and default values) and in the decorators,
-    # which are evaluated when the module is imported, are also read.
-    # `dont_inherit` avoids `from __future__ import annotations` of this module,
-    # which would compile the annotations as strings.
-    source_code = inspect.getsource(fun)
-    module_code = compile(
-        textwrap.dedent(source_code), '<string>', 'exec', dont_inherit=True
-    )
-    imports = []
-    names_not_imported = list(fun.__code__.co_freevars)
-    for name in sorted(get_global_names(module_code) - set(names_not_imported)):
-        if name not in fun.__globals__:
-            # Builtins and undefined names
-            continue
-        value = fun.__globals__[name]
-        if value is fun:
-            continue
-        if inspect.ismodule(value):
-            if value.__name__ == name:
-                imports.append(f"import {name}")
-            else:
-                imports.append(f"import {value.__name__} as {name}")
-            continue
-        module_name = getattr(value, '__module__', None)
-        object_name = getattr(value, '__qualname__', None)
-        module = sys.modules.get(module_name) if isinstance(module_name, str) else None
-        is_importable = (
-            module_name != '__main__'
-            and isinstance(object_name, str)
-            and getattr(module, object_name, None) is value
-        )
-        if is_importable and object_name == name:
-            imports.append(f"from {module_name} import {name}")
-        elif is_importable:
-            imports.append(f"from {module_name} import {object_name} as {name}")
-        else:
-            names_not_imported.append(name)
-
-    if imports:
-        source_code = "\n".join(sorted(imports)) + "\n\n\n" + source_code
-
-    return source_code, names_not_imported
-
-
-@manage_warnings
-def save_forecaster(
-    forecaster: object,
-    file_name: str,
-    backend: str = 'joblib',
-    save_custom_functions: bool = True,
-    verbose: bool = False,
-    suppress_warnings: bool = False
-) -> None:
-    """
-    Save forecaster model to disk. Custom functions used to create weights that
-    are defined in the `'__main__'` namespace (e.g. a notebook or a script run
-    directly) are saved as .py files next to the forecaster file, since they
-    cannot be re-imported when the forecaster is loaded in a different session.
-    Functions imported from a module are restored automatically and are not
-    exported. When `backend='cloudpickle'`, custom functions are embedded in the
-    saved file and no .py files are created.
-
-    Parameters
-    ----------
-    forecaster : Forecaster
-        Forecaster created with skforecast library.
-    file_name : str
-        File name given to the object. The extension of the `backend` is added
-        to the name (e.g. `'model_v1.2'` is saved as `'model_v1.2.joblib'`). If
-        the name already ends with a backend extension (`.joblib`, `.pkl`,
-        `.pickle`, `.cloudpickle` or `.skops`), it is replaced by the extension
-        of the `backend`.
-    backend : str, default 'joblib'
-        Serialization backend used to save the forecaster.
-
-        - If `'joblib'`, the forecaster is saved using joblib (extension
-        `.joblib`).
-        - If `'pickle'`, the forecaster is saved using pickle (extension
-        `.pkl`).
-        - If `'cloudpickle'`, the forecaster is saved using cloudpickle
-        (extension `.cloudpickle`). Custom functions and user-defined classes
-        are embedded in the file, so no separate `.py` files are needed.
-        Requires `cloudpickle` to be installed.
-        - If `'skops'`, the forecaster is saved using skops (extension
-        `.skops`), a secure format that does not execute arbitrary code on
-        load. The attributes that skops cannot serialize (`last_window_` and
-        `training_range_`, the categorical, pyarrow and time zone aware dtypes
-        of the exogenous variables, and generic `pandas.DateOffset` objects)
-        are decomposed into plain types before saving and rebuilt on load. The
-        time zone of the index is stored by its name, so it must be a named time
-        zone (e.g. `'Europe/Madrid'` or `'UTC'`). Not supported for
-        `ForecasterStats`, `ForecasterRnn`, or `ForecasterFoundation`, whose
-        underlying estimators (statsmodels, Keras, or a foundation model) embed
-        objects that skops cannot serialize. Requires `skops` to be installed.
-    save_custom_functions : bool, default True
-        If True, save custom functions used in the forecaster (weight_func) as
-        .py files in the folder of `file_name`, but only those defined in the
-        `'__main__'` namespace. These functions need to be imported in the
-        environment where the forecaster is going to be loaded (e.g. with
-        `from models.custom_weights import custom_weights` if the forecaster is
-        saved in the folder `models`). Has no effect when `backend='cloudpickle'`.
-    verbose : bool, default False
-        Print summary about the forecaster saved.
-    suppress_warnings : bool, default False
-        If `True`, skforecast warnings will be suppressed. See
-        skforecast.exceptions.warn_skforecast_categories for more information.
-
-    Returns
-    -------
-    None
-
-    """
-
-    valid_backends = {'joblib', 'pickle', 'cloudpickle', 'skops'}
-    if backend not in valid_backends:
-        raise ValueError(
-            f"Invalid `backend` argument: '{backend}'. Valid options are: "
-            f"{', '.join(repr(b) for b in sorted(valid_backends))}."
-        )
-
-    backend_extensions = {
-        'joblib': '.joblib',
-        'pickle': '.pkl',
-        'cloudpickle': '.cloudpickle',
-        'skops': '.skops'
-    }
-    # NOTE: Only a known backend extension is replaced, so that the dots in the
-    # name are kept (e.g. 'model_v1.2' is saved as 'model_v1.2.joblib').
-    known_extensions = {'.joblib', '.pkl', '.pickle', '.cloudpickle', '.skops'}
-    file_name = Path(file_name)
-    if file_name.suffix.lower() in known_extensions:
-        file_name = file_name.with_suffix(backend_extensions[backend])
-    else:
-        file_name = file_name.with_name(file_name.name + backend_extensions[backend])
-
-    # Save forecaster
-    if backend == 'joblib':
-        joblib.dump(forecaster, filename=file_name)
-    elif backend == 'pickle':
-        with open(file_name, 'wb') as file:
-            pickle.dump(forecaster, file)
-    elif backend == 'cloudpickle':
-        try:
-            import cloudpickle
-        except ImportError as exc:
-            raise ImportError(
-                "'cloudpickle' is required for backend='cloudpickle' but is not "
-                "installed. Install it with: pip install cloudpickle"
-            ) from exc
-        with open(file_name, 'wb') as file:
-            cloudpickle.dump(forecaster, file)
-    elif backend == 'skops':
-        unsupported_forecasters = {
-            'ForecasterStats', 'ForecasterRnn', 'ForecasterFoundation'
-        }
-        if type(forecaster).__name__ in unsupported_forecasters:
-            raise NotImplementedError(
-                f"backend='skops' is not supported for {type(forecaster).__name__}. "
-                f"Its underlying estimator (statsmodels, Keras, or a foundation "
-                f"model) embeds objects that skops cannot serialize. Use "
-                f"backend='joblib', 'pickle', or 'cloudpickle' instead."
-            )
-        try:
-            import skops.io
-        except ImportError as exc:
-            raise ImportError(
-                "'skops' is required for backend='skops' but is not installed. "
-                "Install it with: pip install skops"
-            ) from exc
-        skops.io.dump(_skops_decompose_forecaster(forecaster), file_name)
-
-    if backend != 'cloudpickle':
-        if hasattr(forecaster, 'weight_func') and forecaster.weight_func is not None:
-            funs = (
-                set(forecaster.weight_func.values())
-                if isinstance(forecaster.weight_func, dict)
-                else {forecaster.weight_func}
-            )
-            # NOTE: Only functions defined in the '__main__' namespace (notebook/script)
-            # cannot be re-imported when the forecaster is loaded in a different
-            # session, so they are the only ones that need the .py export / warning.
-            # Functions from importable modules are restored automatically by
-            # joblib/pickle (by reference). A `functools.partial` is restored from
-            # the function it wraps, so that function is the one exported. Lambda
-            # functions, callable objects and functions whose source code is not
-            # available (e.g. defined in the Python console) cannot be exported
-            # as a module.
-            main_funs = set()
-            main_callables_not_exportable = []
-            for fun in funs:
-                if isinstance(fun, partial):
-                    fun = fun.func
-                if getattr(fun, '__module__', None) != '__main__':
-                    continue
-                if (
-                    inspect.isfunction(fun)
-                    and fun.__name__.isidentifier()
-                    and _get_source_code(fun) is not None
-                ):
-                    main_funs.add(fun)
-                else:
-                    main_callables_not_exportable.append(fun)
-            main_funs = sorted(main_funs, key=lambda f: f.__name__)
-            if save_custom_functions:
-                if main_funs:
-                    saved_files = []
-                    for fun in main_funs:
-                        fun_file_name = file_name.parent / f"{fun.__name__}.py"
-                        source_code, names_not_imported = _get_source_with_imports(fun)
-                        with open(fun_file_name, 'w', encoding='utf-8') as file:
-                            file.write(source_code)
-                        saved_files.append(fun_file_name)
-                        if names_not_imported:
-                            warnings.warn(
-                                f"The custom function '{fun.__name__}' uses objects "
-                                f"defined outside its body that cannot be saved in "
-                                f"'{fun_file_name}': "
-                                f"{', '.join(repr(n) for n in names_not_imported)}. "
-                                f"Define them inside the function, or save the "
-                                f"forecaster with backend='cloudpickle', which "
-                                f"stores the function together with the objects "
-                                f"it uses.",
-                                SaveLoadSkforecastWarning
-                            )
-                    saved_files_names = ', '.join(f"'{f}'" for f in saved_files)
-                    warnings.warn(
-                        "Custom function(s) used to create weights are defined in "
-                        "the '__main__' namespace and have been saved as: "
-                        f"{saved_files_names}. These files "
-                        "must be imported before loading the forecaster.\n"
-                        "Visit the documentation for more information: "
-                        "https://skforecast.org/latest/user_guides/save-load-forecaster.html"
-                        "#forecaster-with-custom-features",
-                        SaveLoadSkforecastWarning
-                    )
-                if main_callables_not_exportable:
-                    callables_names = ', '.join(
-                        repr(getattr(f, '__name__', type(f).__name__))
-                        for f in main_callables_not_exportable
-                    )
-                    warnings.warn(
-                        "Custom callable(s) used to create weights are defined in "
-                        "the '__main__' namespace but cannot be saved as .py files "
-                        "(lambda functions, callable objects or functions whose "
-                        "source code is not available, e.g. defined in the Python "
-                        f"console): {callables_names}. "
-                        "Define them as named functions, or save the forecaster "
-                        "with backend='cloudpickle', which stores them in the file.",
-                        SaveLoadSkforecastWarning
-                    )
-            elif main_funs or main_callables_not_exportable:
-                warnings.warn(
-                    "Custom function(s) used to create weights are defined in "
-                    "the '__main__' namespace and have not been saved. To save "
-                    "them automatically, set `save_custom_functions=True`. "
-                    "Otherwise, ensure they are importable before loading the "
-                    "forecaster.",
-                    SaveLoadSkforecastWarning
-                )
-
-        if hasattr(forecaster, 'window_features') and forecaster.window_features is not None:
-            skforecast_classes = {'RollingFeatures', 'RollingFeaturesClassification'}
-            custom_classes = set(forecaster.window_features_class_names) - skforecast_classes
-            if custom_classes:
-                warnings.warn(
-                    "The Forecaster includes custom user-defined classes in the "
-                    "`window_features` argument. These classes are not saved automatically "
-                    "when saving the Forecaster. Please ensure you save these classes "
-                    "manually and import them before loading the Forecaster.\n"
-                    "    Custom classes: " + ', '.join(custom_classes) + "\n"
-                    "Visit the documentation for more information: "
-                    "https://skforecast.org/latest/user_guides/save-load-forecaster.html"
-                    "#forecaster-with-custom-features",
-                    SaveLoadSkforecastWarning
-                )
-
-    if verbose:
-        forecaster.summary()
-
-
-def _add_note_pandas_3_file(
-    exc: Exception,
-    file_name: str
-) -> None:
-    """
-    Add a note to an error raised while loading a forecaster with pandas 2,
-    in case the file was saved with pandas 3. Some pandas objects saved with
-    pandas 3 cannot be rebuilt with pandas 2, which then fails with errors
-    that do not tell the reason (an empty `AssertionError`, a `TypeError` of
-    `StringDtype`...).
-
-    Parameters
-    ----------
-    exc : Exception
-        Error raised while loading the file.
-    file_name : str
-        Name of the file.
-
-    Returns
-    -------
-    None
-
-    """
-
-    if not _pandas_compat.PANDAS_GE_3:
-        exc.add_note(
-            f"If '{file_name}' was saved with pandas 3, it cannot be loaded with "
-            f"pandas {pd.__version__}. A forecaster saved with pandas 3 can be "
-            f"loaded with pandas 3, or with pandas 2.3 if it was saved with "
-            f"backend='skops'."
-        )
-
-
-@manage_warnings
-def load_forecaster(
-    file_name: str,
-    backend: str | None = None,
-    trusted: bool | list[str] = False,
-    verbose: bool = True,
-    suppress_warnings: bool = False
-) -> object:
-    """
-    Load forecaster model from disk. If the forecaster was saved with
-    custom user-defined classes as window features or custom functions
-    to create weights, these objects must be available in the environment
-    where the forecaster is going to be loaded.
-
-    Parameters
-    ----------
-    file_name : str
-        Object file name.
-    backend : str, None, default None
-        Serialization backend used to load the forecaster. When `None`, the
-        backend is inferred from the file extension:
-
-        - `.joblib` : `'joblib'`
-        - `.pkl` or `.pickle` : `'pickle'`
-        - `.cloudpickle` : `'cloudpickle'`
-        - `.skops` : `'skops'`
-    trusted : bool, list, default False
-        Types that skops is allowed to reconstruct when loading the file. Only
-        used when `backend='skops'`, ignored otherwise. Controls the `trusted`
-        argument of `skops.io.load`:
-
-        - If `False`, only skops' built-in safe types are trusted. Because all
-        skforecast forecasters contain types that are not trusted by default,
-        loading raises an `UntrustedTypesFoundException` listing them. This is
-        the secure default: review the listed types before trusting them.
-        - If a list of str, additionally trust those type names. Obtain the
-        candidate list with `skops.io.get_untrusted_types(file=file_name)` and
-        pass it after reviewing it.
-        - If `True`, trust every type found in the file. Use this only for files
-        from a source you trust, as it removes skops' security guarantee.
-
-        **New in version 0.23.0**
-    verbose : bool, default True
-        Print summary about the forecaster loaded.
-    suppress_warnings : bool, default False
-        If `True`, skforecast warnings will be suppressed. See
-        skforecast.exceptions.warn_skforecast_categories for more information.
-
-    Returns
-    -------
-    forecaster : Forecaster
-        Forecaster created with skforecast library.
-
-    """
-
-    extension_backend_map = {
-        '.cloudpickle': 'cloudpickle',
-        '.joblib': 'joblib',
-        '.pkl': 'pickle',
-        '.pickle': 'pickle',
-        '.skops': 'skops',
-    }
-    valid_backends = {'joblib', 'pickle', 'cloudpickle', 'skops'}
-
-    if backend is None:
-        suffix = Path(file_name).suffix.lower()
-        if suffix not in extension_backend_map:
-            raise ValueError(
-                f"Cannot infer backend from file extension '{suffix}'. "
-                f"Recognized extensions: "
-                f"{', '.join(repr(e) for e in sorted(extension_backend_map))}. "
-                f"Provide the `backend` argument explicitly."
-            )
-        backend = extension_backend_map[suffix]
-    elif backend not in valid_backends:
-        raise ValueError(
-            f"Invalid `backend` argument: '{backend}'. Valid options are: "
-            f"{', '.join(repr(b) for b in sorted(valid_backends))}."
-        )
-
-    if backend == 'cloudpickle':
-        try:
-            import cloudpickle  # noqa: F401 — needed to unpickle cloudpickle files
-        except ImportError as exc:
-            raise ImportError(
-                "'cloudpickle' is required for backend='cloudpickle' but is not "
-                "installed. Install it with: pip install cloudpickle"
-            ) from exc
-
-    if backend in ('joblib', 'pickle', 'cloudpickle'):
-        try:
-            if backend == 'joblib':
-                forecaster = joblib.load(filename=Path(file_name))
-            else:
-                with open(file_name, 'rb') as file:
-                    forecaster = pickle.load(file)
-        except (AssertionError, NotImplementedError, TypeError) as exc:
-            _add_note_pandas_3_file(exc=exc, file_name=file_name)
-            raise
-    elif backend == 'skops':
-        try:
-            import skops.io
-            from skops.io.exceptions import UntrustedTypesFoundException
-        except ImportError as exc:
-            raise ImportError(
-                "'skops' is required for backend='skops' but is not installed. "
-                "Install it with: pip install skops"
-            ) from exc
-        # skops is the secure backend: by default (`trusted=False`) only its
-        # built-in safe types are loaded and any other type must be reviewed and
-        # trusted explicitly. `skops.io.load` only accepts a list of type names
-        # (or None), so the friendly `trusted` argument is mapped here: `False`
-        # -> None (strict), `True` -> all types found in the file, list -> as is.
-        # The attributes decomposed into plain types by `save_forecaster` are
-        # rebuilt.
-        if trusted is False:
-            trusted_types = None
-        elif trusted is True:
-            trusted_types = skops.io.get_untrusted_types(file=file_name)
-        else:
-            trusted_types = trusted
-        try:
-            forecaster = skops.io.load(file=file_name, trusted=trusted_types)
-            _skops_reconstruct_forecaster(forecaster)
-        except UntrustedTypesFoundException as exc:
-            exc.args = (
-                f"{exc.args[0]}\n"
-                f"skops does not load these types unless you explicitly trust them. "
-                f"To review the full list of untrusted types in the file, run "
-                f"`skops.io.get_untrusted_types(file='{file_name}')`. If you trust the "
-                f"source of '{file_name}', reload with `load_forecaster(..., trusted=True)` "
-                f"to trust them all, or pass the reviewed list via `trusted=[...]`.",
-            )
-            raise
-        except (AssertionError, NotImplementedError, TypeError) as exc:
-            _add_note_pandas_3_file(exc=exc, file_name=file_name)
-            raise
-
-    forecaster_v = forecaster.skforecast_version
-
-    if forecaster_v != __version__:
-        warnings.warn(
-            f"The skforecast version installed in the environment differs "
-            f"from the version used to create the forecaster.\n"
-            f"    Installed Version  : {__version__}\n"
-            f"    Forecaster Version : {forecaster_v}\n"
-            f"This may create incompatibilities when using the library.",
-            SkforecastVersionWarning
-        )
-
-    if verbose:
-        forecaster.summary()
-
-    return forecaster
-
-
 def _find_optional_dependency(
     package_name: str, 
     optional_dependencies: dict[str, list[str]] = optional_dependencies
@@ -4367,8 +3835,9 @@ _HGB_MAX_ROWS_ONE_THREAD = 100
 def _get_threadpool_controller() -> ThreadpoolController:
     """
     Return the `ThreadpoolController` of the process, created on the first
-    call. Creating it inspects the loaded libraries (about 1 ms), while
-    limiting the threads with it takes about 0.01 ms.
+    call. Creating it inspects the libraries loaded in the process, which takes
+    from about 1 ms to tens of milliseconds (45 ms measured on Windows with 277
+    libraries loaded), while limiting the threads with it takes about 0.01 ms.
 
     Returns
     -------
@@ -4418,7 +3887,10 @@ def _build_predict_function(
 
     For any other estimator the standard `estimator.predict` method is used.
     This includes user subclasses of scikit-learn estimators, since they may
-    override `predict`.
+    override `predict`. If `predict` leaves `X` read-only, as a wrapper that
+    passes it to CatBoost without a copy does (a `Pipeline` without a
+    transformer that copies, `TransformedTargetRegressor`, `VotingRegressor`),
+    its `writeable` flag is restored.
 
     The fast path of linear models skips the input validation of their
     `predict` method, so it raises `_NonFinitePredictorsError` (a `ValueError`)
@@ -4608,8 +4080,16 @@ def _build_predict_function(
         return predict_fn
 
     # Generic fallback
+    # NOTE: A wrapper that passes `X` to CatBoost without a copy (Pipeline,
+    # TransformedTargetRegressor, VotingRegressor...) leaves it read-only, as a
+    # CatBoostRegressor alone does. The flag is restored only if it changed
+    # during `predict`, so that callers can keep filling the array in place.
     def predict_fn(X):
-        return estimator.predict(X).ravel()
+        was_writeable = X.flags.writeable
+        preds = estimator.predict(X).ravel()
+        if was_writeable and not X.flags.writeable:
+            X.flags.writeable = True
+        return preds
 
     return predict_fn
 
@@ -4646,10 +4126,12 @@ def _split_long_format(
     -----
     It works on the integer codes of the MultiIndex, without grouping the IDs
     (text with pandas 3, slower to group without pyarrow): the rows are sorted
-    once and each series is a slice. The values are a new array, so the
-    objects share no memory with `data`, and a DataFrame of each series is a
-    shallow copy of its slice, so pandas 2 does not flag it as a copy of
-    another DataFrame when columns are assigned to it.
+    once and each series is a slice. Modifying the objects does not change
+    `data`: their values are a new array, except for a DataFrame with
+    copy-on-write (pandas 3) whose rows are already sorted by ID and are all
+    kept, which shares its values with `data` until they are modified. A
+    DataFrame of each series is a shallow copy of its slice, so pandas 2 does
+    not flag it as a copy of another DataFrame when columns are assigned to it.
 
     """
 
@@ -4702,6 +4184,10 @@ def _split_long_format(
         }
     else:
         data_sorted = data.iloc[positions]
+        # NOTE: Each series is sliced from a frame with a plain index; slicing
+        # the MultiIndex for every series is slower. The dates index of each
+        # series is set below.
+        data_sorted.index = pd.RangeIndex(len(positions))
         data_dict = {}
         for series_id, start, end in zip(ids_found, starts, ends):
             data_series = data_sorted.iloc[start:end].copy(deep=False)
@@ -4952,8 +4438,8 @@ def check_preprocess_exog_multiseries(
                     f"pandas DatetimeIndex. Found `exog` index type: "
                     f"{type(exog.index.levels[1])}."
                 )
-            # NOTE: Only the IDs in `series_names_in_` are split. The DataFrame of
-            # each series is new data, not a view of the user's `exog` (see
+            # NOTE: Only the IDs in `series_names_in_` are split. Modifying the
+            # DataFrame of a series does not change the user's `exog` (see
             # `_split_long_format`), so no copy is needed.
             exog_long_dict = _split_long_format(exog, series_ids=series_names_set)
             exog_dict.update(exog_long_dict)
@@ -5483,6 +4969,29 @@ def get_style_repr_html(
     """
 
     return style, unique_id
+
+
+def _escape_html(value: object) -> str:
+    """
+    Convert a value to text that can be inserted in the HTML representation
+    of an object (`_repr_html_`), so that the browser shows it literally. The
+    characters `&`, `<`, `>`, `"` and `'` are replaced by their HTML entities.
+    The values of the object inserted in a `_repr_html_` go through this
+    function, except the fragments that are already HTML.
+
+    Parameters
+    ----------
+    value : object
+        Value to show. It is converted to text with `str`.
+
+    Returns
+    -------
+    text : str
+        Text of the value with the special characters of HTML escaped.
+
+    """
+
+    return html.escape(str(value))
 
 
 def show_versions(

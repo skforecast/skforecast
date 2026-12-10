@@ -46,15 +46,17 @@ SHARED_PREFIXES = (
     "skforecast/model_selection/_utils.py",
 )
 # Modules whose tests do not follow `tests/tests_<module>/` or `tests/test_<module>.py`.
+# A key that ends with "/" covers every file of that folder, its `__init__.py` included.
 EXCEPTIONS = {
     "skforecast/foundation/_adapter_base.py": "skforecast/foundation/tests/tests_foundation_models",
-    "skforecast/foundation/_adapters.py": "skforecast/foundation/tests/tests_foundation_models",
+    "skforecast/foundation/_adapters/": "skforecast/foundation/tests/tests_foundation_models",
     "skforecast/foundation/_foundation_model.py": "skforecast/foundation/tests/tests_foundation_models",
     "skforecast/foundation/_model_info.py": "skforecast/foundation/tests/tests_foundation_models",
     "skforecast/foundation/_utils.py": "skforecast/foundation/tests/tests_foundation_models",
     "skforecast/stats/seasonal/_differencing.py": "skforecast/stats/seasonal/tests/test_seasonal.py",
     "skforecast/stats/seasonal/_seasonal_strength.py": "skforecast/stats/seasonal/tests/test_seasonal.py",
     "skforecast/utils/_pandas_compat.py": "skforecast/utils/tests/tests_utils/test_pandas_compat.py",
+    "skforecast/utils/_save_load.py": "skforecast/utils/tests/tests_utils",
 }
 HARNESS_TESTS = ".claude/hooks .claude/skills"
 STAMP_FILE = "verify_stamp.json"  # Inside the git dir: per worktree, never committed.
@@ -204,11 +206,16 @@ def tests_for_module(path, root):
 
     if path in EXCEPTIONS:
         return EXCEPTIONS[path], ""
+    for prefix, test_path in EXCEPTIONS.items():
+        if prefix.endswith("/") and path.startswith(prefix):
+            return test_path, ""
     pkg, filename = os.path.split(path)
     if filename == "__init__.py":
         if path == "skforecast/__init__.py":
             return "tests/test_skforecast_version.py", ""
-        return None, "none"  # Exports: covered by the AI context check.
+        # Exports: the AI context check compares them with llms-base.txt, except
+        # those of skforecast/utils/__init__.py, which it does not check.
+        return None, "none"
     if not filename.endswith(".py"):
         return None, "none"
     name = filename[:-3].lstrip("_")

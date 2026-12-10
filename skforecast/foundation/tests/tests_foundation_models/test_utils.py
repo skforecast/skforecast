@@ -209,8 +209,13 @@ def test_get_model_license_output_when_model_id_is_not_registered():
         "priorlabs/tabpfn-ts",
         "taharnbl/TS-ICL",
         "mistralai/Timestral-28M",
+        "h2oai/timeh2o-v1",
+        "yhatlabs/ChakraTS-OS-10M",
     ],
-    ids=["timesfm-3.0", "moirai", "tabpfn-ts", "tsicl", "timestral"],
+    ids=[
+        "timesfm-3.0", "moirai", "tabpfn-ts", "tsicl", "timestral", "timeh2o",
+        "chakrats",
+    ],
 )
 def test_warn_if_non_commercial_warns_for_registered_prefixes(model_id):
     """
@@ -241,9 +246,10 @@ def test_warn_if_non_commercial_warns_for_registered_prefixes(model_id):
         "theforecastingcompany/t0-alpha",
         "Synthefy/Nori",
         "NX-AI/TiRex-2",
+        "ContinuousIntelligence/ci-proto",
         "unknown/some-model",
     ],
-    ids=["chronos-autogluon", "chronos-amazon", "timesfm-2.5", "tabicl", "t0", "nori", "tirex2", "unknown"],
+    ids=["chronos-autogluon", "chronos-amazon", "timesfm-2.5", "tabicl", "t0", "nori", "tirex2", "ciproto", "unknown"],
 )
 def test_warn_if_non_commercial_no_warning_for_unmatched_prefixes(model_id):
     """

@@ -28,6 +28,7 @@ from ..preprocessing import TimeSeriesDifferentiator, QuantileBinner
 from ..utils import _pandas_compat as compat
 from ..utils import (
     _all_samples_removed_message,
+    _exog_to_numpy,
     _filter_nan_train_X_y,
     _prefers_c_contiguous_X,
     initialize_lags,
@@ -46,11 +47,14 @@ from ..utils import (
     configure_estimator_categorical_features,
     cast_catboost_categorical_columns,
     _get_catboost_cat_feature_indices,
+    _is_fitted_catboost,
     input_to_frame,
     date_to_index_position,
     expand_index,
     transform_numpy,
     transform_dataframe,
+    _escape_control_chars,
+    _escape_html,
     get_style_repr_html,
     set_cpu_gpu_device,
     _build_predict_function,
@@ -100,7 +104,13 @@ class ForecasterRecursive(ForecasterBase):
     categorical_features : str, list, default 'auto'
         Specifies which exogenous variables should be treated as categorical
         features. Categorical features are encoded using an `OrdinalEncoder`
-        internally managed by the forecaster.
+        internally managed by the forecaster. If the estimator supports
+        categorical features natively (LightGBM, CatBoost, XGBoost and
+        scikit-learn HistGradientBoosting), it is also configured to treat
+        them as categorical. This is not done when the estimator is a
+        scikit-learn Pipeline, since its previous steps may transform the
+        columns: the categorical features reach its last step with their
+        ordinal encoding, as numeric columns.
 
         - If `'auto'`: after applying `transformer_exog`, any column with a
         non-numeric dtype is treated as categorical.
@@ -526,7 +536,7 @@ class ForecasterRecursive(ForecasterBase):
             f"Forecaster id: {self.forecaster_id} \n"
         )
 
-        return info
+        return _escape_control_chars(info)
 
     def _repr_html_(self) -> str:
         """
@@ -555,22 +565,22 @@ class ForecasterRecursive(ForecasterBase):
             <details open>
                 <summary>General Information</summary>
                 <ul>
-                    <li><strong>Estimator:</strong> {type(self.estimator).__name__}</li>
-                    <li><strong>Lags:</strong> {self.lags}</li>
-                    <li><strong>Window features:</strong> {self.window_features_names}</li>
-                    <li><strong>Calendar features:</strong> {self.calendar_features_names}</li>
-                    <li><strong>Window size:</strong> {self.window_size}</li>
-                    <li><strong>Series name:</strong> {self.series_name_in_}</li>
-                    <li><strong>Exogenous included:</strong> {self.exog_in_}</li>
-                    <li><strong>Categorical features:</strong> {self.categorical_features}</li>
-                    <li><strong>Weight function included:</strong> {self.weight_func is not None}</li>
-                    <li><strong>Differentiation order:</strong> {self.differentiation}</li>
-                    <li><strong>Drop NaN from series:</strong> {self.dropna_from_series}</li>
-                    <li><strong>Creation date:</strong> {self.creation_date}</li>
-                    <li><strong>Last fit date:</strong> {self.fit_date}</li>
-                    <li><strong>Skforecast version:</strong> {self.skforecast_version}</li>
-                    <li><strong>Python version:</strong> {self.python_version}</li>
-                    <li><strong>Forecaster id:</strong> {self.forecaster_id}</li>
+                    <li><strong>Estimator:</strong> {_escape_html(type(self.estimator).__name__)}</li>
+                    <li><strong>Lags:</strong> {_escape_html(self.lags)}</li>
+                    <li><strong>Window features:</strong> {_escape_html(self.window_features_names)}</li>
+                    <li><strong>Calendar features:</strong> {_escape_html(self.calendar_features_names)}</li>
+                    <li><strong>Window size:</strong> {_escape_html(self.window_size)}</li>
+                    <li><strong>Series name:</strong> {_escape_html(self.series_name_in_)}</li>
+                    <li><strong>Exogenous included:</strong> {_escape_html(self.exog_in_)}</li>
+                    <li><strong>Categorical features:</strong> {_escape_html(self.categorical_features)}</li>
+                    <li><strong>Weight function included:</strong> {_escape_html(self.weight_func is not None)}</li>
+                    <li><strong>Differentiation order:</strong> {_escape_html(self.differentiation)}</li>
+                    <li><strong>Drop NaN from series:</strong> {_escape_html(self.dropna_from_series)}</li>
+                    <li><strong>Creation date:</strong> {_escape_html(self.creation_date)}</li>
+                    <li><strong>Last fit date:</strong> {_escape_html(self.fit_date)}</li>
+                    <li><strong>Skforecast version:</strong> {_escape_html(self.skforecast_version)}</li>
+                    <li><strong>Python version:</strong> {_escape_html(self.python_version)}</li>
+                    <li><strong>Forecaster id:</strong> {_escape_html(self.forecaster_id)}</li>
                 </ul>
             </details>
             <details>
@@ -580,16 +590,16 @@ class ForecasterRecursive(ForecasterBase):
             <details>
                 <summary>Data Transformations</summary>
                 <ul>
-                    <li><strong>Transformer for y:</strong> {self.transformer_y}</li>
-                    <li><strong>Transformer for exog:</strong> {self.transformer_exog}</li>
+                    <li><strong>Transformer for y:</strong> {_escape_html(self.transformer_y)}</li>
+                    <li><strong>Transformer for exog:</strong> {_escape_html(self.transformer_exog)}</li>
                 </ul>
             </details>
             <details>
                 <summary>Training Information</summary>
                 <ul>
-                    <li><strong>Training range:</strong> {self.training_range_.to_list() if self.is_fitted else 'Not fitted'}</li>
-                    <li><strong>Training index type:</strong> {str(self.index_type_).split('.')[-1][:-2] if self.is_fitted else 'Not fitted'}</li>
-                    <li><strong>Training index frequency:</strong> {self.index_freq_.freqstr if hasattr(self.index_freq_, 'freqstr') else str(self.index_freq_) if self.is_fitted else 'Not fitted'}</li>
+                    <li><strong>Training range:</strong> {_escape_html(self.training_range_.to_list() if self.is_fitted else 'Not fitted')}</li>
+                    <li><strong>Training index type:</strong> {_escape_html(str(self.index_type_).split('.')[-1][:-2] if self.is_fitted else 'Not fitted')}</li>
+                    <li><strong>Training index frequency:</strong> {_escape_html(self.index_freq_.freqstr if hasattr(self.index_freq_, 'freqstr') else str(self.index_freq_) if self.is_fitted else 'Not fitted')}</li>
                 </ul>
             </details>
             <details>
@@ -601,7 +611,7 @@ class ForecasterRecursive(ForecasterBase):
             <details>
                 <summary>Fit Kwargs</summary>
                 <ul>
-                    {self.fit_kwargs}
+                    {_escape_html(self.fit_kwargs)}
                 </ul>
             </details>
             <p>
@@ -918,7 +928,7 @@ class ForecasterRecursive(ForecasterBase):
             X_train_exog_names_out_ = exog.columns.to_list()
             exog_dtypes_out_ = get_exog_dtypes(exog=exog)
 
-            exog = exog.to_numpy()
+            exog = _exog_to_numpy(exog)
 
             if len_exog == len_y:
                 if not exog_index.equals(y_index):
@@ -1326,6 +1336,11 @@ class ForecasterRecursive(ForecasterBase):
         self.binner_intervals_                    = None
         self.is_fitted                            = False
         self.fit_date                             = None
+        # NOTE: With categorical features, CatBoost does not give the model of
+        # a new object when a fitted model is fitted again (see
+        # `_is_fitted_catboost`), so it is replaced with an unfitted clone.
+        if _is_fitted_catboost(self.estimator):
+            self.estimator = clone(self.estimator)
 
         (
             X_train,
@@ -1656,9 +1671,10 @@ class ForecasterRecursive(ForecasterBase):
             # missing values: it is skipped when the values, which are extracted
             # anyway, cannot have them (integer or boolean array) or are a float
             # array without NaN.
-            exog_values = exog.to_numpy()
+            exog_dtypes = exog.dtypes.tolist()
+            exog_values = _exog_to_numpy(exog, dtypes=exog_dtypes)
             if not (
-                exog.dtypes.tolist() == list(self.exog_dtypes_out_.values())
+                exog_dtypes == list(self.exog_dtypes_out_.values())
                 and exog.columns.tolist() == list(self.exog_dtypes_out_)
             ):
                 check_exog_dtypes(exog=exog)

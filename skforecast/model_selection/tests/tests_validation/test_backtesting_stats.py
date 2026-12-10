@@ -1,6 +1,7 @@
 # Unit test backtesting_stats
 # ==============================================================================
 import re
+import pickle
 import warnings
 import platform
 from unittest.mock import patch
@@ -17,9 +18,12 @@ from skforecast.recursive import ForecasterStats
 from skforecast.model_selection._split import TimeSeriesFold
 from skforecast.model_selection import backtesting_stats
 from skforecast.model_selection._validation import _deserialize_forecaster_and_run_fold
-from skforecast.exceptions import IgnoredArgumentWarning
+from skforecast.exceptions import IgnoredArgumentWarning, MissingValuesWarning
 
 # Fixtures
+from ..fixtures_model_selection import y
+from ..fixtures_model_selection import raise_joblib_temp_folder_error
+from ..fixtures_model_selection import predict_shifted
 from ....stats.tests.tests_arima.fixtures_arima import air_passengers, tol_pred
 from ....recursive.tests.tests_forecaster_stats.fixtures_forecaster_stats import y_datetime
 from ....recursive.tests.tests_forecaster_stats.fixtures_forecaster_stats import exog_datetime
@@ -2460,3 +2464,101 @@ def test_backtesting_stats_ValueError_when_n_jobs_is_0(refit):
             show_progress     = False,
             suppress_warnings = True
         )
+
+
+def test_backtesting_stats_PicklingError_explained_when_joblib_cannot_write_temp_folder():
+    """
+    Test that the error raised by joblib when it cannot write the arrays of
+    the tasks to its temporary folder explains the cause and how to solve it.
+    `Parallel` is mocked with one that raises that error, so no workers are
+    started.
+    """
+    forecaster = ForecasterStats(estimator=Arima(order=(1, 0, 0)))
+    cv = TimeSeriesFold(
+             steps              = 6,
+             initial_train_size = len(y_datetime) - 12,
+             refit              = False,
+             verbose            = False
+         )
+
+    err_msg = re.escape(
+        "Could not pickle the task to send it to the workers. joblib could not "
+        "write to its temporary folder the large arrays that it sends to the "
+        "worker processes (more than 1 MB by default)."
+    )
+    with (
+        patch(
+            "skforecast.model_selection._validation.Parallel",
+            side_effect=lambda **kwargs: raise_joblib_temp_folder_error
+        ),
+        pytest.raises(pickle.PicklingError, match=err_msg)
+    ):
+        backtesting_stats(
+            forecaster        = forecaster,
+            y                 = y_datetime,
+            cv                = cv,
+            metric            = "mean_absolute_error",
+            n_jobs            = 2,
+            show_progress     = False,
+            suppress_warnings = True
+        )
+
+
+def test_output_backtesting_stats_MissingValuesWarning_when_predicted_dates_not_in_y():
+    """
+    Test that the predicted dates that are not in `y` get NaN in `y_true` and
+    `step` and are left out of the metrics, with a MissingValuesWarning,
+    instead of taking the last value of `y` as their true value. `predict` is
+    patched so that the dates of the last fold are one hour later.
+    """
+    y_dt = y.set_axis(pd.date_range('2020-01-01', periods=50, freq='D'))
+    forecaster = ForecasterStats(estimator=Arima(order=(1, 0, 0)))
+    cv = TimeSeriesFold(steps=5, initial_train_size=35, refit=True)
+
+    warn_msg = re.escape(
+        "The index of the series does not contain 5 of the predicted "
+        "dates (the first is 2020-02-15 01:00:00)"
+    )
+    with patch.object(
+        ForecasterStats, 'predict',
+        predict_shifted(ForecasterStats.predict, start=y_dt.index[45])
+    ):
+        with pytest.warns(MissingValuesWarning, match=warn_msg):
+            metric, backtest_predictions = backtesting_stats(
+                forecaster    = forecaster,
+                y             = y_dt,
+                cv            = cv,
+                metric        = 'mean_absolute_error',
+                n_jobs        = 1,
+                verbose       = False,
+                show_progress = False
+            )
+
+    expected_metric = pd.DataFrame(
+        {'mean_absolute_error': [0.22474763519930638], 'n_evaluated': [10]}
+    )
+    expected_predictions = pd.DataFrame(
+        data={
+            'fold': [0] * 5 + [1] * 5 + [2] * 5,
+            'step': [1., 2., 3., 4., 5.] * 2 + [np.nan] * 5,
+            'y_true': [
+                0.31226122, 0.42635131, 0.89338916, 0.94416002, 0.50183668,
+                0.62395295, 0.1156184, 0.31728548, 0.41482621, 0.86630916
+            ] + [np.nan] * 5,
+            'pred': np.array([
+                0.4723237022382315, 0.4800833582100929, 0.481378429014815,
+                0.481594573698977, 0.4816306478072969, 0.4983137272663979,
+                0.4974419238102401, 0.4972261839682265, 0.4971727961557519,
+                0.4971595846019924, 0.5664953423523724, 0.5005549635436843,
+                0.4860521844805002, 0.4828624757715807, 0.4821609383901291
+            ])
+        },
+        index=pd.date_range('2020-02-05', periods=10, freq='D').append(
+            pd.date_range('2020-02-15 01:00', periods=5, freq='D')
+        ).as_unit(y_dt.index.unit)
+    )
+
+    pd.testing.assert_frame_equal(metric, expected_metric)
+    pd.testing.assert_frame_equal(
+        backtest_predictions, expected_predictions, check_freq=False
+    )

@@ -1,14 +1,26 @@
 # Unit test fit ForecasterRecursiveClassifier
 # ==============================================================================
+import json
+import os
+import pickle
 import re
+import subprocess
+import sys
+import textwrap
+from pathlib import Path
 import pytest
 import numpy as np
 import pandas as pd
+import lightgbm
+from packaging import version
 from catboost import CatBoostClassifier
 from lightgbm import LGBMClassifier
 from xgboost import XGBClassifier
+from sklearn.base import clone
+from sklearn.calibration import CalibratedClassifierCV
 from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.linear_model import LogisticRegression
+from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 from skforecast.exceptions import MissingValuesWarning
 from skforecast.preprocessing import RollingFeaturesClassification
@@ -413,6 +425,185 @@ def test_fit_no_categoricals_with_supported_estimators(estimator):
     assert forecaster.categorical_features_names_in_ is None
 
 
+@pytest.mark.parametrize(
+    "estimator, check_fn",
+    [
+        (
+            CatBoostClassifier(
+                iterations=10, random_seed=123, verbose=0,
+                allow_writing_files=False
+            ),
+            lambda model: model.get_cat_feature_indices() == []
+        ),
+        (
+            LGBMClassifier(verbose=-1, random_state=123),
+            lambda model: model.booster_.params.get('categorical_column') is None
+        ),
+        (
+            XGBClassifier(random_state=123),
+            lambda model: model.get_params()['feature_types'] is None
+        ),
+        (
+            HistGradientBoostingClassifier(random_state=123),
+            lambda model: (
+                model.get_params()['categorical_features'] == 'from_dtype'
+                and model.is_categorical_ is None
+            )
+        ),
+    ],
+    ids=['CatBoostClassifier', 'LGBMClassifier', 'XGBClassifier',
+         'HistGradientBoostingClassifier']
+)
+def test_fit_does_not_configure_categorical_features_when_estimator_is_Pipeline(
+    estimator, check_fn
+):
+    """
+    Test that fit does not configure native categorical features when the
+    estimator is a Pipeline, whatever its last step is (CatBoostClassifier,
+    LGBMClassifier, XGBClassifier, HistGradientBoostingClassifier): the
+    previous steps may transform the columns, so the lags and the categorical
+    exogenous variable reach the last step with their ordinal encoding, as
+    numeric columns, and `use_native_categoricals` is False.
+    """
+    y_cat = pd.Series(
+        np.array(
+            [2, 1, 3, 2, 2, 1, 2, 2, 1, 1, 2, 3, 2, 2, 2, 3, 1, 3, 3, 2],
+            dtype=int
+        ),
+        name='y'
+    )
+    exog_cat = pd.DataFrame({
+        'exog_num': np.arange(100, 120, dtype=float),
+        'exog_cat': pd.Categorical(['a', 'b'] * 10)
+    })
+
+    forecaster = ForecasterRecursiveClassifier(
+        estimator=make_pipeline(StandardScaler(), estimator),
+        lags=3,
+        categorical_features='auto'
+    )
+    forecaster.fit(y=y_cat, exog=exog_cat)
+
+    assert forecaster.is_fitted
+    assert forecaster.use_native_categoricals is False
+    assert forecaster.categorical_features_names_in_ == ['exog_cat']
+    assert 'exog_cat' in forecaster.X_train_features_names_out_
+    assert check_fn(forecaster.estimator[-1])
+
+    # fit_kwargs must not be mutated
+    assert forecaster.fit_kwargs == {}
+
+
+@pytest.mark.parametrize(
+    "estimator, get_model, expected_data",
+    [
+        (
+            CalibratedClassifierCV(
+                estimator=make_pipeline(
+                    StandardScaler(),
+                    LGBMClassifier(
+                        n_estimators=10, min_child_samples=2,
+                        random_state=123, verbose=-1
+                    )
+                ),
+                cv=2
+            ),
+            lambda estimator: estimator.calibrated_classifiers_[0].estimator[-1],
+            np.array([2, 2, 2])
+        ),
+        (
+            make_pipeline(
+                StandardScaler(),
+                CalibratedClassifierCV(
+                    estimator=LGBMClassifier(
+                        n_estimators=10, min_child_samples=2,
+                        random_state=123, verbose=-1
+                    ),
+                    cv=2
+                )
+            ),
+            lambda estimator: estimator[-1].calibrated_classifiers_[0].estimator,
+            np.array([2, 3, 3])
+        ),
+    ],
+    ids=['CalibratedClassifierCV(Pipeline)', 'Pipeline(CalibratedClassifierCV)']
+)
+def test_fit_and_predict_when_Pipeline_nested_with_CalibratedClassifierCV(
+    estimator, get_model, expected_data
+):
+    """
+    Test that fit and predict work when a Pipeline and a
+    CalibratedClassifierCV are nested, in both orders, around LGBMClassifier
+    and there is a categorical feature. Native categorical features are not
+    configured, so `use_native_categoricals` is False, no argument reaches the
+    `fit` of the Pipeline, and the lags and the categorical feature are passed
+    with their ordinal encoding: predictions and probabilities are the same as
+    when the categorical feature is passed already encoded as a numeric
+    column. The expected predictions are those of LightGBM 4.7 or later.
+    """
+    y_cat = pd.Series(
+        np.array(
+            [2, 1, 3, 2, 2, 1, 2, 2, 1, 1, 2, 3, 2, 2, 2, 3, 1, 3, 3, 2] * 2,
+            dtype=int
+        ),
+        name='y'
+    )
+    exog_cat = pd.DataFrame({
+        'exog_num': np.arange(100, 140, dtype=float),
+        'exog_cat': pd.Categorical(['a', 'b'] * 20)
+    })
+    exog_predict = pd.DataFrame(
+        {'exog_num': np.arange(140, 143, dtype=float),
+         'exog_cat': pd.Categorical(['a', 'b', 'a'], categories=['a', 'b'])},
+        index=pd.RangeIndex(start=40, stop=43, step=1)
+    )
+
+    forecaster = ForecasterRecursiveClassifier(
+        estimator=estimator, lags=3, categorical_features='auto'
+    )
+    forecaster.fit(y=y_cat, exog=exog_cat)
+    predictions = forecaster.predict(steps=3, exog=exog_predict)
+    probabilities = forecaster.predict_proba(steps=3, exog=exog_predict)
+
+    model = get_model(forecaster.estimator)
+    assert forecaster.use_native_categoricals is False
+    assert model.booster_.params.get('categorical_column') is None
+
+    # Reference: the same estimator, not fitted, with the categorical feature
+    # already encoded as a numeric column.
+    exog_encoded = exog_cat.assign(
+        exog_cat=exog_cat['exog_cat'].cat.codes.astype(float)
+    )
+    exog_predict_encoded = exog_predict.assign(
+        exog_cat=exog_predict['exog_cat'].cat.codes.astype(float)
+    )
+    forecaster_encoded = ForecasterRecursiveClassifier(
+        estimator=clone(estimator), lags=3, categorical_features='auto'
+    )
+    forecaster_encoded.fit(y=y_cat, exog=exog_encoded)
+
+    pd.testing.assert_series_equal(
+        predictions,
+        forecaster_encoded.predict(steps=3, exog=exog_predict_encoded)
+    )
+    pd.testing.assert_frame_equal(
+        probabilities,
+        forecaster_encoded.predict_proba(steps=3, exog=exog_predict_encoded)
+    )
+
+    # NOTE: LGBMClassifier has `decision_function` since LightGBM 4.7 and
+    # CalibratedClassifierCV calibrates with it instead of `predict_proba`,
+    # so the predictions of previous versions are different.
+    if version.parse(lightgbm.__version__) >= version.parse("4.7"):
+        expected = pd.Series(
+                       data  = expected_data,
+                       index = pd.RangeIndex(start=40, stop=43, step=1),
+                       name  = 'pred'
+                   )
+
+        pd.testing.assert_series_equal(predictions, expected)
+
+
 def test_fit_with_interspersed_NaN_and_dropna_from_series_True():
     """
     Test fit works correctly with interspersed NaN in y and
@@ -490,3 +681,128 @@ def test_fit_with_interspersed_NaN_and_dropna_from_series_False():
                )
 
     pd.testing.assert_series_equal(predictions, expected)
+
+
+@pytest.mark.parametrize(
+    "estimator",
+    [
+        CatBoostClassifier(iterations=2, verbose=0, allow_writing_files=False),
+        make_pipeline(
+            StandardScaler(),
+            CatBoostClassifier(iterations=2, verbose=0, allow_writing_files=False)
+        ),
+    ],
+    ids=["CatBoostClassifier", "Pipeline"]
+)
+def test_fit_replaces_fitted_CatBoost_estimator_with_unfitted_clone(estimator):
+    """
+    Test that the first fit keeps the estimator object and that a CatBoost
+    estimator that is already fitted, also as the last step of a Pipeline or in
+    a forecaster copied with pickle, is replaced with a clone before it is
+    fitted again. No categorical features are used: CatBoost can block when a
+    fitted model with categorical features is fitted again.
+    """
+    forecaster = ForecasterRecursiveClassifier(
+        estimator=estimator, lags=3, features_encoding='ordinal'
+    )
+    estimator_new = forecaster.estimator
+    forecaster.fit(y=y)
+    estimator_first_fit = forecaster.estimator
+    forecaster_copy = pickle.loads(pickle.dumps(forecaster))
+    estimator_copy = forecaster_copy.estimator
+    forecaster.fit(y=y)
+    forecaster_copy.fit(y=y)
+
+    assert estimator_first_fit is estimator_new
+    assert forecaster.estimator is not estimator_first_fit
+    assert forecaster_copy.estimator is not estimator_copy
+    assert forecaster.is_fitted
+    assert forecaster_copy.is_fitted
+
+
+@pytest.mark.parametrize(
+    "estimator",
+    [LogisticRegression(), LGBMClassifier(n_estimators=2, verbose=-1)],
+    ids=lambda estimator: f"estimator: {type(estimator).__name__}"
+)
+def test_fit_keeps_estimator_object_when_fitted_again_and_not_CatBoost(estimator):
+    """
+    Test that an estimator that is not a CatBoost model is fitted again without
+    being replaced with a clone.
+    """
+    forecaster = ForecasterRecursiveClassifier(estimator=estimator, lags=3)
+    estimator_new = forecaster.estimator
+    forecaster.fit(y=y)
+    forecaster.fit(y=y)
+
+    assert forecaster.estimator is estimator_new
+
+
+def test_fit_predict_proba_output_when_CatBoost_with_categorical_lags_fitted_again():
+    """
+    Test that a forecaster with a CatBoost estimator and the lags as
+    categorical features that is fitted again, the same object or a copy made
+    with pickle, predicts as a new forecaster fitted with the same data. With
+    categorical features, CatBoost does not give the model of a new object
+    when a fitted model is fitted again, and `predict_proba` can block forever
+    with a copy, so the fits run in a subprocess with a time limit.
+    """
+    code = textwrap.dedent("""
+        import json
+        import pickle
+        import numpy as np
+        import pandas as pd
+        from catboost import CatBoostClassifier
+        from skforecast.recursive import ForecasterRecursiveClassifier
+
+        rng = np.random.RandomState(7)
+        n = 260
+        index = pd.date_range("2020-01-01", periods=n, freq="D")
+        codes = rng.permutation(np.arange(n) % 6)
+        y = pd.Series(codes % 3, index=index, name="y")
+
+        def create_forecaster():
+            return ForecasterRecursiveClassifier(
+                estimator=CatBoostClassifier(
+                    iterations=30, depth=3, verbose=0, thread_count=1,
+                    random_seed=1, allow_writing_files=False
+                ),
+                lags=3
+            )
+
+        forecaster = create_forecaster()
+        forecaster.fit(y=y.iloc[:200])
+        forecasters = {
+            "new": create_forecaster(),
+            "pickle": pickle.loads(pickle.dumps(forecaster)),
+            "same": forecaster
+        }
+        predictions = {}
+        for name, forecaster in forecasters.items():
+            forecaster.fit(y=y.iloc[50:250])
+            predictions[name] = forecaster.predict_proba(steps=3).to_numpy().tolist()
+        print(json.dumps(predictions))
+    """)
+    repo_root = Path(__file__).resolve().parents[4]
+
+    result = subprocess.run(
+        [sys.executable, "-c", code],
+        capture_output = True,
+        encoding       = "utf-8",
+        errors         = "replace",
+        cwd            = repo_root,
+        env            = {**os.environ, "PYTHONPATH": str(repo_root)},
+        timeout        = 120
+    )
+
+    assert result.returncode == 0, result.stderr
+    predictions = json.loads(result.stdout.splitlines()[-1])
+
+    # NOTE: CatBoost results with categorical features change between platforms
+    # (Linux, macOS), so the expected values are not hardcoded. They are the
+    # predictions of a new forecaster fitted with the same data in the subprocess.
+    expected = np.array(predictions["new"])
+
+    assert expected.shape == (3, 3)
+    np.testing.assert_array_almost_equal(predictions["same"], expected)
+    np.testing.assert_array_almost_equal(predictions["pickle"], expected)

@@ -10,7 +10,7 @@ from typing import Any
 import warnings
 import pandas as pd
 
-from ..utils import check_select_fit_kwargs
+from ..utils import _escape_html, check_select_fit_kwargs
 
 
 def _is_default_value(value: object, default: object) -> bool:
@@ -166,17 +166,19 @@ class MultiEstimatorMixin:
         estimators_html = "<ul>"
         for est_id, est_name in zip(self.estimator_ids, self.estimator_names_):
             if est_name is not None:
-                estimators_html += f"<li>{est_id}: {est_name}</li>"
+                estimators_html += (
+                    f"<li>{_escape_html(est_id)}: {_escape_html(est_name)}</li>"
+                )
             else:
-                estimators_html += f"<li>{est_id}</li>"
+                estimators_html += f"<li>{_escape_html(est_id)}</li>"
         estimators_html += "</ul>"
 
         if len(estimator_params) == 1:
-            params_html = f"<ul><li>{estimator_params[0]}</li></ul>"
+            params_html = f"<ul><li>{_escape_html(estimator_params[0])}</li></ul>"
         else:
             params_html = "<ul>"
             for param in estimator_params:
-                params_html += f"<li>{param}</li>"
+                params_html += f"<li>{_escape_html(param)}</li>"
             params_html += "</ul>"
 
         return estimators_html, params_html

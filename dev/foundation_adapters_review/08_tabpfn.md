@@ -1,5 +1,7 @@
 # 08. TabPFN-TS (tabpfn-time-series)
 
+> **Triaje del 2026-12-09** ([TRIAJE.md](TRIAJE.md), sección 8): `tabpfn-time-series` sigue en 1.4.0, pero una instalación nueva trae `tabpfn` 10.3.0, que cambia las predicciones del regresor: la evidencia con pesos reales hay que repetirla. TPF-P4 está hecha (#1480). D18 ya se puede probar (hay `TABPFN_TOKEN`). TPF-P1 y TPF-P9 solapan con la fila BUG-06 del roadmap, y TPF-P5, con MAINT-numpy-timedelta-warning. Este plan no se ha reescrito: describe `0.27.x` en `d9b8f4f` y los backends del 2026-11-06.
+
 - **Rama propuesta**: `fix/tabpfn-alignment`, creada desde `origin/0.27.x`. El pull request va contra `0.27.x`.
 - **Prioridad**: media. El adaptador funciona con la última versión del backend; no hay rotura [probado: `evidence/tabpfn/ci_baseline.log`].
 - **Adaptador**: `TabPFNAdapter`.

@@ -27,6 +27,8 @@ from ..utils import (
     check_interval,
     check_extract_values_and_index,
     expand_index,
+    _escape_control_chars,
+    _escape_html,
     get_style_repr_html,
     manage_warnings
 )
@@ -39,20 +41,22 @@ class ForecasterEquivalentDate():
     date. It also allows to aggregate multiple past values of the equivalent
     date using a function (e.g. mean, median, max, min, etc.). The equivalent
     date is calculated by moving back in time a specified number of steps (offset).
-    The offset can be defined as an integer or as a pandas DateOffset. This
+    The offset can be defined as an integer or as a pandas offset. This
     approach is useful as a baseline, but it is a simplistic method and may not
     capture complex underlying patterns.
     
     Parameters
     ----------
-    offset : int, pandas.tseries.offsets.DateOffset
+    offset : int, pandas offset
         Number of steps to go back in time to find the most recent equivalent
         date to the target period.
         If `offset` is an integer, it represents the number of steps to go back
         in time. For example, if the frequency of the time series is daily, 
         `offset = 7` means that the most recent data similar to the target
         period is the value observed 7 days ago.
-        Pandas DateOffsets can also be used to move forward a given number of 
+        A pandas offset is any offset of `pandas.tseries.offsets` (for example,
+        `Day`, `Hour`, `BDay` or `MonthBegin`) or a `pandas.DateOffset`. It can
+        be used to move back a given number of
         valid dates. For example, Bday(2) can be used to move back two business 
         days. If the date does not start on a valid date, it is first moved to a 
         valid date. For example, if the date is a Saturday, it is moved to the 
@@ -83,14 +87,16 @@ class ForecasterEquivalentDate():
     
     Attributes
     ----------
-    offset : int, pandas.tseries.offsets.DateOffset
+    offset : int, pandas offset
         Number of steps to go back in time to find the most recent equivalent
         date to the target period.
         If `offset` is an integer, it represents the number of steps to go back
         in time. For example, if the frequency of the time series is daily, 
         `offset = 7` means that the most recent data similar to the target
         period is the value observed 7 days ago.
-        Pandas DateOffsets can also be used to move forward a given number of 
+        A pandas offset is any offset of `pandas.tseries.offsets` (for example,
+        `Day`, `Hour`, `BDay` or `MonthBegin`) or a `pandas.DateOffset`. It can
+        be used to move back a given number of
         valid dates. For example, Bday(2) can be used to move back two business 
         days. If the date does not start on a valid date, it is first moved to a 
         valid date. For example, if the date is a Saturday, it is moved to the 
@@ -101,7 +107,7 @@ class ForecasterEquivalentDate():
         https://pandas.pydata.org/docs/reference/offset_frequency.html.
     n_offsets : int
         Number of equivalent dates (multiple of offset) used in the prediction.
-        If `offset` is greater than 1, the value at the equivalent dates is
+        If `n_offsets` is greater than 1, the value at the equivalent dates is
         aggregated using the `agg_func` function. For example, if the frequency
         of the time series is daily, `offset = 7`, `n_offsets = 2` and
         `agg_func = np.mean`, the predicted value will be the mean of the values
@@ -290,7 +296,7 @@ class ForecasterEquivalentDate():
             f"Forecaster id: {self.forecaster_id} \n"
         )
 
-        return info
+        return _escape_control_chars(info)
 
     def _repr_html_(self) -> str:
         """
@@ -306,24 +312,24 @@ class ForecasterEquivalentDate():
             <details open>
                 <summary>General Information</summary>
                 <ul>
-                    <li><strong>Estimator:</strong> {type(self.estimator).__name__}</li>
-                    <li><strong>Offset:</strong> {self.offset}</li>
-                    <li><strong>Number of offsets:</strong> {self.n_offsets}</li>
-                    <li><strong>Aggregation function:</strong> {self.agg_func.__name__}</li>
-                    <li><strong>Window size:</strong> {self.window_size}</li>
-                    <li><strong>Creation date:</strong> {self.creation_date}</li>
-                    <li><strong>Last fit date:</strong> {self.fit_date}</li>
-                    <li><strong>Skforecast version:</strong> {self.skforecast_version}</li>
-                    <li><strong>Python version:</strong> {self.python_version}</li>
-                    <li><strong>Forecaster id:</strong> {self.forecaster_id}</li>
+                    <li><strong>Estimator:</strong> {_escape_html(type(self.estimator).__name__)}</li>
+                    <li><strong>Offset:</strong> {_escape_html(self.offset)}</li>
+                    <li><strong>Number of offsets:</strong> {_escape_html(self.n_offsets)}</li>
+                    <li><strong>Aggregation function:</strong> {_escape_html(self.agg_func.__name__)}</li>
+                    <li><strong>Window size:</strong> {_escape_html(self.window_size)}</li>
+                    <li><strong>Creation date:</strong> {_escape_html(self.creation_date)}</li>
+                    <li><strong>Last fit date:</strong> {_escape_html(self.fit_date)}</li>
+                    <li><strong>Skforecast version:</strong> {_escape_html(self.skforecast_version)}</li>
+                    <li><strong>Python version:</strong> {_escape_html(self.python_version)}</li>
+                    <li><strong>Forecaster id:</strong> {_escape_html(self.forecaster_id)}</li>
                 </ul>
             </details>
             <details>
                 <summary>Training Information</summary>
                 <ul>
-                    <li><strong>Training range:</strong> {self.training_range_.to_list() if self.is_fitted else 'Not fitted'}</li>
-                    <li><strong>Training index type:</strong> {str(self.index_type_).split('.')[-1][:-2] if self.is_fitted else 'Not fitted'}</li>
-                    <li><strong>Training index frequency:</strong> {self.index_freq_.freqstr if hasattr(self.index_freq_, 'freqstr') else str(self.index_freq_) if self.is_fitted else 'Not fitted'}</li>
+                    <li><strong>Training range:</strong> {_escape_html(self.training_range_.to_list() if self.is_fitted else 'Not fitted')}</li>
+                    <li><strong>Training index type:</strong> {_escape_html(str(self.index_type_).split('.')[-1][:-2] if self.is_fitted else 'Not fitted')}</li>
+                    <li><strong>Training index frequency:</strong> {_escape_html(self.index_freq_.freqstr if hasattr(self.index_freq_, 'freqstr') else str(self.index_freq_) if self.is_fitted else 'Not fitted')}</li>
                 </ul>
             </details>
             <p>

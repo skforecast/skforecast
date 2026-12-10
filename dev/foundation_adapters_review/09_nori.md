@@ -1,5 +1,7 @@
 # 09. Nori (synthefy-nori)
 
+> **Triaje del 2026-12-09** ([TRIAJE.md](TRIAJE.md), sección 9): `Synthefy/Nori-1-5` se volvió a subir al Hub el 2026-11-24 y exige `synthefy-nori` 0.24.0, así que el mínimo `>=0.22` (D24, NORI-P3) está desfasado y nadie ha probado esos pesos con el adaptador. NORI-P2, P5 y P6 hay que volver a probarlas con 0.24.0. NORI-P9 sigue en pie salvo `_known_future_columns`, que ya no existe. NORI-P4, P5 y P8 solapan con la fila BUG-06 del roadmap. Este plan no se ha reescrito: describe `0.27.x` en `d9b8f4f` y los backends del 2026-11-06.
+
 - **Rama propuesta**: `fix/nori-adapter-alignment`, creada desde `origin/0.27.x`.
 - **Prioridad**: media. El adaptador funciona con la última versión del backend; no hay nada roto que corregir con urgencia [probado].
 - **Adaptador**: `NoriAdapter` (`skforecast/foundation/_adapters.py`).

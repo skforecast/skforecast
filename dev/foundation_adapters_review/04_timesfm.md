@@ -1,5 +1,7 @@
 # 04. TimesFM 2.5 y TimesFM 3 (timesfm)
 
+> **Triaje del 2026-12-09** ([TRIAJE.md](TRIAJE.md), sección 4): `timesfm` sigue en 3.0.2 y ninguna propuesta está hecha ni hay que volver a probarla. Solo 3.1 y 3.3 necesitan reescritura de fondo, por D-VER. T25-P4 solapa con la fila FOUND-adapter-helpers del roadmap, y T25-P6, con FOUND-ci-ideas. Este plan no se ha reescrito: describe `0.27.x` en `d9b8f4f` y los backends del 2026-11-06.
+
 - **Rama propuesta**: `fix/timesfm-alignment`, creada desde `origin/0.27.x`.
 - **Prioridad**: media. Los dos adaptadores están alineados con la última versión del backend y nada se rompe con timesfm 3.0.2 [probado]; lo urgente para usuarios es el mínimo de TimesFM 2.5 (cuantiles erróneos con timesfm 2.0.x, T25-F6).
 - **Adaptadores**: `TimesFM25Adapter` y `TimesFM3Adapter`, los dos servidos por el paquete `timesfm`. Van en un único PR porque comparten el paquete y el helper `_import_timesfm`, donde vive el arreglo de TV-1 [verificado en código].

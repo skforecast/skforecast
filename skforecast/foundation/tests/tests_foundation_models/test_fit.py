@@ -7,11 +7,9 @@ import numpy as np
 import pandas as pd
 from skforecast.exceptions import IgnoredArgumentWarning
 from skforecast.foundation._foundation_model import FoundationModel
-from .fixtures_adapters import (
-    y, exog, y_wide, y_dict,
-    FakeTimesFM25Model,
-    FakeMoirai2Forecast,
-)
+from .fixtures_adapters import y, exog, y_wide, y_dict
+from .fixtures_timesfm import FakeTimesFM25Model
+from .fixtures_moirai import FakeMoirai2Forecast
 
 
 # Tests fit — errors

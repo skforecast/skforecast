@@ -126,4 +126,4 @@ for steps, with_exog in [(700, False), (1344, False), (700, True), (1344, True)]
     except Exception as exc:
         print(f"steps={steps} exog={with_exog}: {type(exc).__name__}: {str(exc).splitlines()[0][:200]}")
         tb = traceback.extract_tb(exc.__traceback__)
-        print("    raised at", tb[-1].filename.split("site-packages/")[-1], tb[-1].lineno)
+        print("    raised at", tb[-1].filename.replace("\\", "/").split("site-packages/")[-1], tb[-1].lineno)

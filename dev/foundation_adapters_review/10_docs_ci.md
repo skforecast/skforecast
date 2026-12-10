@@ -1,5 +1,7 @@
 # 10. Guía de usuario y CI de compatibilidad
 
+> **Triaje del 2026-12-09** ([TRIAJE.md](TRIAJE.md), sección 10): la parte de guías (3.1 a 3.3) se hizo en #1480 para 11 adaptadores, y la guía es hoy un compuesto de cuatro ejecuciones: la reejecución final (fila FOUND-plan-10-rerun) hay que replantearla para 14. La parte de CI (3.5 a 3.7, fila FOUND-plan-10-ci) sigue sin hacer y casi literal; la issue #1578 ("no result" en el run programado) está abierta, y la caché de TabPFN necesita antes una decisión de licencia. 3.6 solapa con la fila FOUND-ci-ideas. Este plan no se ha reescrito: describe `0.27.x` en `d9b8f4f` y los backends del 2026-11-06.
+
 - **Rama propuesta**: `docs/foundation-guide-refresh`, creada desde `origin/0.27.x`.
 - **Prioridad**: media para la re-ejecución de la guía (TPF-P4 es media en el informe); baja para los cambios del CI (TPF-P7 y NORI-P7 son de prioridad baja en el informe) [documentado]. Es el último PR de la serie: se abre cuando 01 a 09 están fusionados y, por lo explicado en 3.6, conviene fusionarlo poco antes del PR de release a `main`.
 - **Adaptadores afectados**: en la guía, los nueve de la revisión (`T0Adapter`, `TSICLAdapter`, `TimesFM25Adapter`, `TimesFM3Adapter`, `ChronosAdapter`, `MoiraiAdapter`, `TabPFNAdapter`, `TabICLAdapter`, `NoriAdapter`), más `TimestralAdapter`, que no se revisó pero tiene sección propia en la guía y fila en la tabla comparativa [verificado en código]. En el CI de compatibilidad: `TabPFNAdapter` (caché de pesos) y `NoriAdapter` (segunda entrada para Nori-1-5).

@@ -10,6 +10,7 @@ import pandas as pd
 import warnings
 import textwrap
 from rich.console import Console
+from rich.markup import escape
 from rich.panel import Panel
 
 from .. import __version__
@@ -21,6 +22,8 @@ from ..exceptions import (
 )
 from ..utils import (
     manage_warnings,
+    _escape_control_chars,
+    _escape_html,
     get_style_repr_html
 )
 
@@ -98,7 +101,7 @@ class RangeDriftDetector:
             f"Skforecast version     = {self.skforecast_version}"
         )
 
-        return info
+        return _escape_control_chars(info)
 
     def _repr_html_(self) -> str:
         """
@@ -129,23 +132,23 @@ class RangeDriftDetector:
             <details open>
                 <summary>General Information</summary>
                 <ul>
-                    <li><strong>Fitted series:</strong> {series_names_in_}</li>
-                    <li><strong>Fitted exogenous:</strong> {exog_names_in_}</li>
-                    <li><strong>Series-specific exogenous:</strong> {self.series_specific_exog_}</li>
-                    <li><strong>Is fitted:</strong> {self.is_fitted}</li>
-                    <li><strong>Skforecast version:</strong> {self.skforecast_version}</li>
+                    <li><strong>Fitted series:</strong> {_escape_html(series_names_in_)}</li>
+                    <li><strong>Fitted exogenous:</strong> {_escape_html(exog_names_in_)}</li>
+                    <li><strong>Series-specific exogenous:</strong> {_escape_html(self.series_specific_exog_)}</li>
+                    <li><strong>Is fitted:</strong> {_escape_html(self.is_fitted)}</li>
+                    <li><strong>Skforecast version:</strong> {_escape_html(self.skforecast_version)}</li>
                 </ul>
             </details>
             <details>
                 <summary>Series value ranges</summary>
                 <ul>
-                    {self.series_values_range_}
+                    {_escape_html(self.series_values_range_)}
                 </ul>
             </details>
             <details>
                 <summary>Exogenous value ranges</summary>
                 <ul>
-                    {self.exog_values_range_}
+                    {_escape_html(self.exog_values_range_)}
                 </ul>
             </details>
             <p>
@@ -366,7 +369,13 @@ class RangeDriftDetector:
         else:
             msg_exog = "No exogenous variables with out-of-range values found."
 
-        console = Console()
+        # Names and values come from the data: they are shown as plain text,
+        # without being read as console markup, emoji codes (`:name:`) or
+        # control characters.
+        msg_series = escape(_escape_control_chars(msg_series))
+        msg_exog = escape(_escape_control_chars(msg_exog))
+
+        console = Console(emoji=False)
         content = (
             f"[bold]Series:[/bold]\n{msg_series}\n"
             f"[bold]Exogenous Variables:[/bold]\n{msg_exog}"

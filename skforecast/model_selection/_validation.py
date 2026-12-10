@@ -8,6 +8,7 @@
 from __future__ import annotations
 from typing import Callable, Any
 from copy import deepcopy
+import builtins
 import os
 import pickle
 import time
@@ -40,6 +41,7 @@ from ..model_selection._utils import (
     _calculate_metrics_backtesting_multiseries,
     _get_interval_columns,
     _get_y_true_multiseries,
+    _get_prediction_positions,
     INTERVAL_METRIC_NAMES,
     N_EVALUATED_NAME
 )
@@ -202,7 +204,9 @@ def _serialize_forecaster_for_workers(
     Large forecasters, for example with a `RandomForestRegressor` or a
     `KNeighborsRegressor` (which stores its training data), are then written
     once instead of being sent with each batch, and the workers share the
-    serialized bytes instead of keeping a copy each.
+    serialized bytes instead of keeping a copy each. If joblib cannot write to
+    its temporary folder, the backtesting fails with the error that
+    `_explain_joblib_temp_folder_error` explains.
 
     It is also serialized when the active backend of joblib runs the tasks in
     threads (for example, inside `joblib.parallel_config(backend="threading")`):
@@ -243,6 +247,78 @@ def _serialize_forecaster_for_workers(
     return np.frombuffer(
         dumps(forecaster, protocol=pickle.HIGHEST_PROTOCOL), dtype=np.uint8
     )
+
+
+def _explain_joblib_temp_folder_error(error: Exception) -> None:
+    """
+    Extend the message of the error raised by `joblib.Parallel` when joblib
+    cannot write to its temporary folder, with the cause and how to solve it.
+    Any other error is left as it is.
+
+    joblib writes the arrays of more than 1 MB of the tasks (`max_nbytes`) to
+    a file in its temporary folder, and the forecaster serialized by
+    `_serialize_forecaster_for_workers` is one of them. If the folder cannot be
+    written (it does not exist, it is read-only or the disk is full), the tasks
+    cannot be sent and the folds fail with `PicklingError: Could not pickle the
+    task to send it to the workers.`, which does not say why. That failure is
+    told apart from an argument that cannot be pickled by its cause, the text
+    of the traceback of the thread that pickles the tasks: it goes through the
+    module of joblib that writes the arrays (`_memmapping_reducer`, as every
+    array does, also those pickled with the task) and its error is an
+    `OSError`.
+
+    The message is extended in the same error, without raising a new one, so
+    the explanation is also in the warning of the candidates skipped of a
+    hyperparameter search, which shows the text of the error of each candidate.
+    The text added is always the same (the folder is in the cause of the
+    error), so that warning groups the candidates under one error. It does not
+    name the forecaster or the folds: the error can also come from the
+    `Parallel` of a forecaster that fits its estimators in parallel
+    (`ForecasterDirect`), when a fold fits it in the main process.
+
+    Only the default backend of joblib (loky) is covered. With the
+    multiprocessing backend, joblib raises the `OSError` itself, with the
+    folder in its message.
+
+    Parameters
+    ----------
+    error : Exception
+        Error raised by the `joblib.Parallel` that runs the folds.
+
+    Returns
+    -------
+    None
+
+    """
+
+    if not isinstance(error, pickle.PicklingError):
+        return
+
+    cause = str(error.__cause__)
+    if "_memmapping_reducer" not in cause:
+        return
+
+    # NOTE: The line of the traceback with the error is `<error type>: <message>`.
+    # It is not always the last one: since Python 3.14, the errors raised while
+    # pickling have a note for each object that contains the one that failed.
+    error_types = [
+        getattr(builtins, line.split(":")[0], None) for line in cause.splitlines()
+    ]
+    if not any(
+        isinstance(error_type, type) and issubclass(error_type, OSError)
+        for error_type in error_types
+    ):
+        return
+
+    explanation = (
+        "joblib could not write to its temporary folder the large arrays that it "
+        "sends to the worker processes (more than 1 MB by default). Set the "
+        "environment variable `JOBLIB_TEMP_FOLDER` to a writable folder with "
+        "enough free space, run the function inside `with "
+        "joblib.parallel_config(max_nbytes=None):` to send them without that "
+        "folder, or do not use parallel processes (`n_jobs=1`)."
+    )
+    error.args = (f"{error} {explanation}",)
 
 
 def _deserialize_forecaster_and_run_fold(
@@ -602,7 +678,7 @@ def _backtesting_forecaster(
         `0`. If 'auto', `n_jobs` is set using the function
         skforecast.model_selection._utils.select_n_jobs_backtesting, and set to 1
         when the workload of the folds, estimated from the time of the initial fit
-        (without refit, from the time of the prediction of the first fold), is
+        (without refit, from the fastest prediction of the first two folds), is
         too small to pay the start of the workers. See
         skforecast.model_selection._utils.limit_n_jobs_by_workload and
         skforecast.model_selection._utils.limit_n_jobs_by_prediction_workload.
@@ -641,6 +717,8 @@ def _backtesting_forecaster(
         - step: Step of the forecast horizon at which the prediction was made,
         from `gap + 1` to `gap + steps`.
         - y_true: True value of the series (NaN if it is missing).
+        `step` and `y_true` are NaN for a predicted date that is not in the
+        series, which raises a `MissingValuesWarning`.
         - pred: Predicted values for the corresponding series and time steps.
         With a `ForecasterRecursiveClassifier`, the predicted class, followed
         by one column with the probability of each class (e.g., `a_proba`).
@@ -855,34 +933,39 @@ def _backtesting_forecaster(
     main_pid = os.getpid()
 
     # NOTE: Without refit, the folds only predict, so the workload is estimated
-    # by predicting the first fold here, in the main process. It is only done
-    # when `select_n_jobs_backtesting` allows parallel folds without refit
-    # (estimators that predict a few rows slowly). Its prediction is kept, so
-    # nothing is predicted twice.
+    # by predicting the first two folds here, in the main process, and taking
+    # the fastest. The first prediction of a process pays costs that the next
+    # ones do not (creating the controller of the thread pools, compiling the
+    # numba functions of the window features), so its time alone overestimates
+    # the workload many times. It is only done when `select_n_jobs_backtesting`
+    # allows parallel folds without refit (estimators that predict a few rows
+    # slowly) and there are at least 4 folds, so that two are left to share.
+    # Their predictions are kept, so nothing is predicted twice.
     n_fits = sum(fold[5] is True for fold in folds)
-    first_fold_predictions = []
+    first_folds_predictions = []
     if n_jobs_auto:
-        if n_jobs > 1 and n_fits == 0 and len(fold_items) > 1:
-            fold, fold_data = fold_items[0]
-            predict_start = time.perf_counter()
-            first_fold_predictions.append(
-                _run_recording_worker_warnings(
-                    function      = _fit_predict_forecaster,
-                    main_pid      = main_pid,
-                    fold          = fold,
-                    y_train       = fold_data["y_train"],
-                    last_window_y = fold_data["last_window_y"],
-                    exog_train    = fold_data["exog_train"],
-                    exog_test     = fold_data["exog_test"],
-                    **kwargs_fit_predict_forecaster
+        if n_jobs > 1 and n_fits == 0 and len(fold_items) > 3:
+            first_folds_seconds = []
+            for fold, fold_data in fold_items[:2]:
+                predict_start = time.perf_counter()
+                first_folds_predictions.append(
+                    _run_recording_worker_warnings(
+                        function      = _fit_predict_forecaster,
+                        main_pid      = main_pid,
+                        fold          = fold,
+                        y_train       = fold_data["y_train"],
+                        last_window_y = fold_data["last_window_y"],
+                        exog_train    = fold_data["exog_train"],
+                        exog_test     = fold_data["exog_test"],
+                        **kwargs_fit_predict_forecaster
+                    )
                 )
-            )
-            predict_seconds = time.perf_counter() - predict_start
-            fold_items = fold_items[1:]
+                first_folds_seconds.append(time.perf_counter() - predict_start)
+            fold_items = fold_items[2:]
             n_jobs = limit_n_jobs_by_prediction_workload(
                          n_jobs          = n_jobs,
                          n_tasks         = len(fold_items),
-                         predict_seconds = predict_seconds
+                         predict_seconds = min(first_folds_seconds)
                      )
         else:
             n_jobs = limit_n_jobs_by_workload(
@@ -902,8 +985,8 @@ def _backtesting_forecaster(
     if show_progress:
         fold_items = tqdm(
             fold_items,
-            initial = len(first_fold_predictions),
-            total   = len(first_fold_predictions) + len(fold_items)
+            initial = len(first_folds_predictions),
+            total   = len(first_folds_predictions) + len(fold_items)
         )
 
     kwargs_fit_predict_forecaster["forecaster"] = _serialize_forecaster_for_workers(
@@ -912,7 +995,7 @@ def _backtesting_forecaster(
     )
 
     try:
-        backtest_predictions = first_fold_predictions + Parallel(n_jobs=n_jobs)(
+        backtest_predictions = first_folds_predictions + Parallel(n_jobs=n_jobs)(
             delayed(_deserialize_forecaster_and_run_fold)(
                 function      = _fit_predict_forecaster,
                 main_pid      = main_pid,
@@ -926,6 +1009,7 @@ def _backtesting_forecaster(
             for fold, fold_data in fold_items
         )
     except Exception as error:
+        _explain_joblib_temp_folder_error(error)
         _reemit_worker_warnings(
             [(None, getattr(error, _WORKER_WARNINGS_ATTRIBUTE, None))]
         )
@@ -970,10 +1054,19 @@ def _backtesting_forecaster(
 
     # NOTE: The step of each prediction is the position of its date in the test
     # set of its fold, gap included, so it goes from `gap + 1` to `gap + steps`
-    # (fewer in an incomplete last fold).
-    positions = y.index.get_indexer(backtest_predictions.index)
-    backtest_predictions.insert(0, 'y_true', y.iloc[positions].to_numpy())
-    backtest_predictions.insert(0, 'step', positions - test_iloc_starts + 1)
+    # (fewer in an incomplete last fold). A predicted date that is not in `y`
+    # gets NaN in both (see `_get_prediction_positions`).
+    positions, is_missing = _get_prediction_positions(
+                                index            = y.index,
+                                prediction_index = backtest_predictions.index
+                            )
+    y_true = y.iloc[positions].to_numpy()
+    steps = positions - test_iloc_starts + 1
+    if is_missing.any():
+        y_true = np.where(is_missing, np.nan, y_true)
+        steps = np.where(is_missing, np.nan, steps)
+    backtest_predictions.insert(0, 'y_true', y_true)
+    backtest_predictions.insert(0, 'step', steps)
     backtest_predictions.insert(0, 'fold', fold_labels)
 
     backtest_predictions_for_metrics = backtest_predictions
@@ -1121,7 +1214,7 @@ def backtesting_forecaster(
         `0`. If 'auto', `n_jobs` is set using the function
         skforecast.model_selection._utils.select_n_jobs_backtesting, and set to 1
         when the workload of the folds, estimated from the time of the initial fit
-        (without refit, from the time of the prediction of the first fold), is
+        (without refit, from the fastest prediction of the first two folds), is
         too small to pay the start of the workers. See
         skforecast.model_selection._utils.limit_n_jobs_by_workload and
         skforecast.model_selection._utils.limit_n_jobs_by_prediction_workload.
@@ -1160,6 +1253,8 @@ def backtesting_forecaster(
         - step: Step of the forecast horizon at which the prediction was made,
         from `gap + 1` to `gap + steps`.
         - y_true: True value of the series (NaN if it is missing).
+        `step` and `y_true` are NaN for a predicted date that is not in the
+        series, which raises a `MissingValuesWarning`.
         - pred: Predicted values for the corresponding series and time steps.
         With a `ForecasterRecursiveClassifier`, the predicted class, followed
         by one column with the probability of each class (e.g., `a_proba`).
@@ -1632,6 +1727,8 @@ def _backtesting_forecaster_multiseries(
         - step: Step of the forecast horizon at which the prediction was made,
         from `gap + 1` to `gap + steps`.
         - y_true: True value of the series (NaN if it is missing).
+        `step` and `y_true` are NaN for a predicted date that is not in the
+        series, which raises a `MissingValuesWarning`.
         - pred: Predicted values for the corresponding series and time steps.
 
         **New in version 0.27.0**: columns `step` and `y_true`.
@@ -1990,6 +2087,7 @@ def _backtesting_forecaster_multiseries(
             for data_fold in data_folds_list
         )
     except Exception as error:
+        _explain_joblib_temp_folder_error(error)
         _reemit_worker_warnings(
             [(None, getattr(error, _WORKER_WARNINGS_ATTRIBUTE, None))]
         )
@@ -2010,9 +2108,16 @@ def _backtesting_forecaster_multiseries(
 
     # NOTE: The step of each prediction is the position of its date in the test
     # set of its fold, gap included, so it goes from `gap + 1` to `gap + steps`
-    # (fewer in an incomplete last fold).
-    positions = span_index.get_indexer(backtest_predictions.index)
+    # (fewer in an incomplete last fold). A predicted date that is not in any
+    # series gets NaN (see `_get_prediction_positions`); its `y_true` is NaN
+    # too, as any date without an observed value.
+    positions, is_missing = _get_prediction_positions(
+                                index            = span_index,
+                                prediction_index = backtest_predictions.index
+                            )
     steps = positions - np.repeat(test_iloc_starts, n_predictions_folds) + 1
+    if is_missing.any():
+        steps = np.where(is_missing, np.nan, steps)
     backtest_predictions.insert(0, 'fold', np.repeat(fold_numbers, n_predictions_folds))
     backtest_predictions.insert(1, 'step', steps)
 
@@ -2259,6 +2364,8 @@ def backtesting_forecaster_multiseries(
         - step: Step of the forecast horizon at which the prediction was made,
         from `gap + 1` to `gap + steps`.
         - y_true: True value of the series (NaN if it is missing).
+        `step` and `y_true` are NaN for a predicted date that is not in the
+        series, which raises a `MissingValuesWarning`.
         - pred: Predicted values for the corresponding series and time steps.
 
         **New in version 0.27.0**: columns `step` and `y_true`.
@@ -2620,6 +2727,8 @@ def _backtesting_stats(
         - step: Step of the forecast horizon at which the prediction was made,
         from `gap + 1` to `gap + steps`.
         - y_true: True value of the series (NaN if it is missing).
+        `step` and `y_true` are NaN for a predicted date that is not in the
+        series, which raises a `MissingValuesWarning`.
         - pred: Predicted values for the corresponding series and time steps.
 
         **New in version 0.27.0**: columns `step` and `y_true`.
@@ -2820,6 +2929,7 @@ def _backtesting_stats(
             for fold in folds_tqdm
         )
     except Exception as error:
+        _explain_joblib_temp_folder_error(error)
         _reemit_worker_warnings(
             [(None, getattr(error, _WORKER_WARNINGS_ATTRIBUTE, None))]
         )
@@ -2841,10 +2951,20 @@ def _backtesting_stats(
     # set of its fold, gap included, so it goes from `gap + 1` to `gap + steps`
     # (fewer in an incomplete last fold). With several estimators, each date
     # has one row per estimator, and `estimator_id` goes first, as `level` in
-    # the multi-series backtesting and in the metrics table.
-    positions = y.index.get_indexer(backtest_predictions.index)
-    backtest_predictions.insert(0, 'y_true', y.iloc[positions].to_numpy())
-    backtest_predictions.insert(0, 'step', positions - test_iloc_starts + 1)
+    # the multi-series backtesting and in the metrics table. A predicted date
+    # that is not in `y` gets NaN in `y_true` and `step` (see
+    # `_get_prediction_positions`).
+    positions, is_missing = _get_prediction_positions(
+                                index            = y.index,
+                                prediction_index = backtest_predictions.index
+                            )
+    y_true = y.iloc[positions].to_numpy()
+    steps = positions - test_iloc_starts + 1
+    if is_missing.any():
+        y_true = np.where(is_missing, np.nan, y_true)
+        steps = np.where(is_missing, np.nan, steps)
+    backtest_predictions.insert(0, 'y_true', y_true)
+    backtest_predictions.insert(0, 'step', steps)
     backtest_predictions.insert(0, 'fold', fold_labels)
     if 'estimator_id' in backtest_predictions.columns:
         backtest_predictions.insert(
@@ -3055,6 +3175,8 @@ def backtesting_stats(
         - step: Step of the forecast horizon at which the prediction was made,
         from `gap + 1` to `gap + steps`.
         - y_true: True value of the series (NaN if it is missing).
+        `step` and `y_true` are NaN for a predicted date that is not in the
+        series, which raises a `MissingValuesWarning`.
         - pred: Predicted values for the corresponding series and time steps.
 
         **New in version 0.27.0**: columns `step` and `y_true`.
@@ -3250,6 +3372,8 @@ def _backtesting_foundation(
         - step: Step of the forecast horizon at which the prediction was made,
         from `gap + 1` to `gap + steps`.
         - y_true: True value of the series (NaN if it is missing).
+        `step` and `y_true` are NaN for a predicted date that is not in the
+        series, which raises a `MissingValuesWarning`.
         - pred: Predicted values.
 
         **New in version 0.27.0**: columns `step` and `y_true`.
@@ -3440,9 +3564,17 @@ def _backtesting_foundation(
 
     # NOTE: The step of each prediction is the position of its date in the test
     # set of its fold, gap included, so it goes from `gap + 1` to `gap + steps`
-    # (fewer in an incomplete last fold).
-    positions = span_index.get_indexer(backtest_predictions.index)
-    backtest_predictions.insert(2, 'step', positions - test_iloc_starts + 1)
+    # (fewer in an incomplete last fold). A predicted date that is not in any
+    # series gets NaN (see `_get_prediction_positions`); its `y_true` is NaN
+    # too, as any date without an observed value.
+    positions, is_missing = _get_prediction_positions(
+                                index            = span_index,
+                                prediction_index = backtest_predictions.index
+                            )
+    steps = positions - test_iloc_starts + 1
+    if is_missing.any():
+        steps = np.where(is_missing, np.nan, steps)
+    backtest_predictions.insert(2, 'step', steps)
 
     _warn_levels_not_predicted_multiseries(
         forecaster           = forecaster,
@@ -3695,6 +3827,8 @@ def backtesting_foundation(
         - step: Step of the forecast horizon at which the prediction was made,
         from `gap + 1` to `gap + steps`.
         - y_true: True value of the series (NaN if it is missing).
+        `step` and `y_true` are NaN for a predicted date that is not in the
+        series, which raises a `MissingValuesWarning`.
         - pred: Predicted values.
 
         **New in version 0.27.0**: columns `step` and `y_true`.

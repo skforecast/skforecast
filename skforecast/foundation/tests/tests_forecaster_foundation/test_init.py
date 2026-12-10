@@ -193,6 +193,7 @@ def test_init_metadata_and_tags_correctly_stored():
         ("google/timesfm-3.0-pytorch", False),
         ("soda-inria/tabicl", False),
         ("mistralai/Timestral-28M", True),
+        ("h2oai/timeh2o-v1", True),
     ],
     ids=lambda x: str(x),
 )

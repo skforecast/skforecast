@@ -18,6 +18,37 @@ from rich.panel import Panel
 from rich.text import Text
 
 
+# Control characters (C0 except line break and tab, DEL and C1) mapped to the
+# text shown in their place, for example the character 0x1b is shown as "\x1b".
+_CONTROL_CHARS_TRANSLATE = {
+    codepoint: repr(chr(codepoint))[1:-1]
+    for codepoint in (*range(0x00, 0x20), *range(0x7F, 0xA0))
+    if codepoint not in (0x09, 0x0A)
+}
+
+
+def _escape_control_chars(text: object) -> str:
+    """
+    Replace the control characters of a text with their escaped form, so that
+    they are shown instead of interpreted by the console when the text is
+    printed. Line breaks and tabs are kept.
+
+    Parameters
+    ----------
+    text : object
+        Text to print. If it is not a string, it is converted with `str`.
+
+    Returns
+    -------
+    text : str
+        Text with the control characters escaped, for example `'\\x1b'`
+        instead of the character `0x1b`.
+
+    """
+
+    return str(text).translate(_CONTROL_CHARS_TRANSLATE)
+
+
 def runtime_deprecated(
     replacement: str = None, 
     version: str = None, 
@@ -399,7 +430,7 @@ def format_warning_handler(
         title = type(message).__name__
         output_text = ["\n"]
 
-        wrapped_message = textwrap.fill(str(message), width=width - 2, expand_tabs=True, replace_whitespace=True)
+        wrapped_message = textwrap.fill(_escape_control_chars(message), width=width - 2, expand_tabs=True, replace_whitespace=True)
         title_top_border = f"╭{'─' * ((width - len(title) - 2) // 2)} {title} {'─' * ((width - len(title) - 2) // 2)}╮"
         if len(title) % 2 != 0:
             title_top_border = title_top_border[:-1] + '─' + "╮"
@@ -464,7 +495,7 @@ def rich_warning_handler(
         )
 
         panel = Panel(
-            Text(text, justify="left"),
+            Text(_escape_control_chars(text), justify="left"),
             title        = category_name,
             title_align  = "center",
             border_style = "color(214)",

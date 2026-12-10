@@ -11,9 +11,9 @@ from skforecast.foundation._adapters import TimesFM25Adapter
 from skforecast.exceptions import LicenseWarning
 from .fixtures_adapters import (
     y, y_wide, y_dict,
-    FakeTimesFM25Model,
     prepare_fit_args, prepare_predict_args
 )
+from .fixtures_timesfm import FakeTimesFM25Model
 
 
 # Helpers
@@ -53,7 +53,7 @@ def test_TimesFM25Adapter_init_default_params():
     assert TimesFM25Adapter.supports_heterogeneous_covariates is True
     assert TimesFM25Adapter.supports_nan_in_series is True
     assert "allow_exog" not in vars(adapter)
-    assert TimesFM25Adapter.SUPPORTED_QUANTILES == [
+    assert TimesFM25Adapter.supported_quantiles == [
         0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9
     ]
     assert "device" not in adapter.get_params()
@@ -320,7 +320,7 @@ def test_TimesFM25Adapter_fit_stores_context_exog():
 def test_TimesFM25Adapter_predict_ValueError_for_unsupported_quantile(bad_quantile):
     """
     Test predict raises ValueError for quantile levels not in
-    SUPPORTED_QUANTILES.
+    supported_quantiles.
     """
     adapter = make_adapter()
     ctx, ctx_exog = prepare_fit_args(y)
@@ -410,7 +410,7 @@ def test_TimesFM25Adapter_predict_all_supported_quantiles():
     raw = adapter.predict(
         steps=3, context=ctx_p, context_exog=ctx_exog_p,
         exog=exog_p,
-        quantiles=TimesFM25Adapter.SUPPORTED_QUANTILES,
+        quantiles=TimesFM25Adapter.supported_quantiles,
     )
     assert raw["sales"].shape == (3, 9)
 

@@ -135,7 +135,7 @@ pre-trained model — compare those with separate searches.
 Cost warning: `model_id` and device/dtype arguments force a full model reload,
 and `context_length` does too on TimesFM 2.5 (but not TimesFM 3.0), Moirai-2, TabICL and TabPFN-TS.
 Full matrix: the `foundation-forecasting` skill
-(`references/adapter-parameters.md`).
+(`references/adapters-common.md`).
 
 ```python
 from skforecast.foundation import FoundationModel, ForecasterFoundation
@@ -343,6 +343,8 @@ results, study = bayesian_search_forecaster(
     kwargs_study_optimize={
         'timeout': 600,  # seconds
         'gc_after_trial': True,
+        # 'n_jobs' is ignored with an IgnoredArgumentWarning: the trials are
+        # evaluated one at a time, since they share the forecaster.
     },
 )
 # Access the best trial with study.best_trial

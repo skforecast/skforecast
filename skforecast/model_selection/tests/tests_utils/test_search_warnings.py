@@ -326,7 +326,7 @@ def test_SearchWarnings_LongTrainingWarning_text(text, expected):
 def test_SearchWarnings_candidate_per_thread():
     """
     Test that the candidate is stored per thread, so the warnings raised by
-    trials run in threads are tagged with their own trial.
+    candidates evaluated in threads are tagged with their own candidate.
     """
     search_warnings = _SearchWarnings(n_candidates=4, candidate_name="trial")
     barrier = threading.Barrier(2)

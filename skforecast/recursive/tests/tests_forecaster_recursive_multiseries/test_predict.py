@@ -5,8 +5,10 @@ import warnings
 import pytest
 import numpy as np
 import pandas as pd
+from scipy.stats import norm
 from sklearn.exceptions import NotFittedError
 from sklearn.compose import ColumnTransformer
+from sklearn.compose import TransformedTargetRegressor
 from sklearn.preprocessing import StandardScaler
 from sklearn.preprocessing import MinMaxScaler
 from sklearn.preprocessing import OneHotEncoder
@@ -19,6 +21,7 @@ from sklearn.linear_model import LinearRegression
 from sklearn.ensemble import HistGradientBoostingRegressor
 from lightgbm import LGBMRegressor
 from xgboost import XGBRegressor
+from catboost import CatBoostRegressor
 
 from copy import deepcopy
 from skforecast.exceptions import IgnoredArgumentWarning
@@ -28,6 +31,7 @@ from ....recursive import ForecasterRecursiveMultiSeries
 
 # Fixtures
 from .fixtures_forecaster_recursive_multiseries import (
+    series_wide_range,
     series_wide_dt,
     series_dict_range,
     series_dict_dt,
@@ -236,6 +240,27 @@ def test_predict_ValueError_when_not_available_self_last_window_for_levels(store
     )
     with pytest.raises(ValueError, match = err_msg):
         forecaster.predict(steps=5, levels=['2'], last_window=None)
+
+
+@pytest.mark.parametrize("method",
+                         ['predict', 'create_predict_X'],
+                         ids=lambda method: f"method: {method}")
+def test_predict_ValueError_when_levels_is_empty_list_with_last_window_and_exog_wide(method):
+    """
+    Test ValueError is raised when `levels` is an empty list, `last_window`
+    is given and `exog` is a wide DataFrame, instead of returning an empty
+    DataFrame. The values of a wide `exog` are repeated for each level only
+    when there are levels, without them the error is raised by `pd.concat`.
+    """
+    forecaster = ForecasterRecursiveMultiSeries(LinearRegression(), lags=5)
+    forecaster.fit(series=series_dict_range, exog=exog_wide_range[['exog_1']])
+    last_window = pd.DataFrame(series_dict_range).iloc[-5:]
+
+    with pytest.raises(ValueError, match="No objects to concatenate"):
+        getattr(forecaster, method)(
+            steps=5, levels=[], last_window=last_window,
+            exog=exog_pred_wide_range[['exog_1']]
+        )
 
 
 def test_predict_IgnoredArgumentWarning_when_levels_is_list_and_different_last_index_in_self_last_window_DatetimeIndex():
@@ -808,6 +833,135 @@ def test_predict_output_when_categorical_features_native_implementation_LGBMRegr
     pd.testing.assert_frame_equal(predictions_2, expected)
 
 
+@pytest.mark.parametrize(
+    'encoding',
+    ['ordinal', 'ordinal_category'],
+    ids=lambda encoding: f'encoding: {encoding}'
+)
+def test_predict_output_when_categorical_features_and_estimator_is_Pipeline(encoding):
+    """
+    Test predict output when the estimator is a Pipeline whose last step is
+    LGBMRegressor and there are categorical variables. Native categorical
+    features are not configured inside a Pipeline, neither the exogenous
+    variables nor the series identifier of `encoding='ordinal_category'`, so
+    the predictions are the same as the ones obtained when the categorical
+    variables are passed already encoded as numeric columns.
+    """
+    df_exog = pd.DataFrame(
+        {'exog_1': exog_wide_range['exog_1'],
+         'exog_2': ['a', 'b', 'c', 'd', 'e'] * 10,
+         'exog_3': pd.Categorical(['F', 'G', 'H', 'I', 'J'] * 10)}
+    )
+    df_exog_encoded = pd.DataFrame(
+        {'exog_1': exog_wide_range['exog_1'],
+         'exog_2': [0., 1., 2., 3., 4.] * 10,
+         'exog_3': [0., 1., 2., 3., 4.] * 10}
+    )
+
+    exog_predict = df_exog.copy()
+    exog_predict.index = pd.RangeIndex(start=50, stop=100)
+    exog_predict_encoded = df_exog_encoded.copy()
+    exog_predict_encoded.index = pd.RangeIndex(start=50, stop=100)
+
+    forecaster = ForecasterRecursiveMultiSeries(
+                     estimator            = make_pipeline(
+                                                StandardScaler(),
+                                                LGBMRegressor(random_state=123, verbose=-1)
+                                            ),
+                     lags                 = 5,
+                     encoding             = encoding,
+                     transformer_series   = None,
+                     categorical_features = None
+                 )
+    forecaster.fit(series=series_dict_range, exog=df_exog_encoded)
+    predictions = forecaster.predict(steps=10, exog=exog_predict_encoded)
+
+    forecaster_2 = ForecasterRecursiveMultiSeries(
+                       estimator            = make_pipeline(
+                                                  StandardScaler(),
+                                                  LGBMRegressor(random_state=123, verbose=-1)
+                                              ),
+                       lags                 = 5,
+                       encoding             = encoding,
+                       transformer_series   = None,
+                       categorical_features = 'auto'
+                   )
+    forecaster_2.fit(series=series_dict_range, exog=df_exog)
+    predictions_2 = forecaster_2.predict(steps=10, exog=exog_predict)
+
+    expected = pd.DataFrame(
+                   data = np.array([[0.5414788364, 0.7407089861],
+                                    [0.4142828692, 0.3577201885],
+                                    [0.5110506645, 0.6972857229],
+                                    [0.8320281742, 0.7824326743],
+                                    [0.6087446596, 0.5310935523],
+                                    [0.3545300306, 0.3285407895],
+                                    [0.5098406414, 0.4298397919],
+                                    [0.5395456356, 0.3793506078],
+                                    [0.4980965072, 0.5260647119],
+                                    [0.63759859  , 0.8213540146]]),
+                   index   = pd.RangeIndex(start=50, stop=60, step=1),
+                   columns = ['l1', 'l2']
+               )
+    expected = expected_df_to_long_format(expected)
+
+    pd.testing.assert_frame_equal(predictions, expected)
+    pd.testing.assert_frame_equal(predictions_2, expected)
+
+
+def test_predict_output_when_estimator_is_Pipeline_that_keeps_DataFrame_and_ordinal_category():
+    """
+    Test predict output when `encoding='ordinal_category'` and the estimator is
+    a Pipeline whose steps keep the training DataFrame as it is
+    (FunctionTransformer without `func`). The forecaster does not configure
+    native categorical features inside the Pipeline, but the training matrix
+    has `_level_skforecast` with category dtype, so LGBMRegressor still treats
+    it as categorical because of its dtype. The predictions are the same as the
+    ones of LGBMRegressor without the Pipeline.
+    """
+    forecaster = ForecasterRecursiveMultiSeries(
+                     estimator          = LGBMRegressor(random_state=123, verbose=-1),
+                     lags               = 5,
+                     encoding           = 'ordinal_category',
+                     transformer_series = None
+                 )
+    forecaster.fit(series=series_dict_range)
+    predictions = forecaster.predict(steps=10)
+
+    forecaster_2 = ForecasterRecursiveMultiSeries(
+                       estimator          = make_pipeline(
+                                                FunctionTransformer(),
+                                                LGBMRegressor(random_state=123, verbose=-1)
+                                            ),
+                       lags               = 5,
+                       encoding           = 'ordinal_category',
+                       transformer_series = None
+                   )
+    forecaster_2.fit(series=series_dict_range)
+    predictions_2 = forecaster_2.predict(steps=10)
+
+    assert forecaster_2.estimator[-1].booster_.pandas_categorical == [[0, 1]]
+
+    expected = pd.DataFrame(
+                   data = np.array([[0.6263723464, 0.6341703498],
+                                    [0.5087305258, 0.5726456905],
+                                    [0.3863571976, 0.5517213281],
+                                    [0.5752463933, 0.5926481307],
+                                    [0.6056539549, 0.7855853155],
+                                    [0.4890608155, 0.4387804988],
+                                    [0.5776834801, 0.4364450897],
+                                    [0.5979375666, 0.4050096487],
+                                    [0.5376923395, 0.4659759461],
+                                    [0.503843297 , 0.6030578693]]),
+                   index   = pd.RangeIndex(start=50, stop=60, step=1),
+                   columns = ['l1', 'l2']
+               )
+    expected = expected_df_to_long_format(expected)
+
+    pd.testing.assert_frame_equal(predictions, expected)
+    pd.testing.assert_frame_equal(predictions_2, expected)
+
+
 def test_predict_output_when_window_features():
     """
     Test output of predict when estimator is LGBMRegressor and window features.
@@ -972,6 +1126,120 @@ def test_predict_output_when_exog_wide_is_not_aligned_same_as_exog_dict(
 
     pd.testing.assert_frame_equal(predictions_wide, expected)
     pd.testing.assert_frame_equal(predictions_dict, expected)
+
+
+@pytest.mark.parametrize(
+    'exog_format', ['wide', 'dict'], ids=lambda fmt: f'exog: {fmt}'
+)
+@pytest.mark.parametrize(
+    'method, kwargs',
+    [('predict', {}),
+     ('predict_interval', {}),
+     ('predict_bootstrapping', {}),
+     ('predict_quantiles', {}),
+     ('predict_dist', {'distribution': norm}),
+     ('create_predict_X', {})],
+    ids=['predict', 'predict_interval', 'predict_bootstrapping',
+         'predict_quantiles', 'predict_dist', 'create_predict_X']
+)
+def test_predict_ValueError_when_exog_RangeIndex_starts_before_first_step(
+    method, kwargs, exog_format
+):
+    """
+    Test all the prediction methods raise a ValueError when the series have a
+    RangeIndex and the index of `exog` (wide or dict) was reset, so it starts
+    at 0 instead of at the first step predicted. `exog` is aligned with the
+    predictions by the labels of its index: before, the rows labeled 50 to 54
+    were used without any warning, which do not exist in a shorter `exog`
+    (NaN) and are the values of other steps in a longer one.
+    """
+    forecaster = ForecasterRecursiveMultiSeries(LinearRegression(), lags=5)
+    forecaster.fit(
+        series                    = series_dict_range,
+        exog                      = exog_wide_range[['exog_1']],
+        store_in_sample_residuals = True
+    )
+    exog_pred = pd.DataFrame(
+        data  = {'exog_1': np.arange(100, dtype=float)},
+        index = pd.RangeIndex(start=0, stop=100)
+    )
+    exog_name = "`exog`"
+    if exog_format == 'dict':
+        exog_pred = {'l1': exog_pred, 'l2': exog_pred}
+        exog_name = "`exog` for series 'l1'"
+
+    err_msg = re.escape(
+        f"{exog_name} has values before the first step predicted.\n"
+        f"    Earliest index of {exog_name} : 0.\n"
+        f"    First step predicted : 50.\n"
+        f"With a RangeIndex, `exog` is aligned with the predictions by the "
+        f"labels of its index, not by position, and they would not match the "
+        f"steps predicted if the index was reset.\n"
+        f"    - If it includes values previous to the steps predicted, select "
+        f"the values from the first step, for example with `.loc[50:]`.\n"
+        f"    - If its index was reset, set an index that starts at the first "
+        f"step: `pd.RangeIndex(start=50, stop=50 + n)`, where `n` is its "
+        f"number of rows."
+    )
+    with pytest.raises(ValueError, match=err_msg):
+        getattr(forecaster, method)(steps=5, exog=exog_pred, **kwargs)
+
+
+def test_predict_output_when_exog_RangeIndex_and_series_end_at_different_index():
+    """
+    Test predict when the series have a RangeIndex and end at different
+    positions ('l1' at 49 and 'l2' at 39), with an `exog` that starts at 40:
+    predicting 'l2' (first step 40) uses its values from 40, and predicting
+    'l1' (first step 50) raises a ValueError, since `exog` starts before its
+    first step, until `exog` is selected from 50.
+    """
+    exog = pd.DataFrame(
+        data  = {'exog_1': np.tile(exog_wide_range['exog_1'].to_numpy(), 2)},
+        index = pd.RangeIndex(start=0, stop=100)
+    )
+    series = {
+        'l1': series_dict_range['l1'],
+        'l2': series_dict_range['l2'].iloc[:40]
+    }
+    exog_pred = exog.iloc[40:]
+
+    forecaster = ForecasterRecursiveMultiSeries(LinearRegression(), lags=5)
+    forecaster.fit(series=series, exog=exog.iloc[:50])
+
+    err_msg = re.escape(
+        "`exog` has values before the first step predicted.\n"
+        "    Earliest index of `exog` : 40.\n"
+        "    First step predicted : 50.\n"
+    )
+    with pytest.raises(ValueError, match=err_msg):
+        forecaster.predict(steps=5, levels=['l1'], exog=exog_pred)
+
+    predictions_l2 = forecaster.predict(steps=5, levels=['l2'], exog=exog_pred)
+    predictions_l1 = forecaster.predict(
+        steps=5, levels=['l1'], exog=exog_pred.loc[50:]
+    )
+
+    expected_l2 = expected_df_to_long_format(
+        pd.DataFrame(
+            data    = np.array([0.5618763921715763, 0.6121198569413201,
+                                0.5159279168770733, 0.523102250097231,
+                                0.5142220614901246]),
+            index   = pd.RangeIndex(start=40, stop=45),
+            columns = ['l2']
+        )
+    )
+    expected_l1 = expected_df_to_long_format(
+        pd.DataFrame(
+            data    = np.array([0.5226611295661129, 0.42588554459415,
+                                0.5077919258710316, 0.5472769680410725,
+                                0.5220580671038025]),
+            index   = pd.RangeIndex(start=50, stop=55),
+            columns = ['l1']
+        )
+    )
+
+    pd.testing.assert_frame_equal(predictions_l2, expected_l2)
+    pd.testing.assert_frame_equal(predictions_l1, expected_l1)
 
 
 @pytest.mark.parametrize("differentiation", 
@@ -2002,3 +2270,264 @@ def test_predict_output_when_last_window_NaN_before_last_values_of_level_and_dif
     )
 
     assert not predictions['pred'].isna().any()
+
+
+@pytest.mark.parametrize(
+    'dtype',
+    ['bool', 'Int64', 'double[pyarrow]'],
+    ids=lambda dtype: f'dtype: {dtype}'
+)
+@pytest.mark.parametrize(
+    'exog_as_dict',
+    [False, True],
+    ids=lambda exog_as_dict: f'exog_as_dict: {exog_as_dict}'
+)
+def test_predict_output_when_exog_has_bool_nullable_or_pyarrow_column(exog_as_dict, dtype):
+    """
+    Test predict output when exog has a bool, nullable or pyarrow column next
+    to a float column, with the same exog for all the series (DataFrame) and
+    with a dict. The values of exog are float64 arrays, not object arrays,
+    and the predictions are the same for all the dtypes.
+    """
+    if 'pyarrow' in dtype:
+        pytest.importorskip('pyarrow')
+    exog_2 = [1, 0, 0, 1, 1] * 10
+    if dtype == 'bool':
+        exog_2 = [bool(value) for value in exog_2]
+    df_exog = pd.DataFrame({
+        'exog_1': exog_wide_range['exog_1'].to_numpy(),
+        'exog_2': pd.array(exog_2, dtype=dtype)
+    })
+    exog_predict = df_exog.iloc[:5].copy()
+    exog_predict.index = pd.RangeIndex(start=50, stop=55)
+    if exog_as_dict:
+        exog_predict = {'l1': exog_predict, 'l2': exog_predict}
+
+    forecaster = ForecasterRecursiveMultiSeries(LinearRegression(), lags=3)
+    forecaster.fit(series=series_dict_range, exog=df_exog, suppress_warnings=True)
+    exog_values_dict = forecaster._create_predict_inputs(
+        steps=5, exog=exog_predict
+    )[1]
+    predictions = forecaster.predict(
+        steps=5, exog=exog_predict, suppress_warnings=True
+    )
+
+    expected = pd.DataFrame(
+                   data    = np.array([[0.48496974, 0.50582914],
+                                       [0.47171787, 0.48922136],
+                                       [0.57275975, 0.58670056],
+                                       [0.59248905, 0.58510471],
+                                       [0.55717747, 0.54866395]]),
+                   index   = pd.RangeIndex(start=50, stop=55, step=1),
+                   columns = ['l1', 'l2']
+               )
+    expected = expected_df_to_long_format(expected)
+
+    assert all(
+        exog_values.dtype == np.float64
+        for exog_values in exog_values_dict.values()
+    )
+    pd.testing.assert_frame_equal(predictions, expected)
+
+
+@pytest.mark.parametrize(
+    'dtype',
+    ['Int64', 'Float64', 'boolean'],
+    ids=lambda dtype: f'dtype: {dtype}'
+)
+@pytest.mark.parametrize(
+    'exog_as_dict',
+    [False, True],
+    ids=lambda exog_as_dict: f'exog_as_dict: {exog_as_dict}'
+)
+def test_predict_ValueError_when_nullable_exog_has_missing_values(exog_as_dict, dtype):
+    """
+    Test predict raises the ValueError of NaN in the predictors, not a
+    TypeError, when a nullable column of exog next to a float column has a
+    missing value and the estimator does not accept NaN.
+    """
+    exog_2 = [1, 0, 0, 1, 1] * 10
+    if dtype == 'boolean':
+        exog_2 = [bool(value) for value in exog_2]
+    df_exog = pd.DataFrame({
+        'exog_1': exog_wide_range['exog_1'].to_numpy(),
+        'exog_2': pd.array(exog_2, dtype=dtype)
+    })
+    exog_predict = df_exog.iloc[:5].copy()
+    exog_predict.index = pd.RangeIndex(start=50, stop=55)
+    exog_predict.loc[51, 'exog_2'] = pd.NA
+    if exog_as_dict:
+        exog_predict = {'l1': exog_predict, 'l2': exog_predict}
+
+    forecaster = ForecasterRecursiveMultiSeries(LinearRegression(), lags=3)
+    forecaster.fit(series=series_dict_range, exog=df_exog, suppress_warnings=True)
+
+    err_msg = re.escape(
+        "Input X contains NaN in the predictors ['exog_2'] of series "
+        "['l1', 'l2'] at step 2 (51)."
+    )
+    with pytest.raises(ValueError, match=err_msg):
+        forecaster.predict(steps=5, exog=exog_predict, suppress_warnings=True)
+
+
+@pytest.mark.parametrize(
+    'dtype',
+    ['Int64', 'Float64', 'boolean'],
+    ids=lambda dtype: f'dtype: {dtype}'
+)
+def test_predict_output_when_HistGradientBoostingRegressor_and_nullable_exog_has_missing_values(dtype):
+    """
+    Test predict returns predictions without NaN when a nullable column of
+    exog next to a float column has a missing value and the estimator accepts
+    NaN.
+    """
+    exog_2 = [1, 0, 0, 1, 1] * 10
+    if dtype == 'boolean':
+        exog_2 = [bool(value) for value in exog_2]
+    df_exog = pd.DataFrame({
+        'exog_1': exog_wide_range['exog_1'].to_numpy(),
+        'exog_2': pd.array(exog_2, dtype=dtype)
+    })
+    exog_predict = df_exog.iloc[:5].copy()
+    exog_predict.index = pd.RangeIndex(start=50, stop=55)
+    exog_predict.loc[51, 'exog_2'] = pd.NA
+
+    forecaster = ForecasterRecursiveMultiSeries(
+        HistGradientBoostingRegressor(random_state=123), lags=3
+    )
+    forecaster.fit(series=series_dict_range, exog=df_exog, suppress_warnings=True)
+    predictions = forecaster.predict(
+        steps=5, exog=exog_predict, suppress_warnings=True
+    )
+
+    assert predictions.shape == (10, 2)
+    assert not predictions['pred'].isna().any()
+
+
+@pytest.mark.parametrize(
+    'categorical_features, cat_values',
+    [(None, [10, 20, 30, 40, 50]),
+     (['exog_cat_2'], [10, 20, 30, 40, 50]),
+     (['exog_cat_2'], [0.1, 0.2, 0.3, 0.4, 0.5])],
+    ids=['None, integers', 'list, integers', 'list, decimals']
+)
+def test_predict_output_when_category_exog_not_in_categorical_features(
+    categorical_features, cat_values
+):
+    """
+    Test predict output when an exogenous variable of dtype category, whose
+    values (10, 20... or 0.1, 0.2...) are not its codes (0, 1...), is not
+    included in `categorical_features`. The estimator receives its values in
+    `fit` and in `predict`, so the predictions and the in-sample residuals are
+    those obtained when the column is passed as a numeric column.
+    """
+    df_exog = pd.DataFrame(
+        {'exog_1': exog_wide_range['exog_1'].to_numpy(),
+         'exog_cat': pd.Categorical(cat_values * 10)}
+    )
+    if categorical_features is not None:
+        df_exog['exog_cat_2'] = pd.Categorical(['a', 'b'] * 25)
+    exog_predict = df_exog.copy()
+    exog_predict.index = pd.RangeIndex(start=50, stop=100)
+    numeric_dtype = type(cat_values[0])
+
+    forecaster = ForecasterRecursiveMultiSeries(
+                     estimator            = LGBMRegressor(
+                                                random_state=123, verbose=-1,
+                                                min_child_samples=5
+                                            ),
+                     lags                 = 3,
+                     transformer_series   = None,
+                     categorical_features = categorical_features
+                 )
+    forecaster.fit(
+        series=series_wide_range, exog=df_exog, store_in_sample_residuals=True,
+        suppress_warnings=True
+    )
+    predictions = forecaster.predict(steps=5, exog=exog_predict)
+
+    forecaster_2 = ForecasterRecursiveMultiSeries(
+                       estimator            = LGBMRegressor(
+                                                  random_state=123, verbose=-1,
+                                                  min_child_samples=5
+                                              ),
+                       lags                 = 3,
+                       transformer_series   = None,
+                       categorical_features = categorical_features
+                   )
+    forecaster_2.fit(
+        series=series_wide_range, exog=df_exog.astype({'exog_cat': numeric_dtype}),
+        store_in_sample_residuals=True
+    )
+    predictions_2 = forecaster_2.predict(
+        steps=5, exog=exog_predict.astype({'exog_cat': numeric_dtype})
+    )
+
+    assert forecaster.in_sample_residuals_.keys() == forecaster_2.in_sample_residuals_.keys()
+    for level in forecaster.in_sample_residuals_:
+        np.testing.assert_array_equal(
+            forecaster.in_sample_residuals_[level],
+            forecaster_2.in_sample_residuals_[level]
+        )
+    pd.testing.assert_frame_equal(predictions, predictions_2)
+
+    if categorical_features is None:
+        expected = pd.DataFrame(
+                       data = np.array([[0.2413741597, 0.6702828832],
+                                        [0.2414664066, 0.3484745396],
+                                        [0.60716893  , 0.3812666934],
+                                        [0.7319796428, 0.6414308224],
+                                        [0.6809769968, 0.8503834086]]),
+                       index   = pd.RangeIndex(start=50, stop=55, step=1),
+                       columns = ['1', '2']
+                   )
+        expected = expected_df_to_long_format(expected)
+
+        pd.testing.assert_frame_equal(predictions, expected)
+
+
+@pytest.mark.parametrize(
+    "encoding",
+    ["ordinal", "onehot", None],
+    ids=lambda encoding: f"encoding: {encoding}"
+)
+@pytest.mark.parametrize(
+    "wrapper",
+    [
+        make_pipeline,
+        lambda estimator: make_pipeline(FunctionTransformer(), estimator),
+        lambda estimator: TransformedTargetRegressor(regressor=estimator),
+    ],
+    ids=["Pipeline", "Pipeline with identity transformer", "TransformedTargetRegressor"]
+)
+def test_predict_output_when_catboost_in_wrapper_that_does_not_copy_X(
+    wrapper, encoding
+):
+    """
+    Test that predict with a CatBoostRegressor inside a wrapper that passes the
+    prediction matrix to it without a copy (a Pipeline without a transformer
+    that copies, TransformedTargetRegressor) returns the output of the same
+    forecaster with the CatBoostRegressor alone. CatBoost leaves the matrix
+    read-only and it is filled in place at each step, which raised
+    `ValueError: assignment destination is read-only`.
+    """
+    results = {}
+    for name in ("wrapper", "alone"):
+        estimator = CatBoostRegressor(
+            iterations=10, random_seed=123, verbose=0, thread_count=1,
+            allow_writing_files=False
+        )
+        if name == "wrapper":
+            estimator = wrapper(estimator)
+        forecaster = ForecasterRecursiveMultiSeries(
+                         estimator = estimator,
+                         lags      = 3,
+                         encoding  = encoding
+                     )
+        forecaster.fit(series=series_wide_range, exog=exog_wide_range[['exog_1']])
+        results[name] = forecaster.predict(
+            steps=5, exog=exog_pred_wide_range[['exog_1']]
+        )
+
+    assert results["wrapper"].shape == (10, 2)
+    pd.testing.assert_frame_equal(results["wrapper"], results["alone"])

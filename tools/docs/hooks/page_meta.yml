@@ -430,11 +430,11 @@ faq/parallelization-skforecast.ipynb:
     What skforecast runs in parallel, how the automatic n_jobs decides, when to
     set it yourself, and a benchmark of backtesting, fitting and search.
 
-faq/profiling-skforecast.ipynb:
-  title: Profiling skforecast performance
+faq/how-forecasters-create-training-matrices.md:
+  title: How forecasters build training matrices
   description: >-
-    Profiling skforecast performance: time spent by fit, create_train_X_y and
-    predict of the forecasters to find bottlenecks and use the library efficiently.
+    How skforecast forecasters build the training matrices: lags, window
+    features, exogenous and categorical variables, missing values and memory use.
 
 faq/pandas-2-and-pandas-3.md:
   title: pandas 2 and pandas 3 in skforecast

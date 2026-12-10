@@ -1,5 +1,7 @@
 # 05. Chronos-2 (chronos-forecasting)
 
+> **Triaje del 2026-12-09** ([TRIAJE.md](TRIAJE.md), sección 5): `chronos-forecasting` 3.0.0 (2026-12-04) exige transformers >=5 y ya no traduce `torch_dtype`, que el adaptador sigue enviando (por probar); Chronos-3 queda fuera del adaptador. Hay que replantear D12 y repetir la evidencia del backend real. CHR-P8 solapa con la fila FOUND-adapter-helpers del roadmap. Este plan no se ha reescrito: describe `0.27.x` en `d9b8f4f` y los backends del 2026-11-06.
+
 - **Rama propuesta**: `fix/chronos-alignment`, creada desde `origin/0.27.x`.
 - **Prioridad**: media. El adaptador funciona con la última versión del backend; los cambios declaran un mínimo de versión que hoy falta, corrigen una covariable mal codificada y precisan textos.
 - **Adaptador**: `ChronosAdapter`.

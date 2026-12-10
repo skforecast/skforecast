@@ -383,6 +383,71 @@ def test_predict_output_when_categorical_features_CatBoostClassifier(categorical
 
 
 @pytest.mark.parametrize(
+    'categorical_features',
+    ['auto', ['exog_2', 'exog_3']],
+    ids=lambda cf: f'categorical_features: {cf}'
+)
+def test_predict_output_when_categorical_features_and_estimator_is_Pipeline(categorical_features):
+    """
+    Test predict output when the estimator is a Pipeline whose last step is
+    LGBMClassifier and there are categorical variables. Native categorical
+    features are not configured inside a Pipeline, so the predictions are the
+    same as the ones obtained with `features_encoding='ordinal'` and the
+    categorical exogenous variables passed already encoded as numeric columns.
+    """
+    df_exog = pd.DataFrame(
+        {'exog_1': exog.to_numpy(),
+         'exog_2': ['a', 'b', 'c', 'd', 'e'] * 10,
+         'exog_3': pd.Categorical(['F', 'G', 'H', 'I', 'J'] * 10)}
+    )
+    df_exog_encoded = pd.DataFrame(
+        {'exog_1': exog.to_numpy(),
+         'exog_2': [0., 1., 2., 3., 4.] * 10,
+         'exog_3': [0., 1., 2., 3., 4.] * 10}
+    )
+
+    df_exog_predict = df_exog.iloc[:10, :].copy()
+    df_exog_predict.index = pd.RangeIndex(start=50, stop=60)
+    df_exog_predict_encoded = df_exog_encoded.iloc[:10, :].copy()
+    df_exog_predict_encoded.index = pd.RangeIndex(start=50, stop=60)
+
+    forecaster = ForecasterRecursiveClassifier(
+                     estimator            = make_pipeline(
+                                                StandardScaler(),
+                                                LGBMClassifier(verbose=-1, random_state=123)
+                                            ),
+                     lags                 = 5,
+                     features_encoding    = 'ordinal',
+                     categorical_features = None
+                 )
+    forecaster.fit(y=y, exog=df_exog_encoded)
+    predictions = forecaster.predict(steps=10, exog=df_exog_predict_encoded)
+
+    forecaster_2 = ForecasterRecursiveClassifier(
+                       estimator            = make_pipeline(
+                                                  StandardScaler(),
+                                                  LGBMClassifier(verbose=-1, random_state=123)
+                                              ),
+                       lags                 = 5,
+                       features_encoding    = 'auto',
+                       categorical_features = categorical_features
+                   )
+    forecaster_2.fit(y=y, exog=df_exog)
+    predictions_2 = forecaster_2.predict(steps=10, exog=df_exog_predict)
+
+    assert forecaster_2.use_native_categoricals is False
+
+    expected = pd.Series(
+                   data = np.array([3, 2, 2, 2, 3, 3, 3, 2, 2, 2]),
+                   index = pd.RangeIndex(start=50, stop=60, step=1),
+                   name = 'pred'
+               )
+
+    pd.testing.assert_series_equal(predictions, expected)
+    pd.testing.assert_series_equal(predictions_2, expected)
+
+
+@pytest.mark.parametrize(
     'features_encoding, categorical_features, use_exog_cat, expected_data',
     [
         ('auto', 'auto', True, np.array([2, 1, 2, 2, 1, 1, 2, 2, 1, 3])),
@@ -537,3 +602,108 @@ def test_predict_output_when_last_window_argument_has_NaN():
                )
 
     pd.testing.assert_series_equal(predictions, expected)
+
+
+@pytest.mark.parametrize(
+    'dtype',
+    ['bool', 'Int64', 'double[pyarrow]'],
+    ids=lambda dtype: f'dtype: {dtype}'
+)
+def test_predict_proba_output_when_exog_has_bool_nullable_or_pyarrow_column(dtype):
+    """
+    Test predict_proba output when exog has a bool, nullable or pyarrow column
+    next to a float column. The values of exog are a float64 array, not an
+    object array, and the predictions are the same for all the dtypes.
+    """
+    if 'pyarrow' in dtype:
+        pytest.importorskip('pyarrow')
+    exog_2 = [1, 0, 0, 1, 1] * 10
+    if dtype == 'bool':
+        exog_2 = [bool(value) for value in exog_2]
+    df_exog = pd.DataFrame({
+        'exog_1': exog.to_numpy(),
+        'exog_2': pd.array(exog_2, dtype=dtype)
+    })
+    exog_predict = df_exog.iloc[:5].copy()
+    exog_predict.index = pd.RangeIndex(start=50, stop=55)
+
+    forecaster = ForecasterRecursiveClassifier(LogisticRegression(), lags=3)
+    forecaster.fit(y=y, exog=df_exog)
+    exog_values = forecaster._create_predict_inputs(steps=5, exog=exog_predict)[1]
+    predictions = forecaster.predict_proba(steps=5, exog=exog_predict)
+
+    expected = pd.DataFrame(
+                   data    = np.array([[0.27483561, 0.46440463, 0.26075975],
+                                       [0.19098039, 0.52627509, 0.28274452],
+                                       [0.21704984, 0.56452178, 0.21842838],
+                                       [0.24245638, 0.44716149, 0.31038213],
+                                       [0.22495508, 0.43186334, 0.34318158]]),
+                   index   = pd.RangeIndex(start=50, stop=55, step=1),
+                   columns = ['1_proba', '2_proba', '3_proba']
+               )
+
+    assert exog_values.dtype == np.float64
+    pd.testing.assert_frame_equal(predictions, expected)
+
+
+def test_predict_proba_output_when_HistGradientBoostingClassifier_and_exog_has_float_and_bool():
+    """
+    Test predict_proba output when using HistGradientBoostingClassifier and
+    exog has a float column and a bool column.
+    """
+    df_exog = pd.DataFrame({
+        'exog_1': exog.to_numpy(),
+        'exog_2': [True, False, False, True, True] * 10
+    })
+    exog_predict = df_exog.iloc[:5].copy()
+    exog_predict.index = pd.RangeIndex(start=50, stop=55)
+
+    forecaster = ForecasterRecursiveClassifier(
+        HistGradientBoostingClassifier(random_state=123), lags=3
+    )
+    forecaster.fit(y=y, exog=df_exog)
+    predictions = forecaster.predict_proba(steps=5, exog=exog_predict)
+
+    expected = pd.DataFrame(
+                   data    = np.array([[0.11439177, 0.51582837, 0.36977986],
+                                       [0.38509477, 0.387823  , 0.22708223],
+                                       [0.48872209, 0.32246487, 0.18881304],
+                                       [0.34361371, 0.4637224 , 0.19266389],
+                                       [0.16468338, 0.48653569, 0.34878093]]),
+                   index   = pd.RangeIndex(start=50, stop=55, step=1),
+                   columns = ['1_proba', '2_proba', '3_proba']
+               )
+
+    pd.testing.assert_frame_equal(predictions, expected)
+
+
+@pytest.mark.parametrize(
+    'dtype',
+    ['Int64', 'Float64', 'boolean'],
+    ids=lambda dtype: f'dtype: {dtype}'
+)
+def test_predict_MissingValuesWarning_and_ValueError_when_nullable_exog_has_missing_values(dtype):
+    """
+    Test predict issues a MissingValuesWarning and the estimator raises its
+    ValueError of NaN, not a TypeError, when a nullable column of exog has a
+    missing value and the estimator does not accept NaN.
+    """
+    exog_2 = [1, 0, 0, 1, 1] * 10
+    if dtype == 'boolean':
+        exog_2 = [bool(value) for value in exog_2]
+    df_exog = pd.DataFrame({
+        'exog_1': exog.to_numpy(),
+        'exog_2': pd.array(exog_2, dtype=dtype)
+    })
+    exog_predict = df_exog.iloc[:5].copy()
+    exog_predict.index = pd.RangeIndex(start=50, stop=55)
+    exog_predict.loc[51, 'exog_2'] = pd.NA
+
+    forecaster = ForecasterRecursiveClassifier(LogisticRegression(), lags=3)
+    forecaster.fit(y=y, exog=df_exog)
+
+    warn_msg = re.escape("`exog` has missing values.")
+    err_msg = re.escape("Input X contains NaN.")
+    with pytest.warns(MissingValuesWarning, match=warn_msg):
+        with pytest.raises(ValueError, match=err_msg):
+            forecaster.predict(steps=5, exog=exog_predict)

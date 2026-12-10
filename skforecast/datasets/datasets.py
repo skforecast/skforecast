@@ -516,14 +516,23 @@ datasets = {
         'freq': 'D',
         'file_type': 'parquet',
         'description': (
-            "Daily sales data from the M5 competition with product metadata and "
-            "calendar data. Series ids keep the `_evaluation` suffix of the Kaggle "
-            "files; `sell_price` is NaN before the product was first sold. Long "
-            "format: one row per series and date."
+            "Daily unit sales of the M5 Accuracy competition: 3049 products in 10 "
+            "Walmart stores of California, Texas and Wisconsin (30490 series), with "
+            "the product and store hierarchy, weekly sell prices, calendar events "
+            "and SNAP days. Long format: one row per series and day, sorted by date, "
+            "from d_1 to d_1969 (2011-01-29 to 2016-06-19): training d_1 to d_1913, "
+            "validation d_1914 to d_1941 (2016-04-25 to 2016-05-22) and test d_1942 "
+            "to d_1969 (2016-05-23 to 2016-06-19). Series ids are "
+            "`<item_id>_<store_id>_evaluation`, as in the evaluation phase of the "
+            "competition; `sell_price` is NaN when the product was not on sale that "
+            "week."
         ),
         'source': (
-            "Addison Howard, inversion, Spyros Makridakis, and vangelis. "
-            "M5 Forecasting - Accuracy. https://kaggle.com/competitions/m5-forecasting-accuracy, 2020. Kaggle."
+            "Makridakis, S., Spiliotis, E. and Assimakopoulos, V. (2022). M5 accuracy "
+            "competition: Results, findings, and conclusions. International Journal "
+            "of Forecasting, 38(4), 1346-1364. "
+            "https://doi.org/10.1016/j.ijforecast.2021.11.013. Data published by the "
+            "organizers of the competition: https://github.com/Mcompetitions/M5-methods"
         )
     },
     'ett_m1': {
@@ -671,6 +680,79 @@ datasets = {
         ),
         'source': (
             'https://archive.ics.uci.edu/dataset/551/gas+turbine+co+and+nox+emission+data+set'
+        )
+    },
+    'europe_electricity_load': {
+        'url': (
+            'https://raw.githubusercontent.com/skforecast/'
+            'skforecast-datasets/{version}/data/europe_electricity_load.csv'
+        ),
+        'sep': ',',
+        'index_col': 'datetime',
+        'date_format': '%Y-%m-%d %H:%M:%S',
+        'freq': 'h',
+        'file_type': 'csv',
+        'description': (
+            'Hourly electricity load (MW) of Spain, Portugal, France, Italy and '
+            'Germany from 2019-01-01 00:00 to 2025-12-31 22:00 (UTC). Values '
+            'reported every 15 minutes are averaged to hourly. One binary column '
+            'per country (holiday_spain, holiday_portugal, ...) flags its national '
+            'public holidays, using the local date of each country. It includes '
+            'real events such as the COVID-19 lockdowns of 2020 and the Iberian '
+            'blackout of 2025-04-28 (Spain has no data during the blackout). '
+            'France has 49 missing hours.'
+        ),
+        'source': (
+            'Energy-Charts.info, Fraunhofer Institute for Solar Energy Systems ISE, '
+            'licensed under CC BY 4.0 (https://api.energy-charts.info/). Public '
+            'holidays from Nager.Date (https://date.nager.at).'
+        )
+    },
+    'demo_multi_series': {
+        'url': (
+            'https://raw.githubusercontent.com/skforecast/'
+            'skforecast-datasets/{version}/data/demo_multi_series.csv'
+        ),
+        'sep': ',',
+        'index_col': 'timestamp',
+        'date_format': '%Y-%m-%d',
+        'freq': 'D',
+        'file_type': 'csv',
+        'description': (
+            'Daily energy consumption of five buildings (id_1000 to id_1004) of the '
+            'ASHRAE - Great Energy Predictor III competition in 2016, cut to '
+            'different lengths, one of them with gaps. Long format: one row per '
+            'series and date, with the columns series_id and value. Its exogenous '
+            'variables are in the dataset demo_multi_series_exog.'
+        ),
+        'source': (
+            "Kaggle competition Addison Howard, Chris Balbach, Clayton Miller, "
+            "Jeff Haberl, Krishnan Gowri, Sohier Dane. (2019). ASHRAE - Great Energy "
+            "Predictor III. Kaggle. https://www.kaggle.com/c/ashrae-energy-prediction/overview"
+        )
+    },
+    'demo_multi_series_exog': {
+        'url': (
+            'https://raw.githubusercontent.com/skforecast/'
+            'skforecast-datasets/{version}/data/demo_multi_series_exog.csv'
+        ),
+        'sep': ',',
+        'index_col': 'timestamp',
+        'date_format': '%Y-%m-%d',
+        'freq': 'D',
+        'file_type': 'csv',
+        'description': (
+            'Exogenous variables of the dataset demo_multi_series for the whole of '
+            '2016: day of the week encoded as sine and cosine, and the daily mean '
+            'air temperature and wind speed of all the buildings of the ASHRAE - '
+            'Great Energy Predictor III competition (the same values for every '
+            'series). Long format: one row per series and date, with the column '
+            'series_id.'
+        ),
+        'source': (
+            "Kaggle competition Addison Howard, Chris Balbach, Clayton Miller, "
+            "Jeff Haberl, Krishnan Gowri, Sohier Dane. (2019). ASHRAE - Great Energy "
+            "Predictor III. Kaggle. https://www.kaggle.com/c/ashrae-energy-prediction/overview"
         )
     },
 }

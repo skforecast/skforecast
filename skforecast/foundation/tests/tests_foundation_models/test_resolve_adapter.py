@@ -1,6 +1,7 @@
 # Unit test _resolve_adapter FoundationModel
 # ==============================================================================
 import re
+import pickle
 import pytest
 from skforecast.foundation._adapters import (
     ChronosAdapter,
@@ -14,6 +15,9 @@ from skforecast.foundation._adapters import (
     TSICLAdapter,
     TimestralAdapter,
     TiRex2Adapter,
+    TimeH2OAdapter,
+    ChakraTSAdapter,
+    CIprotoAdapter,
     _resolve_adapter,
     _ADAPTER_REGISTRY,
 )
@@ -42,6 +46,10 @@ from skforecast.foundation._adapters import (
         ("mistralai/Timestral-123M", TimestralAdapter),
         ("mistralai/Timestral-209M", TimestralAdapter),
         ("NX-AI/TiRex-2", TiRex2Adapter),
+        ("h2oai/timeh2o-v1", TimeH2OAdapter),
+        ("h2oai/timeh2o-v1-tiny", TimeH2OAdapter),
+        ("yhatlabs/ChakraTS-OS-10M", ChakraTSAdapter),
+        ("ContinuousIntelligence/ci-proto", CIprotoAdapter),
     ],
     ids=lambda x: str(x),
 )
@@ -61,6 +69,7 @@ def test_resolve_adapter_returns_correct_class(model_id, expected_cls):
         "google/timesfm-2.0-500m-pytorch",
         "google/timesfm",
         "mistralai/Mistral-7B-v0.1",
+        "h2oai/h2ogpt-4096-llama2-7b",
     ],
     ids=lambda x: str(x),
 )
@@ -68,8 +77,8 @@ def test_resolve_adapter_ValueError_when_unknown_prefix(model_id):
     """
     Test that _resolve_adapter raises ValueError with a clear message
     including the registered prefixes when no prefix matches. TimesFM ids
-    that are not 2.5 or 3.0, and Mistral AI models other than Timestral, are
-    not served by any adapter.
+    that are not 2.5 or 3.0, Mistral AI models other than Timestral, and
+    H2O.ai models other than TimeH2O, are not served by any adapter.
     """
     err_msg = re.escape(f"No adapter found for model '{model_id}'.")
     with pytest.raises(ValueError, match=err_msg) as exc_info:
@@ -138,14 +147,39 @@ def test_ADAPTER_REGISTRY_contains_all_expected_entries():
         "taharnbl/TS-ICL": TSICLAdapter,
         "mistralai/Timestral": TimestralAdapter,
         "NX-AI/TiRex-2": TiRex2Adapter,
+        "h2oai/timeh2o": TimeH2OAdapter,
+        "yhatlabs/ChakraTS-OS": ChakraTSAdapter,
+        "ContinuousIntelligence/ci-proto": CIprotoAdapter,
     }
     for prefix, cls in expected.items():
         assert prefix in _ADAPTER_REGISTRY
         assert _ADAPTER_REGISTRY[prefix] is cls
 
     # The prefix each TimesFM adapter validates must be its registry key.
-    assert _ADAPTER_REGISTRY[TimesFM25Adapter._MODEL_ID_PREFIX] is TimesFM25Adapter
-    assert _ADAPTER_REGISTRY[TimesFM3Adapter._MODEL_ID_PREFIX] is TimesFM3Adapter
+    assert _ADAPTER_REGISTRY[TimesFM25Adapter._model_id_prefix] is TimesFM25Adapter
+    assert _ADAPTER_REGISTRY[TimesFM3Adapter._model_id_prefix] is TimesFM3Adapter
+    assert _ADAPTER_REGISTRY[TimeH2OAdapter._model_id_prefix] is TimeH2OAdapter
+
+
+@pytest.mark.parametrize(
+    "adapter_cls",
+    list(dict.fromkeys(_ADAPTER_REGISTRY.values())),
+    ids=lambda cls: cls.__name__,
+)
+def test_ADAPTER_REGISTRY_classes_are_unpickled_from_the_adapters_package(adapter_cls):
+    """
+    Test that every registered adapter class is unpickled from the reference
+    `skforecast.foundation._adapters.<AdapterClass>`. Forecasters saved when
+    all the adapters lived in a single `_adapters.py` module store that
+    reference, so the package must keep exposing the classes under it.
+    """
+    # A pickle that only holds the reference to the class (protocol 0), which
+    # is resolved in the same way as the one stored in a saved forecaster.
+    old_reference = (
+        b"cskforecast.foundation._adapters\n" + adapter_cls.__name__.encode() + b"\n."
+    )
+
+    assert pickle.loads(old_reference) is adapter_cls
 
 
 # Tests TimesFM adapters parameter surfaces

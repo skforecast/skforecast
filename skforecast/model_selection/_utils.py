@@ -312,7 +312,7 @@ def check_backtesting_input(
         The number of jobs to run in parallel. If negative, the rule of joblib is
         used: `cpu_count() + 1 + n_jobs` jobs (`-1` uses all the cores, `-2` all
         but one), at least 1. It cannot be `0`. If 'auto', `n_jobs` is set using
-        the function skforecast.utils.select_n_jobs_fit_forecaster.
+        the function skforecast.model_selection._utils.select_n_jobs_backtesting.
     freeze_params : bool, default True
         Determines whether to freeze the model parameters after the first fit
         for estimators that perform automatic model selection (`Arima` with
@@ -956,9 +956,9 @@ def limit_n_jobs_by_workload(
     - If `n_jobs` is 1, there is at most one task or no task fits the
     forecaster (no refit), then `n_jobs = 1`. Predicting the folds of a fitted
     forecaster usually takes less time than the workers take to start. A single
-    backtesting without refit (`backtesting_forecaster`) whose estimator
-    predicts slowly is limited with `limit_n_jobs_by_prediction_workload`
-    instead.
+    backtesting without refit (`backtesting_forecaster`) of at least 4 folds
+    whose estimator predicts slowly is limited with
+    `limit_n_jobs_by_prediction_workload` instead.
     - If the estimated workload, `n_fits * fit_seconds`, is below the minimum
     of the platform (4 seconds on Windows, 2 seconds on Linux and macOS), then
     `n_jobs = 1`. If the time of the initial fit is not known
@@ -1008,9 +1008,11 @@ def limit_n_jobs_by_prediction_workload(
     Limit the number of jobs selected with `n_jobs='auto'` by the workload of
     a single backtesting without refit, whose folds only predict. The workload
     is estimated from the time of the prediction of one fold, made in the main
-    process. Starting the workers and sending them the fitted forecaster takes
-    seconds, so parallelizing only pays off when the predictions take long
-    enough. The result is never greater than `n_jobs`.
+    process: the fastest of the first two, because the first prediction of a
+    process is slower than the next ones. Starting the workers and sending
+    them the fitted forecaster takes seconds, so parallelizing only pays off
+    when the predictions take long enough. The result is never greater than
+    `n_jobs`.
 
     - If `n_jobs` is 1 or there is at most one task, then `n_jobs = 1`.
     - If the estimated workload, `n_tasks * predict_seconds`, is below the
@@ -1026,7 +1028,8 @@ def limit_n_jobs_by_prediction_workload(
     n_tasks : int
         Number of tasks (folds) sent to `joblib.Parallel`.
     predict_seconds : float
-        Duration of the prediction of one fold, in seconds.
+        Duration of the prediction of one fold, in seconds (the fastest of the
+        first two folds).
 
     Returns
     -------
@@ -1276,6 +1279,72 @@ def _get_test_positions(
         )
 
     return test_positions
+
+
+def _get_prediction_positions(
+    index: pd.Index,
+    prediction_index: pd.Index
+) -> tuple[np.ndarray, np.ndarray]:
+    """
+    Positions in `index` (the index of the series) of the dates of the
+    backtesting predictions. The true values and the steps of the predictions
+    are read from these positions.
+
+    The predicted dates are generated from the index, so they can be missing
+    from it: with a frequency that does not describe how the index advances,
+    or with a time zone when a fold crosses a daylight saving time change and
+    the dates are generated in fixed UTC steps instead of local calendar steps
+    (or the other way round). Their true value is unknown: a warning is raised
+    and they are returned as missing, so their `y_true` and `step` are set to
+    NaN and they are left out of the metrics.
+
+    Parameters
+    ----------
+    index : pandas Index
+        Index of the series (with several series, the dates from the first
+        to the last of them, with their frequency).
+    prediction_index : pandas Index
+        Index of the backtesting predictions.
+
+    Returns
+    -------
+    positions : numpy ndarray
+        Position in `index` of each prediction, -1 if its date is not in it.
+    is_missing : numpy ndarray
+        Boolean mask of the predictions whose date is not in `index`.
+
+    """
+
+    positions = index.get_indexer(prediction_index)
+    is_missing = positions < 0
+    if is_missing.any():
+        missing_dates = prediction_index[is_missing].unique()
+        message = (
+            f"The index of the series does not contain {len(missing_dates)} of "
+            f"the predicted dates (the first is {missing_dates[0]}): their true "
+            f"values are unknown, so their `y_true` and `step` are NaN and they "
+            f"are left out of the metrics."
+        )
+        tz = getattr(index, "tz", None)
+        if tz is None or str(tz) == "UTC":
+            message += (
+                " The predicted dates are generated from the frequency of the "
+                "index: check that it describes how the index advances."
+            )
+        else:
+            message += (
+                " With a time zone, this usually happens when a fold crosses a "
+                "daylight saving time change. If the dates advance in fixed UTC "
+                "steps, set the frequency with `index.freq = '24h'` (daily) or "
+                "`'168h'` (weekly), not with `asfreq`, which keeps 'D' with "
+                "pandas 2; if they follow the local calendar, remove the time "
+                "zone (`tz_localize(None)`) and set the frequency again."
+            )
+        warnings.warn(
+            message, MissingValuesWarning, stacklevel=_find_stack_level()
+        )
+
+    return positions, is_missing
 
 
 def _revert_differentiation_one_step_ahead(
@@ -1605,7 +1674,10 @@ def _extract_data_folds_multiseries(
     Yield
     -----
     series_train : pandas DataFrame, dict
-        Time series corresponding to the training set of the fold.
+        Time series corresponding to the training set of the fold. Consecutive
+        folds with the same training set limits (for example, folds without
+        refit) share the same `series_train` object, and also `exog_train`
+        when `exog` is a dict, so they must not be modified.
     series_last_window: pandas DataFrame
         Time series corresponding to the last window of the fold.
     levels_last_window: list
@@ -1613,7 +1685,9 @@ def _extract_data_folds_multiseries(
     exog_train: pandas Series, pandas DataFrame, dict, None
         Exogenous variable corresponding to the training set of the fold.
     exog_test: pandas Series, pandas DataFrame, dict, None
-        Exogenous variable corresponding to the test set of the fold.
+        Exogenous variable corresponding to the test set of the fold. When
+        `exog` is a dict, the series whose `exog` is the same object share the
+        same `exog_test` object, so it must not be modified.
     fold: list
         List containing the indexes of that fold.
 
@@ -1622,6 +1696,15 @@ def _extract_data_folds_multiseries(
     is_series_dict = isinstance(series, dict)
     is_exog_dict = isinstance(exog, dict)
 
+    # NOTE: The training set of a fold depends only on its limits. Folds without
+    # refit keep the limits of the previous fold, so the training set (series,
+    # and exog when it is a dict) is extracted only when the limits change and
+    # the same objects are yielded again. A wide exog is sliced in every fold,
+    # since it is a single slice. The limits are compared instead of the refit
+    # flag, so the result does not depend on how the folds were created (for
+    # example, when some folds are skipped).
+    previous_train_limits = None
+
     for fold in folds:
         train_iloc_start       = fold[1][0]
         train_iloc_end         = fold[1][1]
@@ -1629,6 +1712,10 @@ def _extract_data_folds_multiseries(
         last_window_iloc_end   = fold[2][1]
         test_iloc_start        = fold[3][0]
         test_iloc_end          = fold[3][1]
+
+        train_limits = (train_iloc_start, train_iloc_end)
+        extract_train = train_limits != previous_train_limits
+        previous_train_limits = train_limits
 
         if is_series_dict or is_exog_dict:
             # Subtract 1 to the iloc indexes to get the loc indexes
@@ -1640,41 +1727,51 @@ def _extract_data_folds_multiseries(
             test_loc_end          = span_index[test_iloc_end - 1]
 
         if not is_series_dict:
-            series_train = series.iloc[train_iloc_start:train_iloc_end, ]
+            if extract_train:
+                series_train = series.iloc[train_iloc_start:train_iloc_end, ]
 
-            series_to_drop = []
-            for col in series_train.columns:
-                if series_train[col].isna().to_numpy().all():
-                    series_to_drop.append(col)
-                else:
-                    first_valid_index = series_train[col].first_valid_index()
-                    last_valid_index = series_train[col].last_valid_index()
-                    if (
-                        len(series_train[col].loc[first_valid_index:last_valid_index])
-                        <= window_size
-                    ):
+                series_to_drop = []
+                for col in series_train.columns:
+                    if series_train[col].isna().to_numpy().all():
                         series_to_drop.append(col)
+                    else:
+                        first_valid_index = series_train[col].first_valid_index()
+                        last_valid_index = series_train[col].last_valid_index()
+                        if (
+                            len(
+                                series_train[col].loc[
+                                    first_valid_index:last_valid_index
+                                ]
+                            )
+                            <= window_size
+                        ):
+                            series_to_drop.append(col)
+
+                series_train = series_train.drop(columns=series_to_drop)
 
             series_last_window = series.iloc[
                 last_window_iloc_start:last_window_iloc_end,
             ]
-            
-            series_train = series_train.drop(columns=series_to_drop)
             if not externally_fitted:
                 series_last_window = series_last_window.drop(columns=series_to_drop)
         else:
-            series_train = {}
+            if extract_train:
+                series_train = {}
+                for k, v in series.items():
+                    v_train = v.loc[train_loc_start:train_loc_end]
+                    if not v_train.isna().to_numpy().all():
+                        first_valid_index = v_train.first_valid_index()
+                        last_valid_index  = v_train.last_valid_index()
+                        if (
+                            first_valid_index is not None
+                            and last_valid_index is not None
+                        ):
+                            v_train = v_train.loc[first_valid_index : last_valid_index]
+                            if len(v_train) > window_size:
+                                series_train[k] = v_train
+
             series_last_window = {}
             for k, v in series.items():
-                v_train = v.loc[train_loc_start:train_loc_end]
-                if not v_train.isna().to_numpy().all():
-                    first_valid_index = v_train.first_valid_index()
-                    last_valid_index  = v_train.last_valid_index()
-                    if first_valid_index is not None and last_valid_index is not None:
-                        v_train = v_train.loc[first_valid_index : last_valid_index]
-                        if len(v_train) > window_size:
-                            series_train[k] = v_train
-                
                 v_last_window = v.loc[last_window_loc_start:last_window_loc_end]
                 if ((externally_fitted or k in series_train) and len(v_last_window) >= window_size):
                     series_last_window[k] = v_last_window
@@ -1691,20 +1788,31 @@ def _extract_data_folds_multiseries(
                 exog_train = exog.iloc[train_iloc_start:train_iloc_end, ]
                 exog_test = exog.iloc[test_iloc_start:test_iloc_end, ]
             else:
-                exog_train = {}
+                if extract_train:
+                    exog_train = {}
+                    for k, v in exog.items():
+                        if v is None:
+                            exog_train[k] = None
+                        else:
+                            v_train = v.loc[train_loc_start:train_loc_end]
+                            if len(v_train) > 0:
+                                exog_train[k] = v_train
+
+                # NOTE: A wide `exog` is the same object for all series, so
+                # each object is sliced only once and the series that share it
+                # also share its slice.
                 exog_test = {}
+                exog_test_by_id = {}
                 for k, v in exog.items():
                     if v is None:
-                        exog_train[k] = None
                         exog_test[k] = None
-                    else:
-                        v_train = v.loc[train_loc_start:train_loc_end]
-                        if len(v_train) > 0:
-                            exog_train[k] = v_train
-                        if externally_fitted or k in exog_train:
+                    elif externally_fitted or k in exog_train:
+                        v_test = exog_test_by_id.get(id(v))
+                        if v_test is None:
                             v_test = v.loc[test_loc_start:test_loc_end]
-                            if not v_test.empty:
-                                exog_test[k] = v_test
+                            exog_test_by_id[id(v)] = v_test
+                        if not v_test.empty:
+                            exog_test[k] = v_test
         else:
             exog_train = None
             exog_test = None
@@ -3974,7 +4082,8 @@ def _warn_skipped_candidates_search(
         f"{verb} an error, {consequence}."
     )
 
-    # NOTE: The trials of Optuna run in threads can be skipped in any order.
+    # NOTE: The trials are listed by number, whatever the order in which they
+    # are added.
     skipped = sorted(
         skipped, key=lambda candidate: -1 if candidate[3] is None else candidate[3]
     )
@@ -4039,8 +4148,9 @@ class _SearchWarnings:
     - The warnings point to the code of the user that called the search
     (the first frame outside skforecast when the context is entered).
     - Each warning is tagged with the candidate being evaluated, set with
-    `set_candidate`. The candidate is stored per thread, so the trials of
-    Optuna run in threads (`n_jobs` of `study.optimize`) are tagged correctly.
+    `set_candidate`. The candidate is stored per thread, so candidates
+    evaluated in different threads would be tagged correctly (the searches
+    evaluate them in the thread that calls the search).
     Warnings raised with no candidate (for example, during the refit of the
     best candidate) are shown, but not counted.
     - The candidates skipped because their evaluation raised an error are
@@ -4108,8 +4218,8 @@ class _SearchWarnings:
         warnings.showwarning = self._record
 
         # NOTE: Code of the user that called the search, where LongTrainingWarning
-        # points to. It is found here, in the main thread, because the trials of
-        # Optuna can run in other threads.
+        # points to. It is found here, in the thread that calls the search, and
+        # not in the one that raises the warning.
         frame, _ = _first_frame_outside_skforecast(sys._getframe(1))
         self._user_location = (
             (frame.f_code.co_filename, frame.f_lineno) if frame is not None else None
@@ -4148,7 +4258,7 @@ class _SearchWarnings:
     ) -> None:
         """
         Add a candidate skipped because its evaluation raised an error. It can
-        be called from the threads of Optuna.
+        be called from several threads.
 
         Parameters
         ----------
@@ -4472,6 +4582,36 @@ class _FailedTrialsLogFilter(logging.Filter):
         return match.group(1) not in self._trials
 
 
+def _warn_n_jobs_study_optimize(kwargs_study_optimize: dict) -> None:
+    """
+    Warn that the `n_jobs` of `kwargs_study_optimize` is ignored in a Bayesian
+    search, unless it is 1 (see `_optimize_study`). The searches call it
+    before the trials and outside the warnings of the search
+    (`_SearchWarnings`), so the warning is shown at once, also if the search
+    is stopped.
+
+    Parameters
+    ----------
+    kwargs_study_optimize : dict
+        Arguments of `study.optimize` passed by the user.
+
+    Returns
+    -------
+    None
+
+    """
+
+    n_jobs = kwargs_study_optimize.get("n_jobs", 1)
+    if n_jobs != 1:
+        warnings.warn(
+            f"`n_jobs` of `kwargs_study_optimize` is ignored ({n_jobs}): the "
+            f"trials of a Bayesian search are evaluated one at a time, since "
+            f"they share the forecaster.",
+            IgnoredArgumentWarning,
+            stacklevel=_find_stack_level()
+        )
+
+
 def _optimize_study(
     study: object,
     objective: Callable,
@@ -4487,6 +4627,13 @@ def _optimize_study(
     `search_space`, stop the search. The warning of Optuna about the choices
     of a categorical distribution is ignored.
 
+    The `n_jobs` of `kwargs_study_optimize` is ignored, so the trials are
+    evaluated one at a time. The objective sets the parameters of each trial
+    in a forecaster shared by all of them and then evaluates it: in the
+    threads of Optuna, a trial could be evaluated with the parameters of
+    another one. The searches warn about it before the trials
+    (`_warn_n_jobs_study_optimize`).
+
     Parameters
     ----------
     study : optuna Study
@@ -4496,7 +4643,8 @@ def _optimize_study(
     n_trials : int
         Number of trials.
     kwargs_study_optimize : dict
-        Other arguments of `study.optimize`, `catch` included.
+        Other arguments of `study.optimize`, `catch` included. `n_jobs` is
+        ignored.
     filter_logs : bool, default True
         If `True`, the messages of Optuna about the failed trials are not
         logged, except for the errors in the `catch` of the user: the trials
@@ -4513,6 +4661,8 @@ def _optimize_study(
     kwargs_study_optimize = dict(kwargs_study_optimize)
     catch = kwargs_study_optimize.pop("catch", ())
     catch = (catch,) if isinstance(catch, type) else tuple(catch)
+
+    kwargs_study_optimize.pop("n_jobs", None)
 
     # NOTE: The messages are logged by the child logger of Optuna that runs
     # the trials; a filter of the logger `optuna` does not apply to them.
