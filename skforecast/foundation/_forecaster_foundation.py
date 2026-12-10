@@ -6,7 +6,6 @@
 
 from __future__ import annotations
 from typing import Any
-import html
 import sys
 import textwrap
 import warnings
@@ -19,6 +18,8 @@ from ..exceptions import IgnoredArgumentWarning
 from ._foundation_model import FoundationModel
 from ..utils import (
     check_interval,
+    _escape_control_chars,
+    _escape_html,
     get_style_repr_html,
 )
 
@@ -587,7 +588,7 @@ class ForecasterFoundation:
             f"Forecaster id: {self.forecaster_id} \n"
         )
 
-        return info
+        return _escape_control_chars(info)
 
     def _repr_html_(self) -> str:
         """
@@ -604,16 +605,16 @@ class ForecasterFoundation:
                 if n == "...":
                     parts.append('<em style="color: #999;">\u2026</em>')
                 else:
-                    parts.append(html.escape(str(n)))
+                    parts.append(_escape_html(n))
             exog_names_html = ", ".join(parts)
         else:
             exog_names_html = str(None)
 
         series_names = self._truncate_names(self.series_names_in_)
         if series_names is not None:
-            series_value_html = ", ".join(html.escape(str(n)) for n in series_names)
+            series_value_html = ", ".join(_escape_html(n) for n in series_names)
         else:
-            series_value_html = str(self.series_names_in_)
+            series_value_html = _escape_html(self.series_names_in_)
 
         if self.is_fitted:
             context_range_parts = [
@@ -624,13 +625,13 @@ class ForecasterFoundation:
                 context_range_parts = (
                     context_range_parts[:5] + ["..."] + context_range_parts[-5:]
                 )
-            context_range_html = ", ".join(context_range_parts)
+            context_range_html = _escape_html(", ".join(context_range_parts))
         else:
             context_range_html = "Not fitted"
 
         params_html = "".join(
-            f"<li><strong>{html.escape(str(param_name))}:</strong> "
-            f"{html.escape(str(param_value))}</li>"
+            f"<li><strong>{_escape_html(param_name)}:</strong> "
+            f"{_escape_html(param_value)}</li>"
             for param_name, param_value in self.estimator.adapter.get_params().items()
             if param_name != "model_id"
         )
@@ -641,16 +642,16 @@ class ForecasterFoundation:
             <details open>
                 <summary>General Information</summary>
                 <ul>
-                    <li><strong>Model ID:</strong> {self.model_id}</li>
-                    <li><strong>Context length:</strong> {self.context_length}</li>
-                    <li><strong>Window size:</strong> {self.window_size}</li>
+                    <li><strong>Model ID:</strong> {_escape_html(self.model_id)}</li>
+                    <li><strong>Context length:</strong> {_escape_html(self.context_length)}</li>
+                    <li><strong>Window size:</strong> {_escape_html(self.window_size)}</li>
                     <li><strong>Series names:</strong> {series_value_html}</li>
-                    <li><strong>Exogenous included:</strong> {self.exog_in_}</li>
-                    <li><strong>Creation date:</strong> {self.creation_date}</li>
-                    <li><strong>Last fit date:</strong> {self.fit_date}</li>
-                    <li><strong>Skforecast version:</strong> {self.skforecast_version}</li>
-                    <li><strong>Python version:</strong> {self.python_version}</li>
-                    <li><strong>Forecaster id:</strong> {self.forecaster_id}</li>
+                    <li><strong>Exogenous included:</strong> {_escape_html(self.exog_in_)}</li>
+                    <li><strong>Creation date:</strong> {_escape_html(self.creation_date)}</li>
+                    <li><strong>Last fit date:</strong> {_escape_html(self.fit_date)}</li>
+                    <li><strong>Skforecast version:</strong> {_escape_html(self.skforecast_version)}</li>
+                    <li><strong>Python version:</strong> {_escape_html(self.python_version)}</li>
+                    <li><strong>Forecaster id:</strong> {_escape_html(self.forecaster_id)}</li>
                 </ul>
             </details>
             <details>
@@ -661,8 +662,8 @@ class ForecasterFoundation:
                 <summary>Training Information</summary>
                 <ul>
                     <li><strong>Context range:</strong> {context_range_html}</li>
-                    <li><strong>Training index type:</strong> {self.index_type_.__name__ if self.is_fitted else 'Not fitted'}</li>
-                    <li><strong>Training index frequency:</strong> {self.index_freq_.freqstr if hasattr(self.index_freq_, 'freqstr') else str(self.index_freq_) if self.is_fitted else 'Not fitted'}</li>
+                    <li><strong>Training index type:</strong> {_escape_html(self.index_type_.__name__ if self.is_fitted else 'Not fitted')}</li>
+                    <li><strong>Training index frequency:</strong> {_escape_html(self.index_freq_.freqstr if hasattr(self.index_freq_, 'freqstr') else str(self.index_freq_) if self.is_fitted else 'Not fitted')}</li>
                 </ul>
             </details>
             <details>

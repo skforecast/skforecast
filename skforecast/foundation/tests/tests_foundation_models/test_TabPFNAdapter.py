@@ -14,9 +14,9 @@ from skforecast.foundation._foundation_model import FoundationModel
 from skforecast.exceptions import LicenseWarning
 from .fixtures_adapters import (
     y, exog, y_wide, y_dict, exog_shared,
-    FakeTabPFNTSPipeline,
     prepare_fit_args, prepare_predict_args,
 )
+from .fixtures_tabpfn import FakeTabPFNTSPipeline
 
 
 # ==============================================================================

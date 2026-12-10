@@ -178,17 +178,20 @@ networks require, so a new image is only visible once it is deployed.
 ### Update the number of publications
 
 The home page (trust line and citation section), the About page and the GitHub
-README say "70+ scientific publications" and link to a Google Scholar search
+README say "110+ scientific publications" and link to a Google Scholar search
 instead of listing them. The number comes from OpenAlex: scholarly works
-(articles, preprints, theses, book chapters) whose full text mentions
-skforecast. To update it:
+(articles, conference papers, reviews, preprints, theses, book chapters) whose
+full text mentions skforecast. To update it:
 
 ```bash
-curl -s "https://api.openalex.org/works?search=skforecast&filter=type:article|preprint|dissertation|book-chapter&per-page=1" \
+curl -s "https://api.openalex.org/works?search=skforecast&filter=type:article|conference-paper|review|preprint|dissertation|book-chapter&per-page=1" \
   | python -c "import json, sys; print(json.load(sys.stdin)['meta']['count'])"
 ```
 
-Round it down to the nearest ten and update the three places.
+Round it down to the nearest ten and update the three places, and the number
+quoted above. The count is slightly high (a paper can appear as both a preprint
+and a conference paper, and a full-text match can be a false positive), which
+rounding down absorbs.
 
 ### Change the dataset of the hero animation
 

@@ -18,6 +18,8 @@ The main changes in this release are:
 
 + <span class="badge text-bg-feature">Feature</span> Support for pandas 3: skforecast works with pandas 2.3 and 3 and returns the same predictions and metrics with both, except in the cases described in the user guide. [User guide](../faq/pandas-2-and-pandas-3.md) ([#1501](https://github.com/skforecast/skforecast/pull/1501))
 
++ <span class="badge text-bg-feature">Feature</span> New <code>[TimeH2OAdapter]</code>, <code>[ChakraTSAdapter]</code> and <code>[CIprotoAdapter]</code> add support for **H2O.ai TimeH2O** (`'h2oai/timeh2o-*'` ids), with known-future numeric and categorical exogenous variables and any quantile level, **YHat Labs ChakraTS** (`'yhatlabs/ChakraTS-OS-10M'`) and **Continuous Intelligence ci-proto** (`'ContinuousIntelligence/ci-proto'`), both with past-only, known-future and categorical exogenous variables. The weights of TimeH2O and ChakraTS are licensed for non-commercial use only, and those of TimeH2O are gated on the Hugging Face Hub. [User guide](../user_guides/foundation-forecasting-models.ipynb#other-foundation-models) ([#1563](https://github.com/skforecast/skforecast/pull/1563), [#1560](https://github.com/skforecast/skforecast/issues/1560), [#1561](https://github.com/skforecast/skforecast/pull/1561), [#1581](https://github.com/skforecast/skforecast/pull/1581), [#1532](https://github.com/skforecast/skforecast/pull/1532), [#1582](https://github.com/skforecast/skforecast/pull/1582))
+
 + <span class="badge text-bg-enhancement">Enhancement</span> Faster parallel backtesting and hyperparameter search: the forecaster is serialized once instead of once per fold, no more processes are started than there are folds, and `n_jobs='auto'` parallelizes a backtesting without refit when its predictions take long enough. A grid search of XGBoost with refit is 1.8 times faster, and a backtesting without refit with a `HistGradientBoostingRegressor` 2.4 times faster. [User guide](../faq/parallelization-skforecast.ipynb) ([#1503](https://github.com/skforecast/skforecast/pull/1503))
 
 + <span class="badge text-bg-enhancement">Enhancement</span> Faster `predict` and backtesting, with the same results: about 30% for `predict` with exogenous variables called many times (backtesting without refit) in <code>[ForecasterRecursive]</code>, faster with a `StandardScaler` as transformer, and improvements in <code>[ForecasterRecursiveMultiSeries]</code>, mostly with exogenous variables. ([#1516](https://github.com/skforecast/skforecast/pull/1516), [#1519](https://github.com/skforecast/skforecast/pull/1519), [#1530](https://github.com/skforecast/skforecast/pull/1530))
@@ -46,7 +48,11 @@ The main changes in this release are:
 
     + Saved forecasters: those saved with pandas 3 with `joblib`, `pickle` or `cloudpickle` and a `DatetimeIndex` do not load with pandas 2 (save them with `backend='skops'` to load them with pandas 2.3), and those saved with pandas 2 with these backends and a named time zone need `pytz` to load with pandas 3. Forecasters saved with numpy 1.x still load.
 
+    + <code>[load_forecaster]</code>: with `backend='skops'`, `trusted=True` no longer trusts every type in the file, only those of a skforecast forecaster: pass your own functions and classes, or estimators of other libraries, in a list (`trusted=[...]`). `trusted` with another backend raises a `ValueError` (remove it), and `backend='skops'` requires skops 0.14 or later.
+
     + <code>[MoiraiAdapter]</code>: `pip install uni2ts` alone downgrades numpy, scipy and pandas. Install it as explained in the [foundation models guide](../user_guides/foundation-forecasting-models.ipynb).
+
+    + Foundation model adapters: the class attribute `SUPPORTED_QUANTILES` is renamed to `supported_quantiles`.
 
     + <code>[ForecasterRnn]</code>: each `fit` starts from the initial weights, so the results of repeated fits and of backtesting with refit change; use `warm_start=True` to keep chaining the fits. Forecasters saved with previous versions still predict, but must be created again to fit them, backtest them with `initial_train_size` or call `set_params`. ([#1515](https://github.com/skforecast/skforecast/pull/1515))
 
@@ -72,6 +78,14 @@ The main changes in this release are:
 + Added pandas 3 compatibility (`pandas>=2.3, <4.0`). Predictions and metrics are the same with pandas 2.3 and 3, except in the cases described in the [pandas 2 and pandas 3](../faq/pandas-2-and-pandas-3.md) page; outputs use the default dtypes of the installed version. The backends of <code>[MoiraiAdapter]</code> and <code>[TabPFNAdapter]</code> (`gluonts`) still require pandas 2: installing them in an environment with pandas 3 downgrades it to pandas 2.3 (for Moirai, with the command of the [foundation models guide](../user_guides/foundation-forecasting-models.ipynb)). ([#1501](https://github.com/skforecast/skforecast/pull/1501))
 
 + New argument `warm_start` in <code>[ForecasterRnn]</code>. With `True`, each `fit` continues from the weights and the optimizer state of the previous fit, which can make the refits of backtesting faster when combined with an `EarlyStopping` callback. The default, `False`, starts each fit from the initial weights. ([#1515](https://github.com/skforecast/skforecast/pull/1515))
+
++ New <code>[TimeH2OAdapter]</code> in the `foundation` module for **H2O.ai TimeH2O** (`'h2oai/timeh2o-*'` ids). It accepts known-future numeric and categorical exogenous variables and any quantile level. The weights are gated on the Hugging Face Hub and released under a license that excludes commercial and production use, so loading them raises a <code>[LicenseWarning]</code>; the backend (`pip install "h2ofm>=0.43"`) requires Python >= 3.12. [User guide](../user_guides/foundation-forecasting-models.ipynb#h2oai-timeh2o) ([#1563](https://github.com/skforecast/skforecast/pull/1563))
+
++ New <code>[ChakraTSAdapter]</code> in the `foundation` module for **YHat Labs ChakraTS** (`'yhatlabs/ChakraTS-OS-10M'`). It accepts past-only, known-future and categorical exogenous variables and returns 21 quantile levels, from `0.01` to `0.99`, with no horizon limit. The weights are licensed under the [Chakra Non-Commercial Model License v1.0](https://huggingface.co/yhatlabs/ChakraTS-OS-10M/blob/main/LICENSE.md) for non-commercial purposes only, so loading them raises a <code>[LicenseWarning]</code>, and the backend (`pip install "yhatmodels>=0.1.3"`) asks once to accept the license with a yhatlabs.com account. Built with ChakraTS-OS by YHat Labs. Thanks to [shubham-forum](https://github.com/shubham-forum) for contributing this adapter. [User guide](../user_guides/foundation-forecasting-models.ipynb#yhat-labs-chakrats) ([#1560](https://github.com/skforecast/skforecast/issues/1560), [#1561](https://github.com/skforecast/skforecast/pull/1561), [#1581](https://github.com/skforecast/skforecast/pull/1581))
+
++ New <code>[CIprotoAdapter]</code> in the `foundation` module for **Continuous Intelligence ci-proto** (`'ContinuousIntelligence/ci-proto'`). It accepts past-only, known-future and categorical exogenous variables and returns the nine deciles, with no horizon limit. The default `context_length` is 16384; with a larger value, longer series are forecast with the long-context checkpoint of the model. The backend is installed with `pip install "continuousintelligence>=0.3.0"`. Thanks to [Benjamin-Walker](https://github.com/Benjamin-Walker) for contributing this adapter. [User guide](../user_guides/foundation-forecasting-models.ipynb#continuous-intelligence-ci-proto) ([#1532](https://github.com/skforecast/skforecast/pull/1532), [#1582](https://github.com/skforecast/skforecast/pull/1582))
+
++ New datasets in <code>[fetch_dataset]</code>: `europe_electricity_load`, hourly electricity load (MW) of Spain, Portugal, France, Italy and Germany from 2019 to 2025, with one column per country that flags its national public holidays; and `demo_multi_series` and `demo_multi_series_exog`, daily energy consumption of five buildings of the ASHRAE competition, of different lengths, and their exogenous variables, in long format. ([#1583](https://github.com/skforecast/skforecast/pull/1583))
 
 
 **Changed**
@@ -118,6 +132,18 @@ The main changes in this release are:
 
 + The error raised by <code>[PopulationDriftDetector]</code> when `chunk_size` is not a valid pandas frequency shows the value and the error of pandas, which names the alias to use when the one given was removed (with pandas 3, `'ME'` instead of `'M'`). ([#1510](https://github.com/skforecast/skforecast/pull/1510))
 
+*Save and load*
+
++ With `backend='skops'`, `trusted=True` in <code>[load_forecaster]</code> trusts the types of a skforecast forecaster (skforecast, pandas and numpy types and the estimators of scikit-learn, LightGBM, XGBoost and CatBoost) instead of every type in the file. Other types, such as a custom `weight_func` or an estimator of another library, are passed in a list, `trusted=[...]`, which is added to them. [User guide](../user_guides/save-load-forecaster.ipynb#skops-backend) ([#1569](https://github.com/skforecast/skforecast/pull/1569), [#1580](https://github.com/skforecast/skforecast/pull/1580))
+
++ <code>[load_forecaster]</code> raises a `TypeError` when the file does not contain a skforecast forecaster, and a `ValueError` when `trusted` is passed with a backend other than `'skops'` (it was ignored) or when a `.skops` file contains values that <code>[save_forecaster]</code> does not write. `backend='skops'` requires skops 0.14 or later. ([#1569](https://github.com/skforecast/skforecast/pull/1569))
+
++ <code>[save_forecaster]</code> and <code>[load_forecaster]</code> are imported from `skforecast.utils`, as the documentation shows: `from skforecast.utils.utils import save_forecaster` no longer works. `skforecast.utils` also stops exposing the names that its code imports from other modules and libraries (`np`, `pd`, `Pipeline`...); the warning classes, such as `MissingValuesWarning`, are imported from `skforecast.exceptions`. ([#1573](https://github.com/skforecast/skforecast/pull/1573))
+
+*Foundation models*
+
++ The class attribute `SUPPORTED_QUANTILES` of the foundation model adapters (<code>[ChronosAdapter]</code>, <code>[TimesFM25Adapter]</code>, <code>[MoiraiAdapter]</code>...) is renamed to `supported_quantiles`, in lowercase like the other capability attributes (`allow_exog`, `max_series_per_call`...). It is also available as `supported_quantiles` in the output of <code>[get_model_info]</code>.
+
 *Datasets*
 
 + The `m5` dataset of <code>[fetch_dataset]</code> now includes the 28 days of the official test period of the competition (d_1942 to d_1969, up to 2016-06-19). It is built from the data published by the organizers, sorted by date and with `int8` SNAP columns, and hosted on Hugging Face, so every version of skforecast reads the new file. ([#1547](https://github.com/skforecast/skforecast/pull/1547))
@@ -138,7 +164,13 @@ The main changes in this release are:
 
 + New page [How forecasters create the training matrices](../faq/how-forecasters-create-training-matrices.md) in the FAQ: how each forecaster builds `X_train` and `y_train` from the lags, window features, exogenous variables and calendar features, what the estimator receives (numpy array or DataFrame) and how it handles missing values and categorical features. ([#1549](https://github.com/skforecast/skforecast/pull/1549))
 
++ Revised the [Introduction to forecasting](../introduction-forecasting/introduction-forecasting.md) page and the first sections of the [Backtesting](../user_guides/backtesting.ipynb) user guide: exogenous variables are explained before the model families, the backtesting strategies use the standard terms (expanding window, rolling origin) and a new comparison of the cost and the error of the refit strategies on two series, and the images have alternative text. ([#1577](https://github.com/skforecast/skforecast/pull/1577))
+
++ Four new animations explain how a time series becomes a training table of lags, recursive and direct multi-step forecasting, and exogenous variables. They replace the old diagrams and GIFs of the [Introduction to forecasting](../introduction-forecasting/introduction-forecasting.md) page, which is shorter and links each section to its user guide, and of the user guides of [recursive](../user_guides/autoregressive-forecaster.ipynb) and [direct](../user_guides/direct-multi-step-forecasting.ipynb) forecasting and [exogenous variables](../user_guides/exogenous-variables.ipynb). ([#1584](https://github.com/skforecast/skforecast/pull/1584))
+
 + Removed the FAQ page *Profiling skforecast*, an outdated profiling example run with skforecast 0.26.0. The speed of the main methods across versions is in [Benchmarking skforecast](../faq/skforecast-benchmark.ipynb). ([#1557](https://github.com/skforecast/skforecast/pull/1557))
+
++ The [API reference of `utils`](../api/utils.md) documents every function with the path it is imported from, `skforecast.utils.<name>`, so the anchors of the page change (for example, `#skforecast.utils.utils.check_y` is now `#skforecast.utils.check_y`). Links to the old anchors open the page at the top. ([#1574](https://github.com/skforecast/skforecast/pull/1574))
 
 
 **Fixed**
@@ -205,6 +237,19 @@ The main changes in this release are:
 
 + Fixed an issue in <code>[Ets]</code> where a model with a multiplicative error or seasonality could be fitted with a level or forecasts that were not positive, and predict values of any sign and magnitude. It happened mostly when a model was refitted with the smoothing parameters of a previous fit, as <code>[backtesting_stats]</code> does with `freeze_params=True` (the default) and an automatic `Ets`: some folds returned predictions of the order of -1e10. ([#1550](https://github.com/skforecast/skforecast/pull/1550))
 
+*Probabilistic forecasting*
+
++ Fixed two issues in <code>[ConformalIntervalCalibrator]</code>. `fit` learned NaN correction factors, without a warning, for a series with a missing true value or bound (for example, a gap in the backtesting predictions), so `transform` returned all its intervals as NaN, and `fit_coverage_` counted those rows as outside the interval: they are now left out, and series without any complete row raise a `ValueError`. And `transform` truncated the calibrated bounds to integers when the bounds had an integer dtype. ([#1571](https://github.com/skforecast/skforecast/pull/1571))
+
+*Display in notebooks and console*
+
++ The HTML representation shown in notebooks of the forecasters, the drift detectors, <code>[RollingFeatures]</code>, <code>[TimeSeriesFold]</code> and the other objects that have one did not display the values that look like an HTML tag, because the browser read them as such: for example, a series named `sales <units>` or a transformer like `FunctionTransformer(func=np.log1p)`, whose function is shown as `<ufunc 'log1p'>`. They are now shown as text. ([#1565](https://github.com/skforecast/skforecast/pull/1565))
+
++ `predict` of <code>[RangeDriftDetector]</code> with `verbose=True` raised a `MarkupError` when the name of a series or of an exogenous variable, or a categorical value, had text between square brackets such as `[/kg]`. Control characters in a name are now shown escaped (for example, `\x1b`) when a forecaster or a skforecast warning is printed. ([#1565](https://github.com/skforecast/skforecast/pull/1565))
+
+*Plots*
+
++ Fixed two issues in <code>[backtesting_gif_creator]</code>: the test window of each fold was drawn one step short, so it was not visible with `steps=1`, and the returned path did not exist when `filename` had no `.gif` extension. ([#1572](https://github.com/skforecast/skforecast/pull/1572))
 
 
 ## 0.27.0 <small>Nov 11, 2026</small> { id="0.27.0" }
@@ -2384,6 +2429,9 @@ Version 0.4 has undergone a huge code refactoring. Main changes are related to i
 [TSICLAdapter]: ../api/FoundationModel.md#skforecast.foundation._adapters.TSICLAdapter
 [TimestralAdapter]: ../api/FoundationModel.md#skforecast.foundation._adapters.TimestralAdapter
 [TiRex2Adapter]: ../api/FoundationModel.md#skforecast.foundation._adapters.TiRex2Adapter
+[TimeH2OAdapter]: ../api/FoundationModel.md#skforecast.foundation._adapters.TimeH2OAdapter
+[ChakraTSAdapter]: ../api/FoundationModel.md#skforecast.foundation._adapters.ChakraTSAdapter
+[CIprotoAdapter]: ../api/FoundationModel.md#skforecast.foundation._adapters.CIprotoAdapter
 
 <!-- stats -->
 [stats]: ../api/stats.md
@@ -2470,15 +2518,15 @@ Version 0.4 has undergone a huge code refactoring. Main changes are related to i
 
 <!-- utils -->
 [utils]: ../api/utils.md
-[check_predict_input]: ../api/utils.md#skforecast.utils.utils.check_predict_input
-[expand_index]: ../api/utils.md#skforecast.utils.utils.expand_index
-[save_forecaster]: ../api/utils.md#skforecast.utils.utils.save_forecaster
-[load_forecaster]: ../api/utils.md#skforecast.utils.utils.load_forecaster
-[show_versions]: ../api/utils.md#skforecast.utils.utils.show_versions
-[transform_series]: ../api/utils.md#skforecast.utils.utils.transform_series
-[exog_to_direct]: ../api/utils.md#skforecast.utils.utils.exog_to_direct
-[exog_to_direct_numpy]: ../api/utils.md#skforecast.utils.utils.exog_to_direct_numpy
-[multivariate_time_series_corr]: ../api/utils.md#skforecast.utils.utils.multivariate_time_series_corr
+[check_predict_input]: ../api/utils.md#skforecast.utils.check_predict_input
+[expand_index]: ../api/utils.md#skforecast.utils.expand_index
+[save_forecaster]: ../api/utils.md#skforecast.utils.save_forecaster
+[load_forecaster]: ../api/utils.md#skforecast.utils.load_forecaster
+[show_versions]: ../api/utils.md#skforecast.utils.show_versions
+[transform_series]: ../api/utils.md#skforecast.utils.transform_series
+[exog_to_direct]: ../api/utils.md#skforecast.utils.exog_to_direct
+[exog_to_direct_numpy]: ../api/utils.md#skforecast.utils.exog_to_direct_numpy
+[multivariate_time_series_corr]: ../api/utils.md#skforecast.utils.multivariate_time_series_corr
 
 <!-- experimental -->
 [experimental]: ../api/experimental.md

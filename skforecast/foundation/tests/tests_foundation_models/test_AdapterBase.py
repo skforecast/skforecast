@@ -30,7 +30,7 @@ def test_AdapterBase_TypeError_when_subclass_misses_required_class_attributes():
     with pytest.raises(TypeError, match=err_msg):
 
         class IncompleteAdapter(_AdapterBase):
-            SUPPORTED_QUANTILES = None
+            supported_quantiles = None
             allow_exog = True
             supports_past_only_covariates = False
             supports_categorical_covariates = False

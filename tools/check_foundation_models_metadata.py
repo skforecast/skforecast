@@ -24,7 +24,6 @@ Exits with code 1 if any mismatch is found.
 
 from __future__ import annotations
 import json
-import os
 import sys
 import urllib.error
 import urllib.request
@@ -50,19 +49,17 @@ EXTRA_MODEL_IDS = (
     "NX-AI/TiRex-2-gifteval-zs",
     "NX-AI/TiRex-2-gifteval-pretrain",
     "NX-AI/TiRex-2-fevbench",
+    "h2oai/timeh2o-v1-tiny",
 )
 
 
 def _request(url: str, method: str = "GET") -> bytes:
     """
-    Return the body of `url`. Uses the `HF_TOKEN` environment variable, when
-    set, to authenticate against the Hub.
+    Return the body of `url`. The request is anonymous: the Hub answers what
+    this check reads without a token, also for gated repositories.
     """
 
     headers = {"User-Agent": "skforecast-metadata-check"}
-    token = os.environ.get("HF_TOKEN")
-    if token:
-        headers["Authorization"] = f"Bearer {token}"
     request = urllib.request.Request(url, headers=headers, method=method)
     with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
         return response.read()
@@ -140,7 +137,7 @@ def main() -> int:
         print(
             f"\n{n_errors} mismatch(es). Update `_MODEL_LICENSES` in "
             "skforecast/foundation/_utils.py or the adapter class attributes "
-            "in skforecast/foundation/_adapters.py."
+            "in skforecast/foundation/_adapters/."
         )
         return 1
 

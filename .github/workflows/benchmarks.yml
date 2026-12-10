@@ -14,10 +14,10 @@ on:
         default: ""
         type: string
 
-# Serialize benchmark workflow runs. Repetitions append a row to the binary
-# benchmarks/benchmark.joblib and push it; concurrent workflow runs would race on
-# the push (non-fast-forward) and lose data, since a binary joblib cannot be
-# auto-merged. Queue runs instead of cancelling them.
+# Serialize benchmark workflow runs. Repetitions append rows to
+# benchmarks/benchmark.csv and push it; concurrent workflow runs would race on
+# the push (non-fast-forward) and lose data, since the job does not merge.
+# Queue runs instead of cancelling them.
 concurrency:
   group: benchmarks
   cancel-in-progress: false
@@ -86,7 +86,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
-      contents: write  # necessary to push the updated benchmark.joblib
+      contents: write  # necessary to push the updated benchmark.csv
 
     strategy:
       max-parallel: 1    # one repetition at a time, each on a fresh runner
@@ -133,11 +133,9 @@ jobs:
         with:
           python-version: "3.12"
           activate-environment: true  # creates .venv and puts it on PATH for the next steps
-          enable-cache: true
-          cache-dependency-glob: |
-            benchmarks/requirements_benchmarks.txt
-            pyproject.toml
-          prune-cache: true
+          # No cache: every run installs the packages from the index, not from
+          # a cache that a run of another workflow may have saved.
+          enable-cache: false
 
       - name: Install Python dependencies (verbose)
         shell: bash
@@ -169,18 +167,18 @@ jobs:
           ls -la
           echo ">> Listing benchmarks directory (if present):"
           ls -la benchmarks || echo "No 'benchmarks' directory yet."
-          echo ">> Expected output file: benchmarks/benchmark.joblib"
+          echo ">> Expected output file: benchmarks/benchmark.csv"
 
       - name: Sync latest results from origin
         shell: bash
         run: |
           set -e
           # Fast-forward onto whatever earlier repetitions in this matrix have
-          # already pushed, before this repetition reads/appends to the joblib.
+          # already pushed, before this repetition reads/appends to the results.
           # Must happen BEFORE running the benchmark script: the script loads the
           # existing file and rewrites it combined with its own row, so if this
           # checkout were stale, the previous repetition's row would be silently
-          # dropped when this repetition's version overwrites the binary file.
+          # dropped when this repetition's version overwrites the file.
           echo ">> Pulling latest changes for $GITHUB_REF_NAME (fast-forward only)..."
           git pull --ff-only origin "$GITHUB_REF_NAME"
 
@@ -195,21 +193,21 @@ jobs:
           echo ">> Benchmark repetition finished."
           echo ">> Listing benchmarks directory after run:"
           ls -lh benchmarks || true
-          if [ -f benchmarks/benchmark.joblib ]; then
-            echo ">> Found output: benchmarks/benchmark.joblib"
+          if [ -f benchmarks/benchmark.csv ]; then
+            echo ">> Found output: benchmarks/benchmark.csv"
           else
-            echo "!! No output file produced at benchmarks/benchmark.joblib"
+            echo "!! No output file produced at benchmarks/benchmark.csv"
           fi
 
-      - name: Commit & push updated joblib
+      - name: Commit & push updated results
         if: success()  # Only commit if all benchmarks completed successfully
         shell: bash
         run: |
           set -e
-          echo ">> Preparing to commit benchmarks/benchmark.joblib (if changed)..."
+          echo ">> Preparing to commit benchmarks/benchmark.csv (if changed)..."
 
-          if [ ! -f benchmarks/benchmark.joblib ]; then
-            echo "!! benchmarks/benchmark.joblib not found. Skipping commit."
+          if [ ! -f benchmarks/benchmark.csv ]; then
+            echo "!! benchmarks/benchmark.csv not found. Skipping commit."
             exit 0
           fi
 
@@ -220,18 +218,18 @@ jobs:
           git status --porcelain || true
 
           # Stage new or changed file (covers untracked and modified cases)
-          git add -A benchmarks/benchmark.joblib
+          git add -A benchmarks/benchmark.csv
 
           # If there is any diff in the staged file, commit and push
-          if git diff --cached --quiet -- benchmarks/benchmark.joblib; then
-            echo ">> No changes detected in benchmarks/benchmark.joblib. Skipping commit."
+          if git diff --cached --quiet -- benchmarks/benchmark.csv; then
+            echo ">> No changes detected in benchmarks/benchmark.csv. Skipping commit."
           else
             echo ">> Changes detected. Committing..."
             VERSION_SUFFIX=""
             if [ -n "$SKFORECAST_VERSION" ]; then
               VERSION_SUFFIX=", skforecast==$SKFORECAST_VERSION"
             fi
-            git commit -m "benchmarks: update benchmark.joblib (run ${GITHUB_RUN_NUMBER}.${RUN_INDEX} @ ${GITHUB_SHA::7}${VERSION_SUFFIX})"
+            git commit -m "benchmarks: update benchmark.csv (run ${GITHUB_RUN_NUMBER}.${RUN_INDEX} @ ${GITHUB_SHA::7}${VERSION_SUFFIX})"
             echo ">> Pushing commit..."
             git push
             echo ">> Push completed."
@@ -254,15 +252,15 @@ jobs:
             echo "- **Commit:** \`${GITHUB_SHA}\`"
             echo "- **Run number:** \`${GITHUB_RUN_NUMBER}\`"
             echo ""
-            if [ -f benchmarks/benchmark.joblib ]; then
+            if [ -f benchmarks/benchmark.csv ]; then
               echo "### Output file"
-              echo "- Generated: \`benchmarks/benchmark.joblib\`"
+              echo "- Generated: \`benchmarks/benchmark.csv\`"
             else
               echo "### Output file"
               echo "- ❌ Not produced (check logs above)."
             fi
             echo ""
             echo "### Next steps"
-            echo "- If this was the first run, the job attempted to create and commit the new joblib."
+            echo "- If this was the first run, the job attempted to create and commit the new file."
             echo "- Subsequent runs will append entries and commit only when changes are detected."
           } | tee -a "$GITHUB_STEP_SUMMARY"

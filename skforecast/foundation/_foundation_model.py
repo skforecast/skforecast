@@ -6,7 +6,6 @@
 
 from __future__ import annotations
 from typing import Any
-import html
 import sys
 import warnings
 import numpy as np
@@ -31,6 +30,8 @@ from ..utils import (
     check_preprocess_exog_multiseries,
     align_series_and_exog_multiseries,
     expand_index,
+    _escape_control_chars,
+    _escape_html,
     get_style_repr_html,
 )
 
@@ -41,7 +42,8 @@ class FoundationModel:
 
     Currently supports Amazon Chronos-2, Google TimesFM 2.5 and 3.0, Salesforce
     Moirai-2, TabICLv2, TabPFN-TS, TFC-T0, Synthefy Nori, EDF Lab TS-ICL,
-    Mistral AI Timestral and NX-AI TiRex-2.
+    Mistral AI Timestral, NX-AI TiRex-2, H2O.ai TimeH2O, YHat Labs ChakraTS
+    and Continuous Intelligence ci-proto.
     For full skforecast ecosystem integration (backtesting, model selection, etc.)
     use `ForecasterFoundation` instead.
 
@@ -102,6 +104,19 @@ class FoundationModel:
 
         - `'NX-AI/TiRex-2'`
 
+        H2O.ai TimeH2O (supports `exog`; the tiny checkpoint ignores it):
+
+        - `'h2oai/timeh2o-v1'`
+        - `'h2oai/timeh2o-v1-tiny'`
+
+        YHat Labs ChakraTS (supports `exog`):
+
+        - `'yhatlabs/ChakraTS-OS-10M'`
+
+        Continuous Intelligence ci-proto (supports `exog`):
+
+        - `'ContinuousIntelligence/ci-proto'`
+
         See References for links to model documentation and model cards.
     **kwargs :
         Additional keyword arguments forwarded to the underlying adapter.
@@ -151,6 +166,15 @@ class FoundationModel:
         - **NX-AI TiRex-2** (`TiRex2Adapter`): `context_length` (int, default
           2048), `device` (str, default `'auto'`), `predict_kwargs` (dict,
           default None).
+        - **H2O.ai TimeH2O** (`TimeH2OAdapter`): `context_length` (int,
+          default 16384), `device` (str, default `'auto'`), `batch_size`
+          (int, default 64), `predict_kwargs` (dict, default None).
+        - **YHat Labs ChakraTS** (`ChakraTSAdapter`): `context_length` (int,
+          default 32768), `device` (str, default `'auto'`), `predict_kwargs`
+          (dict, default None).
+        - **Continuous Intelligence ci-proto** (`CIprotoAdapter`):
+          `context_length` (int, default 16384), `device` (str, default
+          `'auto'`), `revision` (str, default None).
 
     Attributes
     ----------
@@ -236,7 +260,8 @@ class FoundationModel:
     - `device_map` (plus `torch_dtype`), HuggingFace `from_pretrained`
       style: Chronos, T0.
     - `device` string, resolved internally to a concrete accelerator:
-      Moirai, TS-ICL, TimesFM 3.0, Timestral, TiRex-2.
+      Moirai, TS-ICL, TimesFM 3.0, Timestral, TiRex-2, TimeH2O, ChakraTS
+      (whose `'auto'` lets `yhatmodels` choose the device), ci-proto.
     - Through the backend configuration dict: TabICL (`tabicl_config`),
       TabPFN (`tabpfn_model_config`), Nori (`nori_config`).
     - No device parameter: TimesFM 2.5, which relies on its backend's own
@@ -303,6 +328,24 @@ class FoundationModel:
 
     .. [20] NX-AI TiRex-2 - HuggingFace model card.
             https://huggingface.co/NX-AI/TiRex-2
+
+    .. [21] H2O.ai TimeH2O - HuggingFace model card.
+            https://huggingface.co/h2oai/timeh2o-v1
+
+    .. [22] H2O.ai h2ofm - PyPI project.
+            https://pypi.org/project/h2ofm/
+
+    .. [23] YHat Labs yhatmodels - GitHub repository.
+            https://github.com/yhatlabs/yhatmodels
+
+    .. [24] YHat Labs ChakraTS-OS-10M - HuggingFace model card.
+            https://huggingface.co/yhatlabs/ChakraTS-OS-10M
+
+    .. [25] Continuous Intelligence ci - GitHub repository.
+            https://github.com/continuousintelligence/ci
+
+    .. [26] Continuous Intelligence ci-proto - HuggingFace model card.
+            https://huggingface.co/ContinuousIntelligence/ci-proto
 
     """
 
@@ -407,11 +450,11 @@ class FoundationModel:
         supports_past_only_covariates : bool
             `True` if a column present in the historical exog but absent
             from the future `exog` is used as a past-only covariate
-            (Chronos-2, TS-ICL, TimesFM 3.0, Timestral, TiRex-2). `False`
-            if the adapter only uses covariates that also have future values,
-            in which case such columns are ignored and an
+            (Chronos-2, TS-ICL, TimesFM 3.0, Timestral, TiRex-2, ChakraTS,
+            ci-proto). `False` if the adapter only uses covariates that also
+            have future values, in which case such columns are ignored and an
             `IgnoredArgumentWarning` is issued at predict time (TabICL,
-            TabPFN-TS, TFC-T0, Nori).
+            TabPFN-TS, TFC-T0, Nori, TimeH2O).
         """
         return self.adapter.supports_past_only_covariates
 
@@ -425,11 +468,12 @@ class FoundationModel:
         -------
         supports_heterogeneous_covariates : bool
             `True` if the backend accepts, in one call, series whose exog
-            columns differ (TabPFN-TS, Nori, TiRex-2, and the adapters that
-            ignore exog). `False` if every series in a call must have the
-            same columns (Chronos-2, TS-ICL, TabICL, TimesFM 3.0, TFC-T0,
-            Timestral); in that case `predict` groups the series by their
-            exog columns and calls the adapter once per group.
+            columns differ (TabPFN-TS, Nori, TiRex-2, TimeH2O, ChakraTS,
+            ci-proto, and the adapters that ignore exog). `False` if every
+            series in a call must have the same columns (Chronos-2, TS-ICL,
+            TabICL, TimesFM 3.0, TFC-T0, Timestral); in that case `predict`
+            groups the series by their exog columns and calls the adapter
+            once per group.
         """
         return self.adapter.supports_heterogeneous_covariates
 
@@ -485,7 +529,7 @@ class FoundationModel:
             f"Python version: {self.python_version} \n"
         )
 
-        return info
+        return _escape_control_chars(info)
 
     def _repr_html_(self) -> str:
         """
@@ -496,8 +540,8 @@ class FoundationModel:
         style, unique_id = get_style_repr_html(self.is_fitted)
 
         params_html = "".join(
-            f"<li><strong>{html.escape(str(param_name))}:</strong> "
-            f"{html.escape(str(param_value))}</li>"
+            f"<li><strong>{_escape_html(param_name)}:</strong> "
+            f"{_escape_html(param_value)}</li>"
             for param_name, param_value in self.adapter.get_params().items()
             if param_name != "model_id"
         )
@@ -508,12 +552,12 @@ class FoundationModel:
             <details open>
                 <summary>General Information</summary>
                 <ul>
-                    <li><strong>Model ID:</strong> {self.model_id}</li>
-                    <li><strong>Context length:</strong> {self.context_length}</li>
-                    <li><strong>Creation date:</strong> {self.creation_date}</li>
-                    <li><strong>Last fit date:</strong> {self.fit_date}</li>
-                    <li><strong>Skforecast version:</strong> {self.skforecast_version}</li>
-                    <li><strong>Python version:</strong> {self.python_version}</li>
+                    <li><strong>Model ID:</strong> {_escape_html(self.model_id)}</li>
+                    <li><strong>Context length:</strong> {_escape_html(self.context_length)}</li>
+                    <li><strong>Creation date:</strong> {_escape_html(self.creation_date)}</li>
+                    <li><strong>Last fit date:</strong> {_escape_html(self.fit_date)}</li>
+                    <li><strong>Skforecast version:</strong> {_escape_html(self.skforecast_version)}</li>
+                    <li><strong>Python version:</strong> {_escape_html(self.python_version)}</li>
                 </ul>
             </details>
             <details>

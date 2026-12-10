@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<!--
+  Copyright (c) 2021-present Joaquín Amat Rodrigo and Javier Escobar Ortiz.
+  Part of the skforecast documentation, licensed under CC BY-NC-SA 4.0
+  (https://creativecommons.org/licenses/by-nc-sa/4.0/). It is not covered by the
+  BSD-3-Clause license of the skforecast software.
+  The skforecast trademark and logo are registered with the EUIPO (application
+  number 019109684) and may not be used without permission.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Exogenous variables</title>
+<meta name="description" content="Animated explanation of exogenous variables in skforecast: a second series, the daily temperature, adds one column to the training table with the value of the same day as the target, and its future values are needed to predict, one per day.">
+<link rel="stylesheet" href="skf-anim.css">
+</head>
+<body>
+<div class="skf-anim"></div>
+<script src="skf-anim.js"></script>
+<script src="skf-lags.js"></script>
+<script>
+(function(){
+"use strict";
+const {cl, ease, lin, P, V, r2, esc, text, rect, header} = SkfAnim;
+const {example: EX, trainRows, panel, tape, table, model, fly, landed, flash, arrow} = SkfLags;
+
+/* ------------------------------------------------------------------ data */
+// Daily sales and daily temperature: 10 days observed and, for the
+// temperature, the 3 days to predict. With
+// forecaster = ForecasterRecursive(estimator=LinearRegression(), lags=3):
+//   - forecaster.create_train_X_y(y=sales, exog=temp) returns 7 rows with the
+//     columns lag_1, lag_2, lag_3 and temp, indexed by the date of y: temp is
+//     the temperature of that same date;
+//   - after forecaster.fit(y=sales, exog=temp),
+//     forecaster.predict(steps=3, exog=future_temp) returns 29.577603,
+//     27.167868 and 31.597943, drawn with one decimal (EX.predExog), and
+//     forecaster.create_predict_X(steps=3, exog=future_temp) the 3 new rows.
+// S is the series followed by its predictions: the lags of a step are the 3
+// values before its day, observed or predicted.
+const Y = EX.y, N = Y.length, L = EX.lags, X = EX.exog, XN = EX.exogName;
+const PRED = EX.predExog, H = PRED.length;
+const S = Y.concat(PRED);
+const LAGS = [1, 2, 3];
+const ROWS = trainRows(Y, L), NR = ROWS.length;
+
+/* -------------------------------------------------------------- timeline */
+// Only the temperatures fly from the series to the tables, and the predictions
+// back to the series: the lags and y appear in their cells, as they are known
+// from the training table without exogenous variables.
+// Training. The first row gets its lags and its y, under a caption that says
+// what they are, and then, slowly, its temperature (xframe: the cell of the
+// same day as y is framed; xfly: its value goes to the table). The other rows
+// appear as the window slides (RS: start of every row).
+// Prediction. Every step: the window moves one day (win; the first one marks
+// when the window appears at the end of the series), the row appears (row),
+// its lags appear (lag0, one every gap), its temperature flies from the future
+// values (xfly), the row enters the model (inArrow, bar), the prediction comes
+// out (outArrow, yhat) and goes up to the series (up).
+// need: the first new row has no temperature (a "?" in the row and under its
+// day). future: the 3 future values appear, one after another; futTag: their
+// label; call: the call that passes them, in the title of the new rows. mech:
+// the arrows of the final frame take the place of the last ones.
+const T = {
+  panel:[0.1,0.6], ask:[1.0,1.3,1.6], exog:[2.3,3.2],
+  wlags:[4.9,5.3], wy:[5.1,5.5], head:[6.2,6.7], rows0:6.6, slow:8.0, medium:1.2, fast:.55,
+  xframe:[10.8,11.2], xfly:[11.7,12.8], xmarkOut:[13.3,13.7],
+  count:[18.5,18.9], winOut:[19.0,19.4],
+  model:[19.4,20.0], fitArrow:[20.1,20.7], sweep:20.6, fitBar:[20.7,22.4], trained:[22.4,22.8],
+  tableOut:[23.9,24.3], pwin:[24.3,24.7], phead:[24.5,25.0],
+  need:[28.0,28.4], future:[31.1,32.0], futTag:[32.1,32.5], call:[32.5,32.9],
+  result:[45.8,46.2], group:[46.1,46.6], mech:[45.9,46.3],
+  fadeOut:[51.6,52.3], total:52.3
+};
+const ST = [
+  {win:[24.3,24.7], row:25.2, lag0:25.5, gap:.85, xfly:[33.4,34.3], inArrow:[35.0,35.4],  bar:[35.4,36.0],  outArrow:[35.9,36.2], yhat:36.2, up:[36.8,37.7]},
+  {win:[38.9,39.4], row:39.5, lag0:39.9, gap:.22, xfly:[40.5,41.0], inArrow:[41.0,41.25], bar:[41.25,41.7], outArrow:[41.6,41.8], yhat:41.8, up:[41.9,42.5]},
+  {win:[42.5,42.9], row:42.9, lag0:43.3, gap:.22, xfly:[43.8,44.3], inArrow:[44.3,44.5],  bar:[44.5,44.9],  outArrow:[44.8,45.0], yhat:45.0, up:[45.1,45.7]}
+];
+const RS = [];                                            // start of every training row
+{
+  let t = T.rows0;
+  for (let i = 0; i < NR; i++){ RS.push(t); t += i === 0 ? T.slow : i === 1 ? T.medium : T.fast; }
+}
+const CAPTIONS = [
+  [0.0, 4.8, 'An exogenous variable is another series that can help to predict: here, the daily temperature.'],
+  [4.8, 10.6,'A training row: the 3 previous sales, called lags, and the value to predict, y.'],
+  [10.6,14.4,'The temperature is one more column: its value on the same day as y.'],
+  [14.4,19.4,'The window slides: every row takes the temperature of its own day.'],
+  [19.4,23.9,'Fit: the model learns to predict y from the lags and the temperature.'],
+  [23.9,30.8,'To predict Jan 11, the new row needs the temperature of Jan 11: a future value.'],
+  [30.8,38.9,'The future values of an exogenous variable must be known in advance: here, a weather forecast.'],
+  [38.9,45.8,'Every day to predict takes its own future temperature: Jan 12, then Jan 13.'],
+  [45.8,99,  'An exogenous variable is one more column to train with, and its future values are needed to predict.']
+];
+const STEPS = [['Series',0,4.8],['Training',4.8,23.9],['Prediction',23.9,45.8],['Result',45.8,99]];
+
+/* ---------------------------------------------------------------- layout */
+// The two series, one under the other and with the same dates: the window of
+// the lags over the sales and, under its y, the temperature of that day.
+const PN = {x:36, y:104, w:1208, h:214};
+const TP = tape({x0:112, y:160, pitch:84, lags:L, label:EX.name, tick:EX.date, fill:'bg'});
+const TE = tape({x0:112, y:240, pitch:84, lags:L, label:XN, role:'exog'});
+// Training: the table at the left, with its date (what joins the temperature
+// with y), and the model.
+const TB = table({x:44, y:396, rowH:27, cols:[
+  {key:'index', w:76, kind:'index', label:'date'}, ...LAGS.map(l => ({key:'lag_' + l, w:66, kind:'lag'})),
+  {key:XN, w:66, kind:'exog'}, {key:'y', w:76, kind:'target', gap:16}
+]});
+// Prediction: the new rows, the model and their y, with the sizes of the
+// recursive animation. The model does not move between the two parts.
+const RH = 34;
+const XT = table({x:TP.x0, y:396, rowH:RH, cols:[
+  {key:'index', w:76, kind:'index', label:'date'}, ...LAGS.map(l => ({key:'lag_' + l, w:80, kind:'lag'})), {key:XN, w:80, kind:'exog'}
+]});
+const YT = table({x:TP.x(N + H - 1) + TP.w - 88, y:396, rowH:RH, cols:[{key:'y', w:88, kind:'target'}]});
+const MD = model({x:(XT.x1 + YT.x0)/2 - 170, y:XT.rowY(0) - 1, w:340, h:H*RH + 2, title:'Model', sub:'predicts the next day'});
+const KEYS = [...LAGS.map(l => 'lag_' + l), XN, 'y'];
+
+/* ------------------------------------------------------- derived state */
+// Training. The temperature flies to the first two rows. LAND: when the lags
+// and the y of the first row appear, one after another.
+const FL = ROWS.map((r, i) => {
+  if (i > 1) return null;
+  const st = RS[i], xf = i === 0 ? T.xfly : [st + .45, st + .95];
+  return {key:XN, t0:xf[0], t1:xf[1], from:[TE.cx(r.k), TE.cy], to:[TB.cx(XN), TB.cy(i)], v:X[r.k], c:'exog', size0:TE.size};
+});
+const LAND = {lag_1: RS[0] + .5, lag_2: RS[0] + 1.35, lag_3: RS[0] + 2.2, y: RS[0] + 3.05};
+// First row: each lag is stressed in the window and in its header while its
+// value appears, as in the other animations: lag_1 is the closest to y, so
+// the order of the columns is the reverse of the order of the series. One
+// every .85 s and 1.2 s each, as in the first animation, where the value flies
+// during that time; here it appears at the start.
+const EM = [...LAGS.map(l => ({key:'lag_' + l, lag:l})), {key:'y'}].map(e => ({...e, t0: LAND[e.key] - .3, t1: LAND[e.key] + .9}));
+const emphA = (t, e) => P(t, e.t0, e.t0 + .3)*(1 - P(t, e.t1, e.t1 + .3));
+const lagEmph = t => EM.slice(0, L).map(e => ({lag:e.lag, a:emphA(t, e)})).reduce((m, e) => e.a > m.a ? e : m);
+function cellState(t, i, key){
+  const st = RS[i];
+  if (key === 'index') return {a: lin(t, st + .1, st + .35), flash:0};
+  if (key === XN && FL[i]) return {a: landed(t, FL[i].t1), flash: flash(t, FL[i].t1)};
+  const t1 = i === 0 ? LAND[key] : st + .4;
+  return {a: lin(t, t1 - .12, t1 + .05), flash: flash(t, t1, key === XN ? .4 : i === 0 ? .35 : .25)};
+}
+// Sliding window over the sales while the rows are built; the frame of the
+// temperature goes with its y.
+function trainWindow(t){
+  let i = 0;
+  for (let j = 0; j < NR; j++) if (t >= RS[j]) i = j;
+  const slide = i === 0 ? 1 : ease(cl((t - RS[i])/(i === 1 ? .5 : .3)));
+  return {i, row: i - 1 + slide, k: ROWS[i].k - 1 + slide, a: 1 - P(t, ...T.winOut)};
+}
+// Prediction. Is the lag l of the step s a prediction?
+const isPred = (s, l) => s - l >= 0;
+// The lags of every new row: the 3 values before its day (t1: when it appears).
+const PF = ST.map((st, s) => LAGS.map((l, j) => ({l, key:'lag_' + l, t1: st.lag0 + j*st.gap, v:S[N + s - l]})));
+// First new row: each lag is stressed in the window and in its header while
+// its value appears, as in the first training row. The next rows go fast.
+const EMP = PF[0].map(f => ({lag:f.l, key:f.key, t0: f.t1 - .3, t1: f.t1 + .9}));
+const lagEmphP = t => EMP.map(e => ({lag:e.lag, a:emphA(t, e)})).reduce((m, e) => e.a > m.a ? e : m);
+// The temperature of every new row comes from the future value of its day.
+const XF = ST.map((st, s) => ({t0:st.xfly[0], t1:st.xfly[1], from:[TE.cx(N + s), TE.cy], to:[XT.cx(XN), XT.cy(s)], v:X[N + s], c:'exog', size0:TE.size}));
+// The prediction of every step goes from its row to its day in the series,
+// bending to the right so it does not cover the predictions over it.
+const UP = ST.map((st, s) => ({t0:st.up[0], t1:st.up[1], from:[YT.cx('y'), YT.cy(s)], to:[TP.cx(N + s), TP.cy], v:PRED[s],
+  c:'target', size0:YT.size, size:TP.size, arcX:[0, 40, 60][s]}));
+const step = t => t < ST[1].win[0] ? 0 : t < ST[2].win[0] ? 1 : 2;
+const predK = t => N + ST.slice(1).reduce((q, st) => q + ease(lin(t, ...st.win)), 0);   // day of the window
+// The missing temperature of the first new row beats until its value comes.
+const beat = t => 1 - .4*(.5 - .5*Math.cos(2*Math.PI*(t - T.need[1])/1.1));
+
+/* ----------------------------------------------------------------- scenes */
+function series(t, o){
+  const pa = P(t, ...T.panel), done = ST.filter(st => t >= st.up[1]).length;
+  const training = P(t, ...T.head) - P(t, ...T.pwin);
+  // the temperature joins the panel after the sales
+  const xin = P(t, T.exog[0] - .2, T.exog[0] + .2);
+  panel(o, PN.x, PN.y, PN.w, PN.h, {title: xin > .5 ? 'Daily sales and temperature' : 'Daily sales', sub: N + ' days observed', a:pa,
+    more: done ? [{s:'+ ' + done + ' predicted', weight:700, fill:V('targetText')}] : []});
+  // sales: the days to predict are "?" until their prediction lands; they step
+  // back while the model is trained and while an earlier day is predicted
+  const cells = Y.map(v => ({v}));
+  ST.forEach((st, i) => {
+    const wait = i > 0 ? P(t, ...ST[0].win) - P(t, ...ST[i].win) : 0, a = P(t, T.ask[i], T.ask[i] + .4)*(1 - .5*training)*(1 - .3*wait);
+    cells.push(t >= st.up[1] ? {v:PRED[i], kind:'pred'} : {kind:'ask', a, v: t > st.up[1] - .12 ? '' : undefined});
+  });
+  let win, xk, xa;
+  if (t < T.tableOut[0]){
+    const tw = trainWindow(t);
+    win = {k:tw.k, a:tw.a, lagsA:P(t, ...T.wlags), targets:[{label:'y', c:'target', a:P(t, ...T.wy)}], emph:lagEmph(t)};
+    xk = tw.k; xa = tw.a*P(t, ...T.xframe);
+  } else {
+    win = {k:predK(t), a:P(t, ...T.pwin)*(1 - P(t, ...T.result)), targets:[{c:'target'}], emph:lagEmphP(t)};
+    xk = win.k; xa = P(t, ...T.need)*(1 - P(t, ...T.result));
+  }
+  TP.draw(o, cells, {a:pa, win});
+  if (t >= T.tableOut[0]){
+    // under the day of the window, as in the recursive animation: "y" while it
+    // is to be predicted and, in the first step, "prediction" from the moment
+    // its value lands until the window moves again
+    const t1 = ST[0].up[1], t2 = ST[1].win[0];
+    const yA = 1 - P(t, t1 - .15, t1 + .05)*(1 - P(t, t2 + .25, t2 + .5));
+    TP.tag(o, win.k, 'y', 'target', {strong:true, a: win.a*yA});
+    TP.tag(o, win.k, 'prediction', 'target', {strong:true, a: win.a*P(t, t1 + .1, t1 + .4)*(1 - P(t, t2, t2 + .25))});
+  }
+  // temperature: the 10 observed days and, when the prediction needs them, the
+  // 3 future values (a "?" under the first day to predict until they come)
+  const ex = X.slice(0, N).map((v, k) => ({v, a: lin(t, T.exog[0] + k*.06, T.exog[0] + k*.06 + .35)}));
+  for (let i = 0; i < H; i++){
+    const fa = P(t, T.future[0] + i*.3, T.future[0] + i*.3 + .3);
+    if (i === 0 && fa < .5) ex.push({kind:'miss', a: P(t, ...T.need)*beat(t)*(1 - 2*fa)});
+    else ex.push({v:X[N + i], kind:'known', a: i === 0 ? 2*fa - 1 : fa});
+  }
+  TE.draw(o, ex, {a:pa*xin});
+  // the temperature that goes with the y of the window
+  TE.frame(o, xk, 1, 'exog', {a:xa});
+  TE.tag(o, xk, XN, 'exog', {strong:true, a: xa*(1 - P(t, T.future[1] - .1, T.future[1] + .2))});
+  TE.tag(o, N + (H - 1)/2, 'future values, known in advance', 'exog', {strong:true, a:P(t, ...T.futTag)});
+  // result: the predictions and the future values that they needed
+  const ga = P(t, ...T.group);
+  TP.frame(o, N, H, 'target', {a:ga});
+  TP.tag(o, N + (H - 1)/2, 'predictions', 'target', {strong:true, a:ga});
+  TE.frame(o, N, H, 'exog', {a:ga});
+}
+
+function trainTable(t, o){
+  const head = P(t, ...T.head), f = 1 - P(t, ...T.tableOut);
+  if (head <= 0 || f <= 0) return;
+  TB.title(o, 'Training table', {a:head*f, note:'built by forecaster.fit(y=' + EX.name + ', exog=' + XN + ')'});
+  TB.foot(o, NR - 1, NR + ' rows, ' + (L + 1) + ' features: ' + L + ' lags and ' + XN, P(t, ...T.count)*f);
+  TB.group(o, 'lag_1', XN, 'features  X', {a:head*f});
+  TB.group(o, 'y', 'y', 'target  y', {c:'target', a:head*f});
+  TB.header(o, head*f);
+  // the new column is stressed while its first value comes
+  TB.headerMark(o, XN, P(t, ...T.xframe)*(1 - P(t, ...T.xmarkOut)));
+  for (const e of EM) TB.headerMark(o, e.key, emphA(t, e));
+  for (let i = 0; i < NR; i++){
+    TB.rowBg(o, i, lin(t, RS[i], RS[i] + .15)*f);
+    TB.sweep(o, i, cl(1 - Math.abs(t - (T.sweep + i*.12))/.3));
+    const r = ROWS[i];
+    for (const key of ['index', ...KEYS]){
+      const s = cellState(t, i, key);
+      TB.value(o, i, key, key === 'index' ? EX.date(r.k) : key === XN ? X[r.k] : r[key], {a:s.a*f, flash:s.flash});
+    }
+  }
+  const tw = trainWindow(t);
+  if (tw.a > 0 && t >= RS[0]) TB.outlineRows(o, tw.row, tw.row, {a:tw.a*f});   // moves down with the window
+}
+
+function rows(t, o){
+  const head = P(t, ...T.phead);
+  if (head <= 0) return;
+  // title and note, as in XT.title. The call comes later, with the future
+  // values that it passes: the three are spans of one text, so the browser
+  // places each one after the previous one (see panel in skf-lags.js).
+  const call = ', built by forecaster.predict(steps=' + H + ', exog=future_' + XN + ')';
+  o.push(`<text x="${r2(XT.cols[0].x + 4)}" y="${r2(XT.y - 44)}" class="s" opacity="${r2(head)}">` +
+    `<tspan font-size="16" font-weight="700" style="fill:${V('fg')}">New rows</tspan>` +
+    `<tspan dx="14" font-size="14" style="fill:${V('muted')}">one per day to predict</tspan>` +
+    `<tspan font-size="14" style="fill:${V('muted')};fill-opacity:${r2(P(t, ...T.call))}">${esc(call)}</tspan></text>`);
+  XT.group(o, 'lag_1', XN, 'features  X', {a:head});
+  YT.group(o, 'y', 'y', 'prediction', {c:'target', a:head});
+  XT.header(o, head); YT.header(o, head);
+  // the column that needs a future value, until the first one comes
+  XT.headerMark(o, XN, P(t, ...T.need)*(1 - P(t, XF[0].t1 + .3, XF[0].t1 + .7)));
+  for (const e of EMP) XT.headerMark(o, e.key, emphA(t, e));
+  ST.forEach((st, s) => {
+    const ra = lin(t, st.row, st.row + .15);
+    if (ra <= 0) return;
+    XT.rowBg(o, s, ra); YT.rowBg(o, s, ra);
+    o.push(text(XT.col('index').x - 14, XT.cy(s) + 4.5, 'step ' + (s + 1), {size:14, anchor:'end', fill:V('muted'), op:ra}));
+    XT.value(o, s, 'index', EX.date(N + s), {a: lin(t, st.row + .1, st.row + .35)});
+    for (const f of PF[s]){
+      const a = lin(t, f.t1 - .12, f.t1 + .05);
+      if (isPred(s, f.l)){
+        // a lag that is a prediction keeps the color of the predictions
+        XT.mark(o, s, f.key, 'target', a);
+        XT.value(o, s, f.key, f.v, {a, strong:true, fill:'targetText'});
+      } else XT.value(o, s, f.key, f.v, {a, flash:flash(t, f.t1, .35)});
+    }
+    const xl = landed(t, XF[s].t1);
+    if (s === 0) XT.ask(o, s, XN, P(t, ...T.need)*beat(t)*(1 - xl));
+    XT.value(o, s, XN, XF[s].v, {a:xl, flash:flash(t, XF[s].t1)});
+    const got = lin(t, st.yhat, st.yhat + .15);
+    YT.ask(o, s, 'y', ra*(1 - got));
+    YT.value(o, s, 'y', PRED[s], {a:got, flash:flash(t, st.yhat, .45, .9), strong:true, fill:'targetText'});
+    XT.outlineRows(o, s, s, {a: ra*(1 - P(t, st.yhat, st.yhat + .4))});
+  });
+  // legend: the lags that are predictions, from the first one (the recursive
+  // animation explains them)
+  const la = P(t, PF[1][0].t1, PF[1][0].t1 + .4), lx = XT.x0 + 2, ly = XT.rowY(H) + 30;
+  o.push(rect(lx, ly - 13, 18, 18, {rx:4, fill:V('target'), fo:.45, stroke:V('target'), op:la}));
+  o.push(text(lx + 27, ly + 1, 'a previous prediction, used as a lag', {size:14, fill:V('muted'), op:la}));
+  // result: the column of the future values, with the color of their cells
+  const c = XT.col(XN);
+  o.push(rect(c.x, XT.rowY(0) - 1, c.w, H*RH + 2, {rx:5, stroke:V('exog'), sw:2, op:P(t, ...T.group)}));
+}
+
+function estimator(t, o){
+  const a = P(t, ...T.model);
+  if (a <= 0) return;
+  const f = 1 - P(t, ...T.tableOut), predOn = P(t, ...ST[0].inArrow), done = P(t, ...T.trained), s = step(t);
+  MD.draw(o, {a,
+    codes: [{s:'.fit(X, y)', a:P(t, ...T.fitArrow)*f, c:'lag', strong:true}, {s:'.predict(X)', a:predOn, c:'targetText', strong:true}],
+    status: [{s:'training', a:P(t, T.fitBar[0], T.fitBar[0] + .3)*(1 - done)}, {s:'trained', a:done, strong:true}],
+    bars: [{p:lin(t, ...T.fitBar), c:'lag', a:1 - predOn}, ...ST.map((st, i) => ({p:lin(t, ...st.bar), c:'target', a: i === s ? predOn : 0}))]});
+  // fit: the training table feeds the model
+  arrow(o, TB.x1 + 12, MD.cy, MD.x - 8, MD.cy, P(t, ...T.fitArrow), V('series'), .85*f);
+  ST.forEach((st, i) => {
+    // predict: the row enters the model at its height, and its prediction comes out
+    const live = 1 - P(t, st.up[1] + .2, st.up[1] + .6), y = XT.cy(i);
+    arrow(o, XT.x1 + 8, y, MD.x - 8, y, P(t, ...st.inArrow), V('series'), .85*live);
+    arrow(o, MD.x1 + 8, y, YT.x0 - 6, y, P(t, ...st.outArrow), V('targetText'), live);
+  });
+}
+
+// The arrows that stay in the final frame, at the height of the model: they
+// take the place of the ones of the last step. No arrow goes up to the panel:
+// it would end under the temperatures. What joins the predictions and the
+// future values with their columns is the color, the values and the dates.
+function mechanism(t, o){
+  const a = .8*P(t, ...T.mech), y = MD.cy;
+  arrow(o, XT.x1 + 8, y, MD.x - 8, y, 1, V('series'), a);
+  arrow(o, MD.x1 + 8, y, YT.x0 - 6, y, 1, V('targetText'), a);
+}
+
+function chips(t, o){
+  for (const f of FL) if (f) fly(o, t, f);
+  for (const f of XF) fly(o, t, f);
+  for (const f of UP) fly(o, t, f);
+}
+
+/* ---------------------------------------------------------------- run */
+SkfAnim.run({
+  title: 'Exogenous variables',
+  desc: 'Two daily series with the same dates: 10 values of sales (12, 15, 13, 17, 20, 18, 22, 25, 23, 27), followed by 3 empty ' +
+        'cells, the next 3 days to predict, and 10 values of temperature (14, 15, 13, 16, 18, 17, 19, 21, 20, 22), an exogenous ' +
+        'variable: another series that can help to predict the sales. Every row of the training table, built by ' +
+        'forecaster.fit(y=sales, exog=temp), has the 3 previous sales, called lags, and the value to predict, y. The ' +
+        'temperature is one more column, temp, next to the lags: its value on the same day as y. The first row is the ' +
+        'one of Jan 04: lag_1 = 13, lag_2 = 15, lag_3 = 12, temp = 16 and y = 17. A window slides over the sales and every ' +
+        'row takes the temperature of its own day: 7 rows, 4 features. The model learns to predict y from the lags and the ' +
+        'temperature. To predict Jan 11, the new row has its lags (27, 23, 25) but needs the temperature of Jan 11, a future ' +
+        'value: the future values of an exogenous variable must be known in advance, here from a weather forecast (23, 21 ' +
+        'and 24 for Jan 11, Jan 12 and Jan 13). With temp = 23 the model predicts 29.6 for Jan 11. Every day to predict takes ' +
+        'its own future temperature: Jan 12, with temp = 21, gives 27.2, and Jan 13, with temp = 24, gives 31.6 (their lags reuse ' +
+        'the previous predictions, drawn in orange). An exogenous variable is one more column to train with, and its ' +
+        'future values are needed to predict.',
+  total: T.total,
+  height: 660,
+  still: 51.0,
+  fadeOut: T.fadeOut,
+  render(t, o){
+    header(t, o, {title:'Exogenous variables', captions:CAPTIONS, steps:STEPS});
+    series(t, o); trainTable(t, o); rows(t, o); estimator(t, o); mechanism(t, o); chips(t, o);
+  }
+});
+})();
+</script>
+</body>
+</html>

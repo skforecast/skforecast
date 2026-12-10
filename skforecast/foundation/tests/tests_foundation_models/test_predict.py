@@ -7,11 +7,11 @@ import numpy as np
 import pandas as pd
 from skforecast.exceptions import IgnoredArgumentWarning, MissingValuesWarning
 from skforecast.foundation._foundation_model import FoundationModel
-from .fixtures_adapters import (
-    y, data, y_dict,
-    FakePipeline, FakeTimesFM25Model, FakeTimesFM3Forecaster, FakeT0Forecaster,
-    FakeTimestralForecaster,
-)
+from .fixtures_adapters import y, data, y_dict
+from .fixtures_chronos import FakePipeline
+from .fixtures_timesfm import FakeTimesFM25Model, FakeTimesFM3Forecaster
+from .fixtures_t0 import FakeT0Forecaster
+from .fixtures_timestral import FakeTimestralForecaster
 
 
 # Tests predict — errors
@@ -1004,10 +1004,13 @@ def _count_past_only_warnings(record):
         ("taharnbl/TS-ICL", ["p", "k"]),
         ("mistralai/Timestral-28M", ["p", "k"]),
         ("NX-AI/TiRex-2", ["p", "k"]),
+        ("yhatlabs/ChakraTS-OS-10M", ["p", "k"]),
+        ("ContinuousIntelligence/ci-proto", ["p", "k"]),
         ("soda-inria/tabicl", ["k"]),
         ("priorlabs/tabpfn-ts", ["k"]),
         ("theforecastingcompany/t0-alpha", ["k"]),
         ("Synthefy/Nori", ["k"]),
+        ("h2oai/timeh2o-v1", ["k"]),
         ("google/timesfm-2.5-200m-pytorch", None),
         ("Salesforce/moirai-2.0-R-small", None),
     ],

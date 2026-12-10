@@ -132,7 +132,7 @@ These are the only files you edit directly:
 | `tools/ai/ai_context_header.md` | ~40 | Dev-only context: testing commands, code style, dependencies |
 | `llms.txt` (root) | ~120 | Public index per [llmstxt.org](https://llmstxt.org) spec with links to docs |
 | `skills/*/SKILL.md` | 17 skills | Modular workflow guides, one per topic |
-| `skills/*/references/*.md` | 12 files | Supplementary reference tables for some skills |
+| `skills/*/references/*.md` | 26 files | Supplementary reference tables for some skills |
 | `.github/instructions/*.md` | 2 files | Pattern-matched coding conventions |
 | `.github/prompts/*.md` | 2 files | Reusable review checklists |
 | `context7.json` (root) | ~50 | Context7 indexing config: excluded folders and files, agent `rules` |
@@ -168,11 +168,40 @@ All marked with `<!-- AUTO-GENERATED -->` header and tracked in `.gitattributes`
 | `feature-selection` | — | RFECV, SelectFromModel |
 | `drift-detection` | — | RangeDriftDetector, PopulationDriftDetector |
 | `deep-learning-forecasting` | `architecture-options.md` | ForecasterRnn, LSTM/GRU |
-| `foundation-forecasting` | `adapter-parameters.md` | ForecasterFoundation, Chronos-2, TimesFM 2.5/3.0, Moirai-2, TabICL, TabPFN-TS, TFC-T0, Synthefy Nori, TS-ICL, Timestral, TiRex-2 |
+| `foundation-forecasting` | `adapter-<name>.md` (one per adapter, 14 files), `adapters-common.md` | ForecasterFoundation, Chronos-2, TimesFM 2.5/3.0, Moirai-2, TabICL, TabPFN-TS, TFC-T0, Synthefy Nori, TS-ICL, Timestral, TiRex-2, TimeH2O, ChakraTS, ci-proto |
 | `choosing-a-forecaster` | — | Decision guide for forecaster selection |
 | `baseline-forecasting` | — | ForecasterEquivalentDate and naive baselines |
 | `troubleshooting-common-errors` | — | Common mistakes and fixes |
 | `complete-api-reference` | `forecaster-constructors.md`, `forecaster-methods.md`, `model-selection-signatures.md`, `preprocessing-signatures.md` | All constructor and method signatures |
+
+### Foundation adapter references
+
+The references of `foundation-forecasting` follow a naming contract, so that a
+consumer can load only the adapter a question is about instead of all of them.
+skforecast-ai depends on it to build the prompt of `ask()` within its token
+budget, so do not rename these files without coordinating the change there.
+
+- **One file per adapter**: `skills/foundation-forecasting/references/adapter-<name>.md`,
+  where `<name>` is the name of the adapter class without the `Adapter` suffix,
+  in lowercase (`ChronosAdapter`: `adapter-chronos.md`, `TimesFM25Adapter`:
+  `adapter-timesfm25.md`, `CIprotoAdapter`: `adapter-ciproto.md`). The classes
+  are those registered in `_ADAPTER_REGISTRY` (`skforecast/foundation/_adapters/__init__.py`);
+  a class registered under several prefixes has one file.
+- **Content of an adapter file**: everything that is specific to that adapter
+  (capabilities, quantiles, backend, constructor parameters, known issues,
+  license). It states the `model_id` prefix in its first lines and names
+  `adapters-common.md` in plain text (reference files cannot link to each other).
+- **One common file**: `adapters-common.md`, with what applies to every adapter
+  (tunable parameters and model reload cost, handling of exog, NaN and batches
+  of series, exog validation at predict time). It sorts after the `adapter-*.md`
+  files, so it is the last reference of the skill in `llms-full.txt`.
+- **What to load**: the file of the adapter in use plus `adapters-common.md`.
+  Together they are self-sufficient; the other adapter files are not needed.
+- **Location**: directly in `references/`, without subfolders (the generator and
+  the validator only read `references/*.md`). `SKILL.md` links each file from the
+  table of "Choosing a Model".
+
+`--check` enforces the contract (see "What `--check` validates").
 
 ## Distribution to user agents
 
@@ -223,6 +252,9 @@ python tools/ai/generate_ai_context_files.py
 # CI mode: fail if any generated file is stale or missing
 python tools/ai/generate_ai_context_files.py --check
 
+# Table of estimated tokens of every SKILL.md and reference file, by skill
+python tools/ai/generate_ai_context_files.py --tokens
+
 # Validate URLs in llms.txt are reachable
 python tools/ai/generate_ai_context_files.py --check-urls
 
@@ -251,11 +283,39 @@ removed) still fails the check.
 
 | Check | What it verifies |
 |-------|-----------------|
-| **Skill structure** | Every `skills/*/SKILL.md` has valid YAML frontmatter, `name` matches directory, body ≤ 500 lines |
+| **Skill structure** | Every `skills/*/SKILL.md` has valid YAML frontmatter, `name` matches directory, body ≤ 500 lines; every reference ≤ 1000 lines, with a `## Contents` section above 100 lines, linked from `SKILL.md` and without links to other files |
+| **Skill size in tokens** | Every `SKILL.md` ≤ 6500 tokens (whole file, frontmatter included) and every reference ≤ 5500 tokens (see "Size limits in tokens") |
 | **Version consistency** | `Version:` in `llms-base.txt` and the plugin `version` in `.claude-plugin/marketplace.json` match `__version__` in `skforecast/__init__.py`. `CITATION.cff` has no version on purpose; if one is added, it must match too |
 | **Distribution manifests** | `context7.json` and `.claude-plugin/marketplace.json` are valid JSON, every non-glob `excludeFolders` entry and the plugin `source` exist, and each Context7 rule is at most 255 characters |
+| **Foundation adapter references** | Every adapter class in `_ADAPTER_REGISTRY` has its `adapter-<name>.md` in `skills/foundation-forecasting/references/`, with its `model_id` prefixes in the first 10 lines and a mention of `adapters-common.md`; no `adapter-*.md` is left without a registered class; `adapters-common.md` exists. The registry is read from the source with `ast`, without importing skforecast. A registry file or a references folder that is not found fails the check, so moving either of them cannot turn it off |
 | **Imports consistency** | Every public export in subpackage `__init__.py` files appears as an import in `llms-base.txt` |
 | **File freshness** | Each generated file matches what the script would produce right now |
+
+### Size limits in tokens
+
+A skill is paid for in tokens each time it is loaded: by an agent that reads
+`SKILL.md` and the references it needs, and by skforecast-ai, which puts the
+skill in the prompt of `ask()` within a token budget. The limits in lines do not
+bound that cost, because a table row or a long paragraph is one line: the
+`foundation-forecasting` skill grew from 1705 to 6324 tokens in `SKILL.md`, and
+to 11798 in one reference, without getting near them.
+
+| File | Limit | Largest today |
+|------|------:|---------------|
+| `skills/*/SKILL.md` (whole file) | 6500 tokens | `feature-engineering`, 6244 |
+| `skills/*/references/*.md` | 5500 tokens | `complete-api-reference/references/forecaster-methods.md`, 5124 |
+
+- Tokens are estimated as `characters // 4`, the estimate skforecast-ai uses, so
+  the numbers are comparable and no tokenizer is needed.
+- The limits are the constants `SKILL_MAX_TOKENS` and `REFERENCE_MAX_TOKENS` of
+  the generator, set a few percent above the largest file of each kind
+  (December 2026). `--check` fails above them.
+- `python tools/ai/generate_ai_context_files.py --tokens` prints the tokens of
+  every file, by skill, with the total of each skill and the share of the limit
+  each file uses. It exits with 1 if a file is over its limit.
+- A file that reaches its limit is split, or its detail moves to a reference
+  that is read on demand; do not trim useful guidance to fit. Raising a limit
+  raises what every consumer pays, so agree it with them first.
 
 ### CI enforcement
 
@@ -313,8 +373,14 @@ skforecast/
 
 1. Create `skills/<skill-name>/SKILL.md` with YAML frontmatter (`name`, `description`)
 2. Add the skill name to `SKILL_ORDER` in `generate_ai_context_files.py`
-3. Optionally add `skills/<skill-name>/references/*.md` for supplementary content
+3. Optionally add `skills/<skill-name>/references/*.md` for supplementary content (size limits: see "Size limits in tokens")
 4. Run `python tools/ai/generate_ai_context_files.py`
+
+**Document a new foundation adapter:**
+
+1. Create `skills/foundation-forecasting/references/adapter-<name>.md` (see "Foundation adapter references" for the name and the content)
+2. In `skills/foundation-forecasting/SKILL.md`, add its row, with the link to the file, to the table of "Choosing a Model", its `pip install` line to "Installation" and its name to the `description`; what is specific to the adapter goes in its file, not in `SKILL.md`. Add its row to the table of tunable parameters in `references/adapters-common.md`
+3. Run `python tools/ai/generate_ai_context_files.py`; `--check` fails while the file of a registered adapter is missing
 
 **Add a new instruction file:**
 

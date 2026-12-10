@@ -682,6 +682,79 @@ datasets = {
             'https://archive.ics.uci.edu/dataset/551/gas+turbine+co+and+nox+emission+data+set'
         )
     },
+    'europe_electricity_load': {
+        'url': (
+            'https://raw.githubusercontent.com/skforecast/'
+            'skforecast-datasets/{version}/data/europe_electricity_load.csv'
+        ),
+        'sep': ',',
+        'index_col': 'datetime',
+        'date_format': '%Y-%m-%d %H:%M:%S',
+        'freq': 'h',
+        'file_type': 'csv',
+        'description': (
+            'Hourly electricity load (MW) of Spain, Portugal, France, Italy and '
+            'Germany from 2019-01-01 00:00 to 2025-12-31 22:00 (UTC). Values '
+            'reported every 15 minutes are averaged to hourly. One binary column '
+            'per country (holiday_spain, holiday_portugal, ...) flags its national '
+            'public holidays, using the local date of each country. It includes '
+            'real events such as the COVID-19 lockdowns of 2020 and the Iberian '
+            'blackout of 2025-04-28 (Spain has no data during the blackout). '
+            'France has 49 missing hours.'
+        ),
+        'source': (
+            'Energy-Charts.info, Fraunhofer Institute for Solar Energy Systems ISE, '
+            'licensed under CC BY 4.0 (https://api.energy-charts.info/). Public '
+            'holidays from Nager.Date (https://date.nager.at).'
+        )
+    },
+    'demo_multi_series': {
+        'url': (
+            'https://raw.githubusercontent.com/skforecast/'
+            'skforecast-datasets/{version}/data/demo_multi_series.csv'
+        ),
+        'sep': ',',
+        'index_col': 'timestamp',
+        'date_format': '%Y-%m-%d',
+        'freq': 'D',
+        'file_type': 'csv',
+        'description': (
+            'Daily energy consumption of five buildings (id_1000 to id_1004) of the '
+            'ASHRAE - Great Energy Predictor III competition in 2016, cut to '
+            'different lengths, one of them with gaps. Long format: one row per '
+            'series and date, with the columns series_id and value. Its exogenous '
+            'variables are in the dataset demo_multi_series_exog.'
+        ),
+        'source': (
+            "Kaggle competition Addison Howard, Chris Balbach, Clayton Miller, "
+            "Jeff Haberl, Krishnan Gowri, Sohier Dane. (2019). ASHRAE - Great Energy "
+            "Predictor III. Kaggle. https://www.kaggle.com/c/ashrae-energy-prediction/overview"
+        )
+    },
+    'demo_multi_series_exog': {
+        'url': (
+            'https://raw.githubusercontent.com/skforecast/'
+            'skforecast-datasets/{version}/data/demo_multi_series_exog.csv'
+        ),
+        'sep': ',',
+        'index_col': 'timestamp',
+        'date_format': '%Y-%m-%d',
+        'freq': 'D',
+        'file_type': 'csv',
+        'description': (
+            'Exogenous variables of the dataset demo_multi_series for the whole of '
+            '2016: day of the week encoded as sine and cosine, and the daily mean '
+            'air temperature and wind speed of all the buildings of the ASHRAE - '
+            'Great Energy Predictor III competition (the same values for every '
+            'series). Long format: one row per series and date, with the column '
+            'series_id.'
+        ),
+        'source': (
+            "Kaggle competition Addison Howard, Chris Balbach, Clayton Miller, "
+            "Jeff Haberl, Krishnan Gowri, Sohier Dane. (2019). ASHRAE - Great Energy "
+            "Predictor III. Kaggle. https://www.kaggle.com/c/ashrae-energy-prediction/overview"
+        )
+    },
 }
 
 

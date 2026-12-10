@@ -192,6 +192,13 @@ Components
   align-items: center;
 }
 
+/* Text link under the buttons of the hero. */
+.sk-home .hero-note {
+  margin-top: 14px;
+  font-size: 15px;
+  color: var(--ink-2);
+}
+
 .sk-home .btn {
   font-family: var(--display);
   font-weight: 600;

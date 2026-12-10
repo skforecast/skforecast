@@ -21,7 +21,7 @@ from .. import __version__
 from ..exceptions import IgnoredArgumentWarning, MissingValuesWarning
 from ..metrics import calculate_coverage
 from ..utils import _pandas_compat as compat
-from ..utils import get_style_repr_html
+from ..utils import _escape_control_chars, _escape_html, get_style_repr_html
 from ..utils.utils import (
     _date_range_from_index,
     _infer_freq_from_index,
@@ -161,7 +161,7 @@ class TimeSeriesDifferentiator(BaseEstimator, TransformerMixin):
             f")"
         )
 
-        return info
+        return _escape_control_chars(info)
 
     @_check_X_numpy_ndarray_1d()
     def fit(
@@ -1267,7 +1267,7 @@ class RollingFeatures():
             f")"
         )
 
-        return info
+        return _escape_control_chars(info)
     
     def _repr_html_(self) -> str:
         """
@@ -1282,13 +1282,13 @@ class RollingFeatures():
             <details open>
                 <summary>General Information</summary>
                 <ul>
-                    <li><strong>Stats:</strong> {self.stats}</li>
-                    <li><strong>Window size:</strong> {self.window_sizes}</li>
-                    <li><strong>Maximum window size:</strong> {self.max_window_size}</li>
-                    <li><strong>Minimum periods:</strong> {self.min_periods}</li>
-                    <li><strong>Features names:</strong> {self.features_names}</li>
-                    <li><strong>Fill na strategy:</strong> {self.fillna}</li>
-                    <li><strong>Kwargs stats:</strong> {self.kwargs_stats}</li>
+                    <li><strong>Stats:</strong> {_escape_html(self.stats)}</li>
+                    <li><strong>Window size:</strong> {_escape_html(self.window_sizes)}</li>
+                    <li><strong>Maximum window size:</strong> {_escape_html(self.max_window_size)}</li>
+                    <li><strong>Minimum periods:</strong> {_escape_html(self.min_periods)}</li>
+                    <li><strong>Features names:</strong> {_escape_html(self.features_names)}</li>
+                    <li><strong>Fill na strategy:</strong> {_escape_html(self.fillna)}</li>
+                    <li><strong>Kwargs stats:</strong> {_escape_html(self.kwargs_stats)}</li>
                 </ul>
             </details>
             <p>
@@ -1907,7 +1907,7 @@ class RollingFeaturesClassification():
             f")"
         )
 
-        return info
+        return _escape_control_chars(info)
     
     def _repr_html_(self) -> str:
         """
@@ -1922,13 +1922,13 @@ class RollingFeaturesClassification():
             <details open>
                 <summary>General Information</summary>
                 <ul>
-                    <li><strong>Stats:</strong> {self.stats}</li>
-                    <li><strong>Window size:</strong> {self.window_sizes}</li>
-                    <li><strong>Maximum window size:</strong> {self.max_window_size}</li>
-                    <li><strong>Minimum periods:</strong> {self.min_periods}</li>
-                    <li><strong>Classes:</strong> {self.classes}</li>
-                    <li><strong>Features names:</strong> {self.features_names}</li>
-                    <li><strong>Fill na strategy:</strong> {self.fillna}</li>
+                    <li><strong>Stats:</strong> {_escape_html(self.stats)}</li>
+                    <li><strong>Window size:</strong> {_escape_html(self.window_sizes)}</li>
+                    <li><strong>Maximum window size:</strong> {_escape_html(self.max_window_size)}</li>
+                    <li><strong>Minimum periods:</strong> {_escape_html(self.min_periods)}</li>
+                    <li><strong>Classes:</strong> {_escape_html(self.classes)}</li>
+                    <li><strong>Features names:</strong> {_escape_html(self.features_names)}</li>
+                    <li><strong>Fill na strategy:</strong> {_escape_html(self.fillna)}</li>
                 </ul>
             </details>
             <p>
@@ -2696,7 +2696,7 @@ class ConformalIntervalCalibrator:
             f"Fitted series: {self.fit_series_names_} \n"
         )
 
-        return info
+        return _escape_control_chars(info)
     
     def _repr_html_(self) -> str:
         """
@@ -2712,13 +2712,13 @@ class ConformalIntervalCalibrator:
             <details open>
                 <summary>General Information</summary>
                 <ul>
-                    <li><strong>Nominal coverage:</strong> {self.nominal_coverage}</li>
-                    <li><strong>Coverage in fit data:</strong> {self.fit_coverage_}</li>
-                    <li><strong>Symmetric interval:</strong> {self.symmetric_calibration}</li>
-                    <li><strong>Symmetric correction factor:</strong> {self.correction_factor_}</li>
-                    <li><strong>Asymmetric correction factor lower:</strong> {self.correction_factor_lower_}</li>
-                    <li><strong>Asymmetric correction factor upper:</strong> {self.correction_factor_upper_}</li>
-                    <li><strong>Fitted series:</strong> {self.fit_series_names_}</li>
+                    <li><strong>Nominal coverage:</strong> {_escape_html(self.nominal_coverage)}</li>
+                    <li><strong>Coverage in fit data:</strong> {_escape_html(self.fit_coverage_)}</li>
+                    <li><strong>Symmetric interval:</strong> {_escape_html(self.symmetric_calibration)}</li>
+                    <li><strong>Symmetric correction factor:</strong> {_escape_html(self.correction_factor_)}</li>
+                    <li><strong>Asymmetric correction factor lower:</strong> {_escape_html(self.correction_factor_lower_)}</li>
+                    <li><strong>Asymmetric correction factor upper:</strong> {_escape_html(self.correction_factor_upper_)}</li>
+                    <li><strong>Fitted series:</strong> {_escape_html(self.fit_series_names_)}</li>
                 </ul>
             </details>
             <p>
@@ -2763,6 +2763,11 @@ class ConformalIntervalCalibrator:
         Returns
         -------
         None
+
+        Notes
+        -----
+        Rows where the true value or one of the bounds is missing are not used
+        to learn the correction factors nor to compute `fit_coverage_`.
 
         """
 
@@ -2838,16 +2843,35 @@ class ConformalIntervalCalibrator:
                 f"   `y_pred_interval` series names : {list(y_pred_interval.keys())}"
             )
         
+        series_without_valid_rows = []
         for k in y_true.keys():
-            
+
             if not y_true[k].index.equals(y_pred_interval[k].index):
                 raise IndexError(
                     f"Index of `y_true` and `y_pred_interval` must match. Different "
                     f"indices found for series '{k}'."
                 )
-            
-            y_true_ = np.asarray(y_true[k])
-            y_pred_interval_ = np.asarray(y_pred_interval[k])
+
+            # NOTE: `to_numpy` with `na_value` is used instead of `np.asarray`
+            # because the latter raises an error when a DataFrame has `pd.NA`
+            # (nullable and pyarrow dtypes).
+            y_true_ = y_true[k].to_numpy(dtype=float, na_value=np.nan)
+            y_pred_interval_ = y_pred_interval[k].to_numpy(
+                dtype=float, na_value=np.nan
+            )
+
+            # NOTE: Rows with a missing true value or bound (for example, the
+            # gaps of a series in the backtesting predictions) are left out, as
+            # in the interval metrics of the backtesting. Otherwise, a single
+            # missing value makes the correction factors NaN.
+            is_valid = ~np.isnan(y_true_) & ~np.isnan(y_pred_interval_).any(axis=1)
+            if not is_valid.any():
+                # NOTE: The error is raised after the loop, so it names all
+                # the series without valid rows and not only the first one.
+                series_without_valid_rows.append(k)
+                continue
+            y_true_ = y_true_[is_valid]
+            y_pred_interval_ = y_pred_interval_[is_valid]
 
             lower_bound = y_pred_interval_[:, 0]
             upper_bound = y_pred_interval_[:, 1]
@@ -2874,6 +2898,14 @@ class ConformalIntervalCalibrator:
                                 upper_bound = upper_bound,
                             )
             self.fit_coverage_[k] = float(coverage_fit_)
+
+        if series_without_valid_rows:
+            raise ValueError(
+                f"Series {series_without_valid_rows} have no rows where `y_true`, "
+                f"'lower_bound' and 'upper_bound' are all available, so their "
+                f"correction factors cannot be learned. Remove them from `y_true` "
+                f"and `y_pred_interval`."
+            )
 
         self.is_fitted = True
         self.fit_series_names_ = list(y_true.keys())
@@ -2946,7 +2978,11 @@ class ConformalIntervalCalibrator:
             correction_factor_upper = self.correction_factor_upper_[k]
 
             index = y_pred_interval_.index
-            y_pred_interval_ = y_pred_interval_.to_numpy()
+            # NOTE: The bounds are converted to float. Otherwise, the correction
+            # is truncated when they are integers, and bounds with nullable or
+            # pyarrow dtypes give an array of dtype object (which raises an
+            # error if it has missing values).
+            y_pred_interval_ = y_pred_interval_.to_numpy(dtype=float, na_value=np.nan)
             y_pred_interval_conformal = y_pred_interval_.copy()
 
             if self.symmetric_calibration:

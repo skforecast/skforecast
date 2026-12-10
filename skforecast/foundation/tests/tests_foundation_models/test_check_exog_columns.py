@@ -18,8 +18,12 @@ from skforecast.foundation._adapters import (
     NoriAdapter,
     TimestralAdapter,
     TiRex2Adapter,
+    TimeH2OAdapter,
+    ChakraTSAdapter,
+    CIprotoAdapter,
 )
-from .fixtures_adapters import y, y_wide, exog_shared, FakePipeline
+from .fixtures_adapters import y, y_wide, exog_shared
+from .fixtures_chronos import FakePipeline
 
 
 # Fixtures
@@ -37,6 +41,9 @@ _EXOG_ADAPTERS = [
     "google/timesfm-3.0-pytorch",
     "mistralai/Timestral-28M",
     "NX-AI/TiRex-2",
+    "h2oai/timeh2o-v1",
+    "yhatlabs/ChakraTS-OS-10M",
+    "ContinuousIntelligence/ci-proto",
 ]
 _PAST_ONLY_ADAPTERS = [
     "autogluon/chronos-2-small",
@@ -44,12 +51,15 @@ _PAST_ONLY_ADAPTERS = [
     "google/timesfm-3.0-pytorch",
     "mistralai/Timestral-28M",
     "NX-AI/TiRex-2",
+    "yhatlabs/ChakraTS-OS-10M",
+    "ContinuousIntelligence/ci-proto",
 ]
 _FUTURE_ONLY_ADAPTERS = [
     "soda-inria/tabicl",
     "priorlabs/tabpfn-ts",
     "theforecastingcompany/t0-alpha",
     "Synthefy/Nori",
+    "h2oai/timeh2o-v1",
 ]
 
 # s1 has 'B' in context but not in future (past-only column); s2 has 'Z' in
@@ -86,6 +96,9 @@ def _make_model(model_id="autogluon/chronos-2-small"):
         (TimesFM3Adapter, True),
         (TimestralAdapter, True),
         (TiRex2Adapter, True),
+        (TimeH2OAdapter, False),
+        (ChakraTSAdapter, True),
+        (CIprotoAdapter, True),
     ],
     ids=lambda x: f"{getattr(x, '__name__', x)}",
 )

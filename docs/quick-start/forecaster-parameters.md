@@ -52,7 +52,7 @@ from skforecast.recursive import ForecasterRecursive
 
 forecaster = ForecasterRecursive(
                  estimator = LGBMRegressor(random_state=123, verbose=-1),
-                 lags      = None
+                 lags      = 5
              )
 ```
 
@@ -61,14 +61,11 @@ forecaster = ForecasterRecursive(
 
 To apply machine learning models to forecasting problems, the time series needs to be transformed into a matrix where each value is associated with a specific time window (known as lags) that precedes it. In the context of time series, a lag with respect to a time step *t* is defined as the value of the series at previous time steps. For instance, lag 1 represents the value at time step *t-1*, while lag *m* represents the value at time step *t-m*.
 
-Learn more about [machine learning for forecasting](../introduction-forecasting/introduction-forecasting.md#machine-learning-for-forecasting).
-<br><br>
+<div class="skf-anim-embed">
+  <iframe src="../animations/training-matrix.html" title="Animation: a time series is transformed into a training table of lags, a model is trained and it predicts the next value" loading="lazy" allowfullscreen></iframe>
+</div>
 
-<p style="text-align: center">
-<img src="../img/transform_timeseries.gif" style="width: 500px;">
-<br>
-<font size="2.5"> <i>Time series transformation into a matrix of 5 lags and a vector with the value of the series that follows each row of the matrix.</i></font>
-</p>
+Learn more about [machine learning for forecasting](../introduction-forecasting/introduction-forecasting.md#machine-learning-for-forecasting).
 
 ```python
 # Create a forecaster using 5 lags

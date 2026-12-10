@@ -1,5 +1,7 @@
 # 06. Moirai-2 (uni2ts)
 
+> **Triaje del 2026-12-09** ([TRIAJE.md](TRIAJE.md), sección 6): `uni2ts` sigue en 2.0.0. La parte de instalación de MOI-P1 la hizo #1500 con otra receta (numpy 2), así que MOI-P1 y D15 hay que reformularlas; el helper de `stacklevel` de MOI-P6 ya existe. MOI-P2 solapa con la fila FOUND-moirai-context-length del roadmap (es el mismo arreglo), y MOI-P6 y MOI-V1, con MAINT-warnings-stacklevel. Este plan no se ha reescrito: describe `0.27.x` en `d9b8f4f` y los backends del 2026-11-06.
+
 - **Rama propuesta**: `fix/moirai-alignment`, creada desde `origin/0.27.x`.
 - **Prioridad**: media (MOI-P1 media; MOI-P2, MOI-P3, MOI-P4, MOI-P6 y MOI-V1 baja).
 - **Adaptadores afectados**: `MoiraiAdapter`. El arreglo compartido de `stacklevel` (MOI-V1: `_warn_if_non_commercial` y `_resolve_torch_device`) está en `02_common.md`, sección 3.5; aquí solo se quita el `stacklevel=7` propio de Moirai.

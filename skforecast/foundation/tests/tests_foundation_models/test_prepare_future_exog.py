@@ -7,7 +7,7 @@ import numpy as np
 import pandas as pd
 from skforecast.exceptions import InputTypeWarning, MissingValuesWarning
 from skforecast.foundation._foundation_model import FoundationModel
-from .fixtures_adapters import FakePipeline
+from .fixtures_chronos import FakePipeline
 
 
 # -- Fixtures ------------------------------------------------------------------

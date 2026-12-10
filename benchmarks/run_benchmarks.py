@@ -16,7 +16,6 @@ if os.getenv('GITHUB_ACTIONS') != 'true':
     os.environ.setdefault("VECLIB_MAXIMUM_THREADS", "1")
 
 import uuid
-import joblib
 import numpy as np
 import pandas as pd
 from skforecast import __version__ as skforecast_version
@@ -28,6 +27,7 @@ from benchmarks import (
     run_benchmark_ForecasterDirect,
     run_benchmark_ForecasterDirectMultiVariate
 )
+from benchmarks.benchmark_runner import RESULTS_FILENAME, read_results
 
 # Fijar semillas reproducibles
 np.random.seed(123)
@@ -41,7 +41,7 @@ def verify_all_benchmarks_completed(output_dir: str, run_id: str) -> bool:
     Parameters
     ----------
     output_dir : str
-        Directory where benchmark.joblib is saved.
+        Directory where the results file (benchmark.csv) is saved.
     run_id : str
         Unique identifier for the current benchmark run. Only benchmarks
         with this run_id will be verified.
@@ -51,13 +51,13 @@ def verify_all_benchmarks_completed(output_dir: str, run_id: str) -> bool:
     bool
         True if all benchmarks completed successfully, False otherwise.
     """
-    result_file = f"{output_dir}/benchmark.joblib"
+    result_file = f"{output_dir}/{RESULTS_FILENAME}"
     
     if not pd.io.common.file_exists(result_file):
         print("::error::Benchmark file not found!")
         return False
     
-    df = joblib.load(result_file)
+    df = read_results(result_file)
     
     # Filter only benchmarks from the current run
     df_current_run = df[df['run_id'] == run_id]

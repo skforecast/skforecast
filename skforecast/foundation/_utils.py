@@ -77,7 +77,7 @@ def _validate_supported_quantiles(
         Requested quantile levels. `None` means point forecast.
     supported_quantiles : list
         Fixed levels supported by the backend, e.g. the adapter's
-        `SUPPORTED_QUANTILES`.
+        `supported_quantiles`.
     model_name : str
         Backend name used in the raised error message, e.g. `"TimesFM"`.
     tol : float, default 1e-9
@@ -344,6 +344,26 @@ _MODEL_LICENSES: dict[str, tuple[str, str | None, bool, str | None]] = {
         True,
         "Timestral Modified MIT License (no rights for companies with a monthly "
         "revenue above USD 20 million)",
+    ),
+    # The two checkpoints publish the same LICENSE file.
+    "h2oai/timeh2o": (
+        "h2o-model-non-commercial-licence-v1.0",
+        "https://huggingface.co/h2oai/timeh2o-v1/blob/main/LICENSE",
+        True,
+        "H2O Model Non-Commercial Licence v1.0 (non-commercial and "
+        "non-production use only)",
+    ),
+    "yhatlabs/ChakraTS": (
+        "chakra-nc-1.0",
+        "https://huggingface.co/yhatlabs/ChakraTS-OS-10M/blob/main/LICENSE.md",
+        True,
+        "Chakra Non-Commercial Model License v1.0",
+    ),
+    "ContinuousIntelligence/ci-proto": (
+        "ci-proto-licence",
+        "https://huggingface.co/ContinuousIntelligence/ci-proto/blob/main/LICENCE",
+        False,
+        None,
     ),
 }
 
@@ -796,3 +816,51 @@ def _left_pad_context(
             padded_exog[series_name] = series_exog
 
     return padded_context, padded_exog
+
+
+def _resolve_torch_device(
+    device: str,
+    mps_fallback_message: str | None = None,
+    stacklevel: int = 2,
+) -> str:
+    """
+    Resolve a device string to a concrete PyTorch device name.
+
+    If `device` is `"auto"`, the best available accelerator is selected
+    in priority order: CUDA > MPS (Apple Silicon) > CPU.
+
+    Parameters
+    ----------
+    device : str
+        Device string. Use `"auto"` for automatic selection, or an
+        explicit name such as `"cuda"`, `"mps"`, or `"cpu"`.
+    mps_fallback_message : str, default None
+        For backends that do not run on MPS. If given and the resolved
+        device is MPS (`"auto"` on Apple Silicon without CUDA, or an
+        explicit `"mps"` or `"mps:<index>"`), this message is issued as a
+        `UserWarning` and `"cpu"` is returned. If `None`, MPS is allowed.
+    stacklevel : int, default 2
+        `stacklevel` of the warning, so that it points to the user's call.
+
+    Returns
+    -------
+    device : str
+        Resolved device name.
+
+    """
+
+    if device == "auto":
+        import torch
+
+        if torch.cuda.is_available():
+            device = "cuda"
+        elif torch.backends.mps.is_available():
+            device = "mps"
+        else:
+            device = "cpu"
+
+    if mps_fallback_message is not None and device.startswith("mps"):
+        warnings.warn(mps_fallback_message, stacklevel=stacklevel)
+        device = "cpu"
+
+    return device

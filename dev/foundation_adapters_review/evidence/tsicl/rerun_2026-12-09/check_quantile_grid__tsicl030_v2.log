@@ -1,0 +1,5 @@
+[run_evidence] TSICLAdapter default checkpoint_version=tsicl-v2.ckpt
+python=3.12.3 tsicl=0.3.0 torch=2.9.1+cpu numpy=2.3.5 skforecast=0.28.0@5ba4674da
+levels in supported_quantiles: 99
+rejected by TSICL._get_quantile_indices: 0 -> []
+rejected through FoundationModel.predict: 0

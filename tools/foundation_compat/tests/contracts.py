@@ -1,7 +1,7 @@
 # Backend API used by each foundation model adapter
 # ==============================================================================
 # For every entry of `adapters.toml`, the symbols of the backend library that
-# the adapter in `skforecast/foundation/_adapters.py` imports and the arguments
+# the adapter in `skforecast/foundation/_adapters/` imports and the arguments
 # it passes to them. `test_contract.py` compares them with the signatures of
 # the installed backend, so a rename in a new release of the backend is
 # detected without downloading any weights.
@@ -9,8 +9,8 @@
 # Update this file whenever an adapter changes how it calls its backend. To
 # list the calls of the adapters:
 #
-#     grep -n "self._model\.\|self._pipeline\.\|self._forecast_obj\." \
-#         skforecast/foundation/_adapters.py
+#     grep -rn "self._model\.\|self._pipeline\.\|self._forecast_obj\." \
+#         skforecast/foundation/_adapters/
 #
 # Keys of each call:
 #
@@ -200,6 +200,48 @@ BACKEND_CONTRACTS = {
             "target": "tirex2:ForecastModel.forecast",
             "n_positional": 1,
             "kwargs": ["prediction_length", "output_type"],
+        },
+    ],
+    "timeh2o": [
+        {
+            "target": "h2ofm:TimeH2O.from_pretrained",
+            "n_positional": 1,
+            "kwargs": ["device", "batch_size"],
+        },
+        {
+            "target": "h2ofm:TimeH2O.forecast_many",
+            "n_positional": 1,
+            "kwargs": ["horizon", "future_covariates", "quantile_levels"],
+        },
+        # The adapter reads `config.variate_attention` in every `predict` call.
+        {"target": "h2ofm:TimeH2O.config"},
+        {"target": "h2ofm.timeh2o:Forecast", "kwargs": ["quantiles"]},
+    ],
+    "chakrats": [
+        {
+            "target": "yhatmodels:ChakraTS.from_pretrained",
+            "n_positional": 1,
+            "kwargs": ["device"],
+        },
+        {
+            "target": "yhatmodels:ChakraTS.forecast",
+            "n_positional": 1,
+            "kwargs": ["h", "quantiles", "past", "known"],
+        },
+    ],
+    "ciproto": [
+        {
+            "target": "continuousintelligence:load_model",
+            "n_positional": 1,
+            "kwargs": ["device", "revision", "tta_overrides"],
+        },
+        {"target": "continuousintelligence:Forecaster.quantiles"},
+        {
+            "target": "continuousintelligence:Forecaster.forecast",
+            "kwargs": [
+                "history", "horizon", "past_covariates", "future_covariates",
+                "categorical_past", "categorical_future", "timestamps", "freq",
+            ],
         },
     ],
 }

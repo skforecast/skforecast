@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<!--
+  Copyright (c) 2021-present Joaquín Amat Rodrigo and Javier Escobar Ortiz.
+  Part of the skforecast documentation, licensed under CC BY-NC-SA 4.0
+  (https://creativecommons.org/licenses/by-nc-sa/4.0/). It is not covered by the
+  BSD-3-Clause license of the skforecast software.
+  The skforecast trademark and logo are registered with the EUIPO (application
+  number 019109684) and may not be used without permission.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recursive multi-step forecasting</title>
+<meta name="description" content="Animated explanation of recursive multi-step forecasting in skforecast: a model trained to predict the next day forecasts 3 days by sliding a window of 3 lags over the series and using each prediction as a lag of the following steps.">
+<link rel="stylesheet" href="skf-anim.css">
+</head>
+<body>
+<div class="skf-anim"></div>
+<script src="skf-anim.js"></script>
+<script src="skf-lags.js"></script>
+<script>
+(function(){
+"use strict";
+const {ease, lin, P, V, r2, text, rect, header} = SkfAnim;
+const {example: EX, panel, tape, chart, table, model, fly, landed, flash, arrow, arrowV, elbow} = SkfLags;
+
+/* ------------------------------------------------------------------ data */
+// Daily sales, 10 days, and the 3 predictions of
+// ForecasterRecursive(estimator=LinearRegression(), lags=3).predict(steps=3)
+// (see skf-lags.js). S is the series followed by its predictions: the lags of
+// a step are the 3 values before its day, observed or predicted. The rows drawn
+// are the ones forecaster.create_predict_X(steps=3) returns.
+const Y = EX.y, N = Y.length, L = EX.lags;
+const PRED = EX.pred, H = PRED.length;
+const S = Y.concat(PRED);
+const LAGS = [1, 2, 3];
+
+/* -------------------------------------------------------------- timeline */
+// Every step: the window moves one day (win; in the first step it is already
+// in place and win only marks when the step starts), the row appears (row),
+// its lags fly from the series (fly0, one every gap, each one lasts dur), the
+// row enters the model (inArrow, bar), the prediction comes out (outArrow,
+// yhat) and goes up to the series (up).
+const ST = [
+  {win:[10.4,10.8], row:11.5, fly0:12.2, gap:.85, dur:.8, inArrow:[14.9,15.4], bar:[15.4,16.2], outArrow:[16.0,16.4], yhat:16.4, up:[17.3,18.3]},
+  {win:[21.0,21.7], row:22.9, fly0:23.3, gap:.75, dur:.7, inArrow:[25.6,26.0], bar:[26.0,26.7], outArrow:[26.6,26.9], yhat:26.9, up:[27.2,28.1]},
+  {win:[28.2,28.8], row:28.9, fly0:29.3, gap:.65, dur:.6, inArrow:[31.3,31.6], bar:[31.6,32.2], outArrow:[32.1,32.4], yhat:32.4, up:[32.7,33.5]}
+];
+// wlags, wy: the window over the first day to predict (its lags, then its y).
+// stair: the outline of the lags that are predictions, in step 2 and in step 3.
+// loop: the four arrows of the cycle (series, rows, model, y and back).
+const T = {
+  panel:[0.1,0.6], ask:[1.8,2.4,3.0], model:[5.2,5.8], wlags:[6.4,6.8], wy:[7.6,8.0], head:[10.6,11.1],
+  result:[33.8,34.4], group:[34.2,34.7], stair:[35.4,36.8], stairDur:.9,
+  loop:[40.1,40.5,40.9,41.3], loopDur:.45, fadeOut:[44.9,45.6], total:45.6
+};
+const CAPTIONS = [
+  [0.0, 5.2, 'Multi-step forecasting: predicting the next 3 days, not only the next one.'],
+  [5.2, 10.4,'A trained model predicts one value, y, from the 3 values before it: the lags.'],
+  [10.4,17.0,'Jan 11: the first day to predict. Its lags are the last window: the last 3 observed values.'],
+  [17.0,21.0,'The prediction fills in Jan 11, next to the observed values.'],
+  [21.0,28.2,'Jan 12: the lags move one day. Now lag_1 is a prediction, not an observed value.'],
+  [28.2,33.8,'Jan 13: the lags move again. Two of the three are now predictions.'],
+  [33.8,39.8,'Each step uses one more prediction as a lag: if one is wrong, later steps can inherit its error.'],
+  [39.8,99,  'Recursive forecasting: one model predicts as many days as needed by reusing its own predictions.']
+];
+const STEPS = [['Starting point',0,10.4],['First prediction',10.4,21.0],['Next predictions',21.0,33.8],['Result',33.8,99]];
+const NOTE = 'one per day to predict, built by forecaster.predict(steps=3)';
+
+/* ---------------------------------------------------------------- layout */
+const PN = {x:36, y:104, w:1208, h:188};                  // panel of the series
+const TP = tape({x0:112, y:214, pitch:84, lags:L, label:EX.name, tick:EX.date, fill:'bg'});
+const CH = chart({tape:TP, y0:128, y1:184, lo:11, hi:33});
+// One line, read from left to right: the new rows, the model and their y. The
+// rows start under the first day of the series and y ends under the last one,
+// with the model halfway.
+const RH = 34;
+const XT = table({x:TP.x0, y:366, rowH:RH, cols:[
+  {key:'index', w:76, kind:'index', label:'date'}, ...LAGS.map(l => ({key:'lag_' + l, w:88, kind:'lag'}))
+]});
+const YT = table({x:TP.x(N + H - 1) + TP.w - 88, y:366, rowH:RH, cols:[{key:'y', w:88, kind:'target'}]});
+const MD = model({x:(XT.x1 + YT.x0)/2 - 170, y:XT.rowY(0) - 1, w:340, h:H*RH + 2, title:'Model', sub:'predicts the next day'});
+
+/* ------------------------------------------------------- derived state */
+const isPred = (s, l) => s - l >= 0;                      // is the lag l of the step s a prediction?
+// Values that fly from the series to the row of every step.
+const FL = ST.map((st, s) => LAGS.map((l, j) => {
+  const t0 = st.fly0 + j*st.gap, k = N + s - l;
+  return {s, l, key:'lag_' + l, t0, t1: t0 + st.dur, from:[TP.cx(k), TP.cy], to:[XT.cx('lag_' + l), XT.cy(s)], v:S[k],
+    c: isPred(s, l) ? 'target' : 'lag', size0:TP.size};
+}));
+// The prediction of every step goes from its row to its day in the series,
+// bending to the right so it does not cover the predictions over it.
+const UP = ST.map((st, s) => ({t0:st.up[0], t1:st.up[1], from:[YT.cx('y'), YT.cy(s)], to:[TP.cx(N + s), TP.cy], v:PRED[s],
+  c:'target', size0:YT.size, size:TP.size, arcX:[0, 40, 60][s]}));
+// Each lag is stressed, in the series and in the header, while its value flies.
+// In step 2, lag_1 is stressed from the moment the window stops.
+const EM = FL.flat().map(f => ({lag:f.l, key:f.key, t0: f.s === 1 && f.l === 1 ? ST[1].win[1] : f.t0 - (f.l === 1 ? .5 : .2), t1: f.t1 + .2}));
+const emphA = (t, e) => P(t, e.t0, e.t0 + .3)*(1 - P(t, e.t1, e.t1 + .3));
+const lagEmph = t => EM.map(e => ({lag:e.lag, a:emphA(t, e)})).reduce((m, e) => e.a > m.a ? e : m);
+const step = t => t < ST[1].win[0] ? 0 : t < ST[2].win[0] ? 1 : 2;
+// Window over the series: it appears on the first day to predict (the lags,
+// then y), moves one day in the next steps and leaves at the result.
+function windowAt(t){
+  return {k: N + ST.slice(1).reduce((q, st) => q + ease(lin(t, ...st.win)), 0), a: 1 - P(t, ...T.result), lagsA: P(t, ...T.wlags),
+    targets: [{c:'target', a:P(t, ...T.wy)}], emph: lagEmph(t)};
+}
+// The lags that are predictions form a staircase: one more at every step.
+// stairA is the opacity of the outline of the step i (0: step 2, 1: step 3) and
+// stairPulse the pulse (0 to 1 and back) of its cells when it appears.
+const stairA = (t, i) => P(t, T.stair[i], T.stair[i] + .4);
+function stairPulse(t, i){
+  const q = lin(t, T.stair[i], T.stair[i] + T.stairDur);
+  return q <= 0 || q >= 1 ? 0 : Math.sin(Math.PI*q);
+}
+function stair(o, t){
+  const d = 2, xa = XT.col('lag_1').x + d, xb = XT.col('lag_2').x - d, xc = XT.col('lag_3').x - d;
+  const y1 = XT.rowY(1) + d, y2 = XT.rowY(2), y3 = XT.rowY(3) - d, a1 = stairA(t, 0), a2 = stairA(t, 1);
+  const st = `fill:none;stroke:${V('targetText')};stroke-width:2.5;stroke-linejoin:round`;
+  if (a1 > 0 && a2 < 1) o.push(`<path d="M${xa} ${y1} H${xb} V${y2 - d} H${xa} Z" style="${st}" opacity="${r2(a1*(1 - a2))}"/>`);
+  if (a2 > 0) o.push(`<path d="M${xa} ${y1} H${xb} V${y2 + d} H${xc} V${y3} H${xa} Z" style="${st}" opacity="${r2(a2)}"/>`);
+}
+/* ----------------------------------------------------------------- scenes */
+function series(t, o){
+  const pa = P(t, ...T.panel), sub = N + ' days observed', done = ST.filter(st => t >= st.up[1]).length;
+  panel(o, PN.x, PN.y, PN.w, PN.h, {title:'Daily sales', sub, a:pa,
+    more: done ? [{s:'+ ' + done + ' predicted', weight:700, fill:V('targetText')}] : []});
+  CH.draw(o, Y, {a:pa, preds: ST.map((st, i) => ({v:PRED[i], p: lin(t, st.up[1], st.up[1] + .2), ring: lin(t, st.up[1], st.up[1] + .9)}))
+    .filter((q, i) => t >= ST[i].up[1])});
+  const cells = Y.map(v => ({v}));
+  ST.forEach((st, i) => {
+    // day to predict: "?" until its prediction lands; the days of later steps wait dimmed
+    const wait = i > 0 ? P(t, ...ST[0].win) - P(t, ...ST[i].win) : 0, a = P(t, T.ask[i], T.ask[i] + .4)*(1 - .3*wait);
+    cells.push(t >= st.up[1] ? {v:PRED[i], kind:'pred'} : {kind:'ask', a, v: t > st.up[1] - .12 ? '' : undefined});
+  });
+  const w = windowAt(t);
+  TP.draw(o, cells, {a:pa, win:w});
+  // under the day of the window: "y" while it is to be predicted and, in the
+  // first step (the others move on at once), "prediction" from the moment its
+  // value lands until the window moves again; one label leaves before the
+  // other one comes
+  const t1 = ST[0].up[1], t2 = ST[1].win[0];
+  const yA = 1 - P(t, t1 - .15, t1 + .05)*(1 - P(t, t2 + .25, t2 + .5));
+  TP.tag(o, w.k, 'y', 'target', {strong:true, a: w.a*P(t, ...T.wy)*yA});
+  TP.tag(o, w.k, 'prediction', 'target', {strong:true, a: w.a*P(t, t1 + .1, t1 + .4)*(1 - P(t, t2, t2 + .25))});
+  const ga = P(t, ...T.group);
+  TP.frame(o, N, H, 'target', {a:ga});
+  TP.tag(o, N + (H - 1)/2, 'predictions', 'target', {strong:true, a:ga});
+}
+
+function rows(t, o){
+  const head = P(t, ...T.head);
+  if (head <= 0) return;
+  XT.title(o, 'New rows', {a:head, note:NOTE});
+  XT.group(o, 'lag_1', 'lag_' + L, 'features  X', {a:head});
+  YT.group(o, 'y', 'y', 'prediction', {c:'target', a:head});
+  XT.header(o, head); YT.header(o, head);
+  for (const e of EM) XT.headerMark(o, e.key, emphA(t, e));
+  ST.forEach((st, s) => {
+    const ra = lin(t, st.row, st.row + .15);
+    if (ra <= 0) return;
+    XT.rowBg(o, s, ra); YT.rowBg(o, s, ra);
+    o.push(text(XT.col('index').x - 14, XT.cy(s) + 4.5, 'step ' + (s + 1), {size:14, anchor:'end', fill:V('muted'), op:ra}));
+    XT.value(o, s, 'index', EX.date(N + s), {a: lin(t, st.row + .1, st.row + .35)});
+    for (const f of FL[s]){
+      const a = landed(t, f.t1);
+      if (isPred(s, f.l)){
+        // a lag that is a prediction keeps the color of the predictions
+        XT.mark(o, s, f.key, 'target', a, .22 + .3*stairPulse(t, s - 1));
+        XT.value(o, s, f.key, f.v, {a, strong:true, fill:'targetText'});
+      } else XT.value(o, s, f.key, f.v, {a, flash:flash(t, f.t1)});
+    }
+    const got = lin(t, st.yhat, st.yhat + .15);
+    YT.ask(o, s, 'y', ra*(1 - got));
+    YT.value(o, s, 'y', PRED[s], {a:got, flash:flash(t, st.yhat, .45, .9), strong:true, fill:'targetText'});
+    XT.outlineRows(o, s, s, {a: ra*(1 - P(t, st.yhat, st.yhat + .4))});
+  });
+  // legend: the lags that are predictions, from the first one; at the result,
+  // their outline and what it shows (one more at every step)
+  const la = P(t, FL[1][0].t1, FL[1][0].t1 + .4), lx = XT.x0 + 2, ly = XT.rowY(H) + 30, s0 = 'a previous prediction, used as a lag';
+  if (la > 0){
+    o.push(rect(lx, ly - 13, 18, 18, {rx:4, fill:V('target'), fo:.45, stroke:V('target'), op:la}));
+    const more = stairA(t, 1);
+    o.push(text(lx + 27, ly + 1, s0, {size:14, fill:V('muted'), op:la*(1 - more)}));
+    o.push(text(lx + 27, ly + 1, s0 + ': one more at every step', {size:14, fill:V('muted'), op:more}));
+  }
+  stair(o, t);
+}
+
+function predictor(t, o){
+  const a = P(t, ...T.model);
+  if (a <= 0) return;
+  const s = step(t);
+  MD.draw(o, {a,
+    codes: [{s:'.predict(X)', a:P(t, ...ST[0].inArrow), c:'targetText', strong:true}],
+    status: [{s:'trained once', strong:true}],
+    bars: ST.map((st, i) => ({p:lin(t, ...st.bar), c:'target', a: i === s ? 1 : 0}))});
+  ST.forEach((st, i) => {
+    // the row enters the model at its height, and its prediction comes out
+    const live = 1 - P(t, st.up[1], st.up[1] + .5), y = XT.cy(i);
+    arrow(o, XT.x1 + 8, y, MD.x - 8, y, P(t, ...st.inArrow), V('series'), .85*live);
+    arrow(o, MD.x1 + 8, y, YT.x0 - 6, y, P(t, ...st.outArrow), V('targetText'), live);
+  });
+}
+
+// The cycle, drawn at the end: the 3 values before each day form a row, the
+// model predicts the rows one by one and each prediction goes back to the series.
+function cycle(t, o){
+  const lp = i => lin(t, T.loop[i], T.loop[i] + T.loopDur), y = MD.cy, y0 = PN.y + PN.h + 5, op = .8;
+  if (lp(0) <= 0) return;
+  // from a bracket under the days that feed the rows (Jan 08 to Jan 12, the
+  // last two of them predicted) to the lag columns
+  const x0 = TP.cx(N - 1), xe = XT.x1 + 8, yl = XT.y - 18, x1 = YT.cx('y');
+  const b0 = TP.x(N - L) + 4, b1 = TP.x(N + H - 2) + TP.w - 4;
+  o.push(`<path d="M${b0} ${y0 - 1} v5 H${b1} v-5" style="fill:none;stroke:${V('series')};stroke-width:2;stroke-linecap:round;stroke-linejoin:round" opacity="${r2(op*lin(lp(0), 0, .3))}"/>`);
+  elbow(o, x0, y0 + 4, xe, yl, lp(0), V('series'), op);
+  o.push(text((x0 + xe)/2, yl + 21, 'the 3 values before each day', {size:14, anchor:'middle', fill:V('muted'), op:lp(0)}));
+  arrow(o, XT.x1 + 8, y, MD.x - 8, y, lp(1), V('series'), op);
+  o.push(text((XT.x1 + MD.x)/2, y - 11, 'row by row', {size:14, anchor:'middle', fill:V('muted'), op:lin(lp(1), .6, 1)}));
+  arrow(o, MD.x1 + 8, y, YT.x0 - 6, y, lp(2), V('targetText'), op);
+  arrowV(o, x1, YT.y - 32, x1, y0, lp(3), V('targetText'), op, 8);
+  o.push(text(x1 - 14, YT.y - 44, 'back to the series', {size:14, anchor:'end', fill:V('targetText'), op:lp(3)}));
+}
+
+function chips(t, o){
+  for (const f of FL.flat()) fly(o, t, f);
+  for (const f of UP) fly(o, t, f);
+}
+
+/* ---------------------------------------------------------------- run */
+SkfAnim.run({
+  title: 'Recursive multi-step forecasting',
+  desc: 'A time series of 10 daily sales values (12, 15, 13, 17, 20, 18, 22, 25, 23, 27) is followed by 3 empty cells: the ' +
+        'next 3 days, to be predicted. A trained model predicts one value, y, from the 3 values before it, the lags: a window ' +
+        'marks them for Jan 11, the first day to predict. Its lags are the last window, the last 3 observed values (lag_1 = 27, lag_2 = 23, ' +
+        'lag_3 = 25): they form a new row, the model predicts 30 and the prediction fills in Jan 11. Jan 12: the lags move one day, so lag_1 is now a prediction ' +
+        '(lag_1 = 30, lag_2 = 27, lag_3 = 23) and the model predicts 28. Jan 13: two of the three lags are predictions ' +
+        '(lag_1 = 28, lag_2 = 30, lag_3 = 27) and the model predicts 32. The lags that are predictions are drawn in orange ' +
+        'and, at the result, outlined: none in step 1, one in step 2, two in step 3. Each step uses one more prediction as a ' +
+        'lag: if one is wrong, later steps can inherit its error. Four arrows ' +
+        'close the cycle: the 3 values before each day, observed or predicted, form a row, the model, trained once, predicts the rows one by ' +
+        'one and each prediction goes back to the series. This is recursive forecasting: one model predicts as many days ' +
+        'as needed by reusing its own predictions.',
+  total: T.total,
+  height: 560,
+  still: 44.1,
+  fadeOut: T.fadeOut,
+  render(t, o){
+    header(t, o, {title:'Recursive multi-step forecasting', captions:CAPTIONS, steps:STEPS});
+    series(t, o); rows(t, o); predictor(t, o); cycle(t, o); chips(t, o);
+  }
+});
+})();
+</script>
+</body>
+</html>

@@ -11,16 +11,17 @@ import pandas as pd
 from sklearn.linear_model import LinearRegression
 from sklearn.preprocessing import StandardScaler
 
-from ...utils import _decompose_index
-from ...utils import _compose_index
-from ...utils import _decompose_pandas_object
-from ...utils import _compose_pandas_object
-from ...utils import _decompose_dtype
-from ...utils import _compose_dtype
-from ...utils import _decompose_offset
-from ...utils import _compose_offset
-from ...utils import _skops_decompose_forecaster
-from ...utils import _skops_reconstruct_forecaster
+from ..._save_load import _check_time_zone_name
+from ..._save_load import _decompose_index
+from ..._save_load import _compose_index
+from ..._save_load import _decompose_pandas_object
+from ..._save_load import _compose_pandas_object
+from ..._save_load import _decompose_dtype
+from ..._save_load import _compose_dtype
+from ..._save_load import _decompose_offset
+from ..._save_load import _compose_offset
+from ..._save_load import _skops_decompose_forecaster
+from ..._save_load import _skops_reconstruct_forecaster
 from ....recursive import ForecasterRecursive
 from ....recursive import ForecasterRecursiveMultiSeries
 
@@ -320,17 +321,32 @@ def test_decompose_compose_pandas_object_round_trip_index():
     [
         pd.CategoricalDtype(categories=pd.Index([3, 1, 2], dtype='int32')),
         pd.CategoricalDtype(categories=['b', 'a'], ordered=True),
+        pd.StringDtype(storage='python', na_value=pd.NA),
+        pd.StringDtype(storage='python', na_value=np.nan),
+        pd.StringDtype(storage='pyarrow', na_value=pd.NA),
         pd.api.types.pandas_dtype('double[pyarrow]'),
+        pd.api.types.pandas_dtype('timestamp[ns, tz=+01:00][pyarrow]'),
         pd.DatetimeTZDtype(tz='Europe/Madrid'),
+        pd.DatetimeTZDtype(tz=datetime.timezone(datetime.timedelta(hours=-5))),
     ],
-    ids=['category_int32', 'category_str_ordered', 'pyarrow', 'datetime_tz']
+    ids=[
+        'category_int32',
+        'category_str_ordered',
+        'string_python_na',
+        'string_python_nan',
+        'string_pyarrow_na',
+        'pyarrow',
+        'pyarrow_timestamp_tz',
+        'datetime_tz',
+        'datetime_tz_fixed_offset',
+    ]
 )
 def test_decompose_compose_dtype_round_trip(dtype):
     """
     Test that _decompose_dtype replaces the pandas dtypes that skops cannot
-    serialize (categorical, pyarrow and time zone aware) with a plain dict, and
-    that _compose_dtype rebuilds a dtype equal to the original (including the
-    dtype and order of the categories).
+    serialize (categorical, string, pyarrow and time zone aware) with a plain
+    dict, and that _compose_dtype rebuilds a dtype equal to the original
+    (including the dtype and order of the categories).
     """
     payload = _decompose_dtype(dtype)
     dtype_rebuilt = _compose_dtype(payload)
@@ -353,6 +369,152 @@ def test_decompose_compose_dtype_other_dtypes_unchanged(dtype):
     """
     assert _decompose_dtype(dtype) is dtype
     assert _compose_dtype(dtype) is dtype
+
+
+@pytest.mark.parametrize(
+    "name, err_msg",
+    [
+        (
+            'datetime64[ns, dateutil/Europe/Madrid]',
+            "The time zone 'dateutil/Europe/Madrid' stored in the file is not valid.",
+        ),
+        (
+            'timestamp[ns, tz=dateutil/UTC][pyarrow]',
+            "The time zone 'dateutil/UTC' stored in the file is not valid.",
+        ),
+        (
+            'timestamp[ns, dateutil/UTC][pyarrow]',
+            "The time zone 'dateutil/UTC' stored in the file is not valid.",
+        ),
+        (
+            'timestamp[ns, tz= UTC][pyarrow]',
+            "The time zone ' UTC' stored in the file is not valid.",
+        ),
+        (
+            'M8[ns, UTC]',
+            "The dtype 'M8[ns, UTC]' stored in the file is not valid. "
+            "`save_forecaster` only writes the names of pyarrow dtypes and of "
+            "time zone aware dtypes, so the file was not created by "
+            "`save_forecaster` or has been modified.",
+        ),
+        (
+            'float64',
+            "The dtype 'float64' stored in the file is not valid.",
+        ),
+    ],
+    ids=[
+        'datetime_tz', 'pyarrow_timestamp_tz', 'pyarrow_timestamp_tz_without_prefix',
+        'pyarrow_timestamp_tz_with_space', 'other_spelling', 'other_dtype'
+    ]
+)
+def test_compose_dtype_ValueError_when_name_is_not_valid(name, err_msg):
+    """
+    Test ValueError when the dtype name read from a skops file is not one that
+    `_decompose_dtype` writes, or its time zone is not valid. A time zone aware
+    dtype is checked before its name is passed to pandas, and a pyarrow dtype
+    in the dtype built by pandas, which does not read its time zone.
+    """
+    with pytest.raises(ValueError, match=re.escape(err_msg)):
+        _compose_dtype({'dtype_type_': 'name', 'name': name})
+
+
+def test_compose_dtype_NotImplementedError_when_pyarrow_name_is_another_dtype():
+    """
+    Test that a name ending in '[pyarrow]' is parsed only as a pyarrow dtype,
+    which does not accept this name, and not as another pandas dtype (here, an
+    interval of a time zone aware dtype), which would read its time zone before
+    it is checked.
+    """
+    name = 'interval[datetime64[ns, dateutil/Europe/Madrid]][pyarrow]'
+    with pytest.raises(NotImplementedError):
+        _compose_dtype({'dtype_type_': 'name', 'name': name})
+
+
+def test_compose_dtype_string_pyarrow_name_rebuilt_as_StringDtype():
+    """
+    Test that the name 'string[pyarrow]', written by `_decompose_dtype` for
+    `pd.ArrowDtype(pa.string())`, is rebuilt as the `StringDtype` that pandas
+    builds from it, as in previous versions.
+    """
+    dtype = _compose_dtype({'dtype_type_': 'name', 'name': 'string[pyarrow]'})
+
+    assert dtype == pd.api.types.pandas_dtype('string[pyarrow]')
+    assert isinstance(dtype, pd.StringDtype)
+
+
+@pytest.mark.parametrize(
+    "storage, na_value",
+    [('pyarrow_numpy', 'nan'), ('python', 'None'), (['python'], ['NA'])],
+    ids=['storage', 'na_value', 'not str']
+)
+def test_compose_dtype_ValueError_when_string_dtype_is_not_valid(storage, na_value):
+    """
+    Test ValueError when the storage or the missing value of a string dtype
+    read from a skops file is not one that `_decompose_dtype` writes.
+    """
+    err_msg = re.escape(
+        f"The string dtype stored in the file is not valid (storage "
+        f"{storage!r}, na_value {na_value!r}). `save_forecaster` only writes "
+        f"the storages 'python' and 'pyarrow' and the missing values 'NA' and "
+        f"'nan', so the file was not created by `save_forecaster` or has been "
+        f"modified."
+    )
+    with pytest.raises(ValueError, match=err_msg):
+        _compose_dtype(
+            {'dtype_type_': 'string', 'storage': storage, 'na_value': na_value}
+        )
+
+
+@pytest.mark.parametrize(
+    "tz",
+    [
+        'UTC', 'UTC+01:00', 'UTC-05:30', '+01:00', 'Europe/Madrid', 'Etc/GMT+5',
+        'America/Argentina/Buenos_Aires',
+    ],
+    ids=lambda tz: f'tz: {tz}'
+)
+def test_check_time_zone_name_no_error_when_name_is_valid(tz):
+    """
+    Test that _check_time_zone_name accepts the time zone names that
+    `_decompose_index` and `_decompose_dtype` write: 'UTC', fixed offsets and
+    named time zones.
+    """
+    _check_time_zone_name(tz)
+
+
+@pytest.mark.parametrize(
+    "tz",
+    [
+        'dateutil/Europe/Madrid', '/usr/share/zoneinfo/UTC', '../UTC',
+        'C:\\zoneinfo\\UTC', 'Europe//Madrid', '', 3600,
+    ],
+    ids=lambda tz: f'tz: {tz!r}'
+)
+@pytest.mark.parametrize(
+    "tz_zoneinfo",
+    [False, True],
+    ids=lambda tz_zoneinfo: f'tz_zoneinfo: {tz_zoneinfo}'
+)
+def test_compose_index_ValueError_when_time_zone_name_is_not_valid(tz, tz_zoneinfo):
+    """
+    Test ValueError when the time zone name of a DatetimeIndex read from a
+    skops file is not one that `_decompose_index` writes. The name is not
+    passed to pandas.
+    """
+    payload = _decompose_index(
+        pd.date_range('2024-01-01', periods=3, freq='D', tz='UTC')
+    )
+    payload['tz'] = tz
+    payload['tz_zoneinfo'] = tz_zoneinfo
+
+    err_msg = re.escape(
+        f"The time zone {tz!r} stored in the file is not valid. "
+        f"`save_forecaster` only writes 'UTC', fixed offsets (e.g. "
+        f"'UTC+01:00') and named time zones (e.g. 'Europe/Madrid'), so the "
+        f"file was not created by `save_forecaster` or has been modified."
+    )
+    with pytest.raises(ValueError, match=err_msg):
+        _compose_index(payload)
 
 
 @pytest.mark.parametrize(
