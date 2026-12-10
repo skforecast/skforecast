@@ -156,7 +156,7 @@ BACKEND_CONTRACTS = {
     "tsicl": [
         {
             "target": "tsicl:TSICL",
-            "kwargs": ["checkpoint_version", "allow_auto_download"],
+            "kwargs": ["checkpoint_version", "allow_auto_download", "precision"],
         },
         {
             "target": "tsicl:TSICL.forecast",

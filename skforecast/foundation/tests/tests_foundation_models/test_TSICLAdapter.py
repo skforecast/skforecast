@@ -1,10 +1,9 @@
 # Unit test TSICLAdapter
 # ==============================================================================
 import re
-import sys
-import types
 import builtins
 import warnings
+from unittest.mock import MagicMock, patch
 import pytest
 import numpy as np
 import pandas as pd
@@ -14,7 +13,7 @@ from .fixtures_adapters import (
     y, exog, y_wide, y_dict, exog_shared,
     prepare_fit_args, prepare_predict_args
 )
-from .fixtures_tsicl import FakeTSICL
+from .fixtures_tsicl import FakeTSICL, fake_tsicl_module
 
 
 # ==============================================================================
@@ -27,7 +26,7 @@ def test_TSICLAdapter_init_default_params():
     """
     adapter = TSICLAdapter(model_id="taharnbl/TS-ICL")
     assert adapter.model_id == "taharnbl/TS-ICL"
-    assert adapter.checkpoint_version == "tsicl-v1.ckpt"
+    assert adapter.checkpoint_version == "tsicl-v2.ckpt"
     assert adapter.context_length == 4096
     assert adapter.device == "auto"
     assert adapter.allow_auto_download is True
@@ -118,10 +117,10 @@ def test_TSICLAdapter_set_params_ValueError_when_invalid(params, match):
 @pytest.mark.parametrize(
     "param, value, resets_model",
     [
-        ("checkpoint_version", "tsicl-v2.ckpt", True),
+        ("checkpoint_version", "tsicl-v1.ckpt", True),
         ("allow_auto_download", False, True),
+        ("device", "cpu", True),
         ("model_id", "taharnbl/TS-ICL-large", False),
-        ("device", "cpu", False),
         ("context_length", 128, False),
     ],
     ids=lambda x: str(x)
@@ -131,7 +130,8 @@ def test_TSICLAdapter_set_params_updates_and_resets_model(
 ):
     """
     Test that set_params updates the given parameter and resets _model
-    only when checkpoint_version or allow_auto_download changes. Returns
+    only when checkpoint_version, allow_auto_download or device changes
+    (the device decides the precision the model is loaded with). Returns
     self.
     """
     adapter = TSICLAdapter(
@@ -140,6 +140,7 @@ def test_TSICLAdapter_set_params_updates_and_resets_model(
     assert adapter._model is not None
     result = adapter.set_params(**{param: value})
     assert result is adapter
+    assert getattr(adapter, param) == value
     if resets_model:
         assert adapter._model is None
     else:
@@ -156,7 +157,7 @@ def test_TSICLAdapter_set_params_no_reset_when_value_unchanged():
     assert adapter._model is not None
 
     adapter.set_params(
-        checkpoint_version="tsicl-v1.ckpt",
+        checkpoint_version="tsicl-v2.ckpt",
         allow_auto_download=True,
         device="auto",
     )
@@ -389,6 +390,51 @@ def test_TSICLAdapter_predict_quantile_forecast_multi_series():
             np.testing.assert_array_almost_equal(raw[name][:, i], np.full(4, q))
 
 
+@pytest.mark.parametrize(
+    "lengths, stacked_output",
+    [((30, 30), True), ((30, 20), False)],
+    ids=["same length: stacked output", "different lengths: list output"]
+)
+def test_TSICLAdapter_predict_output_when_backend_returns_array_or_list(
+    lengths, stacked_output
+):
+    """
+    Test that predict returns one array of shape (steps, n_quantiles) per
+    series both when the backend returns one stacked array (series of the
+    same length) and when it returns a list with one array per series
+    (series of different lengths).
+    """
+    quantiles = [0.1, 0.5, 0.9]
+    model = FakeTSICL()
+    adapter = TSICLAdapter(model_id="taharnbl/TS-ICL", model=model)
+    ctx = {
+        name: pd.Series(
+            np.arange(length, dtype=float),
+            index=pd.date_range("2020-01-01", periods=length, freq="D"),
+            name=name,
+        )
+        for name, length in zip(["s1", "s2"], lengths)
+    }
+    backend_output = model.forecast(
+        inputs=[{"target": series.to_numpy()} for series in ctx.values()],
+        prediction_length=4,
+        quantile_levels=quantiles,
+        squeeze_output=False,
+    )[1]
+    assert isinstance(backend_output, np.ndarray) is stacked_output
+
+    raw = adapter.predict(
+        steps=4, context=ctx, context_exog=None, exog=None, quantiles=quantiles
+    )
+
+    assert list(raw.keys()) == ["s1", "s2"]
+    for name in ["s1", "s2"]:
+        assert raw[name].shape == (4, 3)
+        np.testing.assert_array_almost_equal(
+            raw[name], np.tile(quantiles, (4, 1))
+        )
+
+
 # ==============================================================================
 # Tests TSICLAdapter.predict — model receives correct args
 # ==============================================================================
@@ -422,13 +468,51 @@ def test_TSICLAdapter_predict_model_receives_correct_args():
         exog=exog_p, quantiles=[0.05, 0.95],
     )
     assert model.last_quantile_levels == [0.05, 0.95]
+    # `tta` is not passed: the test-time adjustments are the default of tsicl
+    assert model.last_kwargs == {}
+
+
+@pytest.mark.parametrize(
+    "device, expected_device",
+    [("auto", "cpu"), ("mps", "mps"), ("cpu", "cpu")],
+    ids=lambda value: f"{value}"
+)
+def test_TSICLAdapter_predict_device_when_only_mps_is_available(
+    device, expected_device
+):
+    """
+    Test that, on a machine with MPS and without CUDA, the backend receives
+    the CPU device with `device="auto"` (MPS is experimental in tsicl, so
+    it is not selected automatically) and the MPS device only when it is
+    requested explicitly.
+    """
+    mock_torch = MagicMock()
+    mock_torch.cuda.is_available.return_value = False
+    mock_torch.backends.mps.is_available.return_value = True
+    mock_torch.device.side_effect = lambda name: f"torch.device({name})"
+
+    model = FakeTSICL()
+    adapter = TSICLAdapter(model_id="taharnbl/TS-ICL", model=model, device=device)
+    ctx, ctx_exog = prepare_fit_args(y)
+    adapter.fit(context=ctx, context_exog=ctx_exog)
+    ctx_p, ctx_exog_p, exog_p = prepare_predict_args(adapter, steps=3)
+
+    with patch.dict("sys.modules", {"torch": mock_torch}):
+        adapter.predict(
+            steps=3, context=ctx_p, context_exog=ctx_exog_p,
+            exog=exog_p, quantiles=None
+        )
+
+    assert adapter._resolved_device == expected_device
+    assert model.last_device == f"torch.device({expected_device})"
 
 
 def test_TSICLAdapter_predict_caches_resolved_device_across_calls(monkeypatch):
     """
     Test that `_resolve_torch_device` is invoked at most once across
     multiple predict calls (the resolved device is cached), and that it
-    is re-invoked after `set_params(device=...)` invalidates the cache.
+    is re-invoked after `set_params(device=...)` invalidates the cache and
+    discards the model.
     """
     import skforecast.foundation._adapters._tsicl as adapters_module
 
@@ -458,7 +542,10 @@ def test_TSICLAdapter_predict_caches_resolved_device_across_calls(monkeypatch):
 
     adapter.set_params(device="cpu")
     assert adapter._resolved_device is None
+    assert adapter._model is None
 
+    # The model is injected again so that predict does not load the backend
+    adapter._model = FakeTSICL()
     adapter.predict(
         steps=3, context=ctx_p, context_exog=ctx_exog_p,
         exog=exog_p, quantiles=None
@@ -679,13 +766,15 @@ def test_TSICLAdapter_to_covariate_array_non_pandas_inputs(col_data, expected_er
 
 
 # ==============================================================================
-# Tests TSICLAdapter._load_model — LicenseWarning
+# Tests TSICLAdapter._load_model
 # ==============================================================================
 def test_TSICLAdapter_load_model_ImportError_no_LicenseWarning(monkeypatch):
     """
-    Test that _load_model raises ImportError when tsicl is not installed,
-    and that no LicenseWarning is issued in that case, since the warning is
-    only relevant once the model is actually about to be instantiated.
+    Test that _load_model raises ImportError with the install command (the
+    requirement between quotes, so that the shell does not read `>=` as a
+    redirection) when tsicl is not installed, and that no LicenseWarning is
+    issued in that case, since the warning is only relevant once the model
+    is actually about to be instantiated.
     """
     real_import = builtins.__import__
 
@@ -697,48 +786,153 @@ def test_TSICLAdapter_load_model_ImportError_no_LicenseWarning(monkeypatch):
     adapter = TSICLAdapter(model_id="taharnbl/TS-ICL")
 
     monkeypatch.setattr(builtins, "__import__", mock_import)
+    err_msg = re.escape(
+        "tsicl is required for TSICLAdapter. "
+        'Install it with `pip install "tsicl>=0.3.0"`.'
+    )
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
-        with pytest.raises(ImportError, match="tsicl"):
+        with pytest.raises(ImportError, match=err_msg):
             adapter._load_model()
     assert not any(issubclass(w.category, LicenseWarning) for w in caught)
 
 
-def test_TSICLAdapter_load_model_LicenseWarning_on_successful_load():
+@pytest.mark.parametrize(
+    "installed", ["0.2.1", "0.1.3"], ids=lambda v: f"tsicl={v}"
+)
+def test_TSICLAdapter_load_model_ImportError_when_tsicl_older_than_0_3_0(
+    monkeypatch, installed
+):
     """
-    Test that _load_model issues a LicenseWarning (TS-ICL weights are
-    non-commercial) once tsicl is available and the model is about to be
-    instantiated, and that the warning is suppressible via
-    warnings.simplefilter, the mechanism used by the `suppress_warnings`
-    argument across skforecast. The real `tsicl` package is mocked so no
-    network call happens.
+    Test that _load_model raises an ImportError with the upgrade command
+    when the installed tsicl is older than 0.3.0, before the LicenseWarning
+    and without creating the model.
     """
+    fake_tsicl_module(monkeypatch, version=installed)
+    adapter = TSICLAdapter(model_id="taharnbl/TS-ICL", device="cpu")
 
-    class _FakeTSICL:
-        def __init__(self, **kwargs):
-            self.kwargs = kwargs
-
-    mock_module = types.ModuleType("tsicl")
-    mock_module.TSICL = _FakeTSICL
-
-    original = sys.modules.get("tsicl")
-    sys.modules["tsicl"] = mock_module
-    try:
-        adapter = TSICLAdapter(model_id="taharnbl/TS-ICL")
-        with pytest.warns(LicenseWarning, match="non-commercial"):
+    err_msg = re.escape(
+        f"TSICLAdapter requires `tsicl>=0.3.0`, but tsicl {installed} is "
+        f'installed. Upgrade with `pip install -U "tsicl>=0.3.0"`.'
+    )
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        with pytest.raises(ImportError, match=err_msg):
             adapter._load_model()
-        assert isinstance(adapter._model, _FakeTSICL)
+    assert adapter._model is None
+    assert not any(issubclass(w.category, LicenseWarning) for w in caught)
 
-        adapter2 = TSICLAdapter(model_id="taharnbl/TS-ICL")
-        with warnings.catch_warnings(record=True) as caught:
+
+@pytest.mark.parametrize(
+    "installed",
+    ["0.3.0", "0.3.0rc1", "0.3.1", None],
+    ids=lambda v: f"tsicl={v}",
+)
+def test_TSICLAdapter_load_model_LicenseWarning_on_successful_load(
+    monkeypatch, installed
+):
+    """
+    Test that _load_model accepts tsicl 0.3.0, a pre-release of it, a later
+    version and a package without metadata (`None`, where the version check
+    is skipped), and that it issues a LicenseWarning (TS-ICL weights are
+    non-commercial) once the model is about to be instantiated. The warning
+    is suppressible via warnings.simplefilter, the mechanism used by the
+    `suppress_warnings` argument across skforecast. The `tsicl` package is
+    mocked so no network call happens.
+    """
+    fake_tsicl_module(monkeypatch, version=installed)
+
+    adapter = TSICLAdapter(model_id="taharnbl/TS-ICL", device="cpu")
+    with pytest.warns(LicenseWarning, match="non-commercial"):
+        adapter._load_model()
+    assert isinstance(adapter._model, FakeTSICL)
+
+    adapter2 = TSICLAdapter(model_id="taharnbl/TS-ICL", device="cpu")
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("ignore", category=LicenseWarning)
+        adapter2._load_model()
+    assert not any(issubclass(w.category, LicenseWarning) for w in caught)
+
+
+@pytest.mark.parametrize(
+    "device, cuda_available, mps_available, expected_device, expected_precision",
+    [
+        ("auto", True, False, "cuda", None),
+        ("auto", False, False, "cpu", "fp32"),
+        ("auto", False, True, "cpu", "fp32"),
+        ("cpu", True, False, "cpu", "fp32"),
+        ("cuda", True, False, "cuda", None),
+        ("cuda:1", True, False, "cuda:1", None),
+        ("mps", False, True, "mps", "fp32"),
+    ],
+    ids=[
+        "auto with CUDA", "auto without CUDA", "auto with MPS", "cpu with CUDA",
+        "cuda", "cuda:1", "mps",
+    ],
+)
+def test_TSICLAdapter_load_model_precision_depends_on_resolved_device(
+    monkeypatch, device, cuda_available, mps_available, expected_device,
+    expected_precision
+):
+    """
+    Test that _load_model creates the model with the default checkpoint and
+    with `precision="fp32"` whenever the resolved device is not CUDA (also
+    with `device="cpu"` on a machine with CUDA, where tsicl would choose
+    bfloat16), that on CUDA it does not pass `precision` (the choice is left
+    to tsicl), that `"auto"` never resolves to MPS, and that it is a no-op
+    once the model is loaded.
+    """
+    fake_tsicl_module(monkeypatch)
+    mock_torch = MagicMock()
+    mock_torch.cuda.is_available.return_value = cuda_available
+    mock_torch.backends.mps.is_available.return_value = mps_available
+    adapter = TSICLAdapter(model_id="taharnbl/TS-ICL", device=device)
+
+    expected_kwargs = {
+        "checkpoint_version": "tsicl-v2.ckpt",
+        "allow_auto_download": True,
+    }
+    if expected_precision is not None:
+        expected_kwargs["precision"] = expected_precision
+
+    with patch.dict("sys.modules", {"torch": mock_torch}):
+        with warnings.catch_warnings():
             warnings.simplefilter("ignore", category=LicenseWarning)
-            adapter2._load_model()
-        assert not any(issubclass(w.category, LicenseWarning) for w in caught)
-    finally:
-        if original is None:
-            del sys.modules["tsicl"]
-        else:
-            sys.modules["tsicl"] = original
+            adapter._load_model()
+
+    assert isinstance(adapter._model, FakeTSICL)
+    assert adapter._model.init_kwargs == expected_kwargs
+    assert adapter._resolved_device == expected_device
+
+    loaded = adapter._model
+    adapter._load_model()
+    assert adapter._model is loaded
+
+
+def test_TSICLAdapter_load_model_precision_after_set_params_device(monkeypatch):
+    """
+    Test that changing `device` with set_params discards the loaded model,
+    so that the next load uses the precision of the new device: a model
+    loaded for CUDA (precision left to tsicl) is created again with
+    `precision="fp32"` for CPU.
+    """
+    fake_tsicl_module(monkeypatch)
+    mock_torch = MagicMock()
+    mock_torch.cuda.is_available.return_value = True
+    adapter = TSICLAdapter(model_id="taharnbl/TS-ICL", device="auto")
+
+    with patch.dict("sys.modules", {"torch": mock_torch}):
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", category=LicenseWarning)
+            adapter._load_model()
+            assert "precision" not in adapter._model.init_kwargs
+
+            adapter.set_params(device="cpu")
+            assert adapter._model is None
+            adapter._load_model()
+
+    assert adapter._model.init_kwargs["precision"] == "fp32"
+    assert adapter._resolved_device == "cpu"
 
 
 def test_TSICLAdapter_predict_series_without_exog_key_has_no_covariates():

@@ -50,6 +50,8 @@ The main changes in this release are:
 
     + Foundation model adapters: the class attribute `SUPPORTED_QUANTILES` is renamed to `supported_quantiles`.
 
+    + <code>[TSICLAdapter]</code>: upgrade the backend with `pip install -U "tsicl>=0.3.0"` (it can downgrade numpy, pandas and numba). The forecasts change with the new backend, which also rounds the forecasts of integer series and clips at 0 those of non-negative series, and with the new default checkpoint, `tsicl-v2.ckpt`. It is downloaded on first use: with `allow_auto_download=False`, download it first or pass `checkpoint_version='tsicl-v1.ckpt'`.
+
     + <code>[ForecasterRnn]</code>: each `fit` starts from the initial weights, so the results of repeated fits and of backtesting with refit change; use `warm_start=True` to keep chaining the fits. Forecasters saved with previous versions still predict, but must be created again to fit them, backtest them with `initial_train_size` or call `set_params`. ([#1515](https://github.com/skforecast/skforecast/pull/1515))
 
     + `n_jobs`: `n_jobs=0` raises a `ValueError` (use `n_jobs=-1`), and `n_jobs` in `kwargs_study_optimize` of the Bayesian searches is ignored with an `IgnoredArgumentWarning`, so those searches give other trials (now reproducible with `random_state`) and can take longer. ([#1513](https://github.com/skforecast/skforecast/pull/1513), [#1553](https://github.com/skforecast/skforecast/pull/1553))
@@ -137,6 +139,8 @@ The main changes in this release are:
 *Foundation models*
 
 + The class attribute `SUPPORTED_QUANTILES` of the foundation model adapters (<code>[ChronosAdapter]</code>, <code>[TimesFM25Adapter]</code>, <code>[MoiraiAdapter]</code>...) is renamed to `supported_quantiles`, in lowercase like the other capability attributes (`allow_exog`, `max_series_per_call`...). It is also available as `supported_quantiles` in the output of <code>[get_model_info]</code>.
+
++ <code>[TSICLAdapter]</code> requires `tsicl>=0.3.0` (an `ImportError` gives the upgrade command): older versions dropped, without a warning, the future exogenous variables when series of different lengths were forecast together. The default checkpoint is now `tsicl-v2.ckpt`, as in `tsicl` (a new download of about 354 MB), which reads up to 8192 observations and uses past-only covariates, so the forecasts of TS-ICL change. `device='auto'` no longer selects MPS, which is experimental in `tsicl`. ([#1589](https://github.com/skforecast/skforecast/pull/1589))
 
 *Datasets*
 
@@ -226,6 +230,8 @@ The main changes in this release are:
 *Foundation models*
 
 + The `ImportError` of <code>[TabICLAdapter]</code> when `tabicl` is not installed suggested `pip install tabicl[forecast]`, which fails in zsh (the default shell of macOS). The package is now quoted: `pip install "tabicl[forecast]"`. ([#1588](https://github.com/skforecast/skforecast/pull/1588))
+
++ <code>[TSICLAdapter]</code> with `device='cpu'` on a machine with CUDA ran the model in bfloat16 on the CPU with `tsicl` 0.3.0, about 5 times slower and with different forecasts than on a machine without CUDA. The model is now loaded in float32 when the device is not CUDA. ([#1589](https://github.com/skforecast/skforecast/pull/1589))
 
 *Display in notebooks and console*
 

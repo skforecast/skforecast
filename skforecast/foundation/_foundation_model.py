@@ -157,7 +157,7 @@ class FoundationModel:
           `add_calendar_features` (bool, default True), `n_fourier_terms`
           (int, default 2), `nori_config` (dict, default None).
         - **EDF Lab TS-ICL** (`TSICLAdapter`): `checkpoint_version` (str,
-          default `'tsicl-v1.ckpt'`), `context_length` (int, default 4096),
+          default `'tsicl-v2.ckpt'`), `context_length` (int, default 4096),
           `device` (str, default `'auto'`), `allow_auto_download` (bool,
           default True).
         - **Mistral AI Timestral** (`TimestralAdapter`): `context_length`

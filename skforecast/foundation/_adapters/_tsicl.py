@@ -16,6 +16,7 @@ from .._utils import (
     _resolve_torch_device,
     _apply_set_params,
     _warn_if_non_commercial,
+    _check_backend_version,
 )
 
 
@@ -34,24 +35,32 @@ class TSICLAdapter(_AdapterBase):
         Pre-instantiated `TSICL` model instance. If `None`, a new instance
         is created lazily on the first call to `predict`. Intended for
         testing only.
-    checkpoint_version : str, default 'tsicl-v1.ckpt'
+    checkpoint_version : str, default 'tsicl-v2.ckpt'
         Checkpoint filename to download from the `taharnbl/TS-ICL`
-        Hugging Face repository.
+        Hugging Face repository. `'tsicl-v2.ckpt'` reads up to 8192
+        observations of context and forecasts up to 720 steps in one pass.
+        `'tsicl-v1.ckpt'` reads up to 4096 observations, forecasts up to 672
+        steps in one pass and ignores the covariates without future values
+        (see Notes). Longer horizons are forecast by chaining several passes.
     context_length : int, default 4096
         Maximum number of historical observations to use as context. At fit
         time only the last `context_length` observations are stored. At
         predict time, if `context` is longer than `context_length` it is
         trimmed to this length; if it is shorter, all available observations
-        are used as-is. Must be a positive integer.
+        are used as-is. Must be a positive integer. The backend reads at
+        most the maximum context of the checkpoint (see
+        `checkpoint_version`): a larger value is trimmed to it without a
+        warning.
     device : str, default 'auto'
-        Device placement for inference. `"auto"` selects the best available
-        accelerator (CUDA > MPS > CPU). Also accepts explicit values such as
-        `"cuda"`, `"mps"`, or `"cpu"`. Note that TS-ICL currently falls back
-        to CPU whenever CUDA is unavailable, so `"mps"` has no effect on
-        Apple Silicon.
+        Device placement for inference. `"auto"` selects CUDA when it is
+        available and CPU otherwise. Also accepts explicit values such as
+        `"cuda"`, `"mps"`, or `"cpu"`. MPS is experimental in tsicl, so it
+        is used only when requested explicitly. The device also decides the
+        precision the model is loaded with (see Notes).
     allow_auto_download : bool, default True
         Whether to allow automatic download of the checkpoint from Hugging
-        Face Hub if it is not already cached locally.
+        Face Hub if it is not already cached locally. If `False` and the
+        checkpoint is not cached, loading the model raises a `ValueError`.
 
     Attributes
     ----------
@@ -69,6 +78,12 @@ class TSICLAdapter(_AdapterBase):
         Device placement for inference.
     allow_auto_download : bool
         Whether automatic checkpoint download is allowed.
+    allow_exog : bool
+        Whether this adapter accepts exogenous variables. Always `True`.
+    supports_past_only_covariates : bool
+        Whether historical exog columns without future values are used as
+        past-only covariates. `True`, which holds for the default
+        checkpoint: `'tsicl-v1.ckpt'` ignores them (see Notes).
     supports_heterogeneous_covariates : bool
         Whether series with different covariate columns can be forecast in
         the same backend call. `False` for TS-ICL: `FoundationModel` groups
@@ -122,11 +137,34 @@ class TSICLAdapter(_AdapterBase):
     onto this channel: historical values (`context_exog`) are forwarded as
     `past_covariates` and future values (`exog`) as `future_covariates`.
     Covariates must be numeric; encode categoricals as numbers before
-    passing them.
+    passing them. Historical columns without future values are used as
+    past-only covariates by `'tsicl-v2.ckpt'`, the default checkpoint.
+    `'tsicl-v1.ckpt'` ignores them without a warning: with it, the forecast
+    is the same as without those columns.
 
     TS-ICL only supports quantile levels on a 0.01 grid in `[0.01, 0.99]`
     (i.e. a subset of `[0.01, 0.02, ..., 0.99]`); requesting any other level
     raises a `ValueError` from the underlying library.
+
+    The adapter requires `tsicl>=0.3.0`; with an older version, loading the
+    model raises an `ImportError` with the upgrade command.
+
+    The model is loaded in bfloat16 when the resolved device is CUDA (the
+    choice of tsicl) and in float32 on any other device, where bfloat16 is
+    several times slower. Forecasts on CUDA and on CPU therefore differ
+    slightly with `'tsicl-v2.ckpt'`. With `'tsicl-v1.ckpt'` the difference
+    is larger: use `device="cpu"` to run that checkpoint in float32.
+
+    tsicl post-processes the forecasts with its default test-time
+    adjustments (`tta="lite"`): quantiles are sorted, the forecasts of a
+    series whose context has no negative values are clipped at 0, and those
+    of a series whose context has only integer values are rounded. Both
+    conditions are evaluated on the context the model reads, so they can
+    change with `context_length`.
+
+    With `allow_auto_download=True`, tsicl requests a small file of the
+    Hugging Face repository on every load, so that the load is counted as a
+    download. A failed request is ignored.
 
     References
     ----------
@@ -149,7 +187,7 @@ class TSICLAdapter(_AdapterBase):
     requires_provider_auth: bool = False
     weights_repo_id: str | None = "taharnbl/TS-ICL"
     weights_in_hf_cache: bool = True
-    backend_package: str = "tsicl"
+    backend_package: str = "tsicl>=0.3.0"
     default_model_id: str = "taharnbl/TS-ICL"
 
     def __init__(
@@ -157,7 +195,7 @@ class TSICLAdapter(_AdapterBase):
         model_id: str,
         *,
         model: Any | None = None,
-        checkpoint_version: str = "tsicl-v1.ckpt",
+        checkpoint_version: str = "tsicl-v2.ckpt",
         context_length: int = 4096,
         device: str = "auto",
         allow_auto_download: bool = True,
@@ -173,22 +211,30 @@ class TSICLAdapter(_AdapterBase):
         model : object, default None
             Pre-instantiated `TSICL` model instance. If `None`, a new
             instance is created lazily on the first call to `predict`.
-        checkpoint_version : str, default 'tsicl-v1.ckpt'
+        checkpoint_version : str, default 'tsicl-v2.ckpt'
             Checkpoint filename to download from the `taharnbl/TS-ICL`
-            Hugging Face repository.
+            Hugging Face repository. `'tsicl-v1.ckpt'` reads less context
+            and ignores the covariates without future values (see the
+            class docstring).
         context_length : int, default 4096
             Maximum number of historical observations to retain as context.
             At `fit` time only the last `context_length` observations of
             `series` (and `exog`) are stored. At `predict` time, if
             `context` is longer than `context_length` it is trimmed to
             this length before inference; if it is shorter, all available
-            observations are passed as-is. Must be a positive integer.
+            observations are passed as-is. Must be a positive integer. The
+            backend reads at most the maximum context of the checkpoint
+            (8192 observations for `'tsicl-v2.ckpt'`, 4096 for
+            `'tsicl-v1.ckpt'`).
         device : str, default 'auto'
-            Device placement for inference. `"auto"` selects the best
-            available accelerator (CUDA > MPS > CPU).
+            Device placement for inference. `"auto"` selects CUDA when it
+            is available and CPU otherwise. MPS is used only when requested
+            explicitly.
         allow_auto_download : bool, default True
             Whether to allow automatic download of the checkpoint from
-            Hugging Face Hub if it is not already cached locally.
+            Hugging Face Hub if it is not already cached locally. If
+            `False` and the checkpoint is not cached, loading the model
+            raises a `ValueError`.
 
         """
 
@@ -226,9 +272,11 @@ class TSICLAdapter(_AdapterBase):
 
     def set_params(self, **params) -> TSICLAdapter:
         """
-        Set adapter parameters. Resets the model when `checkpoint_version`
-        or `allow_auto_download` changes, since those control which
-        checkpoint is loaded.
+        Set adapter parameters. Resets the model when `checkpoint_version`,
+        `allow_auto_download` or `device` changes: the first two control
+        which checkpoint is loaded, and the device decides the precision the
+        model is loaded with. A model passed with the `model` argument is
+        discarded too.
 
         Parameters
         ----------
@@ -254,7 +302,7 @@ class TSICLAdapter(_AdapterBase):
             validate=validate,
             resets=(
                 (
-                    {"checkpoint_version", "allow_auto_download"},
+                    {"checkpoint_version", "allow_auto_download", "device"},
                     lambda: setattr(self, "_model", None),
                 ),
                 ({"device"}, lambda: setattr(self, "_resolved_device", None)),
@@ -347,10 +395,10 @@ class TSICLAdapter(_AdapterBase):
             for series_name in series_names_in
         ]
 
-        if self._resolved_device is None:
-            self._resolved_device = _resolve_torch_device(self.device)
-        device = torch.device(self._resolved_device)
+        device = torch.device(self._resolve_device())
 
+        # NOTE: `tta` is not passed, so tsicl applies its default test-time
+        # adjustments (see the Notes of the class).
         _, quantile_preds = self._model.forecast(
             inputs            = inputs_list,
             prediction_length = steps,
@@ -383,9 +431,12 @@ class TSICLAdapter(_AdapterBase):
         downloads (or loads from cache) the checkpoint from the
         `taharnbl/TS-ICL` Hugging Face repository. This method is a no-op
         when `self._model` is already populated. A `LicenseWarning` is
-        issued after the import succeeds, immediately before the checkpoint
-        is loaded. `tsicl` must be installed; an `ImportError` is raised
-        otherwise.
+        issued after the import and the version check succeed, immediately
+        before the checkpoint is loaded. An `ImportError` with the install
+        instruction is raised if `tsicl` is not installed or is older than
+        0.3.0. `precision="fp32"` is passed when the resolved device is not
+        CUDA; on CUDA the precision is left to tsicl (see the Notes of the
+        class).
 
         """
 
@@ -395,16 +446,53 @@ class TSICLAdapter(_AdapterBase):
             from tsicl import TSICL
         except ImportError as exc:
             raise ImportError(
-                f"{self.backend_package} is required for TSICLAdapter. "
-                f"Install it with `pip install {self.backend_package}`."
+                f"tsicl is required for TSICLAdapter. "
+                f'Install it with `pip install "{self.backend_package}"`.'
             ) from exc
 
+        _check_backend_version(type(self))
+
         _warn_if_non_commercial(self.model_id)
+
+        # tsicl fixes the precision when the model is created and chooses
+        # bfloat16 whenever CUDA is available, also if the model then runs
+        # on another device, where bfloat16 is several times slower. The
+        # default of tsicl is kept only for CUDA.
+        model_kwargs = {}
+        if not self._resolve_device().startswith("cuda"):
+            model_kwargs["precision"] = "fp32"
 
         self._model = TSICL(
             checkpoint_version   = self.checkpoint_version,
             allow_auto_download  = self.allow_auto_download,
+            **model_kwargs,
         )
+
+    def _resolve_device(self) -> str:
+        """
+        Resolve `self.device` to a concrete device name, cached in
+        `self._resolved_device` until `device` changes.
+
+        Returns
+        -------
+        device : str
+            Resolved device name.
+
+        Notes
+        -----
+        `"auto"` resolves to CUDA when it is available and to CPU otherwise:
+        MPS is experimental in tsicl, whose own default device never selects
+        it. An explicit device is returned as it is.
+
+        """
+
+        if self._resolved_device is None:
+            device = _resolve_torch_device(self.device)
+            if self.device == "auto" and device.startswith("mps"):
+                device = "cpu"
+            self._resolved_device = device
+
+        return self._resolved_device
 
     @staticmethod
     def _to_covariate_array(col_data: Any) -> np.ndarray:
