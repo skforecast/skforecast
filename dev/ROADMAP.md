@@ -192,7 +192,7 @@ publicada (P1.1 de la sección 11) y hay que pasar `/release-note consolidate`.
 | PERF-backtesting-folds-positions | Extracción de folds del backtesting multiserie por posición: última ventana montada desde los valores de las series y series de entrenamiento con un solo `iloc` (500 series y LightGBM, 10 folds: −0,5 s de 4,2 s sin refit y −1,3 s de 25,6 s con refit, con un prototipo que incluye la exog por posición) | P3 | | M | Plan escrito y prototipado en memoria, sin implementar. PERF-multiseries-names-pyarrow, que toca la misma función, ya está fusionada (#1530). Con PERF-backtesting-ms-fast-path, F1 (ventana) y F3 (exog de test) quedan absorbidas en el backtesting multiserie: solo hacerlas antes si ese camino se retrasa (siguen sirviendo al backtesting foundation y a la validación one-step-ahead). F2 (series de entrenamiento) mantiene su valor: con refit en cada fold son 3,2 a 3,5 s de 20 a 25 s (600 series, Ridge). 2026-11-19: con el camino rápido aplazado (NPREV §10), F1 y F3 recuperan su valor: mejoran el camino actual sin un segundo camino | BTSPEED §3; NPREV §9.1 |
 | PERF-residuals-numpy | Binning de los residuos out-of-sample en numpy (ordenación estable y claves `int` ascendentes: el `rng` se consume en ese orden); búsqueda en array de los factores conformal en lugar de `np.vectorize` (sin caché: no hay punto de invalidación); en los intervalos por bootstrapping, reutilizar las entradas y la predicción puntual. No cambiar `DataFrame.quantile` por `np.quantile`: no es idéntico en pandas 2.3 | P3 | | S | Corrección comprobada con prototipos en los tres entornos; las ganancias del estudio, sin verificar | NPREV §4 (P10, P11, P12) |
 | PERF-create-predict-X-astype | `create_predict_X` (Recursive, Classifier, Direct y DMV) restaura los dtypes de la exog con `compat.astype` sin `changed_only`, así que convierte todas las columnas aunque no cambie ninguna (el 90 % de cada llamada, con 10 exog float); el backtesting con `return_predictors=True` la llama una vez por fold. (1) `changed_only=True` en esas llamadas. (2) Que `changed_only` asigne solo las columnas que cambian sobre una copia superficial: hoy filtra el diccionario, pero `astype` con un diccionario recorre todas las columnas del DataFrame y lo reconstruye con `concat`, un bloque por columna. 200 folds sin refit, mejor de 3: LinearRegression con 10 exog float, (1) baja de 0,60 a 0,17 s (p2) y de 0,73 a 0,20 s (p3); con 8 float, una `int` y una `category`, (1) ahorra del 0 al 10 % y (1)+(2) el 36 %; LightGBM con 10 exog float, del 33 % (p2) al 48 % (p3). Con refit, dentro del ruido. Comprobar que (2) no escribe en la entrada con pandas 2, mantener el atajo de columnas duplicadas y revisar `create_train_X_y` y `reshape_exog_long_to_dict`, que ya usan `changed_only` | P3 | | S | Medido con un prototipo el 2026-11-21 (máquina compartida); predictores iguales con `assert_frame_equal` en p2 y p3. Ningún cambio en el paquete | REV28 (fuera de la revisión); `repro/predict_x_astype.py` |
-| STUDY-fit-insample-binning | Predicción sobre `X_train` en `fit` para los residuos in-sample: parte sin cambio de resultados (PERF-backtesting-skip-fit-binning) y tope de filas para los bordes de los bins | P3 | | S a M | En curso: #1520 abierta. Decisión de Joaquín sobre el tope (10.000 filas una serie, 1.000 por serie en multiserie) Dato de py59 (NPREV §10.6): en el ajuste final de la búsqueda (`return_best`), la predicción in-sample cuesta de 7 a 9 s (2,5 a 4,6 % de la búsqueda). | PREP (T3) |
+| STUDY-fit-insample-binning | Predicción sobre `X_train` en `fit` para los residuos in-sample: tope de filas para los bordes de los bins (10.000 filas una serie, 1.000 por serie en multiserie) | P3 | | S a M | Estudio hecho. Decisión de Joaquín sobre el tope. Dato de py59 (NPREV §10.6): en el ajuste final de la búsqueda (`return_best`), la predicción in-sample cuesta de 7 a 9 s (2,5 a 4,6 % de la búsqueda). | PREP (T3) |
 | SEARCH-initial-trials | `initial_trials` en las búsquedas bayesianas | P3 | | S | En curso: #1492 abierta | #1492 |
 | PERF-n_jobs-next | Siguientes pasos de `n_jobs` tras #1503: (1) arrays grandes sin copia (pickle 5 con `buffer_callback`; KNN, SVR y GP son 2 a 3 veces más lentos con `n_jobs` entero y sin refit); (2) no contar el arranque con los workers vivos; (3) umbral de 12 s de Windows con más máquinas; (4) XGBoost con refit y 4 CPU; (5) caché del forecaster por worker (LightGBM con 2000 folds: 14 de 15 s deserializando); (6) ¿sobra `mmap_mode='c'` en `backtesting_stats`?; (7) reinicio de loky por el tope de folds; (8) backend de hilos y clases de `__main__`; (9) avisos perdidos cuando falla un fold (`return_as="generator"`); (10) umbral en macOS sin medir; (11) propuesta 3 completa (más estimadores que HGB y CatBoost, multiserie sin refit); (12) XGBoost con un hilo al predecir pocas filas (`extra/bench_xgb_predict_threads.py`); (13) umbral de 6 s de Linux, que con pocas CPU parece alto | P3 | | M a L (por partes) | No empezados. (1) y (5) confirmados el 2026-11-21: 200 deserializaciones y una copia privada de un array de 16 MB en 200 folds, frente a 56 y un memmap compartido en 0.27. Dato para (3), de #1538 (Windows, 22 CPU, primera llamada de un proceso nuevo): 365 folds de 24 pasos con HGB, 6 a 8 s de trabajo real (bajo el umbral de 12 s), tardan 6,0 a 6,5 s en paralelo y 6,8 a 7,1 s en un proceso; el umbral parece conservador en esa máquina. Dato para (13), de la revisión de #1538 (Linux, 4 CPU, pandas 3.1.1, primera llamada de un proceso nuevo): el mismo caso, unos 5 s de trabajo estimados con acierto (363 folds por 11 a 15 ms), tarda 4,1 s en paralelo y 5,2 s en un proceso; con 16 CPU, 4 s de CatBoost iban más lentos en paralelo (#1503). El equilibrio parece estar entre 4 y 6 s según la máquina | NJOBS "Siguientes pasos", "Límites", propuestas 3 y 6; REV28 §8 |
 | PERF-njobs-auto-first-fit | Con refit, `n_jobs='auto'` estima la carga con el tiempo del `fit` inicial, y el primer `fit` de un proceso también paga costes de arranque (compilar las funciones de numba de las window features): la estimación sale inflada y un backtesting pequeño puede arrancar los workers sin que compense. Medir antes el efecto en tiempo real; si lo hay, estimar con un `fit` caliente o descontar el arranque | P3 | | S | Sin empezar. Medido el 2026-11-23 en Windows, solo el `fit`: con `RollingFeatures(stats='ewm')`, 683 ms el primero frente a 89 ms los siguientes; sin window features, 123 frente a 83 ms. Sin comprobar: el efecto en tiempo real y si pasa igual en la 0.27 (es de esperar: el umbral por carga con refit es de #1475) | Hallazgo al medir #1538, sin script guardado; PERF-njobs-auto-first-fold (sección 13) |
@@ -381,8 +381,8 @@ Cerradas el 2026-11-20, cada una en la fila de su elemento: D-NP2 = (a') (BUG-ms
 Cómo se elige lo siguiente:
 
 1. **Lo que está en curso no adelanta a lo de un nivel superior**: espera su turno por nivel.
-   STUDY-fit-insample-binning (#1520), SEARCH-initial-trials (#1492) y la guía de #1476
-   (ISSUE-1131) son P3 y van después de P1 y P2.
+   SEARCH-initial-trials (#1492) y la guía de #1476 (ISSUE-1131) son P3 y van después de
+   P1 y P2.
 2. **Las decisiones (sección 10) se abren en cuanto se sabe que hacen falta**: cuestan días de
    calendario, no esfuerzo. Primero las que bloquean un P1 o un P2: D-BUG02 y
    D-SKIPFOLDS. D-FAR ya no bloquea ningún P2: las decisiones de FOUND-plan-02 y 03 están
@@ -503,8 +503,7 @@ orden de la subsección "Rendimiento y numpy interno".
   `set_in_sample_residuals` y la división one-step-ahead). Interferencia: el tope de filas
   de STUDY-fit-insample-binning, si se hace, cambia la predicción in-sample de `fit`, así
   que va antes o después de MAINT-ms-fit-numpy-estimator, que toca ese `fit`, no a la vez
-  (la PR #1520 abierta solo cambia `_validation.py` y no interfiere, comprobado el
-  2026-11-20).
+  (la parte ya fusionada, #1520, solo cambia `_validation.py` y no interfiere).
 - **C3. Foundation afinados:** BUG-04, después FOUND-adapter-arg y FOUND-finetune-small; también
   después de BUG-04, FOUND-moirai-context-length y QW-05 (y tras este, FOUND-skops).
   FOUND-adapter-arg convive con la tabla de ids no soportados de FOUND-plan-02: no en
@@ -550,7 +549,7 @@ orden de la subsección "Rendimiento y numpy interno".
   BUG-rollingfeatures-nan (misma clase: fija antes el comportamiento con NaN y
   `min_periods`); si va antes que PERF-ms-train-pandas3, el punto (2) de esta solo queda
   para las window features propias. PERF-ms-binner-batch va después de
-  STUDY-fit-insample-binning (#1520 y el tope de filas por serie): el tope cambia las
+  STUDY-fit-insample-binning (el tope de filas por serie): el tope cambia las
   filas con las que se ajustan los binners, y conviene vectorizar sobre el comportamiento
   ya fijado. Las dos ganancias se suman: el tope reduce las filas, y la vectorización, el
   coste fijo por serie, que ya domina con unas 300 filas.
@@ -1151,6 +1150,16 @@ Se vacía al publicar la 0.28.0. Todo fusionado en `0.28.x`.
   agente para un adaptador baja de 18.122 a entre 8.417 y 9.513. `--check` comprueba que
   cada adaptador de `_ADAPTER_REGISTRY` tenga su fichero y falla por encima de 6.500 tokens
   en un `SKILL.md` y de 5.500 en una referencia; `--tokens` muestra la tabla.
+- PERF-backtesting-skip-fit-binning (la parte sin cambio de resultados de
+  STUDY-fit-insample-binning): #1520 (el backtesting con intervalos y
+  `use_in_sample_residuals=False` no predice sobre `X_train` en cada ajuste, salvo con
+  `ForecasterRnn`; mismos resultados). Antes de fusionarla se le fusionó `0.28.x` y, el
+  2026-12-10, se comprobó la identidad de resultados en 452 escenarios y que la excepción
+  de `ForecasterRnn` sigue haciendo falta tras #1515. La predicción que se omite es del 0
+  al 8 % del `fit` con una serie y del 5 al 13 % con 100 series en un Apple M5 de 10
+  núcleos (del 9 al 19 % en el contenedor Linux de 4 núcleos del primer benchmark); el
+  backtesting completo no se pudo medir allí por la carga de la máquina. Lo que queda, el
+  tope de filas, en STUDY-fit-insample-binning.
 
 ---
 
