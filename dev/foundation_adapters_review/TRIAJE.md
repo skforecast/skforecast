@@ -65,7 +65,9 @@ En conjunto:
   de 03), 28 se pueden tomar ya, 3 hay que replantearlas (D12, D15 y D24) y 3 esperan a
   repetir la evidencia con la versión nueva del backend (D18, D23 y D25). Antes de la
   revisión de 02 y 03 eran 19, 4 (con D29) y 7 (con D30 a D33). Quedan 3 decisiones sin id
-  (sección 4 del README): la cuarta, el checkpoint de TS-ICL, es ya D34.
+  (sección 4 del README): la cuarta, el checkpoint de TS-ICL, es ya D34. Después de este
+  triaje, el mismo día, el mantenedor tomó las 13 de los planes 02 y 03 (entre ellas D-VER,
+  con la opción (b)): quedan 21 abiertas, 15 de las cuales se pueden tomar ya.
 - **D-VER es la decisión que más planes desbloquea**: 04, 05, 06, 07, 08 y 09 tienen una
   propuesta que depende de su forma, y ya hay cuatro adaptadores con su propia comprobación
   de versión.

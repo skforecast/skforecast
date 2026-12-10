@@ -1,20 +1,23 @@
 # 02. Cambios comunes en FoundationModel y el registro
 
 > **Revisión a fondo del 2026-12-09.** Este plan sustituye al del 2026-11-06 (se lee con `git show 923fa3152:dev/foundation_adapters_review/02_common.md`). Está escrito contra `0.28.x` en `923fa3152`, con 14 adaptadores, y con la evidencia repetida ese día (`evidence/cross_cutting/*_2026-12-09.log`). Las seis propuestas siguen vigentes. Lo que cambia: 3.1 tiene medidas de 9 backends en lugar de 3; 3.2 incluye un repo ONNX nuevo y el listado de los 15 prefijos; 3.4 pasa de "helper sin tocar adaptadores" a "helper que sustituye tres comprobaciones copiadas"; 3.5 se propone sacarla a la fila MAINT-warnings-stacklevel; y la traducción de cuantiles de TS-ICL ya no depende de 3.3.
+>
+> **Decisiones tomadas el 2026-12-09** (sección 6): D11 = (b), D-REG = (a), D-Q = (a) y D-VER = (b); además, 3.5 sale de este plan y se autoriza a tocar `_t0.py` en 3.4. Las secciones 3 a 7 describen ya la opción elegida. El cambio mayor respecto al texto de la revisión es 3.1: las series con el contexto sin valores observados no dan error, se devuelven con NaN y un aviso.
 
 - **Ramas propuestas** (propuesta, por valorar; todas desde `origin/0.28.x` con `--no-track`):
-  1. `fix/foundation-all-nan-context`: 3.1. Es la única propuesta de prioridad alta, no depende de las demás y solo espera a D11.
+  1. `fix/foundation-all-nan-context`: 3.1. Es la única propuesta de prioridad alta y no depende de las demás.
   2. `chore/foundation-backend-version-check`: 3.4. La necesitan 03 (TSI-P4) y los planes 04 a 09.
   3. `fix/foundation-common-guards`: 3.2, 3.3 y 3.6.
-  4. 3.5 sale de este plan hacia la fila MAINT-warnings-stacklevel del roadmap (rama `chore/foundation-warning-stacklevel`).
+  4. 3.5 sale de este plan hacia la fila MAINT-warnings-stacklevel del roadmap (rama `chore/foundation-warning-stacklevel`); decidido el 2026-12-09.
 
   Si se prefiere un solo PR, 3.1 a 3.4 y 3.6 caben juntos en `fix/foundation-common-guards`: tocan funciones distintas.
-- **Prioridad**: alta para 3.1 (predicciones absurdas o ceros sin aviso en seis backends y errores crípticos en dos); media para 3.2, 3.3 y 3.4; baja para 3.5 y 3.6.
-- **Adaptadores afectados**: todos, a través del código común. 3.4 edita además `_t0.py`, `_chakrats.py`, `_ciproto.py` (sustituye su comprobación de versión por el helper) y `_tabicl.py` (comillas del mensaje de instalación).
+- **Prioridad**: alta para 3.1 (predicciones absurdas o ceros sin aviso en seis backends y errores crípticos en dos); media para 3.2, 3.3 y 3.4; baja para 3.6.
+- **Adaptadores afectados**: todos, a través del código común. 3.4 edita además `_t0.py`, `_chakrats.py`, `_ciproto.py` (sustituye su comprobación de versión por el helper), `_timeh2o.py` (adopta el helper) y `_tabicl.py` (comillas del mensaje de instalación).
 - **Ficheros afectados**:
   - `skforecast/foundation/_foundation_model.py` (`FoundationModel.predict` y su docstring): 3.1, 3.3, 3.6.
   - `skforecast/foundation/_adapters/__init__.py` (`_resolve_adapter`, tabla nueva, `import re`): 3.2.
-  - `skforecast/foundation/_utils.py` (helpers nuevos): 3.1, 3.4; `_warn_if_non_commercial` y `_resolve_torch_device`: 3.5.
+  - `skforecast/foundation/_utils.py` (helpers nuevos): 3.1, 3.4.
+  - `skforecast/foundation/_adapters/`: `_t0.py`, `_chakrats.py`, `_ciproto.py`, `_timeh2o.py` y `_tabicl.py`: 3.4.
   - `skforecast/model_selection/_validation.py` (solo un comentario): 3.1.
   - Tests de `skforecast/foundation/tests/tests_foundation_models/` y `tests_forecaster_foundation/test_predict.py`.
   - `docs/user_guides/foundation-forecasting-with-heterogeneous-series.ipynb` (solo celdas markdown), `skills/foundation-forecasting/SKILL.md`, `tools/ai/llms-base.txt`, `docs/releases/releases.md`.
@@ -24,7 +27,7 @@
   - 04 a 09: usan el helper de 3.4 para declarar y comprobar su mínimo.
   - 04 (T25-P3) y 09 (NORI-P1): sus ids no soportados quedan resueltos en 3.2.
   - 07: TAB-P2 queda resuelto en 3.3 si D-Q se resuelve con (a).
-- **Solapes con otras filas del roadmap**: 3.2 con FOUND-adapter-arg (las dos cambian `_resolve_adapter`: seguidas, no en paralelo); 3.5 con MAINT-warnings-stacklevel (es su parte de foundation); X-5 con MAINT-numpy-timedelta-warning (ver 3.7).
+- **Solapes con otras filas del roadmap**: 3.2 con FOUND-adapter-arg (las dos cambian `_resolve_adapter`: seguidas, no en paralelo); 3.5 se hace en MAINT-warnings-stacklevel (es su parte de foundation); X-5 con MAINT-numpy-timedelta-warning (ver 3.7).
 - **Cierra issue**: ninguna de skforecast.
 
 ## 1. Estado en la revisión (2026-12-09)
@@ -82,6 +85,19 @@ Los ids X-n son los del informe (`evidence/diagnosis_report.md`, sección 3.10);
 
   Sin medir el 2026-12-09: Moirai-2 (en noviembre, cuantiles en torno a 0 con uni2ts 2.0.0, que no ha cambiado), TabPFN-TS, TiRex-2, ci-proto y T0.
 
+  Ningún backend devuelve NaN por sí mismo, y los dos probados tampoco predicen de forma útil sin observaciones aunque tengan de dónde aprender (`all_nan_cold_start.py`, `all_nan_cold_start_2026-12-09.log`; medido al decidir D11). Tres series del mismo proceso (nivel 55, una covariable binaria que suma 10), una de ellas con la ventana toda NaN, 24 pasos, MAE frente a los valores reales:
+
+  | Caso | Serie sin observaciones | Series sanas |
+  |:--|:--|:--|
+  | Chronos-2 small (2.3.2), sin exog | mediana entre -1.2 y -0.4, MAE 55.8, ancho medio entre q0.1 y q0.9 de 1.8e5 | MAE 5.0 y 5.1 |
+  | Chronos-2 small, con exog | mediana entre -0.6 y 0.7, MAE 55.0, ancho 1.3e5 | MAE 2.2 y 3.1 |
+  | Chronos-2 small, `cross_learning=True`, sin exog | mediana entre -1.0 y -0.3, MAE 55.6, ancho 9.0e4 | MAE 4.8 y 5.1 |
+  | Chronos-2 small, `cross_learning=True`, con exog | mediana entre -1.0 y 0.7, MAE 55.0, ancho 626 | MAE 3.0 y 3.3 |
+  | TabICL (2.2.0), sin exog | mediana entre 0.000 y 0.021, MAE 54.9 | MAE 4.5 y 4.9 |
+  | TabICL (2.2.0), con exog | mediana entre -0.001 y 0.027, MAE 54.9 | MAE 0.7 |
+
+  El MAE de la serie sin observaciones es igual a su nivel: el modelo predice cero. Ni la covariable ni las otras series le dan la escala, aunque a las series sanas la covariable sí les ayuda. Sin probar con exog ni con series relacionadas: los otros siete backends medidos y los cinco sin instalar.
+
   El comentario de `skforecast/model_selection/_validation.py:3465-3467` afirma que "an all-NaN context is rejected on the user-facing path", lo cual es falso. `backtesting_foundation` sí salta esas series en cada fold (filtro de `:3480`; test `test_output_backtesting_foundation_series_skipped_when_context_window_all_nan`, `test_backtesting_foundation.py:1530`). La guía de series heterogéneas dice "A context window that is entirely NaN is rejected" (celda 2).
 - **TV-2** [probado] En TimesFM 2.5 el fallo es el de la tabla. skforecast exige numpy >=2.0, así que la rama "numpy < 2.2 rellena con ceros" de noviembre solo afecta a numpy 2.0 y 2.1 (no repetida).
 - **X-2** [probado] `FoundationModel.predict` solo comprueba el tipo de la lista y `0 <= q <= 1` (`FM:1201-1211`) y reenvía los niveles con su tipo (`FM:1377`): `[0, 0.5, 1]` llega al backend como `['int', 'float', 'int']` y `numpy.float32` como `float32` (`probe_shared_2026-12-09.log`, sección 2). De los 9 backends probados con sus pesos, **solo TabICL** (2.2.0) lo rechaza: `ValueError: Quantiles must be a list of floats` con `numpy.float32` y con `[0, 0.5, 1]`, mientras acepta `[0.0, 0.5, 1.0]` y `numpy.float64` (`quantile_types_backends_2026-12-09.log`). Los demás aceptan `float32`; los que tienen rejilla fija rechazan 0 y 1 por no estar en ella, no por el tipo. En todos, las columnas con `float32` se llaman `q_0.10000000149011612` y `q_0.8999999761581421`: el nombre lo produce el f-string de `FM:1401`.
@@ -116,9 +132,9 @@ Los ids X-n son los del informe (`evidence/diagnosis_report.md`, sección 3.10);
 
 ## 3. Cambios a implementar
 
-### 3.1 CHR-P1 / MOI-P5 / TV-2 (X-1): rechazar en FoundationModel las ventanas de contexto sin valores observados
+### 3.1 CHR-P1 / MOI-P5 / TV-2 (X-1): no enviar al backend las series cuyo contexto no tiene valores observados
 
-- **Qué.** En `FoundationModel.predict`, entre el final del bloque de `levels` (`FM:1253`) y el comienzo del bloque de exog (`FM:1255`), comprobar que el contexto de cada serie que se va a predecir tiene al menos un valor observado. En ese punto los tres caminos ya han confluido (contexto guardado en `fit`, `context` del usuario y `check_inputs=False`), `context` es un `dict[str, pd.Series]` en todos y `series_names_in` ya está restringido por `levels`. Con la opción (a) de D11:
+- **Qué.** En `FoundationModel.predict`, entre el final del bloque de `levels` (`FM:1253`) y el comienzo del bloque de exog (`FM:1255`), separar las series cuyo contexto no tiene ningún valor observado. En ese punto los tres caminos ya han confluido (contexto guardado en `fit`, `context` del usuario y `check_inputs=False`), `context` es un `dict[str, pd.Series]` en todos y `series_names_in` ya está restringido por `levels`. Esquema (D11 = (b)):
 
   ```python
   series_without_observations = [
@@ -126,25 +142,40 @@ Los ids X-n son los del informe (`evidence/diagnosis_report.md`, sección 3.10);
       for series_name in series_names_in
       if not context[series_name].notna().any()
   ]
-  if series_without_observations:
+  if len(series_without_observations) == len(series_names_in):
       raise ValueError(
-          f"The context of series {series_without_observations} has no "
-          f"observed values: the observations used as context (the last "
+          f"None of the series to predict has observed values in its context: "
+          f"the observations used as context (the last "
           f"`context_length`={self.context_length} at most) are all NaN. Use a "
-          f"larger `context_length`, impute the series or exclude them with "
-          f"`levels`."
+          f"larger `context_length` or impute the series."
+      )
+  if series_without_observations:
+      warnings.warn(
+          f"Series {series_without_observations} have no observed values in "
+          f"their context: the observations used as context (the last "
+          f"`context_length`={self.context_length} at most) are all NaN. They "
+          f"are not sent to the model and their predictions are NaN. Use a "
+          f"larger `context_length`, impute them or exclude them with `levels`.",
+          MissingValuesWarning
       )
   ```
 
-  - Conviene extraerlo a un helper privado de `FU` (por ejemplo `_check_context_has_observations`) para probarlo aislado.
-  - Con `check_inputs=False`, `predict` no recorta el contexto (`FM:1230-1233`): lo recorta el backtesting antes (`_validation.py:3472`). Por eso el mensaje dice "at most" y no afirma que la ventana mida `context_length`.
-  - Tiene que ir antes de `FM:1309-1320` (`supports_nan_in_series`), para que gane el error nuevo; el test `test_predict_ValueError_when_context_has_nan_and_adapter_does_not_support_it` (`TFM/test_predict.py:674`) no se ve afectado, porque su serie tiene valores observados.
-  - `fit` no cambia. En el backtesting la comprobación nunca salta: el filtro de `_validation.py:3480` descarta esas series antes.
-  - Corregir el comentario de `_validation.py:3465-3467`: `FoundationModel.predict` rechaza esas series en todos los caminos, y el backtesting las filtra antes para saltarlas en el fold en lugar de fallar.
-- **Por qué.** X-1, TV-2, CHR-F4, MOI-F12, TSI-F24. `.claude/rules/foundation.md` pide que el tratamiento genérico viva una vez en `FoundationModel`.
-- **Riesgo.** Bajo. Solo afecta a entradas que hoy dan valores sin sentido, ceros o un error críptico. Con varias series, la opción (a) hace fallar toda la llamada, como ya ocurre en TimesFM 2.5, TS-ICL y Nori; en los otros seis backends probados, quien hoy recibe predicciones válidas para las demás series tendrá que usar `levels` o corregir los datos.
-- **Rompe compatibilidad.** Sí, solo para esas entradas. Va en la nota de versión y en "Before upgrading".
-- **Decisión.** D11. Con (b) el cambio es otro: excluir esas series de las llamadas al adaptador, rellenar sus filas con NaN y emitir un `MissingValuesWarning` que las nombre (es lo que hace el backtesting al saltarlas). Con (c) solo se corrigen el comentario y los textos.
+  - Las series sin observaciones no se pasan al adaptador: quedan fuera de la agrupación por firma de exog (`FM:1327-1331`) y de las llamadas. Al montar la salida, sus filas llevan NaN en todas las columnas de predicción (`pred` o `q_*`), en la posición que les corresponde por el orden de `series_names_in`. La forma de la salida no cambia: `steps` filas por cada serie pedida.
+  - Si ninguna serie de la llamada tiene valores observados (incluido el caso de una sola serie), `ValueError`: una salida toda NaN con un aviso sería peor que un error.
+  - Es un esquema, no un prototipo: no se ha escrito ni ejecutado. Al implementarlo hay que resolver y probar:
+    1. si la exog de las series excluidas se sigue validando (propuesta, por valorar: no se valida ni se agrupa, como si `levels` las hubiera dejado fuera);
+    2. cómo llegan las filas NaN a la salida de `ForecasterFoundation.predict`, `predict_quantiles` y `predict_interval`;
+    3. que el aviso se emite una sola vez por llamada, con todas las series, y que su `stacklevel` señala la línea del usuario por `FoundationModel.predict` y por `ForecasterFoundation.predict` (con `_find_stack_level()`, ver 3.5).
+  - Conviene extraer la detección a un helper privado de `FU` (por ejemplo `_series_without_observations`, que devuelve la lista) para probarla aislada.
+  - Con `check_inputs=False`, `predict` no recorta el contexto (`FM:1230-1233`): lo recorta el backtesting antes (`_validation.py:3472`). Por eso los mensajes dicen "at most" y no afirman que la ventana mida `context_length`.
+  - Tiene que ir antes de `FM:1309-1320` (`supports_nan_in_series`); el test `test_predict_ValueError_when_context_has_nan_and_adapter_does_not_support_it` (`TFM/test_predict.py:674`) no se ve afectado, porque su serie tiene valores observados.
+  - `fit` no cambia. En el backtesting el aviso nuevo nunca salta: el filtro de `_validation.py:3480` descarta esas series antes de llamar a `predict`, y el aviso propio del backtesting las nombra por fold. Queda una diferencia buscada: el backtesting omite las filas de esas series en el fold, y `predict` las devuelve con NaN.
+  - Corregir el comentario de `_validation.py:3465-3467`: `FoundationModel.predict` no rechaza esas series, las devuelve con NaN y un aviso (y lanza un error solo si no queda ninguna); el backtesting las filtra antes para no predecirlas en el fold.
+  - `NoriAdapter` conserva su comprobación propia (`AD/_nori.py:455-460`): cubre además las filas con NaN en las covariables, que la central no mira, y en ese caso sigue fallando toda la llamada.
+- **Por qué.** X-1, TV-2, CHR-F4, MOI-F12, TSI-F24. `.claude/rules/foundation.md` pide que el tratamiento genérico viva una vez en `FoundationModel`. Los modelos foundation se usan sobre todo con muchas series: una serie con un tramo final de NaN más largo que `context_length` (un producto descatalogado, un sensor caído) no debe impedir la predicción de las demás. Es también el precedente del paquete cuando lo que falla es la ventana y no la serie entera: los forecasters de ML avisan con `MissingValuesWarning` y siguen (`check_predict_input`, `skforecast/utils/utils.py:1968-1974`), y los backtesting multiserie saltan la serie y avisan. Y al no enviar la serie al backend desaparece su efecto sobre las sanas, medido en ChakraTS (2.5e-03) y TimeH2O (3.8e-06).
+- **Riesgo.** Medio. La salida de `predict` pasa a poder contener NaN, que hoy nunca tiene: un agregado posterior (`sum`) los trata como cero si el usuario ignora el aviso. Frente a hoy es una mejora en los nueve backends medidos (cuantiles de ±1e5, ceros, o toda la llamada fallida). Es más código que un `ValueError` y no está prototipado.
+- **Rompe compatibilidad.** Cambia el resultado solo para esas entradas. Donde había valores sin sentido o ceros hay NaN y un aviso; en TimesFM 2.5, TS-ICL y Nori, donde fallaba toda la llamada, se predicen las series sanas; y con una sola serie (o todas) sin observaciones hay un `ValueError` donde seis backends devolvían valores. Va en la nota de versión y en "Before upgrading".
+- **Decisión.** D11 = (b), tomada el 2026-12-09, con las filas a NaN (no omitidas) y `ValueError` cuando no queda ninguna serie que predecir. La recomendación inicial del plan era (a), un `ValueError` que nombrara las series; se cambió al valorar el uso con muchas series. Se reabriría si apareciera un backend que predijese de forma útil sin observaciones (arranque en frío), con un atributo de capacidad del adaptador: Chronos-2 y TabICL no lo hacen (X-1), y en los demás no se ha medido.
 
 ### 3.2 NORI-P1 / T0-P5 / T25-P3 (X-3): tabla central de ids no soportados, consultada antes de los prefijos
 
@@ -170,7 +201,7 @@ Los ids X-n son los del informe (`evidence/diagnosis_report.md`, sección 3.10);
 - **Por qué.** X-3, NORI-F5, T0-F7, T25-F8.
 - **Riesgo.** Bajo: solo afecta a ids que hoy fallan más tarde. Instanciar directamente una clase de adaptador sigue pasando `_validate_model_id_prefix` (`FU:38`); no es un camino documentado.
 - **Rompe compatibilidad.** No: esos ids ya fallaban.
-- **Decisión.** D-REG. Con D9 opción A (prefijo exacto para TimesFM 2.5, plan 04) la entrada de TimesFM sale de la tabla.
+- **Decisión.** D-REG = (a), tomada el 2026-12-09. Si D9 (plan 04, pendiente) se resuelve con la opción A (prefijo exacto para TimesFM 2.5), la entrada de TimesFM sale de la tabla.
 - **Coordinación con FOUND-adapter-arg.** Esa fila añade un argumento `adapter` a `FoundationModel` para cargar checkpoints propios. Si se implementa, la tabla solo debe consultarse cuando el adaptador se resuelve por prefijo: con `adapter` explícito el usuario ya ha dicho qué quiere cargar.
 
 ### 3.3 TAB-P2 (X-2): niveles de cuantil a `float` antes de llamar al adaptador
@@ -179,7 +210,7 @@ Los ids X-n son los del informe (`evidence/diagnosis_report.md`, sección 3.10);
 - **Por qué.** X-2, TAB-F10. Es tratamiento genérico de la entrada, así que va en `FoundationModel` aunque hoy solo lo necesite un backend.
 - **Riesgo.** Mínimo: con `float(q)` las predicciones son idénticas a pedir niveles `float` [probado en noviembre con tabicl 2.2.0, `evidence/tabicl/proto_fixes.log`]. Con tabicl 2.2.1 no se ha repetido.
 - **Rompe compatibilidad.** No.
-- **Decisión.** D-Q. Con (b) el cambio se hace solo en `TabICLAdapter` y pasa a 07. Subdecisión que sigue abierta: mantener los nombres de columna pedidos (recomendado) o normalizar los de `float32` a su forma corta (`q_0.1`), que cambiaría columnas visibles.
+- **Decisión.** D-Q = (a), tomada el 2026-12-09, manteniendo los nombres de columna que resultan de los niveles pedidos: los de `float32` no se normalizan a su forma corta (`q_0.1`).
 
 ### 3.4 X-4: comprobación común de la versión mínima del backend y comando de instalación entrecomillado
 
@@ -228,25 +259,27 @@ Los ids X-n son los del informe (`evidence/diagnosis_report.md`, sección 3.10);
   1. Los dos helpers y sus tests.
   2. Sustituir por `_check_backend_version(type(self))` las tres comprobaciones iguales: `AD/_t0.py:429-446`, `AD/_chakrats.py:624-641` y `AD/_ciproto.py:681-698`, en el mismo punto (después del `import` del backend y antes de `_warn_if_non_commercial` o de cargar pesos). Sus `import re` quedan sin uso si no se usan en otra parte del módulo: comprobarlo. Sus tests no deben necesitar cambios.
   3. Entrecomillar el mensaje de "no instalado" de `TabICLAdapter` (`AD/_tabicl.py:464-467`) con `_pip_install_command`: es el único que falla hoy en un shell habitual.
-- **Fuera de este PR:** `TimesFM3Adapter` (su comprobación es distinta y va con el plan 04); declarar mínimos nuevos y adoptar el helper en Chronos, Moirai, TabICL, TabPFN-TS, Nori y TS-ICL (cada plan, con su decisión: D8, D12, D15, D19, D20, D24, D32); los mensajes sin comillas de Chronos, Moirai, Nori, TS-ICL y TiRex-2 (inofensivos mientras no declaren `>=` ni corchetes). `TimeH2OAdapter` declara `h2ofm>=0.43` y no lo comprueba: adoptar el helper es una línea y un test; no tiene plan propio, así que puede entrar aquí si se quiere (propuesta, por valorar).
+  4. `TimeH2OAdapter`, que declara `h2ofm>=0.43` y no lo comprueba: llamar a `_check_backend_version(type(self))` en `_load_model`, después del `import` de `h2ofm` (`AD/_timeh2o.py:729`) y antes de `_warn_if_non_commercial` (`:737`), con su test. No tiene plan propio, por eso entra aquí.
+- **Fuera de este PR:** `TimesFM3Adapter` (su comprobación es distinta y va con el plan 04); declarar mínimos nuevos y adoptar el helper en Chronos, Moirai, TabICL, TabPFN-TS, Nori y TS-ICL (cada plan, con su decisión: D8, D12, D15, D19, D20 y D24, pendientes, y D32, tomada); los mensajes sin comillas de Chronos, Moirai, Nori, TS-ICL y TiRex-2 (inofensivos mientras no declaren `>=` ni corchetes).
 - **Por qué.** X-4. Hay tres copias de la misma lógica, con dos rarezas, y los planes 03 a 09 añadirían una más cada uno.
-- **Riesgo.** Bajo. Los tres adaptadores cambian de comportamiento solo en los casos límite citados. Quien llevó #1478 (T0) debería revisar el cambio de `_t0.py`.
+- **Riesgo.** Bajo. Los tres adaptadores cambian de comportamiento solo en los casos límite citados, ninguno de T0. `TimeH2OAdapter` pasa a lanzar un `ImportError` con `h2ofm` por debajo de 0.43, donde hoy falla más tarde o de otra forma (sin probar). La sustitución no está hecha: que los tests actuales de T0, ChakraTS y ci-proto pasen sin cambios es lo esperado, no algo ejecutado, y no se ha probado con `tfc-t0`, `continuousintelligence` ni `tirex-2` reales.
 - **Rompe compatibilidad.** No.
-- **Decisión.** D-VER. Con (a) este apartado se reduce a `_pip_install_command`; con (c) desaparece. Subdecisiones: derivar el mínimo de `backend_package` (recomendado) o pasarlo como argumento; aceptar versiones preliminares del mínimo (recomendado, es lo que hacen hoy T0, ChakraTS y ci-proto) o seguir PEP 440 de forma estricta.
+- **Decisión.** D-VER = (b), tomada el 2026-12-09, con el mínimo derivado de `backend_package`, las versiones preliminares del mínimo aceptadas y `TimeH2OAdapter` dentro del alcance. El mismo día el mantenedor autorizó tocar `_t0.py` en este PR: la actualización de T0 que llevaba otra persona del equipo terminó en #1478, y quien la llevó revisa ese cambio.
 
 ### 3.5 MOI-V1 (X-6): `stacklevel` dinámico en los avisos de foundation
 
 - **Estado.** El paso 1 del plan de noviembre (trasladar el helper a `skforecast/utils`) está hecho: `_find_stack_level` (`skforecast/utils/_warnings.py:104`). Quedan los pasos 2 y 3 y los demás valores fijos.
-- **Propuesta (por valorar): sacarla de este plan** y hacerla como la parte de foundation de la fila MAINT-warnings-stacklevel del roadmap, en un PR propio (`chore/foundation-warning-stacklevel`) que cambie los 19 valores fijos de una vez. Motivo: arreglar solo `_warn_if_non_commercial` y `_resolve_torch_device` deja los otros 17 igual de mal, y el cambio no tiene relación con las guardas de este plan.
-- **Qué** (donde se haga):
+- **Decidido el 2026-12-09: sale de este plan** y se hace como la parte de foundation de la fila MAINT-warnings-stacklevel del roadmap, en un PR propio (`chore/foundation-warning-stacklevel`) que cambia los 19 valores fijos de una vez. Motivo: arreglar solo `_warn_if_non_commercial` y `_resolve_torch_device` deja los otros 17 igual de mal, y el cambio no tiene relación con las guardas de este plan. Ese PR no espera al resto del paquete: la parte de foundation ya está medida.
+- **Qué** (se conserva aquí como especificación de ese PR):
   1. `_warn_if_non_commercial` (`FU:465`): `stacklevel=_find_stack_level()`, calculado dentro de la función.
   2. `_resolve_torch_device` (`FU:821-866`): `stacklevel: int | None = None` y, con `None`, `_find_stack_level()`. Quitar los valores explícitos de sus cuatro llamadas: Moirai 7 (`AD/_moirai.py:420`), Timestral 6 (`AD/_timestral.py:805`), TimeH2O 6 (`AD/_timeh2o.py:748`) y ci-proto 6 (`AD/_ciproto.py:707`).
   3. Los demás: `FU:671` (4); `FM:710` (2), `FM:823` (5), `FM:983` (4), `FM:1069` (3), `FM:1220` (3), `FM:1264` (3); `_forecaster_foundation.py:743` (2); `AD/_tabicl.py:400` (3), `AD/_tabpfn.py:439` (3), `AD/_nori.py:430` (3), `AD/_timestral.py:758` (5) y `AD/_timeh2o.py:698` (5).
+  - El aviso nuevo de 3.1 nace ya con `_find_stack_level()`, sea cual sea el orden de los dos PR.
   - `warnings.warn(skip_file_prefixes=...)` sigue sin servir: exige Python 3.12 y skforecast admite 3.11.
 - **Por qué.** X-6, MOI-V1, MOI-F13, TSI-F25.
 - **Riesgo.** Nulo para las predicciones; cambia el fichero y la línea que muestra el aviso. `test_MoiraiAdapter_ensure_forecast_obj_calls_to_with_resolved_device` comprueba `kwargs["stacklevel"] == 7` (`TFM/test_device_handling.py:339`) y hay que cambiarlo. Los dos tests que comprueban `filename == __file__` (`TFM/test_TimestralAdapter.py:848`, `TFM/test_TimeH2OAdapter.py:1065`) deben seguir pasando. Los filtros de avisos por módulo que tenga el usuario pueden dejar de coincidir.
 - **Rompe compatibilidad.** No.
-- **Decisión.** Ninguna de D-FAR. Dónde se hace es una decisión de organización del roadmap.
+- **Decisión.** Ninguna de D-FAR. Dónde se hace era una decisión de organización del roadmap, tomada el 2026-12-09: en la fila MAINT-warnings-stacklevel.
 
 ### 3.6 X-8: separar en los textos comunes "no recibe la exog de otras series" de "la salida es idéntica a predecirla sola"
 
@@ -263,7 +296,7 @@ Los ids X-n son los del informe (`evidence/diagnosis_report.md`, sección 3.10);
 | Id (cross_cutting.md) | Dónde se implementa | Nota del 2026-12-09 |
 |:--|:--|:--|
 | X-1, X-2, X-3, X-4, X-8 | **Este plan** (3.1 a 3.4 y 3.6) | |
-| X-6 (XC-8) | Fila **MAINT-warnings-stacklevel** (3.5) | Propuesta, por valorar |
+| X-6 (XC-8) | Fila **MAINT-warnings-stacklevel** (3.5) | Decidido el 2026-12-09 |
 | X-5 (XC-9), `pd.Timedelta(days=n)` | Fila **MAINT-numpy-timedelta-warning** | Con pandas 3.1.1 y numpy 2.5.5 ya no avisa (`probe_shared_2026-12-09.log`, sección 5); avisaba con pandas 2.3.3. Sale de los planes 07 y 08 si la fila va antes |
 | X-7 (XC-4), avisos ocultos por `redirect_stderr` | **07** (`AD/_tabicl.py:418-422`, `AD/_tabpfn.py:457-461`), adoptado por 08 | Sin cambios |
 | Validación central contra `supported_quantiles` (XC-5) | Pospuesto (sección 8) | Hoy la llaman 7 adaptadores |
@@ -277,11 +310,12 @@ Los ids X-n son los del informe (`evidence/diagnosis_report.md`, sección 3.10);
 Ficheros bajo `TFM/` salvo que se indique otra ruta.
 
 - **`test_predict.py`** (3.1 y 3.3), con `FakePipeline` de `fixtures_chronos.py:8`:
-  - `test_predict_ValueError_when_context_window_has_no_observed_values`: contexto guardado en `fit` y `context` pasado en `predict`; serie única y multiserie (el mensaje nombra solo la serie afectada).
-  - `test_predict_no_error_when_series_without_observations_is_excluded_by_levels`.
-  - `test_predict_ValueError_when_context_window_has_no_observed_values_and_check_inputs_False`.
+  - `test_predict_MissingValuesWarning_and_nan_predictions_when_context_window_has_no_observed_values`: multiserie, con el contexto guardado en `fit` y con `context` pasado en `predict`. El aviso nombra solo la serie afectada; sus filas son NaN (con `quantiles`, todas las columnas `q_*`); las de las demás series son iguales a predecirlas sin ella; y `FakePipeline` no recibe la serie afectada.
+  - `test_predict_ValueError_when_no_series_has_observed_values_in_context`: serie única, y multiserie con todas las series afectadas.
+  - `test_predict_no_warning_when_series_without_observations_is_excluded_by_levels`.
+  - Los dos primeros, también con `check_inputs=False`.
   - `test_predict_forwards_quantiles_as_float_to_adapter`: `[0, 0.5, 1]` y `[np.float32(0.1), np.float32(0.9)]`; los elementos de `FakePipeline.last_quantile_levels` son todos `float` y las columnas no cambian (`q_0`, `q_0.5`, `q_1`; `q_0.10000000149011612`, `q_0.8999999761581421`).
-- **`skforecast/foundation/tests/tests_forecaster_foundation/test_predict.py`**: `ForecasterFoundation.predict` propaga el `ValueError` de 3.1.
+- **`skforecast/foundation/tests/tests_forecaster_foundation/`** (`test_predict.py` y los de `predict_quantiles` y `predict_interval`): los tres métodos de `ForecasterFoundation` devuelven las filas NaN con el aviso de 3.1 y propagan el `ValueError` cuando no queda ninguna serie.
 - **`skforecast/model_selection/tests/tests_validation/test_backtesting_foundation.py`**: no se modifica; `test_output_backtesting_foundation_series_skipped_when_context_window_all_nan` (`:1530`) debe seguir pasando.
 - **`test_resolve_adapter.py`** (3.2):
   - Quitar el parámetro `google/timesfm-2.5-200m-flax` de `test_resolve_adapter_returns_correct_class` (`:35`; es el único sitio del repositorio, fuera de `dev/`, que usa un id de la tabla).
@@ -289,12 +323,13 @@ Ficheros bajo `TFM/` salvo que se indique otra ruta.
   - `test_resolve_adapter_resolves_supported_ids_sharing_an_unsupported_prefix`: los 8 ids que deben seguir resolviendo.
 - **`test_init.py`**, **`test_set_params.py`** y **`test_get_model_info.py`**: `FoundationModel("Synthefy/Nori-Causal")`, `set_params(model_id="google/timesfm-2.5-200m-flax")` y `get_model_info("theforecastingcompany/t0-gamma-onnx-fp16")` lanzan `ValueError` con el motivo.
 - **`test_utils.py`** (3.1 y 3.4):
-  - `_check_context_has_observations` (si se extrae): sin series afectadas no lanza nada; con una o varias, `ValueError` que las nombra.
+  - `_series_without_observations` (si se extrae): lista vacía sin series afectadas; con una o varias, sus nombres en el orden de entrada.
   - `_check_backend_version`, con `monkeypatch` de `importlib.metadata.version` y una clase de prueba con `backend_package = "fakepkg[extra]>=2.0"`: `ImportError` con el comando entrecomillado para una versión menor; sin error con la misma, una mayor, `"2.0.0rc1"`, `"2.0.0+cpu"`, sin metadatos (`PackageNotFoundError`) y con una versión que no se puede analizar; con `"fakepkg>=0.6,<0.7"` y `"0.7.0"`, `ImportError`; con un `backend_package` sin especificador o con URL no se llama a `importlib.metadata.version`.
   - `_pip_install_command`: siempre con comillas dobles, con y sin `-U`.
 - **Tests existentes de las tres comprobaciones** (deben pasar sin cambios): `test_T0Adapter.py:431` y `:492`, `test_ChakraTSAdapter.py:543`, `test_CIprotoAdapter.py:695`. Añadir los casos que cambian: `"0.3"` aceptado en ci-proto y `"0.1rc3"` rechazado en ChakraTS.
 - **`test_TabICLAdapter.py`**: el `ImportError` de "no instalado" contiene `"tabicl[forecast]"` entre comillas.
-- **3.5** (donde se haga): `test_warn_if_non_commercial_points_to_caller` (`record[0].filename == __file__`, como `test_ForecasterFoundation_Timestral_FeatureOutOfRangeWarning_points_to_user_call`, `test_TimestralAdapter.py:848`); `_resolve_torch_device` con MPS simulado apunta al llamador; cambiar la aserción de `test_device_handling.py:339`; un test directo de `_find_stack_level` en `skforecast/utils/tests/tests_warnings/`, que hoy no existe (solo lo cubren de forma indirecta los tests de `model_selection`).
+- **`test_TimeH2OAdapter.py`**: `ImportError` con `h2ofm` por debajo de 0.43 (`"0.42.0"`), y ninguno con `"0.43.0"`, `"0.43.0rc1"` ni sin metadatos, con `monkeypatch` de `importlib.metadata.version` como en `test_T0Adapter.py:431`.
+- **3.5** (en el PR de MAINT-warnings-stacklevel): `test_warn_if_non_commercial_points_to_caller` (`record[0].filename == __file__`, como `test_ForecasterFoundation_Timestral_FeatureOutOfRangeWarning_points_to_user_call`, `test_TimestralAdapter.py:848`); `_resolve_torch_device` con MPS simulado apunta al llamador; cambiar la aserción de `test_device_handling.py:339`; un test directo de `_find_stack_level` en `skforecast/utils/tests/tests_warnings/`, que hoy no existe (solo lo cubren de forma indirecta los tests de `model_selection`).
 - **Fakes**: no cambia ninguno. 07 hará que `FakeTabICLForecaster` (`fixtures_tabicl.py:8`) valide `isinstance(q, float)`.
 - **`tools/foundation_compat/`**: sin cambios (ningún backend cambia de firma ni de mínimo en este plan).
 - **Sondas de evidencia, antes y después** (desde la raíz del repositorio, con `PYTHONPATH=<raíz del repo>` si skforecast no está instalado en modo editable; un proceso por modelo):
@@ -304,6 +339,7 @@ Ficheros bajo `TFM/` salvo que se indique otra ruta.
   python $R/probe_shared.py
   python $R/version_check_semantics.py
   python $R/all_nan_context_backends.py <model_id>
+  python $R/all_nan_cold_start.py <model_id> [cross]
   python $R/quantile_types_backends.py <model_id>
   python $R/warning_locations.py <model_id> [--all-nan] [--dynamic]
   python dev/foundation_adapters_review/evidence/common/hub_info.py <autor> --prefix <prefijo>
@@ -315,27 +351,27 @@ Ficheros bajo `TFM/` salvo que se indique otra ruta.
 ## 5. Documentación y contexto de IA
 
 - **Docstrings.**
-  - `FoundationModel.predict`: en `quantiles`, que los niveles se pasan al backend como `float` de Python y que los nombres de columna conservan el valor pedido; en Notes (`FM:1169-1185`), que una serie cuyo contexto no tiene ningún valor observado lanza `ValueError` (3.1), y el matiz de X-8 (3.6).
+  - `FoundationModel.predict`: en `quantiles`, que los niveles se pasan al backend como `float` de Python y que los nombres de columna conservan el valor pedido; en Notes (`FM:1169-1185`), que una serie cuyo contexto no tiene ningún valor observado no se envía al modelo y se devuelve con NaN y un `MissingValuesWarning`, y que se lanza `ValueError` si ninguna lo tiene (3.1), y el matiz de X-8 (3.6); en Returns, que la salida puede contener NaN por ese motivo.
   - `_resolve_adapter`: tabla de ids no soportados.
   - Helpers nuevos de `FU`: docstring NumPy completo.
 - **`docs/user_guides/foundation-forecasting-with-heterogeneous-series.ipynb`** (solo markdown, sin reejecutar; 22 celdas, índices desde 0):
-  - Celda 2 ("In short"), fila del NaN en el target: con D11 (a) la frase "A context window that is entirely NaN is rejected" pasa a ser cierta; añadir "with a `ValueError` naming the series". Con (b), reescribirla.
-  - Celda 18 ("How it works"): tras "No backend can use a context window that is entirely NaN", añadir que `FoundationModel.predict` lo rechaza antes de llamar al backend.
-  - Celda 20, paso 5 ("NaN in the context is checked"): añadir que, para cualquier backend, un contexto sin valores observados lanza un `ValueError` que nombra la serie.
-  - Celda 21 ("Requirements common to every backend"), viñeta "A series cannot be **entirely NaN**": ampliarla a "nor can its last `context_length` observations".
+  - Celda 2 ("In short"), fila del NaN en el target: la frase "A context window that is entirely NaN is rejected" es falsa hoy y lo sigue siendo con D11 = (b). Reescribirla, por ejemplo: "A series whose context window is entirely NaN is not sent to the model: its predictions are NaN and a `MissingValuesWarning` names it".
+  - Celda 18 ("How it works"): tras "No backend can use a context window that is entirely NaN", añadir que `FoundationModel.predict` no envía esas series al backend y devuelve NaN para ellas.
+  - Celda 20, paso 5 ("NaN in the context is checked"): añadir que, para cualquier backend, una serie con el contexto sin valores observados se excluye de la llamada y se devuelve con NaN y un aviso que la nombra, y que si no queda ninguna serie se lanza un `ValueError`.
+  - Celda 21 ("Requirements common to every backend"), viñeta "A series cannot be **entirely NaN**": añadir que, si lo que es todo NaN son sus últimas `context_length` observaciones, la serie no se predice (NaN y aviso).
   - Celda 14 ("Backtesting") y `tools/ai/llms-base.txt:548`: describen cómo el backtesting salta esas series; siguen siendo ciertas y no cambian.
 - **`docs/user_guides/foundation-forecasting-models.ipynb`**: sin cambios en este plan.
 - **`skills/foundation-forecasting/SKILL.md`**:
   - Sección "Multi-Series (Global Zero-Shot Model)" (título en `:104`, cuerpo `:106-125`): una frase sobre el contexto sin valores observados.
   - `:129`: matiz de X-8.
   - Tras "The adapter is resolved automatically from the `model_id` prefix" (`:179`): "A few ids that match a prefix are rejected because they are not loadable forecasters: `Synthefy/Nori-Causal`, the ONNX exports of TFC-T0 and `google/timesfm-2.5-200m-flax` / `-transformers`".
-  - "Common Mistakes" (`:281`, puntos 1 a 11): un punto 12 sobre el `ValueError` cuando las últimas `context_length` observaciones de una serie son todas NaN.
+  - "Common Mistakes" (`:281`, puntos 1 a 11): un punto 12 sobre las predicciones NaN y el `MissingValuesWarning` cuando las últimas `context_length` observaciones de una serie son todas NaN.
 - **`tools/ai/llms-base.txt`**: `:542` (X-8 y la frase del contexto sin valores observados) y, tras la tabla de adaptadores (`:493-508`), la frase de ids rechazados.
 - **Regeneración**: skill `ai-context-sync`. No editar a mano `AGENTS.md`, `llms-full.txt` ni `docs/llms*.txt`.
 - **Nota de versión** (`docs/releases/releases.md`, sección de la versión en desarrollo, hoy 0.28.0; skill `release-note`). En **Fixed**:
 
   ```markdown
-  + <code>[FoundationModel]</code> and <code>[ForecasterFoundation]</code> passed to the backend, without any warning, a series whose last `context_length` observations were all NaN. Depending on the model, the forecast was meaningless (quantiles around ±1e5 with Chronos-2), all zeros (TimesFM 3.0, TabICL, Timestral, TimeH2O) or the whole call failed with an unclear error (TimesFM 2.5, TS-ICL). They now raise a `ValueError` naming those series. <code>[backtesting_foundation]</code> already skipped them in each fold and is unchanged. ([#PR](https://github.com/skforecast/skforecast/pull/PR))
+  + <code>[FoundationModel]</code> and <code>[ForecasterFoundation]</code> passed to the backend, without any warning, a series whose last `context_length` observations were all NaN. Depending on the model, the forecast was meaningless (quantiles around ±1e5 with Chronos-2), zeros or values close to zero (TimesFM 3.0, TabICL, Timestral, TimeH2O) or the whole call failed with an unclear error (TimesFM 2.5, TS-ICL). Those series are now left out of the call to the model: their predictions are NaN and a `MissingValuesWarning` names them, while the other series are predicted as usual. If no series has observed values in its context, a `ValueError` is raised. <code>[backtesting_foundation]</code> already skipped them in each fold and is unchanged. ([#PR](https://github.com/skforecast/skforecast/pull/PR))
 
   + Quantile levels given as integers (`quantiles=[0, 0.5, 1]`) or numpy `float32` are now passed to the backend as Python floats. TabICL rejected them with `Quantiles must be a list of floats`. The names of the prediction columns are unchanged. ([#PR](https://github.com/skforecast/skforecast/pull/PR))
 
@@ -347,48 +383,58 @@ Ficheros bajo `TFM/` salvo que se indique otra ruta.
   En el bloque "Before upgrading" (lista plana en la 0.28.0, `releases.md:37-61`):
 
   ```markdown
-  + <code>[FoundationModel]</code> and <code>[ForecasterFoundation]</code> raise a `ValueError` in `predict` when the last `context_length` observations of a series are all NaN, instead of returning meaningless forecasts: use a larger `context_length`, impute the series or exclude it with `levels`.
+  + <code>[FoundationModel]</code> and <code>[ForecasterFoundation]</code> return NaN predictions, with a `MissingValuesWarning`, for the series whose last `context_length` observations are all NaN, instead of meaningless forecasts, and raise a `ValueError` when no series has observed values in its context: use a larger `context_length`, impute the series or exclude them with `levels`.
   ```
 
-  El resto de 3.4 no lleva nota propia (es interno). Si 3.5 se hace, en **Changed**: "The `LicenseWarning` of foundation models with non-commercial weights now points to the line of the user's code instead of an internal line of skforecast."
+  El resto de 3.4 no lleva nota propia (es interno); si se quiere, una línea para `TimeH2OAdapter`, que pasa a comprobar `h2ofm>=0.43`. La nota de 3.5 va con su PR (fila MAINT-warnings-stacklevel), en **Changed**: "The `LicenseWarning` of foundation models with non-commercial weights now points to the line of the user's code instead of an internal line of skforecast."
 
-## 6. Decisiones pendientes
+## 6. Decisiones (tomadas el 2026-12-09)
 
-| Id | Decisión | Opciones | Recomendación | Impacto en el plan |
-|:--|:--|:--|:--|:--|
-| D11 | Contexto sin valores observados (X-1) | (a) `ValueError` que nombre las series; (b) aviso y predicción NaN para esas series, como hace el backtesting al saltarlas; (c) solo documentarlo | (a): coherente con el rechazo actual de las series enteramente NaN, y es lo que ya ocurre de hecho en TimesFM 2.5, TS-ICL y Nori. (b) es defendible para llamadas con muchas series | (a) es el código de 3.1; (b) cambia 3.1 (exclusión, relleno NaN y `MissingValuesWarning`), los tests, la nota de versión y la celda 2; (c) deja 3.1 en el comentario y los textos. **pendiente** |
-| D-REG | Ids aceptados por prefijo que no cargan (X-3) | (a) tabla central con motivo en `_resolve_adapter`; (b) comprobaciones en cada adaptador; (c) prefijos exactos; (d) documentar | (a), y (c) solo para TimesFM 2.5 si se prefiere (D9, de 04) | (a) es 3.2; (b) mueve el trabajo a 04, 09 y T0 y contradice `.claude/rules/foundation.md`. Ordenar con FOUND-adapter-arg. **pendiente** |
-| D-Q | Tipo de los niveles de cuantil (X-2) | (a) convertir a `float` en `FoundationModel`; (b) solo en `TabICLAdapter`. Subdecisión: mantener los nombres de columna pedidos o normalizar los de `float32` | (a), manteniendo los nombres. Hoy solo TabICL lo necesita, pero es tratamiento genérico de la entrada | (a) es 3.3; (b) mueve el cambio a 07. **pendiente** |
-| D-VER | Política de versión mínima (X-4) | (a) mínimo solo en `backend_package`; (b) además un helper común de comprobación en ejecución, que sustituye las tres copias actuales; (c) dejar las copias. Subdecisiones: mínimo derivado de `backend_package` o argumento explícito; aceptar o no las versiones preliminares del mínimo | (b), con el mínimo derivado de `backend_package` y aceptando preliminares (lo que hoy hacen T0, ChakraTS y ci-proto) | (b) es 3.4. Los mínimos concretos (D8, D12, D15, D19, D20, D24, D32) se deciden en cada plan. Es la decisión que más planes desbloquea: 03 a 09. **pendiente** |
+Las tomó el mantenedor el 2026-12-09. La columna "Recomendación" es la que hacía el plan antes de decidir; D11 es la única que difiere de ella.
 
-Relacionada, de otro plan: D9 (prefijo de TimesFM 2.5, plan 04) interactúa con D-REG.
+| Id | Decisión | Opciones | Recomendación | Decisión | Impacto en el plan |
+|:--|:--|:--|:--|:--|:--|
+| D11 | Contexto sin valores observados (X-1) | (a) `ValueError` que nombre las series; (b) aviso y predicción NaN para esas series, como hace el backtesting al saltarlas; (c) solo documentarlo | (a): coherente con el rechazo actual de las series enteramente NaN, y es lo que ya ocurre de hecho en TimesFM 2.5, TS-ICL y Nori. (b) es defendible para llamadas con muchas series | **(b)**, con las filas a NaN (no omitidas) y `ValueError` si no queda ninguna serie que predecir. Motivo: los modelos foundation se usan sobre todo con muchas series | 3.1 reescrita (exclusión, filas NaN y `MissingValuesWarning`), sus tests, la nota de versión y los textos de la guía |
+| D-REG | Ids aceptados por prefijo que no cargan (X-3) | (a) tabla central con motivo en `_resolve_adapter`; (b) comprobaciones en cada adaptador; (c) prefijos exactos; (d) documentar | (a), y (c) solo para TimesFM 2.5 si se prefiere (D9, de 04) | **(a)** | Es 3.2. Ordenar con FOUND-adapter-arg |
+| D-Q | Tipo de los niveles de cuantil (X-2) | (a) convertir a `float` en `FoundationModel`; (b) solo en `TabICLAdapter`. Subdecisión: mantener los nombres de columna pedidos o normalizar los de `float32` | (a), manteniendo los nombres. Hoy solo TabICL lo necesita, pero es tratamiento genérico de la entrada | **(a)**, manteniendo los nombres de columna | Es 3.3 |
+| D-VER | Política de versión mínima (X-4) | (a) mínimo solo en `backend_package`; (b) además un helper común de comprobación en ejecución, que sustituye las tres copias actuales; (c) dejar las copias. Subdecisiones: mínimo derivado de `backend_package` o argumento explícito; aceptar o no las versiones preliminares del mínimo | (b), con el mínimo derivado de `backend_package` y aceptando preliminares (lo que hoy hacen T0, ChakraTS y ci-proto) | **(b)**, con el mínimo derivado de `backend_package`, las versiones preliminares aceptadas y `TimeH2OAdapter` adoptando el helper en el mismo PR | Es 3.4. Los mínimos concretos (D8, D12, D15, D19, D20 y D24, pendientes; D32, tomada) se deciden en cada plan |
+
+Dos cuestiones que no son de D-FAR, resueltas el mismo día:
+
+- **`stacklevel` de los avisos de foundation (3.5)**: sale de este plan y se hace en la fila MAINT-warnings-stacklevel, en un PR propio con los 19 valores.
+- **`_t0.py` en el PR del helper (3.4)**: se puede tocar. La actualización de T0 que llevaba otra persona del equipo terminó en #1478; quien la llevó revisa el cambio.
+
+Lo que seguía sin comprobar cuando se tomaron: el contexto todo NaN y los tipos de cuantil en Moirai-2, TabPFN-TS, TiRex-2, ci-proto y T0; `tabicl` 2.2.1; los errores actuales de los ids de la tabla de D-REG (son de noviembre); y ninguno de los cuatro cambios está prototipado, tampoco la opción (b) de D11.
+
+Relacionada, de otro plan: D9 (prefijo de TimesFM 2.5, plan 04, pendiente) interactúa con D-REG.
 
 ## 7. Criterios de aceptación
 
 - [ ] `pytest skforecast/foundation/tests/tests_foundation_models/test_predict.py -x -q` pasa, con los tests nuevos de 3.1 y 3.3.
-- [ ] `pytest` de `test_resolve_adapter.py`, `test_utils.py`, `test_init.py`, `test_set_params.py`, `test_get_model_info.py`, `test_T0Adapter.py`, `test_ChakraTSAdapter.py`, `test_CIprotoAdapter.py`, `test_TabICLAdapter.py` y `test_backends_compat_config.py` (todos en `TFM/`) pasa.
+- [ ] `pytest` de `test_resolve_adapter.py`, `test_utils.py`, `test_init.py`, `test_set_params.py`, `test_get_model_info.py`, `test_T0Adapter.py`, `test_ChakraTSAdapter.py`, `test_CIprotoAdapter.py`, `test_TimeH2OAdapter.py`, `test_TabICLAdapter.py` y `test_backends_compat_config.py` (todos en `TFM/`) pasa.
 - [ ] `pytest skforecast/foundation/tests/tests_forecaster_foundation/ -q` pasa.
 - [ ] `pytest skforecast/model_selection/tests/tests_validation/test_backtesting_foundation.py -q` pasa sin cambios en el fichero.
 - [ ] Una vez al final: `pytest skforecast/foundation/tests/tests_foundation_models/ -q`.
-- [ ] `probe_shared.py`: la sección 1 muestra un `ValueError` con el nombre de la serie; la sección 2, tipos `['float', 'float', 'float']` y `['float', 'float']` con las mismas columnas que antes; la sección 3 da `ValueError` para `Synthefy/Nori-Causal`, los dos ids ONNX de T0 y los dos de TimesFM 2.5, y los otros cinco ids resuelven como antes. (El script captura hoy el resultado de cada sección: comprobar que también captura el `ValueError` nuevo de la sección 3.)
-- [ ] `all_nan_context_backends.py`: para cada modelo, las líneas "gap alone" y "healthy + gap" muestran el `ValueError` de skforecast que nombra `gap`, en lugar de cuantiles de ±1e5, ceros o el error del backend.
+- [ ] `probe_shared.py`: la sección 1 muestra el `ValueError` de skforecast (la sonda usa una sola serie, así que no queda ninguna que predecir); la sección 2, tipos `['float', 'float', 'float']` y `['float', 'float']` con las mismas columnas que antes; la sección 3 da `ValueError` para `Synthefy/Nori-Causal`, los dos ids ONNX de T0 y los dos de TimesFM 2.5, y los otros cinco ids resuelven como antes. (El script captura hoy el resultado de cada sección: comprobar que también captura el `ValueError` nuevo de la sección 3.)
+- [ ] `all_nan_context_backends.py`, para cada modelo: "gap alone" muestra el `ValueError` de skforecast; "healthy + gap" devuelve con `warnings=['MissingValuesWarning']`, la línea de `gap` con `nan=True`, y `healthy q0.5, joint vs alone` en 0.000e+00 (la serie sana se predice sola), en lugar de cuantiles de ±1e5, ceros o el error del backend.
 - [ ] `quantile_types_backends.py soda-inria/tabicl`: las líneas `numpy.float32` e `int and float [0, 0.5, 1]` pasan a `OK`; el resto de modelos no cambia.
 - [ ] `python -c "from skforecast.foundation import FoundationModel; FoundationModel('Synthefy/Nori-Causal')"` lanza `ValueError: 'Synthefy/Nori-Causal' is not supported: it is a causal discovery model, not a forecaster.` sin descargar nada.
 - [ ] Con un backend por debajo del mínimo (por ejemplo `yhatmodels` 0.1.2), el `ImportError` es el mismo texto que antes del cambio.
-- [ ] Si se hace 3.5: `warning_locations.py <model_id>` sin `--dynamic` muestra "this script (user code)" para el `LicenseWarning` en los dos caminos.
 - [ ] `python tools/ai/generate_ai_context_files.py --check` sin diferencias tras regenerar.
 - [ ] Skill `verify` en verde.
 - [ ] Entradas en `docs/releases/releases.md` (Fixed y "Before upgrading").
 
 ## 8. Fuera de alcance
 
-- Mínimos concretos de cada backend y adopción del helper de versión en los adaptadores que hoy no comprueban nada: planes 03 a 09.
+- Mínimos concretos de cada backend y adopción del helper de versión en los adaptadores que hoy no comprueban nada: planes 03 a 09 (salvo `TimeH2OAdapter`, que entra en 3.4).
+- `stacklevel` de los avisos de foundation (3.5): fila MAINT-warnings-stacklevel, en un PR propio. Su criterio de aceptación: `warning_locations.py <model_id>` sin `--dynamic` muestra "this script (user code)" para el `LicenseWarning` en los dos caminos.
+- Un atributo de capacidad para backends que predigan de forma útil sin observaciones (arranque en frío): ninguno de los medidos lo hace; se añadiría al reabrir D11.
 - `TimesFM3Adapter`: su comprobación de versión, la retirada de `_TimesFMCompat` (`AD/_timesfm.py:465-470`) y `_import_timesfm`: plan 04.
 - Declarar `packaging` en `pyproject.toml`: cambio aparte y trivial.
 - Helpers de reemisión de avisos ocultos por `redirect_stderr` (X-7): plan 07. Timestamps sintéticos (X-5): fila MAINT-numpy-timedelta-warning.
 - Validación central de los niveles contra `supported_quantiles` y retirada de `_validate_supported_quantiles` de los 7 adaptadores que la llaman (`AD/_timesfm.py:389` y `:919`, `_moirai.py:317`, `_timestral.py:426`, `_tirex2.py:381`, `_chakrats.py:424`, `_ciproto.py:426`): es el diseño que recomienda `.claude/rules/foundation.md`, pero hoy no corrige ningún defecto. Queda para después de 04 y 06, que tocan esas zonas.
 - Textos de independencia propios de cada backend: planes 03, 04 y 05.
-- El relleno con 0 de TabICL y TabPFN-TS cuando la ventana tiene un único valor observado: este plan solo rechaza las ventanas sin ninguno.
+- El relleno con 0 de TabICL y TabPFN-TS cuando la ventana tiene un único valor observado: este plan solo trata las ventanas sin ninguno.
 - Que `context_length` cuente filas con NaN incluidos (TAB-V1): su documentación va en 07.
 - Los cinco adaptadores sin plan (Timestral, TiRex-2, TimeH2O, ChakraTS y ci-proto): aquí solo se ha medido en ellos lo que tocan los cambios comunes (contexto todo NaN, tipos de cuantil, avisos), y no en TiRex-2 ni ci-proto, que no están instalados.
 - Una política común de `revision` y `model_kwargs`: pospuesta.

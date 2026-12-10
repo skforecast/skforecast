@@ -1,17 +1,19 @@
 # 03. TS-ICL (tsicl): exigir tsicl 0.3.0, checkpoint, precisión y dispositivo
 
 > **Revisión a fondo del 2026-12-09.** Este plan sustituye al del 2026-11-06 (se lee con `git show 923fa3152:dev/foundation_adapters_review/03_tsicl.md`). Está escrito contra `0.28.x` en `923fa3152` y contra `tsicl` 0.3.0, con la evidencia repetida ese día (`evidence/tsicl/rerun_2026-12-09/`). Resultado: `tsicl` 0.3.0 corrige en el backend casi todos los defectos que el plan anterior sorteaba en skforecast. La partición de llamadas (TSI-P1), la traducción a `Decimal` (TSI-P3) y la guarda de horizonte (antigua TSI-P4) se retiran y las sustituye una versión mínima. A cambio aparecen cuatro decisiones nuevas (D34 a D37): checkpoint por defecto, precisión, `tta` y `device="auto"` en Apple Silicon. Ya no hay cambio del contrato de `_AdapterBase`, así que desaparece el solape con BUG-04.
+>
+> **Decisiones tomadas el 2026-12-09** (D29 a D37, sección 6). Las secciones 3 a 7 describen ya la opción elegida de cada una; las opciones no elegidas solo se conservan en la tabla de la sección 6.
 
 - **Rama propuesta**: `fix/tsicl-alignment`, creada desde `origin/0.28.x` con `--no-track`. Un solo PR. Si se quiere separar lo que cambia predicciones por decisión propia de lo que solo alinea con el backend, ver "División opcional" al final de la sección 3.
 - **Prioridad** (propuesta, por valorar): alta para TSI-P4 (la versión mínima: con `tsicl` 0.2.1 hay resultados erróneos silenciosos) y TSI-P10 (precisión: en una máquina con CUDA, `device="cpu"` tarda 5 veces más y da otros números); media para TSI-P9 con TSI-P2 (checkpoint), TSI-P5, TSI-P7 y TSI-P8; baja para TSI-P6 y TSI-P11.
 - **Adaptadores afectados**: solo `TSICLAdapter`. No cambia `_AdapterBase` ni `FoundationModel`.
 - **Ficheros afectados**:
-  - Código: `skforecast/foundation/_adapters/_tsicl.py`. Con D37 (a) en su forma de helper común, además `skforecast/foundation/_utils.py` (`_resolve_torch_device`).
-  - Tests: en `skforecast/foundation/tests/tests_foundation_models/`: `fixtures_tsicl.py`, `test_TSICLAdapter.py`, `test_backends_compat_config.py` (sin editar, debe seguir en verde) y, solo si D34 se resuelve con (b), `test_check_exog_columns.py`, `test_predict.py` y `test_get_model_info.py`. En `tools/foundation_compat/`: `adapters.toml` y `tests/contracts.py`.
+  - Código: `skforecast/foundation/_adapters/_tsicl.py`. `_resolve_torch_device` (`skforecast/foundation/_utils.py`) no se toca: D37 se implementa en el adaptador.
+  - Tests: en `skforecast/foundation/tests/tests_foundation_models/`: `fixtures_tsicl.py`, `test_TSICLAdapter.py`, `test_get_model_info.py` (aserción de `backend_package`) y `test_backends_compat_config.py` (sin editar, debe seguir en verde). En `tools/foundation_compat/`: `adapters.toml` y `tests/contracts.py`.
   - Documentación: `docs/user_guides/foundation-forecasting-models.ipynb` y `docs/user_guides/foundation-forecasting-with-heterogeneous-series.ipynb` (solo texto de TS-ICL, sin reejecutar), `skills/foundation-forecasting/SKILL.md`, `skills/foundation-forecasting/references/adapter-tsicl.md`, `skills/prediction-intervals/SKILL.md`, `tools/ai/llms-base.txt`, ficheros generados (regeneración), `docs/releases/releases.md`.
 - **Depende de**: `02_common.md`, solo por el helper de versión mínima (sección 3.4 de 02, D-VER). Si 02 no está fusionado, TSI-P4 lleva una comprobación propia igual que la de `T0Adapter` (`_t0.py:429-446`) y 02 la migra después. Ya no depende de D-Q (los niveles de cuantil no se traducen) ni del resto de 02.
-- **Bloquea a**: la reejecución de la guía (`FOUND-plan-10-rerun`): con D34 (a) cambian las predicciones y la métrica de la sección de TS-ICL (celdas 98 a 101). Los planes 04 a 09 ya no tienen que rebasar sobre este: no hay atributo nuevo que declarar.
-- **Cierra issue**: ninguna de skforecast. Upstream (`EDF-Lab/ts-icl`): conviene abrir una issue sobre la precisión `auto` (TSI-F21), que no existe (títulos #1 a #36 comprobados el 2026-12-09). La issue sobre la comparación exacta de los niveles de cuantil que pedía el plan anterior ya no hace falta: la 0.3.0 lo corrige.
+- **Bloquea a**: la reejecución de la guía (`FOUND-plan-10-rerun`): con el v2 por defecto (D34) cambian las predicciones y la métrica de la sección de TS-ICL (celdas 98 a 101). Los planes 04 a 09 ya no tienen que rebasar sobre este: no hay atributo nuevo que declarar.
+- **Cierra issue**: ninguna de skforecast. Upstream (`EDF-Lab/ts-icl`): no existe ninguna issue sobre la precisión `auto` (TSI-F21; títulos #1 a #36 comprobados el 2026-12-09), y el mantenedor decidió el 2026-12-09 no abrirla. La issue sobre la comparación exacta de los niveles de cuantil que pedía el plan anterior ya no hace falta: la 0.3.0 lo corrige.
 
 ## 1. Estado en la revisión (2026-12-09)
 
@@ -121,23 +123,21 @@ Orden recomendado dentro del PR: TSI-P4, TSI-P9 con TSI-P2, TSI-P10, TSI-P11, TS
 
 - **Qué**: nada. No se añade ningún atributo al contrato ni se toca `FoundationModel.predict`. `TSICLAdapter` conserva `supports_heterogeneous_covariates=False`, `requires_equal_length_context=False` y `max_series_per_call=None` (`TS:144-146`).
 - **Por qué**: TSI-F4 corregido y TSI-F5 no reproducible con 0.3.0. El defecto solo existe con `tsicl` 0.2.1, que TSI-P4 deja de admitir.
-- **Decisión**: D29, que pasa a "no partir" (ver sección 6).
+- **Decisión**: D29 = (a), tomada el 2026-12-09.
 
-### TSI-P2. `supports_past_only_covariates` de `TSICLAdapter`: ligada al checkpoint
+### TSI-P2. `supports_past_only_covariates` de `TSICLAdapter`: sigue en `True`
 
-- **Qué**: depende de D34.
-  - Con D34 (a) (v2 por defecto, recomendada): el atributo sigue en `True` (`TS:142`) y no cambia ningún test. Documentar que con `checkpoint_version="tsicl-v1.ckpt"` el modelo ignora las columnas históricas sin valores futuros, sin aviso (Notes de `TSICLAdapter` y `adapter-tsicl.md`).
-  - Con D34 (b) (seguir en el v1): pasar el atributo a `False`. Desde #1479, `FoundationModel` quita entonces esas columnas antes de llamar al adaptador (`FM:1299-1307`) y avisa con `IgnoredArgumentWarning` en el camino `check_inputs=True` (`FM:1063-1070`); las predicciones con el v1 no cambian (E1 y E2 dan 0.000e+00). Hay que actualizar `test_check_exog_columns.py` (`(TSICLAdapter, True)` en la línea 89 pasa a `False`, y `"taharnbl/TS-ICL"` pasa de `_PAST_ONLY_ADAPTERS` a `_FUTURE_ONLY_ADAPTERS`, líneas 48-63), `test_predict.py:1004` (`("taharnbl/TS-ICL", ["p", "k"])` pasa a `["k"]`), el docstring de la propiedad `FoundationModel.supports_past_only_covariates` (`FM:442-459`) y los textos de la sección 5. El test 6 del smoke (`test_predict_output_when_exog_has_no_future_values`) empezaría a ejecutarse para tsicl. Inconveniente: quien elija el v2 a mano pierde las covariables solo de pasado, que ese checkpoint sí usa.
+- **Qué**: el atributo sigue en `True` (`TS:142`) y no cambia ningún test: con el v2, que pasa a ser el checkpoint por defecto (D34), el modelo usa las columnas históricas sin valores futuros. Documentar que con `checkpoint_version="tsicl-v1.ckpt"` el modelo las ignora, sin aviso (Notes de `TSICLAdapter` y `adapter-tsicl.md`).
 - **Por qué**: TSI-F2, TSI-F3, TSI-F18.
-- **Riesgo**: bajo en las dos opciones.
-- **Compatibilidad**: (a) no cambia nada por sí misma; (b) añade un aviso.
-- **Decisión**: D30, subordinada a D34.
+- **Riesgo**: bajo. El atributo es de clase y su veracidad depende del checkpoint: quien elija el v1 a mano tiene una declaración que no le corresponde, y solo lo sabe por la documentación. Hacer que el atributo dependa del checkpoint cargado no se ha prototipado.
+- **Compatibilidad**: no cambia nada por sí misma.
+- **Decisión**: D30 = (a), tomada el 2026-12-09 como consecuencia de D34 = (a). La opción no elegida (pasar el atributo a `False`, con el v1 por defecto) habría cambiado `test_check_exog_columns.py`, `test_predict.py` y el docstring de la propiedad `FoundationModel.supports_past_only_covariates`.
 
 ### TSI-P3. Niveles de cuantil: retirada
 
 - **Qué**: nada en el código. El comentario "Validation of this grid is delegated to the tsicl library" (`TS:139`) y la frase de Notes (`TS:127-129`) pasan a ser ciertos con la 0.3.0. Solo cambia el fake (TSI-P8).
 - **Por qué**: TSI-F7 corregido.
-- **Decisión**: D31, que pasa a "nada, lo corrige la versión mínima".
+- **Decisión**: D31 = (a), tomada el 2026-12-09.
 
 ### TSI-P4. Exigir `tsicl>=0.3.0`
 
@@ -149,53 +149,51 @@ Orden recomendado dentro del PR: TSI-P4, TSI-P9 con TSI-P2, TSI-P10, TSI-P11, TS
 - **Por qué**: con 0.2.1 hay cuatro defectos silenciosos o con errores crípticos (TSI-F4, TSI-F5, TSI-F7, TSI-F8) que la 0.3.0 corrige. Una versión mínima los resuelve sin código propio.
 - **Riesgo**: bajo. Quien tenga `tsicl` 0.2.1 recibe un `ImportError` con el comando de actualización. Al actualizar cambian sus predicciones (TSI-F19) y puede bajar numpy, pandas o numba (TSI-F23): hay que decirlo en la nota de versión.
 - **Compatibilidad**: rompe para instalaciones con `tsicl` 0.2.1 (deben actualizar). `get_model_info("taharnbl/TS-ICL").backend_package` y `list_adapters()` pasan a mostrar `tsicl>=0.3.0`; actualizar la aserción de `test_get_model_info.py:214-215` (`"tsicl"`).
-- **Decisión**: D32, opción (b), y D-VER de 02 para la forma de la comprobación.
+- **Decisión**: D32 = (b), tomada el 2026-12-09. La forma de la comprobación es la de D-VER = (b) de 02: helper común, con el mínimo derivado de `backend_package` y las versiones preliminares del mínimo aceptadas.
 
 ### TSI-P5. `device="auto"` no debe elegir MPS mientras sea experimental
 
-- **Qué** (opción (a) de D37, recomendada): para TS-ICL, `"auto"` resuelve a CUDA si está disponible y a CPU si no, como el valor por defecto de upstream. Un `"mps"` explícito se pasa tal cual al backend, que avisa de que es experimental. Dos formas de implementarlo:
-  - en `TSICLAdapter.predict`, donde se resuelve `self._resolved_device` (`TS:350-352`): si `self.device == "auto"` y el resultado empieza por `"mps"`, usar `"cpu"`;
-  - o un parámetro nuevo en `_resolve_torch_device` (`UT:821-866`), por ejemplo `auto_uses_mps: bool = True`, que TS-ICL pasa a `False`. Es preferible si se prevé que otro adaptador lo necesite; el helper lo usan 8 adaptadores.
+- **Qué**: para TS-ICL, `"auto"` resuelve a CUDA si está disponible y a CPU si no, como el valor por defecto de upstream. Un `"mps"` explícito se pasa tal cual al backend, que avisa de que es experimental. Se implementa en `TSICLAdapter.predict`, donde se resuelve `self._resolved_device` (`TS:350-352`): si `self.device == "auto"` y el resultado empieza por `"mps"`, usar `"cpu"`. La alternativa, un parámetro nuevo en `_resolve_torch_device` (`UT:821-866`; por ejemplo `auto_uses_mps: bool = True`, que TS-ICL pasaría a `False`), queda para cuando un segundo adaptador lo necesite: el helper lo usan 8 adaptadores.
 
   No se pasa `mps_fallback_message`: bloquearía también el `"mps"` explícito. Actualizar el docstring de `device` (`TS:46-51`, `TS:186-188`), que hoy dice "`"mps"` has no effect on Apple Silicon".
 - **Por qué**: TSI-F22. Sin el cambio, actualizar el backend mueve a los usuarios de Mac de CPU a un dispositivo que upstream declara experimental, sin que lo hayan pedido.
 - **Riesgo**: bajo. No se ha podido ejecutar en MPS: el comportamiento del backend está leído en su código.
 - **Compatibilidad**: respecto a `tsicl` 0.2.1 no cambia nada (ya ejecutaba en CPU). Respecto a `tsicl` 0.3.0 sin este cambio, `auto` deja de usar MPS.
-- **Decisión**: D37.
+- **Decisión**: D37 = (a), tomada el 2026-12-09. Hacerlo en el adaptador y no en el helper es la forma que recomienda el plan (propuesta, por valorar): el mantenedor eligió la opción sin pronunciarse sobre la forma.
 
-### TSI-P6. `context_length` mayor que el máximo del checkpoint
+### TSI-P6. `context_length` mayor que el máximo del checkpoint: solo documentación
 
-- **Qué**: documentar en el docstring de `context_length` (`TS:40-45`, `TS:179-185`) que el backend usa como mucho el contexto máximo del checkpoint (4096 con el v1, 8192 con el v2) y, de forma opcional, emitir un `IgnoredArgumentWarning` cuando `self.context_length` supera `self._model.max_context_length`. El límite se lee del modelo cargado, no de una constante. Sitio: al final de `_load_model` (una vez por carga), con `getattr(self._model, "max_context_length", None)` para no romper con un modelo inyectado que no lo tenga. No en `__init__`: `ForecasterFoundation.__init__` clona el estimador (`_forecaster_foundation.py:157`) y el aviso se repetiría. No en cada `predict`: el backtesting lo repetiría en cada fold.
-- **Por qué**: TSI-F10.
-- **Riesgo**: muy bajo. Un `set_params(context_length=...)` posterior a la carga no vuelve a avisar; es aceptable para un aviso informativo.
+- **Qué**: documentar en el docstring de `context_length` (`TS:40-45`, `TS:179-185`) que el backend usa como mucho el contexto máximo del checkpoint (4096 con el v1, 8192 con el v2) y que un valor mayor se recorta sin aviso. No se emite ningún aviso ni se añade código.
+- **Por qué**: TSI-F10. Con el v2 por defecto (D34), el valor por defecto de `context_length` (4096) queda por debajo del máximo, así que el recorte solo afecta a quien pida más de 8192, o más de 4096 con el v1 elegido a mano.
+- **Riesgo**: nulo.
 - **Compatibilidad**: no rompe.
-- **Decisión**: D33.
+- **Decisión**: D33 = (c), tomada el 2026-12-09. La opción que recomendaba el plan era (a): además del docstring, un `IgnoredArgumentWarning` al final de `_load_model` cuando `self.context_length` supera `self._model.max_context_length`. No se hace.
 
 ### TSI-P7. Documentación y contexto de IA
 
 - **Qué**: sección 5. En resumen: requisitos de instalación (Python >=3.12, torch <2.10, topes de numpy, pandas y numba, entorno aparte), versión mínima, checkpoint y sus límites, covariables solo de pasado según el checkpoint, horizonte y rollout, `device`, y corregir "identical to forecasting it alone".
 - **Por qué**: TSI-F13, TSI-F17, TSI-F18 a TSI-F23.
 - **Riesgo**: nulo.
-- **Decisión**: el texto depende de D34 a D37.
+- **Decisión**: ninguna propia. El texto sigue las decisiones D30 a D37 de la sección 6.
 
 ### TSI-P8. Tests y compatibilidad
 
-- **Qué**: sección 4. `FakeTSICL` más fiel (rama tensor, `max_context_length`, argumentos del constructor), tests de TSI-P4, P5, P6, P9, P10 y P11, y `contracts.py` con los argumentos nuevos que el adaptador pase.
+- **Qué**: sección 4. `FakeTSICL` más fiel (rama tensor, argumentos del constructor), tests de TSI-P4, P5, P9, P10 y P11, y `contracts.py` con los argumentos nuevos que el adaptador pase.
 - **Por qué**: TSI-F14, y que los valores por defecto nuevos queden fijados por tests.
 - **Riesgo**: nulo.
 - **Decisión**: ninguna.
 
 ### TSI-P9. Checkpoint por defecto
 
-- **Qué** (opción (a) de D34, recomendada): cambiar el valor por defecto de `checkpoint_version` a `"tsicl-v2.ckpt"` en `TSICLAdapter.__init__` (`TS:160`) y en los docstrings (`TS`, y `FM:159-162`). `context_length` sigue en 4096 por defecto (cambiarlo es otra decisión, no se propone). Quien quiera los resultados anteriores pasa `checkpoint_version="tsicl-v1.ckpt"`.
+- **Qué**: cambiar el valor por defecto de `checkpoint_version` a `"tsicl-v2.ckpt"` en `TSICLAdapter.__init__` (`TS:160`) y en los docstrings (`TS`, y `FM:159-162`). `context_length` sigue en 4096 por defecto (cambiarlo es otra decisión, no se propone). Quien quiera los resultados anteriores pasa `checkpoint_version="tsicl-v1.ckpt"`.
 - **Por qué**: TSI-F18. Es el checkpoint por defecto de upstream desde la 0.3.0; usa las covariables solo de pasado, que el adaptador ya declara (con el v1 la declaración es falsa); y evita que skforecast quede fijado a un checkpoint que upstream ha dejado de usar por defecto. Este plan no mide cuál de los dos es más preciso: queda fuera del alcance de la revisión.
 - **Riesgo**: medio. Cambian todas las predicciones de TS-ICL de quien no fije el checkpoint (TSI-F18) y se descarga un fichero nuevo, de unos 353 MB (el repo pasa de 219.2 a 572.7 MB con los dos) [inferido de los tamaños del Hub]. La métrica de TS-ICL de la guía cambia al reejecutarla.
 - **Compatibilidad**: no rompe la API. Cambia resultados: nota de versión en **Changed** y en "Before upgrading".
-- **Decisión**: D34. Con (b) no se toca el valor por defecto y TSI-P2 pasa a `False`; con (c) solo se documenta que existe el v2.
+- **Decisión**: D34 = (a), tomada el 2026-12-09. Criterio del mantenedor: usar por defecto el último checkpoint disponible. Se tomó sin una comparación de la precisión de los dos checkpoints.
 
 ### TSI-P10. Precisión coherente con el dispositivo
 
-- **Qué** (opción (b) de D35, recomendada): cargar el backend con `precision="fp32"` cuando el dispositivo resuelto no es CUDA, y dejar el valor por defecto del backend (bf16) en CUDA. Implica:
+- **Qué**: cargar el backend con `precision="fp32"` cuando el dispositivo resuelto no es CUDA, y dejar el valor por defecto del backend (bf16) en CUDA. Implica:
   - resolver el dispositivo antes de cargar el modelo: hoy `predict` llama a `_load_model()` (`TS:331`) y resuelve el dispositivo después (`TS:350-352`). Mover la resolución a un paso previo, o hacerla dentro de `_load_model`;
   - pasar `precision` a `TSICL(...)` en `_load_model` (`TS:404-407`) solo cuando hace falta (`"fp32"` fuera de CUDA), para no fijar el valor en CUDA;
   - en `set_params`, que un cambio de `device` también descarte el modelo cargado (`TS:245-262`: hoy solo descarta `_resolved_device`), porque la precisión queda fijada al cargar;
@@ -203,15 +201,15 @@ Orden recomendado dentro del PR: TSI-P4, TSI-P9 con TSI-P2, TSI-P10, TSI-P11, TS
 - **Por qué**: TSI-F21. Con `device="cpu"` en una máquina con CUDA, hoy la llamada tarda unas 5 veces más y da resultados distintos a los de una máquina sin CUDA.
 - **Riesgo**: bajo. Es un detalle propio del backend, que es lo que debe vivir en el adaptador. Si upstream cambia la resolución de `auto`, el código sobra pero no estorba.
 - **Compatibilidad**: no rompe. Cambia (corrige) las predicciones en CPU en máquinas con CUDA respecto a `tsicl` 0.3.0 sin el cambio.
-- **Decisión**: D35. Además, abrir la issue upstream (precisión según el dispositivo de la llamada).
+- **Decisión**: D35 = (b), tomada el 2026-12-09. No se abre issue upstream (decisión del mantenedor).
 
 ### TSI-P11. `tta`
 
-- **Qué** (opción (a) de D36, recomendada): no pasar `tta` (queda el valor por defecto del backend, `"lite"`) y documentarlo en Notes de `TSICLAdapter` y en `adapter-tsicl.md`: los cuantiles salen ordenados y, en series de valores enteros o no negativos, los pronósticos se redondean o se recortan.
+- **Qué**: no pasar `tta` (queda el valor por defecto del backend, `"lite"`) y documentarlo en Notes de `TSICLAdapter` y en `adapter-tsicl.md`: los cuantiles salen ordenados y, en series de valores enteros o no negativos, los pronósticos se redondean o se recortan.
 - **Por qué**: TSI-F20. Es el comportamiento que upstream ha elegido por defecto y evita cuantiles cruzados. La alternativa (b), fijar `tta="none"`, devuelve la salida sin posprocesar, como con 0.2.1 y como el resto de adaptadores; es defendible si se prefiere que skforecast no entregue pronósticos redondeados sin que el usuario lo pida.
-- **Riesgo**: nulo con (a). Con (b) hay que añadir `"tta"` a los argumentos de `tsicl:TSICL.forecast` en `contracts.py`.
+- **Riesgo**: nulo.
 - **Compatibilidad**: no rompe.
-- **Decisión**: D36.
+- **Decisión**: D36 = (a), tomada el 2026-12-09.
 
 ### División opcional
 
@@ -220,7 +218,7 @@ Si se prefiere aislar el cambio de resultados que es decisión de skforecast:
 1. `fix/tsicl-alignment`: TSI-P4, P5, P6, P10, P11, P7 y P8 (versión mínima y alineación; los resultados solo cambian por el backend).
 2. `feature/tsicl-v2-default`: TSI-P9 con TSI-P2 y sus textos.
 
-El segundo depende del primero. Con D34 (b) o (c) el segundo no existe.
+El segundo depende del primero.
 
 ## 4. Tests
 
@@ -228,7 +226,6 @@ Unitarios (entorno principal; todos usan `FakeTSICL`, sin `tsicl` instalado):
 
 - `fixtures_tsicl.py`, clase `FakeTSICL` (líneas 8-56):
   - devolver un array apilado de forma `(b, 1, steps, q)` cuando todas las series tienen la misma longitud y una lista de `(1, steps, q)` si no, como el backend (V0). Hoy devuelve siempre listas;
-  - atributo `max_context_length` (por ejemplo 8192) para TSI-P6;
   - registrar los argumentos de construcción y de cada llamada (`calls`), para comprobar `precision`, `tta` y el dispositivo;
   - no hace falta reproducir ninguna comparación de cuantiles.
 - `test_TSICLAdapter.py` (27 funciones, 54 casos hoy):
@@ -236,19 +233,17 @@ Unitarios (entorno principal; todos usan `FakeTSICL`, sin `tsicl` instalado):
   - `_load_model` con `tsicl` simulado: `ImportError` con una versión anterior a 0.3.0 (`"0.2.1"`), sin error con `"0.3.0"`, `"0.3.0rc1"` y sin metadatos (`PackageNotFoundError`), con `monkeypatch` de `importlib.metadata.version` como en `test_T0Adapter.py:431` y `:492`; el `ImportError` de "no instalado" contiene el requisito entre comillas (TSI-P4);
   - `checkpoint_version` por defecto y lo que recibe `TSICL(...)` (TSI-P9);
   - con `torch.cuda.is_available()` simulado a `False`, `TSICL(...)` recibe `precision="fp32"`; simulado a `True` y `device="cuda"`, no recibe `precision`; con `device="cpu"` y CUDA disponible, `"fp32"`; `set_params(device=...)` descarta el modelo cargado (TSI-P10);
-  - con CUDA no disponible y MPS disponible simulados, `device="auto"` hace que el backend reciba `torch.device("cpu")` y `device="mps"` que reciba `torch.device("mps")` (TSI-P5), siguiendo `test_TSICLAdapter_predict_caches_resolved_device_across_calls` (líneas 427-466). Ese test sustituye `_resolve_torch_device` por una función de un solo argumento (`counting_resolve(device)`): si se añade un parámetro al helper, darle `**kwargs`;
-  - `IgnoredArgumentWarning` con `context_length` mayor que el `max_context_length` del fake y ninguno con un valor igual o menor (TSI-P6);
-  - `forecast` no recibe `tta` (D36 (a)) o recibe `tta="none"` (D36 (b)) (TSI-P11);
+  - con CUDA no disponible y MPS disponible simulados, `device="auto"` hace que el backend reciba `torch.device("cpu")` y `device="mps"` que reciba `torch.device("mps")` (TSI-P5), siguiendo `test_TSICLAdapter_predict_caches_resolved_device_across_calls` (líneas 427-466). Ese test sustituye `_resolve_torch_device` por una función de un solo argumento (`counting_resolve(device)`), que sigue valiendo porque el helper no cambia;
+  - `forecast` no recibe `tta` (TSI-P11);
   - `test_TSICLAdapter_predict_model_receives_correct_args` (línea 395) sigue igual: los niveles llegan sin traducir.
-- `test_get_model_info.py`: `backend_package` de TS-ICL (líneas 214-215). Con D34 (b), además, una aserción de `supports_past_only_covariates` para TS-ICL, que hoy no existe.
-- Solo con D34 (b): `test_check_exog_columns.py` y `test_predict.py:1004`, como se indica en TSI-P2.
+- `test_get_model_info.py`: `backend_package` de TS-ICL (líneas 214-215).
 - `test_backends_compat_config.py`: sin cambios; debe pasar con el `adapters.toml` nuevo.
 
 Compatibilidad (`tools/foundation_compat`):
 
 - `adapters.toml`: `backend_package = "tsicl>=0.3.0"`.
-- `tests/contracts.py` (líneas 156-173): añadir `"precision"` a `tsicl:TSICL` (TSI-P10) y, con D36 (b), `"tta"` a `tsicl:TSICL.forecast`.
-- `tests/test_smoke.py`: sin cambios. Con D34 (a) el test 6 sigue omitido para tsicl; con D34 (b) pasa a ejecutarse. Las invariantes genéricas que detectarían una regresión de TSI-F4 ("la exog futura cambia la predicción", "una serie junto a otra más corta da lo mismo que sola") son de la fila FOUND-ci-ideas del roadmap, no de este plan.
+- `tests/contracts.py` (líneas 156-173): añadir `"precision"` a `tsicl:TSICL` (TSI-P10).
+- `tests/test_smoke.py`: sin cambios. El test 6 sigue omitido para tsicl. Las invariantes genéricas que detectarían una regresión de TSI-F4 ("la exog futura cambia la predicción", "una serie junto a otra más corta da lo mismo que sola") son de la fila FOUND-ci-ideas del roadmap, no de este plan.
 
 Comprobaciones con la evidencia, antes y después (desde la raíz del repositorio; `V` es el Python del entorno con `tsicl` 0.3.0):
 
@@ -269,20 +264,20 @@ Antes del cambio el adaptador usa el v1; para probar el v2 sin tocar el código,
 Valores esperados después del cambio (los de "antes" son los de `rerun_2026-12-09/`):
 
 - `compare_direct.py` y V1: 0.000e+00 (el adaptador sigue siendo una llamada directa). Atención: si el adaptador pasa `precision="fp32"` o `tta` y el script llama a `TSICL()` con sus valores por defecto, en una máquina con CUDA la comparación dejará de ser exacta; el script debe construir el backend con los mismos argumentos.
-- `check_covariates_rollout.py`: con D34 (a), los valores de `check_covariates_rollout__tsicl030_v2.log` (E1 1.525e-01, E2 2.056e-01, E3 1.907e-06 y 0.000e+00, E4 1.907e-06, E5 con filas finitas en los cuatro casos). La cabecera de E5 imprime "max_target_len=672" como texto fijo; con el v2 el límite real es 720.
+- `check_covariates_rollout.py`: con el v2 por defecto, los valores de `check_covariates_rollout__tsicl030_v2.log` (E1 1.525e-01, E2 2.056e-01, E3 1.907e-06 y 0.000e+00, E4 1.907e-06, E5 con filas finitas en los cuatro casos). La cabecera de E5 imprime "max_target_len=672" como texto fijo; con el v2 el límite real es 720.
 - `check_quantile_grid.py`: 0 rechazos en las dos líneas.
 - `check_cuda_precision.py` (máquina con CUDA): con TSI-P10, la línea `device=cpu` muestra `'precision': 'fp32'` y "device=cpu: default precision vs fp32" da 0.000e+00; `cuda vs cpu` seguirá en el orden de 0.05 a 0.08, que es la diferencia entre bf16 y fp32.
 - `check_cpu_precision_time.py`: las dos líneas dan tiempos del mismo orden.
-- Contrato y smoke: `$V -m pytest tools/foundation_compat/tests/test_contract.py --backend tsicl -q -p no:cacheprovider` (3 passed) y lo mismo con `test_smoke.py` (6 passed y 1 omitido con D34 (a); 7 passed con D34 (b)).
+- Contrato y smoke: `$V -m pytest tools/foundation_compat/tests/test_contract.py --backend tsicl -q -p no:cacheprovider` (3 passed) y lo mismo con `test_smoke.py` (6 passed y 1 omitido).
 
-Backtest de la guía: con D34 (a) cambia el resultado de la sección de TS-ICL; no hay que reejecutarla en este PR (regla de la serie: la reejecución es de `FOUND-plan-10-rerun`), pero conviene anotar el MAE nuevo en el PR con `evidence/common/backtest_guide.py --model-id taharnbl/TS-ICL --exog`.
+Backtest de la guía: con el v2 por defecto cambia el resultado de la sección de TS-ICL; no hay que reejecutarla en este PR (regla de la serie: la reejecución es de `FOUND-plan-10-rerun`), pero conviene anotar el MAE nuevo en el PR con `evidence/common/backtest_guide.py --model-id taharnbl/TS-ICL --exog`.
 
 ## 5. Documentación y contexto de IA
 
 Docstrings (`skforecast/foundation/`):
 
 - `TS`, clase `TSICLAdapter`: Notes (`TS:118-129`): versión mínima, checkpoint por defecto y límites de cada uno, covariables solo de pasado según el checkpoint, `tta`, precisión; parámetros `checkpoint_version`, `context_length` (`TS:40-45`, `TS:179-185`) y `device` (`TS:46-51`, `TS:186-188`); `backend_package` en Attributes. La sección Attributes no tiene entrada para `allow_exog` ni `supports_past_only_covariates`: añadirlas.
-- `FM`: docstring de clase (`FM:159-162`, valor por defecto de `checkpoint_version`). Solo con D34 (b): propiedad `supports_past_only_covariates` (`FM:442-459`).
+- `FM`: docstring de clase (`FM:159-162`, valor por defecto de `checkpoint_version`).
 
 Guía principal `docs/user_guides/foundation-forecasting-models.ipynb` (solo texto, sin reejecutar):
 
@@ -292,18 +287,18 @@ Guía principal `docs/user_guides/foundation-forecasting-models.ipynb` (solo tex
 Guía de series heterogéneas `docs/user_guides/foundation-forecasting-with-heterogeneous-series.ipynb` (solo markdown):
 
 - Celda 2, fila "Does batching series together change their forecasts?": TS-ICL sale de "Not for Chronos-2, TS-ICL and TabICL: ... identical" y pasa al grupo de "differences of the order of float32 rounding" (TSI-F4 corregido; ruido de 1.9e-06 a 7.6e-06 con series de igual longitud).
-- Celda 21: la fila TS-ICL ("Past-only covariates: Yes", "Grouped") y el texto "Past-only covariates are supported" son ciertos con el v2; añadir "with the default checkpoint". Con D34 (b), pasan a "No (ignored with a warning)".
+- Celda 21: la fila TS-ICL ("Past-only covariates: Yes", "Grouped") y el texto "Past-only covariates are supported" son ciertos con el v2; añadir "with the default checkpoint".
 - Celda 18 (mismas columnas por lote): sigue siendo cierta.
 
 Skill y contexto de IA. Las líneas del skill `foundation-forecasting` son de `273f5e4ba`: la #1586, fusionada el mismo día después del commit base, sustituyó `references/adapter-parameters.md` por un fichero por adaptador (`adapter-<nombre>.md`) y uno común (`adapters-common.md`), y sacó del `SKILL.md` lo que es de un solo adaptador. Las demás líneas son de `923fa3152`:
 
-- `skills/foundation-forecasting/SKILL.md`: línea 65 (`pip install tsicl` pasa a `pip install "tsicl>=0.3.0"`, con el requisito `(Python >= 3.12)` en el comentario, como en las líneas de TiRex-2 y TimeH2O); línea 172 (fila de TS-ICL en la tabla de "Choosing a Model": contexto por defecto y máximo; columna "Quantiles", `0.01 grid`, cierta con la 0.3.0; columna "Exog", `past, future`, cierta con el v2, y con D34 (b) pasa a `future`). Las frases generales de cuantiles y de covariables solo de pasado ya no nombran a TS-ICL: remiten a esa tabla. La frase de independencia entre series (línea 129) es de 02 (sección 3.6).
-- `skills/foundation-forecasting/references/adapter-tsicl.md` (20 líneas): versión mínima; fila `checkpoint_version` (línea 13: valor por defecto y qué cambia entre v1 y v2); fila `context_length` (línea 14: máximo del checkpoint); fila `device` (línea 15: el texto "falls back to CPU ... so `'mps'` has no effect" es falso con la 0.3.0; describir `auto` según D37 y MPS experimental); una nota sobre `tta` y la precisión. Con D34 (b), además las líneas 70 y 73 de `adapters-common.md` (tabla de covariables solo de pasado).
+- `skills/foundation-forecasting/SKILL.md`: línea 65 (`pip install tsicl` pasa a `pip install "tsicl>=0.3.0"`, con el requisito `(Python >= 3.12)` en el comentario, como en las líneas de TiRex-2 y TimeH2O); línea 172 (fila de TS-ICL en la tabla de "Choosing a Model": contexto por defecto y máximo; columna "Quantiles", `0.01 grid`, cierta con la 0.3.0; columna "Exog", `past, future`, cierta con el v2). Las frases generales de cuantiles y de covariables solo de pasado ya no nombran a TS-ICL: remiten a esa tabla. La frase de independencia entre series (línea 129) es de 02 (sección 3.6).
+- `skills/foundation-forecasting/references/adapter-tsicl.md` (20 líneas): versión mínima; fila `checkpoint_version` (línea 13: valor por defecto y qué cambia entre v1 y v2); fila `context_length` (línea 14: máximo del checkpoint); fila `device` (línea 15: el texto "falls back to CPU ... so `'mps'` has no effect" es falso con la 0.3.0; describir `auto` según D37 y MPS experimental); una nota sobre `tta` y la precisión.
 - `skills/prediction-intervals/SKILL.md:153` (rejilla de TS-ICL): cierta, sin cambios.
-- `tools/ai/llms-base.txt`: línea 465 (lista de backends: `tsicl` con `>= 0.3.0, Python >= 3.12`); línea 503 (fila `TSICLAdapter`: contexto); línea 541 (covariables solo de pasado: sin cambios con D34 (a)). No hay viñeta propia de TS-ICL entre las líneas 543-547; añadir una breve si se documentan `tta` y el checkpoint.
+- `tools/ai/llms-base.txt`: línea 465 (lista de backends: `tsicl` con `>= 0.3.0, Python >= 3.12`); línea 503 (fila `TSICLAdapter`: contexto); línea 541 (covariables solo de pasado: sin cambios). No hay viñeta propia de TS-ICL entre las líneas 543-547; añadir una breve si se documentan `tta` y el checkpoint.
 - Regenerar con la skill `ai-context-sync` (no editar a mano `AGENTS.md`, `.github/copilot-instructions.md`, `llms-full.txt` ni `docs/llms*.txt`).
 
-Nota de versión para `docs/releases/releases.md`, sección de la versión en desarrollo (hoy 0.28.0; skill `release-note`; el texto final depende de D34 a D37):
+Nota de versión para `docs/releases/releases.md`, sección de la versión en desarrollo (hoy 0.28.0; skill `release-note`):
 
 ```markdown
 **Changed**
@@ -321,35 +316,38 @@ Y en el bloque "Before upgrading" (lista plana en la 0.28.0, `releases.md:37-61`
 + TS-ICL: upgrade the backend with `pip install -U "tsicl>=0.3.0"`. The forecasts change with the new backend version and with the new default checkpoint.
 ```
 
-## 6. Decisiones pendientes
+## 6. Decisiones (tomadas el 2026-12-09)
 
-| Id | Decisión | Opciones | Recomendación | Impacto en el plan | Estado |
+Las nueve las tomó el mantenedor el 2026-12-09. La columna "Recomendación" es la que hacía el plan antes de decidir; donde la decisión difiere (D33, y la issue upstream de D35) lo dice la columna "Decisión".
+
+| Id | Decisión | Opciones | Recomendación | Decisión | Impacto en el plan |
 |---|---|---|---|---|---|
-| D29 | Partición de llamadas de TS-ICL con exog (TSI-P1) | (a) no partir y exigir `tsicl>=0.3.0`; (b) `max_series_per_call=1` (una serie por llamada también sin exog); (c) atributo nuevo del contrato, como proponía el plan de noviembre | (a): con la 0.3.0 el defecto no existe. (b) y (c) solo tendrían sentido para seguir admitiendo 0.2.1 | Con (a), ninguno. Con (c) vuelve el solape con BUG-04 | pendiente; se resuelve con D32 |
-| D30 | Covariables solo de pasado en TS-ICL (TSI-P2) | (a) `True`; (b) `False` | La que corresponda al checkpoint por defecto: `True` con el v2, `False` con el v1 | Con `False`: tres ficheros de tests, docstring de la propiedad y textos | pendiente; se resuelve con D34 |
-| D31 | Niveles de cuantil de TS-ICL (TSI-P3) | (a) nada, lo corrige la versión mínima; (b) traducir a `Decimal` para seguir admitiendo 0.2.1 | (a) | Ninguno | pendiente; se resuelve con D32 |
-| D32 | Versión mínima de `tsicl` (TSI-P4) | (a) guarda de horizonte y seguir admitiendo 0.2.1; (b) exigir `tsicl>=0.3.0`; (c) nada | (b) | `backend_package`, `adapters.toml`, comprobación en `_load_model`, nota de versión. Resuelve D29 y D31 | pendiente |
-| D33 | `context_length` mayor que el máximo del checkpoint (TSI-P6) | (a) docstring y aviso al cargar; (b) error; (c) solo docstring | (a), con prioridad baja; (c) es aceptable | Aviso y su test | pendiente |
-| D34 | Checkpoint por defecto (TSI-P9) | (a) `tsicl-v2.ckpt`, como upstream; (b) seguir en `tsicl-v1.ckpt` y declarar `supports_past_only_covariates=False`; (c) seguir en el v1 sin tocar nada y documentar el v2 | (a). No se ha medido cuál predice mejor | Valor por defecto, textos, métrica de la guía; decide D30 | pendiente, nueva |
-| D35 | Precisión de TS-ICL (TSI-P10) | (a) dejar la del backend y documentarla; (b) `fp32` cuando el dispositivo no es CUDA; (c) `fp32` siempre; (d) exponer `precision` como parámetro | (b), más la issue upstream | Orden de carga y resolución del dispositivo, `set_params`, `contracts.py` | pendiente, nueva |
-| D36 | `tta` de TS-ICL (TSI-P11) | (a) dejar `"lite"` (valor por defecto del backend) y documentarlo; (b) fijar `"none"`; (c) exponerlo como parámetro | (a); (b) si se prefiere no entregar pronósticos redondeados | Textos; con (b), `contracts.py` y un test | pendiente, nueva |
-| D37 | `device="auto"` de TS-ICL en Apple Silicon (TSI-P5) | (a) `auto` elige CUDA o CPU, y `"mps"` solo si se pide; (b) dejar que `auto` elija MPS; (c) bloquear MPS con `mps_fallback_message` | (a), que es el criterio de upstream | Resolución del dispositivo y docstring. Sin probar en MPS | pendiente, nueva |
+| D29 | Partición de llamadas de TS-ICL con exog (TSI-P1) | (a) no partir y exigir `tsicl>=0.3.0`; (b) `max_series_per_call=1` (una serie por llamada también sin exog); (c) atributo nuevo del contrato, como proponía el plan de noviembre | (a): con la 0.3.0 el defecto no existe. (b) y (c) solo tendrían sentido para seguir admitiendo 0.2.1 | **(a)** | Ninguno: no se toca el contrato ni `FoundationModel.predict` |
+| D30 | Covariables solo de pasado en TS-ICL (TSI-P2) | (a) `True`; (b) `False` | La que corresponda al checkpoint por defecto: `True` con el v2, `False` con el v1 | **(a)** `True`, por D34 = (a) | Ningún test cambia; se documenta que el v1 las ignora sin aviso |
+| D31 | Niveles de cuantil de TS-ICL (TSI-P3) | (a) nada, lo corrige la versión mínima; (b) traducir a `Decimal` para seguir admitiendo 0.2.1 | (a) | **(a)** | Ninguno |
+| D32 | Versión mínima de `tsicl` (TSI-P4) | (a) guarda de horizonte y seguir admitiendo 0.2.1; (b) exigir `tsicl>=0.3.0`; (c) nada | (b) | **(b)** | `backend_package`, `adapters.toml`, comprobación en `_load_model` con el helper de 02, nota de versión |
+| D33 | `context_length` mayor que el máximo del checkpoint (TSI-P6) | (a) docstring y aviso al cargar; (b) error; (c) solo docstring | (a), con prioridad baja; (c) es aceptable | **(c)** solo docstring | Sin aviso, sin test y sin `max_context_length` en el fake |
+| D34 | Checkpoint por defecto (TSI-P9) | (a) `tsicl-v2.ckpt`, como upstream; (b) seguir en `tsicl-v1.ckpt` y declarar `supports_past_only_covariates=False`; (c) seguir en el v1 sin tocar nada y documentar el v2 | (a). No se ha medido cuál predice mejor | **(a)**: el criterio es usar por defecto el último checkpoint disponible | Valor por defecto, textos, métrica de la guía; decide D30 |
+| D35 | Precisión de TS-ICL (TSI-P10) | (a) dejar la del backend y documentarla; (b) `fp32` cuando el dispositivo no es CUDA; (c) `fp32` siempre; (d) exponer `precision` como parámetro | (b), más la issue upstream | **(b)**, sin issue upstream | Orden de carga y resolución del dispositivo, `set_params`, `contracts.py` |
+| D36 | `tta` de TS-ICL (TSI-P11) | (a) dejar `"lite"` (valor por defecto del backend) y documentarlo; (b) fijar `"none"`; (c) exponerlo como parámetro | (a); (b) si se prefiere no entregar pronósticos redondeados | **(a)** | Solo textos |
+| D37 | `device="auto"` de TS-ICL en Apple Silicon (TSI-P5) | (a) `auto` elige CUDA o CPU, y `"mps"` solo si se pide; (b) dejar que `auto` elija MPS; (c) bloquear MPS con `mps_fallback_message` | (a), que es el criterio de upstream | **(a)**. La forma (en el adaptador, no en `_resolve_torch_device`) es la que recomienda el plan; el mantenedor no se pronunció sobre ella | Resolución del dispositivo en `TSICLAdapter.predict` y docstring. Sin probar en MPS |
 
-Relacionada, de `02_common.md`: D-VER (forma de la comprobación de versión de TSI-P4). D-Q ya no afecta a este plan.
+Relacionada, de `02_common.md`: D-VER = (b), tomada el mismo día, que fija la forma de la comprobación de versión de TSI-P4. D-Q ya no afecta a este plan.
+
+Lo que seguía sin comprobar cuando se tomaron: cuál de los dos checkpoints predice mejor (D34); si `tta="lite"` mejora o empeora la precisión, y cómo decide el backend que una serie es entera o no negativa (D36); todo lo relativo a MPS (D35 y D37); la causa de la diferencia de 0.109 con exog entre `tsicl` 0.2.1 y 0.3.0 con el mismo checkpoint (D32); y la issue upstream #8, que sigue abierta (D29).
 
 ## 7. Criterios de aceptación
 
 - [ ] `pytest skforecast/foundation/tests/tests_foundation_models/test_TSICLAdapter.py -x -q`: en verde, con los tests nuevos (más de los 54 casos actuales).
-- [ ] `pytest skforecast/foundation/tests/tests_foundation_models/test_get_model_info.py skforecast/foundation/tests/tests_foundation_models/test_backends_compat_config.py skforecast/foundation/tests/tests_foundation_models/test_device_handling.py -q`: en verde. Con D34 (b), también `test_check_exog_columns.py` y `test_predict.py`.
+- [ ] `pytest skforecast/foundation/tests/tests_foundation_models/test_get_model_info.py skforecast/foundation/tests/tests_foundation_models/test_backends_compat_config.py skforecast/foundation/tests/tests_foundation_models/test_device_handling.py -q`: en verde.
 - [ ] Una vez, al terminar: `pytest skforecast/foundation/tests/tests_foundation_models/ -q`.
-- [ ] Contrato (3 passed) y smoke (6 passed y 1 omitido con D34 (a)) con `tsicl` 0.3.0, y `python tools/foundation_compat/run.py --adapter tsicl` en verde.
+- [ ] Contrato (3 passed) y smoke (6 passed y 1 omitido) con `tsicl` 0.3.0, y `python tools/foundation_compat/run.py --adapter tsicl` en verde.
 - [ ] Con `tsicl` 0.2.1 instalado, `FoundationModel("taharnbl/TS-ICL").predict(...)` lanza el `ImportError` con el comando `pip install -U "tsicl>=0.3.0"`, antes del `LicenseWarning` y sin descargar pesos.
 - [ ] `check_covariates_rollout.py`, `check_quantile_grid.py`, `compare_direct.py` y `verify_backend_direct.py`: los valores de la sección 4.
 - [ ] En una máquina con CUDA: `check_cuda_precision.py` muestra fp32 con `device=cpu`, y `check_cpu_precision_time.py`, tiempos del mismo orden en sus dos líneas.
 - [ ] Ficheros de IA regenerados con `ai-context-sync` y el check de contexto de IA en verde.
 - [ ] Entradas en `docs/releases/releases.md` (skill `release-note`), incluida la de "Before upgrading".
 - [ ] Skill `verify` en verde antes del commit.
-- [ ] Issue abierta upstream en `EDF-Lab/ts-icl` sobre la precisión `auto` con `device="cpu"` en máquinas con CUDA (si D35 no es (a), o en cualquier caso).
 
 ## 8. Fuera de alcance
 
@@ -357,6 +355,8 @@ Relacionada, de `02_common.md`: D-VER (forma de la comprobación de versión de 
 - Admitir `tsicl` 0.2.1 con ramas por versión.
 - Exponer como parámetros del adaptador `inference`, `precision`, `token_budget`, `compile`, `nan_fill`, `tta` y sus opciones, `batch_size`, `allow_covar_forecast`, `point_estimator` o `model_path` (este último roza la fila FOUND-finetune-small del roadmap). Si se quiere alguno, es una funcionalidad nueva con su propia decisión.
 - Cambiar el valor por defecto de `context_length` (4096) para aprovechar el contexto de 8192 del v2.
+- Avisar cuando `context_length` supera el máximo del checkpoint: D33 = (c), solo se documenta.
+- Abrir una issue upstream sobre la precisión `auto` (TSI-F21): el mantenedor decidió no abrirla. Si upstream lo corrige por su cuenta, TSI-P10 se reduce a subir el mínimo (ver "Antes de empezar").
 - `taharnbl/TS-ICL-v2` y otros ids aceptados por prefijo: el `model_id` de TS-ICL es una etiqueta y el fichero lo elige `checkpoint_version` (`02_common.md`, sección 3.2).
 - Contexto todo NaN (TSI-F24), `stacklevel` de los avisos (TSI-F25), frase común de independencia entre series y helper de versión: `02_common.md`.
 - Reejecución de la guía principal: `FOUND-plan-10-rerun`. Invariantes genéricas del smoke y clave `python` por entrada en `adapters.toml`: FOUND-ci-ideas y `10_docs_ci.md`.

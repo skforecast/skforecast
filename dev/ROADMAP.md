@@ -145,8 +145,8 @@ publicada (P1.1 de la sección 11) y hay que pasar `/release-note consolidate`.
 | BUG-04 | `clone` descarta el pipeline precargado por el usuario (modelos afinados): resultado erróneo silencioso | P1 | | M | No empezado. Falta escribir el plan nuevo a partir del anexo A (la rama del primer arreglo se borró). Aplazado (Joaquín, 2026-11-29), con la revisión de los adaptadores: el arreglo cambia el contrato de todos los adaptadores (`_required_class_attributes`). Su salvaguarda, QW-foundation-preloaded-clone, se aplaza con él | Anexo A; R27-repro/BUG-04.py; R27-verify/BUG-04-repro.md |
 | QW-foundation-preloaded-clone | Mientras BUG-04 siga abierto: avisar cuando `backtesting_foundation` o una búsqueda clonen un `FoundationModel` con un modelo precargado por el usuario (`pipeline`, `model` o `module`), que el clon descarta para volver a cargar los pesos de `model_id`, y decirlo en el docstring de esos parámetros. Para el aviso, guardar en el `__init__` del adaptador si el objeto lo pasó el usuario (un backend cargado de forma perezosa no cuenta). Si el aviso no se hace, al menos el docstring | P1 (salvaguarda de BUG-04) | | XS a S | Aplazado con BUG-04 y la revisión de los adaptadores (Joaquín, 2026-11-29). Sin nota en la 0.28.0: las notas de versión solo describen lo implementado (Joaquín, 2026-12-01). Se retira al arreglar BUG-04 | Anexo A; las notas de `FoundationModel.get_params` ya dicen que el modelo precargado se excluye del clon |
 | FOUND-adapter-arg | Argumento `adapter` en `FoundationModel` (nombre o clase) para cargar checkpoints locales o de repositorios propios; `model_id` describe los pesos | P2 | | S a M | No empezado (`_resolve_adapter` sigue por prefijo). Solapa con la tabla de ids de FOUND-plan-02 (C3) | Anexo A |
-| FOUND-plan-02 | Cambios comunes: error con contexto todo NaN (D11), tabla `_UNSUPPORTED_MODEL_IDS` (D-REG), cuantiles a `float` (D-Q), helper de versión mínima que sustituye tres copias (D-VER), textos X-8 | P2 (por FOUND-plan-03) | D-FAR | S a M | No empezado. Plan revisado el 2026-12-09. Su helper de versión (3.4) va antes que 03 a 09. La tabla de ids solapa con FOUND-adapter-arg. El `stacklevel` pasa a MAINT-warnings-stacklevel (propuesta, por valorar) | FAR `02_common.md` |
-| FOUND-plan-03 | TS-ICL: exigir `tsicl>=0.3.0`, que corrige en el backend la exog, los cuantiles y el rollout; checkpoint v2 por defecto (D34), `fp32` fuera de CUDA (D35), `tta` (D36), `device="auto"` sin MPS (D37), aviso de `context_length` | P2 | FOUND-plan-02 (solo 3.4) | S a M | No empezado, prioridad alta (propuesta, por valorar). Plan revisado el 2026-12-09 con `tsicl` 0.3.0. No cambia el contrato de los adaptadores | FAR `03_tsicl.md` |
+| FOUND-plan-02 | Cambios comunes: series con el contexto todo NaN devueltas con NaN y un aviso, tabla `_UNSUPPORTED_MODEL_IDS`, cuantiles a `float`, helper de versión mínima que sustituye tres copias (también la de T0) y que adopta TimeH2O, textos X-8 | P2 (por FOUND-plan-03) | | S a M | No empezado. Decisiones tomadas el 2026-12-09 (sección 6 del plan). Su helper de versión (3.4) va antes que 03 a 09. La tabla de ids solapa con FOUND-adapter-arg | FAR `02_common.md` |
+| FOUND-plan-03 | TS-ICL: exigir `tsicl>=0.3.0`, que corrige en el backend la exog, los cuantiles y el rollout; checkpoint v2 por defecto, `fp32` fuera de CUDA, `tta` del backend documentado, `device="auto"` sin MPS, docstring de `context_length` | P2 | FOUND-plan-02 (solo 3.4) | S a M | No empezado, prioridad alta (propuesta, por valorar). Decisiones tomadas el 2026-12-09 (sección 6 del plan). No cambia el contrato de los adaptadores | FAR `03_tsicl.md` |
 | BUG-06 | `predict()` da la media y `predict_interval()` la mediana en TabICL, Nori y TabPFN con `point_estimate` distinto de `'median'`; `backtesting_foundation` con cuantiles no devuelve `pred` | P2 | | M | No empezado. Requisito de FE-05 y de GAP-foundation-backtesting-interval. Solapa con FOUND-plan-07, 08 y 09 (C4) | R27 §4; R27-repro/BUG-06.py |
 | QW-02 | Aviso cuando se ajusta con exog y `predict` no la recibe (Chronos-2, TimesFM 3, TS-ICL pierden el efecto en silencio) | P2 | D-QW02 | S | Decisión pendiente D-QW02 | R27 §2 |
 | BUG-found-bool-exog-nan | Una exog `bool` pasa a `object` cuando `FoundationModel` rellena con NaN una marca temporal ausente: Chronos-2, Timestral, ChakraTS y ci-proto la tratan como categórica sin aviso, y TimesFM 3, TS-ICL, TiRex-2, T0 y Nori dan `ValueError`. Convertirla a float una sola vez en `FoundationModel` | P2 (propuesta, por valorar) | | S | No empezado. Reproducido el 2026-12-08 con pandas 2.3 y 3. Propuesta, por valorar | [detalle](roadmap_detalle/BUG-found-bool-exog-nan.md) |
@@ -330,7 +330,7 @@ publicada (P1.1 de la sección 11) y hay que pasar `/release-note consolidate`.
 | ISSUE-1131 | Exógenas as-of. FE-02 cubre la parte foundation; #1476 (guía de exógenas pronosticadas, Refs #1131) está abierta | P3 | D-1131 | L | Decisión pendiente D-1131 (alcance del resto) | [#1131](https://github.com/skforecast/skforecast/issues/1131); #1476 |
 | FE-splitter-export | Exportar `TimeSeriesSplitter` en `skforecast.experimental`: hoy `skforecast/experimental/__init__.py` está vacío y la clase solo se importa del módulo privado (`from skforecast.experimental._splitter import TimeSeriesSplitter`), que es lo que muestran el ejemplo de su docstring (desde DOC-028-review) y `docs/api/experimental.md` | P3 | | XS | Propuesta, por decidir: exportarla la hace API pública con bugs abiertos (BUG-splitter-positional-cuts, BUG-splitter-pandas2-dst-union); mejor después de ellos. Al hacerlo: el import en `tools/ai/llms-base.txt` (`--check` lo compara con el `__init__.py`), el ejemplo del docstring, `docs/api/experimental.md` y la nota de versión | REV28 §7 (punto 18); plan de DOC-028-review |
 | MAINT-save-versions | Guardar en `save_forecaster` las versiones de pandas, numpy, scikit-learn y Python y avisar en `load_forecaster` solo si cambia una versión mayor | P3 | | S | Propuesta. Sin atributos nuevos obligatorios | P3 §12 |
-| MAINT-warnings-stacklevel | Los avisos señalan la línea interna que los lanza (`Location : skforecast/utils/utils.py:NNNN` en los paneles), no el código del usuario: 149 de las 190 llamadas a `warnings.warn` del paquete no pasan `stacklevel`. Usar en todas `_find_stack_level`, que ya usan las búsquedas | P3 | | M | Propuesta del 2026-12-06, por valorar. Cambia el `Location` y el filtrado por módulo. Foundation: aquí, según FOUND-plan-02 | [detalle](roadmap_detalle/MAINT-warnings-stacklevel.md) |
+| MAINT-warnings-stacklevel | Los avisos señalan la línea interna que los lanza (`Location : skforecast/utils/utils.py:NNNN` en los paneles), no el código del usuario: 149 de las 190 llamadas a `warnings.warn` del paquete no pasan `stacklevel`. Usar en todas `_find_stack_level`, que ya usan las búsquedas | P3 | | M | Propuesta del 2026-12-06, por valorar. Cambia el `Location` y el filtrado por módulo. Foundation: aquí, en un PR propio | [detalle](roadmap_detalle/MAINT-warnings-stacklevel.md) |
 | UTILS-save-path (antes HANDOFF-SAVE-PATH) | `save_forecaster` devuelve la ruta final del fichero (hoy `None`) | P4 | | XS | Propuesta | UTILS §5; revisión de utils §5.3 |
 | FE-load-pytz-zoneinfo | Cargar sin `pytz` un forecaster guardado con una zona horaria de `pytz`, reconstruyéndola como `zoneinfo`, o una utilidad que convierta un forecaster ya cargado. Hoy el remedio es `pip install pytz` (nota de BUG-load-pytz): volver a guardar con joblib, pickle o cloudpickle en pandas 3 conserva la dependencia, y `ForecasterStats`, `ForecasterRnn` y `ForecasterFoundation` no tienen la salida de skops | P4 | | S a M | Solo con demanda: con `pytz` instalado el fichero carga y predice igual. Prototipo del 2026-11-23, sin guardar: un `pickle.Unpickler` que convierte `pytz._p` en `zoneinfo.ZoneInfo` carga 5 forecasters (`.pkl`) con las mismas predicciones. Costes: joblib necesita su `NumpyUnpickler` privado o un módulo falso global en `sys.modules`; hay que cubrir también `pytz._UTC` y `pytz.FixedOffset`; la clase de la zona cambia sin avisar, y un `datetime` localizado por `pytz` en la hora repetida de un cambio de hora cambia de instante (medido por el revisor) | Descripción de [#1536](https://github.com/skforecast/skforecast/pull/1536) (BUG-load-pytz) |
 | UTILS-equivalent-date-last-window | `ForecasterEquivalentDate` guarda la serie entera en `last_window_` (offset mayor que los datos) | P4 | | S | Dudoso: probablemente descartar | Revisión de utils §5.8 (`2377adb24`) |
@@ -367,7 +367,7 @@ Cerradas el 2026-11-20, cada una en la fila de su elemento: D-NP2 = (a') (BUG-ms
 | D-ARIMA | DEP-arima-dictstyle | Retirar el `FutureWarning` o fijar la versión en que se cumple |
 | D-1131 | ISSUE-1131 | Alcance de lo que no cubren FE-02 y #1476 |
 | D-NJOBS | NJOBS-cpu-count | `cpu_count()` frente a `cpu_count() - 1` |
-| D-FAR | FOUND-plan-02 a 09 | 34 decisiones abiertas de la sección 4 de `foundation_adapters_review/README.md` (D1 a D3 ya se tomaron en #1478, opción a). Según el triaje y la revisión a fondo de los planes 02 y 03, los dos del 2026-12-09 (columna "Triaje" de esa tabla), 28 se pueden tomar ya, 3 hay que replantearlas (D12, D15 y D24) y 3 esperan a repetir la evidencia con la versión nueva del backend (D18, D23 y D25). D34 a D37 son nuevas, de TS-ICL: checkpoint por defecto, precisión, `tta` y `device="auto"`. Quedan 3 decisiones sin id |
+| D-FAR | FOUND-plan-04 a 09 | 21 decisiones abiertas de la sección 4 de `foundation_adapters_review/README.md`. Las 13 de los planes 02 y 03 (D11, D29 a D37, D-REG, D-Q y D-VER) se tomaron el 2026-12-09 y están en esa tabla y en la sección 6 de cada plan; D1 a D3, en #1478 (opción a). De las 21, según el triaje del 2026-12-09 (columna "Triaje" de esa tabla), 15 se pueden tomar ya, 3 hay que replantearlas (D12, D15 y D24) y 3 esperan a repetir la evidencia con la versión nueva del backend (D18, D23 y D25). Quedan además 3 decisiones sin id |
 | D-NP4 | PERF-backtesting-ms-fast-path | Alcance de la primera versión. Propuesta: sin refit, `interval=None`, sin `return_predictors`, `n_jobs=1`, y `transformer_exog=None` o una lista blanca de transformadores fila a fila; el resto, por el camino actual |
 | D-NP6 | BUG-equivalent-date-nan | NaN en `y`: propagarlo en los dos caminos (`offset` entero y `DateOffset`) o saltarlo en los dos |
 | D-SKIPFOLDS | BUG-backtesting-refit-skipfolds | Qué significa saltar un fold con refit intermitente y `skip_folds`: si es intencionado que el entrenamiento se vuelva a extraer aunque ese fold no se ajuste, y que una serie se prediga con un modelo que no la vio |
@@ -384,9 +384,10 @@ Cómo se elige lo siguiente:
    STUDY-fit-insample-binning (#1520), SEARCH-initial-trials (#1492) y la guía de #1476
    (ISSUE-1131) son P3 y van después de P1 y P2.
 2. **Las decisiones (sección 10) se abren en cuanto se sabe que hacen falta**: cuestan días de
-   calendario, no esfuerzo. Primero las que bloquean un P1 o un P2: D-BUG02, D-SKIPFOLDS,
-   D-QW02 y D-FAR. D-CAT-LIST no bloquea ningún P1: solo condiciona CAT-list-incomplete y
-   CAT-list-union (P2).
+   calendario, no esfuerzo. Primero las que bloquean un P1 o un P2: D-BUG02, D-SKIPFOLDS
+   y D-QW02. D-FAR ya no bloquea ningún P2: las decisiones de FOUND-plan-02 y 03 están
+   tomadas y las que quedan son de planes P3. D-CAT-LIST no bloquea ningún P1: solo
+   condiciona CAT-list-incomplete y CAT-list-union (P2).
 3. **Por nivel, de P1 a P4**, con el nivel heredado de los requisitos. Dentro de un nivel:
    primero los resultados erróneos sin aviso, después los errores visibles, la documentación
    y el rendimiento; a igualdad, lo más barato y de menos riesgo, lo medido antes que lo
@@ -464,7 +465,7 @@ que dice su fila.
   tras decidir BUG-splitter-positional-cuts),
   CAT-list-incomplete y CAT-list-union (tras D-CAT-LIST, C2), CAT-T4 (C2),
   BUG-ms-weighted-average-nan (XS a S) y BUG-search-all-trials-nan (C11).
-- **Foundation:** BUG-06 (C5), FOUND-plan-02 y FOUND-plan-03 (tras D-FAR, C4),
+- **Foundation:** BUG-06 (C5), FOUND-plan-02 y FOUND-plan-03 (decisiones tomadas, C4),
   FOUND-adapter-arg (C3) y BUG-found-bool-exog-nan (nivel propuesto, por valorar).
 - **Rendimiento:** PERF-expand-index-utc.
 
@@ -502,8 +503,9 @@ orden de la subsección "Rendimiento y numpy interno".
   `TimeH2OAdapter` (FOUND-timeh2o, hecho en #1563). Los planes revisados el 2026-12-09
   (FOUND-plan-02 y 03) ya no lo cambian, así que BUG-04 no tiene que coordinarse con ellos
   por ese motivo; cuándo se hace sigue aplazado (ver su fila).
-- **C4. Planes de foundation:** D-FAR, FOUND-plan-02 (con MAINT-far-freeze-files), después 03,
-  04, 05, 06 y 09 en cualquier orden, y 07 antes de 08 (MAINT-numpy-timedelta-warning
+- **C4. Planes de foundation:** FOUND-plan-02 (con MAINT-far-freeze-files) y después 03, los dos
+  con sus decisiones tomadas; luego, cada uno tras sus decisiones de D-FAR, 04, 05, 06 y 09
+  en cualquier orden, y 07 antes de 08 (MAINT-numpy-timedelta-warning
   puede ir antes, por separado, y 07 lo da por hecho); al final, FOUND-plan-10-rerun. FOUND-plan-10-ci es independiente.
   Cada adaptador tiene su módulo en `foundation/_adapters/` (FOUND-adapters-split, #1585),
   así que cada plan toca solo el suyo. Tres scripts de
@@ -519,8 +521,9 @@ orden de la subsección "Rendimiento y numpy interno".
   no en paralelo; el orden está sin decidir). FOUND-adapter-helpers unifica las copias de
   `_validate_predict_kwargs`, y FOUND-plan-04 y 05 añaden una validación gemela cada uno:
   si la fila va antes, los planes usan el helper común. FOUND-moirai-context-length es el
-  mismo arreglo que MOI-P2 de FOUND-plan-06. La sección 3.5 de FOUND-plan-02 y el
-  `stacklevel` de FOUND-plan-06 son la parte de foundation de MAINT-warnings-stacklevel.
+  mismo arreglo que MOI-P2 de FOUND-plan-06. El `stacklevel` de los avisos de foundation
+  (sección 3.5 del plan de FOUND-plan-02, y el de FOUND-plan-06) se hace en
+  MAINT-warnings-stacklevel, en un PR propio.
   FOUND-plan-03 ya no comparte con BUG-04 (C3) ningún cambio de contrato: su plan revisado
   el 2026-12-09 no añade atributos a los adaptadores. El test de orden de cuantiles del
   smoke (FOUND-plan-04 y 10-ci) es una de las invariantes de FOUND-ci-ideas.
