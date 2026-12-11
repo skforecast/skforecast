@@ -542,7 +542,8 @@ Key points:
 - Use `backtesting_foundation` (not `backtesting_forecaster`) to evaluate a `ForecasterFoundation`. It deep-copies `cv` and forces `refit=True`, `fixed_train_size=False`, so the context window expands with each fold up to `context_length`; no weights are ever trained. Passing a `cv` with `refit=True` or `fixed_train_size=False` raises an `IgnoredArgumentWarning` that only says so: when the same `cv` is shared with trained models to compare them, pass `suppress_warnings=True`.
 - Use `bayesian_search_foundation` (not `bayesian_search_forecaster`) to tune inference-time parameters such as `context_length`. Only `TimeSeriesFold` is supported.
 - Loading a model whose weights are released under a license that restricts commercial use (TimesFM 3.0, Moirai-2, TabPFN-TS, TS-ICL, Timestral, TimeH2O, ChakraTS) raises a `LicenseWarning` naming the license and a link to the model card; review the link, since terms vary (e.g. TabPFN-TS permits commercial use under an enterprise license; Timestral grants no rights to companies above USD 20 million of monthly revenue; the TimeH2O license excludes commercial use and also production use, even when it is not commercial). Absence of the warning does not guarantee a model's license is unrestricted. Suppress it like any other skforecast warning (`suppress_warnings=True` or `warnings.simplefilter`).
-- At predict time, the columns of the future `exog` are validated per series against the historical exog (the one passed to `fit`, or `context_exog`). A future column with no historical values raises a `ValueError`. A historical column with no future values is a past-only covariate: used as such when `forecaster.supports_past_only_covariates` is `True` (Chronos-2, TS-ICL, TimesFM 3.0, Timestral, TiRex-2, ChakraTS, ci-proto), ignored with an `IgnoredArgumentWarning` otherwise (TabICL, TabPFN-TS, TFC-T0, Nori, TimeH2O): the forecast is then the same as without that column.
+- At predict time, the columns of the future `exog` are validated per series against the historical exog (the one passed to `fit`, or `context_exog`). A future column with no historical values raises a `ValueError`. A historical column with no future values is a past-only covariate: used as such when `forecaster.supports_past_only_covariates` is `True` (Chronos-2, TS-ICL, TimesFM 3.0, Timestral, TiRex-2, ChakraTS, ci-proto), ignored otherwise (TabICL, TabPFN-TS, TFC-T0, Nori, TimeH2O): the forecast is then the same as without that column. If the column is not declared in `past_only_exog`, a `MissingExogWarning` is issued, since its future values may have been forgotten.
+- Declare the exog columns whose future values are not known in advance with `FoundationModel(model_id, past_only_exog=['col'])` (str, list of str or `None`; keyword-only; part of `get_params` and `set_params`; read-only as `forecaster.past_only_exog`). They are removed from the future `exog` in `predict`, `predict_interval`, `predict_quantiles`, `backtesting_foundation` and `bayesian_search_foundation`, so one `exog` with every column can be passed and, in each fold, the model sees the declared columns only up to the forecast origin (without the declaration, a backtest gives the model their future values and the metric is too optimistic). A name that is not a column of the historical exog of any series raises a `ValueError`; an adapter with `supports_past_only_covariates=False` issues an `IgnoredArgumentWarning` when columns are declared; `past_only_exog` cannot be part of the `search_space`.
 - Multi-series input may be heterogeneous: series can have different lengths, a different subset of exog columns each, and NaN values. Each series is forecast with its own exog columns only. When the backend needs identical covariate columns in a batch (`forecaster.supports_heterogeneous_covariates` is `False`: Chronos-2, TS-ICL, TabICL, TimesFM 3.0, TFC-T0, Timestral), the series are grouped by their exog columns and the backend is called once per group, so the forecast of a series never depends on the exog of the others. `forecaster.supports_nan_in_series` tells whether the backend accepts NaN in the context.
 - TS-ICL (`taharnbl/TS-ICL`, backend `tsicl` >= 0.3.0): the default checkpoint is `tsicl-v2.ckpt` (up to 8192 observations of context); `checkpoint_version='tsicl-v1.ckpt'` reads up to 4096 and ignores past-only covariates without a warning. The model runs in bfloat16 on CUDA and in float32 on any other device, `device='auto'` never selects MPS, and the backend sorts the quantiles, clips at 0 the forecasts of series without negative values and rounds those of integer series.
 - Timestral: with a known covariate that is constant over the context and changes over the horizon (a price, or a 0/1 indicator that is 0 over the whole context), the upper quantiles can become very large (mistralai/timestral#7); a `FeatureOutOfRangeWarning` names the affected series and columns, and setting their historical values to NaN avoids it.
@@ -2506,6 +2507,7 @@ Scan before writing code. Each row lists a rule, the symptom when it is broken, 
 | `fit()` stores context only; it never trains the model | Expecting training to happen or weights to update | Treat the model as pre-trained; evaluate with `backtesting_foundation` |
 | `cv.refit` and `cv.fixed_train_size` are overridden by `backtesting_foundation` | `IgnoredArgumentWarning` when `refit=True` or `fixed_train_size=False` | Evaluating it alone: leave them at their defaults. Comparing it with trained models: share their `cv` (`refit=True, fixed_train_size=False`) and pass `suppress_warnings=True`. The context window expands per fold either way |
 | Not every adapter uses `exog`, and fewer use past-only or categorical covariates (column "Exog" in [Choosing a Model](#choosing-a-model)) | `IgnoredArgumentWarning`, forecast made without `exog` | Pick an exog-capable adapter when covariates matter |
+| Exog columns that are not known in advance must be declared in `past_only_exog` of `FoundationModel` | `MissingExogWarning` at predict time; backtest metric better than in production, because every fold receives the future values of all the `exog` columns | `FoundationModel(model_id, past_only_exog=[...])` |
 | Several adapters accept only a fixed set of quantile levels (column "Quantiles") | Requested quantile rejected or unsupported | Request only supported quantiles, or use an adapter allowing any quantile in (0, 1) |
 | Each backend library must be installed separately | `ModuleNotFoundError` / `ImportError` on first use | `pip install` the matching backend (see Installation) |
 | Tuning uses `bayesian_search_foundation`, never `bayesian_search_forecaster*` | `TypeError` on the forecaster type or on `OneStepAheadFold` | Call `bayesian_search_foundation` with a `TimeSeriesFold` |
@@ -2588,7 +2590,7 @@ predictions = forecaster.predict(steps=24, levels=['series_1', 'series_2'])
 
 ## With Exogenous Variables
 
-The column "Exog" of the table in [Choosing a Model](#choosing-a-model) says what each adapter uses: `future` (covariates whose values are known over the horizon), `past` (past-only covariates) and `categorical` (non-numeric columns, passed natively). An adapter with "No" ignores `exog` with an `IgnoredArgumentWarning`. At predict time the future `exog` columns are validated per series against the historical exog: a future column with no history raises `ValueError`; a historical column with no future values is a past-only covariate, used by the adapters with `past` (`supports_past_only_covariates=True`) and ignored with an `IgnoredArgumentWarning` by the others. Series in a multi-series input may differ in length and in their exog columns: each series is forecast with its own columns, and adapters whose backend needs identical columns per batch (`supports_heterogeneous_covariates=False`) are called once per group of series sharing the same columns, so the forecast of a series never depends on the exog of the others.
+The column "Exog" of the table in [Choosing a Model](#choosing-a-model) says what each adapter uses: `future` (covariates whose values are known over the horizon), `past` (past-only covariates) and `categorical` (non-numeric columns, passed natively). An adapter with "No" ignores `exog` with an `IgnoredArgumentWarning`. At predict time the future `exog` columns are validated per series against the historical exog: a future column with no history raises `ValueError`; a historical column with no future values is a past-only covariate, used by the adapters with `past` (`supports_past_only_covariates=True`) and ignored by the others. Series in a multi-series input may differ in length and in their exog columns: each series is forecast with its own columns, and adapters whose backend needs identical columns per batch (`supports_heterogeneous_covariates=False`) are called once per group of series sharing the same columns, so the forecast of a series never depends on the exog of the others.
 
 ```python
 # Historical + future exog (must cover the forecast horizon)
@@ -2596,6 +2598,21 @@ forecaster.fit(series=data['target'], exog=exog_train)
 
 predictions = forecaster.predict(steps=24, exog=exog_test)
 ```
+
+Declare the columns whose future values are not known in advance in `past_only_exog` of `FoundationModel` (str or list of str):
+
+```python
+# 'promo' is known in advance, 'competitor_sales' only up to today
+model = FoundationModel(
+    model_id='autogluon/chronos-2-small',
+    past_only_exog=['competitor_sales'],
+)
+forecaster = ForecasterFoundation(estimator=model)
+forecaster.fit(series=data['target'], exog=data[['promo', 'competitor_sales']])
+predictions = forecaster.predict(steps=24, exog=exog_future[['promo']])
+```
+
+The declared columns are removed from the future `exog` when present, so `backtesting_foundation` and `bayesian_search_foundation` take one `exog` with every column and, in each fold, the model sees the declared ones only up to the forecast origin. A historical column that is neither declared nor in the future `exog` issues a `MissingExogWarning`. Details (validation, adapters without support, how to silence the warning): [references/adapters-common.md](references/adapters-common.md).
 
 ## Prediction Intervals and Quantiles
 
@@ -2760,7 +2777,7 @@ automatically to the last `context_length` observations.
 7. **Tuning a parameter that forces a model reload**: `model_id` and device/dtype arguments reload the model on every trial, and `context_length` does the same on TimesFM 2.5 (but **not** TimesFM 3.0), Moirai-2, TabICL and TabPFN-TS. Full matrix: [references/adapters-common.md](references/adapters-common.md).
 8. **Passing categorical covariates to an adapter that does not accept them**: only the adapters with `categorical` in the column "Exog" take non-numeric columns natively; the others need numeric covariates (most raise a `ValueError` otherwise). `ForecasterFoundation` has no `transformer_exog`, so encode categoricals as numbers in `exog` before passing it to `fit` and `predict`.
 9. **Passing a future `exog` column that was not in the historical exog** (`fit` without that column, or `context` without `context_exog`): `ValueError` on every adapter. Pass the same columns to `fit` (or `context_exog`) and to `predict`.
-10. **Predicting without `exog` after fitting with exog on an adapter without `past` in the column "Exog"**: the historical columns are ignored (`IgnoredArgumentWarning`) and the forecast uses no covariates, as if the model had been fitted without exog. Only the adapters with `past` use them as past-only covariates.
+10. **Not declaring the exog columns that are not known in advance**: predicting without their future values issues a `MissingExogWarning`, and a backtest gives their future values to the model, so its metric is too optimistic. Declare them in `past_only_exog` of `FoundationModel`. Only the adapters with `past` in the column "Exog" use them; the others ignore them (`IgnoredArgumentWarning` when they are declared) and the forecast is the same as without those columns.
 11. **Skipping the reference of the adapter in use**: it holds the behavior of that backend that changes the forecast, or its cost, without raising an error. Two cases give misleading results:
     - Timestral and TimeH2O with a known covariate that is constant over the context and changes over the horizon (a price that has not moved, or a 0/1 indicator that is 0 over the whole context): the upper quantiles, and sometimes the median, can become very large (`FeatureOutOfRangeWarning`), and the first steps of the forecast depend on `steps`. See [adapter-timestral.md](references/adapter-timestral.md) and [adapter-timeh2o.md](references/adapter-timeh2o.md).
     - ci-proto with a `context_length` above 16384: series longer than that are forecast with a second checkpoint, which has other weights, with no warning. See [adapter-ciproto.md](references/adapter-ciproto.md).
@@ -2931,7 +2948,7 @@ Point forecasts use the median (quantile `0.5`). Covariates must be numeric; enc
 Read this file with `adapters-common.md`, which applies to every adapter: tunable parameters and model reload cost, handling of exog, NaN and batches of series.
 
 - **`model_id` prefix**: `soda-inria/tabicl`
-- **`allow_exog`**: `True` (known-future covariates; covariates without future values are ignored with an `IgnoredArgumentWarning`)
+- **`allow_exog`**: `True` (known-future covariates; covariates without future values are ignored, see `adapters-common.md`)
 - **Quantiles**: any value in `(0, 1)`
 
 | Parameter            | Type  | Default  | Description                                                                      |
@@ -2952,7 +2969,7 @@ Read this file with `adapters-common.md`, which applies to every adapter: tunabl
 Read this file with `adapters-common.md`, which applies to every adapter: tunable parameters and model reload cost, handling of exog, NaN and batches of series.
 
 - **`model_id` prefix**: `priorlabs/tabpfn`
-- **`allow_exog`**: `True` (known-future covariates; covariates without future values are ignored with an `IgnoredArgumentWarning`)
+- **`allow_exog`**: `True` (known-future covariates; covariates without future values are ignored, see `adapters-common.md`)
 - **Quantiles**: any value in `(0, 1)`
 
 | Parameter             | Type  | Default    | Description                                                                      |
@@ -2993,7 +3010,7 @@ Read this file with `adapters-common.md`, which applies to every adapter: tunabl
 | `batch_size`     | int  | `64`     | Approximate number of rows (targets and covariates) the backend runs at once. It changes speed and memory use, not the forecasts. Lower it if the GPU runs out of memory; the default of h2ofm (256) does not fit in 8 GB with series of thousands of observations. |
 | `predict_kwargs` | dict | `None`   | Extra kwargs forwarded to `forecast_many` (e.g. `patch_ensemble`, default `True`, `clip_nonnegative` and `snap_integer`, default `False`). `contexts`, `horizon`, `past_covariates`, `future_covariates`, `quantile_levels` and `context_length` are set by the adapter and rejected. |
 
-For each series, columns present in its future `exog` become future covariates spanning `context + horizon`; columns present only in its `context_exog` are ignored (`IgnoredArgumentWarning`). Numeric and boolean columns are passed as numbers (booleans as 0 and 1). String and categorical columns are passed as labels, which h2ofm encodes against the history of each series; to get that encoding for a boolean column, convert it to text (`.astype(str)`). NaN in the series and in numeric covariates is a missing value; infinite values raise a `ValueError`. Series of different lengths are forecast in the same call without padding. With future covariates, the first steps of the forecast also depend on `steps`, so do not compare backtests with a different `steps` step by step.
+For each series, columns present in its future `exog` become future covariates spanning `context + horizon`; columns present only in its `context_exog` are ignored (see `adapters-common.md`). Numeric and boolean columns are passed as numbers (booleans as 0 and 1). String and categorical columns are passed as labels, which h2ofm encodes against the history of each series; to get that encoding for a boolean column, convert it to text (`.astype(str)`). NaN in the series and in numeric covariates is a missing value; infinite values raise a `ValueError`. Series of different lengths are forecast in the same call without padding. With future covariates, the first steps of the forecast also depend on `steps`, so do not compare backtests with a different `steps` step by step.
 
 A known covariate that is constant over the context and changes over the horizon (a price, or a 0/1 indicator that is 0 over the whole context) can make the prediction intervals very wide. The adapter issues a `FeatureOutOfRangeWarning` naming the series and columns (not with the tiny checkpoint); use a `context_length` that includes earlier changes of the column, or remove the column. Future values outside what the context contains, without the context being constant, raise no warning: check them with a `RangeDriftDetector` fitted on the context window.
 
@@ -3118,7 +3135,7 @@ Read this file with `adapters-common.md`, which applies to every adapter: tunabl
 - **`model_id` prefix**: `taharnbl/TS-ICL`. Used only for adapter resolution; the checkpoint is always downloaded from the `taharnbl/TS-ICL` Hugging Face repository, controlled by `checkpoint_version`.
 - **Backend**: `tsicl>=0.3.0` (Python >= 3.12, torch < 2.10). An older `tsicl` raises an `ImportError` with the upgrade command when the model is loaded. Installing it can downgrade numpy, pandas and numba, so a separate environment is recommended.
 - **`allow_exog`**: `True` (past and future covariates, mirroring `ChronosAdapter`'s `past_covariates`/`future_covariates` format)
-- **`supports_past_only_covariates`**: `True`, which holds for the default checkpoint. `'tsicl-v1.ckpt'` ignores the historical columns without future values, without a warning: the forecast is the same as without them.
+- **`supports_past_only_covariates`**: `True`, which holds for the default checkpoint. `'tsicl-v1.ckpt'` ignores the historical columns without future values, also when they are declared in `past_only_exog`, without a warning: the forecast is the same as without them.
 - **Quantiles**: subset of a 0.01 grid in `[0.01, 0.99]` (e.g. `0.05`, `0.5`, `0.37`); other levels raise a `ValueError`
 - **Horizon**: no limit. Above 720 steps (672 with `'tsicl-v1.ckpt'`) the backend chains several passes.
 
@@ -3144,7 +3161,7 @@ Covariates must be numeric; encode categoricals as numbers before passing them.
 
 # Foundation Adapters: Common Behavior
 
-`FoundationModel` resolves the adapter automatically from `model_id`. All keyword arguments passed to `FoundationModel(...)` beyond `model_id` are forwarded to the chosen adapter's `__init__`.
+`FoundationModel` resolves the adapter automatically from `model_id`. All keyword arguments passed to `FoundationModel(...)` beyond `model_id` and `past_only_exog` are forwarded to the chosen adapter's `__init__`. `past_only_exog` (str, list of str or `None`, keyword-only) belongs to `FoundationModel` and works the same for every adapter: it names the exog columns whose future values are not known in advance (see [Past-only covariates](#past-only-covariates-past_only_exog)).
 
 ```python
 from skforecast.foundation import FoundationModel
@@ -3167,7 +3184,7 @@ in use.
 
 ## Tunable Parameters and Model Reload Cost
 
-The parameters that can be changed after construction (via `set_params`, and therefore searched with `bayesian_search_foundation`) are exactly the keys returned by each adapter's `get_params()`. Any other key raises `ValueError`. Note that `model` / `pipeline` / `module` are constructor-only and are **not** settable.
+The parameters that can be changed after construction (via `set_params`, and therefore searched with `bayesian_search_foundation`) are exactly the keys returned by each adapter's `get_params()`. Any other key raises `ValueError`. `FoundationModel.set_params` (and `ForecasterFoundation.set_params`) also accepts `past_only_exog`, which is not searchable: `bayesian_search_foundation` takes it from the forecaster and applies it to every trial. Note that `model` / `pipeline` / `module` are constructor-only and are **not** settable.
 
 Being accepted is not the same as being worth searching. Most adapters expose runtime settings that cannot improve accuracy: `device`, `device_map`, `torch_dtype`, `batch_size`, `mode` (local vs cloud inference), `show_progress`, `allow_auto_download`, and `max_horizon` (a ceiling only, the TimesFM model is recompiled for the requested `steps` regardless). Keep these fixed. `model_id` (and `checkpoint_version` on TS-ICL) does change accuracy, but it selects a different pre-trained model, so compare those with separate searches instead of mixing them into one search space.
 
@@ -3214,8 +3231,30 @@ All adapters implement the same minimal interface:
 | Situation (per series)                                  | Adapters with `supports_past_only_covariates=True` (Chronos-2, TS-ICL, TimesFM 3.0, Timestral, TiRex-2, ChakraTS, ci-proto) | Adapters with `supports_past_only_covariates=False` (TabICL, TabPFN-TS, T0, Nori, TimeH2O) |
 |---------------------------------------------------------|---------------------------------------------------------------|---------------------------------------------------------------|
 | Future `exog` column with no historical values          | `ValueError`                                                  | `ValueError`                                                  |
-| Historical column with no future values (`exog=None` or a subset of columns) | Used as a past-only covariate, no warning        | Removed before calling the adapter, `IgnoredArgumentWarning` listing the columns and series |
+| Historical column declared in `past_only_exog` (in the future `exog` or not) | Used as a past-only covariate, no warning        | Removed before calling the adapter, no warning at predict time (the `IgnoredArgumentWarning` is issued when the columns are declared) |
+| Historical column with no future values and not declared (`exog=None` or a subset of columns) | Used as a past-only covariate, `MissingExogWarning` listing the columns and series | Removed before calling the adapter, `MissingExogWarning` listing the columns and series |
 | Same columns on both sides (any order)                  | OK                                                            | OK                                                            |
+
+### Past-only covariates (`past_only_exog`)
+
+A past-only covariate is an exog column whose values are known up to the forecast origin but not over the horizon (the sales of a competitor, a sensor reading, the weather actually observed). Declare those columns in the model:
+
+```python
+from skforecast.foundation import FoundationModel, ForecasterFoundation
+
+model = FoundationModel(
+    model_id='autogluon/chronos-2-small',
+    past_only_exog=['competitor_sales'],   # str, list of str or None
+)
+forecaster = ForecasterFoundation(estimator=model)
+forecaster.past_only_exog                  # ['competitor_sales'], read-only
+forecaster.set_params({'past_only_exog': None})   # resets the fit state
+```
+
+- **Predict**: the declared columns are removed from the future `exog` (the object passed is not modified), so they can be left out or passed with any values. A historical column that is neither declared nor in the future `exog` issues a `MissingExogWarning`, since its future values may have been forgotten: pass them, or declare the column. `predict`, `predict_interval` and `predict_quantiles` of `ForecasterFoundation` have no `suppress_warnings` argument; to silence it without declaring the column, use `warnings.simplefilter('ignore', category=MissingExogWarning)` (`from skforecast.exceptions import MissingExogWarning`).
+- **Backtesting and search**: `backtesting_foundation` and `bayesian_search_foundation` take one `exog` with every column and have no argument for this; they read the declaration from the forecaster. In each fold the model sees the declared columns only up to the forecast origin. Without the declaration, every fold gives the model the future values of all the columns, and the metric is better than what the model achieves in production with a column that is not known in advance.
+- **Validation**: a declared name that is not a column of the historical exog of any series (also when no exog is passed) raises a `ValueError` in `fit`, in `predict` with `context`, and at the start of backtesting and search. It is not checked for the adapters that use no exog at all (`allow_exog=False`). A value that is not a str, a list of str or `None` raises a `TypeError`.
+- **Adapters without support**: with `supports_past_only_covariates=False` (and with the adapters that use no exog), declaring columns issues an `IgnoredArgumentWarning` when the model is created or the declaration changes: the columns are not used and the forecast is the same as without them.
 
 Backend libraries (`chronos-forecasting`, `timesfm`, `uni2ts`, `tabicl`, `tabpfn-time-series`, `tfc-t0`, `synthefy-nori`, `tsicl`, `timestral`, `tirex-2`, `h2ofm`, `yhatmodels`, `continuousintelligence`) are imported **lazily** inside the adapter method that needs them, so only the backend for the adapter you actually use needs to be installed.
 
@@ -7415,6 +7454,8 @@ ForecasterRnn(
 ```python
 FoundationModel(
     model_id,                  # str (required), e.g. 'autogluon/chronos-2-small'
+    past_only_exog=None,       # str | list[str], keyword-only: exog columns whose
+                               #   future values are not known in advance
     **kwargs,                  # Forwarded to the resolved adapter. Common keys:
                                #   context_length : int
                                #   device_map / device : 'auto' | 'cuda' | 'mps' | 'cpu'

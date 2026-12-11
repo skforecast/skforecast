@@ -1,5 +1,6 @@
 # Unit test deepcopy_forecaster
 # ==============================================================================
+import warnings
 import pytest
 import numpy as np
 import pandas as pd
@@ -14,6 +15,8 @@ from skforecast.recursive import ForecasterStats
 from skforecast.direct import ForecasterDirect
 from skforecast.direct import ForecasterDirectMultiVariate
 from skforecast.stats import Arima
+from skforecast.foundation import ForecasterFoundation, FoundationModel
+from skforecast.exceptions import IgnoredArgumentWarning
 
 
 # Fixtures
@@ -485,3 +488,33 @@ def test_deepcopy_forecaster_stats_no_sklearn_residuals(fitted_forecaster_stats)
     # Verify the original is restored
     assert forecaster.last_window_ is not None
     assert forecaster.estimators_ is not None
+
+
+# ============================================================================
+# Tests: ForecasterFoundation
+# ============================================================================
+def test_deepcopy_forecaster_foundation_keeps_past_only_exog_without_warning():
+    """
+    Test that the copy of a ForecasterFoundation has an unfitted clone of the
+    estimator with the same parameters, `past_only_exog` included (the list
+    is copied, not shared), and that copying does not issue again the
+    warning of the FoundationModel constructor for adapters that cannot use
+    past-only covariates (TabICL).
+    """
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", category=IgnoredArgumentWarning)
+        estimator = FoundationModel(
+            "soda-inria/tabicl", context_length=64, past_only_exog=["comp"]
+        )
+    forecaster = ForecasterFoundation(estimator=estimator)
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        forecaster_copy = deepcopy_forecaster(forecaster)
+
+    assert isinstance(forecaster_copy, ForecasterFoundation)
+    assert forecaster_copy.estimator is not forecaster.estimator
+    assert forecaster_copy.estimator.get_params() == forecaster.estimator.get_params()
+    assert forecaster_copy.past_only_exog == ["comp"]
+    assert forecaster_copy.past_only_exog is not forecaster.past_only_exog
+    assert forecaster_copy.is_fitted is False

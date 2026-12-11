@@ -10,7 +10,7 @@ from unittest.mock import patch
 from sklearn.linear_model import Ridge
 
 from skforecast.recursive import ForecasterRecursive
-from skforecast.foundation import ForecasterFoundation
+from skforecast.foundation import ForecasterFoundation, FoundationModel
 from skforecast.model_selection._split import TimeSeriesFold
 from skforecast.model_selection import backtesting_foundation
 from skforecast.exceptions import IgnoredArgumentWarning, MissingValuesWarning
@@ -18,6 +18,7 @@ from skforecast.exceptions import IgnoredArgumentWarning, MissingValuesWarning
 # Fixtures — reuse the FakePipeline-backed forecaster and series fixtures
 # from foundation tests
 from ....foundation.tests.tests_forecaster_foundation.fixtures_forecaster_foundation import (
+    record_pipeline_inputs,
     make_forecaster,
     y,
     series_wide,
@@ -1952,3 +1953,93 @@ def test_output_backtesting_foundation_MissingValuesWarning_when_predicted_dates
         backtest_predictions["y_true"],
         np.array([38., 39., 40., 41., 42., 43.] + [np.nan] * 6)
     )
+
+
+# ===========================================================================
+# Columns declared in past_only_exog
+# ===========================================================================
+
+@pytest.mark.parametrize(
+    "past_only_exog, expected_future_covariates",
+    [(None, ["feat_a", "feat_b"]), ("feat_b", ["feat_a"])],
+    ids=lambda value: f"{value}",
+)
+def test_backtesting_foundation_past_only_exog_never_passed_as_future_covariate(
+    monkeypatch, past_only_exog, expected_future_covariates
+):
+    """
+    Test that, in every fold and for every series, a column declared in
+    `past_only_exog` reaches the backend as a past covariate only, while the
+    undeclared columns are also passed as future covariates. Without a
+    declaration every column is a future covariate. The exog passed by the
+    user is not modified.
+    """
+    calls = record_pipeline_inputs(monkeypatch)
+    forecaster = ForecasterFoundation(
+        estimator=FoundationModel(
+            "autogluon/chronos-2-small", context_length=24,
+            past_only_exog=past_only_exog,
+        )
+    )
+    exog_two_columns = {
+        name: series_exog.assign(feat_b=series_exog["feat_a"] * 10)
+        for name, series_exog in exog_dict.items()
+    }
+    cv = TimeSeriesFold(steps=3, initial_train_size=38, refit=False, verbose=False)
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        metric, backtest_predictions = backtesting_foundation(
+            forecaster=forecaster,
+            series=series_dict,
+            exog=exog_two_columns,
+            cv=cv,
+            metric="mean_absolute_error",
+            add_aggregated_metric=False,
+            verbose=False,
+            show_progress=False,
+        )
+
+    assert len(calls) == 4
+    for inputs in calls:
+        assert len(inputs) == 2
+        for series_input in inputs:
+            assert sorted(series_input["past_covariates"]) == ["feat_a", "feat_b"]
+            assert (
+                sorted(series_input["future_covariates"]) == expected_future_covariates
+            )
+    assert backtest_predictions.shape == (24, 5)
+    assert list(exog_two_columns["series_1"].columns) == ["feat_a", "feat_b"]
+
+
+@pytest.mark.parametrize(
+    "exog_backtesting, available_names",
+    [(exog_dict, ["feat_a"]), (None, [])],
+    ids=["exog_without_the_name", "no_exog"],
+)
+def test_backtesting_foundation_ValueError_when_past_only_exog_not_in_exog(
+    exog_backtesting, available_names
+):
+    """
+    Test that backtesting_foundation raises ValueError before predicting any
+    fold when a name declared in `past_only_exog` is not a column of the
+    exog of any series, also when no exog is passed.
+    """
+    forecaster = make_forecaster(past_only_exog="typo")
+    cv = TimeSeriesFold(steps=3, initial_train_size=38, refit=False, verbose=False)
+
+    err_msg = re.escape(
+        f"`past_only_exog` contains names that are not in the historical "
+        f"exog of any series: ['typo']. Available exog columns: "
+        f"{available_names}."
+    )
+    with pytest.raises(ValueError, match=err_msg):
+        backtesting_foundation(
+            forecaster=forecaster,
+            series=series_dict,
+            exog=exog_backtesting,
+            cv=cv,
+            metric="mean_absolute_error",
+            verbose=False,
+            show_progress=False,
+        )

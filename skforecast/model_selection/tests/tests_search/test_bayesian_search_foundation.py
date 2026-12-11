@@ -13,6 +13,7 @@ import optuna
 from tqdm import tqdm
 
 from skforecast.exceptions import IgnoredArgumentWarning
+from skforecast.foundation import ForecasterFoundation, FoundationModel
 from skforecast.model_selection import bayesian_search_foundation
 from skforecast.model_selection._split import TimeSeriesFold, OneStepAheadFold
 from skforecast.recursive import ForecasterRecursive
@@ -22,9 +23,11 @@ from sklearn.linear_model import Ridge
 from skforecast.foundation.tests.tests_forecaster_foundation.fixtures_forecaster_foundation import (
     FakePipeline,
     make_forecaster,
+    record_pipeline_inputs,
     y,
     series_wide,
     exog,
+    df_exog,
 )
 
 optuna.logging.set_verbosity(optuna.logging.WARNING)
@@ -885,3 +888,117 @@ def test_bayesian_search_foundation_skips_trials_whose_evaluation_fails():
     assert "ValueError: Backtesting failed." in message
     for trial_number in failed:
         assert f"  - trial {trial_number}, params: {{'context_length': 48}}" in message
+
+
+# ==============================================================================
+# Columns declared in past_only_exog
+# ==============================================================================
+
+def test_bayesian_search_foundation_past_only_exog_kept_in_every_trial(monkeypatch):
+    """
+    Test that the search evaluates every trial with the columns declared in
+    `past_only_exog` as past covariates only, through the real
+    `deepcopy_forecaster` (no patch) and the `set_params` of each trial, and
+    that the forecaster keeps its declaration after being refitted with the
+    best parameters.
+    """
+    calls = record_pipeline_inputs(monkeypatch)
+    forecaster = ForecasterFoundation(
+        estimator=FoundationModel(
+            "autogluon/chronos-2-small", context_length=48, past_only_exog="feat_b"
+        )
+    )
+    cv = TimeSeriesFold(steps=5, initial_train_size=40)
+    n_trials = 2
+
+    def search_space(trial):
+        return {
+            "context_length": trial.suggest_categorical("context_length", [24, 48])
+        }
+
+    results, _ = bayesian_search_foundation(
+        forecaster=forecaster,
+        series=y,
+        cv=cv,
+        search_space=search_space,
+        metric="mean_absolute_error",
+        exog=df_exog,
+        n_trials=n_trials,
+        return_best=True,
+        show_progress=False,
+        verbose=False,
+    )
+
+    assert len(results) == n_trials
+    assert results["mean_absolute_error"].notna().all()
+    assert len(calls) == n_trials * 2
+    for inputs in calls:
+        assert sorted(inputs[0]["past_covariates"]) == ["feat_a", "feat_b"]
+        assert sorted(inputs[0]["future_covariates"]) == ["feat_a"]
+    assert forecaster.past_only_exog == "feat_b"
+    assert forecaster.is_fitted is True
+
+
+def test_bayesian_search_foundation_ValueError_when_past_only_exog_not_in_exog():
+    """
+    Test that a name declared in `past_only_exog` that is not a column of
+    the exog raises ValueError before the search starts, instead of skipping
+    every trial.
+    """
+    forecaster = make_forecaster(past_only_exog=["feat_a", "typo"])
+    cv = TimeSeriesFold(steps=5, initial_train_size=40)
+
+    def search_space(trial):
+        return {
+            "context_length": trial.suggest_categorical("context_length", [24, 48])
+        }
+
+    err_msg = re.escape(
+        "`past_only_exog` contains names that are not in the historical exog "
+        "of any series: ['typo']. Available exog columns: ['feat_a']."
+    )
+    with pytest.raises(ValueError, match=err_msg):
+        bayesian_search_foundation(
+            forecaster=forecaster,
+            series=y,
+            cv=cv,
+            search_space=search_space,
+            metric="mean_absolute_error",
+            exog=exog,
+            n_trials=2,
+            return_best=False,
+            show_progress=False,
+        )
+
+
+def test_bayesian_search_foundation_ValueError_when_past_only_exog_in_search_space():
+    """
+    Test that `past_only_exog` cannot be searched: it is a parameter of
+    `FoundationModel`, not of the adapter.
+    """
+    forecaster = make_forecaster()
+    cv = TimeSeriesFold(steps=5, initial_train_size=40)
+
+    def search_space(trial):
+        return {
+            "past_only_exog": trial.suggest_categorical(
+                "past_only_exog", ["feat_a", None]
+            )
+        }
+
+    err_msg = re.escape(
+        "The following keys in `search_space` are not valid parameters for "
+        "ChronosAdapter: ['past_only_exog']."
+    )
+    with pytest.raises(ValueError, match=err_msg):
+        bayesian_search_foundation(
+            forecaster=forecaster,
+            series=y,
+            cv=cv,
+            search_space=search_space,
+            metric="mean_absolute_error",
+            exog=exog,
+            n_trials=2,
+            return_best=False,
+            show_progress=False,
+        )

@@ -1,7 +1,9 @@
 # Unit test __init__ FoundationModel
 # ==============================================================================
 import re
+import warnings
 import pytest
+from skforecast.exceptions import IgnoredArgumentWarning
 from skforecast.foundation._adapters import ChronosAdapter
 from skforecast.foundation._foundation_model import FoundationModel
 
@@ -69,3 +71,87 @@ def test_init_ValueError_when_unknown_model():
     err_msg = re.escape("No adapter found for model 'unknown/unsupported-model'.")
     with pytest.raises(ValueError, match=err_msg):
         FoundationModel("unknown/unsupported-model")
+
+
+# Tests FoundationModel.__init__ past_only_exog
+# ==============================================================================
+@pytest.mark.parametrize(
+    "past_only_exog",
+    [None, "comp", ["comp", "price"]],
+    ids=lambda value: f"past_only_exog: {value}",
+)
+def test_init_past_only_exog_correctly_stored(past_only_exog):
+    """
+    Test that `past_only_exog` is stored as given (neither copied nor
+    converted), is None by default and is returned by get_params.
+    """
+    m = FoundationModel("autogluon/chronos-2-small", past_only_exog=past_only_exog)
+
+    assert FoundationModel("autogluon/chronos-2-small").past_only_exog is None
+    assert m.past_only_exog is past_only_exog
+    assert m.get_params()["past_only_exog"] is past_only_exog
+
+
+@pytest.mark.parametrize(
+    "past_only_exog",
+    [3, ["comp", 1], ("comp",), {"comp"}],
+    ids=lambda value: f"past_only_exog: {value}",
+)
+def test_init_TypeError_when_past_only_exog_is_not_str_list_or_None(past_only_exog):
+    """
+    Test that a `past_only_exog` that is not a string, a list of strings or
+    None raises TypeError.
+    """
+    err_msg = re.escape(
+        f"`past_only_exog` must be a string, a list of strings or None. "
+        f"Got {past_only_exog!r}."
+    )
+    with pytest.raises(TypeError, match=err_msg):
+        FoundationModel("autogluon/chronos-2-small", past_only_exog=past_only_exog)
+
+
+@pytest.mark.parametrize(
+    "model_id, adapter_name",
+    [
+        ("soda-inria/tabicl", "TabICLAdapter"),
+        ("google/timesfm-2.5-200m-pytorch", "TimesFM25Adapter"),
+    ],
+    ids=lambda value: f"{value}",
+)
+def test_init_IgnoredArgumentWarning_when_past_only_exog_and_adapter_does_not_use_it(
+    model_id, adapter_name
+):
+    """
+    Test that declaring columns in `past_only_exog` warns when the adapter
+    cannot use past-only covariates, whether it only uses covariates with
+    future values (TabICL) or no covariates at all (TimesFM 2.5).
+    """
+    warn_msg = re.escape(
+        f"{adapter_name} does not use past-only covariates. The columns "
+        f"declared in `past_only_exog`, ['comp'], are not used."
+    )
+    with pytest.warns(IgnoredArgumentWarning, match=warn_msg):
+        m = FoundationModel(model_id, past_only_exog="comp")
+
+    assert m.past_only_exog == "comp"
+
+
+@pytest.mark.parametrize(
+    "model_id, past_only_exog",
+    [
+        ("autogluon/chronos-2-small", ["comp"]),
+        ("soda-inria/tabicl", None),
+        ("soda-inria/tabicl", []),
+    ],
+    ids=lambda value: f"{value}",
+)
+def test_init_no_warning_when_past_only_exog_is_supported_or_empty(
+    model_id, past_only_exog
+):
+    """
+    Test that no warning is issued when the adapter uses past-only
+    covariates, or when nothing is declared.
+    """
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        FoundationModel(model_id, past_only_exog=past_only_exog)

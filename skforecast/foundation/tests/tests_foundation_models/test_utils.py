@@ -13,6 +13,9 @@ from skforecast.foundation._utils import (
     group_series_by_exog_signature,
     align_context_exog,
     drop_past_only_exog,
+    check_past_only_exog_names,
+    _check_past_only_exog_type,
+    _get_past_only_exog_names,
     _warn_if_non_commercial,
     _get_model_license,
     _MODEL_LICENSES,
@@ -855,3 +858,109 @@ def test_left_pad_context_output_when_equal_lengths_and_no_exog():
     )
     assert padded_exog is None
 
+
+# Tests _check_past_only_exog_type, _get_past_only_exog_names
+# ==============================================================================
+@pytest.mark.parametrize(
+    "past_only_exog, expected",
+    [
+        (None, []),
+        ("comp", ["comp"]),
+        ([], []),
+        (["comp", "price", "comp"], ["comp", "price"]),
+    ],
+    ids=lambda value: f"{value}",
+)
+def test_get_past_only_exog_names_output(past_only_exog, expected):
+    """
+    Test that the valid forms of `past_only_exog` (None, a string, a list)
+    pass the type check and are returned as a list of names, without
+    duplicates and in their original order.
+    """
+    _check_past_only_exog_type(past_only_exog)
+
+    assert _get_past_only_exog_names(past_only_exog) == expected
+
+
+@pytest.mark.parametrize(
+    "past_only_exog",
+    [3, ["comp", None], ("comp",), {"comp": 1}, pd.Index(["comp"])],
+    ids=lambda value: f"past_only_exog: {value}",
+)
+def test_check_past_only_exog_type_TypeError_when_not_str_list_or_None(past_only_exog):
+    """
+    Test that a value that is not a string, a list of strings or None raises
+    TypeError.
+    """
+    err_msg = re.escape(
+        f"`past_only_exog` must be a string, a list of strings or None. "
+        f"Got {past_only_exog!r}."
+    )
+    with pytest.raises(TypeError, match=err_msg):
+        _check_past_only_exog_type(past_only_exog)
+
+
+# Tests check_past_only_exog_names
+# ==============================================================================
+_exog_names_df = pd.DataFrame({"feat_a": [1.0], "feat_b": [2.0]})
+_exog_names_series = pd.Series([1.0], name="feat_c")
+
+
+@pytest.mark.parametrize(
+    "past_only_exog, exog",
+    [
+        (None, None),
+        ([], None),
+        ("feat_a", _exog_names_df),
+        (["feat_b", "feat_a"], _exog_names_df),
+        ("feat_c", _exog_names_series),
+        (
+            ["feat_a", "feat_c"],
+            {"s1": _exog_names_df, "s2": _exog_names_series, "s3": None},
+        ),
+    ],
+    ids=[
+        "nothing_declared", "empty_list", "DataFrame", "DataFrame_any_order",
+        "Series", "dict_one_name_per_series",
+    ],
+)
+def test_check_past_only_exog_names_no_error_when_names_in_exog(past_only_exog, exog):
+    """
+    Test that no error is raised when nothing is declared, or when every
+    declared name is a column of the exog of at least one series, for an exog
+    shared by all series (DataFrame or Series) and for a dict per series.
+    """
+    check_past_only_exog_names(past_only_exog, exog)
+
+
+@pytest.mark.parametrize(
+    "past_only_exog, exog, unknown_names, available_names",
+    [
+        ("typo", _exog_names_df, ["typo"], ["feat_a", "feat_b"]),
+        (
+            ["feat_a", "typo", "other"],
+            _exog_names_df,
+            ["typo", "other"],
+            ["feat_a", "feat_b"],
+        ),
+        ("feat_a", _exog_names_series, ["feat_a"], ["feat_c"]),
+        ("feat_a", None, ["feat_a"], []),
+        ("feat_a", {"s1": None, "s2": _exog_names_series}, ["feat_a"], ["feat_c"]),
+    ],
+    ids=["DataFrame", "several_names", "Series", "no_exog", "dict"],
+)
+def test_check_past_only_exog_names_ValueError_when_name_not_in_exog(
+    past_only_exog, exog, unknown_names, available_names
+):
+    """
+    Test that ValueError is raised, naming the unknown names in the order
+    they were declared and the columns available, when a declared name is
+    not a column of the exog of any series, also when there is no exog.
+    """
+    err_msg = re.escape(
+        f"`past_only_exog` contains names that are not in the historical "
+        f"exog of any series: {unknown_names}. Available exog columns: "
+        f"{available_names}."
+    )
+    with pytest.raises(ValueError, match=err_msg):
+        check_past_only_exog_names(past_only_exog, exog)

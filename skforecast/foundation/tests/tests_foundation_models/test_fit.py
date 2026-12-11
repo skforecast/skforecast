@@ -7,7 +7,8 @@ import numpy as np
 import pandas as pd
 from skforecast.exceptions import IgnoredArgumentWarning
 from skforecast.foundation._foundation_model import FoundationModel
-from .fixtures_adapters import y, exog, y_wide, y_dict
+from .fixtures_adapters import y, exog, y_wide, y_dict, exog_shared
+from .fixtures_chronos import FakePipeline
 from .fixtures_timesfm import FakeTimesFM25Model
 from .fixtures_moirai import FakeMoirai2Forecast
 
@@ -190,3 +191,91 @@ def test_fit_does_not_modify_input(use_exog):
     pd.testing.assert_series_equal(y_local, y_copy)
     if use_exog:
         pd.testing.assert_frame_equal(exog_local, exog_copy)
+
+
+# Tests fit past_only_exog
+# ==============================================================================
+@pytest.mark.parametrize(
+    "fit_exog, unknown_names, available_names",
+    [
+        (exog, ["typo"], ["feat_a", "feat_b"]),
+        (None, ["feat_a", "typo"], []),
+    ],
+    ids=["exog_without_the_name", "no_exog"],
+)
+def test_fit_ValueError_when_past_only_exog_not_in_exog(
+    fit_exog, unknown_names, available_names
+):
+    """
+    Test that fit raises ValueError when a name declared in `past_only_exog`
+    is not a column of the exog, also when no exog is passed, and that the
+    model is left unfitted.
+    """
+    m = FoundationModel(
+        "autogluon/chronos-2-small",
+        pipeline=FakePipeline(),
+        past_only_exog=["feat_a", "typo"],
+    )
+    err_msg = re.escape(
+        f"`past_only_exog` contains names that are not in the historical "
+        f"exog of any series: {unknown_names}. Available exog columns: "
+        f"{available_names}."
+    )
+    with pytest.raises(ValueError, match=err_msg):
+        m.fit(series=y, exog=fit_exog)
+
+    assert m.is_fitted is False
+
+
+def test_fit_leaves_fitted_model_unfitted_when_refit_raises():
+    """
+    Test that a fitted model is left unfitted, and not with the context of
+    the previous fit, when a new fit raises an error.
+    """
+    m = FoundationModel(
+        "autogluon/chronos-2-small", pipeline=FakePipeline(), past_only_exog="feat_b"
+    )
+    m.fit(series=y, exog=exog)
+    assert m.is_fitted is True
+
+    with pytest.raises(ValueError, match="`past_only_exog` contains names"):
+        m.fit(series=y, exog=exog[["feat_a"]])
+
+    assert m.is_fitted is False
+    assert m.adapter.context_ is None
+    assert m.adapter.context_exog_ is None
+    assert m.series_names_in_ is None
+
+
+def test_fit_no_error_when_past_only_exog_in_exog_of_only_one_series():
+    """
+    Test that a name declared in `past_only_exog` only has to be a column of
+    the exog of one series.
+    """
+    m = FoundationModel(
+        "autogluon/chronos-2-small", pipeline=FakePipeline(), past_only_exog="feat"
+    )
+    m.fit(series=y_dict, exog={"s1": exog_shared, "s2": None})
+
+    assert m.is_fitted is True
+    assert m.exog_names_in_per_series_ == {"s1": ["feat"], "s2": None}
+
+
+def test_fit_past_only_exog_not_checked_when_adapter_does_not_support_exog():
+    """
+    Test that the names declared in `past_only_exog` are not checked for an
+    adapter with allow_exog=False (TimesFM 2.5), which ignores every exog
+    with its own warning.
+    """
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", category=IgnoredArgumentWarning)
+        m = FoundationModel(
+            "google/timesfm-2.5-200m-pytorch",
+            model=FakeTimesFM25Model(),
+            past_only_exog="typo",
+        )
+
+    with pytest.warns(IgnoredArgumentWarning, match="does not support exogenous"):
+        m.fit(series=y, exog=exog)
+
+    assert m.is_fitted is True

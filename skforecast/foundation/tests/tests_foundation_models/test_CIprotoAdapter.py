@@ -915,7 +915,9 @@ def test_FoundationModel_CIproto_context_length_trims_series_and_exog(
     """
     model = FakeCIprotoForecaster()
     kwargs = {} if context_length is None else {"context_length": context_length}
-    forecaster = FoundationModel(MODEL_ID, model=model, **kwargs)
+    forecaster = FoundationModel(
+        MODEL_ID, model=model, past_only_exog="past", **kwargs
+    )
     n = 20000
     series = pd.Series(np.arange(n, dtype=float), name="y")
     series_exog = pd.DataFrame({"past": series + 1, "known": series + 2})
@@ -1025,7 +1027,7 @@ def test_ForecasterFoundation_CIproto_predict_with_past_and_known_exog(monkeypat
         index=pd.date_range("2024-01-05", periods=2, freq="D"),
     )
     forecaster = ForecasterFoundation(
-        estimator=FoundationModel(MODEL_ID, device="cpu")
+        estimator=FoundationModel(MODEL_ID, device="cpu", past_only_exog="past")
     )
     forecaster.fit(series=y, exog=y_exog)
 

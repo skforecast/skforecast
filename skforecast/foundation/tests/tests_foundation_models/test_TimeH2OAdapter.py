@@ -13,7 +13,6 @@ from skforecast.foundation import FoundationModel, ForecasterFoundation
 from skforecast.foundation._adapters import TimeH2OAdapter
 from skforecast.exceptions import (
     FeatureOutOfRangeWarning,
-    IgnoredArgumentWarning,
     InputTypeWarning,
     LicenseWarning,
     MissingExogWarning,
@@ -839,10 +838,10 @@ def test_FoundationModel_TimeH2O_predict_heterogeneous_series_in_one_call():
     )
 
 
-def test_FoundationModel_TimeH2O_past_only_columns_IgnoredArgumentWarning():
+def test_FoundationModel_TimeH2O_past_only_columns_MissingExogWarning():
     """
     Test through FoundationModel that historical exog columns without future
-    values raise its IgnoredArgumentWarning and are not sent to the backend,
+    values raise its MissingExogWarning and are not sent to the backend,
     neither as future nor as past covariates.
     """
     steps = 3
@@ -861,11 +860,11 @@ def test_FoundationModel_TimeH2O_past_only_columns_IgnoredArgumentWarning():
     model = FoundationModel(model_id="h2oai/timeh2o-v1", model=fake_model)
     model.fit(series=y, exog=exog_fit)
     warn_msg = re.escape(
-        "TimeH2OAdapter only uses covariates that also have future values. "
-        "Historical exog columns without future values are ignored for "
-        "series {'sales': ['past']}."
+        "`exog` has no future values for historical exog columns of series "
+        "{'sales': ['past']}. They are ignored: TimeH2OAdapter only uses "
+        "covariates that also have future values."
     )
-    with pytest.warns(IgnoredArgumentWarning, match=warn_msg):
+    with pytest.warns(MissingExogWarning, match=warn_msg):
         model.predict(steps=steps, exog=future_exog)
 
     rows = fake_model.last_future_covariates

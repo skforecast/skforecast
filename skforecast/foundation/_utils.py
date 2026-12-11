@@ -790,6 +790,110 @@ def drop_past_only_exog(
     return context_exog_filtered
 
 
+def _check_past_only_exog_type(past_only_exog: Any) -> None:
+    """
+    Check that `past_only_exog` is a string, a list of strings or `None`.
+
+    Parameters
+    ----------
+    past_only_exog : Any
+        Value to check.
+
+    Returns
+    -------
+    None
+
+    """
+
+    is_valid = (
+        past_only_exog is None
+        or isinstance(past_only_exog, str)
+        or (
+            isinstance(past_only_exog, list)
+            and all(isinstance(name, str) for name in past_only_exog)
+        )
+    )
+    if not is_valid:
+        raise TypeError(
+            f"`past_only_exog` must be a string, a list of strings or None. "
+            f"Got {past_only_exog!r}."
+        )
+
+
+def _get_past_only_exog_names(past_only_exog: str | list[str] | None) -> list[str]:
+    """
+    Return the names declared in `past_only_exog` as a list.
+
+    Parameters
+    ----------
+    past_only_exog : str, list, None
+        Names of the exogenous variables declared as past-only covariates.
+
+    Returns
+    -------
+    names : list
+        Declared names, without duplicates and in their original order.
+        Empty if nothing is declared.
+
+    """
+
+    if past_only_exog is None:
+        return []
+    if isinstance(past_only_exog, str):
+        return [past_only_exog]
+
+    return list(dict.fromkeys(past_only_exog))
+
+
+def check_past_only_exog_names(
+    past_only_exog: str | list[str] | None,
+    exog: pd.Series | pd.DataFrame | dict[str, pd.Series | pd.DataFrame | None] | None,
+) -> None:
+    """
+    Check that every name declared in `past_only_exog` is a column of the
+    historical exogenous variables of at least one series.
+
+    Parameters
+    ----------
+    past_only_exog : str, list, None
+        Names of the exogenous variables declared as past-only covariates.
+    exog : pandas Series, pandas DataFrame, dict, None
+        Historical exogenous variables, either shared by all series or as a
+        dict with the exogenous variables of each series.
+
+    Returns
+    -------
+    None
+
+    Notes
+    -----
+    A `ValueError` is raised if a declared name is in the exogenous variables
+    of no series, also when `exog` is `None`: a name that matches nothing is
+    most likely a typo, and the column it was meant for would be treated as
+    known in the future.
+
+    """
+
+    past_only_exog_names = _get_past_only_exog_names(past_only_exog)
+    if not past_only_exog_names:
+        return
+
+    if isinstance(exog, dict):
+        exog_names = set()
+        for series_exog in exog.values():
+            exog_names.update(_extract_exog_columns(series_exog))
+    else:
+        exog_names = _extract_exog_columns(exog)
+
+    unknown_names = [name for name in past_only_exog_names if name not in exog_names]
+    if unknown_names:
+        raise ValueError(
+            f"`past_only_exog` contains names that are not in the historical "
+            f"exog of any series: {unknown_names}. Available exog columns: "
+            f"{sorted(exog_names, key=str)}."
+        )
+
+
 def _left_pad_context(
     context: dict[str, pd.Series],
     context_exog: dict[str, pd.DataFrame | None] | None,

@@ -1,7 +1,9 @@
 # Unit test clone FoundationModel
 # ==============================================================================
+import warnings
 import pytest
 from sklearn.base import clone
+from skforecast.exceptions import IgnoredArgumentWarning
 from skforecast.foundation._foundation_model import FoundationModel
 
 
@@ -83,3 +85,36 @@ def test_clone_round_trip_with_non_empty_config_dict(model_id, config_kwargs):
     # object with equal content (mutating one must not affect the other).
     assert cloned.get_params()[key] == model.get_params()[key]
     assert cloned.get_params()[key] is not model.get_params()[key]
+
+
+@pytest.mark.parametrize(
+    "model_id, past_only_exog",
+    [
+        ("autogluon/chronos-2-small", ["comp", "price"]),
+        ("autogluon/chronos-2-small", "comp"),
+        ("soda-inria/tabicl", ["comp"]),
+    ],
+    ids=lambda value: f"{value}",
+)
+def test_clone_keeps_past_only_exog_without_repeating_the_warning(
+    model_id, past_only_exog
+):
+    """
+    Test that sklearn.base.clone keeps `past_only_exog` (a list is copied,
+    not shared) and does not issue again the warning of the constructor for
+    adapters that cannot use past-only covariates (TabICL).
+    """
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", category=IgnoredArgumentWarning)
+        model = FoundationModel(model_id, past_only_exog=past_only_exog)
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        cloned = clone(model)
+
+    assert cloned is not model
+    assert cloned.get_params() == model.get_params()
+    assert cloned.past_only_exog == past_only_exog
+    if isinstance(past_only_exog, list):
+        assert cloned.past_only_exog is not model.past_only_exog
+    assert cloned.is_fitted is False

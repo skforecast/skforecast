@@ -98,3 +98,20 @@ def test_repr_and_repr_html_with_special_characters_in_values():
 
     assert "\x1b" not in result
     assert "Model ID: name\\x1b[2J" in result
+
+
+# ==============================================================================
+# Tests past_only_exog in the representations
+# ==============================================================================
+def test_repr_and_repr_html_show_past_only_exog():
+    """
+    Test that __repr__ and _repr_html_ show `past_only_exog` with the model
+    parameters, also when nothing is declared.
+    """
+    model = _make_model(past_only_exog=["comp", "price"])
+
+    assert "'past_only_exog': ['comp', 'price']" in repr(model)
+    html = model._repr_html_()
+    assert "<strong>past_only_exog:</strong>" in html
+    assert "comp" in html and "price" in html
+    assert "'past_only_exog': None" in repr(_make_model())

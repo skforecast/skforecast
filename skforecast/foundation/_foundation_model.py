@@ -10,12 +10,14 @@ import sys
 import warnings
 import numpy as np
 import pandas as pd
+from sklearn.base import clone
 
 from .. import __version__
 from ._adapters import _resolve_adapter
 from ..exceptions import (
     IgnoredArgumentWarning,
     InputTypeWarning,
+    MissingExogWarning,
     MissingValuesWarning,
 )
 from ._utils import (
@@ -23,6 +25,9 @@ from ._utils import (
     group_series_by_exog_signature,
     align_context_exog,
     drop_past_only_exog,
+    check_past_only_exog_names,
+    _check_past_only_exog_type,
+    _get_past_only_exog_names,
     _extract_exog_columns,
     _left_pad_context,
 )
@@ -118,6 +123,22 @@ class FoundationModel:
         - `'ContinuousIntelligence/ci-proto'`
 
         See References for links to model documentation and model cards.
+    past_only_exog : str, list, default None
+        Names of the exogenous variables whose future values are not known
+        in advance (past-only covariates), for example a sensor reading or
+        the sales of a competitor. Only their historical values are used:
+        `predict` removes these columns from the future `exog`, so the
+        same `exog` can hold every column, as it does in backtesting. If
+        `None`, every exogenous variable is expected to have future values.
+        Keyword-only argument.
+
+        Each name must be a column of the historical exog of at least one
+        series: otherwise `fit`, and `predict` when `context` is passed
+        (with `check_inputs=True`), raise a `ValueError`. If the adapter
+        cannot use past-only covariates
+        (`supports_past_only_covariates=False`), the declared columns are
+        not used and an `IgnoredArgumentWarning` is issued.
+        **New in version 0.28.0**
     **kwargs :
         Additional keyword arguments forwarded to the underlying adapter.
         Valid keys depend on the model selected by `model_id`. See the
@@ -184,6 +205,9 @@ class FoundationModel:
         `ChronosAdapter` for `autogluon/chronos-*` models.
     model_id : str
         HuggingFace model ID. Mirrors `adapter.model_id`.
+    past_only_exog : str, list, None
+        Names of the exogenous variables declared as past-only
+        covariates, as passed by the user.
     context_ : dict[str, pandas Series]
         Per-series dict of pandas Series containing the last `context_length`
         observations from the training data, stored during `fit`. Mirrors
@@ -201,8 +225,8 @@ class FoundationModel:
     supports_past_only_covariates : bool
         Whether the underlying adapter uses historical exog columns that
         have no future values as past-only covariates. If `False`, such
-        columns are ignored at predict time and an `IgnoredArgumentWarning`
-        is issued.
+        columns are ignored at predict time. The columns that are not
+        known in advance are declared in `past_only_exog`.
     supports_heterogeneous_covariates : bool
         Whether the underlying adapter can forecast series with different
         exog columns in the same backend call. If `False`, series are
@@ -349,14 +373,23 @@ class FoundationModel:
 
     """
 
+    # NOTE: Class-level default, so that models saved with a version without
+    # `past_only_exog` still have the attribute when they are loaded.
+    past_only_exog = None
+
     def __init__(
         self,
         model_id: str,
+        *,
+        past_only_exog: str | list[str] | None = None,
         **kwargs: Any,
     ) -> None:
 
+        _check_past_only_exog_type(past_only_exog)
+
         adapter_cls                    = _resolve_adapter(model_id)
         self.adapter                   = adapter_cls(model_id=model_id, **kwargs)
+        self.past_only_exog            = past_only_exog
         self.index_type_               = None
         self.index_freq_               = None
         self.context_range_            = None
@@ -370,6 +403,34 @@ class FoundationModel:
         self.fit_date                  = None
         self.skforecast_version        = __version__
         self.python_version            = sys.version.split(" ")[0]
+
+        self._warn_past_only_exog_not_supported(stacklevel=3)
+
+    def _warn_past_only_exog_not_supported(self, stacklevel: int) -> None:
+        """
+        Warn if `past_only_exog` declares columns and the adapter cannot use
+        past-only covariates.
+
+        Parameters
+        ----------
+        stacklevel : int
+            Stack level of the warning.
+
+        Returns
+        -------
+        None
+
+        """
+
+        past_only_exog_names = _get_past_only_exog_names(self.past_only_exog)
+        if past_only_exog_names and not self.adapter.supports_past_only_covariates:
+            warnings.warn(
+                f"{type(self.adapter).__name__} does not use past-only "
+                f"covariates. The columns declared in `past_only_exog`, "
+                f"{past_only_exog_names}, are not used.",
+                IgnoredArgumentWarning,
+                stacklevel=stacklevel,
+            )
 
     @property
     def model_id(self) -> str:
@@ -452,9 +513,11 @@ class FoundationModel:
             from the future `exog` is used as a past-only covariate
             (Chronos-2, TS-ICL, TimesFM 3.0, Timestral, TiRex-2, ChakraTS,
             ci-proto). `False` if the adapter only uses covariates that also
-            have future values, in which case such columns are ignored and an
-            `IgnoredArgumentWarning` is issued at predict time (TabICL,
-            TabPFN-TS, TFC-T0, Nori, TimeH2O).
+            have future values, in which case such columns are ignored
+            (TabICL, TabPFN-TS, TFC-T0, Nori, TimeH2O). In both cases, a
+            historical column that is neither in the future `exog` nor
+            declared in `past_only_exog` issues a `MissingExogWarning` at
+            predict time.
         """
         return self.adapter.supports_past_only_covariates
 
@@ -512,7 +575,7 @@ class FoundationModel:
 
         params = {
             param_name: param_value
-            for param_name, param_value in self.adapter.get_params().items()
+            for param_name, param_value in self.get_params().items()
             if param_name != "model_id"
         }
 
@@ -542,7 +605,7 @@ class FoundationModel:
         params_html = "".join(
             f"<li><strong>{_escape_html(param_name)}:</strong> "
             f"{_escape_html(param_value)}</li>"
-            for param_name, param_value in self.adapter.get_params().items()
+            for param_name, param_value in self.get_params().items()
             if param_name != "model_id"
         )
 
@@ -690,7 +753,10 @@ class FoundationModel:
         exog : pandas Series, pandas DataFrame, dict, default None
             Historical exogenous variables aligned to `series`. If the adapter
             does not support exogenous variables (`allow_exog=False`), `exog`
-            is ignored and an `IgnoredArgumentWarning` is issued.
+            is ignored and an `IgnoredArgumentWarning` is issued. It must
+            include the columns declared in `past_only_exog`: a declared
+            name that is not a column of the exog of any series raises a
+            `ValueError`.
 
             - If `pandas Series` or `pandas DataFrame`: broadcast to all
             series.
@@ -721,6 +787,9 @@ class FoundationModel:
         self.exog_names_in_per_series_  = None
         self.exog_type_in_              = None
         self.fit_date                   = None
+        self.adapter.context_           = None
+        self.adapter.context_exog_      = None
+        self.adapter.is_fitted          = False
         
         context, series_indexes, series_names_in_, context_exog, exog_names_in_ = (
             self._check_preprocess_context(
@@ -728,6 +797,9 @@ class FoundationModel:
                 exog   = exog,
             )
         )
+
+        if self.allow_exog:
+            check_past_only_exog_names(self.past_only_exog, context_exog)
 
         self.adapter.fit(
             context      = context,
@@ -852,7 +924,10 @@ class FoundationModel:
         2. **Broadcast / dict normalisation**: flat Series or DataFrame is
         broadcast to every series; a dict is filled with `None` for
         missing keys; `None` input produces an all-None dict.
-        3. **Temporal alignment**: each per-series exog is aligned to the
+        3. **Past-only columns**: the columns declared in `past_only_exog`
+        are removed, since they have no future values for the model. A
+        series whose columns are all declared gets `None`.
+        4. **Temporal alignment**: each per-series exog is aligned to the
         forecast horizon using the resolved context. For `DatetimeIndex`
         data, exog is reindexed to the exact expected range (NaN-filling
         gaps). For other index types a length check and optional
@@ -890,8 +965,9 @@ class FoundationModel:
         exog_aligned : dict
             Per-series dict with exactly the keys in `series_names_in`. Each
             non-None value is a pandas DataFrame with exactly `steps` rows
-            aligned to the forecast horizon. Series inputs are coerced to
-            single-column DataFrames.
+            aligned to the forecast horizon, without the columns declared in
+            `past_only_exog`. Series inputs are coerced to single-column
+            DataFrames. The objects passed by the user are not modified.
 
         Notes
         -----
@@ -925,6 +1001,8 @@ class FoundationModel:
         is_datetime_ctx = isinstance(first_ctx.index, pd.DatetimeIndex)
         freq = first_ctx.index.freq if is_datetime_ctx else first_ctx.index.step
 
+        past_only_exog_names = set(_get_past_only_exog_names(self.past_only_exog))
+
         # Align each series' exog to its forecast horizon
         exog_aligned = {}
         nan_filled_series = []
@@ -936,6 +1014,23 @@ class FoundationModel:
 
             if isinstance(series_exog, pd.Series):
                 series_exog = series_exog.to_frame()
+
+            # Columns declared as past-only covariates have no future values
+            # for the model: they are removed before anything else, so that
+            # a single exog with every column can be passed.
+            if past_only_exog_names:
+                cols_to_keep = [
+                    i for i, col in enumerate(series_exog.columns)
+                    if col not in past_only_exog_names
+                ]
+                if not cols_to_keep:
+                    exog_aligned[series_name] = None
+                    continue
+                if len(cols_to_keep) < series_exog.shape[1]:
+                    # NOTE: `take` is about 4 times faster than `drop` or
+                    # a selection by name, and this runs once per series
+                    # in every fold of a backtesting.
+                    series_exog = series_exog.take(cols_to_keep, axis=1)
 
             ctx = context[series_name]
             ref_end = ctx.index[-1]
@@ -1015,11 +1110,15 @@ class FoundationModel:
         -----
         A `ValueError` is raised if any series has a future `exog` column
         with no historical values in its `context_exog`: no adapter can use a
-        covariate without history. A column present in the history but absent
-        from the future `exog` is a past-only covariate; adapters with
-        `supports_past_only_covariates=False` cannot use it, so an
-        `IgnoredArgumentWarning` is issued for them. This method only
-        validates and warns: `predict` removes those columns afterwards.
+        covariate without history. A column present in the history, absent
+        from the future `exog` and not declared in `past_only_exog` may be
+        a forgotten column, so a `MissingExogWarning` is issued for every
+        adapter. Its text says what happens to the column: it is treated
+        as a past-only covariate, or ignored by the adapters with
+        `supports_past_only_covariates=False`. It lists the columns of the
+        first 5 series and the number of remaining series. This method only
+        validates and warns: `predict` removes the ignored columns
+        afterwards.
         Column names are compared as sets, so order does not matter.
 
         Only predict-time inputs are compared (never `fit` metadata), so the
@@ -1028,8 +1127,9 @@ class FoundationModel:
 
         """
 
+        past_only_exog_names = set(_get_past_only_exog_names(self.past_only_exog))
         missing_history_by_series: dict[str, list] = {}
-        ignored_past_cols_by_series: dict[str, list] = {}
+        missing_future_by_series: dict[str, list] = {}
         for series_name in series_names_in:
             historical_cols = (
                 _extract_exog_columns(context_exog.get(series_name))
@@ -1046,10 +1146,11 @@ class FoundationModel:
                     future_without_history
                 )
 
-            # Historical columns that do not exist in the future context
-            past_without_future = historical_cols - future_cols
-            if past_without_future and not self.adapter.supports_past_only_covariates:
-                ignored_past_cols_by_series[series_name] = sorted(past_without_future)
+            # Historical columns that are not declared as past-only and
+            # have no future values
+            past_without_future = historical_cols - future_cols - past_only_exog_names
+            if past_without_future:
+                missing_future_by_series[series_name] = sorted(past_without_future)
 
         if missing_history_by_series:
             raise ValueError(
@@ -1060,12 +1161,29 @@ class FoundationModel:
                 f"when using `context`)."
             )
 
-        if ignored_past_cols_by_series:
+        if missing_future_by_series:
+            if self.adapter.supports_past_only_covariates:
+                effect = "They are treated as past-only covariates."
+            else:
+                effect = (
+                    f"They are ignored: {type(self.adapter).__name__} only "
+                    f"uses covariates that also have future values."
+                )
+            # NOTE: Only the first series are listed, so that the message
+            # stays readable when many series lack the same columns.
+            max_series = 5
+            n_more = len(missing_future_by_series) - max_series
+            series_repr = str(
+                dict(list(missing_future_by_series.items())[:max_series])
+            )
+            if n_more > 0:
+                series_repr += f" and {n_more} more"
             warnings.warn(
-                f"{type(self.adapter).__name__} only uses covariates that "
-                f"also have future values. Historical exog columns without "
-                f"future values are ignored for series {ignored_past_cols_by_series}.",
-                IgnoredArgumentWarning,
+                f"`exog` has no future values for historical exog columns "
+                f"of series {series_repr}. {effect} Pass their "
+                f"future values in `exog` or, if they are not known in "
+                f"advance, declare the columns in `past_only_exog`.",
+                MissingExogWarning,
                 stacklevel=3,
             )
 
@@ -1108,7 +1226,9 @@ class FoundationModel:
         context_exog : pandas Series, pandas DataFrame, dict, default None
             Historical exog corresponding to `context`.
         exog : pandas Series, pandas DataFrame, dict, default None
-            Future known exogenous variables for the forecast horizon.
+            Future known exogenous variables for the forecast horizon. The
+            columns declared in `past_only_exog` are not needed: if
+            present, they are removed.
 
             - If `pandas Series` or `pandas DataFrame`: broadcast to all
             series.
@@ -1155,16 +1275,22 @@ class FoundationModel:
         provided `context` and `context_exog` (if provided) are used for
         prediction.
 
-        When the adapter supports exogenous variables, the columns of the
-        future `exog` are validated per series against the historical exog
-        used as context. A future column with no historical values raises a
-        `ValueError`. A historical column with no future values is a
-        past-only covariate: it is used as such when
-        `supports_past_only_covariates` is `True`. Otherwise it is removed
-        from the historical exog before calling the adapter, so the
-        prediction is the same as without that column, and an
-        `IgnoredArgumentWarning` is issued (the warning, like the rest of
-        the column validation, only with `check_inputs=True`).
+        When the adapter supports exogenous variables, the columns declared
+        in `past_only_exog` are removed from the future `exog` (the object
+        passed is not modified) and the remaining ones are validated per
+        series against the historical exog used as context. A future column
+        with no historical values raises a `ValueError`. A historical
+        column with no future values is a past-only covariate: it is passed
+        to the adapter as such when `supports_past_only_covariates` is
+        `True`. Otherwise it is removed from the historical exog before
+        calling the adapter, so the prediction is the same as without that
+        column. If the column is not declared in `past_only_exog`, a
+        `MissingExogWarning` is issued, since its future values may have
+        been forgotten (the warning, like the rest of the column
+        validation, only with `check_inputs=True`). When `context` is
+        passed, a name declared in `past_only_exog` that is not a column of
+        the `context_exog` of any series raises a `ValueError`, also only
+        with `check_inputs=True`.
 
         Before calling the adapter, the historical exog of each series is
         aligned to the index of its context and the future `exog` to its
@@ -1227,6 +1353,8 @@ class FoundationModel:
                 series = context,
                 exog   = context_exog,
             )
+            if self.allow_exog:
+                check_past_only_exog_names(self.past_only_exog, context_exog)
         else:
             if not context:
                 raise ValueError("`context` cannot be an empty dictionary.")
@@ -1427,7 +1555,8 @@ class FoundationModel:
         Returns
         -------
         params : dict
-            Parameter names mapped to their current values.
+            Parameter names mapped to their current values: the parameters
+            of the underlying adapter and `past_only_exog`.
 
         Notes
         -----
@@ -1441,7 +1570,34 @@ class FoundationModel:
         
         """
 
-        return self.adapter.get_params()
+        return {**self.adapter.get_params(), "past_only_exog": self.past_only_exog}
+
+    def __sklearn_clone__(self) -> FoundationModel:
+        """
+        Create an unfitted copy with the same parameters (used by
+        `sklearn.base.clone`).
+
+        Returns
+        -------
+        model : FoundationModel
+            Unfitted copy of the model.
+
+        Notes
+        -----
+        `past_only_exog` is assigned after the copy is created, so that the
+        warning of the constructor for adapters that cannot use past-only
+        covariates is not issued again for every copy.
+
+        """
+
+        adapter_params = {
+            param_name: clone(param_value, safe=False)
+            for param_name, param_value in self.adapter.get_params().items()
+        }
+        model = type(self)(**adapter_params)
+        model.past_only_exog = clone(self.past_only_exog, safe=False)
+
+        return model
 
     def set_params(self, **params) -> FoundationModel:
         """
@@ -1452,11 +1608,12 @@ class FoundationModel:
         Parameters
         ----------
         **params :
-            Estimator parameters forwarded to the underlying adapter's
-            `set_params`. Use `model_id` to change the model ID; the adapter
-            class is fixed at construction, so a `model_id` served by a
-            different adapter (or by none) raises a `ValueError`. All other
-            keys are adapter-specific.
+            Estimator parameters. `past_only_exog` is set in the
+            FoundationModel; the rest are forwarded to the underlying
+            adapter's `set_params`. Use `model_id` to change the model ID;
+            the adapter class is fixed at construction, so a `model_id`
+            served by a different adapter (or by none) raises a
+            `ValueError`. All other keys are adapter-specific.
 
         Returns
         -------
@@ -1476,15 +1633,31 @@ class FoundationModel:
                     f"model family."
                 )
 
-        try:
-            self.adapter.set_params(**params)
-        except ValueError as exc:
-            adapter_name = type(self.adapter).__name__
-            message = str(exc).replace(
-                f"Invalid parameter(s) for {adapter_name}:",
-                "Invalid parameter(s) for FoundationModel:",
+        invalid_params = set(params) - set(self.get_params())
+        if invalid_params:
+            raise ValueError(
+                f"Invalid parameter(s) for FoundationModel: "
+                f"{sorted(invalid_params)}. Valid parameters are: "
+                f"{sorted(self.get_params())}."
             )
-            raise ValueError(message) from exc
+
+        adapter_params = {
+            param_name: param_value
+            for param_name, param_value in params.items()
+            if param_name != "past_only_exog"
+        }
+        if "past_only_exog" in params:
+            _check_past_only_exog_type(params["past_only_exog"])
+
+        self.adapter.set_params(**adapter_params)
+
+        if "past_only_exog" in params:
+            past_only_exog_changes = _get_past_only_exog_names(
+                params["past_only_exog"]
+            ) != _get_past_only_exog_names(self.past_only_exog)
+            self.past_only_exog = params["past_only_exog"]
+            if past_only_exog_changes:
+                self._warn_past_only_exog_not_supported(stacklevel=3)
 
         self.index_type_               = None
         self.index_freq_               = None

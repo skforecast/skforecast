@@ -312,3 +312,17 @@ def test_repr_and_repr_html_with_special_characters_in_values():
 
     assert "\x1b" not in result
     assert "Forecaster id: name\\x1b[2J" in result
+
+
+def test_repr_and_repr_html_show_past_only_exog():
+    """
+    Test that __repr__ and _repr_html_ show the columns declared in
+    `past_only_exog`, and None when nothing is declared.
+    """
+    forecaster = make_forecaster(past_only_exog=["comp", "price"])
+
+    assert "Past-only exogenous: ['comp', 'price']" in repr(forecaster)
+    html = forecaster._repr_html_()
+    assert "<strong>past_only_exog:</strong>" in html
+    assert "comp" in html and "price" in html
+    assert "Past-only exogenous: None" in repr(make_forecaster())

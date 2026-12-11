@@ -54,6 +54,8 @@ The main changes in this release are:
 
     + <code>[TSICLAdapter]</code>: upgrade the backend with `pip install -U "tsicl>=0.3.0"` (it can downgrade numpy, pandas and numba). The forecasts change with the new backend, which also rounds the forecasts of integer series and clips at 0 those of non-negative series, and with the new default checkpoint, `tsicl-v2.ckpt`. It is downloaded on first use: with `allow_auto_download=False`, download it first or pass `checkpoint_version='tsicl-v1.ckpt'`.
 
+    + <code>[ForecasterFoundation]</code>: predicting without the future values of an exogenous variable passed to `fit` issues a <code>[MissingExogWarning]</code>, with every model that uses exogenous variables. The predictions do not change. If the variable is not known in advance, declare it with `FoundationModel(..., past_only_exog=[...])`.
+
     + <code>[ForecasterRnn]</code>: each `fit` starts from the initial weights, so the results of repeated fits and of backtesting with refit change; use `warm_start=True` to keep chaining the fits. Forecasters saved with previous versions still predict, but must be created again to fit them, backtest them with `initial_train_size` or call `set_params`. ([#1515](https://github.com/skforecast/skforecast/pull/1515))
 
     + `n_jobs`: `n_jobs=0` raises a `ValueError` (use `n_jobs=-1`), and `n_jobs` in `kwargs_study_optimize` of the Bayesian searches is ignored with an `IgnoredArgumentWarning`, so those searches give other trials (now reproducible with `random_state`) and can take longer. ([#1513](https://github.com/skforecast/skforecast/pull/1513), [#1553](https://github.com/skforecast/skforecast/pull/1553))
@@ -82,6 +84,8 @@ The main changes in this release are:
 + New <code>[ChakraTSAdapter]</code> in the `foundation` module for **YHat Labs ChakraTS** (`'yhatlabs/ChakraTS-OS-10M'`). It accepts past-only, known-future and categorical exogenous variables and returns 21 quantile levels, from `0.01` to `0.99`, with no horizon limit. The weights are licensed under the [Chakra Non-Commercial Model License v1.0](https://huggingface.co/yhatlabs/ChakraTS-OS-10M/blob/main/LICENSE.md) for non-commercial purposes only, so loading them raises a <code>[LicenseWarning]</code>, and the backend (`pip install "yhatmodels>=0.1.3"`) asks once to accept the license with a yhatlabs.com account. Built with ChakraTS-OS by YHat Labs. Thanks to [shubham-forum](https://github.com/shubham-forum) for contributing this adapter. [User guide](../user_guides/foundation-forecasting-models.ipynb#yhat-labs-chakrats) ([#1560](https://github.com/skforecast/skforecast/issues/1560), [#1561](https://github.com/skforecast/skforecast/pull/1561), [#1581](https://github.com/skforecast/skforecast/pull/1581))
 
 + New <code>[CIprotoAdapter]</code> in the `foundation` module for **Continuous Intelligence ci-proto** (`'ContinuousIntelligence/ci-proto'`). It accepts past-only, known-future and categorical exogenous variables and returns the nine deciles, with no horizon limit. The default `context_length` is 16384; with a larger value, longer series are forecast with the long-context checkpoint of the model. The backend is installed with `pip install "continuousintelligence>=0.3.0"`. Thanks to [Benjamin-Walker](https://github.com/Benjamin-Walker) for contributing this adapter. [User guide](../user_guides/foundation-forecasting-models.ipynb#continuous-intelligence-ci-proto) ([#1532](https://github.com/skforecast/skforecast/pull/1532), [#1582](https://github.com/skforecast/skforecast/pull/1582))
+
++ New argument `past_only_exog` in <code>[FoundationModel]</code> to declare the exogenous variables whose future values are not known in advance. Only their history is used, also in <code>[backtesting_foundation]</code> and <code>[bayesian_search_foundation]</code>, where every fold gives the model the future values of the columns that are not declared. [User guide](../user_guides/foundation-forecasting-models.ipynb#exogenous-variables-not-known-in-advance) ([#1591](https://github.com/skforecast/skforecast/pull/1591))
 
 + New datasets in <code>[fetch_dataset]</code>: `europe_electricity_load`, hourly electricity load (MW) of Spain, Portugal, France, Italy and Germany from 2019 to 2025, with one column per country that flags its national public holidays; and `demo_multi_series` and `demo_multi_series_exog`, daily energy consumption of five buildings of the ASHRAE competition, of different lengths, and their exogenous variables, in long format. ([#1583](https://github.com/skforecast/skforecast/pull/1583))
 
@@ -145,6 +149,8 @@ The main changes in this release are:
 + The class attribute `SUPPORTED_QUANTILES` of the foundation model adapters (<code>[ChronosAdapter]</code>, <code>[TimesFM25Adapter]</code>, <code>[MoiraiAdapter]</code>...) is renamed to `supported_quantiles`, in lowercase like the other capability attributes (`allow_exog`, `max_series_per_call`...). It is also available as `supported_quantiles` in the output of <code>[get_model_info]</code>.
 
 + <code>[TSICLAdapter]</code> requires `tsicl>=0.3.0` (an `ImportError` gives the upgrade command): older versions dropped, without a warning, the future exogenous variables when series of different lengths were forecast together. The default checkpoint is now `tsicl-v2.ckpt`, as in `tsicl` (a new download of about 354 MB), which reads up to 8192 observations and uses past-only covariates, so the forecasts of TS-ICL change. `device='auto'` no longer selects MPS, which is experimental in `tsicl`. ([#1589](https://github.com/skforecast/skforecast/pull/1589))
+
++ <code>[ForecasterFoundation]</code> and <code>[FoundationModel]</code> issue a <code>[MissingExogWarning]</code> when an exogenous variable of the context has no future values in `predict` and is not declared in `past_only_exog`, since they may have been forgotten. It replaces the <code>[IgnoredArgumentWarning]</code> of the models that ignore such variables (TabICL, TabPFN-TS, T0, Nori, TimeH2O); the other models gave no warning. Predictions are unchanged. ([#1591](https://github.com/skforecast/skforecast/pull/1591))
 
 *Datasets*
 
@@ -2544,6 +2550,7 @@ Version 0.4 has undergone a huge code refactoring. Main changes are related to i
 [exceptions]: ../api/exceptions.md
 [IgnoredArgumentWarning]: ../api/exceptions.md#skforecast.exceptions.exceptions.IgnoredArgumentWarning
 [LicenseWarning]: ../api/exceptions.md#skforecast.exceptions.exceptions.LicenseWarning
+[MissingExogWarning]: ../api/exceptions.md#skforecast.exceptions.exceptions.MissingExogWarning
 [MissingValuesWarning]: ../api/exceptions.md#skforecast.exceptions.exceptions.MissingValuesWarning
 [ResidualsUsageWarning]: ../api/exceptions.md#skforecast.exceptions.exceptions.ResidualsUsageWarning
 

@@ -52,6 +52,7 @@ from ..model_selection._utils import (
     LEVELS_NOT_PREDICTED_WARNING
 )
 from ..exceptions import MissingValuesWarning
+from ..foundation._utils import check_past_only_exog_names
 from ..utils import (
     initialize_lags, 
     date_to_index_position, 
@@ -2680,6 +2681,9 @@ def bayesian_search_foundation(
         - Synthefy Nori: `point_estimate` (str), `add_calendar_features`
         (bool), `n_fourier_terms` (int).
 
+        `past_only_exog` cannot be included in the search space: it is
+        taken from the forecaster and applies to every trial.
+
         Note: changing `model_id`, device arguments, or `torch_dtype` forces a
         full model reload and is expensive. Changing `context_length` also
         forces a reload on TimesFM 2.5, Moirai-2, TabICL and TabPFN-TS (TimesFM
@@ -2719,7 +2723,10 @@ def bayesian_search_foundation(
         Level(s) at which the forecaster is optimized. If `None`, all levels
         present in `series` are used.
     exog : pandas Series, pandas DataFrame, dict, default None
-        Exogenous variables.
+        Exogenous variables. The columns declared in `past_only_exog` of
+        the forecaster are used only as historical values in every fold. A
+        declared name that is not a column of the exog of any series raises
+        a `ValueError` before the search starts.
     n_trials : int, default 20
         Number of parameter settings (configurations) sampled during the search.
         With the default `TPESampler`, the first `n_startup_trials` (10 by
@@ -2796,6 +2803,12 @@ def bayesian_search_foundation(
             f"`cv` must be a `TimeSeriesFold` instance. Got {type(cv).__name__}. "
             f"`OneStepAheadFold` is not supported for `ForecasterFoundation`."
         )
+
+    # NOTE: Checked before the search: inside it, the error of the
+    # backtesting would only skip every trial. `exog` is checked as passed;
+    # the backtesting checks it again once it is restricted to the series.
+    if forecaster.allow_exog:
+        check_past_only_exog_names(forecaster.past_only_exog, exog)
 
     forecaster_search = deepcopy_forecaster(forecaster)
 

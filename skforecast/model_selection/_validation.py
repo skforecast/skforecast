@@ -57,7 +57,10 @@ from ..utils import (
     _resolve_n_jobs,
     _WORKER_WARNINGS_ATTRIBUTE
 )
-from ..foundation._utils import check_preprocess_series_foundation
+from ..foundation._utils import (
+    check_preprocess_series_foundation,
+    check_past_only_exog_names,
+)
 
 
 def _prepare_fold_data(
@@ -3776,7 +3779,11 @@ def backtesting_foundation(
         Exogenous variable/s included as predictor/s. Must have the same
         number of observations as `series` and should be aligned so that
         `series[i]` is regressed on `exog[i]`. Must also cover the
-        forecast horizon of each fold.
+        forecast horizon of each fold. The columns declared in
+        `past_only_exog` of the forecaster are used only as historical
+        values: in each fold, the model does not see their values in the
+        forecast horizon. A declared name that is not a column of the exog
+        of any series raises a `ValueError`.
     quantiles : list, default None
         Sequence of quantile levels (between 0 and 1 inclusive) to estimate.
         For example, `quantiles = [0.1, 0.5, 0.9]`.
@@ -3881,6 +3888,10 @@ def backtesting_foundation(
                                      exog_dict        = exog_dict,
                                      trim_series_nan  = False,
                                  )
+
+    # NOTE: Checked once here: the folds predict with `check_inputs=False`.
+    if forecaster.allow_exog:
+        check_past_only_exog_names(forecaster.past_only_exog, exog_dict)
 
     if quantiles is not None:
         if 0.5 not in quantiles:

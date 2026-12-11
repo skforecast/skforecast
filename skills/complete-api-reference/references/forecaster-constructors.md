@@ -158,6 +158,8 @@ ForecasterRnn(
 ```python
 FoundationModel(
     model_id,                  # str (required), e.g. 'autogluon/chronos-2-small'
+    past_only_exog=None,       # str | list[str], keyword-only: exog columns whose
+                               #   future values are not known in advance
     **kwargs,                  # Forwarded to the resolved adapter. Common keys:
                                #   context_length : int
                                #   device_map / device : 'auto' | 'cuda' | 'mps' | 'cpu'

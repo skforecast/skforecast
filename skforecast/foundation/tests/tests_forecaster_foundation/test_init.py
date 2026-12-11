@@ -2,8 +2,10 @@
 # ==============================================================================
 import re
 import sys
+import warnings
 import pytest
 from sklearn.linear_model import LinearRegression
+from skforecast.exceptions import IgnoredArgumentWarning
 from skforecast.foundation import ForecasterFoundation, FoundationModel
 from skforecast.foundation._adapters import ChronosAdapter
 
@@ -227,3 +229,35 @@ def test_init_adapter_capability_properties_delegate_to_estimator():
     assert forecaster.supports_past_only_covariates is True
     assert forecaster.supports_heterogeneous_covariates is False
     assert forecaster.supports_nan_in_series is True
+
+
+def test_init_past_only_exog_delegates_to_estimator_and_is_read_only():
+    """
+    Test that `past_only_exog` is exposed by the forecaster, delegates to the
+    estimator, is None when nothing is declared and cannot be assigned.
+    """
+    forecaster = make_forecaster(past_only_exog=["comp"])
+
+    assert forecaster.past_only_exog == ["comp"]
+    assert forecaster.past_only_exog is forecaster.estimator.past_only_exog
+    assert make_forecaster().past_only_exog is None
+    with pytest.raises(AttributeError):
+        forecaster.past_only_exog = ["price"]
+
+
+def test_init_no_warning_when_estimator_declares_past_only_exog_without_support():
+    """
+    Test that creating the forecaster does not issue again the warning that
+    the FoundationModel already issued when columns were declared in
+    `past_only_exog` for an adapter that cannot use them (TabICL), and that
+    the declaration is kept in the cloned estimator.
+    """
+    with pytest.warns(IgnoredArgumentWarning, match="does not use past-only"):
+        estimator = FoundationModel("soda-inria/tabicl", past_only_exog="comp")
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        forecaster = ForecasterFoundation(estimator=estimator)
+
+    assert forecaster.estimator is not estimator
+    assert forecaster.past_only_exog == "comp"
