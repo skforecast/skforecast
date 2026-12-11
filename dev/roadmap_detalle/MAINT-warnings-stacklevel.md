@@ -47,6 +47,11 @@
   modelo foundation pasa de señalar una línea del adaptador a señalar la línea del usuario
   (`evidence/cross_cutting/warning_locations_2026-12-09.log` de esa carpeta). Los otros 18
   valores no se han simulado.
+  Desde #1591 (2026-12-11) hay una llamada más con `stacklevel` fijo en `FoundationModel`:
+  el `IgnoredArgumentWarning` de `past_only_exog` para los adaptadores sin covariables
+  solo pasadas (`_warn_past_only_exog_not_supported`, desde el constructor y desde
+  `set_params`). Cuando `set_params` llega a través de `ForecasterFoundation.set_params`,
+  el aviso señala esa línea y no la del usuario.
 - **Sin decidir**: si los `stacklevel` fijos del resto del paquete pasan también a
   `_find_stack_level`. Cómo se comportan los avisos que vienen de procesos de joblib y se
   reemiten en el proceso principal (`_reemit_worker_warnings`): sin mirar.

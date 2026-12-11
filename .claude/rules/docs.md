@@ -27,6 +27,10 @@ The kernel runs from the notebook's folder, where the repo is not on the path: i
 
 Every page has a search engine title and meta description in `tools/docs/hooks/page_meta.yml`, keyed by its path in `docs/` (notebooks cannot carry front matter). When you add, rename or remove a page, update its entry and run `python tools/docs/hooks/page_meta.py`, which checks the coverage and the rules written at the top of the YAML (title length, description of 120 to 160 characters, unique texts, no en or em dashes, no double quotes or angle brackets). CI runs it on pull requests that touch the docs.
 
+## Page weight
+
+Googlebot only reads the first 2 MB of the HTML of a page; the text after that point is not indexed. The hook `tools/docs/hooks/page_weight.py` writes the figures of the notebooks to files (`assets/notebook-images/` of the built site) instead of inside the HTML, and `mkdocs build` warns about every page over 1.8 MB. When a page is reported, the weight is not in its figures: look for Plotly outputs (their data goes in inline scripts), large HTML tables, or an API page with many objects. A page whose weight is accepted goes in `NOT_REPORTED` of the hook, with the reason.
+
 ## Keep user guides simple
 
 - Write example code for the result the notebook actually produces (outputs are committed). If RFECV keeps `roll_mean_24` and `roll_mean_48`, write `RollingFeatures(stats=['mean', 'mean'], window_sizes=[24, 48])`, not a parser that handles any name.

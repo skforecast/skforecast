@@ -78,6 +78,7 @@ nav:
       - Feature selection: user_guides/feature-selection.ipynb
     - Model Evaluation and Tuning:
       - Metrics: user_guides/metrics.ipynb
+      - "MASE and RMSSE: scaled error metrics": faq/mase-rmsse-scaled-error-metrics.ipynb
       - Backtesting forecaster: user_guides/backtesting.ipynb
       - Hyperparameter tuning and lags selection: user_guides/hyperparameter-tuning-and-lags-selection.ipynb
     - Probabilistic Forecasting:
@@ -146,6 +147,7 @@ nav:
       - Forecasting with delayed historical data: faq/forecasting-with-delayed-historical-data.ipynb
     - Model Evaluation:
       - Backtesting vs One-step-ahead: faq/parameters-search-backtesting-vs-one-step-ahead.ipynb
+      - "MASE and RMSSE: scaled error metrics": faq/mase-rmsse-scaled-error-metrics.ipynb
       - Continuous Ranked Probability Score (CRPS): faq/probabilistic-forecasting-crps-score.ipynb
       - Calibration of probabilistic forecasting intervals: faq/probabilistic-forecasting-calibrate-intervals.ipynb
     - Feature Engineering:
@@ -207,6 +209,9 @@ hooks:
   # Corrects a bug of lunr.js that makes some searches return no results,
   # depending on the vocabulary of the site (see the file)
   - tools/docs/hooks/search_fix.py
+  # Writes the figures of the notebooks to files instead of inside the HTML and
+  # warns about the pages over what Googlebot reads, 2 MB (see the file)
+  - tools/docs/hooks/page_weight.py
 
 # `mkdocs serve` only watches docs_dir and mkdocs.yml, so the examples data needs
 # to be watched explicitly. Note that edits to the hook module itself require a
