@@ -148,10 +148,8 @@ publicada (P1.1 de la sección 11) y hay que pasar `/release-note consolidate`.
 | BUG-04 | `clone` descarta el pipeline precargado por el usuario (modelos afinados): resultado erróneo silencioso | P1 | | M | No empezado. Falta escribir el plan nuevo a partir del anexo A (la rama del primer arreglo se borró). Aplazado (Joaquín, 2026-11-29), con la revisión de los adaptadores: el arreglo cambia el contrato de todos los adaptadores (`_required_class_attributes`). Su salvaguarda, QW-foundation-preloaded-clone, se aplaza con él | Anexo A; R27-repro/BUG-04.py; R27-verify/BUG-04-repro.md |
 | QW-foundation-preloaded-clone | Mientras BUG-04 siga abierto: avisar cuando `backtesting_foundation` o una búsqueda clonen un `FoundationModel` con un modelo precargado por el usuario (`pipeline`, `model` o `module`), que el clon descarta para volver a cargar los pesos de `model_id`, y decirlo en el docstring de esos parámetros. Para el aviso, guardar en el `__init__` del adaptador si el objeto lo pasó el usuario (un backend cargado de forma perezosa no cuenta). Si el aviso no se hace, al menos el docstring | P1 (salvaguarda de BUG-04) | | XS a S | Aplazado con BUG-04 y la revisión de los adaptadores (Joaquín, 2026-11-29). Sin nota en la 0.28.0: las notas de versión solo describen lo implementado (Joaquín, 2026-12-01). Se retira al arreglar BUG-04 | Anexo A; las notas de `FoundationModel.get_params` ya dicen que el modelo precargado se excluye del clon |
 | FOUND-adapter-arg | Argumento `adapter` en `FoundationModel` (nombre o clase) para cargar checkpoints locales o de repositorios propios; `model_id` describe los pesos | P2 | | S a M | No empezado (`_resolve_adapter` sigue por prefijo). Solapa con la tabla de ids de FOUND-plan-02 (C3) | Anexo A |
-| FOUND-plan-02 | Cambios comunes: series con el contexto todo NaN devueltas con NaN y un aviso, tabla `_UNSUPPORTED_MODEL_IDS`, cuantiles a `float`, textos X-8 | P2 (por FOUND-plan-03) | | S a M | En curso: el helper de versión (3.4) está hecho (sección 13); 3.1, 3.2, 3.3 y 3.6 sin empezar. Decisiones tomadas el 2026-12-09 (sección 6 del plan). La tabla de ids solapa con FOUND-adapter-arg | FAR `02_common.md` |
-| FOUND-plan-03 | TS-ICL: exigir `tsicl>=0.3.0`, que corrige en el backend la exog, los cuantiles y el rollout; checkpoint v2 por defecto, `fp32` fuera de CUDA, `tta` del backend documentado, `device="auto"` sin MPS, docstring de `context_length` | P2 | | S a M | No empezado, prioridad alta (propuesta, por valorar). Decisiones tomadas el 2026-12-09 (sección 6 del plan). No cambia el contrato de los adaptadores | FAR `03_tsicl.md` |
+| FOUND-plan-02 | Cambios comunes: series con el contexto todo NaN devueltas con NaN y un aviso, tabla `_UNSUPPORTED_MODEL_IDS`, cuantiles a `float`, textos X-8 | P2 | | S a M | En curso: el helper de versión (3.4) está hecho (sección 13); 3.1 (cadena C14) ya puede empezar; 3.2, 3.3 y 3.6 sin empezar. Decisiones tomadas el 2026-12-09 (sección 6 del plan). La tabla de ids solapa con FOUND-adapter-arg | FAR `02_common.md` |
 | BUG-06 | `predict()` da la media y `predict_interval()` la mediana en TabICL, Nori y TabPFN con `point_estimate` distinto de `'median'`; `backtesting_foundation` con cuantiles no devuelve `pred` | P2 | | M | No empezado. Requisito de FE-05 y de GAP-foundation-backtesting-interval. Solapa con FOUND-plan-07, 08 y 09 (C4) | R27 §4; R27-repro/BUG-06.py |
-| FOUND-past-only-exog | Declarar en `FoundationModel` las covariables solo pasadas (`past_only_exog`). Una columna del histórico no declarada que falta en la exog futura da `MissingExogWarning`. El backtesting y las búsquedas retiran el futuro de las declaradas | P2 | | S a M | No empezado, sin prototipo. Diseño decidido el 2026-12-10 (detalle). Entra en la 0.28.0, después de FOUND-plan-03 (C14) | [detalle](roadmap_detalle/FOUND-past-only-exog.md); R27 §2 (QW-02) y §3 (FE-02) |
 | BUG-found-bool-exog-nan | Una exog `bool` pasa a `object` cuando `FoundationModel` rellena con NaN una marca temporal ausente: Chronos-2, Timestral, ChakraTS y ci-proto la tratan como categórica sin aviso, y TimesFM 3, TS-ICL, TiRex-2, T0 y Nori dan `ValueError`. Convertirla a float una sola vez en `FoundationModel` | P2 (propuesta, por valorar) | | S | No empezado. Reproducido el 2026-12-08 con pandas 2.3 y 3. Propuesta, por valorar | [detalle](roadmap_detalle/BUG-found-bool-exog-nan.md) |
 | BUG-found-exog-dtype-mismatch | Una columna de exog con texto en el histórico y números en los valores futuros, o al revés, no se valida: Timestral y ci-proto dan un error de NumPy o la codifican entera como categórica, y Chronos-2, TimeH2O y ChakraTS la envían mezclada, sin aviso. Validarlo una vez en `FoundationModel` | P3 (propuesta, por valorar) | BUG-found-bool-exog-nan | S | No empezado. Medido el 2026-12-09 con los backends falsos de los tests. Propuesta, por valorar | [detalle](roadmap_detalle/BUG-found-exog-dtype-mismatch.md) |
 | FOUND-finetune-small | Cargar Chronos-2 con `Chronos2Pipeline.from_pretrained` (LoRA, probar con `peft`); comprobar que `model_path` existe en TabICL y TS-ICL; exponer `model_path` en TS-ICL solo si se pide | P3 | | S | No empezado | Anexo A |
@@ -163,7 +161,7 @@ publicada (P1.1 de la sección 11) y hay que pasar `/release-note consolidate`.
 | FOUND-plan-08 | TabPFN-TS: helpers de 07, `pipeline_kwargs` (D17), categóricas (D18), mínimo `>=1.4` (D19) | P3 | FOUND-plan-07 | S a M | No empezado (TPF-P4 hecho en #1480). Hay que volver a probarlo con `tabpfn` 10.3.0. Solapa con BUG-06 y con MAINT-numpy-timedelta-warning | FAR `08_tabpfn.md`; `TRIAJE.md` §8 |
 | FOUND-plan-09 | Nori: conservar las filas de contexto con covariables NaN (D23), `synthefy-nori>=0.22`, quitar workarounds, docs de Nori-1-5 | P3 | FOUND-plan-02 | S a M | No empezado. El mínimo hay que replantearlo: Nori-1-5 exige `synthefy-nori` 0.24.0 desde el 2026-11-24. Solapa con BUG-06 | FAR `09_nori.md`; `TRIAJE.md` §9 |
 | FOUND-plan-10-ci | Caché de los pesos de TabPFN en `foundation-backends.yml` (3.5), entrada `nori15` (3.6), README de `tools/foundation_compat` (3.7) | P3 | | S | No empezado. La issue #1578 ("no result" en el run programado) está abierta. La caché de TabPFN necesita antes decidir si su licencia lo permite | FAR `10_docs_ci.md`; `TRIAJE.md` §10 |
-| FOUND-plan-10-rerun | Repetir las comprobaciones 3.2 y 3.3 del plan 10 y reejecutar la guía de foundation cuando se fusionen los planes 02 a 09 (la reejecución de #1480 solo incluía el 01) | P3 | FOUND-plan-02 a 09 | S | Después de 02 a 09. La guía es hoy un compuesto de cuatro ejecuciones: el plan hay que replantearlo para 14 adaptadores | FAR `10_docs_ci.md`; `TRIAJE.md` §10 |
+| FOUND-plan-10-rerun | Repetir las comprobaciones 3.2 y 3.3 del plan 10 y reejecutar la guía de foundation cuando se fusionen los planes 02 a 09 (la reejecución de #1480 solo incluía el 01) | P3 | FOUND-plan-02 a 09 | S | Después de 02 a 09. La guía es hoy un compuesto de cuatro ejecuciones: el plan hay que replantearlo para 14 adaptadores. Al reejecutar, el repr guardado de las dos guías de foundation mostrará la línea `Past-only exogenous` (#1591) | FAR `10_docs_ci.md`; `TRIAJE.md` §10 |
 | QW-05 | `save_forecaster` sin los pesos foundation cargados tras `predict` (0,01 MB frente a 111,81 MB) | P3 | BUG-04 | S | No empezado. Con BUG-04 basta comparar por identidad en `__getstate__` | R27 §2; anexo A |
 | GAP-foundation-backtesting-interval | `interval` en `backtesting_foundation` (hoy solo `quantiles`) | P3 | BUG-06 | S | Después de BUG-06 | R27 §6 |
 | PERF-01 | `backtesting_foundation` llama al modelo una vez por fold aunque es zero-shot (3,4 veces más rápido con una serie, nada con 50) | P3 | | M | No empezado | R27 §4; R27-repro/PERF-01.py |
@@ -333,7 +331,7 @@ publicada (P1.1 de la sección 11) y hay que pasar `/release-note consolidate`.
 | DOC-analytics-review | Sesión de revisión, con Fable (modelo de Claude), de los datos de Google Analytics y Search Console de skforecast.org, para ver qué conclusiones se sacan para la documentación: qué páginas y consultas traen el tráfico y qué conviene proteger o mejorar | P3 | | S | Pendiente, pedida por Javier el 2026-12-04; prioridad propuesta, por valorar. El detalle tiene un primer análisis (2026-12-05) y los datos que faltan | [detalle](roadmap_detalle/DOC-analytics-review.md) |
 | DOC-old-versions-followup | Lo que queda tras DOC-old-versions-canonical (#1575) y el `_redirects` de Netlify: comparar Search Console el 2027-01-03 y el 2027-01-31 con la exportación previa; valorar con Analytics reglas para la documentación sin versión de la raíz (`/api/`, `/guides/`) y más entradas en `RENAMED`; el banner de las versiones antiguas dice "unstable development version" | P3 | | S | Propuesta del 2026-12-06, por valorar | [#1575](https://github.com/skforecast/skforecast/pull/1575); [#1576](https://github.com/skforecast/skforecast/pull/1576) |
 | DOC-notebook-img-redo | Rehacer las imágenes que DOC-notebook-img-alt dejó anotadas: los dos diagramas de bootstrapping (3,4 y 3,2 MB, y una fórmula sin el acento circunflejo), el GIF de backtesting de la guía de foundation, la gráfica de tiempos por longitud de contexto y la leyenda del GIF de CRPS | P3 | | S | Propuesta del 2026-12-09, por valorar (Javier pidió apuntarla). Sin empezar | [detalle](roadmap_detalle/DOC-notebook-img-redo.md) |
-| ISSUE-1131 | Exógenas as-of. FOUND-past-only-exog cubre la parte foundation; #1476 (guía de exógenas pronosticadas, Refs #1131) está abierta | P3 | D-1131 | L | Decisión pendiente D-1131 (alcance del resto) | [#1131](https://github.com/skforecast/skforecast/issues/1131); #1476 |
+| ISSUE-1131 | Exógenas as-of. FOUND-past-only-exog (#1591) cubre la parte foundation; #1476 (guía de exógenas pronosticadas, Refs #1131) está abierta | P3 | D-1131 | L | Decisión pendiente D-1131 (alcance del resto) | [#1131](https://github.com/skforecast/skforecast/issues/1131); #1476 |
 | FE-splitter-export | Exportar `TimeSeriesSplitter` en `skforecast.experimental`: hoy `skforecast/experimental/__init__.py` está vacío y la clase solo se importa del módulo privado (`from skforecast.experimental._splitter import TimeSeriesSplitter`), que es lo que muestran el ejemplo de su docstring (desde DOC-028-review) y `docs/api/experimental.md` | P3 | | XS | Propuesta, por decidir: exportarla la hace API pública con bugs abiertos (BUG-splitter-positional-cuts, BUG-splitter-pandas2-dst-union); mejor después de ellos. Al hacerlo: el import en `tools/ai/llms-base.txt` (`--check` lo compara con el `__init__.py`), el ejemplo del docstring, `docs/api/experimental.md` y la nota de versión | REV28 §7 (punto 18); plan de DOC-028-review |
 | MAINT-save-versions | Guardar en `save_forecaster` las versiones de pandas, numpy, scikit-learn y Python y avisar en `load_forecaster` solo si cambia una versión mayor | P3 | | S | Propuesta. Sin atributos nuevos obligatorios | P3 §12 |
 | FEAT-forecaster-finder | Selector "Build your first comparison" (gancho "Not sure which one to use?" en la portada); ubicación propuesta: pestaña *Quick start*, segunda entrada, enlazado desde la portada, el notebook *Quick start* y *Choosing a model* (D10, FINDER §6.5): 4 filas de opciones en inglés en una pantalla (qué predices, cuántas series, un valor por..., qué sabrás a futuro) y un resultado con un titular ("Start with Chronos-2, then try to beat it with LightGBM", más ARIMA como referencia en mensual y trimestral), una frase sin cifras comprobada contra el estudio, el código, copiar prompt y enlace compartible; las cifras, en una sección "How we chose these rules". En 3 pasos: fuente única y página estática generada (útil por sí sola), bloque interactivo encima, medición a las 8 semanas. El fragmento es la configuración medida, se ejecuta sin avisos y con una historia mínima razonable | P3 | DOC-choosing-forecaster-evidence | L | **Fases 1 y 2 hechas el 2026-11-28, PR #1550**: página en *Quick start* (`docs/quick-start/choose-a-forecaster.md`), fuente única y generador en `tools/docs/forecaster_finder/`, CI propio, ganchos en la portada, la introducción, el notebook *Quick start*, el README y las guías. Pendiente: revisar y fusionar la PR, prueba manual de Colab y la fase 3 (medición a las 8 semanas) | FINDER §6, §7.3 (fases 1 a 3); FINDER-REV §6.3, §7, §8 |
@@ -372,7 +370,7 @@ Cerradas el 2026-11-20, cada una en la fila de su elemento: D-NP2 = (a') (BUG-ms
 | D-QW11 | QW-11 | Qué features entran. Las nuevas no entran en la lista por defecto (`features=None`). Los indicadores `month_start`, `month_end`, etc., solo por paridad con feature-engine y mlforecast: medido, no aportan en las 8 series diarias |
 | D-FE06 | FE-06 | Decisiones de diseño D1 a D8 de HOL §3, cada una con su propuesta: cómo se activa (`'holiday'` en `features` más el parámetro `holidays`), forma de los parámetros (`holidays` y `holidays_kwargs`), extra `holidays` y versión mínima (`>=0.63`), avisos de años sin cobertura, de versión distinta del paquete y de frecuencias más gruesas que la diaria, nombre de la columna y categoría de los avisos. La pregunta anterior (si se hace con solo 2 series medidas) quedó sustituida el 2026-11-24 por el criterio de la fila de FE-06 |
 | D-ARIMA | DEP-arima-dictstyle | Retirar el `FutureWarning` o fijar la versión en que se cumple |
-| D-1131 | ISSUE-1131 | Alcance de lo que no cubren FOUND-past-only-exog y #1476 |
+| D-1131 | ISSUE-1131 | Alcance de lo que no cubren #1591 (FOUND-past-only-exog) y #1476 |
 | D-NJOBS | NJOBS-cpu-count | `cpu_count()` frente a `cpu_count() - 1` |
 | D-FINDER | FEAT-forecaster-finder | **Cerrada el 2026-11-28**: la barra de anuncios no se usa para el selector; gancho añadido en las páginas de ejemplos (FINDER §7.5). Aceptadas D9 y D10: D9, cómo se presentan LightGBM y Chronos-2 (aceptado: "Compare two forecasters: LightGBM and Chronos-2", cada uno con su papel, y el script en el orden baseline, LightGBM, Chronos-2; FINDER §6.9); D10, dónde va la página (aceptado: pestaña *Quick start*, segunda entrada, con el gancho en la portada; FINDER §6.5). Cerradas el 2026-11-28: D1 a D8 de FINDER §7.1 decididas (selector de una pantalla sin nada elegido al llegar; titular único "Start with Chronos-2, then try to beat it with LightGBM"; sin pregunta de prioridad; estudio ampliado a 26 datasets; arreglo de `Ets` en la rama `docs/forecaster-finder` (retirado de ella el 2026-12-10: BUG-ets-freeze-params); ARIMA como referencia; Colab con un único notebook de pegar). Lo que queda por comprobar antes de publicar, en FINDER §7.4 |
 | D-FAR | FOUND-plan-04 a 09 | 21 decisiones abiertas de la sección 4 de `foundation_adapters_review/README.md`. Las 13 de los planes 02 y 03 (D11, D29 a D37, D-REG, D-Q y D-VER) se tomaron el 2026-12-09 y están en esa tabla y en la sección 6 de cada plan; D1 a D3, en #1478 (opción a). De las 21, según el triaje del 2026-12-09 (columna "Triaje" de esa tabla), 15 se pueden tomar ya, 3 hay que replantearlas (D12, D15 y D24) y 3 esperan a repetir la evidencia con la versión nueva del backend (D18, D23 y D25). Quedan además 3 decisiones sin id |
@@ -441,7 +439,9 @@ de su plan) y de FOUND-plan-03, y antes de la sección 3.1 de ese plan y de
 BUG-found-bool-exog-nan (cadena C14). Si su prototipo descubre un problema de diseño, pasa
 a la versión siguiente. MAINT-bench-pandas3 se mide después de fusionarla. Que el helper de
 versión y FOUND-plan-03 entren también en la 0.28.0 se deduce de ese orden: no se ha
-decidido de forma expresa.
+decidido de forma expresa. Hecho el 2026-12-11: el helper de versión (#1588),
+FOUND-plan-03 (#1589) y FOUND-past-only-exog (#1591), en la sección 13.
+MAINT-bench-pandas3 ya no espera por ellos.
 
 **Aplazado el 2026-12-01 (Joaquín):** MAINT-pandas3-final-crossenv, el A/B de las
 búsquedas, no se mide para la 0.28.0 (sección 2).
@@ -481,9 +481,8 @@ que dice su fila.
   tras decidir BUG-splitter-positional-cuts),
   CAT-list-incomplete y CAT-list-union (tras D-CAT-LIST, C2), CAT-T4 (C2),
   BUG-ms-weighted-average-nan (XS a S) y BUG-search-all-trials-nan (C11).
-- **Foundation:** BUG-06 (C5), FOUND-plan-02 y FOUND-plan-03 (decisiones tomadas, C4),
-  FOUND-past-only-exog (diseño decidido, C14), FOUND-adapter-arg (C3) y
-  BUG-found-bool-exog-nan (nivel propuesto, por valorar).
+- **Foundation:** BUG-06 (C5), FOUND-plan-02 (decisiones tomadas, C4 y C14),
+  FOUND-adapter-arg (C3) y BUG-found-bool-exog-nan (nivel propuesto, por valorar).
 - **Rendimiento:** PERF-expand-index-utc.
 
 ### P3 y P4
@@ -519,8 +518,8 @@ orden de la subsección "Rendimiento y numpy interno".
   `TimeH2OAdapter` (FOUND-timeh2o, hecho en #1563). Los planes revisados el 2026-12-09
   (FOUND-plan-02 y 03) ya no lo cambian, así que BUG-04 no tiene que coordinarse con ellos
   por ese motivo; cuándo se hace sigue aplazado (ver su fila).
-- **C4. Planes de foundation:** FOUND-plan-03, con sus decisiones tomadas (el resto de
-  FOUND-plan-02 sigue la cadena C14); luego, cada uno tras sus decisiones de D-FAR, 04, 05, 06 y 09
+- **C4. Planes de foundation:** FOUND-plan-03 está hecho (#1589); el resto de
+  FOUND-plan-02 sigue la cadena C14. Luego, cada uno tras sus decisiones de D-FAR, 04, 05, 06 y 09
   en cualquier orden, y 07 antes de 08 (MAINT-numpy-timedelta-warning
   puede ir antes, por separado, y 07 lo da por hecho); al final, FOUND-plan-10-rerun. FOUND-plan-10-ci es independiente.
   Cada adaptador tiene su módulo en `foundation/_adapters/` (FOUND-adapters-split, #1585),
@@ -540,12 +539,11 @@ orden de la subsección "Rendimiento y numpy interno".
   mismo arreglo que MOI-P2 de FOUND-plan-06. El `stacklevel` de los avisos de foundation
   (sección 3.5 del plan de FOUND-plan-02, y el de FOUND-plan-06) se hace en
   MAINT-warnings-stacklevel, en un PR propio.
-  FOUND-plan-03 ya no comparte con BUG-04 (C3) ningún cambio de contrato: su plan revisado
-  el 2026-12-09 no añade atributos a los adaptadores. El test de orden de cuantiles del
-  smoke (FOUND-plan-04 y 10-ci) es una de las invariantes de FOUND-ci-ideas.
+  El test de orden de cuantiles del smoke (FOUND-plan-04 y 10-ci) es una de las
+  invariantes de FOUND-ci-ideas.
 - **C5. Backtesting foundation:** BUG-06 antes de GAP-foundation-backtesting-interval y de
   FE-05. PERF-01 toca también `backtesting_foundation`: seguida, no en paralelo con
-  BUG-06. FOUND-past-only-exog (C14) solo le añade una comprobación de entrada.
+  BUG-06.
 - **C6. Métricas del backtesting:** D-BUG02, BUG-02 y después FE-01; BUG-02 va antes de M1 (la
   segunda parte de PERF-03). La primera parte de PERF-03 (tras D-PERF03) va antes de
   PERF-backtesting-ms-fast-path, que lleva M1 dentro. PERF-backtesting-grouped-warnings:
@@ -589,13 +587,15 @@ orden de la subsección "Rendimiento y numpy interno".
   después de ISSUE-1508 y CAT-list-incomplete (C2), que cambian el comportamiento del mismo
   bloque en Recursive, Classifier, Direct y DMV; no en paralelo con ellos.
   MAINT-exog-shallow-copy-note puede ir dentro.
-- **C14. Exog de `FoundationModel.predict`:** FOUND-past-only-exog y después, seguidas y no
-  en paralelo, la sección 3.1 del plan de FOUND-plan-02 (series con el contexto todo NaN) y
-  BUG-found-bool-exog-nan: las tres cambian `FoundationModel.predict`.
-  BUG-found-exog-dtype-mismatch va detrás de BUG-found-bool-exog-nan y amplía la misma
-  comprobación de columnas (`_check_exog_columns`). FOUND-past-only-exog define
-  `__sklearn_clone__` en `FoundationModel`, el mismo mecanismo que usa el diseño de BUG-04
-  (C3): si BUG-04 va después, parte de él.
+- **C14. Exog de `FoundationModel.predict`:** la sección 3.1 del plan de FOUND-plan-02
+  (series con el contexto todo NaN) y después BUG-found-bool-exog-nan, seguidas y no en
+  paralelo: las dos cambian `FoundationModel.predict`. BUG-found-exog-dtype-mismatch va
+  detrás de BUG-found-bool-exog-nan y amplía la misma comprobación de columnas
+  (`_check_exog_columns`). FOUND-past-only-exog, la primera de la cadena, está hecha
+  (#1591): la comprobación de nombres va antes de excluir series y las columnas declaradas
+  se retiran antes de reindexar, así que no complica a ninguna de las dos. Su
+  `__sklearn_clone__` en `FoundationModel` es el mecanismo del que parte el diseño de
+  BUG-04 (C3).
 
 ### Rendimiento y numpy interno
 
@@ -1196,6 +1196,24 @@ Se vacía al publicar la 0.28.0. Todo fusionado en `0.28.x`.
   gráficas generadas por celdas de código siguen fuera. Detalle en
   `git show 9dd8bd062:dev/roadmap_detalle/DOC-notebook-img-alt.md`. Lo que queda, en
   DOC-notebook-img-redo.
+- FOUND-plan-03: #1589 (TS-ICL exige `tsicl>=0.3.0`, que corrige en el backend la exog,
+  los cuantiles y el rollout; checkpoint `tsicl-v2.ckpt` por defecto; float32 fuera de
+  CUDA, que con `device="cpu"` en una máquina con CUDA corría en bfloat16 unas 5 veces más
+  lento; `tta` del backend documentado; `device="auto"` sin MPS; `set_params(device=...)`
+  descarta el modelo cargado). Con `tsicl-v1.ckpt` en CUDA los pronósticos empeoran en
+  bfloat16: documentado, D35 sin cambiar. Lo que queda de la revisión FAR, en
+  FOUND-plan-02 y 04 a 10.
+- FOUND-past-only-exog: #1591 (argumento `past_only_exog` de `FoundationModel` para
+  declarar las exógenas sin valores futuros: `predict` las retira de la exog futura, así
+  que `backtesting_foundation` y `bayesian_search_foundation` ya no dan al modelo su
+  futuro; una columna del histórico sin futuro y sin declarar da `MissingExogWarning` con
+  todos los adaptadores, en lugar del `IgnoredArgumentWarning` de cinco; un nombre que no
+  está en ninguna serie da `ValueError`; `__sklearn_clone__` en `FoundationModel`). Coste:
+  nulo sin declaración; con ella, de 0,17 a 0,27 ms por serie en cada `predict` (del 4 al
+  6 % de la inferencia de Chronos-2 small en GPU con 1000 series). Diseño en
+  `git show 83adf1555:dev/roadmap_detalle/FOUND-past-only-exog.md`. Lo que queda: la
+  sección 3.1 de FOUND-plan-02 y BUG-found-bool-exog-nan (C14), y el repr guardado de las guías de
+  foundation (FOUND-plan-10-rerun).
 
 ---
 
