@@ -39,8 +39,10 @@ script que funciona tal cual.
 2. ARIMA como referencia, solo con una serie mensual o trimestral. Recibe las variables
    conocidas de antemano igual que LightGBM y Chronos-2 (decidido el 2026-12-10; antes se
    ejecutaba sin ellas, sin una razón escrita).
-3. Cuatro preguntas en una pantalla (tres para una categoría), nada elegido al llegar. Sin
-   preguntas de historia, horizonte ni prioridad.
+3. Hasta seis preguntas en una pantalla (tres para una categoría, cinco para una serie),
+   nada elegido al llegar. Sin preguntas de historia, horizonte ni prioridad. Solo se añade
+   una pregunta si cambia los forecasters por capacidad, no por preferencia (en prueba desde
+   el 2026-12-10, apartado 9: antes eran cuatro).
 4. El resultado no enseña cifras: una frase por caso, comprobada contra el estudio al
    generar la página.
 5. Script con datos de ejemplo, en el orden baseline, LightGBM, ARIMA y Chronos-2 al final,
@@ -273,3 +275,67 @@ Por decidir:
 - **Colab**: el botón abre `first_comparison.ipynb` de `main`, que no existe hasta publicar.
   Alternativa a valorar: un cuaderno por script, generado por `build.py`, que se abre con el
   script ya puesto (sin copiar y pegar). Cambia la decisión de un único cuaderno.
+
+## 9. De test a generador de la primera comparación (2026-12-10, en prueba)
+
+Motivo: con cuatro preguntas el resultado era casi siempre el mismo (LightGBM y Chronos-2) y
+no aparecían `ForecasterDirect` ni `ForecasterDirectMultiVariate`. Cambios, sin commit hasta
+que se vean en el navegador:
+
+1. **Encuadre**: la página se presenta como el generador del script de la primera
+   comparación, no como un test. Cambian la introducción, la portada y los textos de entrada
+   (README, introducción, ejemplos, release notes); el título se mantiene.
+2. **Dos preguntas que cambian la respuesta por capacidad**:
+   - Con varias series, "Which ones do you forecast?": todas
+     (`ForecasterRecursiveMultiSeries`) o solo una usando las otras como predictores
+     (`ForecasterDirectMultiVariate`). En este caso el baseline, ARIMA y Chronos-2 predicen
+     la serie objetivo sola: `backtesting_foundation` pasa los valores de `exog` del periodo
+     de test, así que dar las otras series como `exog` filtraría su futuro (comprobado: el
+     error de Chronos-2 baja de 1.76 a 1.25 con datos de ejemplo). El estudio no cubre este
+     caso y la frase del resultado lo dice.
+   - "Pre-trained model allowed?": sin él, el script no lleva Chronos-2 ni PyTorch (LightGBM
+     frente al baseline, y ARIMA con una serie mensual o trimestral).
+   De 36 a 84 combinaciones de respuestas, cada una con su script.
+3. **`ForecasterDirect` no es una pregunta**: va en la sección "After the first comparison",
+   una tabla de qué probar según lo que imprima el script (búsqueda de lags e
+   hiperparámetros, Direct, otros modelos fundacionales, ETS y ARAR, intervalos, más
+   familias). Sustituye a "Next steps".
+4. **"All the forecasters"** sustituye a "The rules at a glance": una tabla generada con los
+   nueve forecasters, cuándo usar cada uno y si el script de la página lo incluye. La tabla
+   de reglas queda para quien no tiene JavaScript y en el skill.
+
+Otros cambios técnicos: preguntas condicionales (`show_if` además de `hide_if`), la clave de
+la URL tiene una parte por pregunta y admite dejar fuera las últimas (`#answers=number`), la
+caja de respuesta se guarda una vez por combinación de las preguntas que la cambian
+(`BOX_ROWS`) y las notas de "Good to know" van con cada resultado.
+
+Guía de la primera pasada (2026-12-11): se descartó bloquear las preguntas hasta contestar
+la anterior (formulario corto, respuestas casi independientes, coste de los controles
+apagados). En su lugar, con todas las preguntas a la vista (60em o más), la primera sin
+contestar va en una caja con el tinte naranja y una barra a la izquierda, y las contestadas
+muestran un check en lugar del número. Todas siguen siendo pulsables en cualquier orden.
+Todas las filas tienen el hueco de la caja, así que nada se mueve al avanzar. La leyenda va
+con `float` para que sea un elemento flex más: sin él, la caja del `fieldset` empieza a
+mitad de la leyenda. En pantallas estrechas no hay caja: solo hay una pregunta abierta.
+
+Revisión final como usuario (2026-12-11), cuatro cambios:
+
+- El panel de preguntas, fijo junto al script, no cabía en ventanas de portátil con 5 o 6
+  preguntas (a 1440 x 790 la última quedaba cortada; a 1366 x 650, las dos últimas). Ahora
+  tiene altura máxima igual a la ventana y scroll propio, como las barras laterales de la
+  documentación, y sigue a la pregunta resaltada.
+- El script dice que `steps` es el ajuste a cambiar ("Set `steps` to how far ahead you need
+  to forecast"); el de la frecuencia "Other" ya marcaba sus líneas.
+- La pista de la pregunta del modelo preentrenado orienta a quien duda ("Not sure? Yes:
+  Chronos-2 runs on a laptop").
+- La sección del estudio se llama "How we tested", como el enlace que lleva a ella.
+
+Se descartó dar scroll propio al script: es el contenido principal de la página, cabe en
+unas 45 líneas con los imports y los datos plegados, y tiene botón de copiar.
+
+Sin comprobar o pendiente:
+
+- Las líneas de skforecast-ai y el mensaje para el agente no se muestran en los dos casos
+  nuevos (una serie usando las otras, sin modelo preentrenado): no se han podido ejecutar
+  con ese paquete.
+- El caso multivariante no tiene evidencia en el estudio.

@@ -140,7 +140,7 @@ All forecasters share the same API for training, prediction, backtesting and pro
 [ForecasterRecursiveClassifier]: https://skforecast.org/latest/user_guides/autoregressive-classification-forecasting.html
 [ForecasterEquivalentDate]: https://skforecast.org/latest/user_guides/forecasting-baseline.html
 
-Not sure which one to use? Answer four questions in [Which forecaster should I use?](https://skforecast.org/latest/quick-start/choose-a-forecaster.html) and get the forecasters to compare first, with a script that runs as it is.
+Not sure which one to use? Answer a few questions in [Which forecaster should I use?](https://skforecast.org/latest/quick-start/choose-a-forecaster.html) and get the script of your first comparison: the forecasters to try first, tested against a baseline.
 
 
 ## Documentation
@@ -151,7 +151,7 @@ The full documentation is available at **https://skforecast.org**.
 |:----------------------------------------|:----|
 | :book: [Introduction to forecasting]    | Forecasting concepts and how to choose a forecaster |
 | :rocket: [Quick start]                  | Install skforecast and train your first model |
-| :compass: [Choose a forecaster]         | Four questions about your data and a script that runs as it is |
+| :compass: [Choose a forecaster]         | A few questions about your data and the script of your first comparison |
 | :hammer_and_wrench: [User guides]       | Detailed guides on every feature |
 | :mortar_board: [Examples and tutorials] | Practical examples, in English, Spanish and Chinese |
 | :question: [FAQ and tips]               | Answers and tips about forecasting |

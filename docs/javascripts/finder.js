@@ -28,7 +28,6 @@
 
   var current = null;
   var memory = {};           // Fallback of sessionStorage: answers by path
-  var KEYS = ["target", "series", "freq", "extra"];
   var KEYWORDS = { "import": 1, "from": 1, "for": 1, "in": 1, "if": 1, "else": 1, "print": 1,
                    "True": 1, "False": 1, "None": 1, "lambda": 1 };
 
@@ -81,6 +80,7 @@
 
   function mount(root, D) {
     var state = {};
+    var KEYS = D.rows.map(function (r) { return r.id; });   // One part of the key per question
     var previous = {};        // Text of each block in the last render, to flash what changed
     var folded = { imports: true, data: true };   // Blocks of the script shown as one line
     var editing = null;       // Question reopened from its chip (narrow screens)
@@ -99,32 +99,55 @@
     var elScript = root.querySelector(".skf-script");
     elRows.addEventListener("submit", function (e) { e.preventDefault(); });
 
-    function visible(row) {
-      return !row.hide_if || !Object.keys(row.hide_if).some(function (k) {
-        return state[k] === row.hide_if[k];
-      });
+    /* A question is asked if every answer of its `show_if` is given and none of
+       its `hide_if`. The answer of a question that is not asked is kept in
+       `state` (it comes back with the question) but does not count: `answers()`
+       has the ones that do, taken in the order of the questions. */
+    function asked(row, a) {
+      var show = row.show_if || {}, hide = row.hide_if || {};
+      return Object.keys(show).every(function (k) { return a[k] === show[k]; }) &&
+        !Object.keys(hide).some(function (k) { return a[k] === hide[k]; });
     }
-    function rowsShown() { return D.rows.filter(visible); }
+    function answers() {
+      var a = {};
+      D.rows.forEach(function (r) { if (state[r.id] && asked(r, a)) a[r.id] = state[r.id]; });
+      return a;
+    }
+    function rowsShown() {
+      var a = answers();
+      return D.rows.filter(function (r) { return asked(r, a); });
+    }
     function key() {
-      return KEYS.map(function (k) {
-        return (k === "series" && state.target === "category") ? "_" : (state[k] || "_");
-      }).join("-");
+      var a = answers();
+      return KEYS.map(function (k) { return a[k] || "_"; }).join("-");
+    }
+    /* Answer box of the answers so far: it depends only on some questions */
+    function box() {
+      var a = answers();
+      return D.partial[D.box_rows.map(function (k) { return a[k] || "_"; }).join("-")] ||
+        { headline: null, blocks: [], outline: [] };
+    }
+    function missing() {
+      var a = answers();
+      return rowsShown().filter(function (r) { return !a[r.id]; }).length;
     }
     function clear() { Object.keys(state).forEach(function (k) { delete state[k]; }); }
 
-    /* Answers of the URL. Whatever follows them (a tracking parameter, a full
-       stop copied with the link) is ignored. */
+    /* Answers of the URL, one per question in their order ("_": no answer; the
+       last ones can be left out, so "#answers=number" answers the first
+       question). Whatever follows them (a tracking parameter, a full stop
+       copied with the link) is ignored. */
     function fromHash() {
-      var m = (location.hash || "").match(/^#answers=([a-z_]+(?:-[a-z_]+){3})(?![a-z_-])/);
+      var m = (location.hash || "").match(/^#answers=([a-z_]+(?:-[a-z_]+)*)(?![a-z_-])/);
       if (!m) return false;
       var parts = m[1].split("-"), next = {};
-      for (var i = 0; i < KEYS.length; i++) {
+      if (parts.length > KEYS.length) return false;
+      for (var i = 0; i < parts.length; i++) {
         if (parts[i] === "_") continue;
         var row = D.rows[i];
         if (!row.options.some(function (o) { return o[0] === parts[i]; })) return false;
         next[KEYS[i]] = parts[i];
       }
-      if (next.target === "category") delete next.series;
       clear();
       Object.keys(next).forEach(function (k) { state[k] = next[k]; });
       return true;
@@ -139,12 +162,15 @@
       return (o && o[2]) || r.hint || "";
     }
 
-    /* `next`: the first question without an answer, the one to look at */
+    /* `next`: the first question without an answer, the one to look at. An
+       answered question shows a check in place of its number (the icon of a
+       finished copy too). */
+    var ICON_DONE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M21 7 9 19l-5.5-5.5 1.41-1.41L9 16.17 19.59 5.59z"/></svg>';
     function rowHtml(r, n, next) {
       var chosen = state[r.id];
       return '<fieldset class="skf-row' + (chosen ? " done" : next ? " next" : "") + '" data-row="' + r.id +
         '" role="radiogroup" aria-labelledby="skf-lg-' + r.id + '">' +
-        '<legend id="skf-lg-' + r.id + '"><span class="skf-n">' + n + "</span>" + esc(r.text) +
+        '<legend id="skf-lg-' + r.id + '"><span class="skf-n">' + (chosen ? ICON_DONE : n) + "</span>" + esc(r.text) +
         "</legend>" +
         '<div class="skf-opts">' + r.options.map(function (o, i) {
           var tab = chosen ? chosen === o[0] : i === 0;
@@ -166,6 +192,8 @@
     function chipText(r, o) {
       if (r.id === "freq" && o[0] !== "other") return "One value per " + o[1].toLowerCase();
       if (r.id === "extra") return "Known in advance: " + o[1].toLowerCase();
+      if (r.id === "pretrained") return "Pre-trained model: " + o[1].toLowerCase();
+      if (r.id === "goal") return "Forecast: " + o[1].toLowerCase();
       return o[1];
     }
 
@@ -178,6 +206,15 @@
         elRows.innerHTML = rows.map(function (r, n) {
           return rowHtml(r, n + 1, r === pending);
         }).join("") + reset;
+        /* A window lower than the panel: the panel scrolls (finder.css), and it
+           follows the question to answer. The page does not move. */
+        var next = elRows.querySelector(".skf-row.next");
+        if (next && elRows.scrollHeight > elRows.clientHeight) {
+          var box = elRows.getBoundingClientRect(), q = next.getBoundingClientRect();
+          var end = Math.min(box.bottom, window.innerHeight);
+          if (q.bottom > end) elRows.scrollTop += q.bottom - end + 8;
+          else if (q.top < box.top) elRows.scrollTop -= box.top - q.top + 8;
+        }
         return;
       }
       /* Narrow screens: one question open at a time, so the answer box stays in
@@ -224,8 +261,8 @@
     }
 
     function renderAnswer() {
-      var P = D.partial[key()];
-      var total = rowsShown().length, done = total - P.missing.length;
+      var P = box();
+      var total = rowsShown().length, done = total - missing();
       /* The count is shown only while an answer is missing */
       var head = done < total ? '<div class="skf-eyebrow">' + done + " of " + total +
         " answered</div>" : "";
@@ -245,7 +282,7 @@
       }).join("");
       previous = now;
       var c = D.combos[key()], B = P.baseline;
-      var how = ' <a href="#how-we-chose-these-rules" data-how>How we tested →</a>';
+      var how = ' <a href="#how-we-tested" data-how>How we tested →</a>';
       var why = c ? '<div class="skf-why">' + c.why.map(function (w, n) {
         return "<p>" + esc(w) + (n === c.why.length - 1 ? how : "") + "</p>";
       }).join("") + "</div>" : "";
@@ -272,7 +309,6 @@
 
     /* Icons of Material Design Icons (Apache 2.0), the ones the docs use */
     var ICON_COPY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19 21H8V7h11m0-2H8a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2m-3-4H4a2 2 0 0 0-2 2v14h2V3h12z"/></svg>';
-    var ICON_DONE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M21 7 9 19l-5.5-5.5 1.41-1.41L9 16.17 19.59 5.59z"/></svg>';
 
     /* Short block of code with its own small copy button, like the script */
     function mini(code, kind) {
@@ -289,11 +325,11 @@
     }
 
     function renderScript() {
-      var P = D.partial[key()], c = D.combos[key()];
+      var P = box(), c = D.combos[key()];
       var bar = '<div class="skf-bar"><i></i><i></i><i></i><span>first_comparison.py</span>';
       if (!c) {
         /* Outline of the script: what the answers so far already decide */
-        var left = P.missing.length;
+        var left = missing();
         var wait = "# Your script appears here when you answer the " +
           (left === 1 ? "last question" : left + " questions left") + ".";
         var outline = P.outline.map(function (s, n) { return "# " + (n + 1) + ". " + s; }).join("\n");
@@ -356,14 +392,15 @@
         '<div class="skf-actions"><button type="button" class="skf-btn primary" data-copy="code">Copy script</button>' +
         '<a class="skf-btn" href="' + D.colab + '" target="_blank" rel="noopener" data-copy="colab">Open in Colab</a>' +
         '<span class="skf-status" role="status"></span></div>' +
-        '<p class="skf-next">Next step: <a href="../' + next[1] + '" data-cta="next">' + esc(next[0]) + "</a>.</p>" +
+        '<p class="skf-next">Next step: <a href="' + (next[1].charAt(0) === "#" ? "" : "../") + next[1] +
+        '" data-cta="next">' + esc(next[0]) + "</a>.</p>" +
         forecast + ai +
         more("assistant", "Using an AI assistant?", mcp +
           '<div class="skf-opt2"><p><b>' + (c.agent ? "If it does not" : "Any assistant") +
           '</b>: copy the script with instructions to adapt it to your data. ' +
           '<button type="button" class="skf-copy icon in-text" data-copy="prompt" aria-label="Copy script as a prompt" title="Copy script as a prompt">' +
           ICON_COPY + "</button></p></div>") +
-        more("notes", "Good to know", "<ul>" + D.notes[kind].map(function (n) {
+        more("notes", "Good to know", "<ul>" + c.notes.map(function (n) {
           return "<li>" + esc(n).replace(/`([^`]+)`/g, "<code>$1</code>") + "</li>";
         }).join("") + "</ul>") +
         '<p class="skf-caption skf-feedback">Was this useful? ' +
@@ -500,9 +537,13 @@
     elAnswer.addEventListener("click", function (e) {
       var link = e.target.closest("a"); if (!link) return;
       if (link.hasAttribute("data-how")) {
-        /* Scroll without changing the hash, which holds the answers */
-        var target = document.getElementById("how-we-chose-these-rules");
-        if (target) { e.preventDefault(); target.scrollIntoView({ behavior: "smooth" }); }
+        /* Scroll without changing the hash, which holds the answers. The click
+           must not reach the instant navigation of the theme, which would set it. */
+        var target = document.getElementById("how-we-tested");
+        if (target) {
+          e.preventDefault(); e.stopPropagation();
+          target.scrollIntoView({ behavior: "smooth" });
+        }
         track("finder_cta", { target: "how" });
       } else {
         track("finder_cta", { target: link.getAttribute("data-cta") });

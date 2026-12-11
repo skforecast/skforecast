@@ -1,7 +1,7 @@
 # Forecaster finder
 
 The page [Which forecaster should I use?](https://skforecast.org/latest/quick-start/choose-a-forecaster.html)
-(`docs/quick-start/choose-a-forecaster.md`) asks four questions about the data
+(`docs/quick-start/choose-a-forecaster.md`) asks a few questions about the data
 and answers with the forecasters to compare first, the baseline to compare
 them with and a script that runs as it is. This folder holds its single source
 and the scripts that generate and check everything it publishes.
@@ -42,7 +42,10 @@ benchmarks/forecaster_finder/            # The study the rules rest on (see its 
   check that stops with a clear message when the data has no dates, no
   frequency or no values. What the page shows, what "Copy script" copies and
   what is tested are the same text.
-- `build.py` renders the script of each of the 36 combinations of answers and
+- A question is asked only when it applies (`show_if` and `hide_if` of its row):
+  which series to forecast, only with several series, and whether a pre-trained
+  model can be used, only for a number.
+- `build.py` renders the script of each of the 84 combinations of answers and
   runs it in an empty namespace, as pasted into a new notebook, followed by
   the lines of "Forecast with the model you keep" (`forecast_snippet`). It
   fails if a script raises an error or any warning, if a line is
@@ -50,13 +53,15 @@ benchmarks/forecaster_finder/            # The study the rules rest on (see its 
   results of the study stop supporting a sentence (`evidence()`). Only then it
   writes the generated files.
 - The page holds no rules. `finder.js` reads `finder-data.json`, which has the
-  answer box of the 105 possible states and the 36 scripts, and renders the
-  state of the answers. The answers are kept in the hash of the URL
-  (`#answers=number-one-daily-no`), so a result can be shared, survives going to
-  a user guide and back, and the home page can link to the page with the first
-  question answered.
-- Without JavaScript the page is still complete: the evidence, the rules table
-  and an example script are generated into the Markdown between
+  answer box of the 112 states of the questions that change it (`BOX_ROWS`) and
+  the 84 scripts, and renders the state of the answers. The answers are kept in
+  the hash of the URL, one part per question (`#answers=number-one-_-daily-no-yes`,
+  `_` for a question without an answer; the last parts can be left out), so a
+  result can be shared, survives going to a user guide and back, and the home
+  page can link to the page with the first question answered (`#answers=number`).
+- Without JavaScript the page is still complete: the table of all the
+  forecasters, the evidence, the rules table and an example script are
+  generated into the Markdown between
   `<!-- FORECASTER-FINDER:...:START -->` and `<!-- FORECASTER-FINDER:...:END -->`.
   The skill `choosing-a-forecaster` gets the same rules, for AI assistants.
 - With `navigation.instant`, `document$` emits on every page change:

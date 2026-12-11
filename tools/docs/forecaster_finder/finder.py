@@ -15,9 +15,12 @@ here by `benchmarks/forecaster_finder/study.py --snippet`.
 
 from __future__ import annotations
 
+import itertools
+
 # Each option is (value, label, example). The page shows one small line under the
 # options of a question: the example of the option under the pointer or of the
-# chosen one, or the `hint` of the question when there is none.
+# chosen one, or the `hint` of the question when there is none. A row is asked
+# only if every answer of `show_if` is given and none of `hide_if` (`visible`).
 ROWS = [
     {
         "id": "target",
@@ -36,6 +39,17 @@ ROWS = [
             ("one", "One", "The total sales of a company"),
             ("several", "Several", "The sales of each store or each product"),
         ],
+        "hide_if": {"target": "category"},
+    },
+    {
+        "id": "goal",
+        "text": "Which ones do you forecast?",
+        "hint": "Only one: the others are its predictors",
+        "options": [
+            ("all", "All of them", "The sales of every store"),
+            ("one", "Only one", "Sales, using visits and stock as predictors"),
+        ],
+        "show_if": {"series": "several"},
         "hide_if": {"target": "category"},
     },
     {
@@ -60,7 +74,28 @@ ROWS = [
             ("no", "No", "Also if you only know them up to today, like sensor readings"),
         ],
     },
+    {
+        "id": "pretrained",
+        "text": "Pre-trained model allowed?",
+        "hint": "Not sure? Yes: Chronos-2 runs on a laptop",
+        "options": [
+            ("yes", "Yes", "A laptop is enough: no GPU needed"),
+            ("no", "No", "No PyTorch or no downloads allowed"),
+        ],
+        "hide_if": {"target": "category"},
+    },
 ]
+
+
+# Questions that change the answer box (`blocks`). The page keeps one box per
+# combination of their answers: the other questions only change the script.
+BOX_ROWS = ["target", "series", "goal", "freq", "pretrained"]
+
+
+def visible(row: dict, a: dict) -> bool:
+    """Whether a row is asked with the answers `a` (the same rule as finder.js)."""
+    return (all(a.get(k) == v for k, v in row.get("show_if", {}).items())
+            and not any(a.get(k) == v for k, v in row.get("hide_if", {}).items()))
 
 # Example settings per frequency, so that the snippet runs as it is. They are
 # not tuned: season (offset of the baseline), horizon and number of test
@@ -107,10 +142,13 @@ FM = "foundation"
 
 HEADLINE = "Compare two forecasters: LightGBM and Chronos-2"
 HEADLINE_STATS = ", with ARIMA as a reference"
+# Without a pre-trained model
+HEADLINE_NO_FM = "Start with LightGBM and check that it beats the baseline"
+HEADLINE_NO_FM_STATS = "Compare two forecasters: LightGBM and ARIMA"
 HEADLINE_CATEGORY = "Start with a machine learning classifier and compare it with a simple rule"
 
 # One plain sentence per result. The figures behind each one are on the section
-# "How we chose these rules"; build.py fails if the results of the study stop
+# "How we tested"; build.py fails if the results of the study stop
 # supporting a sentence (CHECKS in build.py).
 REASON = {
     "one-none": "In our tests Chronos-2 was usually the most accurate without any setup, and "
@@ -123,18 +161,44 @@ REASON = {
              "often beat LightGBM out of the box.",
     "category": "In our one test the classifier was not clearly better than the simple "
                 "rule: check that it beats the rule on your data.",
+    # Without a pre-trained model: what the study says about LightGBM alone
+    "no-fm": "In our tests LightGBM did not always beat the baseline out of the box: if it "
+             "does not with your data, work on its lags and features.",
+    # One series with the others as predictors: a case the study does not cover
+    "multivariate": "Our tests do not cover this case. Only LightGBM uses the other "
+                    "series: the other models forecast the target alone, so they show "
+                    "whether the other series help.",
+    "multivariate-alone": "Our tests do not cover this case. LightGBM uses the other series "
+                          "and the baseline forecasts the target alone, so it shows whether "
+                          "the other series help.",
 }
 
 NOTES = {
-    "number": [
-        "Need to explain the forecast? LightGBM gives feature importances "
-        "(`forecaster.get_feature_importances()`); foundation models do not.",
+    "explain": "Need to explain the forecast? LightGBM gives feature importances "
+               "(`forecaster.get_feature_importances()`); foundation models do not.",
+    "explain-no-fm": "Need to explain the forecast? LightGBM gives feature importances "
+                     "(`forecaster.get_feature_importances()`).",
+    "fm": [
         "The first run downloads the weights of Chronos-2 (about 110 MB) from Hugging Face and "
         "takes a little longer. If your network blocks Hugging Face, that last block of the "
         "script fails: the results of the other models are already printed.",
         "Forecasting many series often? Chronos-2 needs PyTorch and, at scale, a GPU.",
         "Chronos-2 is Apache-2.0. Other foundation models in skforecast have licenses that "
         "restrict commercial use.",
+    ],
+    "no-fm": [
+        "The script needs only skforecast and LightGBM{stats}: no PyTorch and no downloads.",
+        "If you can use a pre-trained model later, answer `Yes` to the last question: in our "
+        "tests Chronos-2 usually had a lower error than LightGBM without any setup.",
+    ],
+    "multivariate": [
+        "`ForecasterDirectMultiVariate` trains one model per step of the horizon, so `steps` "
+        "is fixed when you create it: to forecast further ahead, create it again.",
+    ],
+    "multivariate-fm": [
+        "The script tests Chronos-2 on the target series alone. `backtesting_foundation` "
+        "takes `exog` as known in advance, so passing the other series there would give "
+        "the model their future values.",
     ],
     "category": [
         "The classifier learns from the past categories. If the categories come from a "
@@ -151,16 +215,58 @@ NOTES = {
 GUIDES = {
     "ForecasterFoundation": "user_guides/foundation-forecasting-models.html",
     "ForecasterRecursive": "user_guides/autoregressive-forecaster.html",
+    "ForecasterDirect": "user_guides/direct-multi-step-forecasting.html",
     "ForecasterRecursiveMultiSeries": "user_guides/independent-multi-time-series-forecasting.html",
+    "ForecasterDirectMultiVariate":
+        "user_guides/dependent-multi-series-multivariate-forecasting.html",
+    "ForecasterRnn": "user_guides/forecasting-with-deep-learning-rnn-lstm.html",
     "ForecasterStats": "user_guides/forecasting-sarimax-arima.html",
     "ForecasterEquivalentDate": "user_guides/forecasting-baseline.html",
     "ForecasterRecursiveClassifier": "user_guides/autoregressive-classification-forecasting.html",
 }
 EXOG_GUIDE = "user_guides/exogenous-variables.html"
+
+# Every forecaster of skforecast: (class, when to use it, where the finder gives
+# it). Table "All the forecasters" of the page, written by build.py. Foundation
+# models go before deep learning (docs rule).
+FORECASTERS = [
+    ("ForecasterRecursive",
+     "One series. The usual start: one model that forecasts step by step, each step from "
+     "the forecasts before it.",
+     "One series"),
+    ("ForecasterDirect",
+     "One series, with one model per step of the horizon: for short horizons or when the "
+     "errors of a recursive forecast grow with the steps.",
+     "No: try it after the first comparison"),
+    ("ForecasterRecursiveMultiSeries",
+     "Several series forecast at once with one model that learns from all of them "
+     "(stores, products, sensors).",
+     "Several series, all of them"),
+    ("ForecasterDirectMultiVariate",
+     "One series forecast with other series as predictors, one model per step.",
+     "Several series, only one to forecast"),
+    ("ForecasterFoundation",
+     "Pre-trained models (Chronos-2, TimesFM, Moirai and others) that forecast one or "
+     "several series without training.",
+     "When you can use a pre-trained model"),
+    ("ForecasterStats",
+     "Statistical models for one series: ARIMA, SARIMAX, ETS, ARAR.",
+     "One monthly or quarterly series (ARIMA)"),
+    ("ForecasterRecursiveClassifier",
+     "The value to forecast is a category, not a number.",
+     "A category"),
+    ("ForecasterEquivalentDate",
+     "Baseline: repeats the value one season before. The reference every model must beat.",
+     "Always, as the baseline"),
+    ("ForecasterRnn",
+     "Deep learning (RNN, LSTM) with Keras, for several series and long horizons with "
+     "plenty of data.",
+     "No"),
+]
 COMPARE_GUIDE = "user_guides/comparing-forecasting-models.html"
-# Where to go after the script: (text of the link, page)
+# Where to go after the script: (text of the link, page or section of the page)
 NEXT = {
-    "number": ("compare more model families the same way", COMPARE_GUIDE),
+    "number": ("what to try after this first comparison", "#after-the-first-comparison"),
     "category": ("more about forecasting categories",
                  "user_guides/autoregressive-classification-forecasting.html"),
 }
@@ -184,8 +290,9 @@ SCRIPT_INTRO = {
 def blocks(a: dict) -> dict:
     """
     Answer box for the answers given so far (`a` may be incomplete): the
-    headline, the blocks and the rows still to answer. Each answer fills or
-    adds something, so the box is built as the user answers.
+    headline, the blocks, the baseline and the outline of the script. Each
+    answer fills or adds something, so the box is built as the user answers.
+    It depends only on the answers of BOX_ROWS.
 
     skforecast provides forecasters, so each block is headed by its
     forecaster class, then the model it wraps and one short sentence with
@@ -196,11 +303,8 @@ def blocks(a: dict) -> dict:
     under the blocks.
     """
     target = a.get("target")
-    missing = [r["id"] for r in ROWS if r["id"] not in a
-               and not any(a.get(k) == v for k, v in r.get("hide_if", {}).items())]
     if target is None:
-        return {"headline": None, "blocks": [], "baseline": None, "missing": missing,
-                "complete": False, "outline": []}
+        return {"headline": None, "blocks": [], "baseline": None, "outline": []}
     f = FREQ.get(a.get("freq"))
     season = f["season_text"] if f else None
     out = []
@@ -221,29 +325,45 @@ def blocks(a: dict) -> dict:
                             + ("one season before" if f is None or f.get("edit")
                                else "of the " + season) + "."}
     else:
-        headline = HEADLINE
         series = a.get("series")
-        ml = {"one": [("ForecasterRecursive", "")],
-              "several": [("ForecasterRecursiveMultiSeries", "")]}.get(
-                  series, [("ForecasterRecursive", "one series"),
-                           ("ForecasterRecursiveMultiSeries", "several series")])
+        goal = a.get("goal")
+        multivariate = series == "several" and goal == "one"
+        fm = a.get("pretrained") != "no"
+        # One series to forecast (alone or with the others as predictors)
+        stats = ((series == "one" or multivariate)
+                 and a.get("freq") in ("monthly", "quarterly"))
+        if series == "one":
+            ml = [("ForecasterRecursive", "")]
+        elif series == "several":
+            ml = {"all": [("ForecasterRecursiveMultiSeries", "")],
+                  "one": [("ForecasterDirectMultiVariate", "")]}.get(
+                      goal, [("ForecasterRecursiveMultiSeries", "all of them"),
+                             ("ForecasterDirectMultiVariate", "one, using the others")])
+        else:
+            ml = [("ForecasterRecursive", "one series"),
+                  ("ForecasterRecursiveMultiSeries", "several series")]
         # Two candidates with different roles, in no order of preference: the
         # sentence under them says which one is usually ahead (REASON)
         block(ml, "with LightGBM",
-              "One model you train on all your series." if series == "several" else
+              "You train it with the other series as predictors." if multivariate else
+              "One model you train on all your series." if series == "several" and goal else
               "You train it on your data.")
-        block([("ForecasterFoundation", "")], "with Chronos-2",
-              "Pre-trained: it needs no training.")
-        if series == "one" and a.get("freq") in ("monthly", "quarterly"):
-            headline += HEADLINE_STATS
+        if fm:
+            block([("ForecasterFoundation", "")], "with Chronos-2",
+                  "Pre-trained: it forecasts the target series alone." if multivariate else
+                  "Pre-trained: it needs no training.")
+        if stats:
             block([("ForecasterStats", "")], "with ARIMA", "Classic statistical reference.")
+        headline = (HEADLINE + (HEADLINE_STATS if stats else "") if fm else
+                    HEADLINE_NO_FM_STATS if stats else HEADLINE_NO_FM)
         # The baseline is the same in every case: a line under the blocks, not a block
         baseline = {"cls": "ForecasterEquivalentDate", "guide": GUIDES["ForecasterEquivalentDate"],
                     "text": "Baseline to beat"
-                            + (", one per series" if series == "several" else "") + ": the "
+                            + (", one per series" if series == "several" and goal == "all"
+                               else "") + ": the "
                             + (season or "value one season before") + "."}
-    return {"headline": headline, "blocks": out, "baseline": baseline, "missing": missing,
-            "complete": not missing, "outline": outline(a, out)}
+    return {"headline": headline, "blocks": out, "baseline": baseline,
+            "outline": outline(a, out)}
 
 
 def outline(a: dict, shown: list) -> list:
@@ -258,7 +378,9 @@ def outline(a: dict, shown: list) -> list:
              f"LightGBM ({by_model['with LightGBM']})"]
     if "with ARIMA" in by_model:
         steps.append("ARIMA (ForecasterStats)")
-    return steps + ["Chronos-2 (ForecasterFoundation)"]
+    if "with Chronos-2" in by_model:
+        steps.append("Chronos-2 (ForecasterFoundation)")
+    return steps
 
 
 def ai_snippet(a: dict) -> str | None:
@@ -266,9 +388,11 @@ def ai_snippet(a: dict) -> str | None:
     The same comparison with skforecast-ai, which picks the settings of each
     model from the data. It continues the finder script: same data and `cv`.
     Checked by build.py when skforecast-ai is installed. `None` for a
-    category, which skforecast-ai does not forecast.
+    category, which skforecast-ai does not forecast, and for the two cases its
+    lines are not checked with: one series with the others as predictors, and
+    no pre-trained model.
     """
-    if a["target"] == "category":
+    if a["target"] == "category" or a.get("goal") == "one" or a["pretrained"] == "no":
         return None
     several = a["series"] == "several"
     exog = a["extra"] == "yes"
@@ -293,7 +417,7 @@ def ai_snippet(a: dict) -> str | None:
 
 def agent_message(a: dict) -> str | None:
     """Sentence to send to an AI agent connected to the skforecast-ai MCP server."""
-    if a["target"] == "category":
+    if ai_snippet(a) is None:
         return None
     f = FREQ[a["freq"]]
     horizon = (f"the next {f['steps']} {f['unit']}" if not f.get("edit")
@@ -309,18 +433,18 @@ def agent_message(a: dict) -> str | None:
 
 def all_partial_answers():
     """Every set of answers, complete or not, that the rows can produce."""
-    combos = []
-    freqs = [None] + list(FREQ)
-    extras = [None, "yes", "no"]
-    for freq in freqs:
-        for extra in extras:
-            base = {k: v for k, v in (("freq", freq), ("extra", extra)) if v is not None}
-            combos.append(dict(base))
-            combos.append({"target": "category", **base})
-            # The number of series can be answered before the first question
-            combos += [{"series": series, **base} for series in ("one", "several")]
-            for series in (None, "one", "several"):
-                combos.append({"target": "number", **({"series": series} if series else {}), **base})
+    combos, seen = [], set()
+    choices = [[None] + [o[0] for o in r["options"]] for r in ROWS]
+    for values in itertools.product(*choices):
+        a = {}
+        # In the order of the rows: a row that is not asked keeps no answer
+        for r, value in zip(ROWS, values):
+            if value is not None and visible(r, a):
+                a[r["id"]] = value
+        k = tuple(a.items())
+        if k not in seen:
+            seen.add(k)
+            combos.append(a)
     return combos
 
 
@@ -342,14 +466,24 @@ def data_block(a: dict, n: int | None = None) -> str:
     n = n or SAMPLE_LENGTH[a["freq"]]
     alias = f["alias"]
     category = a["target"] == "category"
-    several = a.get("series") == "several"
+    multivariate = a.get("goal") == "one"
+    several = a.get("series") == "several" and not multivariate
     exog = a["extra"] == "yes"
 
     lines = [
         DATA,
         "# Sample data so that the script runs as it is. To use your own data, replace",
     ]
-    if several:
+    if multivariate:
+        lines += [
+            "# this block. For a CSV file with a column of dates and one column per series:",
+            '#     data = pd.read_csv("my_data.csv", index_col="date", parse_dates=True)',
+            f'#     series = data[["sales", "visits", "stock"]].asfreq("{alias}")',
+        ]
+        if exog:
+            lines.append(f'#     exog = data[["promotion", "price"]].asfreq("{alias}")'
+                         "  # known in advance")
+    elif several:
         lines += [
             "# this block. For a CSV file with one row per date and store (columns date,",
             "# store and sales):",
@@ -397,6 +531,18 @@ def data_block(a: dict, n: int | None = None) -> str:
             '    labels=["low", "medium", "high"],',
             ").astype(str)",
         ]
+    elif multivariate:
+        lines += [
+            "series = pd.DataFrame(",
+            "    {",
+            '        "sales": 100 + pattern + rng.normal(0, 1, len(index)),',
+            '        "visits": 200 + 2 * pattern + rng.normal(0, 5, len(index)),',
+            '        "stock": 500 - pattern + rng.normal(0, 10, len(index)),',
+            "    },",
+            "    index=index,",
+            ")",
+            'level = "sales"  # the series to forecast: the other columns are its predictors',
+        ]
     elif several:
         lines += [
             "series = {",
@@ -413,7 +559,13 @@ def data_block(a: dict, n: int | None = None) -> str:
             ")",
         ]
     # Stop with a clear message if the data is not what the models need
-    if several:
+    if multivariate:
+        lines += [
+            "dated = isinstance(series.index, pd.DatetimeIndex) and series.index.freq is not None",
+            "if not dated or series[level].isna().all():",
+            '    raise ValueError("`series` needs dates with a frequency, and values.")',
+        ]
+    elif several:
         lines += [
             "for name, s in series.items():",
             "    dated = isinstance(s.index, pd.DatetimeIndex) and s.index.freq is not None",
@@ -448,32 +600,64 @@ def decide(a: dict) -> dict:
       series), so the answers change the sentence and the code, not the
       candidates.
     - One monthly or quarterly series: ARIMA as a statistical reference.
+    - Several series, one of them forecast with the others as predictors: by
+      capability, `ForecasterDirectMultiVariate` with LightGBM. The baseline,
+      ARIMA and Chronos-2 forecast the target alone (the backtesting of the
+      foundation models takes `exog` as known in advance, so the other series
+      cannot be passed there). The study does not cover this case.
+    - No pre-trained model (no PyTorch, no downloads): the same without
+      Chronos-2.
     - Order of the script: baseline, LightGBM, ARIMA and Chronos-2 last, with
       each result printed as soon as it is computed. Chronos-2 downloads its
       weights on the first run: if that fails, the rest is already printed.
     """
     if a["target"] == "category":
-        return {"leaf": "category", "order": ["classifier"], "stats": False,
-                "headline": HEADLINE_CATEGORY}
-    several = a["series"] == "several"
+        return {"leaf": "category", "order": ["classifier"], "stats": False, "fm": False,
+                "multivariate": False, "headline": HEADLINE_CATEGORY}
+    multivariate = a["series"] == "several" and a["goal"] == "one"
+    several = a["series"] == "several" and not multivariate
+    fm = a["pretrained"] == "yes"
     stats = (not several) and a["freq"] in ("monthly", "quarterly")
-    leaf = "several" if several else "one-known" if a["extra"] == "yes" else "one-none"
-    return {"leaf": leaf, "order": [ML] + (["stats"] if stats else []) + [FM], "stats": stats,
-            "headline": HEADLINE + (HEADLINE_STATS if stats else "")}
+    leaf = ("multivariate" if multivariate else "several" if several
+            else "one-known" if a["extra"] == "yes" else "one-none")
+    headline = (HEADLINE + (HEADLINE_STATS if stats else "") if fm else
+                HEADLINE_NO_FM_STATS if stats else HEADLINE_NO_FM)
+    return {"leaf": leaf, "order": [ML] + (["stats"] if stats else []) + ([FM] if fm else []),
+            "stats": stats, "fm": fm, "multivariate": multivariate, "headline": headline}
 
 
 def reasons(leaf: dict) -> list:
     """Sentences shown under the headline."""
-    return [REASON[leaf["leaf"]]] + ([REASON["stats"]] if leaf["stats"] else [])
+    if leaf["leaf"] == "category":
+        return [REASON["category"]]
+    first = ("multivariate" + ("" if leaf["fm"] or leaf["stats"] else "-alone")
+             if leaf["multivariate"] else leaf["leaf"] if leaf["fm"] else "no-fm")
+    return [REASON[first]] + ([REASON["stats"]] if leaf["stats"] else [])
+
+
+def notes(a: dict, leaf: dict) -> list:
+    """Things worth knowing about the script of a leaf (section "Good to know")."""
+    if leaf["leaf"] == "category":
+        return NOTES["category"]
+    out = [NOTES["explain" if leaf["fm"] else "explain-no-fm"]]
+    if leaf["multivariate"]:
+        out += NOTES["multivariate"] + (NOTES["multivariate-fm"] if leaf["fm"] else [])
+    if leaf["fm"]:
+        return out + NOTES["fm"]
+    stats = " (and statsmodels for ARIMA)" if leaf["stats"] else ""
+    return out + [n.format(stats=stats) for n in NOTES["no-fm"]]
 
 
 def prompt(a: dict, leaf: dict, code: str) -> str:
     """Prompt for an AI assistant: the answers, the tested script and what to do with it."""
     data = ("a category (classification)" if a["target"] == "category" else
+            "one time series, using other series as predictors" if leaf["multivariate"] else
             "several time series" if a["series"] == "several" else "one time series")
     freq = "an uncommon frequency" if a["freq"] == "other" else f"{a['freq']} data"
     extra = ("I also have variables whose future values I know." if a["extra"] == "yes"
              else "I have no variables known in advance.")
+    if a["target"] != "category" and not leaf["fm"]:
+        extra += " I cannot use pre-trained (foundation) models."
     return (
         f"I want to forecast {data} with skforecast ({freq}). {extra}\n\n"
         f"The script below comes from the skforecast documentation and is tested: it compares "
@@ -541,6 +725,8 @@ INSTALL_TORCH = (
     "#     pip install {skforecast} {packages}"
 )
 SETTINGS = "# Example settings so that the script runs: they are not tuned."
+# The one setting to change before reading the errors: the horizon
+HORIZON = "# Set `steps` to how far ahead you need to forecast."
 METRIC = (
     "# Error of each model: the mean absolute error, in the units of your data{mean}.\n"
     "# Lower is better: keep a model only if it beats the baseline.\n"
@@ -568,11 +754,14 @@ def render(a: dict, leaf: dict, n: int | None = None) -> str:
     if leaf["leaf"] == "category":
         return render_classification(a, f, n)
 
-    several = a["series"] == "several"
+    multivariate = leaf["multivariate"]
+    several = a["series"] == "several" and not multivariate
     use_exog = a["extra"] == "yes"
     imp = {"skforecast.model_selection": {"TimeSeriesFold", "backtesting_forecaster"},
            "skforecast.recursive": {"ForecasterEquivalentDate"}}
     data = "series" if several else "y"
+    # The series to forecast, for the models that use it alone
+    y = "series[level]" if multivariate else "y"
     exog_arg = ", exog=exog" if use_exog else ""
 
     def show(label):
@@ -586,8 +775,9 @@ def render(a: dict, leaf: dict, n: int | None = None) -> str:
         line = f"error, _ = {function}({args})"
         return line if len(line) <= 88 else f"error, _ = {function}(\n    {args}\n)"
 
-    head = [SETTINGS] + ([OTHER_FREQUENCY] if f.get("edit") else [])
-    length = "len(next(iter(series.values())))" if several else "len(y)"
+    head = [SETTINGS] + [OTHER_FREQUENCY if f.get("edit") else HORIZON]
+    length = ("len(next(iter(series.values())))" if several else
+              "len(series)" if multivariate else "len(y)")
     head += _steps_season(f, f["steps"], "the baseline repeats the")
     head += _cv(f, length, f["steps"])
     head.append(METRIC_SEVERAL if several else METRIC.format(mean=""))
@@ -610,7 +800,7 @@ def render(a: dict, leaf: dict, n: int | None = None) -> str:
         blocks.append(
             f"# 1. Baseline: {f['season_text']}\n"
             f"baseline = ForecasterEquivalentDate(offset=season)\n"
-            + call("backtesting_forecaster", "baseline, y=y, cv=cv, metric=metric") + "\n"
+            + call("backtesting_forecaster", f"baseline, y={y}, cv=cv, metric=metric") + "\n"
             + show("Baseline")
         )
 
@@ -618,9 +808,12 @@ def render(a: dict, leaf: dict, n: int | None = None) -> str:
         if cand == ML:
             imp.setdefault("lightgbm", set()).add("LGBMRegressor")
             imp["skforecast.preprocessing"] = {"CalendarFeatures"}
-            cls = "ForecasterRecursiveMultiSeries" if several else "ForecasterRecursive"
-            imp["skforecast.recursive"].add(cls)
-            bt = "backtesting_forecaster_multiseries" if several else "backtesting_forecaster"
+            cls = ("ForecasterDirectMultiVariate" if multivariate else
+                   "ForecasterRecursiveMultiSeries" if several else "ForecasterRecursive")
+            imp.setdefault("skforecast.direct" if multivariate else "skforecast.recursive",
+                           set()).add(cls)
+            bt = ("backtesting_forecaster_multiseries" if several or multivariate
+                  else "backtesting_forecaster")
             imp["skforecast.model_selection"].add(bt)
             win = ""
             if f["window"]:
@@ -633,16 +826,30 @@ def render(a: dict, leaf: dict, n: int | None = None) -> str:
             parts = ["lags"] + (["a rolling mean"] if f["window"] else []) + ["calendar features"]
             parts += ["exog"] if use_exog else []
             what = ", ".join(parts[:-1]) + " and " + parts[-1]
+            direct = ""
+            if multivariate:
+                what = "the other series as predictors"
+                direct = ("# (one model per step; the lags"
+                          + (" and the rolling mean" if f["window"] else "")
+                          + " are computed for every series)\n")
+            series_arg = "series=series" if multivariate else f"{data}={data}"
             blocks.append(
-                f"# {k}. Machine learning: LightGBM with {what}\n"
+                f"# {k}. Machine learning: LightGBM with {what}\n{direct}"
                 + ("# (edit the lags, the rolling window and the calendar features for your data)\n"
                    if f.get("edit") else "")
                 + f"forecaster = {cls}(\n"
                 f"    estimator=LGBMRegressor(min_child_samples=5, random_state=123, verbose=-1),\n"
-                f"    lags={f['lags']},{_edit(f)}\n{win}"
+                + ("    level=level, steps=steps,\n" if multivariate else "")
+                + f"    lags={f['lags']},{_edit(f)}\n{win}"
                 f"    calendar_features=CalendarFeatures(features={f['calendar']}),\n{scaler}"
                 f")\n"
-                + call(bt, f"forecaster, {data}={data}{exog_arg}, cv=cv, metric=metric") + "\n"
+                + (call(bt, f"forecaster, {series_arg}{exog_arg}, cv=cv, metric=metric")
+                   if not (multivariate and f["folds"] * f["steps"] > 50) else
+                   # LongTrainingWarning of the backtesting: more than 50 fits
+                   f"error, _ = {bt}(\n"
+                   f"    forecaster, {series_arg}{exog_arg}, cv=cv, metric=metric,\n"
+                   f"    suppress_warnings=True,  # notice of the {f['folds'] * f['steps']} fits:"
+                   " one per step and test period\n)") + "\n"
                 + show("LightGBM")
             )
         elif cand == "stats":
@@ -654,7 +861,7 @@ def render(a: dict, leaf: dict, n: int | None = None) -> str:
                 + (" and exog" if use_exog else "") + "\n"
                 f"arima = ForecasterStats(estimator=Arima(order=None, seasonal_order=None, m=season))\n"
                 f"error, _ = backtesting_stats(\n"
-                f"    arima, y=y{exog_arg}, cv=cv, metric=metric,\n"
+                f"    arima, y={y}{exog_arg}, cv=cv, metric=metric,\n"
                 f"    suppress_warnings=True,  # convergence notices of the orders it tries\n"
                 f")\n"
                 + show("ARIMA")
@@ -663,21 +870,22 @@ def render(a: dict, leaf: dict, n: int | None = None) -> str:
             imp["skforecast.foundation"] = {"FoundationModel", "ForecasterFoundation"}
             imp["skforecast.model_selection"].add("backtesting_foundation")
             what = " with the same exog" if use_exog else ""
+            alone = "on the target series alone; " if multivariate else ""
             blocks.append(
                 f"# {k}. Foundation model: Chronos-2{what}, no training\n"
-                f"# (the first run downloads its weights)\n"
+                f"# ({alone}the first run downloads its weights)\n"
                 f'chronos = ForecasterFoundation(estimator=FoundationModel("autogluon/chronos-2-small"))\n'
                 f"error, _ = backtesting_foundation(\n"
-                f"    chronos, series={data}{exog_arg}, cv=cv, metric=metric,\n"
+                f"    chronos, series={y if multivariate else data}{exog_arg}, cv=cv, metric=metric,\n"
                 f"    suppress_warnings=True,  # Chronos-2 is not trained: `refit` has no effect on it\n"
                 f")\n"
                 + show("Chronos-2")
             )
 
     # ARIMA needs statsmodels, an optional dependency of skforecast (extra `stats`)
-    install = INSTALL_TORCH.format(
+    install = (INSTALL_TORCH if leaf["fm"] else INSTALL).format(
         skforecast='"skforecast[stats]"' if leaf["stats"] else "skforecast",
-        packages="lightgbm chronos-forecasting",
+        packages="lightgbm chronos-forecasting" if leaf["fm"] else "lightgbm",
     )
     return (install + "\nimport numpy as np\nimport pandas as pd\n"
             + _imports(imp) + "\n\n" + "\n\n".join(blocks) + "\n")
@@ -701,7 +909,7 @@ def render_classification(a, f, n=None):
         "",
         SETTINGS,
     ]
-    lines += [OTHER_FREQUENCY] if f.get("edit") else []
+    lines += [OTHER_FREQUENCY if f.get("edit") else HORIZON]
     lines += _steps_season(f, steps, "the rule repeats the category of the",
                            " (no more than one season)")
     if f.get("edit"):
@@ -737,19 +945,22 @@ def forecast_snippet(a: dict, leaf: dict) -> str:
     ones. build.py runs these lines after every script.
     """
     category = a["target"] == "category"
-    several = a.get("series") == "several"
+    multivariate = leaf["multivariate"]
+    several = a.get("series") == "several" and not multivariate
     exog = a["extra"] == "yes"
+    y = "series[level]" if multivariate else "y"
     fit_exog, pred_exog = (", exog=exog", ", exog=exog_future") if exog else ("", "")
     lines = ["# Train on all your data and forecast the next periods with the model you keep"]
     if exog:
-        index = "next(iter(series.values())).index" if several else "y.index"
+        index = ("next(iter(series.values())).index" if several else
+                 "series.index" if multivariate else "y.index")
         lines += [
             "# exog_future: your known variables for the dates to forecast (sample values here)",
             f"index = {index}",
             "dates = pd.date_range(index[-1], periods=steps + 1, freq=index.freq)[1:]",
             'exog_future = pd.DataFrame({"promotion": 0.0}, index=dates)',
         ]
-    data = "series=series" if several else "y=y"
+    data = "series=series" if several or multivariate else "y=y"
     name = "the classifier" if category else "LightGBM"
     lines += [
         f"forecaster.fit({data}{fit_exog})  # {name}",
@@ -757,12 +968,13 @@ def forecast_snippet(a: dict, leaf: dict) -> str:
     ]
     if not category:
         if leaf["stats"]:
-            lines += [f"arima.fit(y=y{fit_exog}, suppress_warnings=True)  # ARIMA",
+            lines += [f"arima.fit(y={y}{fit_exog}, suppress_warnings=True)  # ARIMA",
                       f"print(arima.predict(steps=steps{pred_exog}))"]
-        lines += [
-            f"chronos.fit(series={'series' if several else 'y'}{fit_exog})  # Chronos-2",
-            f"print(chronos.predict(steps=steps{pred_exog}))",
-        ]
+        if leaf["fm"]:
+            lines += [
+                f"chronos.fit(series={'series' if several else y}{fit_exog})  # Chronos-2",
+                f"print(chronos.predict(steps=steps{pred_exog}))",
+            ]
     return "\n".join(lines) + "\n"
 
 
@@ -777,11 +989,5 @@ def needs(a: dict) -> str:
 
 def all_answers():
     """Every combination of answers that the rows can produce."""
-    combos = []
-    for freq in FREQ:
-        for extra in ("yes", "no"):
-            combos.append({"target": "category", "freq": freq, "extra": extra})
-            for series in ("one", "several"):
-                combos.append({"target": "number", "series": series, "freq": freq,
-                               "extra": extra})
-    return combos
+    return [a for a in all_partial_answers()
+            if all(r["id"] in a for r in ROWS if visible(r, a))]

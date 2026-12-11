@@ -44,7 +44,7 @@ user_guides/table-of-contents.md:
     user_guides/migrate-from-prophet.ipynb: Migrating from Prophet to skforecast
   extra_links:
     Choosing a model:
-      - title: "Which forecaster should I use? Four questions and a script that runs"
+      - title: "Which forecaster should I use? The script of your first comparison"
         url: quick-start/choose-a-forecaster.md
 
 faq/table-of-contents.md:

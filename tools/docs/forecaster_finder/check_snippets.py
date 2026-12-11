@@ -2,7 +2,7 @@
 History that the scripts of the forecaster finder need.
 
 build.py runs every script on a comfortable history. This one runs each kind
-of script (target, number of series and frequency) with the shortest history
+of script (target, series to forecast and frequency) with the shortest history
 it must work with (`min_history` in finder.FREQ, the figure the page shows
 under the script), with half of it and with one and a half times it. A script
 passes if it raises no error and no warning with the minimum history or more.
@@ -22,11 +22,17 @@ import finder  # noqa: E402
 FRACTIONS = [0.5, 1.0, 1.5]  # Of the `min_history` of the frequency
 
 failed = 0
-for target, series in [("number", "one"), ("number", "several"), ("category", None)]:
+# With every model of the kind: nothing known in advance, pre-trained model allowed
+KINDS = {
+    "one": {"target": "number", "series": "one", "pretrained": "yes"},
+    "several": {"target": "number", "series": "several", "goal": "all", "pretrained": "yes"},
+    "one of several": {"target": "number", "series": "several", "goal": "one",
+                       "pretrained": "yes"},
+    "category": {"target": "category"},
+}
+for kind, answers in KINDS.items():
     for freq, f in finder.FREQ.items():
-        a = {"target": target, "freq": freq, "extra": "no"}
-        if series:
-            a["series"] = series
+        a = {**answers, "freq": freq, "extra": "no"}
         status = {}
         for fraction in FRACTIONS:
             code = finder.render(a, finder.decide(a), n=int(f["min_history"] * fraction))
@@ -35,7 +41,7 @@ for target, series in [("number", "one"), ("number", "several"), ("category", No
             status[fraction] = "ok" if error is None and not seen else (error or seen[0])[:60]
         passes = status[1.0] == "ok" and status[1.5] == "ok"
         failed += not passes
-        print(f"{target:<9}{series or '':<9}{freq:<10}{f['min_history']:>5} values  "
+        print(f"{kind:<16}{freq:<10}{f['min_history']:>5} values  "
               f"{'pass' if passes else 'FAIL'}  half: {status[0.5]}  "
               f"minimum: {status[1.0]}  x1.5: {status[1.5]}", flush=True)
 print(f"{failed} kinds of script fail with their minimum history")

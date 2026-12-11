@@ -34,7 +34,7 @@ The main changes in this release are:
 
 + <span class="badge text-bg-docs">Docs</span> New FAQ pages: [pandas 2 and pandas 3](../faq/pandas-2-and-pandas-3.md) and [How forecasters create the training matrices](../faq/how-forecasters-create-training-matrices.md). ([#1510](https://github.com/skforecast/skforecast/pull/1510), [#1549](https://github.com/skforecast/skforecast/pull/1549))
 
-+ <span class="badge text-bg-docs">Docs</span> New page [Which forecaster should I use?](../quick-start/choose-a-forecaster.md): four questions about your data give the forecasters to compare first, the baseline to compare them with and a script that runs as it is. ([#1550](https://github.com/skforecast/skforecast/pull/1550))
++ <span class="badge text-bg-docs">Docs</span> New page [Which forecaster should I use?](../quick-start/choose-a-forecaster.md): a few questions about your data give the script of your first comparison, with the forecasters to try first and the baseline to beat. ([#1550](https://github.com/skforecast/skforecast/pull/1550))
 
 !!! warning "Before upgrading"
 
@@ -154,7 +154,7 @@ The main changes in this release are:
 
 + New page [pandas 2 and pandas 3](../faq/pandas-2-and-pandas-3.md) in the FAQ with the differences that pandas 3 brings to skforecast (text dtype, dates in microseconds, time zones, read-only arrays, saving forecasters) and how to write code that works with both versions. ([#1510](https://github.com/skforecast/skforecast/pull/1510))
 
-+ New page [Which forecaster should I use?](../quick-start/choose-a-forecaster.md) in the Quick start. Four questions about the data (a number or a category, one series or several, its frequency and whether any variable is known in advance) give the forecasters to compare first, the baseline and a script that runs as it is. Its rules come from a study on 26 public datasets. ([#1550](https://github.com/skforecast/skforecast/pull/1550))
++ New page [Which forecaster should I use?](../quick-start/choose-a-forecaster.md) in the Quick start. A few questions about the data (a number or a category, one series or several, all of them or one using the others, its frequency, whether any variable is known in advance and whether a pre-trained model can be used) give the forecasters to compare first, the baseline and a script that runs as it is. The page also lists every forecaster with when to use it, and what to try after the first comparison. Its rules come from a study on 26 public datasets. ([#1550](https://github.com/skforecast/skforecast/pull/1550))
 
 + New page [How forecasters create the training matrices](../faq/how-forecasters-create-training-matrices.md) in the FAQ: how each forecaster builds `X_train` and `y_train` from the lags, window features, exogenous variables and calendar features, what the estimator receives (numpy array or DataFrame) and how it handles missing values and categorical features. ([#1549](https://github.com/skforecast/skforecast/pull/1549))
 

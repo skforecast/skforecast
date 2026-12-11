@@ -130,6 +130,11 @@ Frame: questions on the left, answer and script on the right
   scroll-margin-top: 5rem;
 }
 
+/* Target of the link "How we tested" of the answer box: below the header */
+.md-typeset #how-we-tested {
+  scroll-margin-top: 5.5rem;
+}
+
 .md-typeset .sk-finder[data-state="loading"],
 .md-typeset .sk-finder[data-state="error"] {
   display: block;
@@ -147,11 +152,16 @@ Frame: questions on the left, answer and script on the right
   }
 
   /* The questions stay in view next to the script, to change an answer and see
-     what changes in it */
+     what changes in it. In a window lower than the panel, the panel has its own
+     scroll (like the sidebars of the docs): otherwise the last questions stay
+     below the window. */
   .sk-finder .skf-rows {
     position: sticky;
     top: 6rem;
     align-self: start;
+    max-height: calc(100vh - 7rem);
+    overflow-y: auto;
+    scrollbar-width: thin;
   }
 }
 
@@ -194,16 +204,24 @@ Questions
   background: var(--panel);
 }
 
+/* Every question has the box of the highlighted one (padding and bar, taken
+   back with the margin), so nothing moves when the highlight goes to the next */
 .md-typeset .sk-finder .skf-row {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  padding: 0;
+  margin: -0.45rem -0.6rem;
+  padding: 0.45rem 0.6rem 0.45rem calc(0.6rem - 3px);
   border: 0;
+  border-left: 3px solid transparent;
+  border-radius: 8px;
 }
 
-/* A legend is not a flex item: its distance to the options is its own margin */
+/* The float makes the legend one more flex item: without it, the box of the
+   fieldset starts at the middle of the legend and its padding goes below it */
 .md-typeset .sk-finder .skf-row legend {
+  float: left;
+  width: 100%;
   margin-bottom: 0.5rem;
   padding: 0;
   font-family: var(--display);
@@ -234,12 +252,38 @@ Questions
   color: var(--panel);
 }
 
-/* The question to answer now: the only orange number */
+/* Answered: a check in place of the number */
+.sk-finder .skf-n svg {
+  width: 0.75rem;
+  height: 0.75rem;
+  vertical-align: -0.12rem;
+}
+
+/* The question to answer now, the first one without an answer: the only
+   orange number. The others can be answered too, in any order. */
 .sk-finder .skf-row.next .skf-n {
   border-color: var(--orange);
-  box-shadow: 0 0 0 2px var(--orange-soft);
   color: var(--orange-ink);
   font-weight: 700;
+}
+
+/* With all the questions in view, it is also the only one in a tinted box */
+@media (min-width: 60em) {
+  .md-typeset .sk-finder .skf-row.next {
+    border-left-color: var(--orange);
+    background: var(--orange-soft);
+  }
+
+  /* The gray of the hints does not reach a 4.5:1 contrast on the dark tint */
+  .sk-finder .skf-row.next .skf-help {
+    color: var(--ink-2);
+  }
+
+  /* The tint of an option under the pointer is the one of the box */
+  .md-typeset .sk-finder .skf-row.next .skf-opt:hover {
+    background: var(--surface);
+    box-shadow: 0 0 0 2px rgba(247, 153, 57, 0.35);
+  }
 }
 
 /* Example of an option or hint of the question: one line is always reserved,
@@ -846,4 +890,9 @@ Script
 /* Sections that repeat what the finder shows: hidden once it is running */
 .sk-finder-ready .sk-finder-static {
   display: none;
+}
+
+/* Table of all the forecasters: a class name is never split in two lines */
+.md-typeset .sk-forecasters td:first-child {
+  white-space: nowrap;
 }
