@@ -160,7 +160,7 @@ def test_predict_output_when_exog_has_no_future_values(model, backend_config):
     forecaster.fit(series=series["series_1"])
     expected = forecaster.predict(steps=STEPS)
     forecaster.fit(series=series["series_1"], exog=exog)
-    with pytest.warns(Warning, match="are ignored for series"):
+    with pytest.warns(Warning, match="They are ignored"):
         predictions = forecaster.predict(steps=STEPS)
 
     pd.testing.assert_frame_equal(predictions, expected)

@@ -45,7 +45,9 @@ class ForecasterFoundation:
         A configured `FoundationModel` instance, e.g.
         `FoundationModel("autogluon/chronos-2-small", context_length=512)`.
         See `FoundationModel` for the list of supported `model_id` values
-        and adapter-specific parameters.
+        and adapter-specific parameters. The exogenous variables whose
+        future values are not known in advance are declared in its
+        `past_only_exog` argument.
     forecaster_id : str, int, default None
         Name used as an identifier of the forecaster.
 
@@ -82,6 +84,11 @@ class ForecasterFoundation:
         Whether the underlying adapter uses historical exog columns that
         have no future values as past-only covariates. Delegates to
         `estimator.supports_past_only_covariates`.
+    past_only_exog : str, list, None
+        Names of the exogenous variables declared as past-only covariates
+        in the `FoundationModel`: only their historical values are used,
+        also in backtesting and hyperparameter search. Read-only, change
+        it with `set_params`. Delegates to `estimator.past_only_exog`.
     supports_heterogeneous_covariates : bool
         Whether the underlying adapter can forecast series with different
         exog columns in the same backend call. If `False`, series are
@@ -266,6 +273,18 @@ class ForecasterFoundation:
             Delegates to `estimator.supports_past_only_covariates`.
         """
         return self.estimator.supports_past_only_covariates
+
+    @property
+    def past_only_exog(self) -> str | list[str] | None:
+        """
+        Names of the exogenous variables declared as past-only covariates.
+
+        Returns
+        -------
+        past_only_exog : str, list, None
+            Delegates to `estimator.past_only_exog`.
+        """
+        return self.estimator.past_only_exog
 
     @property
     def supports_heterogeneous_covariates(self) -> bool:
@@ -578,6 +597,7 @@ class ForecasterFoundation:
             f"Series names: {series_names_in_} \n"
             f"Exogenous included: {self.exog_in_} \n"
             f"Exogenous names: {exog_names_in_} \n"
+            f"Past-only exogenous: {self.past_only_exog} \n"
             f"Context range: {context_range_repr} \n"
             f"Training index type: {self.index_type_.__name__ if self.is_fitted else None} \n"
             f"Training index frequency: {self.index_freq_ if self.is_fitted else None} \n"
@@ -632,7 +652,7 @@ class ForecasterFoundation:
         params_html = "".join(
             f"<li><strong>{_escape_html(param_name)}:</strong> "
             f"{_escape_html(param_value)}</li>"
-            for param_name, param_value in self.estimator.adapter.get_params().items()
+            for param_name, param_value in self.estimator.get_params().items()
             if param_name != "model_id"
         )
 
@@ -715,7 +735,8 @@ class ForecasterFoundation:
             Historical exogenous variables aligned to `series`. At prediction
             time they are forwarded to the underlying adapter as past
             (historical) covariates, using the adapter-specific covariate
-            format.
+            format. It must include the columns declared in
+            `past_only_exog`.
 
             In single-series mode: `pd.Series` or `pd.DataFrame` aligned to
             `series`.
@@ -790,7 +811,10 @@ class ForecasterFoundation:
         exog : pandas Series, pandas DataFrame, dict, default None
             Future-known exogenous variables for the forecast horizon (future
             covariates, mapped to the adapter-specific covariate format).
-            Must cover exactly `steps` steps for each series.
+            Must cover exactly `steps` steps for each series. The columns
+            declared in `past_only_exog` are not needed: if present, they
+            are removed. A historical column that is neither here nor
+            declared in `past_only_exog` issues a `MissingExogWarning`.
         check_inputs : bool, default True
             If `True`, the `context` and `context_exog` inputs are validated
             and normalized. If `False`, `context` must already be a
@@ -882,7 +906,8 @@ class ForecasterFoundation:
             Historical exog aligned to `context` (past covariates).
         exog : pandas Series, pandas DataFrame, dict, default None
             Future-known exogenous variables for the forecast horizon
-            (future covariates).
+            (future covariates). The columns declared in `past_only_exog`
+            are not needed: if present, they are removed.
         interval : float, list, tuple, default [0.1, 0.9]
             Confidence level of the prediction interval. Interpretation depends
             on the method used:
@@ -998,7 +1023,8 @@ class ForecasterFoundation:
             Historical exog aligned to `context` (past covariates).
         exog : pandas Series, pandas DataFrame, dict, default None
             Future-known exogenous variables for the forecast horizon
-            (future covariates).
+            (future covariates). The columns declared in `past_only_exog`
+            are not needed: if present, they are removed.
         quantiles : list, tuple, default [0.1, 0.5, 0.9]
             Quantile levels to forecast. Values must be in the range (0, 1).
         check_inputs : bool, default True
@@ -1060,7 +1086,8 @@ class ForecasterFoundation:
         Parameters
         ----------
         params : dict
-            Parameters values.
+            Parameters values. Besides the parameters of the adapter,
+            `past_only_exog` can be set.
 
         Returns
         -------

@@ -4,7 +4,7 @@ import re
 import pytest
 import numpy as np
 import pandas as pd
-from skforecast.exceptions import IgnoredArgumentWarning
+from skforecast.exceptions import MissingExogWarning
 from skforecast.foundation._adapters import TabICLAdapter
 from skforecast.foundation._foundation_model import FoundationModel
 from .fixtures_adapters import (
@@ -520,7 +520,7 @@ def test_TabICLAdapter_predict_past_only_exog_removed_by_FoundationModel(exog_co
         if exog_columns is not None else None
     )
 
-    with pytest.warns(IgnoredArgumentWarning, match="are ignored for series"):
+    with pytest.warns(MissingExogWarning, match="They are ignored"):
         model.predict(steps=steps, exog=future_exog)
 
     expected_exog_columns = exog_columns if exog_columns is not None else []

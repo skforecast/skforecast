@@ -6,7 +6,7 @@ import types
 import pytest
 import numpy as np
 import pandas as pd
-from skforecast.exceptions import IgnoredArgumentWarning
+from skforecast.exceptions import MissingExogWarning
 from skforecast.foundation._adapters import NoriAdapter
 from skforecast.foundation._foundation_model import FoundationModel
 from .fixtures_adapters import (
@@ -343,7 +343,7 @@ def test_NoriAdapter_predict_past_only_exog_removed_by_FoundationModel(
         if exog_columns is not None else None
     )
     model.fit(series=y_range, exog=ctx_exog)
-    with pytest.warns(IgnoredArgumentWarning, match="are ignored for series"):
+    with pytest.warns(MissingExogWarning, match="They are ignored"):
         preds = model.predict(steps=5, exog=fut_exog)
 
     assert preds.shape == (5, 2)

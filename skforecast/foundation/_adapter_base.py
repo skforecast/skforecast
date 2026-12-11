@@ -46,7 +46,9 @@ class _AdapterBase(ABC):
     covariates). If `False`, `FoundationModel` removes those columns from
     `context_exog` before every call, so the adapter only receives
     covariates that also have future values in `exog` and needs no filtering
-    of its own.
+    of its own. The columns that the user declares in `past_only_exog` of
+    `FoundationModel` are removed from the future `exog` before the call,
+    so every adapter receives them, at most, in `context_exog`.
 
     `max_series_per_call` (int, None) caps the number of series sent to the
     backend in one call. If it is an integer, `FoundationModel` splits each

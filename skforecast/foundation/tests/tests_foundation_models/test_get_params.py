@@ -25,11 +25,13 @@ def test_get_params_returns_expected_keys_and_values():
         "device_map",
         "torch_dtype",
         "predict_kwargs",
+        "past_only_exog",
     }
     assert "pipeline" not in params
     assert params["model_id"] == "autogluon/chronos-2-small"
     assert params["context_length"] == 64
     assert params["cross_learning"] is True
+    assert params["past_only_exog"] is None
 
 
 def test_get_params_deep_argument_accepted_and_ignored():

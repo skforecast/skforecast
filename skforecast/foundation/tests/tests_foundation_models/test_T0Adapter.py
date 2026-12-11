@@ -7,7 +7,7 @@ import importlib.metadata
 import pytest
 import numpy as np
 import pandas as pd
-from skforecast.exceptions import IgnoredArgumentWarning
+from skforecast.exceptions import MissingExogWarning
 from skforecast.foundation._adapters import T0Adapter
 from skforecast.foundation._foundation_model import FoundationModel
 from .fixtures_adapters import (
@@ -343,7 +343,7 @@ def test_T0Adapter_predict_past_only_exog_removed_by_FoundationModel(exog_column
         if exog_columns is not None else None
     )
 
-    with pytest.warns(IgnoredArgumentWarning, match="are ignored for series"):
+    with pytest.warns(MissingExogWarning, match="They are ignored"):
         model.predict(steps=steps, exog=future_exog)
 
     fc = fake.last_future_covariates

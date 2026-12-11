@@ -1,7 +1,9 @@
 # Unit test set_params FoundationModel
 # ==============================================================================
 import re
+import warnings
 import pytest
+from skforecast.exceptions import IgnoredArgumentWarning
 from skforecast.foundation._foundation_model import FoundationModel
 from .fixtures_adapters import y, exog
 from .fixtures_chronos import FakePipeline
@@ -144,3 +146,108 @@ def test_set_params_ValueError_when_model_id_served_by_other_adapter(model_id, m
     assert m.model_id == "autogluon/chronos-2-small"
     assert m.adapter._pipeline is not None
     assert m.is_fitted is True
+
+
+# Tests set_params past_only_exog
+# ==============================================================================
+def test_set_params_past_only_exog_updated_and_kept_when_other_params_change():
+    """
+    Test that set_params stores the new `past_only_exog` as given and resets
+    the fitted state without discarding the loaded pipeline, and that setting
+    other parameters keeps the declaration.
+    """
+    m = FoundationModel("autogluon/chronos-2-small", pipeline=FakePipeline())
+    m.fit(series=y, exog=exog)
+    past_only_exog = ["feat_b"]
+
+    m.set_params(past_only_exog=past_only_exog)
+
+    assert m.past_only_exog is past_only_exog
+    assert m.get_params()["past_only_exog"] is past_only_exog
+    assert m.is_fitted is False
+    assert m.adapter._pipeline is not None
+
+    m.set_params(context_length=64)
+    assert m.past_only_exog is past_only_exog
+    assert m.context_length == 64
+
+    m.set_params(past_only_exog=None)
+    assert m.past_only_exog is None
+
+
+def test_set_params_ValueError_when_invalid_key_lists_past_only_exog_as_valid():
+    """
+    Test that the error for an invalid key lists `past_only_exog` among the
+    valid parameters, and that no parameter of the call is applied.
+    """
+    m = FoundationModel("autogluon/chronos-2-small")
+    err_msg = re.escape(
+        "Invalid parameter(s) for FoundationModel: ['bad_param']. Valid "
+        "parameters are: ['context_length', 'cross_learning', 'device_map', "
+        "'model_id', 'past_only_exog', 'predict_kwargs', 'torch_dtype']."
+    )
+    with pytest.raises(ValueError, match=err_msg):
+        m.set_params(bad_param=1, past_only_exog="feat_a")
+
+    assert m.past_only_exog is None
+
+
+@pytest.mark.parametrize(
+    "params, error",
+    [
+        ({"past_only_exog": 5, "context_length": 64}, TypeError),
+        ({"past_only_exog": ["feat_b"], "context_length": -1}, ValueError),
+    ],
+    ids=["invalid_past_only_exog", "invalid_adapter_param"],
+)
+def test_set_params_nothing_changes_when_a_value_is_invalid(params, error):
+    """
+    Test that, when the value of `past_only_exog` or of an adapter parameter
+    is invalid, set_params raises and changes neither of them.
+    """
+    m = FoundationModel(
+        "autogluon/chronos-2-small", context_length=128, past_only_exog="feat_a"
+    )
+    with pytest.raises(error):
+        m.set_params(**params)
+
+    assert m.context_length == 128
+    assert m.past_only_exog == "feat_a"
+
+
+@pytest.mark.parametrize(
+    "params, n_warnings",
+    [
+        ({"past_only_exog": ["feat_b"]}, 1),
+        ({"past_only_exog": ["feat_a"]}, 0),
+        ({"past_only_exog": None}, 0),
+        ({"context_length": 64}, 0),
+    ],
+    ids=["new_names", "same_names", "None", "other_param"],
+)
+def test_set_params_IgnoredArgumentWarning_only_when_past_only_exog_changes(
+    params, n_warnings
+):
+    """
+    Test that, for an adapter that cannot use past-only covariates (TabICL),
+    set_params warns only when it changes the names declared in
+    `past_only_exog` to a non-empty list.
+    """
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", category=IgnoredArgumentWarning)
+        m = FoundationModel("soda-inria/tabicl", past_only_exog="feat_a")
+
+    with warnings.catch_warnings(record=True) as record:
+        warnings.simplefilter("always")
+        m.set_params(**params)
+
+    messages = [
+        str(w.message) for w in record
+        if issubclass(w.category, IgnoredArgumentWarning)
+    ]
+    assert len(messages) == n_warnings
+    if n_warnings:
+        assert (
+            "TabICLAdapter does not use past-only covariates. The columns "
+            "declared in `past_only_exog`, ['feat_b'], are not used."
+        ) in messages[0]

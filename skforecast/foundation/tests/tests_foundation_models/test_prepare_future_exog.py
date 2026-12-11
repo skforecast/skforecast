@@ -446,3 +446,70 @@ def test_prepare_future_exog_coerces_series_to_dataframe():
     assert isinstance(result["s1"], pd.DataFrame)
     assert len(result["s1"]) == steps
     assert list(result["s1"].columns) == ["feat"]
+
+
+# Tests _prepare_future_exog: columns declared in past_only_exog
+# ==============================================================================
+@pytest.mark.parametrize(
+    "past_only_exog",
+    ["feat_b", ["feat_b", "not_a_column"]],
+    ids=lambda value: f"past_only_exog: {value}",
+)
+def test_prepare_future_exog_drops_columns_declared_in_past_only_exog(past_only_exog):
+    """
+    Test that _prepare_future_exog removes the columns declared in
+    `past_only_exog` from the future exog of each series, returns None for a
+    series left without columns (a DataFrame or a Series), keeps the exog
+    without declared columns as it is, and does not modify the input.
+    """
+    m = FoundationModel(
+        "autogluon/chronos-2-small", pipeline=FakePipeline(),
+        past_only_exog=past_only_exog,
+    )
+    steps = 5
+    exog_only_declared = _exog_df[["feat_b"]]
+    exog_series_declared = _exog_df["feat_b"]
+    exog = {
+        "s1": _exog_df,
+        "s2": _exog_series,
+        "s3": exog_only_declared,
+        "s4": exog_series_declared,
+    }
+    context = {name: _ctx_s1.rename(name) for name in exog}
+
+    result = m._prepare_future_exog(
+        steps=steps, context=context, exog=exog, series_names_in=list(exog),
+    )
+
+    pd.testing.assert_frame_equal(result["s1"], _exog_df[["feat_a"]])
+    pd.testing.assert_frame_equal(result["s2"], _exog_series.to_frame())
+    assert result["s3"] is None
+    assert result["s4"] is None
+    assert list(_exog_df.columns) == ["feat_a", "feat_b"]
+    assert list(exog_only_declared.columns) == ["feat_b"]
+
+
+def test_prepare_future_exog_drops_declared_columns_of_broadcast_dataframe():
+    """
+    Test that the columns declared in `past_only_exog` are removed from a
+    DataFrame broadcast to all series, also when it is reindexed to the
+    forecast horizon, and that every series gets None when all its columns
+    are declared.
+    """
+    steps = 3
+    context = _context_multi
+
+    m = FoundationModel(
+        "autogluon/chronos-2-small", pipeline=FakePipeline(), past_only_exog="feat_b"
+    )
+    result = m._prepare_future_exog(
+        steps=steps, context=context, exog=_exog_df, series_names_in=_series_multi,
+    )
+    for name in _series_multi:
+        pd.testing.assert_frame_equal(result[name], _exog_df[["feat_a"]].iloc[:steps])
+
+    m.set_params(past_only_exog=["feat_a", "feat_b"])
+    result = m._prepare_future_exog(
+        steps=steps, context=context, exog=_exog_df, series_names_in=_series_multi,
+    )
+    assert result == {"s1": None, "s2": None}

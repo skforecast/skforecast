@@ -5,7 +5,11 @@ import warnings
 import pytest
 import numpy as np
 import pandas as pd
-from skforecast.exceptions import IgnoredArgumentWarning, MissingValuesWarning
+from skforecast.exceptions import (
+    IgnoredArgumentWarning,
+    MissingExogWarning,
+    MissingValuesWarning,
+)
 from skforecast.foundation._foundation_model import FoundationModel
 from .fixtures_adapters import y, data, y_dict
 from .fixtures_chronos import FakePipeline
@@ -558,7 +562,9 @@ def test_predict_groups_series_by_exog_signature_when_adapter_requires_it():
     """
     context, context_exog, exog = _make_heterogeneous_inputs()
     pipeline = FakePipeline()
-    m = FoundationModel("autogluon/chronos-2-small", pipeline=pipeline)
+    m = FoundationModel(
+        "autogluon/chronos-2-small", pipeline=pipeline, past_only_exog="p"
+    )
     m.fit(series=context, exog=context_exog)
 
     predictions = m.predict(steps=3, exog=exog)
@@ -588,7 +594,9 @@ def test_predict_single_call_when_adapter_supports_heterogeneous_covariates(monk
     """
     context, context_exog, exog = _make_heterogeneous_inputs()
     pipeline = FakePipeline()
-    m = FoundationModel("autogluon/chronos-2-small", pipeline=pipeline)
+    m = FoundationModel(
+        "autogluon/chronos-2-small", pipeline=pipeline, past_only_exog="p"
+    )
     monkeypatch.setattr(m.adapter, "supports_heterogeneous_covariates", True)
     m.fit(series=context, exog=context_exog)
 
@@ -607,7 +615,9 @@ def test_predict_timesfm_v3_one_predict_batch_call_per_exog_signature():
     """
     context, context_exog, exog = _make_heterogeneous_inputs()
     fake_model = FakeTimesFM3Forecaster()
-    m = FoundationModel("google/timesfm-3.0-pytorch", model=fake_model)
+    m = FoundationModel(
+        "google/timesfm-3.0-pytorch", model=fake_model, past_only_exog="p"
+    )
     m.fit(series=context, exog=context_exog)
 
     predictions = m.predict(steps=3, exog=exog)
@@ -980,12 +990,12 @@ def _stub_adapter_predict(monkeypatch, model):
 
 def _count_past_only_warnings(record):
     """
-    Number of IgnoredArgumentWarning about historical exog columns without
+    Number of MissingExogWarning about historical exog columns without
     future values in a list of recorded warnings.
     """
     return sum(
-        issubclass(w.category, IgnoredArgumentWarning)
-        and "Historical exog columns without future values are ignored"
+        issubclass(w.category, MissingExogWarning)
+        and "`exog` has no future values for historical exog columns"
         in str(w.message)
         for w in record
     )
@@ -1025,8 +1035,9 @@ def test_predict_adapter_receives_past_only_exog_only_when_it_supports_it(
     receive it, adapters with supports_past_only_covariates=False only
     receive the columns with future values ('k'), and adapters with
     allow_exog=False receive no exog. The column is removed also with
-    check_inputs=False, while the IgnoredArgumentWarning that names it is
-    issued once and only with check_inputs=True.
+    check_inputs=False, while the MissingExogWarning that names it is
+    issued once, for every adapter that supports exog, and only with
+    check_inputs=True.
     """
     context = {"s1": pd.Series(_p, index=_HETERO_INDEX, name="s1")}
     context_exog = {
@@ -1060,11 +1071,17 @@ def test_predict_adapter_receives_past_only_exog_only_when_it_supports_it(
             calls[0]["context_exog"]["s1"]["k"].to_numpy(), _p * 3
         )
         assert list(calls[0]["exog"]["s1"].columns) == ["k"]
-    expected_warnings = 1 if expected_columns == ["k"] and check_inputs else 0
+    expected_warnings = 1 if expected_columns is not None and check_inputs else 0
     assert _count_past_only_warnings(record) == expected_warnings
     if expected_warnings:
         messages = [str(w.message) for w in record]
-        assert any("ignored for series {'s1': ['p']}." in msg for msg in messages)
+        effect = (
+            "They are treated as past-only covariates."
+            if m.supports_past_only_covariates else "They are ignored:"
+        )
+        assert any(
+            f"of series {{'s1': ['p']}}. {effect}" in msg for msg in messages
+        )
     assert list(context_exog["s1"].columns) == ["p", "k"]
     assert predictions.shape == (3, 2)
 
@@ -1087,7 +1104,7 @@ def test_predict_adapter_receives_no_exog_when_exog_None_and_no_past_only_suppor
     (TabICL), predicting without future exog removes every historical exog
     column, both with the context stored in fit and with the one passed to
     predict, also with check_inputs=False. The exog stored in fit is not
-    modified, and the IgnoredArgumentWarning is issued once and only with
+    modified, and the MissingExogWarning is issued once and only with
     check_inputs=True.
     """
     context = {
@@ -1117,7 +1134,7 @@ def test_predict_adapter_receives_no_exog_when_exog_None_and_no_past_only_suppor
     if check_inputs:
         messages = [str(w.message) for w in record]
         assert any(
-            "ignored for series {'s1': ['a', 'b'], 's2': ['a']}." in msg
+            "of series {'s1': ['a', 'b'], 's2': ['a']}. They are ignored:" in msg
             for msg in messages
         )
     if context_from == "fit":
@@ -1141,9 +1158,10 @@ def test_predict_groups_series_after_dropping_past_only_exog(monkeypatch):
     m.fit(series=context, exog=context_exog)
 
     warn_msg = re.escape(
-        "ignored for series {'full': ['p'], 'past': ['p'], 'full2': ['p']}."
+        "of series {'full': ['p'], 'past': ['p'], 'full2': ['p']}. "
+        "They are ignored:"
     )
-    with pytest.warns(IgnoredArgumentWarning, match=warn_msg):
+    with pytest.warns(MissingExogWarning, match=warn_msg):
         predictions = m.predict(steps=3, exog=exog)
 
     assert [list(call["context"]) for call in calls] == [
@@ -1157,3 +1175,214 @@ def test_predict_groups_series_after_dropping_past_only_exog(monkeypatch):
     assert calls[1]["exog"] == {"none": None, "past": None}
     assert list(predictions["level"].unique()) == ["full", "none", "past", "full2"]
     assert predictions.shape == (12, 2)
+
+
+# Tests predict with columns declared in past_only_exog
+# ==============================================================================
+@pytest.mark.parametrize(
+    "check_inputs",
+    [True, False],
+    ids=lambda check_inputs: f"check_inputs: {check_inputs}",
+)
+@pytest.mark.parametrize(
+    "model_id, expected_columns",
+    [
+        ("autogluon/chronos-2-small", ["p", "k"]),
+        ("google/timesfm-3.0-pytorch", ["p", "k"]),
+        ("taharnbl/TS-ICL", ["p", "k"]),
+        ("mistralai/Timestral-28M", ["p", "k"]),
+        ("NX-AI/TiRex-2", ["p", "k"]),
+        ("yhatlabs/ChakraTS-OS-10M", ["p", "k"]),
+        ("ContinuousIntelligence/ci-proto", ["p", "k"]),
+        ("soda-inria/tabicl", ["k"]),
+        ("priorlabs/tabpfn-ts", ["k"]),
+        ("theforecastingcompany/t0-alpha", ["k"]),
+        ("Synthefy/Nori", ["k"]),
+        ("h2oai/timeh2o-v1", ["k"]),
+        ("google/timesfm-2.5-200m-pytorch", None),
+        ("Salesforce/moirai-2.0-R-small", None),
+    ],
+    ids=lambda value: f"{value}",
+)
+def test_predict_drops_future_values_of_columns_declared_in_past_only_exog(
+    monkeypatch, model_id, expected_columns, check_inputs
+):
+    """
+    Test that the future values of a column declared in `past_only_exog`
+    ('p') never reach the adapter, with any `check_inputs` and without a
+    warning, so that a single exog with every column can be passed: adapters
+    with supports_past_only_covariates=True receive 'p' only in the
+    historical exog, adapters with supports_past_only_covariates=False do
+    not receive it at all, and adapters with allow_exog=False receive no
+    exog. The exog of the user is not modified.
+    """
+    context = {"s1": pd.Series(_p, index=_HETERO_INDEX, name="s1")}
+    context_exog = {
+        "s1": pd.DataFrame({"p": _p * 2, "k": _p * 3}, index=_HETERO_INDEX)
+    }
+    exog = {
+        "s1": pd.DataFrame(
+            {"p": [np.nan, np.nan, np.nan], "k": np.arange(3, dtype=float)},
+            index=_HETERO_FUTURE_INDEX,
+        )
+    }
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", category=IgnoredArgumentWarning)
+        m = FoundationModel(model_id, past_only_exog="p")
+    calls = _stub_adapter_predict(monkeypatch, m)
+
+    with warnings.catch_warnings(record=True) as record:
+        warnings.simplefilter("always")
+        predictions = m.predict(
+            steps        = 3,
+            context      = context,
+            context_exog = context_exog,
+            exog         = exog,
+            check_inputs = check_inputs,
+        )
+
+    assert len(calls) == 1
+    if expected_columns is None:
+        assert calls[0]["context_exog"] is None
+        assert calls[0]["exog"] is None
+    else:
+        assert list(calls[0]["context_exog"]["s1"].columns) == expected_columns
+        assert list(calls[0]["exog"]["s1"].columns) == ["k"]
+        np.testing.assert_array_almost_equal(
+            calls[0]["exog"]["s1"]["k"].to_numpy(), np.arange(3, dtype=float)
+        )
+        assert len(record) == 0
+    assert _count_past_only_warnings(record) == 0
+    assert list(exog["s1"].columns) == ["p", "k"]
+    assert predictions.shape == (3, 2)
+
+
+def test_predict_no_future_exog_for_series_with_every_column_in_past_only_exog(
+    monkeypatch
+):
+    """
+    Test that a series whose future exog only has columns declared in
+    `past_only_exog` is forecast without future exog, while the other series
+    keep their undeclared columns, and that the historical exog of every
+    series keeps the declared columns as past-only covariates.
+    """
+    context = {
+        "s1": pd.Series(_p, index=_HETERO_INDEX, name="s1"),
+        "s2": pd.Series(_p * 2, index=_HETERO_INDEX, name="s2"),
+    }
+    context_exog = {
+        "s1": pd.DataFrame({"p": _p, "q": _p * 2}, index=_HETERO_INDEX),
+        "s2": pd.DataFrame({"p": _p * 3, "k": _p * 4}, index=_HETERO_INDEX),
+    }
+    future = np.arange(3, dtype=float)
+    exog = {
+        "s1": pd.DataFrame({"p": future, "q": future}, index=_HETERO_FUTURE_INDEX),
+        "s2": pd.DataFrame({"p": future, "k": future}, index=_HETERO_FUTURE_INDEX),
+    }
+    m = FoundationModel("NX-AI/TiRex-2", past_only_exog=["p", "q"])
+    calls = _stub_adapter_predict(monkeypatch, m)
+    m.fit(series=context, exog=context_exog)
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        predictions = m.predict(steps=3, exog=exog)
+
+    assert len(calls) == 1
+    assert calls[0]["exog"]["s1"] is None
+    assert list(calls[0]["exog"]["s2"].columns) == ["k"]
+    assert list(calls[0]["context_exog"]["s1"].columns) == ["p", "q"]
+    assert list(calls[0]["context_exog"]["s2"].columns) == ["p", "k"]
+    assert predictions.shape == (6, 2)
+
+
+@pytest.mark.parametrize(
+    "use_context_exog, unknown_names, available_names",
+    [(True, ["typo"], ["k", "p"]), (False, ["p", "typo"], [])],
+    ids=["context_exog_without_the_name", "no_context_exog"],
+)
+def test_predict_ValueError_when_past_only_exog_not_in_context_exog(
+    monkeypatch, use_context_exog, unknown_names, available_names
+):
+    """
+    Test that predict with `context` raises ValueError when a name declared
+    in `past_only_exog` is not a column of `context_exog`, also when no
+    `context_exog` is passed, before calling the adapter.
+    """
+    context = {"s1": pd.Series(_p, index=_HETERO_INDEX, name="s1")}
+    context_exog = (
+        {"s1": pd.DataFrame({"p": _p * 2, "k": _p * 3}, index=_HETERO_INDEX)}
+        if use_context_exog else None
+    )
+    m = FoundationModel("autogluon/chronos-2-small", past_only_exog=["p", "typo"])
+    calls = _stub_adapter_predict(monkeypatch, m)
+
+    err_msg = re.escape(
+        f"`past_only_exog` contains names that are not in the historical "
+        f"exog of any series: {unknown_names}. Available exog columns: "
+        f"{available_names}."
+    )
+    with pytest.raises(ValueError, match=err_msg):
+        m.predict(steps=3, context=context, context_exog=context_exog)
+
+    assert len(calls) == 0
+
+
+def test_predict_past_only_exog_names_searched_in_every_series_of_context(
+    monkeypatch
+):
+    """
+    Test that a name declared in `past_only_exog` is searched in the
+    historical exog of every series of `context`, not only of the requested
+    `levels` (predicting a level without that column does not raise), and
+    that the names are not checked with check_inputs=False.
+    """
+    context = {
+        "s1": pd.Series(_p, index=_HETERO_INDEX, name="s1"),
+        "s2": pd.Series(_p * 2, index=_HETERO_INDEX, name="s2"),
+    }
+    context_exog = {
+        "s1": pd.DataFrame({"k": _p}, index=_HETERO_INDEX),
+        "s2": pd.DataFrame({"p": _p * 2, "k": _p * 3}, index=_HETERO_INDEX),
+    }
+    exog = {
+        "s1": pd.DataFrame({"k": np.arange(3, dtype=float)}, index=_HETERO_FUTURE_INDEX)
+    }
+    m = FoundationModel("autogluon/chronos-2-small", past_only_exog="p")
+    calls = _stub_adapter_predict(monkeypatch, m)
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        predictions = m.predict(
+            steps=3, levels=["s1"], context=context, context_exog=context_exog,
+            exog=exog,
+        )
+
+    assert list(predictions["level"].unique()) == ["s1"]
+    assert list(calls[0]["context_exog"]["s1"].columns) == ["k"]
+
+    m.set_params(past_only_exog="typo")
+    predictions = m.predict(
+        steps=3, levels=["s1"], context=context, context_exog=context_exog,
+        exog=exog, check_inputs=False,
+    )
+    assert predictions.shape == (3, 2)
+
+
+def test_predict_output_when_model_has_no_past_only_exog_attribute():
+    """
+    Test that a model without the instance attribute `past_only_exog`, as a
+    model saved with a version that did not have it, predicts as a model
+    with nothing declared.
+    """
+    m = FoundationModel("autogluon/chronos-2-small", pipeline=FakePipeline())
+    del m.__dict__["past_only_exog"]
+    m.fit(series=y)
+    expected = (
+        FoundationModel("autogluon/chronos-2-small", pipeline=FakePipeline())
+        .fit(series=y)
+        .predict(steps=3)
+    )
+
+    assert m.past_only_exog is None
+    assert m.get_params()["past_only_exog"] is None
+    pd.testing.assert_frame_equal(m.predict(steps=3), expected)
