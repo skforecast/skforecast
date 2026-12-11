@@ -332,8 +332,6 @@ publicada (P1.1 de la sección 11) y hay que pasar `/release-note consolidate`.
 | DOC-lightgbm-reproducibility | Con `n_jobs=None` (su valor por defecto), LightGBM 4.7 entrena con todos los núcleos físicos, ignora `OMP_NUM_THREADS` y sus resultados cambian de una ejecución a otra: dos backtestings idénticos del código actual difieren; con 600 árboles y submuestreo el MAE de algunas series cambia hasta 0,4 entre dos ejecuciones, y hasta un 8 % frente a los valores publicados en el artículo. Nota en la documentación (FAQ de reproducibilidad o guías con LightGBM): fijar `n_jobs` (comprobado con `n_jobs=1`) o `deterministic=True` (documentado por LightGBM, sin comprobar aquí). En los tests, 211 creaciones de `LGBMRegressor` no fijan `n_jobs`; con sus datos pequeños no se han visto fallos, pero es lo primero que mirar ante uno intermitente | P3 | | XS | Visto el 2026-11-19 con el artículo py59. Visto otra vez el 2026-11-20 (informe externo, Linux, 7 ejecuciones de la búsqueda de py59 con `OneStepAheadFold`, igual en la 0.27.0 y en `0.28.x`): el mejor trial y el tercero no cambian, pero los puestos 5, 6 y 10 cambian en el primer o segundo decimal, así que el orden de una búsqueda con trials igualados puede cambiar. Al escribir la nota: LightGBM recomienda `force_row_wise=True` o `force_col_wise=True` junto a `deterministic=True` (sin comprobar aquí) | NPREV §10.2 |
 | DOC-analytics-review | Sesión de revisión, con Fable (modelo de Claude), de los datos de Google Analytics y Search Console de skforecast.org, para ver qué conclusiones se sacan para la documentación: qué páginas y consultas traen el tráfico y qué conviene proteger o mejorar | P3 | | S | Pendiente, pedida por Javier el 2026-12-04; prioridad propuesta, por valorar. El detalle tiene un primer análisis (2026-12-05) y los datos que faltan | [detalle](roadmap_detalle/DOC-analytics-review.md) |
 | DOC-old-versions-followup | Lo que queda tras DOC-old-versions-canonical (#1575) y el `_redirects` de Netlify: comparar Search Console el 2027-01-03 y el 2027-01-31 con la exportación previa; valorar con Analytics reglas para la documentación sin versión de la raíz (`/api/`, `/guides/`) y más entradas en `RENAMED`; el banner de las versiones antiguas dice "unstable development version" | P3 | | S | Propuesta del 2026-12-06, por valorar | [#1575](https://github.com/skforecast/skforecast/pull/1575); [#1576](https://github.com/skforecast/skforecast/pull/1576) |
-| DOC-notebook-img-alt | Imágenes insertadas a mano (`<img>`) en las celdas de texto de los cuadernos de `docs/`: 20 en 12 cuadernos, sin la guía de backtesting; 16 sin `alt`, que se publican con un texto genérico de nbconvert. Revisarlas y darles `alt`, dimensiones y carga diferida | P3 | | S | Hecho en la rama local `docs/search-landing-links` (2026-12-09), sin pull request; se cierra al abrirla. Lo no rehecho: DOC-notebook-img-redo | [detalle](roadmap_detalle/DOC-notebook-img-alt.md) |
-| DOC-search-landing-links | Revisar adónde mandan al lector las páginas a las que más se llega desde el buscador (backtesting, ETS, CRPS, foundation, ARIMA, drift) y añadir los enlaces que falten hacia las guías relacionadas y la introducción | P3 | | S | Hecho en la rama local `docs/search-landing-links` (2026-12-09), sin pull request: 13 enlaces en 7 páginas, elegidos por Javier. La fila se cierra al abrirla | [detalle](roadmap_detalle/DOC-search-landing-links.md) |
 | DOC-notebook-img-redo | Rehacer las imágenes que DOC-notebook-img-alt dejó anotadas: los dos diagramas de bootstrapping (3,4 y 3,2 MB, y una fórmula sin el acento circunflejo), el GIF de backtesting de la guía de foundation, la gráfica de tiempos por longitud de contexto y la leyenda del GIF de CRPS | P3 | | S | Propuesta del 2026-12-09, por valorar (Javier pidió apuntarla). Sin empezar | [detalle](roadmap_detalle/DOC-notebook-img-redo.md) |
 | ISSUE-1131 | Exógenas as-of. FOUND-past-only-exog cubre la parte foundation; #1476 (guía de exógenas pronosticadas, Refs #1131) está abierta | P3 | D-1131 | L | Decisión pendiente D-1131 (alcance del resto) | [#1131](https://github.com/skforecast/skforecast/issues/1131); #1476 |
 | FE-splitter-export | Exportar `TimeSeriesSplitter` en `skforecast.experimental`: hoy `skforecast/experimental/__init__.py` está vacío y la clase solo se importa del módulo privado (`from skforecast.experimental._splitter import TimeSeriesSplitter`), que es lo que muestran el ejemplo de su docstring (desde DOC-028-review) y `docs/api/experimental.md` | P3 | | XS | Propuesta, por decidir: exportarla la hace API pública con bugs abiertos (BUG-splitter-positional-cuts, BUG-splitter-pandas2-dst-union); mejor después de ellos. Al hacerlo: el import en `tools/ai/llms-base.txt` (`--check` lo compara con el `__init__.py`), el ejemplo del docstring, `docs/api/experimental.md` y la nota de versión | REV28 §7 (punto 18); plan de DOC-028-review |
@@ -1145,9 +1143,9 @@ Se vacía al publicar la 0.28.0. Todo fusionado en `0.28.x`.
   estrategias y acaba cada sección con un enlace "User guide:"; 17 páginas de la API
   enlazan a su guía; la portada enlaza a la introducción; se borran 11 imágenes de
   `docs/img/`). Comprobado con `mkdocs build` sin avisos y en Chrome, en claro y en oscuro;
-  un teléfono real, sin comprobar. Lo que queda, en REL-probabl-hotlink-notice,
-  DOC-search-landing-links y DOC-notebook-img-alt. Los guiones, las decisiones y las
-  propuestas sin valorar (otra escala para `temp`, el tamaño del texto en un teléfono, que
+  un teléfono real, sin comprobar. Lo que queda, en REL-probabl-hotlink-notice; lo de
+  DOC-search-landing-links y DOC-notebook-img-alt está hecho (#1590). Los guiones, las
+  decisiones y las propuestas sin valorar (otra escala para `temp`, el tamaño del texto en un teléfono, que
   exige cambiar el motor) estaban en el detalle de la fila, que se quitó del historial del
   repositorio el 2026-12-09 junto con las cifras de analítica que contenía.
 - DOC-foundation-skill-split y MAINT-skill-token-limits (sin fila previa; pedido por Javier
@@ -1180,6 +1178,24 @@ Se vacía al publicar la 0.28.0. Todo fusionado en `0.28.x`.
   lugar de `requirements-freeze.txt`, que GitHub lee como manifiesto de dependencias y que
   abría alertas de Dependabot (los de la revisión se borraron en `a1a837b4a`). Los planes y
   `evidence/README.md` dicen dónde leer los borrados.
+- DOC-search-landing-links: #1590 (13 enlaces hacia las guías relacionadas en 7 de las diez
+  páginas de `latest` a las que más se llega desde el buscador: backtesting, ETS, FAQ de
+  CRPS, foundation, ARIMA, drift y FAQ de variables cíclicas; la introducción, la guía
+  directa y la de asistentes de IA no necesitaban ninguno). En la misma PR, dos
+  explicaciones corregidas: la FAQ de CRPS describe la puntuación como su fórmula (integral
+  del cuadrado de la diferencia) y explica la diferencia con `properscoring`, y la nota de
+  backtesting de las guías de ETS, ARIMA, ARAR y modelos estadísticos dice que
+  `backtesting_stats` fuerza `refit=True` salvo con `Sarimax`. Sin entrada en las notas de
+  versión (decisión de Javier, 2026-12-10). La tabla de enlaces, los tres propuestos y no
+  aplicados y lo comprobado, en
+  `git show 9dd8bd062:dev/roadmap_detalle/DOC-search-landing-links.md`. Lo que queda, en
+  MAINT-crps-quantiles-exact y en el seguimiento de DOC-analytics-review.
+- DOC-notebook-img-alt: #1590 (las 20 imágenes insertadas a mano en 12 cuadernos van en
+  `<figure class="skf-figure">` con `alt` descriptivo, `width` y `height` reales y
+  `loading="lazy"`; solo cambian celdas de texto, sin ejecutar ningún cuaderno). Las
+  gráficas generadas por celdas de código siguen fuera. Detalle en
+  `git show 9dd8bd062:dev/roadmap_detalle/DOC-notebook-img-alt.md`. Lo que queda, en
+  DOC-notebook-img-redo.
 
 ---
 

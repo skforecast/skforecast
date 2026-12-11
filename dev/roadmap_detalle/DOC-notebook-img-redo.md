@@ -13,7 +13,9 @@ que cierre la fila.
   persona.
 - **Sin empezar.** Ninguna imagen se ha cambiado.
 - **De dónde sale el texto**: la lista "Imágenes" se ha movido desde el detalle de
-  DOC-notebook-img-alt, que se borra al cerrarse su fila. Se le han añadido los pesos
+  DOC-notebook-img-alt, fila cerrada en #1590 (su detalle, borrado, se lee con
+  `git show 9dd8bd062:dev/roadmap_detalle/DOC-notebook-img-alt.md`). Se le han añadido
+  los pesos
   medidos de los diagramas de bootstrapping, el script que genera cada imagen y la
   entrada del GIF de CRPS.
 - **Imágenes** (vistas el 2026-12-09), de más a menos efecto en el lector, según la
