@@ -1219,6 +1219,18 @@ Se vacía al publicar la 0.28.0. Todo fusionado en `0.28.x`.
   `git show 83adf1555:dev/roadmap_detalle/FOUND-past-only-exog.md`. Lo que queda: la
   sección 3.1 de FOUND-plan-02 y BUG-found-bool-exog-nan (C14), y el repr guardado de las guías de
   foundation (FOUND-plan-10-rerun).
+- DOC-page-weight (sin fila previa; pedido por Javier el 2026-12-11): #1593. Googlebot solo
+  lee los primeros 2 MB del HTML de una página. El hook `tools/docs/hooks/page_weight.py`
+  escribe las figuras de los cuadernos (195, en 44 páginas) como ficheros en
+  `assets/notebook-images/` del sitio construido, en lugar de en base64 dentro del HTML, y
+  avisa en el build de las páginas de más de 1,8 MB y de las que conserven una imagen
+  dentro del HTML. Las páginas de más de 2 MB pasan de 4 a 1 (`faq/skforecast-benchmark`,
+  7,21 MB por los datos de seis figuras de Plotly, excluida del aviso porque la usan sobre
+  todo los mantenedores). Los 16 enlaces a `www.cienciadedatos.net` de nueve guías pierden
+  el `www`, que respondía con un 301. Comprobado con dos `mkdocs build` y en Chrome, también
+  con la navegación instantánea del tema; sin comprobar: el despliegue con `mike` y la
+  impresión. Descartada la redirección de `faq/profiling-skforecast`, borrada en #1557: nada
+  la enlaza. Lo que queda, en DOC-foundation-api-split.
 
 ---
 
