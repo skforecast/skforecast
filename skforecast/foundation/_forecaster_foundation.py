@@ -846,6 +846,12 @@ class ForecasterFoundation:
         provided `context` and `context_exog` (if provided) are used for
         prediction.
 
+        A series whose context has no observed value (the observations used
+        as context, the last `context_length` at most, are all NaN) is not
+        sent to the model: its predictions are NaN and a
+        `MissingValuesWarning` names it. If none of the series to predict
+        has observed values in its context, a `ValueError` is raised.
+
         """
 
         if not self.is_fitted and context is None:
@@ -953,6 +959,12 @@ class ForecasterFoundation:
         provided `context` and `context_exog` (if provided) are used for
         prediction.
 
+        A series whose context has no observed value (the observations used
+        as context, the last `context_length` at most, are all NaN) is not
+        sent to the model: its predictions are NaN and a
+        `MissingValuesWarning` names it. If none of the series to predict
+        has observed values in its context, a `ValueError` is raised.
+
         """
 
         if not self.is_fitted and context is None:
@@ -1056,6 +1068,12 @@ class ForecasterFoundation:
         - **Fitted, `context` provided**: Stored context is ignored, the
         provided `context` and `context_exog` (if provided) are used for
         prediction.
+
+        A series whose context has no observed value (the observations used
+        as context, the last `context_length` at most, are all NaN) is not
+        sent to the model: its predictions are NaN and a
+        `MissingValuesWarning` names it. If none of the series to predict
+        has observed values in its context, a `ValueError` is raised.
 
         """
 
