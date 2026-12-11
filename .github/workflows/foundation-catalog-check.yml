@@ -5,7 +5,8 @@ name: Foundation Catalog Check
 # the foundation-forecasting skill and tools/docs/hooks/foundation_catalog.yml
 # (see tools/docs/hooks/foundation_catalog.py). The docs are not built in CI,
 # so this checks that the page can be rendered: every adapter has its entry and
-# its reference, and both can be shown on the page.
+# its reference, and both can be shown on the page. It also checks that every
+# adapter has its API page (docs/api/adapters/), listed in the nav of mkdocs.yml.
 on:
   pull_request:
     branches:
@@ -16,6 +17,9 @@ on:
       - 'skills/foundation-forecasting/references/**'
       - 'tools/docs/hooks/foundation_catalog.*'
       - 'docs/user_guides/foundation-models-catalog.md'
+      - 'docs/api/FoundationModel.md'
+      - 'docs/api/adapters/**'
+      - 'mkdocs.yml'
       - '.github/workflows/foundation-catalog-check.yml'
 
 permissions:

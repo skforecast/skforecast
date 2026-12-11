@@ -2430,20 +2430,20 @@ Version 0.4 has undergone a huge code refactoring. Main changes are related to i
 [FoundationModelInfo]: ../api/FoundationModel.md#skforecast.foundation._model_info.FoundationModelInfo
 [get_model_info]: ../api/FoundationModel.md#skforecast.foundation._model_info.get_model_info
 [list_adapters]: ../api/FoundationModel.md#skforecast.foundation._model_info.list_adapters
-[ChronosAdapter]: ../api/FoundationModel.md#skforecast.foundation._adapters.ChronosAdapter
-[TimesFM25Adapter]: ../api/FoundationModel.md#skforecast.foundation._adapters.TimesFM25Adapter
-[TimesFM3Adapter]: ../api/FoundationModel.md#skforecast.foundation._adapters.TimesFM3Adapter
-[MoiraiAdapter]: ../api/FoundationModel.md#skforecast.foundation._adapters.MoiraiAdapter
-[TabICLAdapter]: ../api/FoundationModel.md#skforecast.foundation._adapters.TabICLAdapter
-[TabPFNAdapter]: ../api/FoundationModel.md#skforecast.foundation._adapters.TabPFNAdapter
-[T0Adapter]: ../api/FoundationModel.md#skforecast.foundation._adapters.T0Adapter
-[NoriAdapter]: ../api/FoundationModel.md#skforecast.foundation._adapters.NoriAdapter
-[TSICLAdapter]: ../api/FoundationModel.md#skforecast.foundation._adapters.TSICLAdapter
-[TimestralAdapter]: ../api/FoundationModel.md#skforecast.foundation._adapters.TimestralAdapter
-[TiRex2Adapter]: ../api/FoundationModel.md#skforecast.foundation._adapters.TiRex2Adapter
-[TimeH2OAdapter]: ../api/FoundationModel.md#skforecast.foundation._adapters.TimeH2OAdapter
-[ChakraTSAdapter]: ../api/FoundationModel.md#skforecast.foundation._adapters.ChakraTSAdapter
-[CIprotoAdapter]: ../api/FoundationModel.md#skforecast.foundation._adapters.CIprotoAdapter
+[ChronosAdapter]: ../api/adapters/chronos.md#skforecast.foundation._adapters.ChronosAdapter
+[TimesFM25Adapter]: ../api/adapters/timesfm25.md#skforecast.foundation._adapters.TimesFM25Adapter
+[TimesFM3Adapter]: ../api/adapters/timesfm3.md#skforecast.foundation._adapters.TimesFM3Adapter
+[MoiraiAdapter]: ../api/adapters/moirai.md#skforecast.foundation._adapters.MoiraiAdapter
+[TabICLAdapter]: ../api/adapters/tabicl.md#skforecast.foundation._adapters.TabICLAdapter
+[TabPFNAdapter]: ../api/adapters/tabpfn.md#skforecast.foundation._adapters.TabPFNAdapter
+[T0Adapter]: ../api/adapters/t0.md#skforecast.foundation._adapters.T0Adapter
+[NoriAdapter]: ../api/adapters/nori.md#skforecast.foundation._adapters.NoriAdapter
+[TSICLAdapter]: ../api/adapters/tsicl.md#skforecast.foundation._adapters.TSICLAdapter
+[TimestralAdapter]: ../api/adapters/timestral.md#skforecast.foundation._adapters.TimestralAdapter
+[TiRex2Adapter]: ../api/adapters/tirex2.md#skforecast.foundation._adapters.TiRex2Adapter
+[TimeH2OAdapter]: ../api/adapters/timeh2o.md#skforecast.foundation._adapters.TimeH2OAdapter
+[ChakraTSAdapter]: ../api/adapters/chakrats.md#skforecast.foundation._adapters.ChakraTSAdapter
+[CIprotoAdapter]: ../api/adapters/ciproto.md#skforecast.foundation._adapters.CIprotoAdapter
 
 <!-- stats -->
 [stats]: ../api/stats.md

@@ -495,13 +495,21 @@ la sección 7.3.
 
 ### 7.3 Orden de trabajo
 
+Paso 1 hecho el 2026-12-11, sin subir: `docs/api/adapters/<nombre>.md` (14 páginas, en
+minúsculas y con el mismo nombre que la referencia de la skill), tabla de adaptadores
+generada en `api/FoundationModel.md`, que pasa de 1.862 KB a 344 KB, y comprobación en
+`tools/docs/hooks/foundation_catalog.py`. Lo que queda de ese paso: que Javier apruebe los
+14 títulos y descripciones de `page_meta.yml`, y, en el cierre, mover la fila
+`DOC-foundation-api-split` a la sección 13 del roadmap con el número de la PR y borrar su
+fichero de detalle. Sin nota de versión, salvo que Javier la pida.
+
 Decisión de Javier (2026-12-11): todo entra en la 0.28.0 y sale a la vez, en esta rama y en
 una sola PR. Las fases de la tabla de arriba son bloques de trabajo, no entregas. El orden
 es una propuesta, por valorar:
 
 | Paso | Qué | Por qué en ese lugar | Necesita de Javier |
 |---|---|---|---|
-| 1 | T2: una página de la API por adaptador, con el nombre del modelo en el título | Es pequeña, no depende del benchmark y fija las URL a las que enlazarán el catálogo y la página del benchmark. Quita el único aviso del build (`api/FoundationModel.html`, 1,82 MB) | Su prompt con el encargo completo |
+| 1, hecho (2026-12-11) | T2: una página de la API por adaptador, con el nombre del modelo en el título | Es pequeña, no depende del benchmark y fija las URL a las que enlazarán el catálogo y la página del benchmark. Quita el único aviso del build (`api/FoundationModel.html`, 1,82 MB) | Su prompt con el encargo completo |
 | 2 | Decidir D8 (¿una página por modelo?) | Con las páginas de la API hechas se ve si sobra. Propuesta: no hacerla, y llevar el resultado de cada modelo a su bloque del catálogo | D8 |
 | 3 | Fase 2: el benchmark (ejecutores, entornos por adaptador, ejecución y página) | Es lo más largo y lo único con tiempo de máquina. En esos entornos se ejecutan también los 8 scripts del catálogo que faltan | D3 a D7 |
 | 4 | Resultado de cada modelo en el catálogo (lo que queda de la fase 3) y enlaces entre guía, catálogo y benchmark | Depende de los pasos 2 y 3 | |

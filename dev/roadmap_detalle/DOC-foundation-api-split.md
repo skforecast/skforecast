@@ -6,6 +6,14 @@ que cierre la fila.
 
 ## Estado vigente (2026-12-11)
 
+- **Hecho** en la rama `docs/foundation-user-guides-restructure`, sin PR: 14 páginas
+  `docs/api/adapters/<nombre>.md`, la tabla de adaptadores de `api/FoundationModel.md`
+  (generada por `tools/docs/hooks/foundation_catalog.py`, que también comprueba que cada
+  adaptador registrado tiene su página y su entrada en el `nav`) y los 14 enlaces de
+  `docs/releases/releases.md`. `api/FoundationModel.html` pasa de 1.862 KB a 344 KB y cada
+  página de adaptador pesa de 189 a 220 KB. Falta que Javier apruebe los títulos y
+  descripciones de `page_meta.yml`. Lo que sigue es la propuesta tal como se escribió antes
+  de hacerlo.
 - **Qué es**: la página `docs/api/FoundationModel.md` documenta `FoundationModel`, los 14
   adaptadores, `get_model_info`, `list_adapters` y `FoundationModelInfo`. Se divide en una
   página por adaptador, como hacen scikit-learn y pandas con cada clase, para que ninguna

@@ -382,6 +382,7 @@ skforecast/
 2. In `skills/foundation-forecasting/SKILL.md`, add its row, with the link to the file, to the table of "Choosing a Model", its `pip install` line to "Installation" and its name to the `description`; what is specific to the adapter goes in its file, not in `SKILL.md`. Add its row to the table of tunable parameters in `references/adapters-common.md`
 3. Run `python tools/ai/generate_ai_context_files.py`; `--check` fails while the file of a registered adapter is missing
 4. Add its name, provider and links to `tools/docs/hooks/foundation_catalog.yml`. The page "Supported foundation models" of the docs shows the adapter file as it is, next to what `list_adapters()` returns, so it needs no other text; `python tools/docs/hooks/foundation_catalog.py` fails while the entry is missing
+5. Create its API page, `docs/api/adapters/<name>.md` (copy the page of another adapter; same `<name>` as its reference), add it to the `adapters` group of the `nav` in `mkdocs.yml` and give it a title and a description in `tools/docs/hooks/page_meta.yml`, both starting with the name of the model as people search for it, not with the class name. The table of adapters in `docs/api/FoundationModel.md` is generated. The check of step 4 fails while the page or its `nav` entry is missing, and `python tools/docs/hooks/page_meta.py` while its title is
 
 **Add a new instruction file:**
 

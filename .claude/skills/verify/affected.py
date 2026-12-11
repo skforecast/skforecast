@@ -70,11 +70,13 @@ COMPAT_CONTRACTS = "tools/foundation_compat/tests/contracts.py"
 COMPAT_COMMAND = "python tools/foundation_compat/run.py --adapter {adapter} --level contract"
 # Sources of the docs page "Supported foundation models", rendered when the docs
 # are built (tools/docs/hooks/foundation_catalog.py): the adapters, their
-# references of the foundation-forecasting skill, the hook and the page.
+# references of the foundation-forecasting skill, the hook and the page. The
+# hook also checks the API page of each adapter and its entry in the nav.
 CATALOG_SOURCES = (
     "skforecast/foundation/_adapters/", "skforecast/foundation/_model_info.py",
     "skills/foundation-forecasting/references/", "tools/docs/hooks/foundation_catalog.",
-    "docs/user_guides/foundation-models-catalog.md",
+    "docs/user_guides/foundation-models-catalog.md", "docs/api/FoundationModel.md",
+    "docs/api/adapters/", "mkdocs.yml",
 )
 
 CHECKS = {

@@ -17,8 +17,18 @@ cannot fall behind the code:
 - What neither has (name, provider, links) is in `foundation_catalog.yml`
   sitting next to this file.
 
-A new adapter therefore needs one entry in the YAML; its reference is already
-required by the AI context check (`tools/ai/README.md`).
+The same sources fill the table of adapters of `docs/api/FoundationModel.md`
+(marker `<!-- FOUNDATION-ADAPTERS -->`). Every adapter has an API page of its
+own, `docs/api/adapters/<name>.md` (the class name without `Adapter`, in
+lowercase, as in its reference), so that the page of `FoundationModel` does not
+grow with each adapter: a search engine only reads the first 2 MB of a page
+(`page_weight.py`). Those pages are written by hand and this hook checks them.
+
+A new adapter therefore needs one entry in the YAML, its API page and the entry
+of that page in the `nav` of `mkdocs.yml`; this file fails while any of them is
+missing. Its reference is already required by the AI context check
+(`tools/ai/README.md`), and the title and description of the page by
+`page_meta.py`.
 
 Registered in `mkdocs.yml` as:
 
@@ -63,7 +73,10 @@ REFERENCES = ROOT / "skills" / "foundation-forecasting" / "references"
 PAGE = "user_guides/foundation-models-catalog.md"
 MARKER = "<!-- FOUNDATION-CATALOG -->"
 GUIDE = "foundation-forecasting-models.ipynb"
-API = "../api/FoundationModel.md#skforecast.foundation._adapters."
+API_PAGE = "api/FoundationModel.md"
+API_MARKER = "<!-- FOUNDATION-ADAPTERS -->"
+API_PAGES = "api/adapters"
+OBJECT = "skforecast.foundation._adapters."
 COMMON = f"[Exogenous variables not known in advance]({GUIDE}#exogenous-variables-not-known-in-advance)"
 
 # Filters of the table: attribute of the row, label and value of each model
@@ -101,6 +114,7 @@ ACCOUNT = {
 
 # Populated by on_config.
 MARKDOWN = None
+API_TABLE = None
 
 
 class CatalogError(Exception):
@@ -159,7 +173,29 @@ def _load():
         _require(reference.is_file(), f"{where}: {reference.relative_to(ROOT)} not found")
         models.append({"key": key, "info": info, "model_ids": model_ids,
                        "notes": _notes(reference), **entry})
+    _check_api_pages(models)
     return models
+
+
+def _check_api_pages(models):
+    """Every adapter has its API page, listed in the `nav`, and no page is left over."""
+    folder = ROOT / "docs" / API_PAGES
+    nav = (ROOT / "mkdocs.yml").read_text(encoding="utf-8")
+    for m in models:
+        adapter, uri = m["info"].adapter, f'{API_PAGES}/{m["key"]}.md'
+        page = ROOT / "docs" / uri
+        _require(page.is_file(),
+                 f"docs/{uri} not found: {adapter} needs its API page (copy the page "
+                 f"of another adapter)")
+        directive = f"::: {OBJECT}{adapter}"
+        _require(directive in page.read_text(encoding="utf-8").splitlines(),
+                 f"docs/{uri} does not document {adapter}: the line '{directive}' "
+                 f"is missing")
+        _require(f": {uri}\n" in nav, f"mkdocs.yml: docs/{uri} is not in the `nav`")
+    extra = sorted({p.stem for p in folder.glob("*.md")} - {m["key"] for m in models})
+    _require(not extra,
+             f"docs/{API_PAGES}: {extra} are not registered adapters; remove their "
+             f"pages and their entries in mkdocs.yml and page_meta.yml")
 
 
 def _notes(reference):
@@ -292,7 +328,7 @@ def _section(m):
     install = m.get("install") or [f"pip install {_quote(info.backend_package)}"]
     ids = ", ".join(f"`{model_id}`" for model_id in m["model_ids"])
     links = {**m["links"], "Weights": f"https://huggingface.co/{info.weights_repo_id}",
-             "API reference": f"{API}{info.adapter}"}
+             "API reference": f'../{API_PAGES}/{m["key"]}.md#{OBJECT}{info.adapter}'}
     return "\n\n".join([
         f'<div class="skf-fm-model" data-model="{m["key"]}" markdown="block">',
         f'## {m["name"]} {{ #{m["key"]} }}',
@@ -306,14 +342,34 @@ def _section(m):
     ])
 
 
+def _api_table(models):
+    """
+    Table of `docs/api/FoundationModel.md` with the API page of each adapter.
+    Until skforecast 0.28 the adapters were documented on that page: each row
+    keeps the anchor its adapter had there, so that an old link to it lands on
+    the row that leads to the new page.
+    """
+    rows = ["| Model | `model_id` starts with | Adapter |", "|---|---|---|"]
+    for m in models:
+        info = m["info"]
+        prefixes = ", ".join(f"`{prefix}`" for prefix in info.model_id_prefixes)
+        rows.append(
+            f'| <a id="{OBJECT}{info.adapter}"></a>'
+            f'[{m["name"]}](../user_guides/foundation-models-catalog.md#{m["key"]}) '
+            f'| {prefixes} | [`{info.adapter}`](adapters/{m["key"]}.md) |'
+        )
+    return "\n".join(rows)
+
+
 def render():
-    """Markdown that replaces the marker of the page."""
+    """Markdown that replaces the marker of each page: the catalog and the API table."""
     models = _load()
-    return "\n\n".join(
+    catalog = "\n\n".join(
         ['<div class="skf-fm" markdown="block">', _table(models)]
         + [_section(m) for m in models]
         + ["</div>"]
     )
+    return catalog, _api_table(models)
 
 
 # ---------------------------------------------------------------------------
@@ -323,32 +379,36 @@ def render():
 def on_config(config):
     from mkdocs.exceptions import PluginError
 
-    global MARKDOWN
+    global MARKDOWN, API_TABLE
     try:
-        MARKDOWN = render()
+        MARKDOWN, API_TABLE = render()
     except CatalogError as exc:
         raise PluginError(f"Catalog of foundation models: {exc}") from exc
     return config
 
 
 def on_page_markdown(markdown, page, config, files):
-    if page.file.src_uri != PAGE:
+    generated = {PAGE: (MARKER, MARKDOWN), API_PAGE: (API_MARKER, API_TABLE)}
+    if page.file.src_uri not in generated:
         return markdown
-    if MARKER not in markdown:
+    marker, text = generated[page.file.src_uri]
+    if marker not in markdown:
         from mkdocs.exceptions import PluginError
-        raise PluginError(f"docs/{PAGE}: the marker {MARKER} is missing")
-    return markdown.replace(MARKER, MARKDOWN)
+        raise PluginError(f"docs/{page.file.src_uri}: the marker {marker} is missing")
+    return markdown.replace(marker, text)
 
 
 if __name__ == "__main__":
     try:
-        text = render()
-        page = (ROOT / "docs" / PAGE).read_text(encoding="utf-8")
-        _require(MARKER in page, f"docs/{PAGE}: the marker {MARKER} is missing")
+        text, api_table = render()
+        for uri, marker in ((PAGE, MARKER), (API_PAGE, API_MARKER)):
+            page = (ROOT / "docs" / uri).read_text(encoding="utf-8")
+            _require(marker in page, f"docs/{uri}: the marker {marker} is missing")
     except CatalogError as error:
         sys.exit(f"Catalog of foundation models: {error}")
     if "--print" in sys.argv:
         print(text)
+        print(api_table)
     else:
         print(f"Catalog of foundation models: {text.count('skf-fm-model')} models, "
-              f"{len(text) / 1024:.0f} KB of Markdown. OK")
+              f"{len(text) / 1024:.0f} KB of Markdown, and their API pages. OK")
