@@ -433,7 +433,7 @@ desaprovechados (#1593, fusionada, y #1594). Los datos de analytics y de Search 
 privados: ninguna cifra de visitas, clics o impresiones va al repositorio, a un commit ni a
 una PR.
 
-**T1. Enlace de la guía a su artículo.** Paso 5 de la sección 7.3.
+**T1. Enlace de la guía a su artículo.** Paso 5 de la sección 7.3. **Resuelto el 2026-12-11: no se añade el enlace** (Javier). Leído el artículo entero (descargado, 11 secciones): es la guía tal como era antes de adelgazarla. Lo único que tiene y la guía no es cada modelo ejecutado sobre un dataset y una comparación con ese único dataset; lo primero lo cubren los scripts del catálogo y lo segundo contradice la página del benchmark. Con el criterio de la #1594, no añade nada que enlazar.
 
 - Qué: una sola frase en `docs/user_guides/foundation-forecasting-models.ipynb` (la guía de
   entrada; el catálogo no la lleva) que enlace a "Forecasting with foundation models",
@@ -513,8 +513,48 @@ es una propuesta, por valorar:
 | 2, hecho (2026-12-11) | Decidir D8 (¿una página por modelo?) | Decidido: no se hace; el resultado de cada modelo va a su bloque del catálogo | |
 | 3 | Fase 2: el benchmark (ejecutores, entornos por adaptador, ejecución y página) | Es lo más largo y lo único con tiempo de máquina. En esos entornos se ejecutan también los 8 scripts del catálogo que faltan | D3 a D7 |
 | 4 | Resultado de cada modelo en el catálogo (lo que queda de la fase 3) y enlaces entre guía, catálogo y benchmark | Depende de los pasos 2 y 3 | |
-| 5 | T1: la frase con el enlace al artículo | La frase dice qué añade el artículo, y eso se sabe cuando la guía y el benchmark tienen su contenido final | |
+| 5, resuelto (2026-12-11) | T1: la frase con el enlace al artículo | No se añade: el artículo no aporta nada que la guía, el catálogo y el benchmark no cubran | |
 | 6 | Cierre: notas de versión, roadmap (filas a la sección 13 y borrar el detalle de `DOC-foundation-api-split`), `verify`, fusionar `origin/0.28.x` otra vez y abrir la PR | | Subir la rama y abrir la PR |
+
+Paso 3, en curso el 2026-12-11 (sin commit hasta que haya resultados):
+
+- Hecho: `benchmarks/foundation_models/` pasa de piloto a benchmark (`benchmark.py`,
+  `prepare_data.py`, `envs.py`, `models.tsv`, `run.sh`, `run_all.sh`, `summarize.py`,
+  `README.md`); los 14 entornos de uv en `envs/` (14 GB, fuera de git); prueba corta de los
+  16 modelos (3 casos), todos funcionan, también TabPFN-TS, ChakraTS y TimeH2O con los
+  tokens del Mac de Javier; la página `docs/user_guides/foundation-models-benchmark.md` y
+  su hook `tools/docs/hooks/foundation_benchmark.py`; la línea "Benchmark" de cada bloque
+  del catálogo; la comprobación en el workflow y en `verify`; nota de versión.
+- En ejecución desde las 19:55 del 2026-12-11, en segundo plano y en este orden: naive,
+  `./run_all.sh static`, `fresh`, `static --exog` y `static --context 2048`, con los límites
+  por defecto de `benchmark.py` (1800 segundos por caso y 12 GB de memoria; lanzados con
+  `zsh -ic` para que hereden los tokens). Un caso que pasa de un límite queda en
+  `*.skipped.csv` y cuenta como el naive estacional.
+- Primera ejecución, parada a las 2 horas (sus resultados, para comparar, en
+  `results_run1` del scratchpad de la sesión): 13 modelos terminaron `static`. Lo que se
+  cambió al relanzar:
+  - El control de memoria miraba el tamaño residente del proceso principal. No veía los
+    procesos hijos ni la memoria comprimida, y en macOS ese tamaño baja cuando falta
+    memoria. Ahora suma la huella física (`ri_phys_footprint`) del árbol de procesos y
+    guarda el pico de cada caso (columna `memory_gb`).
+  - Límite de tiempo de 600 a 1800 segundos: con 600, ci-proto dejaba 6 casos fuera (y un
+    séptimo se quedó a 4 segundos). En los 26 que corrió es el segundo de 13 (0,601,
+    igualado con otros dos); con esos 6 contados como el naive, el octavo (0,661).
+- TabICL corre en un solo proceso (decidido por Javier el 2026-12-11; `one_tabicl_process`
+  de `benchmark.py`): sin GPU de NVIDIA su paquete arranca hasta 8 procesos, uno por serie,
+  cada uno con una copia del modelo, y en el Mac de 16 GB los casos de 4 o más series pasan
+  de 12 GB. Es la única excepción a "argumentos por defecto" y solo cambia el tiempo; la
+  página lo tiene que decir. El problema para los usuarios está en la fila
+  FOUND-tabicl-workers del roadmap.
+- Falta: `python summarize.py`; registrar el hook en `mkdocs.yml` (línea
+  `- tools/docs/hooks/foundation_benchmark.py`, quitada a propósito para no romper el
+  `mkdocs serve` de Javier mientras no existen los `summary_*.csv`); construir el sitio,
+  revisar la página en Chrome y sus frases con los números reales; `verify` y commit.
+- Decidido durante el trabajo: la predicción puntual es la mediana para todos (es lo que
+  usa `backtesting_foundation` con `quantiles`), una sola pasada por caso; sin gráfica de
+  error frente a tiempo, porque los tiempos son de un portátil con dispositivos distintos;
+  los adaptadores no se comparan con la llamada directa a su backend (el de TiRex-2 es una
+  traducción directa de la llamada, la comparación no diría nada) y la página lo dice.
 
 Después de cada paso la rama queda publicable (el sitio se construye y las comprobaciones
 pasan). Así, si el benchmark se alarga más que la fecha de la versión, se puede publicar lo
