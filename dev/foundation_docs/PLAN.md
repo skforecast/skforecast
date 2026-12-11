@@ -30,7 +30,8 @@ Qué hay en la rama:
    escribe entero en el HTML y el JavaScript solo filtra y muestra un bloque cada vez. Si el
    contenido lo pintara el JavaScript, ni el buscador del sitio ni Google lo verían, que es lo
    contrario del objetivo. El prototipo lo hace así.
-4. **El benchmark multi-dataset es la pieza con más valor, pero no como podio.** El piloto
+4. **El benchmark multi-dataset es la pieza con más valor: una tabla con números, sin
+   nombrar un ganador.** El piloto
    (8 modelos, 25 datasets) confirma que un dataset no dice nada: el mejor de un caso es el
    mejor global solo en el 16 % de los casos, y de los seis modelos comunes con la tabla de
    la guía, el primero allí es el último en el piloto. También dice que los cinco primeros no se distinguen entre sí, y que
@@ -204,8 +205,9 @@ en `benchmarks/foundation_models/` (cómo repetirlo, en su `README.md`).
   primero (correlación de rangos de 0,29 entre las dos suites).
 
 Conclusión: el promedio de muchos datasets es mucho mejor que la tabla actual, y aun así no
-da para un podio. La página debería enseñar el intervalo y agrupar los modelos que no se
-distinguen, no ordenar 14 filas por un número.
+da para nombrar un ganador. La página enseña los números de todos los modelos, ordenados por
+error, con su intervalo y una marca en los que no se distinguen del mejor. Lo que no hace
+es presentar el orden como un podio.
 
 ### 5.3 Resultado: hay tres cosas que pesan más que el modelo
 
@@ -283,7 +285,8 @@ propuesta es una foto por versión, no un servicio.
   TiRex-2 los pesos se liberan al momento; con Moirai hay otro ciclo (de Lightning), pero el
   recolector lo deshace a tiempo. Llamar a `gc.collect()` justo antes de cargar pesos lo
   deja en una copia y cuesta 60 ms (medido el 2026-12-11). Los otros ocho adaptadores están
-  sin comprobar, y no hay fila en el roadmap.
+  sin comprobar. No se arregla en este trabajo ni se le abre fila aquí: Javier lo trata
+  aparte (decidido el 2026-12-11).
 - **Un benchmark mide el modelo y el adaptador.** Un error en un adaptador se vería como un
   modelo malo. Antes de publicar el número de un modelo hay que comprobar que el adaptador da
   lo mismo que la llamada directa a su backend, y conviene enseñárselo al proveedor. El
@@ -297,7 +300,7 @@ propuesta es una foto por versión, no un servicio.
 
 | Bloque | Contenido |
 |---|---|
-| Resumen | Grupos de modelos que no se distinguen, no un podio; cuánto mejoran al naive; el script para repetirlo con datos propios |
+| Resumen | Una tabla con una fila por modelo, ordenada por error: error relativo con su intervalo, marca de los que no se distinguen del mejor, casos ganados, tiempo y uso comercial. Una gráfica de error frente a tiempo. El script para repetirlo con datos propios |
 | Datasets de referencia | Los casos del estudio del selector, sin exógenas, con los modelos clásicos al lado (naive estacional, LightGBM, AutoARIMA, AutoETS) |
 | Con variables conocidas de antemano | Solo los modelos que las admiten, y la diferencia con y sin ellas |
 | Datos recientes | Series posteriores a los pesos, con la fecha de los pesos de cada modelo y la referencia sintética |
