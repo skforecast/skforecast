@@ -1,5 +1,5 @@
-> **Before opening this pull request:** every pull request must close an issue
-> that a maintainer has assigned to you. Pull requests without one will be closed.
+> **Before opening this pull request:** every pull request must be linked to an
+> issue that a maintainer has assigned to you. Pull requests without one will be closed.
 
 Closes #
 
@@ -9,7 +9,7 @@ Closes #
 
 ## Checklist
 
-- [ ] This PR closes an issue that a maintainer assigned to me.
+- [ ] This PR is linked to an issue that a maintainer assigned to me.
 - [ ] I understand every change in this PR and can explain it during review.
 - [ ] The PR targets the current release branch (for example `0.26.x`), not `main`.
 - [ ] I have read and agree to the [Contributor License Agreement](https://github.com/skforecast/skforecast/blob/main/CONTRIBUTOR_LICENSE_AGREEMENT.md).
