@@ -1,0 +1,5 @@
+data/
+logs/
+__pycache__/
+results/static/detail/
+results/*/*.running

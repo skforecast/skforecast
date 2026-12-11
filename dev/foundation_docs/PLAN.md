@@ -1,0 +1,394 @@
+# Guías de modelos foundation: análisis y propuesta de estrategia
+
+Análisis del 2026-12-11, en la rama local `docs/foundation-user-guides-restructure` (desde
+`0.28.x`, sin subir). Todo lo que propone es una propuesta, por valorar. Fila del roadmap:
+`DOC-foundation-guides`.
+
+Objetivo que fijó Javier: que quien busque modelos foundation de series temporales acabe
+usando skforecast. La guía principal ha crecido con cada adaptador y preocupa que el lector
+no encuentre lo que busca.
+
+Qué hay en la rama:
+
+| Ruta | Qué es |
+|---|---|
+| `dev/foundation_docs/PLAN.md` | Este documento |
+| `dev/foundation_docs/prototype/` | Prototipo del catálogo de modelos: `build.py` genera `models.html` (se abre en el navegador) desde `list_adapters()` y la guía actual |
+| `benchmarks/foundation_models/` | Piloto del benchmark: scripts, resultados resumidos y su `README.md` |
+
+
+## 1. Recomendación en corto
+
+1. **Separar tres preguntas que hoy contesta una sola página**: cómo se usa (guía), qué
+   modelos hay y cuál me sirve (catálogo) y cuál acierta más y a qué coste (benchmark). La
+   guía se queda con un único modelo de ejemplo y pasa de 140 celdas a unas 55 (estimación).
+2. **Una fuente por adaptador y páginas generadas**, como el selector de forecaster
+   (`tools/docs/forecaster_finder/build.py`). La tabla sale de `list_adapters()`; el script de
+   cada modelo, de una plantilla; sus notas, del fichero `adapter-<nombre>.md` que ya es
+   obligatorio. Añadir un adaptador deja de tocar la guía.
+3. **La idea de la tabla dinámica es buena, con un cambio**: el contenido de cada modelo se
+   escribe entero en el HTML y el JavaScript solo filtra y muestra un bloque cada vez. Si el
+   contenido lo pintara el JavaScript, ni el buscador del sitio ni Google lo verían, que es lo
+   contrario del objetivo. El prototipo lo hace así.
+4. **El benchmark multi-dataset es la pieza con más valor, pero no como podio.** El piloto
+   (8 modelos, 25 datasets) confirma que un dataset no dice nada: el mejor de un caso es el
+   mejor global solo en el 16 % de los casos, y de los seis modelos comunes con la tabla de
+   la guía, el primero allí es el último en el piloto. También dice que los cinco primeros no se distinguen entre sí, y que
+   usar o no exógenas (de −34 % a +23 %) y el tiempo (11 veces) pesan más que el modelo
+   (sección 5).
+5. **La fuga de datos no se resuelve promediando, sino con datos posteriores a los pesos**,
+   y es barato: tres API públicas sin cuenta dieron 71 series al día. Medida así, en el
+   piloto no se detecta (menos de unos 3 puntos), pero los modelos están tan juntos que
+   conviene dejar la comprobación a la vista.
+6. **Lo que diferencia a skforecast de GIFT-Eval o fev-bench no es otro ranking de error**,
+   sino lo que esos no dan: el mismo código para todos, con variables exógenas, el tiempo en
+   CPU, la licencia (7 de 14 modelos restringen el uso comercial), los modelos clásicos al
+   lado y el script para repetirlo con datos propios.
+
+
+## 2. Diagnóstico de la guía actual
+
+Medido sobre `docs/user_guides/foundation-forecasting-models.ipynb` en `0.28.x` (`83adf1555`).
+
+| Parte | Celdas | Tamaño | Qué es |
+|---|--:|--:|---|
+| Teoría (qué es un modelo foundation, contexto) | 8 | 11 KB | Texto y dos gráficas |
+| Capa de skforecast, tabla de modelos, formatos de entrada | 11 | 94 KB | La tabla HTML sola son 55 KB |
+| Ejemplo completo con Chronos-2 | 26 | 415 KB | Predicción, backtesting, exógenas, multiserie |
+| Longitud del contexto | 8 | 91 KB | Barrido y búsqueda bayesiana |
+| "Other foundation models": 13 secciones | 83 | 270 KB | Un bloque por adaptador |
+| Comparación final | 4 | 8 KB | Una tabla, un dataset |
+| **Total** | **140** | **890 KB** | 26 encabezados |
+
+- **Las 13 secciones son el mismo código.** Sus 66 celdas de código se reducen a 14 distintas
+  al sustituir el `model_id` y el nombre de la variable de la métrica: cinco plantillas, con y
+  sin `exog`. Lo único propio de cada sección son unas 2.200 palabras de texto (instalación,
+  licencia, límites), que ya están también en
+  `skills/foundation-forecasting/references/adapter-<nombre>.md`.
+- **Un adaptador nuevo se escribe a mano en hasta nueve sitios de la guía**: el párrafo
+  inicial, el diagrama, la tabla HTML, las notas de instalación, la lista de modelos con
+  exógenas, la lista de enlaces a la API, la lista de modelos con covariables solo pasadas, su
+  sección y la tabla comparativa. La PR de ci-proto (#1582) cambió 791 líneas de este
+  notebook, además de la guía de series heterogéneas, la portada y `ai-assisted-forecasting.md`.
+- **Las listas a mano ya se han quedado atrás**: el primer párrafo nombra 6 modelos de 14, y
+  la salida guardada de `list_adapters()` muestra 13 adaptadores (falta `CIprotoAdapter`).
+- **El notebook ya no se puede ejecutar de una vez.** Según las notas de la propia guía, los
+  backends no caben en un entorno (`tsicl` pide torch < 2.10, `uni2ts` fija numpy 1.26,
+  `gluonts` pide pandas 2), así que cada
+  sección nueva se ejecuta aparte y lleva su nota de procedencia (celdas 121, 128 y 135). Las
+  salidas mezclan skforecast 0.27.0 y 0.28.0, CPU y GPU, y fechas del 11 de noviembre al 8 de
+  diciembre.
+- **La tabla de modelos no tiene lo que más decide.** No muestra la licencia ni si hace falta
+  una cuenta, y `list_adapters()` sí lo sabe: 7 de 14 restringen el uso comercial (TimesFM 3.0,
+  Moirai, TabPFN-TS, TS-ICL, Timestral, TimeH2O y ChakraTS) y 3 piden cuenta o aceptar una
+  licencia (TabPFN-TS, TimeH2O y ChakraTS). En cambio, 4 de sus 12 columnas (`model_id` por
+  defecto, exógenas, contexto por defecto e instalación) repiten a mano lo que el código ya
+  declara; hoy coinciden con él (comprobado el 2026-12-11).
+- **La tabla comparativa no es una comparación justa**, aunque los números sean reales: un
+  solo dataset y un mes de test; dos modelos sin exógenas junto a doce con ellas; filas
+  ejecutadas en máquinas distintas (los tiempos no se pueden comparar); Timestral con su
+  checkpoint mayor (209M) y no el de por defecto; y un contexto de 500 observaciones que no es
+  el de por defecto de ningún modelo. Leída con la licencia al lado cambia de sentido: de los
+  cinco primeros, cuatro restringen el uso comercial; los primeros que no lo restringen son
+  ci-proto (2.º), TiRex-2 (6.º) y Chronos-2 small (8.º).
+- **Para un buscador es una sola página**: un título ("Forecasting with foundation models") y
+  una descripción para 14 modelos (`tools/docs/hooks/page_meta.yml`). Quien busca "TiRex-2
+  python" o "TimesFM vs Chronos" no tiene una página que responda a eso.
+
+
+## 3. Las cuatro partes de la guía, una a una
+
+| Parte | Propuesta |
+|---|---|
+| Teoría | Se queda en la guía, más corta: sirve para quien llega sin contexto y es lo que la hace una página de entrada. El primer párrafo deja de enumerar modelos (enlaza al catálogo). "Impact of the context length" y "Selection of context length" se juntan en una sola sección |
+| Tabla de adaptadores | Sale de la guía a una página propia generada, el catálogo (sección 4). La guía conserva una frase y el enlace, y `list_adapters()` como forma de consultarlo desde código |
+| Cómo se usa | Es el cuerpo de la guía, con un solo modelo: Chronos-2 small (Apache-2.0, sin cuenta, rápido en CPU, admite exógenas conocidas y solo pasadas). Las 13 secciones se sustituyen por una: "Use another model", con el cambio de `model_id` y el enlace al catálogo |
+| Comparación final | Sale de la guía a la página del benchmark (sección 5). La guía enlaza a ella y a "Comparing forecasting models" |
+
+La URL de la guía no cambia: es la que ya enlazan la portada, el selector y las demás guías.
+
+
+## 4. Idea 1: una tabla dinámica en lugar de una sección por adaptador
+
+La idea de Javier: una tabla HTML con un script que cambie según el modelo elegido, con la
+información de la ejecución guardada. Resuelve bien el problema de escala; lo que hay que
+decidir es dónde vive el contenido.
+
+| Variante | Qué ve el lector | Qué ve un buscador | Enlace a un modelo | Valoración |
+|---|---|---|---|---|
+| (a) El JavaScript pinta el bloque desde un JSON | Un modelo cada vez | Nada: el buscador del sitio (lunr) indexa el HTML generado, y Google no garantiza ejecutar el script | No | Descartar: esconde el contenido que queremos que se encuentre |
+| (b) Todos los bloques en el HTML; el JavaScript filtra y muestra uno | Un modelo cada vez; sin JavaScript, todos seguidos | Todo | Sí (`#tirex2`) | **Propuesta para la fase 1.** Es lo que hace el prototipo |
+| (c) Una página por modelo, generada de la misma fuente | Una página con título propio ("TiRex-2 forecasting in Python") | Una página por búsqueda | Sí | Propuesta para la fase 3, cuando el benchmark dé contenido propio a cada página |
+
+El prototipo (`dev/foundation_docs/prototype/models.html`) es la variante (b): 14 modelos en
+38 KB, frente a los 55 KB de la tabla actual más los 270 KB de las 13 secciones. Tiene cuatro
+filtros (uso comercial, exógenas, covariables solo pasadas, sin cuenta) y, al elegir un
+modelo, su instalación, su script, el error guardado en la guía actual y sus notas. Lo que
+enseña sobre la fuente de cada dato:
+
+| Dato de cada modelo | De dónde sale en la propuesta | Dónde está hoy |
+|---|---|---|
+| `model_id`, exógenas, covariables solo pasadas y categóricas, cuantiles, contexto por defecto, paquete, licencia, cuenta | `list_adapters()`, es decir, el código | Tabla HTML a mano (y la licencia, en ningún sitio de la tabla) |
+| Nombre comercial, proveedor, enlaces | Un fichero pequeño nuevo (en el prototipo, el diccionario `EXTRA`) | Tabla HTML a mano |
+| Script de ejemplo | Una plantilla, con o sin `exog` según `allow_exog` | Cinco celdas por adaptador |
+| Notas (instalación, límites, licencia, problemas conocidos) | `skills/foundation-forecasting/references/adapter-<nombre>.md`, que ya es obligatorio y lo comprueba la CI | Repetidas en la guía y en ese fichero |
+| Resultado (error, tiempo, fecha, versiones) | Un CSV por adaptador, escrito por el benchmark en el entorno de ese adaptador | Salidas del notebook, de máquinas y fechas distintas |
+
+Dos piezas ya existen y evitan empezar de cero:
+
+- `tools/docs/forecaster_finder/build.py` es el patrón: una fuente, un `build.py` que escribe
+  el JSON del widget y los bloques generados de la página, y un `--check` en la CI que falla
+  si la página no está al día.
+- `tools/foundation_compat/run.py` ya crea con uv un entorno por adaptador desde
+  `adapters.toml` y lo ejecuta en la CI cada lunes con los tres secretos (`HF_TOKEN`,
+  `TABPFN_TOKEN`, `YHAT_MODELS_TOKEN`). Es la respuesta a "no caben en un entorno": el
+  resultado de cada modelo se calcula en su entorno y la página se monta con los ficheros.
+
+Lo que el prototipo no resuelve: las notas de `adapter-<nombre>.md` están escritas para un
+agente (tabla de parámetros, referencias a `adapters-common.md`), y el prototipo usa en su
+lugar el texto de la guía actual. Hay que decidir si la parte para personas se marca dentro
+de ese fichero o vive en otro (decisión D2).
+
+
+## 5. Idea 2: benchmark con muchos datasets, y la fuga de datos
+
+Javier propone una guía nueva con el error medio en varios datasets heterogéneos y el tiempo
+de ejecución, y pregunta cómo evitar que los datasets públicos, que pueden estar en el
+entrenamiento de los modelos, falseen la comparación. Para contestar con datos hay un piloto
+en `benchmarks/foundation_models/` (cómo repetirlo, en su `README.md`).
+
+### 5.1 Qué midió el piloto
+
+- **Modelos**: 8 checkpoints de 6 adaptadores, de los que se instalan sin cuenta:
+  Chronos-2, Chronos-2 small, Chronos-2 synth (entrenado solo con datos sintéticos),
+  TimesFM 2.5, TimesFM 3.0, TiRex-2, T0 y Moirai 2.0 small. Sin medir: TabICL, TabPFN-TS,
+  Nori, TS-ICL, Timestral, TimeH2O, ChakraTS y ci-proto.
+- **Configuración**: `context_length=2048` para todos, sin exógenas (y una segunda pasada con
+  ellas en los 10 casos que las tienen), un portátil Apple M5 con otras aplicaciones
+  abiertas, el 2026-12-11. Un proceso por modelo; TiRex-2, T0 y Moirai, cada uno en su
+  entorno de uv.
+- **Suite `static`**: los 32 casos sin repetir del estudio del selector de forecaster, sobre
+  25 datasets de `skforecast.datasets` (horarios a trimestrales, de 1 a 304 series).
+- **Suite `fresh`**: 71 series públicas descargadas hasta el 2026-11-30 sin cuenta: 40
+  páginas de Wikipedia, la temperatura de 20 ciudades (diaria, y horaria en 10) y la demanda
+  eléctrica de España. Cada serie se evalúa en dos ventanas de los mismos días del año: una
+  de 2022 y otra de 2026.
+- **Métrica**: MASE dividido por el del naive estacional del mismo caso (menos de 1 es mejor
+  que el naive), con media geométrica entre casos.
+
+### 5.2 Resultado: un dataset no dice cuál es el mejor modelo
+
+| Modelo | MASE relativo (25 datasets) | Frente al mejor, intervalo del 95 % | Casos que gana | Peor que el naive | Segundos (32 casos) |
+|---|--:|--:|--:|--:|--:|
+| TimesFM 3.0 | 0,627 | | 5 | 1 | 113 |
+| Chronos-2 synth | 0,659 | de −1 % a +11 % | 5 | 0 | 63 |
+| Chronos-2 | 0,659 | de −1 % a +11 % | 8 | 0 | 56 |
+| TimesFM 2.5 | 0,661 | de −2 % a +13 % | 7 | 3 | 355 |
+| Chronos-2 small | 0,666 | de −1 % a +14 % | 1 | 0 | 50 |
+| T0 | 0,688 | de +4 % a +18 % | 4 | 1 | 37 |
+| Moirai 2.0 small | 0,701 | de +5 % a +20 % | 1 | 0 | 32 |
+| TiRex-2 | 0,707 | de +8 % a +18 % | 1 | 1 | 59 |
+
+- **El mejor modelo de un caso es el mejor del conjunto solo en 5 de los 32 casos (16 %).**
+  La correlación de rangos entre el orden de un caso y el orden global tiene una mediana de
+  0,31, y es negativa en el 19 % de los casos. Los ocho modelos ganan en algún caso.
+- **Los cinco primeros no se distinguen**: el intervalo de su diferencia con el mejor incluye
+  el cero. Solo T0, Moirai small y TiRex-2 quedan por detrás de forma medible, y solo en
+  esta configuración.
+- **La tabla de la guía no anticipa este orden.** De los seis modelos comunes, TiRex-2 es el
+  primero en la tabla de la guía y el último aquí (correlación de rangos de −0,03). No son
+  la misma prueba (la guía usa exógenas y un contexto de 500), pero es justo el riesgo de
+  enseñar un solo dataset.
+- **Con otros datos el orden vuelve a cambiar.** En la ventana de 2026 de la suite `fresh`
+  los ocho modelos quedan entre 0,703 y 0,739, y T0, sexto en la tabla de arriba, es el
+  primero (correlación de rangos de 0,29 entre las dos suites).
+
+Conclusión: el promedio de muchos datasets es mucho mejor que la tabla actual, y aun así no
+da para un podio. La página debería enseñar el intervalo y agrupar los modelos que no se
+distinguen, no ordenar 14 filas por un número.
+
+### 5.3 Resultado: hay tres cosas que pesan más que el modelo
+
+| Efecto | Tamaño medido |
+|---|---|
+| Usar un modelo foundation en lugar del naive estacional | De un 29 % a un 37 % menos de error, sin entrenar |
+| Pasar o no las variables conocidas de antemano | De −34 % a +23 % según el caso y el modelo (50 pares; mejora en el 74 %, mediana −3,6 %) |
+| Tiempo | De 32 a 355 segundos por los mismos 32 casos: 11 veces |
+| Cambiar de un modelo foundation a otro | 13 % entre el primero y el último; 6 % entre los cinco primeros, dentro del ruido |
+
+Esto cambia lo que la página tiene que contar. La comparación con exógenas no puede ser una
+nota al pie con asterisco, como hoy: es una pista aparte. Y el tiempo y la licencia
+discriminan más que el error. De ahí sale el mensaje que sí lleva al lector a skforecast:
+"cuál gana lo deciden tus datos; con este script los comparas en los tuyos", que es el mismo
+que ya usa el selector de forecaster.
+
+### 5.4 Resultado: la fuga de datos, medida
+
+Dos pruebas, las dos con Chronos-2 synth como referencia, porque no ha visto ninguna serie
+real:
+
+- **En los 25 datasets públicos**, Chronos-2 synth empata con Chronos-2, el mismo modelo
+  entrenado además con datos reales (0,659 los dos). Si haber visto estos datasets diera
+  ventaja, Chronos-2 debería ganar.
+- **En las series recientes**, se compara cuánto empeora cada modelo de la ventana de 2022
+  (que pudo estar en su entrenamiento) a la de 2026 (posterior a los pesos de tres de los
+  siete modelos; los de Chronos-2, T0, TiRex-2 y TimesFM 3.0 cambiaron después de su
+  inicio), y se le resta
+  lo que empeora Chronos-2 synth, que solo refleja que un periodo es más difícil que otro.
+  Sobre 70 series, la pérdida adicional va de −0,2 % a +2,3 % según el modelo, y el
+  intervalo del 95 % incluye el cero en los siete.
+
+Lectura: en este piloto la fuga no se detecta, con una resolución de unos 2 o 3 puntos. No
+es poco: los cinco primeros modelos están separados por 6 puntos, así que una fuga de ese
+tamaño bastaría para cambiar su orden. Y solo vale para estos modelos y estas fuentes.
+
+Respuesta a la pregunta de Javier, entonces:
+
+1. **Promediar datasets heterogéneos sí conviene, pero no es lo que resuelve la fuga.**
+   Quita la suerte de un dataset (5.2). No quita un sesgo que comparten todos los datasets
+   conocidos (electricidad, M4, M5 o tráfico están en casi todos los corpus de entrenamiento).
+2. **Lo que la resuelve es evaluar con datos posteriores a los pesos**, y es barato: tres
+   API públicas sin cuenta dieron 71 series al día. La fecha de los pesos se lee de
+   Hugging Face (`HfApi().model_info(repo).last_modified`), así que cada fila puede decir
+   sola si su ventana es posterior.
+3. **No hay una ventana limpia para todos a la vez**: 5 de los 14 repositorios de pesos
+   cambiaron en el último mes (TiRex-2, TimesFM 3.0, ci-proto, ChakraTS y TS-ICL). La marca
+   tiene que ser por modelo, y el bloque se repite en cada versión con los meses nuevos.
+4. **Un modelo de referencia sin datos reales en la tabla** (Chronos-2 synth) deja la
+   comprobación a la vista del lector.
+5. **Decirlo en la página**, como hace ya el aviso de la guía, pero con el número.
+
+Cómo lo tratan los demás (comprobado el 2026-12-11): GIFT-Eval marca cada modelo con una
+columna de fuga declarada por su autor y deja filtrar; fev-bench sustituye el resultado de
+las tareas con fuga por el de Chronos-Bolt; algunos proveedores publican pesos aparte para
+evaluar (`NX-AI/TiRex-2-gifteval-zs`, `NX-AI/TiRex-2-fevbench`). Ya existen tres benchmarks
+con datos en vivo (Impermanent, TS-Arena y LiveHouse-TS), así que montar otro no aporta: la
+propuesta es una foto por versión, no un servicio.
+
+### 5.5 Lo que el piloto enseña sobre el coste de hacerlo
+
+- **Es viable en CPU para los modelos rápidos**: los ocho modelos y las dos suites tardaron
+  unos 25 minutos en un portátil. TabICL, TabPFN-TS y Nori, que en la guía tardan minutos
+  en un solo dataset, necesitan GPU o menos casos.
+- **Un entorno por adaptador funciona**, con el coste de sus dependencias: los tres entornos
+  de uv se crearon en minutos, pero el módulo de casos del selector arrastra LightGBM,
+  statsmodels y pyarrow. El ejecutor definitivo debería cargar los datos sin esas
+  dependencias.
+- **Memoria**: cada llamada a `backtesting_foundation` vuelve a cargar los pesos, y la copia
+  anterior solo se libera cuando pasa el recolector de basura. Con TimesFM 2.5, sin llamarlo,
+  el proceso dejó la máquina sin memoria tras 27 casos (al pararlo se liberaron unos 20 GB de
+  swap); con `gc.collect()` después de cada caso se queda en 1,4 GB. No he aislado si retiene
+  la copia skforecast o `timesfm`. Afecta a cualquier bucle sobre modelos o contextos, como
+  el de la sección "Selection of context length" de la guía, y está cerca de BUG-04 y PERF-01.
+- **Un benchmark mide el modelo y el adaptador.** Un error en un adaptador se vería como un
+  modelo malo. Antes de publicar el número de un modelo hay que comprobar que el adaptador da
+  lo mismo que la llamada directa a su backend, y conviene enseñárselo al proveedor. El
+  último puesto de TiRex-2 aquí es el primer candidato a esa comprobación.
+- **Licencias** (lectura del 2026-12-11, no es un consejo legal): solo la de ChakraTS habla
+  de publicar resultados, y lo permite citando el modelo. Las de TimesFM 3.0, TabPFN-TS y
+  TS-ICL permiten "internal benchmarking" y no dicen nada de publicarlo. La de TimeH2O no se
+  pudo leer (repositorio con acceso restringido).
+
+### 5.6 Cómo sería la página
+
+| Bloque | Contenido |
+|---|---|
+| Resumen | Grupos de modelos que no se distinguen, no un podio; cuánto mejoran al naive; el script para repetirlo con datos propios |
+| Datasets de referencia | Los casos del estudio del selector, sin exógenas, con los modelos clásicos al lado (naive estacional, LightGBM, AutoARIMA, AutoETS) |
+| Con variables conocidas de antemano | Solo los modelos que las admiten, y la diferencia con y sin ellas |
+| Datos recientes | Series posteriores a los pesos, con la fecha de los pesos de cada modelo y la referencia sintética |
+| Coste | Tiempo en CPU y en GPU, en la misma máquina |
+| Qué puedo usar | Licencia y cuenta, desde `list_adapters()` |
+| Cómo se midió | Versiones, revisión de los pesos, fecha, máquina y límites |
+
+
+## 6. Cómo llegar al usuario: páginas de entrada
+
+Qué busca cada lector y qué página le respondería. Las búsquedas son supuestos razonables,
+no datos: no he tenido acceso a Search Console ni a las estadísticas del sitio (sección 9).
+
+| Lo que busca | Página que responde | Hoy |
+|---|---|---|
+| "time series foundation models python", "zero-shot forecasting python" | La guía, más corta y con la teoría al principio | La guía, de 140 celdas |
+| "TiRex-2 python", "TimesFM 3.0 covariates example", "chronos-2 backtesting" | Fase 1: el bloque del modelo en el catálogo (`#tirex2`). Fase 3: su página, con título propio | Una sección dentro de la guía, sin título ni descripción propios |
+| "chronos vs timesfm", "best time series foundation model", "foundation model benchmark" | La página del benchmark | Una tabla al final de la guía |
+| "foundation model commercial use", "apache time series foundation model" | El catálogo, con el filtro de uso comercial | Nada: la licencia no está en la tabla |
+| "foundation model vs lightgbm", "are foundation models better than arima" | "Comparing forecasting models" y el benchmark, con los modelos clásicos al lado | "Comparing forecasting models" |
+
+Cómo lo hacen proyectos comparables (comprobado en la web el 2026-12-11; qué páginas les
+traen tráfico no se sabe):
+
+- **TimeCopilot**, el más parecido: una tabla "Model Hub" (proveedor, exógenas, intervalos,
+  licencia), 13 guías de una familia cada una ("Forecast Using the Chronos Family") y páginas
+  de "Experiments" que repiten GIFT-Eval y fev-bench con una imagen de la tabla. No trata la
+  fuga de datos ni tiene filtros.
+- **Darts**: una tabla de capacidades en la portada, una página de API por modelo y un único
+  notebook para todos. Sin benchmark.
+- **AutoGluon**: una página "Model Zoo" y un tutorial de Chronos-2; los números los delega en
+  fev-bench.
+- **sktime, GluonTS, Nixtla**: referencia de API o solo su propio modelo.
+
+Ninguno publica a la vez licencia, coste en CPU, exógenas y modelos clásicos con el mismo
+código. Ese es el hueco.
+
+Una vía fuera del sitio, sin comprobar: hay 14 proveedores, varios de ellos empresas pequeñas
+que buscan difusión (NX-AI, The Forecasting Company, Synthefy, YHat Labs, Continuous
+Intelligence). Una página por modelo con su resultado es algo que un proveedor puede enlazar
+desde su ficha de Hugging Face o su README; una sección dentro de una guía de 140 celdas, no.
+
+
+## 7. Fases propuestas
+
+| Fase | Qué | Esfuerzo | Depende de |
+|---|---|---|---|
+| 1 | Catálogo generado (`tools/docs/foundation_models/build.py`, con `--check` en la CI) y guía adelgazada: fuera las 13 secciones, la tabla HTML y la tabla comparativa. No hace falta ejecutar nada: las celdas que quedan conservan sus salidas | M | D1, D2 |
+| 2 | Benchmark: un ejecutor por adaptador sobre los entornos de `tools/foundation_compat`, los casos de `benchmarks/forecaster_finder` más los datos recientes, y la página generada desde los CSV | L | D3 a D7 |
+| 3 | Una página por modelo desde la misma fuente, con su resultado del benchmark | S, con 1 y 2 hechas | D8 |
+| 4 | Mantenimiento: repetir el benchmark en cada versión menor y cuando cambie un backend; añadir un adaptador pasa a ser su entrada en la fuente y una ejecución | XS por adaptador | 1 y 2 |
+
+La fase 1 se puede hacer sola y ya resuelve el problema de tamaño. La fase 2 es la que más
+puede atraer, y la que más cuesta mantener.
+
+
+## 8. Decisiones abiertas
+
+| ID | Pregunta | Propuesta |
+|---|---|---|
+| D1 | ¿El catálogo es una página propia o un widget dentro de la guía? | Página propia, en "Foundation Models", con la variante (b) de la sección 4 |
+| D2 | ¿Dónde viven las notas de cada adaptador para personas? | En `adapter-<nombre>.md`, en un bloque marcado que lean la página y la skill, para no tener dos textos |
+| D3 | ¿Con qué contexto se mide cada modelo? | Con el de por defecto de `FoundationModel(model_id)`, que es lo que obtiene un usuario, más una columna con un contexto común (2048) para separar el modelo de su valor por defecto |
+| D4 | ¿Qué métricas? | MASE relativo al naive estacional (media geométrica), puesto medio, casos peores que el naive, una métrica probabilística con los cuantiles 0,1 a 0,9 (comunes a todos) y el tiempo |
+| D5 | ¿En qué máquina y con qué frecuencia? | La misma máquina para todos, CPU y GPU por separado; en cada versión menor. No "en vivo": ya hay tres benchmarks así (sección 5) |
+| D6 | ¿Se publican los números de los modelos con licencia restrictiva? | Sí para los que lo permiten de forma expresa o no lo regulan; TimeH2O, pendiente de leer su licencia (sección 9). Es una lectura, no un consejo legal |
+| D7 | ¿Entran los modelos clásicos (naive estacional, LightGBM, AutoARIMA, AutoETS)? | Sí, con los resultados del estudio del selector, que usa los mismos casos |
+| D8 | ¿Una página por modelo? | Sí, en la fase 3, y antes mirar en Search Console qué búsquedas traen hoy gente a la guía |
+
+
+## 9. Sin comprobar y límites
+
+- **Qué busca la gente.** No he tenido acceso a Search Console ni a las estadísticas del
+  sitio. La tabla de búsquedas de la sección 6 es un supuesto; conviene mirarlo antes de la
+  fase 3.
+- **Ocho adaptadores sin medir** (TabICL, TabPFN-TS, Nori, TS-ICL, Timestral, TimeH2O,
+  ChakraTS y ci-proto), entre ellos los cuatro primeros de la tabla de la guía. Las
+  conclusiones de la sección 5 sobre el orden y la fuga valen para los ocho checkpoints
+  medidos.
+- **Configuración del piloto.** Un contexto de 2048 para todos (no el de por defecto de cada
+  modelo), sin exógenas en la tabla principal y una sola ejecución. Los tiempos son de un
+  portátil con otras aplicaciones abiertas y con el dispositivo que eligió cada backend: sirven
+  para el orden de magnitud, no para compararlos al segundo.
+- **La prueba de fuga** compara 2022 con 2026, cuatro años en los que las series también
+  cambian (las visitas a Wikipedia, por ejemplo). La referencia sintética corrige que un
+  periodo sea más difícil, pero no un cambio que afecte de forma distinta a cada modelo. No
+  sé qué series contiene el entrenamiento de cada modelo: la prueba mide el efecto, no la
+  causa. La demanda de España, una sola serie, queda fuera del intervalo.
+- **La fecha de los pesos** es la del último cambio del repositorio en Hugging Face, que
+  también cambia al editar la ficha. Para la página habría que leer la fecha del fichero de
+  pesos.
+- **El prototipo** reutiliza el texto de la guía y no ejecuta los scripts que genera, salvo
+  el de Chronos-2, que ejecuté y da los valores guardados en la guía. La versión real debe
+  ejecutar cada uno en el entorno de su adaptador, como hace el selector con los suyos.
+- **Licencias.** La lectura de la sección 5.5 es de un agente sobre el texto público, no un
+  consejo legal, y la de TimeH2O no se pudo leer.
+- **Indexación.** Que un buscador indexe mejor el contenido escrito en el HTML que el que
+  pinta un script es la práctica habitual, pero no lo he medido en este sitio.

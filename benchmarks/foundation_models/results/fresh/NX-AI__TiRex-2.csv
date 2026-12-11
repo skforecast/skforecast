@@ -1,0 +1,9 @@
+case,window,model,exog,n_series,n_test,steps,mase,seconds
+wiki_daily,pre,NX-AI/TiRex-2,False,40,168,14,0.7466935854720227,40.22645137499785
+wiki_daily,post,NX-AI/TiRex-2,False,40,168,14,0.7568218007902887,3.1338548750209156
+temperature_daily,pre,NX-AI/TiRex-2,False,20,168,14,1.1991826449223795,2.5854869169997983
+temperature_daily,post,NX-AI/TiRex-2,False,20,168,14,1.3045797927539504,2.256824207986938
+demand_spain_daily,pre,NX-AI/TiRex-2,False,1,168,14,0.5912492786940912,1.8803168339945842
+demand_spain_daily,post,NX-AI/TiRex-2,False,1,168,14,0.6938101577803087,1.2343247499957215
+temperature_hourly,pre,NX-AI/TiRex-2,False,10,672,24,1.6455568481700105,3.8786501249996945
+temperature_hourly,post,NX-AI/TiRex-2,False,10,672,24,1.7365481833377276,3.3040047499816865

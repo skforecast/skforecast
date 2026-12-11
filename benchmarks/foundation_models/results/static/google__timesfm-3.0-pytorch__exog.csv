@@ -1,0 +1,11 @@
+case,window,model,exog,n_series,n_test,steps,mase,seconds
+bike_sharing_hourly,,google/timesfm-3.0-pytorch,True,1,672,24,0.40124065247163854,10.486906249978347
+vic_electricity_daily,,google/timesfm-3.0-pytorch,True,1,168,28,0.258628344420106,2.296228124992922
+bike_sharing_daily,,google/timesfm-3.0-pytorch,True,1,168,28,1.0250201377576906,2.127950708993012
+bdg2_buildings_energy,,google/timesfm-3.0-pytorch,True,40,168,28,1.415572979094401,5.770859500014922
+h2o_exog_monthly,,google/timesfm-3.0-pytorch,True,1,36,12,0.569775698085179,1.6921959159953985
+bdg2_one_building,,google/timesfm-3.0-pytorch,True,1,168,28,1.4436960779375054,1.730630874983035
+m5_store_daily,,google/timesfm-3.0-pytorch,True,1,168,28,0.4401719461298236,2.210181875008857
+turbine_hourly,,google/timesfm-3.0-pytorch,True,1,672,24,3.089583460283855,7.158309958002064
+air_quality_pm25_hourly,,google/timesfm-3.0-pytorch,True,1,672,24,2.423267488698423,6.997472707997076
+m5_10_stores,,google/timesfm-3.0-pytorch,True,10,168,28,0.5968779413089697,3.856641624995973

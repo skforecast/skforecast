@@ -1,0 +1,9 @@
+case,window,model,exog,n_series,n_test,steps,mase,seconds
+wiki_daily,pre,google/timesfm-3.0-pytorch,False,40,168,14,0.712117602798281,18.433462540997425
+wiki_daily,post,google/timesfm-3.0-pytorch,False,40,168,14,0.729259792370347,18.374624791991664
+temperature_daily,pre,google/timesfm-3.0-pytorch,False,20,168,14,1.2154167569523864,10.857056416978594
+temperature_daily,post,google/timesfm-3.0-pytorch,False,20,168,14,1.3140605346620373,8.380002583988244
+demand_spain_daily,pre,google/timesfm-3.0-pytorch,False,1,168,14,0.5862008235481718,2.76704829200753
+demand_spain_daily,post,google/timesfm-3.0-pytorch,False,1,168,14,0.6471104084024429,2.4184980829886626
+temperature_hourly,pre,google/timesfm-3.0-pytorch,False,10,672,24,1.6372924626588827,11.226792333996855
+temperature_hourly,post,google/timesfm-3.0-pytorch,False,10,672,24,1.7333626859224498,12.815281416027574

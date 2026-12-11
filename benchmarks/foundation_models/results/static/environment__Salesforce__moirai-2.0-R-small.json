@@ -1,0 +1,9 @@
+{
+  "python": "3.12.13",
+  "machine": "arm",
+  "skforecast": "0.28.0",
+  "numpy": "2.5.5",
+  "pandas": "2.3.3",
+  "torch": "2.4.1",
+  "uni2ts": "2.0.0"
+}

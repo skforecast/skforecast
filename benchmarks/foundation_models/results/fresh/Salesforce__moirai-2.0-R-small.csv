@@ -1,0 +1,9 @@
+case,window,model,exog,n_series,n_test,steps,mase,seconds
+wiki_daily,pre,Salesforce/moirai-2.0-R-small,False,40,168,14,0.7621889715302859,21.380767458002083
+wiki_daily,post,Salesforce/moirai-2.0-R-small,False,40,168,14,0.7459801139138499,2.2303311669966206
+temperature_daily,pre,Salesforce/moirai-2.0-R-small,False,20,168,14,1.2401282093140749,1.3494332089903764
+temperature_daily,post,Salesforce/moirai-2.0-R-small,False,20,168,14,1.3145367144095472,1.2647176669852342
+demand_spain_daily,pre,Salesforce/moirai-2.0-R-small,False,1,168,14,0.5615753259164703,0.42862029100069776
+demand_spain_daily,post,Salesforce/moirai-2.0-R-small,False,1,168,14,0.6415745835954466,0.432924541993998
+temperature_hourly,pre,Salesforce/moirai-2.0-R-small,False,10,672,24,1.6138662220866888,1.6219780420069583
+temperature_hourly,post,Salesforce/moirai-2.0-R-small,False,10,672,24,1.7542058865151613,1.5306780420069117

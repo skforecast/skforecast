@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prototype: supported foundation models</title>
+<style>
+  :root { --fg: #1f2328; --muted: #59636e; --line: #d1d9e0; --bg: #fff; --soft: #f6f8fa;
+          --accent: #f79939; --yes: #1a7f37; --no: #9a6700; }
+  @media (prefers-color-scheme: dark) {
+    :root { --fg: #e6edf3; --muted: #9198a1; --line: #3d444d; --bg: #0d1117; --soft: #151b23;
+            --yes: #3fb950; --no: #d29922; }
+  }
+  body { font: 15px/1.55 system-ui, sans-serif; color: var(--fg); background: var(--bg);
+         max-width: 1040px; margin: 0 auto; padding: 24px 20px 80px; }
+  h1 { font-size: 26px; margin: 0 0 4px; }
+  h2 { font-size: 20px; margin: 0 0 12px; }
+  h2 small { font-weight: 400; color: var(--muted); font-size: 14px; margin-left: 6px; }
+  p.lead { color: var(--muted); margin: 0 0 20px; }
+  .banner { background: var(--soft); border-left: 4px solid var(--accent); padding: 8px 12px;
+            font-size: 13px; margin-bottom: 20px; }
+  .filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  .filters label { border: 1px solid var(--line); border-radius: 16px; padding: 4px 12px;
+                   font-size: 13px; cursor: pointer; user-select: none; }
+  .filters input { margin-right: 6px; }
+  .wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  th, td { padding: 7px 10px; border-bottom: 1px solid var(--line); text-align: left;
+           white-space: nowrap; }
+  thead th { background: var(--soft); }
+  tbody tr { cursor: pointer; }
+  tbody tr.selected { background: var(--soft); box-shadow: inset 3px 0 var(--accent); }
+  tbody tr[hidden] { display: none; }
+  a { color: inherit; }
+  .yes { color: var(--yes); font-weight: 600; }
+  .no { color: var(--no); }
+  code { font: 12.5px ui-monospace, Menlo, monospace; }
+  pre { background: var(--soft); border: 1px solid var(--line); border-radius: 8px;
+        padding: 12px 14px; overflow-x: auto; }
+  section.model { margin-top: 28px; padding-top: 20px; border-top: 1px solid var(--line); }
+  /* Without JavaScript every block is visible, one after the other */
+  .js section.model:not(.selected) { display: none; }
+  .result { background: var(--soft); border-radius: 8px; padding: 10px 14px; }
+  .notes { color: var(--muted); font-size: 14px; }
+  #count { color: var(--muted); font-size: 13px; margin: 8px 2px; }
+</style>
+</head>
+<body>
+<div class="banner">Prototype for dev/foundation_docs/PLAN.md. Table generated from
+<code>list_adapters()</code>; notes and saved results read from the current user guide.</div>
+<h1>Supported foundation models</h1>
+<p class="lead">Every model runs with the same code: only <code>model_id</code> changes.
+Filter by what you need, then click a model to see how to install and use it.</p>
+
+<div class="filters">
+  <label><input type="checkbox" data-filter="commercial">Commercial use allowed</label>
+  <label><input type="checkbox" data-filter="exog">Uses covariates</label>
+  <label><input type="checkbox" data-filter="past">Uses past-only covariates</label>
+  <label><input type="checkbox" data-filter="open">No account needed</label>
+</div>
+<div class="wrap">
+<table>
+<thead><tr><th>Model</th><th>Provider</th><th>Default <code>model_id</code></th>
+<th>Commercial use</th><th>Covariates</th><th>Past-only covariates</th>
+<th>No account needed</th><th>Default context</th><th>License</th></tr></thead>
+<tbody>
+{{rows}}
+</tbody>
+</table>
+</div>
+<p id="count"></p>
+
+{{blocks}}
+
+<script>
+  document.documentElement.classList.add("js");
+  const rows = [...document.querySelectorAll("tbody tr")];
+  const boxes = [...document.querySelectorAll("[data-filter]")];
+  function select(key) {
+    rows.forEach(r => r.classList.toggle("selected", r.dataset.key === key));
+    document.querySelectorAll("section.model").forEach(
+      s => s.classList.toggle("selected", s.id === key));
+    history.replaceState(null, "", "#" + key);
+  }
+  function filter() {
+    const active = boxes.filter(b => b.checked).map(b => b.dataset.filter);
+    let shown = 0;
+    rows.forEach(r => {
+      r.hidden = !active.every(f => r.dataset[f] === "1");
+      shown += !r.hidden;
+    });
+    document.getElementById("count").textContent = shown + " of " + rows.length + " models";
+  }
+  rows.forEach(r => r.addEventListener("click", e => { e.preventDefault(); select(r.dataset.key); }));
+  boxes.forEach(b => b.addEventListener("change", filter));
+  filter();
+  select(location.hash.slice(1) || rows[0].dataset.key);
+</script>
+</body>
+</html>

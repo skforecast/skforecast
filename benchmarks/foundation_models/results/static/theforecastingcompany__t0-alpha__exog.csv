@@ -1,0 +1,11 @@
+case,window,model,exog,n_series,n_test,steps,mase,seconds
+bike_sharing_hourly,,theforecastingcompany/t0-alpha,True,1,672,24,0.4678887308600336,3.733377124997787
+vic_electricity_daily,,theforecastingcompany/t0-alpha,True,1,168,28,0.34638033153721715,0.8103929580247495
+bike_sharing_daily,,theforecastingcompany/t0-alpha,True,1,168,28,1.0933795186322603,0.7625018339895178
+bdg2_buildings_energy,,theforecastingcompany/t0-alpha,True,40,168,28,1.5084148046393688,2.1748393749876413
+h2o_exog_monthly,,theforecastingcompany/t0-alpha,True,1,36,12,0.6285239722968673,0.6805812499951571
+bdg2_one_building,,theforecastingcompany/t0-alpha,True,1,168,28,1.7571664560637286,0.7231845000060275
+m5_store_daily,,theforecastingcompany/t0-alpha,True,1,168,28,0.5179936747528293,0.8092422499903478
+turbine_hourly,,theforecastingcompany/t0-alpha,True,1,672,24,3.07200267894456,1.8309928750095423
+air_quality_pm25_hourly,,theforecastingcompany/t0-alpha,True,1,672,24,2.606622680737755,1.6125235420186073
+m5_10_stores,,theforecastingcompany/t0-alpha,True,10,168,28,0.6604853665344419,1.4922534999786876
