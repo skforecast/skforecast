@@ -17,7 +17,8 @@ This hook does two things on every build:
   (`backtesting-1f0c9a52e3b7.png`), so its URL only changes when the figure
   does. The tag also gets `loading="lazy"` and, for PNG files, the `width` and
   `height` of the image, so the page does not move while the figures load. The
-  notebooks are not modified.
+  notebooks are not modified. It warns if a page keeps an image inside its
+  HTML, which means that the hook no longer recognizes how they are written.
 - `on_post_build` warns about the pages that are still over `WARN_BYTES`, with
   their size. What makes such a page heavy is no longer its images: look for
   the outputs of a notebook written as inline scripts (Plotly figures) or as
@@ -63,6 +64,9 @@ INLINE_IMAGE = re.compile(
     r'<img\b(?P<before>[^>]*?)\ssrc="data:image/(?P<type>png|jpeg|gif);base64,'
     r'(?P<data>[^"]+)"(?P<after>[^>]*)>'
 )
+# Any image still written inside the page after the replacement: another
+# format, other quotes or a new order of the attributes.
+LEFT_INLINE = re.compile(r"""<img\b[^>]*\ssrc=["']?data:image/""")
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 
 
@@ -101,7 +105,18 @@ def on_post_page(output, *, page, config):
 
         return f'<img{match["before"]} src="{url}"{extra}{match["after"]}>'
 
-    return INLINE_IMAGE.sub(to_file, output)
+    output = INLINE_IMAGE.sub(to_file, output)
+    left = len(LEFT_INLINE.findall(output))
+    if left:
+        logger.warning(
+            "page_weight: '%s' still has %d image(s) written inside its HTML, in a "
+            "form that this hook does not recognize (mkdocs-jupyter may have "
+            "changed its output). See tools/docs/hooks/page_weight.py",
+            page.file.src_uri,
+            left,
+        )
+
+    return output
 
 
 def on_post_build(config):
