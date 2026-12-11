@@ -2,8 +2,8 @@
 
 Read this file with `adapters-common.md`, which applies to every adapter: tunable parameters and model reload cost, handling of exog, NaN and batches of series.
 
-- **`model_id` prefix**: `soda-inria/tabicl`
-- **`allow_exog`**: `True` (known-future covariates; covariates without future values are ignored, see `adapters-common.md`)
+- **`model_id`**: starts with `soda-inria/tabicl`
+- **Covariates**: known-future (`allow_exog=True`; covariates without future values are ignored, see `adapters-common.md`)
 - **Quantiles**: any value in `(0, 1)`
 
 | Parameter           | Type   | Default  | Description                                                                      |

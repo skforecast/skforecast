@@ -2,10 +2,9 @@
 
 Read this file with `adapters-common.md`, which applies to every adapter: tunable parameters and model reload cost, handling of exog, NaN and batches of series.
 
-- **`model_id` prefix**: `google/timesfm-3.0`
-- **`allow_exog`**: `True` (past-only and known-future covariates; must be numeric, encode categoricals as numbers)
-- **`supports_past_only_covariates`**: `True`
-- **`supports_heterogeneous_covariates`**: `False` (`predict_batch` stacks the covariate arrays of the batch, so `FoundationModel` calls it once per group of series with the same exog columns)
+- **`model_id`**: starts with `google/timesfm-3.0`
+- **Covariates**: past-only and known-future; they must be numeric, encode categoricals as numbers (`allow_exog=True`, `supports_past_only_covariates=True`)
+- **Series with different covariates**: forecast in separate calls (`supports_heterogeneous_covariates=False`; `predict_batch` stacks the covariate arrays of the batch, so `FoundationModel` calls it once per group of series with the same exog columns)
 - **Quantiles**: `[0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]`
 - **Point forecast**: median (quantile `0.5`)
 

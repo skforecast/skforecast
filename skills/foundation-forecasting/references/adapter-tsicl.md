@@ -2,10 +2,10 @@
 
 Read this file with `adapters-common.md`, which applies to every adapter: tunable parameters and model reload cost, handling of exog, NaN and batches of series.
 
-- **`model_id` prefix**: `taharnbl/TS-ICL`. It only tells skforecast which model to use; the weights file is chosen with `checkpoint_version` and always downloaded from the `taharnbl/TS-ICL` Hugging Face repository.
+- **`model_id`**: starts with `taharnbl/TS-ICL`. It only tells skforecast which model to use; the weights file is chosen with `checkpoint_version` and always downloaded from the `taharnbl/TS-ICL` Hugging Face repository.
 - **Backend**: `tsicl>=0.3.0` (Python >= 3.12, torch < 2.10). An older `tsicl` raises an `ImportError` with the upgrade command when the model is loaded. Installing it can downgrade numpy, pandas and numba, so a separate environment is recommended.
-- **`allow_exog`**: `True` (past and future covariates, mirroring `ChronosAdapter`'s `past_covariates`/`future_covariates` format)
-- **`supports_past_only_covariates`**: `True`, which holds for the default checkpoint. `'tsicl-v1.ckpt'` ignores the historical columns without future values, also when they are declared in `past_only_exog`, without a warning: the forecast is the same as without them.
+- **Covariates**: past and future, mirroring `ChronosAdapter`'s `past_covariates`/`future_covariates` format (`allow_exog=True`)
+- **Past-only covariates**: supported by the default checkpoint (`supports_past_only_covariates=True`). `'tsicl-v1.ckpt'` ignores the historical columns without future values, also when they are declared in `past_only_exog`, without a warning: the forecast is the same as without them.
 - **Quantiles**: subset of a 0.01 grid in `[0.01, 0.99]` (e.g. `0.05`, `0.5`, `0.37`); other levels raise a `ValueError`
 - **Horizon**: no limit. Above 720 steps (672 with `'tsicl-v1.ckpt'`) the backend chains several passes.
 

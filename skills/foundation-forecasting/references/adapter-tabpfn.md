@@ -2,8 +2,8 @@
 
 Read this file with `adapters-common.md`, which applies to every adapter: tunable parameters and model reload cost, handling of exog, NaN and batches of series.
 
-- **`model_id` prefix**: `priorlabs/tabpfn`
-- **`allow_exog`**: `True` (known-future covariates; covariates without future values are ignored, see `adapters-common.md`)
+- **`model_id`**: starts with `priorlabs/tabpfn`
+- **Covariates**: known-future (`allow_exog=True`; covariates without future values are ignored, see `adapters-common.md`)
 - **Quantiles**: any value in `(0, 1)`
 - **Backend**: `pip install "tabpfn-time-series>=1.3"`. It depends on `gluonts`, which requires pandas 2: installing it in an environment with pandas 3 downgrades pandas to 2.3
 

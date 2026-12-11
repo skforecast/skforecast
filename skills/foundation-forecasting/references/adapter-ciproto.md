@@ -2,11 +2,10 @@
 
 Read this file with `adapters-common.md`, which applies to every adapter: tunable parameters and model reload cost, handling of exog, NaN and batches of series.
 
-- **`model_id` prefix**: `ContinuousIntelligence/ci-proto` (run locally with `continuousintelligence`)
-- **`allow_exog`**: `True` (past-only, known-future and categorical covariates)
-- **`supports_past_only_covariates`**: `True`
-- **`supports_heterogeneous_covariates`**: `True`
-- **`max_series_per_call`**: `1` (a backend call with several series makes ci-proto forecast them jointly, so `FoundationModel` calls the backend once per series, each with its own length, dates and covariates; the time grows in proportion to the number of series)
+- **`model_id`**: starts with `ContinuousIntelligence/ci-proto` (run locally with `continuousintelligence`)
+- **Covariates**: past-only, known-future and categorical (`allow_exog=True`, `supports_past_only_covariates=True`)
+- **Series with different covariates**: each series is forecast with its own covariates (`supports_heterogeneous_covariates=True`)
+- **Series per call**: one (`max_series_per_call=1`; a backend call with several series makes ci-proto forecast them jointly, so `FoundationModel` calls the backend once per series, each with its own length, dates and covariates; the time grows in proportion to the number of series)
 - **Quantiles**: `[0.1, 0.2, ..., 0.9]`; any other level raises a `ValueError`
 - **Point forecast**: median (quantile `0.5`)
 - **Horizon**: no limit

@@ -2,8 +2,8 @@
 
 Read this file with `adapters-common.md`, which applies to every adapter: tunable parameters and model reload cost, handling of exog, NaN and batches of series.
 
-- **`model_id` prefix**: `autogluon/chronos-2` or `amazon/chronos-2` (Chronos and Chronos-Bolt checkpoints are not supported)
-- **`allow_exog`**: `True` (past and future covariates)
+- **`model_id`**: starts with `autogluon/chronos-2` or `amazon/chronos-2` (Chronos and Chronos-Bolt checkpoints are not supported)
+- **Covariates**: past and future (`allow_exog=True`)
 - **Quantiles**: any value in `(0, 1)`
 
 | Parameter        | Type   | Default  | Description                                                                    |

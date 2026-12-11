@@ -2,10 +2,9 @@
 
 Read this file with `adapters-common.md`, which applies to every adapter: tunable parameters and model reload cost, handling of exog, NaN and batches of series.
 
-- **`model_id` prefix**: `mistralai/Timestral` (`Timestral-5M`, `Timestral-28M`, `Timestral-123M`, `Timestral-209M`)
-- **`allow_exog`**: `True` (past-only, known-future and categorical covariates)
-- **`supports_past_only_covariates`**: `True`
-- **`supports_heterogeneous_covariates`**: `False` (`forecast` takes the covariates of the batch as one array, so `FoundationModel` calls it once per group of series with the same exog columns, in calls of at most `max_series_per_call=50` series)
+- **`model_id`**: starts with `mistralai/Timestral` (`Timestral-5M`, `Timestral-28M`, `Timestral-123M`, `Timestral-209M`)
+- **Covariates**: past-only, known-future and categorical (`allow_exog=True`, `supports_past_only_covariates=True`)
+- **Series with different covariates**: forecast in separate calls (`supports_heterogeneous_covariates=False`; `forecast` takes the covariates of the batch as one array, so `FoundationModel` calls it once per group of series with the same exog columns, in calls of at most `max_series_per_call=50` series)
 - **Quantiles**: `[0.01, 0.05, 0.1, 0.15, ..., 0.9, 0.95, 0.99]` (21 levels); other levels raise a `ValueError`
 - **Point forecast**: median (quantile `0.5`)
 - **Backend**: `pip install "timestral @ git+https://github.com/mistralai/timestral.git"` (not on PyPI yet)

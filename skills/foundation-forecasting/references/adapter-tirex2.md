@@ -2,10 +2,9 @@
 
 Read this file with `adapters-common.md`, which applies to every adapter: tunable parameters and model reload cost, handling of exog, NaN and batches of series.
 
-- **`model_id` prefix**: `NX-AI/TiRex-2` (it also covers `NX-AI/TiRex-2-gifteval-zs`, `NX-AI/TiRex-2-gifteval-pretrain` and `NX-AI/TiRex-2-fevbench`, checkpoints released to evaluate on benchmarks without overlap with their pretraining data; the two gifteval checkpoints accept `context_length` up to 8192 and forecast up to 928 steps)
-- **`allow_exog`**: `True` (past-only and known-future numeric covariates)
-- **`supports_past_only_covariates`**: `True`
-- **`supports_heterogeneous_covariates`**: `True` (each series is passed as its own `TimeseriesType` with its own covariates, so `FoundationModel` sends every series in the same call, in calls of at most `max_series_per_call=64` series: the backend mixes the variates of all the series of a call in one attention, so its memory grows faster than linearly with the size of the call)
+- **`model_id`**: starts with `NX-AI/TiRex-2` (it also covers `NX-AI/TiRex-2-gifteval-zs`, `NX-AI/TiRex-2-gifteval-pretrain` and `NX-AI/TiRex-2-fevbench`, checkpoints released to evaluate on benchmarks without overlap with their pretraining data; the two gifteval checkpoints accept `context_length` up to 8192 and forecast up to 928 steps)
+- **Covariates**: past-only and known-future, numeric (`allow_exog=True`, `supports_past_only_covariates=True`)
+- **Series with different covariates**: forecast together (`supports_heterogeneous_covariates=True`; each series is passed as its own `TimeseriesType` with its own covariates, so `FoundationModel` sends every series in the same call, in calls of at most `max_series_per_call=64` series: the backend mixes the variates of all the series of a call in one attention, so its memory grows faster than linearly with the size of the call)
 - **Quantiles**: `[0.1, 0.2, ..., 0.9]`; other levels raise a `ValueError`
 - **Point forecast**: median (quantile `0.5`)
 - **Horizon**: at most `future_len` steps, read from the loaded checkpoint (320 for `NX-AI/TiRex-2` and `NX-AI/TiRex-2-fevbench`, 928 for the gifteval checkpoints). A longer `steps` raises a `ValueError`, because the backend would return a shorter forecast with only a log warning.

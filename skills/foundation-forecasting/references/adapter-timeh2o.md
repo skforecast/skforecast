@@ -2,10 +2,9 @@
 
 Read this file with `adapters-common.md`, which applies to every adapter: tunable parameters and model reload cost, handling of exog, NaN and batches of series.
 
-- **`model_id` prefix**: `h2oai/timeh2o` (`h2oai/timeh2o-v1`, 109M parameters, and `h2oai/timeh2o-v1-tiny`, 6M parameters, which does not use covariates: the backend ignores them with a warning)
-- **`allow_exog`**: `True` (known-future numeric and categorical covariates)
-- **`supports_past_only_covariates`**: `False`
-- **`supports_heterogeneous_covariates`**: `True` (`forecast_many` takes the covariates of each series separately, so `FoundationModel` sends every series in the same call, each with its own length and exog columns; the backend splits them into batches of about `batch_size` rows)
+- **`model_id`**: starts with `h2oai/timeh2o` (`h2oai/timeh2o-v1`, 109M parameters, and `h2oai/timeh2o-v1-tiny`, 6M parameters, which does not use covariates: the backend ignores them with a warning)
+- **Covariates**: known-future, numeric and categorical (`allow_exog=True`, `supports_past_only_covariates=False`)
+- **Series with different covariates**: forecast together (`supports_heterogeneous_covariates=True`; `forecast_many` takes the covariates of each series separately, so `FoundationModel` sends every series in the same call, each with its own length and exog columns; the backend splits them into batches of about `batch_size` rows)
 - **Quantiles**: any level in `(0, 1)`. The model predicts nine quantiles (`0.1` to `0.9`): levels between them are interpolated, and levels outside `[0.1, 0.9]` are extrapolated with a Gaussian tail
 - **Point forecast**: median (quantile `0.5`)
 - **Backend**: `pip install "h2ofm>=0.43"` (requires Python >= 3.12; versions of `h2ofm` older than 0.43 raise an `ImportError`)

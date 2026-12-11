@@ -2,10 +2,9 @@
 
 Read this file with `adapters-common.md`, which applies to every adapter: tunable parameters and model reload cost, handling of exog, NaN and batches of series.
 
-- **`model_id` prefix**: `yhatlabs/ChakraTS-OS` (`yhatlabs/ChakraTS-OS-10M`, run locally with `yhatmodels`)
-- **`allow_exog`**: `True` (past-only, known-future and categorical covariates)
-- **`supports_past_only_covariates`**: `True`
-- **`supports_heterogeneous_covariates`**: `True` (each series is passed with its own length and its own covariates, so `FoundationModel` sends every series in the same call; `yhatmodels` splits large calls into smaller passes)
+- **`model_id`**: starts with `yhatlabs/ChakraTS-OS` (`yhatlabs/ChakraTS-OS-10M`, run locally with `yhatmodels`)
+- **Covariates**: past-only, known-future and categorical (`allow_exog=True`, `supports_past_only_covariates=True`)
+- **Series with different covariates**: forecast together (`supports_heterogeneous_covariates=True`; each series is passed with its own length and its own covariates, so `FoundationModel` sends every series in the same call; `yhatmodels` splits large calls into smaller passes)
 - **Quantiles**: the 21 levels the model forecasts (`0.01`, `0.05`, every multiple of `0.05` up to `0.95`, `0.99`); any other level raises a `ValueError`
 - **Point forecast**: median (quantile `0.5`)
 - **Horizon**: no limit (horizons longer than 768 steps are forecast in blocks, each continuing from the median of the previous one)
