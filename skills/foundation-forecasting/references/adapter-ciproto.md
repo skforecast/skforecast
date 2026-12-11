@@ -7,18 +7,18 @@ Read this file with `adapters-common.md`, which applies to every adapter: tunabl
 - **`supports_past_only_covariates`**: `True`
 - **`supports_heterogeneous_covariates`**: `True`
 - **`max_series_per_call`**: `1` (a backend call with several series makes ci-proto forecast them jointly, so `FoundationModel` calls the backend once per series, each with its own length, dates and covariates; the time grows in proportion to the number of series)
-- **Supported quantiles**: `[0.1, 0.2, ..., 0.9]`; any other level raises a `ValueError`
+- **Quantiles**: `[0.1, 0.2, ..., 0.9]`; any other level raises a `ValueError`
 - **Point forecast**: median (quantile `0.5`)
 - **Horizon**: no limit
 - **Backend**: `pip install "continuousintelligence>=0.3.0"` (the first prediction downloads the two checkpoints, 1.3 GB, from the Hugging Face Hub, without an account or a token)
 
-| Parameter        | Type | Default  | Description                                                         |
-|------------------|------|----------|---------------------------------------------------------------------|
-| `model_id`       | str  | -        | HuggingFace model ID (`ContinuousIntelligence/ci-proto`). Must start with `ContinuousIntelligence/ci-proto`; any other id raises `ValueError`. |
-| `model`          | obj  | `None`   | Pre-loaded `continuousintelligence.Forecaster`. If `None`, loaded lazily on first `predict`. |
-| `context_length` | int  | `16384`  | Max historical observations kept as context. The default is the longest history read by the standard checkpoint; with a larger value, series with more than 16384 observations are forecast with the long-context checkpoint. Lower values (e.g. 2048) make long series much faster on CPU. |
-| `device`         | str  | `'auto'` | Device placement: `'auto'` (CUDA when available, otherwise CPU), `'cuda'` or `'cpu'`. The backend takes no device index (`'cuda:1'` raises a `ValueError` when the model is loaded) and does not support MPS: `'mps'` falls back to CPU with a warning. |
-| `revision`       | str  | `None`   | Revision of the Hugging Face repository (a branch, a tag or a commit hash) the weights and the inference settings are downloaded from. `None` uses the latest one; a full commit hash always gives the same weights. |
+| Parameter        | Type   | Default  | Description                                                         |
+|------------------|--------|----------|---------------------------------------------------------------------|
+| `model_id`       | str    | required | HuggingFace model ID (`ContinuousIntelligence/ci-proto`). Must start with `ContinuousIntelligence/ci-proto`; any other id raises `ValueError`. |
+| `model`          | object | `None`   | Pre-loaded `continuousintelligence.Forecaster`. If `None`, loaded on the first prediction. |
+| `context_length` | int    | `16384`  | Max historical observations kept as context. The default is the longest history read by the standard checkpoint; with a larger value, series with more than 16384 observations are forecast with the long-context checkpoint. Lower values (e.g. 2048) make long series much faster on CPU. |
+| `device`         | str    | `'auto'` | Device placement: `'auto'` (CUDA when available, otherwise CPU), `'cuda'` or `'cpu'`. The backend takes no device index (`'cuda:1'` raises a `ValueError` when the model is loaded) and does not support MPS: `'mps'` falls back to CPU with a warning. |
+| `revision`       | str    | `None`   | Revision of the Hugging Face repository (a branch, a tag or a commit hash) the weights and the inference settings are downloaded from. `None` uses the latest one; a full commit hash always gives the same weights. |
 
 For each series, columns present in its future `exog` become known covariates spanning `context + horizon`, and columns present only in its `context_exog` become past covariates. Numeric and boolean columns are passed as numbers; any other column is passed as a categorical covariate (its labels as integer codes), which the backend encodes per series. NaN in the series and in the numeric covariates are missing values; a missing label of a categorical covariate is a category of its own; infinite values raise a `ValueError` in the backend. With a `DatetimeIndex`, the backend adds calendar features derived from the dates (such as the hour of the day, the day of the week and a fixed set of holidays); for an index with a time zone they are those of UTC, not of the local time. With the settings published with the weights, the forecasts are not negative when the history has no negative values, and they are rounded to integers, quantiles included, when every observed value is an integer.
 

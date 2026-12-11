@@ -2,21 +2,21 @@
 
 Read this file with `adapters-common.md`, which applies to every adapter: tunable parameters and model reload cost, handling of exog, NaN and batches of series.
 
-- **`model_id` prefix**: `taharnbl/TS-ICL`. Used only for adapter resolution; the checkpoint is always downloaded from the `taharnbl/TS-ICL` Hugging Face repository, controlled by `checkpoint_version`.
+- **`model_id` prefix**: `taharnbl/TS-ICL`. It only tells skforecast which model to use; the weights file is chosen with `checkpoint_version` and always downloaded from the `taharnbl/TS-ICL` Hugging Face repository.
 - **Backend**: `tsicl>=0.3.0` (Python >= 3.12, torch < 2.10). An older `tsicl` raises an `ImportError` with the upgrade command when the model is loaded. Installing it can downgrade numpy, pandas and numba, so a separate environment is recommended.
 - **`allow_exog`**: `True` (past and future covariates, mirroring `ChronosAdapter`'s `past_covariates`/`future_covariates` format)
 - **`supports_past_only_covariates`**: `True`, which holds for the default checkpoint. `'tsicl-v1.ckpt'` ignores the historical columns without future values, also when they are declared in `past_only_exog`, without a warning: the forecast is the same as without them.
 - **Quantiles**: subset of a 0.01 grid in `[0.01, 0.99]` (e.g. `0.05`, `0.5`, `0.37`); other levels raise a `ValueError`
 - **Horizon**: no limit. Above 720 steps (672 with `'tsicl-v1.ckpt'`) the backend chains several passes.
 
-| Parameter              | Type | Default            | Description                                                                |
-|------------------------|------|--------------------|------------------------------------------------------------------------------|
-| `model_id`             | str  | —                  | Model ID (e.g. `taharnbl/TS-ICL`). Used only for adapter resolution.        |
-| `model`                | obj  | `None`             | Pre-instantiated `TSICL` model. If `None`, created lazily on first `predict`.|
-| `checkpoint_version`   | str  | `'tsicl-v2.ckpt'`  | Checkpoint filename downloaded from the `taharnbl/TS-ICL` Hugging Face repo. `'tsicl-v2.ckpt'` (about 354 MB) reads up to 8192 observations of context; `'tsicl-v1.ckpt'` reads up to 4096 and ignores past-only covariates. |
-| `context_length`       | int  | `4096`             | Max historical observations kept as context. The backend reads at most the maximum context of the checkpoint: a larger value is trimmed to it without a warning. |
-| `device`               | str  | `'auto'`           | Device placement: `'auto'` (CUDA if available, otherwise CPU), `'cuda'`, `'mps'`, `'cpu'`. MPS is experimental in `tsicl`, so it is used only when requested explicitly. |
-| `allow_auto_download`  | bool | `True`             | Whether to allow automatic download of the checkpoint from Hugging Face Hub. If `False` and the checkpoint is not cached, loading the model raises a `ValueError`. If `True`, `tsicl` also requests a small file of the repository on every load (a failed request is ignored). |
+| Parameter             | Type   | Default           | Description                                                                |
+|-----------------------|--------|-------------------|------------------------------------------------------------------------------|
+| `model_id`            | str    | required          | Model ID (e.g. `taharnbl/TS-ICL`). It only tells skforecast which model to use.        |
+| `model`               | object | `None`            | Pre-instantiated `TSICL` model. If `None`, created on the first prediction.|
+| `checkpoint_version`  | str    | `'tsicl-v2.ckpt'` | Checkpoint filename downloaded from the `taharnbl/TS-ICL` Hugging Face repo. `'tsicl-v2.ckpt'` (about 354 MB) reads up to 8192 observations of context; `'tsicl-v1.ckpt'` reads up to 4096 and ignores past-only covariates. |
+| `context_length`      | int    | `4096`            | Max historical observations kept as context. The backend reads at most the maximum context of the checkpoint: a larger value is trimmed to it without a warning. |
+| `device`              | str    | `'auto'`          | Device placement: `'auto'` (CUDA if available, otherwise CPU), `'cuda'`, `'mps'`, `'cpu'`. MPS is experimental in `tsicl`, so it is used only when requested explicitly. |
+| `allow_auto_download` | bool   | `True`            | Whether to allow automatic download of the checkpoint from Hugging Face Hub. If `False` and the checkpoint is not cached, loading the model raises a `ValueError`. If `True`, `tsicl` also requests a small file of the repository on every load (a failed request is ignored). |
 
 Covariates must be numeric; encode categoricals as numbers before passing them.
 

@@ -6,12 +6,12 @@ Read this file with `adapters-common.md`, which applies to every adapter: tunabl
 - **`allow_exog`**: `True` (known-future covariates; covariates without future values are ignored, see `adapters-common.md`)
 - **Quantiles**: any value in `(0, 1)`
 
-| Parameter            | Type  | Default  | Description                                                                      |
-|----------------------|-------|----------|----------------------------------------------------------------------------------|
-| `model_id`           | str   | —        | Model ID (e.g. `soda-inria/tabicl`). Used only for adapter resolution; the weights are downloaded from the `jingang/TabICL` Hugging Face repository. |
-| `model`              | obj   | `None`   | Pre-instantiated `TabICLForecaster`. If `None`, created lazily on first predict. |
-| `context_length`     | int   | `4096`   | Max historical observations kept as context.                                     |
-| `point_estimate`     | str   | `'mean'` | Point forecast method: `'mean'` or `'median'`.                                   |
-| `tabicl_config`      | dict  | `None`   | Extra kwargs forwarded to `TabICLRegressor` at inference time.                   |
-| `temporal_features`  | list  | `None`   | `TimeTransform` instances applied before inference. `None` = TabICL defaults; `[]` = disable all. |
-| `show_progress`      | bool  | `False`  | Show the backend progress bar during inference.                                  |
+| Parameter           | Type   | Default  | Description                                                                      |
+|---------------------|--------|----------|----------------------------------------------------------------------------------|
+| `model_id`          | str    | required | Model ID (e.g. `soda-inria/tabicl`). It only tells skforecast which model to use; the weights are downloaded from the `jingang/TabICL` Hugging Face repository. |
+| `model`             | object | `None`   | Pre-instantiated `TabICLForecaster`. If `None`, created on the first prediction. |
+| `context_length`    | int    | `4096`   | Max historical observations kept as context.                                     |
+| `point_estimate`    | str    | `'mean'` | Point forecast method: `'mean'` or `'median'`.                                   |
+| `tabicl_config`     | dict   | `None`   | Extra arguments passed to `TabICLRegressor` at inference time.                   |
+| `temporal_features` | list   | `None`   | `TimeTransform` instances applied before inference. `None` = TabICL defaults; `[]` = disable all. |
+| `show_progress`     | bool   | `False`  | Show the backend progress bar during inference.                                  |

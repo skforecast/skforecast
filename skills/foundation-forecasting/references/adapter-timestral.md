@@ -6,17 +6,17 @@ Read this file with `adapters-common.md`, which applies to every adapter: tunabl
 - **`allow_exog`**: `True` (past-only, known-future and categorical covariates)
 - **`supports_past_only_covariates`**: `True`
 - **`supports_heterogeneous_covariates`**: `False` (`forecast` takes the covariates of the batch as one array, so `FoundationModel` calls it once per group of series with the same exog columns, in calls of at most `max_series_per_call=50` series)
-- **Supported quantiles**: `[0.01, 0.05, 0.1, 0.15, ..., 0.9, 0.95, 0.99]` (21 levels); other levels raise a `ValueError`
+- **Quantiles**: `[0.01, 0.05, 0.1, 0.15, ..., 0.9, 0.95, 0.99]` (21 levels); other levels raise a `ValueError`
 - **Point forecast**: median (quantile `0.5`)
 - **Backend**: `pip install "timestral @ git+https://github.com/mistralai/timestral.git"` (not on PyPI yet)
 
-| Parameter        | Type | Default  | Description                                                         |
-|------------------|------|----------|---------------------------------------------------------------------|
-| `model_id`       | str  | —        | HuggingFace model ID (e.g. `mistralai/Timestral-28M`). Must start with `mistralai/Timestral`; any other id raises `ValueError`. |
-| `model`          | obj  | `None`   | Pre-loaded `TimestralForecaster`. If `None`, loaded lazily on first `predict`. |
-| `context_length` | int  | `4096`   | Max historical observations kept as context (the model accepts up to 32,768). |
-| `device`         | str  | `'auto'` | Device placement: `'auto'` (CUDA > MPS > CPU), `'cuda'`, `'cpu'`. MPS is not supported by timestral: `'mps'` (or `'auto'` on Apple Silicon without CUDA) falls back to CPU with a warning. |
-| `predict_kwargs` | dict | `None`   | Extra kwargs forwarded to `forecast` (`symmetric_averaging`, default `True`, and `clip_nonnegative`, default `True`). |
+| Parameter        | Type   | Default  | Description                                                         |
+|------------------|--------|----------|---------------------------------------------------------------------|
+| `model_id`       | str    | required | HuggingFace model ID (e.g. `mistralai/Timestral-28M`). Must start with `mistralai/Timestral`; any other id raises `ValueError`. |
+| `model`          | object | `None`   | Pre-loaded `TimestralForecaster`. If `None`, loaded on the first prediction. |
+| `context_length` | int    | `4096`   | Max historical observations kept as context (the model accepts up to 32,768). |
+| `device`         | str    | `'auto'` | Device placement: `'auto'` (CUDA > MPS > CPU), `'cuda'`, `'cpu'`. MPS is not supported by timestral: `'mps'` (or `'auto'` on Apple Silicon without CUDA) falls back to CPU with a warning. |
+| `predict_kwargs` | dict   | `None`   | Extra arguments passed to `forecast` (`symmetric_averaging`, default `True`, and `clip_nonnegative`, default `True`). |
 
 For each series, columns present in its future `exog` become known covariates spanning `context + horizon`, and columns present only in its `context_exog` become past covariates. Numeric and boolean columns are passed as numeric covariates; any other column is passed as a categorical covariate (the adapter maps its labels to integer codes per series). Series of different lengths are left-padded with NaN by `FoundationModel`, which Timestral treats as missing values.
 
