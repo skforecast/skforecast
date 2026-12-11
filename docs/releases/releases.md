@@ -54,7 +54,7 @@ The main changes in this release are:
 
     + <code>[TSICLAdapter]</code>: upgrade the backend with `pip install -U "tsicl>=0.3.0"` (it can downgrade numpy, pandas and numba). The forecasts change with the new backend, which also rounds the forecasts of integer series and clips at 0 those of non-negative series, and with the new default checkpoint, `tsicl-v2.ckpt`. It is downloaded on first use: with `allow_auto_download=False`, download it first or pass `checkpoint_version='tsicl-v1.ckpt'`.
 
-    + <code>[ForecasterFoundation]</code>: predicting without the future values of an exogenous variable passed to `fit` issues a <code>[MissingExogWarning]</code>, with every model that uses exogenous variables. The predictions do not change. If the variable is not known in advance, declare it with `FoundationModel(..., past_only_exog=[...])`.
+    + <code>[ForecasterFoundation]</code>: predicting without the future values of an exogenous variable passed to `fit` issues a <code>[MissingExogWarning]</code>, with every model that uses exogenous variables. The predictions do not change. If the variable is not known in advance, declare it with `FoundationModel(..., past_only_exog=[...])`. A series whose last `context_length` observations are all NaN gets NaN predictions, with a <code>[MissingValuesWarning]</code>, instead of meaningless values or, with some models, an error for the whole call; if no series to predict has observed values, the prediction methods raise a `ValueError`.
 
     + <code>[ForecasterRnn]</code>: each `fit` starts from the initial weights, so the results of repeated fits and of backtesting with refit change; use `warm_start=True` to keep chaining the fits. Forecasters saved with previous versions still predict, but must be created again to fit them, backtest them with `initial_train_size` or call `set_params`. ([#1515](https://github.com/skforecast/skforecast/pull/1515))
 
@@ -250,6 +250,8 @@ The main changes in this release are:
 + The `ImportError` of <code>[TabICLAdapter]</code> when `tabicl` is not installed suggested `pip install tabicl[forecast]`, which fails in zsh (the default shell of macOS). The package is now quoted: `pip install "tabicl[forecast]"`. ([#1588](https://github.com/skforecast/skforecast/pull/1588))
 
 + <code>[TSICLAdapter]</code> with `device='cpu'` on a machine with CUDA ran the model in bfloat16 on the CPU with `tsicl` 0.3.0, about 5 times slower and with different forecasts than on a machine without CUDA. The model is now loaded in float32 when the device is not CUDA. ([#1589](https://github.com/skforecast/skforecast/pull/1589))
+
++ <code>[ForecasterFoundation]</code> and <code>[FoundationModel]</code> sent to the model, without a warning, the series whose context had no observed value (the last `context_length` observations all NaN): depending on the model, their predictions were meaningless or the whole call failed. Those series are no longer sent: their predictions are NaN and a <code>[MissingValuesWarning]</code> names them, the other series are predicted as usual, and a `ValueError` is raised if no series to predict has observed values. <code>[backtesting_foundation]</code> already left them out. ([#1595](https://github.com/skforecast/skforecast/pull/1595))
 
 *Display in notebooks and console*
 

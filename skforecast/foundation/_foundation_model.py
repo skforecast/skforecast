@@ -35,6 +35,7 @@ from ..utils import (
     check_preprocess_exog_multiseries,
     align_series_and_exog_multiseries,
     expand_index,
+    _find_stack_level,
     _escape_control_chars,
     _escape_html,
     get_style_repr_html,
@@ -1310,6 +1311,16 @@ class FoundationModel:
         series. The index of the predictions is built from the unpadded
         context.
 
+        A series whose context has no observed value (the observations used
+        as context, the last `context_length` at most, are all NaN) is not
+        sent to the adapter: its rows are returned with NaN in every
+        prediction column and a `MissingValuesWarning` names it (the first
+        5 series and the number of the remaining ones). Its future `exog` is
+        neither aligned nor validated. If none of the series to predict has
+        observed values in its context, a `ValueError` is raised. This
+        applies after the `levels` filter and on every path, also with
+        `check_inputs=False`.
+
         """
 
         if not self.is_fitted and context is None:
@@ -1379,6 +1390,51 @@ class FoundationModel:
                     series_name: context_exog.get(series_name)
                     for series_name in requested_levels
                 }
+
+        # Series without observed values in their context are not sent to the
+        # adapter: a model has nothing to forecast from, and what a backend
+        # returns for an all-NaN input is arbitrary. Their rows are returned
+        # with NaN. The check comes after the `levels` filter, so a series
+        # that is not requested does not warn, and before the exog block, so
+        # their future exog is neither aligned nor validated.
+        series_names_out = series_names_in
+        series_without_obs = [
+            series_name
+            for series_name in series_names_in
+            if context[series_name].count() == 0
+        ]
+        if series_without_obs:
+            if len(series_without_obs) == len(series_names_in):
+                raise ValueError(
+                    f"None of the series to predict has observed values in its "
+                    f"context: the observations used as context (the last "
+                    f"`context_length`={self.context_length} at most) are all "
+                    f"NaN. Use a larger `context_length` or impute the series."
+                )
+            # NOTE: Only the first series are listed, so that the message
+            # stays readable with many series. The NaN rows of the output
+            # identify all of them.
+            max_series = 5
+            n_more = len(series_without_obs) - max_series
+            series_repr = str(series_without_obs[:max_series])
+            if n_more > 0:
+                series_repr += f" and {n_more} more"
+            warnings.warn(
+                f"Series {series_repr} have no observed values in their "
+                f"context: the observations used as context (the last "
+                f"`context_length`={self.context_length} at most) are all NaN. "
+                f"They are not sent to the model and their predictions are NaN. "
+                f"Use a larger `context_length`, impute them or exclude them "
+                f"with `levels`.",
+                MissingValuesWarning,
+                stacklevel=_find_stack_level(),
+            )
+            series_without_obs = set(series_without_obs)
+            series_names_in = [
+                series_name
+                for series_name in series_names_in
+                if series_name not in series_without_obs
+            ]
 
         # Future exog
         if not self.allow_exog:
@@ -1506,11 +1562,12 @@ class FoundationModel:
                 )
             )
 
-        # Build long-format DataFrame from raw predictions
-        n_series = len(series_names_in)
+        # Build long-format DataFrame from raw predictions, with every
+        # requested series: those not sent to the adapter keep their rows.
+        n_series = len(series_names_out)
         per_series_indices = [
             expand_index(context[series_name].index, steps=steps)
-            for series_name in series_names_in
+            for series_name in series_names_out
         ]
 
         if n_series == 1:
@@ -1524,7 +1581,7 @@ class FoundationModel:
                 if isinstance(per_series_indices[0], pd.DatetimeIndex)
                 else pd.Index(idx_arr)
             )
-        level_col = np.tile(series_names_in, steps)
+        level_col = np.tile(series_names_out, steps)
 
         col_names = ["pred"] if quantiles is None else [f"q_{q}" for q in quantiles]
         n_cols = len(col_names)
@@ -1532,8 +1589,11 @@ class FoundationModel:
         # to step-major (steps*n_series, n_cols), one allocation instead of one
         # per quantile, and the ravel order matches level_col / long_index.
         pred_matrix = np.empty((steps, n_series, n_cols), dtype=np.float64)
-        for i, series_name in enumerate(series_names_in):
-            pred_matrix[:, i, :] = raw_predictions[series_name]
+        for i, series_name in enumerate(series_names_out):
+            if series_name in series_without_obs:
+                pred_matrix[:, i, :] = np.nan
+            else:
+                pred_matrix[:, i, :] = raw_predictions[series_name]
         pred_matrix = pred_matrix.reshape(steps * n_series, n_cols)
         predictions: dict[str, np.ndarray] = {"level": level_col}
         for j, col in enumerate(col_names):

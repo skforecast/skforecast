@@ -1386,3 +1386,314 @@ def test_predict_output_when_model_has_no_past_only_exog_attribute():
     assert m.past_only_exog is None
     assert m.get_params()["past_only_exog"] is None
     pd.testing.assert_frame_equal(m.predict(steps=3), expected)
+
+
+# Tests predict: series without observed values in their context
+# ==============================================================================
+_NO_OBS_INDEX = pd.date_range("2024-01-01", periods=8, freq="D")
+_NO_OBS_FUTURE_INDEX = pd.date_range("2024-01-09", periods=2, freq="D")
+_NO_OBS_PATHS = ["fit", "context", "check_inputs_False"]
+
+
+def _make_inputs_without_observations(series_names, names_without_obs):
+    """
+    Daily series of 8 observations with one exog column and its future
+    values. The last 4 observations of the series in `names_without_obs`
+    are NaN, so with `context_length=4` their context has no observed value.
+    """
+    values = np.arange(8, dtype=float)
+    values_without_obs = values.copy()
+    values_without_obs[4:] = np.nan
+    series = {
+        series_name: pd.Series(
+            values_without_obs if series_name in names_without_obs else values,
+            index=_NO_OBS_INDEX,
+            name=series_name,
+        )
+        for series_name in series_names
+    }
+    series_exog = {
+        series_name: pd.DataFrame({"a": values}, index=_NO_OBS_INDEX)
+        for series_name in series_names
+    }
+    exog = {
+        series_name: pd.DataFrame({"a": [8.0, 9.0]}, index=_NO_OBS_FUTURE_INDEX)
+        for series_name in series_names
+    }
+
+    return series, series_exog, exog
+
+
+def _predict_by_path(model, path, series, series_exog, exog, **kwargs):
+    """
+    Predict through one of the three entry paths: the context stored in
+    `fit` ('fit'), the `context` argument ('context'), and the `context`
+    argument without input checks ('check_inputs_False'), where the caller
+    trims the context to `context_length` as backtesting does.
+    """
+    if path == "fit":
+        model.fit(series=series, exog=series_exog)
+        return model.predict(exog=exog, **kwargs)
+    if path == "context":
+        return model.predict(
+            context=series, context_exog=series_exog, exog=exog, **kwargs
+        )
+    n = model.context_length
+
+    return model.predict(
+        context      = {name: values.iloc[-n:] for name, values in series.items()},
+        context_exog = {name: df.iloc[-n:] for name, df in series_exog.items()},
+        exog         = exog,
+        check_inputs = False,
+        **kwargs,
+    )
+
+
+def _no_observations_warnings(record):
+    """
+    Warnings about series without observed values in their context in a list
+    of recorded warnings.
+    """
+    return [
+        w for w in record
+        if "have no observed values in their context" in str(w.message)
+    ]
+
+
+@pytest.mark.parametrize(
+    "quantiles",
+    [None, [0.1, 0.5, 0.9]],
+    ids=lambda quantiles: f"quantiles: {quantiles}",
+)
+@pytest.mark.parametrize("path", _NO_OBS_PATHS, ids=lambda path: f"path: {path}")
+def test_predict_output_NaN_and_MissingValuesWarning_when_context_has_no_observations(
+    monkeypatch, path, quantiles
+):
+    """
+    Test that, on the three entry paths, a series whose context has no
+    observed value is not sent to the adapter (nor its exog), its rows are
+    returned in their position with NaN in every prediction column, and one
+    MissingValuesWarning that points to the caller names it.
+    """
+    series, series_exog, exog = _make_inputs_without_observations(
+        series_names=["s1", "s2", "s3"], names_without_obs=["s2"]
+    )
+    m = FoundationModel("autogluon/chronos-2-small", context_length=4)
+    calls = _stub_adapter_predict(monkeypatch, m)
+
+    with warnings.catch_warnings(record=True) as record:
+        warnings.simplefilter("always")
+        predictions = _predict_by_path(
+            m, path, series, series_exog, exog, steps=2, quantiles=quantiles
+        )
+
+    record = _no_observations_warnings(record)
+    assert len(record) == 1
+    assert issubclass(record[0].category, MissingValuesWarning)
+    assert str(record[0].message).startswith(
+        "Series ['s2'] have no observed values in their context: the "
+        "observations used as context (the last `context_length`=4 at most) "
+        "are all NaN. They are not sent to the model and their predictions "
+        "are NaN. Use a larger `context_length`, impute them or exclude them "
+        "with `levels`."
+    )
+    assert record[0].filename == __file__
+    assert len(calls) == 1
+    for argument in ["context", "context_exog", "exog"]:
+        assert list(calls[0][argument]) == ["s1", "s3"]
+    columns = ["pred"] if quantiles is None else ["q_0.1", "q_0.5", "q_0.9"]
+    expected = pd.DataFrame(
+        {
+            "level": ["s1", "s2", "s3"] * 2,
+            **{col: [0.0, np.nan, 0.0] * 2 for col in columns},
+        },
+        index=_NO_OBS_FUTURE_INDEX.repeat(3),
+    )
+    pd.testing.assert_frame_equal(predictions, expected)
+
+
+@pytest.mark.parametrize(
+    "series_names",
+    [["s1"], ["s1", "s2"]],
+    ids=lambda series_names: f"series: {series_names}",
+)
+@pytest.mark.parametrize("path", _NO_OBS_PATHS, ids=lambda path: f"path: {path}")
+def test_predict_ValueError_when_no_series_has_observations_in_context(
+    monkeypatch, path, series_names
+):
+    """
+    Test that predict raises a ValueError, without calling the adapter, when
+    the context of every series to predict (one or several) has no observed
+    value.
+    """
+    series, series_exog, exog = _make_inputs_without_observations(
+        series_names=series_names, names_without_obs=series_names
+    )
+    m = FoundationModel("autogluon/chronos-2-small", context_length=4)
+    calls = _stub_adapter_predict(monkeypatch, m)
+
+    err_msg = re.escape(
+        "None of the series to predict has observed values in its context: "
+        "the observations used as context (the last `context_length`=4 at "
+        "most) are all NaN. Use a larger `context_length` or impute the series."
+    )
+    with pytest.raises(ValueError, match=err_msg):
+        _predict_by_path(m, path, series, series_exog, exog, steps=2)
+
+    assert calls == []
+
+
+def test_predict_levels_when_context_has_no_observations(monkeypatch):
+    """
+    Test that a series without observed values in its context does not warn
+    when `levels` excludes it, keeps its position among the requested levels
+    when it is included, and raises a ValueError when it is the only
+    requested level.
+    """
+    series, series_exog, exog = _make_inputs_without_observations(
+        series_names=["s1", "s2", "s3"], names_without_obs=["s2"]
+    )
+    m = FoundationModel("autogluon/chronos-2-small", context_length=4)
+    calls = _stub_adapter_predict(monkeypatch, m)
+    m.fit(series=series, exog=series_exog)
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        predictions = m.predict(steps=2, levels=["s3", "s1"], exog=exog)
+
+    assert predictions["level"].tolist() == ["s3", "s1"] * 2
+    assert predictions["pred"].notna().all()
+
+    warn_msg = re.escape("Series ['s2'] have no observed values in their context")
+    with pytest.warns(MissingValuesWarning, match=warn_msg):
+        predictions = m.predict(steps=2, levels=["s3", "s2"], exog=exog)
+
+    assert list(calls[-1]["context"]) == ["s3"]
+    assert predictions["level"].tolist() == ["s3", "s2"] * 2
+    assert predictions["pred"].isna().tolist() == [False, True] * 2
+
+    n_calls = len(calls)
+    err_msg = re.escape("None of the series to predict has observed values")
+    with pytest.raises(ValueError, match=err_msg):
+        m.predict(steps=2, levels="s2", exog=exog)
+
+    assert len(calls) == n_calls
+
+
+def test_predict_does_not_check_exog_of_series_without_observations(monkeypatch):
+    """
+    Test that the future exog of a series without observed values in its
+    context is neither aligned nor validated: a column with no history and
+    missing timestamps, which raise an error and a warning in a series that
+    is predicted, are not reported.
+    """
+    series, series_exog, exog = _make_inputs_without_observations(
+        series_names=["s1", "s2"], names_without_obs=["s2"]
+    )
+    exog["s2"] = pd.DataFrame(
+        {"no_history": [1.0]}, index=_NO_OBS_FUTURE_INDEX[:1]
+    )
+    m = FoundationModel("autogluon/chronos-2-small", context_length=4)
+    calls = _stub_adapter_predict(monkeypatch, m)
+    m.fit(series=series, exog=series_exog)
+
+    with warnings.catch_warnings(record=True) as record:
+        warnings.simplefilter("always")
+        predictions = m.predict(steps=2, exog=exog)
+
+    assert len(record) == 1
+    assert len(_no_observations_warnings(record)) == 1
+    assert list(calls[0]["exog"]) == ["s1"]
+    assert predictions["pred"].isna().tolist() == [False, True] * 2
+
+
+def test_predict_series_without_observations_are_left_out_before_NaN_check(
+    monkeypatch
+):
+    """
+    Test that, when the adapter declares supports_nan_in_series=False, a
+    series without observed values in its context is left out with its
+    warning instead of raising the ValueError of the NaN check, which still
+    applies to the series that are sent to the adapter.
+    """
+    series, _, _ = _make_inputs_without_observations(
+        series_names=["s1", "s2"], names_without_obs=["s2"]
+    )
+    m = FoundationModel("autogluon/chronos-2-small", context_length=4)
+    monkeypatch.setattr(m.adapter, "supports_nan_in_series", False)
+    calls = _stub_adapter_predict(monkeypatch, m)
+
+    warn_msg = re.escape("Series ['s2'] have no observed values in their context")
+    with pytest.warns(MissingValuesWarning, match=warn_msg):
+        predictions = m.predict(steps=2, context=series)
+
+    assert list(calls[0]["context"]) == ["s1"]
+    assert predictions["pred"].isna().tolist() == [False, True] * 2
+
+    series["s1"] = series["s1"].copy()
+    series["s1"].iloc[-1] = np.nan
+    err_msg = re.escape("Series with NaN: ['s1'].")
+    with pytest.warns(MissingValuesWarning, match=warn_msg):
+        with pytest.raises(ValueError, match=err_msg):
+            m.predict(steps=2, context=series)
+
+    assert len(calls) == 1
+
+
+def test_predict_MissingValuesWarning_lists_first_series_without_observations(
+    monkeypatch
+):
+    """
+    Test that the warning lists the first 5 series without observed values
+    in their context and the number of the remaining ones.
+    """
+    series_names = [f"s{i}" for i in range(8)]
+    series, series_exog, exog = _make_inputs_without_observations(
+        series_names=series_names, names_without_obs=series_names[1:]
+    )
+    m = FoundationModel("autogluon/chronos-2-small", context_length=4)
+    _stub_adapter_predict(monkeypatch, m)
+
+    warn_msg = re.escape(
+        "Series ['s1', 's2', 's3', 's4', 's5'] and 2 more have no observed "
+        "values in their context"
+    )
+    with pytest.warns(MissingValuesWarning, match=warn_msg):
+        predictions = m.predict(steps=2, context=series)
+
+    assert predictions["pred"].isna().tolist() == ([False] + [True] * 7) * 2
+
+
+@pytest.mark.parametrize(
+    "model_id, fake_model, max_series_per_call, expected_calls",
+    [
+        ("theforecastingcompany/t0-alpha", FakeT0Forecaster, None, [["s1", "s3"]]),
+        ("mistralai/Timestral-28M", FakeTimestralForecaster, 1, [["s1"], ["s3"]]),
+    ],
+    ids=lambda value: f"{value}",
+)
+def test_predict_pads_and_chunks_only_series_with_observations(
+    monkeypatch, model_id, fake_model, max_series_per_call, expected_calls
+):
+    """
+    Test that a series without observed values in its context does not take
+    part in the left-padding of the context (T0) nor in the chunks of
+    max_series_per_call series (Timestral): the backend only receives the
+    other series, and their predictions are not NaN.
+    """
+    series, series_exog, exog = _make_inputs_without_observations(
+        series_names=["s1", "s2", "s3"], names_without_obs=["s2"]
+    )
+    m = FoundationModel(model_id, model=fake_model(), context_length=4)
+    if max_series_per_call is not None:
+        monkeypatch.setattr(m.adapter, "max_series_per_call", max_series_per_call)
+    calls = _record_adapter_predict(monkeypatch, m)
+    m.fit(series=series, exog=series_exog)
+
+    warn_msg = re.escape("Series ['s2'] have no observed values in their context")
+    with pytest.warns(MissingValuesWarning, match=warn_msg):
+        predictions = m.predict(steps=2, exog=exog)
+
+    assert [list(call["context"]) for call in calls] == expected_calls
+    assert predictions["level"].tolist() == ["s1", "s2", "s3"] * 2
+    assert predictions["pred"].isna().tolist() == [False, True, False] * 2

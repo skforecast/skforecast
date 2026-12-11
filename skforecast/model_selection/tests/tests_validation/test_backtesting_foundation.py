@@ -1536,7 +1536,8 @@ def test_output_backtesting_foundation_series_skipped_when_context_window_all_na
     20..37 and `context_length=10`, so its fold 0 context is entirely NaN),
     that it is predicted in the later folds once its context has values, and
     that a MissingValuesWarning names it, also when the fold is skipped
-    because it was the only level to predict.
+    because it was the only level to predict. The series is skipped before
+    calling `predict`, which therefore does not warn about it.
     """
     _s5_values = np.arange(100, 150, dtype=float)
     _s5_values[20:38] = np.nan
@@ -1554,7 +1555,7 @@ def test_output_backtesting_foundation_series_skipped_when_context_window_all_na
     warn_msg = re.escape(
         "  - No observed values in the context window: 's5' (folds 0)."
     )
-    with pytest.warns(MissingValuesWarning, match=warn_msg):
+    with pytest.warns(MissingValuesWarning, match=warn_msg) as record:
         metric, backtest_predictions = backtesting_foundation(
             forecaster=forecaster,
             series=series_dict_nan_context,
@@ -1565,6 +1566,10 @@ def test_output_backtesting_foundation_series_skipped_when_context_window_all_na
             show_progress=False,
         )
 
+    assert not any(
+        "have no observed values in their context" in str(w.message)
+        for w in record
+    )
     expected_metric = pd.DataFrame(
         {"levels": ["s1", "s5"], "mean_absolute_error": [43.0, 144.5]}
     )

@@ -319,6 +319,7 @@ automatically to the last `context_length` observations.
 11. **Skipping the reference of the adapter in use**: it holds the behavior of that backend that changes the forecast, or its cost, without raising an error. Two cases give misleading results:
     - Timestral and TimeH2O with a known covariate that is constant over the context and changes over the horizon (a price that has not moved, or a 0/1 indicator that is 0 over the whole context): the upper quantiles, and sometimes the median, can become very large (`FeatureOutOfRangeWarning`), and the first steps of the forecast depend on `steps`. See [adapter-timestral.md](references/adapter-timestral.md) and [adapter-timeh2o.md](references/adapter-timeh2o.md).
     - ci-proto with a `context_length` above 16384: series longer than that are forecast with a second checkpoint, which has other weights, with no warning. See [adapter-ciproto.md](references/adapter-ciproto.md).
+12. **Predicting a series whose last `context_length` observations are all NaN**: the model has nothing to forecast from, so the series is not sent to it and its predictions are NaN, with a `MissingValuesWarning` that names it (a `ValueError` if no series to predict has observed values in its context). Use a larger `context_length`, impute the series or exclude it with `levels`.
 
 ## References
 
