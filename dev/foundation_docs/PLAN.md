@@ -510,7 +510,7 @@ es una propuesta, por valorar:
 | Paso | Qué | Por qué en ese lugar | Necesita de Javier |
 |---|---|---|---|
 | 1, hecho (2026-12-11) | T2: una página de la API por adaptador, con el nombre del modelo en el título | Es pequeña, no depende del benchmark y fija las URL a las que enlazarán el catálogo y la página del benchmark. Quita el único aviso del build (`api/FoundationModel.html`, 1,82 MB) | Su prompt con el encargo completo |
-| 2 | Decidir D8 (¿una página por modelo?) | Con las páginas de la API hechas se ve si sobra. Propuesta: no hacerla, y llevar el resultado de cada modelo a su bloque del catálogo | D8 |
+| 2, hecho (2026-12-11) | Decidir D8 (¿una página por modelo?) | Decidido: no se hace; el resultado de cada modelo va a su bloque del catálogo | |
 | 3 | Fase 2: el benchmark (ejecutores, entornos por adaptador, ejecución y página) | Es lo más largo y lo único con tiempo de máquina. En esos entornos se ejecutan también los 8 scripts del catálogo que faltan | D3 a D7 |
 | 4 | Resultado de cada modelo en el catálogo (lo que queda de la fase 3) y enlaces entre guía, catálogo y benchmark | Depende de los pasos 2 y 3 | |
 | 5 | T1: la frase con el enlace al artículo | La frase dice qué añade el artículo, y eso se sabe cuando la guía y el benchmark tienen su contenido final | |
@@ -534,7 +534,7 @@ para después de publicar.
 | D5 | ¿En qué máquina y con qué frecuencia? | La misma máquina para todos, CPU y GPU por separado; en cada versión menor. No "en vivo": ya hay tres benchmarks así (sección 5) |
 | D6 | ¿Se publican los números de los modelos con licencia restrictiva? | Sí para los que lo permiten de forma expresa o no lo regulan; TimeH2O, pendiente de leer su licencia (sección 9). Es una lectura, no un consejo legal |
 | D7 | ¿Entran los modelos clásicos (naive estacional, LightGBM, AutoARIMA, AutoETS)? | Sí, con los resultados del estudio del selector, que usa los mismos casos |
-| D8 | ¿Una página por modelo? | Por decidir después de T2 (sección 7.2): las páginas de la API por adaptador llevarán el nombre del modelo en el título y pueden hacerla innecesaria. Antes, mirar en Search Console qué búsquedas traen hoy gente a la guía |
+| D8 | ¿Una página por modelo? | **Decidida (2026-12-11): no se hace.** Cada modelo tiene ya su bloque en el catálogo y su página de la API, con el nombre del modelo en el título; una tercera página repetiría el catálogo. El resultado del benchmark de cada modelo va a su bloque del catálogo. Se puede retomar si las páginas de la API no aparecen en las búsquedas por nombre de modelo |
 | D9 | ¿Se fusiona esta rama con la fase 1 y T1, o espera a la fase 2? | **Decidida (2026-12-11): todo en esta rama y en una sola PR**, también T2, y todo sale con la 0.28.0. Orden en la sección 7.3 |
 
 
