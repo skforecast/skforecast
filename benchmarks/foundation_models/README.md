@@ -108,6 +108,8 @@ python fresh_data.py                                  # a few minutes
 python summarize.py
 ```
 
-`pilot.py` calls the garbage collector after every case: each backtesting
-loads the weights again, and without it the copies of the previous cases stay
-in memory (a run of TimesFM 2.5 took about 20 GB before it was stopped).
+`pilot.py` calls the garbage collector after every case. It creates a new
+forecaster per case, and the weights of TimesFM 2.5 are not freed when the
+previous one is deleted: `compile()` of `timesfm` 3.0.1 stores in the model a
+function that refers to it, a cycle that only the garbage collector breaks. A
+run without that call was stopped when the machine ran out of memory.

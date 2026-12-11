@@ -18,8 +18,9 @@ run writes `results/<suite>/<model>[__exog].csv` (one row per case) and
 `results/<suite>/detail/` (one row per series), case by case: a second run
 continues after the last case written.
 
-Memory: each backtesting loads the weights again, and the previous copy is
-only freed by the garbage collector, so it is called after every case. As a
+Memory: every case creates a new forecaster, and with some backends (TimesFM
+2.5) the weights of the previous one are only freed by the garbage collector,
+so it is called after every case. As a
 safeguard, the process stops itself (exit code 3) above `--max-rss-gb`; run it
 again to continue. `run.sh` does both.
 

@@ -274,12 +274,16 @@ propuesta es una foto por versión, no un servicio.
   de uv se crearon en minutos, pero el módulo de casos del selector arrastra LightGBM,
   statsmodels y pyarrow. El ejecutor definitivo debería cargar los datos sin esas
   dependencias.
-- **Memoria**: cada llamada a `backtesting_foundation` vuelve a cargar los pesos, y la copia
-  anterior solo se libera cuando pasa el recolector de basura. Con TimesFM 2.5, sin llamarlo,
-  el proceso dejó la máquina sin memoria tras 27 casos (al pararlo se liberaron unos 20 GB de
-  swap); con `gc.collect()` después de cada caso se queda en 1,4 GB. No he aislado si retiene
-  la copia skforecast o `timesfm`. Afecta a cualquier bucle sobre modelos o contextos, como
-  el de la sección "Selection of context length" de la guía, y está cerca de BUG-04 y PERF-01.
+- **Memoria**: el piloto crea un forecaster nuevo por caso, y con TimesFM 2.5 los pesos del
+  anterior no se liberan al borrarlo. La causa está en `timesfm` (3.0.1), no en skforecast:
+  su `compile()` guarda en el modelo una función que lo referencia, y ese ciclo solo lo
+  deshace el recolector de basura, que no llegó a pasar en 10 iteraciones seguidas (10
+  copias de los pesos vivas). Ocurre igual al cambiar `context_length` con `set_params`, que
+  es lo que hace `bayesian_search_foundation` en cada trial. Con Chronos-2, TimesFM 3.0, T0 y
+  TiRex-2 los pesos se liberan al momento; con Moirai hay otro ciclo (de Lightning), pero el
+  recolector lo deshace a tiempo. Llamar a `gc.collect()` justo antes de cargar pesos lo
+  deja en una copia y cuesta 60 ms (medido el 2026-12-11). Los otros ocho adaptadores están
+  sin comprobar, y no hay fila en el roadmap.
 - **Un benchmark mide el modelo y el adaptador.** Un error en un adaptador se vería como un
   modelo malo. Antes de publicar el número de un modelo hay que comprobar que el adaptador da
   lo mismo que la llamada directa a su backend, y conviene enseñárselo al proveedor. El
