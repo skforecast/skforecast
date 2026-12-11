@@ -14,8 +14,11 @@ que cierre la fila.
   queda detrás no se indexa (documentación de Googlebot, cambiada a principios de 2026; antes
   eran 15 MB). El hook `tools/docs/hooks/page_weight.py` (rama `docs/page-size-2mb`) avisa en
   cada build de las páginas de más de 1,8 MB, y esta es la única que queda.
-- **Decidido** (Javier, 2026-12-11): se hace antes de publicar la 0.28.0, después de fusionar
-  la rama `docs/foundation-user-guides-restructure`, que toca las mismas páginas.
+- **Decidido** (Javier, 2026-12-11): se hace antes de publicar la 0.28.0, en la rama
+  `docs/foundation-user-guides-restructure` y en la misma PR que DOC-foundation-guides, que
+  toca las mismas páginas. El orden y lo que esa rama cambia respecto a esta propuesta
+  (enlaces del catálogo, nombres de los modelos, títulos de las páginas) están en las
+  secciones 7.2 y 7.3 de [`dev/foundation_docs/PLAN.md`](../foundation_docs/PLAN.md).
 - **Medido** el 2026-12-11 sobre `0.28.x` (`8fe71fc8e`), con `mkdocs build` (mkdocs 1.6.1,
   mkdocs-material 9.7.7, mkdocstrings 1.0.7, mkdocstrings-python 2.0.9):
 

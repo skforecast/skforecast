@@ -6,8 +6,9 @@ Análisis del 2026-12-11, en la rama local `docs/foundation-user-guides-restruct
 **Estado (2026-12-11).** La fase 1 está hecha en esta rama, sin subir (sección 7.1): Javier
 aceptó D1 y D2 y decidió quitar ya la tabla comparativa. La fase 2 (benchmark) es la
 siguiente y sus decisiones (D3 a D7) siguen abiertas. Hay dos tareas añadidas, sin hacer
-(sección 7.2): el enlace de la guía a su artículo y la división de la API por adaptador, que
-obliga a decidir cuándo se fusiona esta rama (D9). El resto del documento es el análisis
+(sección 7.2): el enlace de la guía a su artículo y la división de la API por adaptador.
+Javier decidió que todo entra en la 0.28.0, en esta rama y en una sola PR (D9); el orden de
+trabajo está en la sección 7.3. La rama incluye `origin/0.28.x` hasta la #1594. El resto del documento es el análisis
 tal como se escribió antes de la fase 1, y lo que propone más allá de ella sigue siendo una
 propuesta, por valorar.
 
@@ -432,7 +433,7 @@ desaprovechados (#1593, fusionada, y #1594). Los datos de analytics y de Search 
 privados: ninguna cifra de visitas, clics o impresiones va al repositorio, a un commit ni a
 una PR.
 
-**T1. Enlace de la guía a su artículo.** En esta rama, antes de fusionarla.
+**T1. Enlace de la guía a su artículo.** Paso 5 de la sección 7.3.
 
 - Qué: una sola frase en `docs/user_guides/foundation-forecasting-models.ipynb` (la guía de
   entrada; el catálogo no la lleva) que enlace a "Forecasting with foundation models",
@@ -454,15 +455,14 @@ una PR.
   no lo presenta como la respuesta a "cuál es el mejor": el piloto midió que un dataset no
   lo dice (sección 5.2).
 
-**T2. `DOC-foundation-api-split`, con el nombre de cada modelo en los títulos.** Fuera de
-esta rama.
+**T2. `DOC-foundation-api-split`, con el nombre de cada modelo en los títulos.** Paso 1 de
+la sección 7.3.
 
 - La fila está en la sección 8 de `dev/ROADMAP.md` y el detalle en
-  `dev/roadmap_detalle/DOC-foundation-api-split.md`. Entraron con la #1593 y están en
-  `origin/0.28.x`; esta rama es anterior (6 commits por detrás el 2026-12-11; la fusión no
-  da conflictos, comprobado con `git merge-tree`). No se duplica la fila aquí.
-- Cuándo: después de fusionar esta rama en `0.28.x` y antes de publicar la 0.28.0, en una
-  rama nueva `docs/foundation-api-split` creada desde `origin/0.28.x`.
+  `dev/roadmap_detalle/DOC-foundation-api-split.md` (entraron con la #1593). No se duplica
+  la fila aquí.
+- Cuándo: en esta rama (D9), no en una rama `docs/foundation-api-split` aparte como decía
+  el encargo original. Sigue siendo obligatorio que entre antes de publicar la 0.28.0.
 - El encargo completo (una página de la API por adaptador, conservar la URL
   `api/FoundationModel` y sus anclas, grupo en el menú, enlaces que actualizar,
   comprobación contra `_ADAPTER_REGISTRY`) lo tiene Javier en un prompt aparte: **hay que
@@ -493,6 +493,27 @@ esta rama.
   del catálogo, página de la API y página propia) compitiendo por la misma búsqueda, y
   `page_meta.yml` exige textos únicos. D8 se decide después de T2, no antes.
 
+### 7.3 Orden de trabajo
+
+Decisión de Javier (2026-12-11): todo entra en la 0.28.0 y sale a la vez, en esta rama y en
+una sola PR. Las fases de la tabla de arriba son bloques de trabajo, no entregas. El orden
+es una propuesta, por valorar:
+
+| Paso | Qué | Por qué en ese lugar | Necesita de Javier |
+|---|---|---|---|
+| 1 | T2: una página de la API por adaptador, con el nombre del modelo en el título | Es pequeña, no depende del benchmark y fija las URL a las que enlazarán el catálogo y la página del benchmark. Quita el único aviso del build (`api/FoundationModel.html`, 1,82 MB) | Su prompt con el encargo completo |
+| 2 | Decidir D8 (¿una página por modelo?) | Con las páginas de la API hechas se ve si sobra. Propuesta: no hacerla, y llevar el resultado de cada modelo a su bloque del catálogo | D8 |
+| 3 | Fase 2: el benchmark (ejecutores, entornos por adaptador, ejecución y página) | Es lo más largo y lo único con tiempo de máquina. En esos entornos se ejecutan también los 8 scripts del catálogo que faltan | D3 a D7 |
+| 4 | Resultado de cada modelo en el catálogo (lo que queda de la fase 3) y enlaces entre guía, catálogo y benchmark | Depende de los pasos 2 y 3 | |
+| 5 | T1: la frase con el enlace al artículo | La frase dice qué añade el artículo, y eso se sabe cuando la guía y el benchmark tienen su contenido final | |
+| 6 | Cierre: notas de versión, roadmap (filas a la sección 13 y borrar el detalle de `DOC-foundation-api-split`), `verify`, fusionar `origin/0.28.x` otra vez y abrir la PR | | Subir la rama y abrir la PR |
+
+Después de cada paso la rama queda publicable (el sitio se construye y las comprobaciones
+pasan). Así, si el benchmark se alarga más que la fecha de la versión, se puede publicar lo
+hecho hasta el paso 2 y dejar el resto para la siguiente: con una sola PR la 0.28.0 espera
+al paso 3, que es de tamaño L. La fase 4 (repetir el benchmark en cada versión menor) queda
+para después de publicar.
+
 
 ## 8. Decisiones abiertas
 
@@ -506,7 +527,7 @@ esta rama.
 | D6 | ¿Se publican los números de los modelos con licencia restrictiva? | Sí para los que lo permiten de forma expresa o no lo regulan; TimeH2O, pendiente de leer su licencia (sección 9). Es una lectura, no un consejo legal |
 | D7 | ¿Entran los modelos clásicos (naive estacional, LightGBM, AutoARIMA, AutoETS)? | Sí, con los resultados del estudio del selector, que usa los mismos casos |
 | D8 | ¿Una página por modelo? | Por decidir después de T2 (sección 7.2): las páginas de la API por adaptador llevarán el nombre del modelo en el título y pueden hacerla innecesaria. Antes, mirar en Search Console qué búsquedas traen hoy gente a la guía |
-| D9 | ¿Se fusiona esta rama con la fase 1 y T1, o espera a la fase 2? | Fusionarla ya con la fase 1 y T1, y hacer la fase 2 en una rama nueva. T2 tiene que entrar antes de publicar la 0.28.0 y depende de esta fusión; la fase 2 es de tamaño L y pide un entorno por adaptador, así que retrasaría T2 y la versión |
+| D9 | ¿Se fusiona esta rama con la fase 1 y T1, o espera a la fase 2? | **Decidida (2026-12-11): todo en esta rama y en una sola PR**, también T2, y todo sale con la 0.28.0. Orden en la sección 7.3 |
 
 
 ## 9. Sin comprobar y límites
