@@ -1,5 +1,9 @@
 # Introduction to forecasting
 
+!!! tip "Not sure which forecaster to use?"
+
+    Answer a few questions about your data in [Which forecaster should I use?](../quick-start/choose-a-forecaster.md) and get the script of your first comparison: the forecasters to try first, tested against a baseline.
+
 ## Time series and forecasting
 
 A **time series** is a sequence of data arranged chronologically and spaced at equal or irregular intervals. The **forecasting** process consists of predicting the future value of a time series, either by modeling the series solely based on its past behavior (autoregressive) or by incorporating other external variables.
@@ -189,7 +193,7 @@ There are **several types of forecasters**, each suited to a different combinati
 [ForecasterRecursiveClassifier]: ../user_guides/autoregressive-classification-forecasting.ipynb
 [ForecasterEquivalentDate]: ../user_guides/forecasting-baseline.ipynb
 
-The name of each forecaster links to its user guide. To see how these model families compare on real data, read [Comparing forecasting models](../user_guides/comparing-forecasting-models.ipynb).
+The name of each forecaster links to its user guide. Not sure which one to use? [Which forecaster should I use?](../quick-start/choose-a-forecaster.md) gives you the script of your first comparison. To see how these model families compare on real data, read [Comparing forecasting models](../user_guides/comparing-forecasting-models.ipynb).
 
 To understand what can be done when initializing a forecaster with **skforecast** visit [Forecaster parameters](../quick-start/forecaster-parameters.md) and [Forecaster attributes](../quick-start/forecaster-attributes.ipynb).
 
