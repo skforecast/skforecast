@@ -106,7 +106,7 @@ In every case, compare the candidates with backtesting on the same data before c
 
     For more examples of global forecasting models, check out the following articles:
 
-    + [Global Forecasting Models I: Multi-series forecasting](https://www.cienciadedatos.net/documentos/py44-multi-series-forecasting-skforecast.html)
-    + [Global Forecasting Models II: Comparative analysis of single and multi-series forecasting](https://www.cienciadedatos.net/documentos/py53-global-forecasting-models.html)
-    + [Global Forecasting Models III: Modeling thousand time series with a single global model](https://www.cienciadedatos.net/documentos/py59-scalable-forecasting-models.html)
+    + [Global Forecasting Models I: Multi-series forecasting](https://cienciadedatos.net/documentos/py44-multi-series-forecasting-skforecast.html)
+    + [Global Forecasting Models II: Comparative analysis of single and multi-series forecasting](https://cienciadedatos.net/documentos/py53-global-forecasting-models.html)
+    + [Global Forecasting Models III: Modeling thousand time series with a single global model](https://cienciadedatos.net/documentos/py59-scalable-forecasting-models.html)
     + [Global Forecasting Models IV: A step by step guide using Kaggle sticker sales data](https://cienciadedatos.net/documentos/py66-forecasting-sticker-sales-kaggle.html)

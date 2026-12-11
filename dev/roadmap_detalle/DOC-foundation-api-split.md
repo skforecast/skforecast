@@ -1,0 +1,51 @@
+# DOC-foundation-api-split
+
+Detalle de la fila DOC-foundation-api-split de [`dev/ROADMAP.md`](../ROADMAP.md) (sección 8).
+La prioridad, lo que requiere y el orden están en la fila. Este fichero se borra con la PR
+que cierre la fila.
+
+## Estado vigente (2026-12-11)
+
+- **Qué es**: la página `docs/api/FoundationModel.md` documenta `FoundationModel`, los 14
+  adaptadores, `get_model_info`, `list_adapters` y `FoundationModelInfo`. Se divide en una
+  página por adaptador, como hacen scikit-learn y pandas con cada clase, para que ninguna
+  página crezca al añadir un adaptador.
+- **Por qué**: Googlebot solo descarga los primeros 2 MB del HTML de una página, y lo que
+  queda detrás no se indexa (documentación de Googlebot, cambiada a principios de 2026; antes
+  eran 15 MB). El hook `tools/docs/hooks/page_weight.py` (rama `docs/page-size-2mb`) avisa en
+  cada build de las páginas de más de 1,8 MB, y esta es la única que queda.
+- **Decidido** (Javier, 2026-12-11): se hace antes de publicar la 0.28.0, después de fusionar
+  la rama `docs/foundation-user-guides-restructure`, que toca las mismas páginas.
+- **Medido** el 2026-12-11 sobre `0.28.x` (`8fe71fc8e`), con `mkdocs build` (mkdocs 1.6.1,
+  mkdocs-material 9.7.7, mkdocstrings 1.0.7, mkdocstrings-python 2.0.9):
+
+  | Parte de `api/FoundationModel.html` | Tamaño |
+  |---|---|
+  | Página entera | 1,82 MB (1.861 KB) |
+  | Cabecera y menú, antes del primer objeto | 191 KB |
+  | `FoundationModel` | 179 KB, de ellos 92 KB de código fuente desplegable |
+  | Cada adaptador | de 85 a 116 KB, de ellos de 26 a 48 KB de código fuente |
+  | `get_model_info`, `list_adapters` y `FoundationModelInfo` | 51 KB |
+
+  Con dos adaptadores más la página pasa de 2 MB. Sin el código fuente
+  (`show_source: false`) quedaría en unos 1,2 MB y volvería a pasar con unos once
+  adaptadores más: aplaza el problema, no lo resuelve.
+- **Propuesta, por valorar**:
+  - `api/FoundationModel.md` conserva su URL, con `FoundationModel`, las dos funciones,
+    `FoundationModelInfo` y una tabla con el enlace a la página de cada adaptador. La URL no
+    se puede cambiar: el paquete la enlaza desde la vista HTML de `FoundationModel`
+    (`_foundation_model.py`) y desde un docstring de `ForecasterFoundation`
+    (`_forecaster_foundation.py`).
+  - Un fichero por adaptador, por ejemplo `docs/api/adapters/ChronosAdapter.md`, con su
+    entrada en el `nav` de `mkdocs.yml` (en un subgrupo de `foundation`, para no alargar el
+    menú) y su título y descripción en `tools/docs/hooks/page_meta.yml`.
+  - Actualizar los enlaces con ancla a los adaptadores: 18 en `docs/releases/releases.md` y
+    2 en `docs/user_guides/foundation-forecasting-models.ipynb` (contados con `grep` en
+    `8fe71fc8e`; la reestructuración de las guías puede cambiarlos).
+  - Una comprobación de que cada adaptador de `_ADAPTER_REGISTRY` tiene su página, como la
+    que ya hace `tools/ai/generate_ai_context_files.py --check` con los ficheros de
+    referencia del skill.
+- **Sin comprobar**: el nombre de la carpeta y de los ficheros; si alguna página de fuera
+  del repositorio enlaza a las anclas de los adaptadores (un enlace así no daría 404:
+  llegaría al principio de `api/FoundationModel`, donde estaría la tabla); y si
+  skforecast-ai usa esas URL.
