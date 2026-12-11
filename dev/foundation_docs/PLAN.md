@@ -1,8 +1,13 @@
 # Guías de modelos foundation: análisis y propuesta de estrategia
 
 Análisis del 2026-12-11, en la rama local `docs/foundation-user-guides-restructure` (desde
-`0.28.x`, sin subir). Todo lo que propone es una propuesta, por valorar. Fila del roadmap:
-`DOC-foundation-guides`.
+`0.28.x`, sin subir). Fila del roadmap: `DOC-foundation-guides`.
+
+**Estado (2026-12-11).** La fase 1 está hecha en esta rama, sin subir (sección 7.1): Javier
+aceptó D1 y D2 y decidió quitar ya la tabla comparativa. La fase 2 (benchmark) es la
+siguiente y sus decisiones (D3 a D7) siguen abiertas. El resto del documento es el análisis
+tal como se escribió antes de la fase 1, y lo que propone más allá de ella sigue siendo una
+propuesta, por valorar.
 
 Objetivo que fijó Javier: que quien busque modelos foundation de series temporales acabe
 usando skforecast. La guía principal ha crecido con cada adaptador y preocupa que el lector
@@ -13,7 +18,7 @@ Qué hay en la rama:
 | Ruta | Qué es |
 |---|---|
 | `dev/foundation_docs/PLAN.md` | Este documento |
-| `dev/foundation_docs/prototype/` | Prototipo del catálogo de modelos: `build.py` genera `models.html` (se abre en el navegador) desde `list_adapters()` y la guía actual |
+| `docs/user_guides/foundation-models-catalog.md`, `tools/docs/hooks/foundation_catalog.py` y `.yml` | Fase 1: la página "Supported foundation models" y el hook que la genera (sección 7.1). Sustituyen al prototipo `dev/foundation_docs/prototype/`, que se ha borrado: está en el commit `9f5694a1c` |
 | `benchmarks/foundation_models/` | Piloto del benchmark: scripts, resultados resumidos y su `README.md` |
 
 
@@ -356,13 +361,63 @@ desde su ficha de Hugging Face o su README; una sección dentro de una guía de 
 La fase 1 se puede hacer sola y ya resuelve el problema de tamaño. La fase 2 es la que más
 puede atraer, y la que más cuesta mantener.
 
+### 7.1 Fase 1, hecha (2026-12-11, en la rama, sin subir)
+
+Decisiones de Javier: D1 sí (página propia), D2 las notas salen del fichero de la skill tal
+cual, y la tabla comparativa se quita ya, sin esperar a la fase 2.
+
+Qué cambia respecto a lo propuesto arriba:
+
+- **Un hook de MkDocs en lugar de un `build.py` con `--check`.** La página
+  `docs/user_guides/foundation-models-catalog.md` solo tiene un marcador;
+  `tools/docs/hooks/foundation_catalog.py` lo sustituye al construir el sitio, como ya hacen
+  las páginas de Examples. No se guarda nada generado en git, así que la página no puede
+  quedarse atrás. Como la documentación no se construye en la CI, el mismo fichero se ejecuta
+  solo (`python tools/docs/hooks/foundation_catalog.py`) para comprobar las fuentes: lo hacen
+  el workflow `foundation-catalog-check.yml` y la skill `verify`.
+- **Fuentes.** Capacidades, licencia, cuenta, paquete y `model_id` por defecto:
+  `list_adapters()`. Notas: `skills/foundation-forecasting/references/adapter-<nombre>.md`,
+  sin su título ni su primer párrafo. Nombre, proveedor, enlaces y, donde hace falta, lista
+  de checkpoints y comando de instalación: `tools/docs/hooks/foundation_catalog.yml`. Un
+  adaptador nuevo necesita una entrada en ese YAML; la comprobación falla si falta.
+- **La página.** Tabla con cinco filtros (uso comercial, covariables, solo pasadas,
+  categóricas, sin cuenta) y un modelo a la vez: instalación, script, checkpoints, enlaces y
+  notas. El modelo elegido es el hash de la URL (`#tirex2`). Sin JavaScript se ven las 14
+  secciones seguidas.
+- **La guía.** De 140 celdas y 890 KB a 54 celdas y 560 KB, sin ejecutar nada. Fuera las 13
+  secciones por modelo, la tabla HTML, las notas de instalación y la tabla comparativa; las
+  listas de modelos escritas a mano (los que admiten exógenas, los de covariables solo
+  pasadas, los enlaces a la API de cada adaptador) son ahora enlaces al catálogo. La salida
+  guardada de `list_adapters()` estaba un adaptador por detrás y se ha rehecho.
+
+Comprobado: el sitio se construye sin avisos; en Chrome, los filtros, la selección por
+fila, por enlace directo y por el índice lateral, la vuelta atrás, la versión sin JavaScript
+y la vista estrecha; en la guía, ningún enlace interno roto.
+
+Lo que queda escrito a mano o sin comprobar:
+
+- El diagrama de la guía ("Internal Model Adapters") sigue teniendo una caja por familia de
+  modelos escrita a mano.
+- Los scripts del catálogo salen de una plantilla. Es el mismo código que la guía ejecutaba
+  para cada modelo (mismo dataset, `context_length=500`, con `exog` si el modelo lo admite).
+  Ejecutados tal cual 6 de los 14 (Chronos-2, TimesFM 2.5, TimesFM 3.0, TiRex-2, Moirai 2.0
+  y T0; el de Chronos-2 da los valores guardados en la guía). Los otros ocho no se han
+  ejecutado: piden un entorno por adaptador, que es lo que monta la fase 2. El hook sí
+  comprueba que ninguna línea pase de 88 caracteres.
+- El catálogo no enseña ningún resultado. Los números vuelven con la fase 2.
+- Dos notas de instalación que solo estaban en la guía (uv para Moirai, y `gluonts`, que
+  baja pandas a 2.3 con Moirai y TabPFN-TS) se han llevado a `adapter-moirai.md` y
+  `adapter-tabpfn.md`.
+- En las notas de versión, cinco enlaces de 0.27.0 y 0.28.0 que apuntaban a secciones
+  borradas apuntan ahora al catálogo.
+
 
 ## 8. Decisiones abiertas
 
 | ID | Pregunta | Propuesta |
 |---|---|---|
-| D1 | ¿El catálogo es una página propia o un widget dentro de la guía? | Página propia, en "Foundation Models", con la variante (b) de la sección 4 |
-| D2 | ¿Dónde viven las notas de cada adaptador para personas? | En `adapter-<nombre>.md`, en un bloque marcado que lean la página y la skill, para no tener dos textos |
+| D1 | ¿El catálogo es una página propia o un widget dentro de la guía? | **Decidida (2026-12-11): página propia**, en "Foundation Models", con la variante (b) de la sección 4 |
+| D2 | ¿Dónde viven las notas de cada adaptador para personas? | **Decidida (2026-12-11): el fichero `adapter-<nombre>.md` de la skill, mostrado tal cual**, sin bloque marcado ni texto aparte |
 | D3 | ¿Con qué contexto se mide cada modelo? | Con el de por defecto de `FoundationModel(model_id)`, que es lo que obtiene un usuario, más una columna con un contexto común (2048) para separar el modelo de su valor por defecto |
 | D4 | ¿Qué métricas? | MASE relativo al naive estacional (media geométrica), puesto medio, casos peores que el naive, una métrica probabilística con los cuantiles 0,1 a 0,9 (comunes a todos) y el tiempo |
 | D5 | ¿En qué máquina y con qué frecuencia? | La misma máquina para todos, CPU y GPU por separado; en cada versión menor. No "en vivo": ya hay tres benchmarks así (sección 5) |

@@ -596,3 +596,47 @@ Announcement Bar Styles
   text-align: left;
   white-space: pre;
 }
+
+/* Catalog of foundation models (user_guides/foundation-models-catalog.md),
+   rendered by tools/docs/hooks/foundation_catalog.py. With JavaScript
+   (javascripts/foundation-catalog.js) the rows select the model shown. */
+.md-typeset .skf-fm-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 1em 0 0.6em;
+}
+.md-typeset .skf-fm-filters label {
+  padding: 0.15rem 0.6rem;
+  border: 1px solid var(--md-default-fg-color--lighter);
+  border-radius: 1rem;
+  font-size: 0.7rem;
+  cursor: pointer;
+  user-select: none;
+}
+.md-typeset .skf-fm-filters label:has(input:checked) {
+  border-color: var(--md-accent-fg-color);
+}
+.md-typeset .skf-fm-filters input {
+  margin-right: 0.3rem;
+  accent-color: var(--md-accent-fg-color);
+}
+.md-typeset .skf-fm-count {
+  margin: 0.4em 0 0;
+  color: var(--md-default-fg-color--light);
+  font-size: 0.7rem;
+}
+.md-typeset .skf-fm tr[data-model] td {
+  white-space: nowrap;
+}
+.md-typeset .skf-fm-js tr[data-model] {
+  cursor: pointer;
+}
+/* More specific than the hover style of the tables of the theme */
+.md-typeset .skf-fm-js table:not([class]) tbody tr.skf-fm-selected {
+  background-color: var(--md-accent-fg-color--transparent);
+  box-shadow: inset 3px 0 var(--md-accent-fg-color);
+}
+.md-typeset .skf-fm [hidden] {
+  display: none;
+}

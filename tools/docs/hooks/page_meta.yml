@@ -141,6 +141,12 @@ user_guides/foundation-forecasting-models.ipynb:
     Time series foundation models in Python: zero-shot forecasting with Chronos,
     TimesFM, Moirai and more through ForecasterFoundation in skforecast.
 
+user_guides/foundation-models-catalog.md:
+  title: Foundation models supported by skforecast
+  description: >-
+    Time series foundation models supported by skforecast: Chronos-2, TimesFM,
+    TiRex-2, Moirai and more, with license, covariates, install and a script.
+
 user_guides/foundation-forecasting-with-heterogeneous-series.ipynb:
   title: Foundation models for heterogeneous series
   description: >-

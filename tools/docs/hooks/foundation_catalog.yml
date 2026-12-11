@@ -1,0 +1,124 @@
+# What the catalog of foundation models (docs/user_guides/foundation-models-catalog.md)
+# cannot read from the code. Read by tools/docs/hooks/foundation_catalog.py,
+# which explains where the rest of the page comes from. Check it with
+# `python tools/docs/hooks/foundation_catalog.py`.
+#
+# One entry per adapter class registered in skforecast.foundation, in the order
+# they are shown. The build fails if an adapter has no entry or an entry has no
+# adapter.
+#
+# - name:      name of the model, as its provider writes it.
+# - provider:  company or laboratory that publishes it.
+# - links:     label and URL of the pages of the provider (repository, docs).
+#              The model card of the weights is added from the code.
+# - model_ids (optional): checkpoints to list when the adapter serves several.
+#              Without it, only the default `model_id` of the adapter is listed.
+# - install (optional): commands to install the backend when
+#              `pip install <backend_package>` is not enough. Without it, the
+#              command is built from the `backend_package` of the adapter.
+
+ChronosAdapter:
+  name: Chronos-2
+  provider: Amazon
+  model_ids:
+    - autogluon/chronos-2-small
+    - autogluon/chronos-2-synth
+    - amazon/chronos-2
+  links:
+    GitHub: https://github.com/amazon-science/chronos-forecasting
+    Docs: https://huggingface.co/collections/amazon/chronos-models-65f1791d630a8d57cb718444
+
+TimesFM25Adapter:
+  name: TimesFM 2.5
+  provider: Google
+  links:
+    GitHub: https://github.com/google-research/timesfm
+    Docs: https://huggingface.co/collections/google/timesfm-release-66e4be5fdb56e960c1e482a6
+
+TimesFM3Adapter:
+  name: TimesFM 3.0
+  provider: Google
+  links:
+    GitHub: https://github.com/google-research/timesfm
+
+TiRex2Adapter:
+  name: TiRex-2
+  provider: NX-AI
+  links:
+    GitHub: https://github.com/NX-AI/tirex-2
+
+MoiraiAdapter:
+  name: Moirai 2.0
+  provider: Salesforce
+  install:
+    - pip install uni2ts "pandas>=2.3"
+    - pip install "numpy>=2" "scipy>=1.13"
+  links:
+    GitHub: https://github.com/SalesforceAIResearch/uni2ts
+    Docs: https://huggingface.co/collections/Salesforce/moirai-r-models-65c8d3a94c51428c300e0742
+
+TabICLAdapter:
+  name: TabICL
+  provider: Soda-Inria
+  links:
+    GitHub: https://github.com/soda-inria/tabicl
+    Docs: https://tabicl.readthedocs.io/en/latest/
+
+TabPFNAdapter:
+  name: TabPFN-TS
+  provider: Prior Labs
+  links:
+    GitHub: https://github.com/PriorLabs/tabpfn-time-series
+    Docs: https://docs.priorlabs.ai/
+
+T0Adapter:
+  name: T0
+  provider: The Forecasting Company
+  links:
+    GitHub: https://github.com/theforecastingcompany/tfc-t0
+
+NoriAdapter:
+  name: Nori
+  provider: Synthefy
+  links:
+    GitHub: https://github.com/Synthefy/synthefy-nori
+    Docs: https://docs.synthefy.com/forecasting-api/overview
+
+TSICLAdapter:
+  name: TS-ICL
+  provider: EDF Lab
+  links:
+    GitHub: https://github.com/EDF-Lab/ts-icl
+
+TimestralAdapter:
+  name: Timestral
+  provider: Mistral AI
+  model_ids:
+    - mistralai/Timestral-28M
+    - mistralai/Timestral-5M
+    - mistralai/Timestral-123M
+    - mistralai/Timestral-209M
+  links:
+    GitHub: https://github.com/mistralai/timestral
+    Docs: https://huggingface.co/collections/mistralai/timestral
+
+TimeH2OAdapter:
+  name: TimeH2O
+  provider: H2O.ai
+  model_ids:
+    - h2oai/timeh2o-v1
+    - h2oai/timeh2o-v1-tiny
+  links:
+    PyPI: https://pypi.org/project/h2ofm/
+
+ChakraTSAdapter:
+  name: ChakraTS
+  provider: YHat Labs
+  links:
+    GitHub: https://github.com/yhatlabs/yhatmodels
+
+CIprotoAdapter:
+  name: ci-proto
+  provider: Continuous Intelligence
+  links:
+    GitHub: https://github.com/continuousintelligence/ci

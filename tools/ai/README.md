@@ -381,6 +381,7 @@ skforecast/
 1. Create `skills/foundation-forecasting/references/adapter-<name>.md` (see "Foundation adapter references" for the name and the content)
 2. In `skills/foundation-forecasting/SKILL.md`, add its row, with the link to the file, to the table of "Choosing a Model", its `pip install` line to "Installation" and its name to the `description`; what is specific to the adapter goes in its file, not in `SKILL.md`. Add its row to the table of tunable parameters in `references/adapters-common.md`
 3. Run `python tools/ai/generate_ai_context_files.py`; `--check` fails while the file of a registered adapter is missing
+4. Add its name, provider and links to `tools/docs/hooks/foundation_catalog.yml`. The page "Supported foundation models" of the docs shows the adapter file as it is, next to what `list_adapters()` returns, so it needs no other text; `python tools/docs/hooks/foundation_catalog.py` fails while the entry is missing
 
 **Add a new instruction file:**
 
