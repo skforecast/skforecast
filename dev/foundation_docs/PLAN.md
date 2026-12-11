@@ -5,7 +5,7 @@ Análisis del 2026-12-11, en la rama local `docs/foundation-user-guides-restruct
 
 **Estado (2026-12-11).** La fase 1 está hecha en esta rama, sin subir (sección 7.1): Javier
 aceptó D1 y D2 y decidió quitar ya la tabla comparativa. La fase 2 (benchmark) es la
-siguiente y sus decisiones (D3 a D7) siguen abiertas. Hay dos tareas añadidas, sin hacer
+siguiente, con sus decisiones (D3 a D8) tomadas el 2026-12-11 (sección 8). Hay dos tareas añadidas, sin hacer
 (sección 7.2): el enlace de la guía a su artículo y la división de la API por adaptador.
 Javier decidió que todo entra en la 0.28.0, en esta rama y en una sola PR (D9); el orden de
 trabajo está en la sección 7.3. La rama incluye `origin/0.28.x` hasta la #1594. El resto del documento es el análisis
@@ -529,11 +529,11 @@ para después de publicar.
 |---|---|---|
 | D1 | ¿El catálogo es una página propia o un widget dentro de la guía? | **Decidida (2026-12-11): página propia**, en "Foundation Models", con la variante (b) de la sección 4 |
 | D2 | ¿Dónde viven las notas de cada adaptador para personas? | **Decidida (2026-12-11): el fichero `adapter-<nombre>.md` de la skill, mostrado tal cual**, sin bloque marcado ni texto aparte |
-| D3 | ¿Con qué contexto se mide cada modelo? | Con el de por defecto de `FoundationModel(model_id)`, que es lo que obtiene un usuario, más una columna con un contexto común (2048) para separar el modelo de su valor por defecto |
-| D4 | ¿Qué métricas? | MASE relativo al naive estacional (media geométrica), puesto medio, casos peores que el naive, una métrica probabilística con los cuantiles 0,1 a 0,9 (comunes a todos) y el tiempo |
-| D5 | ¿En qué máquina y con qué frecuencia? | La misma máquina para todos, CPU y GPU por separado; en cada versión menor. No "en vivo": ya hay tres benchmarks así (sección 5) |
-| D6 | ¿Se publican los números de los modelos con licencia restrictiva? | Sí para los que lo permiten de forma expresa o no lo regulan; TimeH2O, pendiente de leer su licencia (sección 9). Es una lectura, no un consejo legal |
-| D7 | ¿Entran los modelos clásicos (naive estacional, LightGBM, AutoARIMA, AutoETS)? | Sí, con los resultados del estudio del selector, que usa los mismos casos |
+| D3 | ¿Con qué contexto se mide cada modelo? | **Decidida (2026-12-11):** tabla principal con el contexto por defecto de `FoundationModel(model_id)`, que es lo que obtiene un usuario, más una columna con un contexto común (2048) en los datasets de referencia |
+| D4 | ¿Qué métricas? | **Decidida (2026-12-11), como estaba propuesta:** MASE relativo al naive estacional (media geométrica) con su intervalo, casos peores que el naive, una métrica probabilística con los cuantiles 0,1 a 0,9 (comunes a todos) y el tiempo |
+| D5 | ¿En qué máquina y con qué frecuencia? | **Decidida (2026-12-11):** el Mac de Javier (Apple M5, 16 GB, sin GPU de NVIDIA), con el dispositivo que elige cada backend, anotado por modelo. Los tiempos se presentan como orden de magnitud de un portátil, con una nota en la página y en el script. Una sesión en la nube no mejora la comparación (sin GPU, CPU compartida). La pasada con GPU de NVIDIA queda para más adelante |
+| D6 | ¿Se publican los números de los modelos con licencia restrictiva? | **Decidida (2026-12-11):** entran los 14, salvo que una licencia prohíba publicar resultados (leer antes la de TimeH2O). Los tres que piden cuenta se miden con los tokens del Mac de Javier (`TABPFN_TOKEN`, `YHAT_MODELS_TOKEN` y la sesión de Hugging Face, con las condiciones de TimeH2O aceptadas). El que no se pueda medir sale en la página como no medido, con el motivo |
+| D7 | ¿Entran los modelos clásicos (naive estacional, LightGBM, AutoARIMA, AutoETS)? | **Decidida (2026-12-11): sí**, en el bloque de datasets de referencia, con los resultados del estudio del selector, sin volver a ejecutarlos |
 | D8 | ¿Una página por modelo? | **Decidida (2026-12-11): no se hace.** Cada modelo tiene ya su bloque en el catálogo y su página de la API, con el nombre del modelo en el título; una tercera página repetiría el catálogo. El resultado del benchmark de cada modelo va a su bloque del catálogo. Se puede retomar si las páginas de la API no aparecen en las búsquedas por nombre de modelo |
 | D9 | ¿Se fusiona esta rama con la fase 1 y T1, o espera a la fase 2? | **Decidida (2026-12-11): todo en esta rama y en una sola PR**, también T2, y todo sale con la 0.28.0. Orden en la sección 7.3 |
 
