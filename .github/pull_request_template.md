@@ -1,9 +1,16 @@
+> **Before opening this pull request:** every pull request must close an issue
+> that a maintainer has assigned to you. Pull requests without one will be closed.
+
+Closes #
+
 ## Description
 
-<!-- What does this PR change and why? Link the related issue, for example "Closes #123". -->
+<!-- What does this PR change and why? -->
 
 ## Checklist
 
+- [ ] This PR closes an issue that a maintainer assigned to me.
+- [ ] I understand every change in this PR and can explain it during review.
 - [ ] The PR targets the current release branch (for example `0.26.x`), not `main`.
 - [ ] I have read and agree to the [Contributor License Agreement](https://github.com/skforecast/skforecast/blob/main/CONTRIBUTOR_LICENSE_AGREEMENT.md).
 - [ ] Tests are added or updated, and the tests of the affected modules pass locally.
