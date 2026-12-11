@@ -249,7 +249,7 @@ The main changes in this release are:
 
 + <code>[TSICLAdapter]</code> with `device='cpu'` on a machine with CUDA ran the model in bfloat16 on the CPU with `tsicl` 0.3.0, about 5 times slower and with different forecasts than on a machine without CUDA. The model is now loaded in float32 when the device is not CUDA. ([#1589](https://github.com/skforecast/skforecast/pull/1589))
 
-+ <code>[ForecasterFoundation]</code> and <code>[FoundationModel]</code> sent to the model, without a warning, the series whose context had no observed value (the last `context_length` observations all NaN): depending on the model, their predictions were meaningless or the whole call failed. Those series are no longer sent: their predictions are NaN and a <code>[MissingValuesWarning]</code> names them, the other series are predicted as usual, and a `ValueError` is raised if no series to predict has observed values. <code>[backtesting_foundation]</code> already left them out.
++ <code>[ForecasterFoundation]</code> and <code>[FoundationModel]</code> sent to the model, without a warning, the series whose context had no observed value (the last `context_length` observations all NaN): depending on the model, their predictions were meaningless or the whole call failed. Those series are no longer sent: their predictions are NaN and a <code>[MissingValuesWarning]</code> names them, the other series are predicted as usual, and a `ValueError` is raised if no series to predict has observed values. <code>[backtesting_foundation]</code> already left them out. ([#1595](https://github.com/skforecast/skforecast/pull/1595))
 
 *Display in notebooks and console*
 
