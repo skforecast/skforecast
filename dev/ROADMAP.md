@@ -1231,6 +1231,19 @@ Se vacía al publicar la 0.28.0. Todo fusionado en `0.28.x`.
   con la navegación instantánea del tema; sin comprobar: el despliegue con `mike` y la
   impresión. Descartada la redirección de `faq/profiling-skforecast`, borrada en #1557: nada
   la enlaza. Lo que queda, en DOC-foundation-api-split.
+- DOC-faq-mase-rmsse (sin fila previa; pedido por Javier el 2026-12-11): #1594. Página nueva
+  de la FAQ, `faq/mase-rmsse-scaled-error-metrics`, sobre las dos métricas escaladas:
+  fórmulas, cálculo paso a paso con una figura, lectura de sus valores en backtesting frente
+  a un baseline y cuándo usar cada una. Está en los menús de la FAQ y de las guías de
+  usuario, y la enlazan la guía de métricas y la página de la API de métricas. La misma PR
+  añade a la página de Examples la tarjeta del artículo de CatBoost (inglés y español) y la
+  versión en español de la de detección de drift, y una frase en la guía de ARIMA que enlaza
+  a su artículo de cienciadedatos.net. Criterio seguido, a partir de una duda de Javier (2026-12-11): una guía enlaza
+  a su artículo solo cuando el artículo añade contenido; no se añade enlace donde el texto
+  es el mismo (CRPS, detección de drift, modelos estadísticos, GPU). Comprobado con
+  `mkdocs build`, en Chrome a dos anchos y con una lectura independiente de la página; sin
+  comprobar: el despliegue con `mike`. Lo que queda fuera: el enlace de la guía de
+  foundation a su artículo, que va en la rama que reestructura esas guías.
 
 ---
 

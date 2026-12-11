@@ -77,6 +77,7 @@ nav:
       - Feature selection: user_guides/feature-selection.ipynb
     - Model Evaluation and Tuning:
       - Metrics: user_guides/metrics.ipynb
+      - "MASE and RMSSE: scaled error metrics": faq/mase-rmsse-scaled-error-metrics.ipynb
       - Backtesting forecaster: user_guides/backtesting.ipynb
       - Hyperparameter tuning and lags selection: user_guides/hyperparameter-tuning-and-lags-selection.ipynb
     - Probabilistic Forecasting:
@@ -145,6 +146,7 @@ nav:
       - Forecasting with delayed historical data: faq/forecasting-with-delayed-historical-data.ipynb
     - Model Evaluation:
       - Backtesting vs One-step-ahead: faq/parameters-search-backtesting-vs-one-step-ahead.ipynb
+      - "MASE and RMSSE: scaled error metrics": faq/mase-rmsse-scaled-error-metrics.ipynb
       - Continuous Ranked Probability Score (CRPS): faq/probabilistic-forecasting-crps-score.ipynb
       - Calibration of probabilistic forecasting intervals: faq/probabilistic-forecasting-calibrate-intervals.ipynb
     - Feature Engineering:
