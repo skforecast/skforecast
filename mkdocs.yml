@@ -200,6 +200,9 @@ hooks:
   # Corrects a bug of lunr.js that makes some searches return no results,
   # depending on the vocabulary of the site (see the file)
   - tools/docs/hooks/search_fix.py
+  # Writes the figures of the notebooks to files instead of inside the HTML and
+  # warns about the pages over what Googlebot reads, 2 MB (see the file)
+  - tools/docs/hooks/page_weight.py
 
 # `mkdocs serve` only watches docs_dir and mkdocs.yml, so the examples data needs
 # to be watched explicitly. Note that edits to the hook module itself require a
