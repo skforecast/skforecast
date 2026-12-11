@@ -193,10 +193,21 @@ Components
 }
 
 /* Text link under the buttons of the hero. */
+/* The two lines under the buttons, for readers who do not know where to start:
+   one pair, with the same look */
 .sk-home .hero-note {
   margin-top: 14px;
   font-size: 15px;
   color: var(--ink-2);
+}
+
+.sk-home .hero-note + .hero-note {
+  margin-top: 4px;
+}
+
+.sk-home .hero-note a {
+  color: var(--orange-ink);
+  font-weight: 600;
 }
 
 .sk-home .btn {
@@ -832,15 +843,6 @@ Components
 }
 
 /* Entry to the forecaster finder (quick-start/choose-a-forecaster.md) */
-.sk-home .hero-hint {
-  margin-top: 16px;
-  font-size: 15px;
-  color: var(--ink-2);
-}
-.sk-home .hero-hint a {
-  color: var(--orange-ink);
-  font-weight: 600;
-}
 .sk-home .finder-teaser {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
