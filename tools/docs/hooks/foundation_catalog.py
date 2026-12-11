@@ -299,7 +299,7 @@ def _section(m):
         " · ".join(facts),
         "```bash\n" + "\n".join(install) + "\n```",
         "```python\n" + _script(info) + "```",
-        f'**Checkpoints**: {ids}',
+        f'**Available `model_id`**: {ids}',
         "**Links**: " + " · ".join(f"[{label}]({url})" for label, url in links.items()),
         m["notes"],
         "</div>",
