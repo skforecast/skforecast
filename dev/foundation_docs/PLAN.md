@@ -5,7 +5,9 @@ Análisis del 2026-12-11, en la rama local `docs/foundation-user-guides-restruct
 
 **Estado (2026-12-11).** La fase 1 está hecha en esta rama, sin subir (sección 7.1): Javier
 aceptó D1 y D2 y decidió quitar ya la tabla comparativa. La fase 2 (benchmark) es la
-siguiente y sus decisiones (D3 a D7) siguen abiertas. El resto del documento es el análisis
+siguiente y sus decisiones (D3 a D7) siguen abiertas. Hay dos tareas añadidas, sin hacer
+(sección 7.2): el enlace de la guía a su artículo y la división de la API por adaptador, que
+obliga a decidir cuándo se fusiona esta rama (D9). El resto del documento es el análisis
 tal como se escribió antes de la fase 1, y lo que propone más allá de ella sigue siendo una
 propuesta, por valorar.
 
@@ -423,6 +425,75 @@ Lo que queda escrito a mano o sin comprobar:
   borradas apuntan ahora al catálogo.
 
 
+### 7.2 Tareas añadidas (2026-12-11), sin hacer
+
+Pedidas por Javier desde otra sesión, la que revisó qué páginas y artículos están
+desaprovechados (#1593, fusionada, y #1594). Los datos de analytics y de Search Console son
+privados: ninguna cifra de visitas, clics o impresiones va al repositorio, a un commit ni a
+una PR.
+
+**T1. Enlace de la guía a su artículo.** En esta rama, antes de fusionarla.
+
+- Qué: una sola frase en `docs/user_guides/foundation-forecasting-models.ipynb` (la guía de
+  entrada; el catálogo no la lleva) que enlace a "Forecasting with foundation models",
+  `https://cienciadedatos.net/documentos/py79-forecasting-with-foundation-models.html`: sin
+  `www` (responde con un 301), con `.html` y la versión en inglés.
+- Por qué: la guía no tiene ningún enlace a cienciadedatos.net (comprobado con `grep` el
+  2026-12-11, tampoco el catálogo) y el artículo comparte con ella más o menos un tercio
+  del texto (dato de Javier, medido antes de adelgazar la guía).
+- Criterio, el de la #1594: una guía enlaza a su artículo solo si el artículo añade algo, y
+  la frase dice qué añade. Leer el artículo antes de escribirla y nombrar lo que la guía no
+  cubre; nada de "ver también". Si la guía ya lo cubre todo, no se añade y se le dice a
+  Javier. La guía tiene ahora 54 celdas en lugar de 140, así que la comparación hay que
+  hacerla con la guía como queda, no con la de antes.
+- Formato: como `forecasting-ets.ipynb`, `categorical-features.ipynb` y, en la #1594,
+  `forecasting-sarimax-arima.ipynb`.
+- Es solo texto: no se vuelve a ejecutar el notebook. Comprobar con
+  `python tools/docs/execute_notebooks/execute_notebooks.py --check user_guides/foundation-forecasting-models.ipynb`.
+- Sin comprobar: si el artículo compara modelos con un solo dataset. Si lo hace, la frase
+  no lo presenta como la respuesta a "cuál es el mejor": el piloto midió que un dataset no
+  lo dice (sección 5.2).
+
+**T2. `DOC-foundation-api-split`, con el nombre de cada modelo en los títulos.** Fuera de
+esta rama.
+
+- La fila está en la sección 8 de `dev/ROADMAP.md` y el detalle en
+  `dev/roadmap_detalle/DOC-foundation-api-split.md`. Entraron con la #1593 y están en
+  `origin/0.28.x`; esta rama es anterior (6 commits por detrás el 2026-12-11; la fusión no
+  da conflictos, comprobado con `git merge-tree`). No se duplica la fila aquí.
+- Cuándo: después de fusionar esta rama en `0.28.x` y antes de publicar la 0.28.0, en una
+  rama nueva `docs/foundation-api-split` creada desde `origin/0.28.x`.
+- El encargo completo (una página de la API por adaptador, conservar la URL
+  `api/FoundationModel` y sus anclas, grupo en el menú, enlaces que actualizar,
+  comprobación contra `_ADAPTER_REGISTRY`) lo tiene Javier en un prompt aparte: **hay que
+  pedírselo al empezar**.
+- Añadido que no está en la fila ni en ese prompt: cada página de adaptador lleva en
+  `tools/docs/hooks/page_meta.yml` un título y una descripción con el nombre del modelo tal
+  como lo busca la gente (Chronos, TimesFM, Moirai, TabPFN...), no con el nombre de la
+  clase. Motivo: hoy la documentación no aparece en las búsquedas que incluyen el nombre de
+  un modelo, y estas páginas son la ocasión de corregirlo. Respetar las reglas del
+  principio de `page_meta.yml` (longitudes, textos únicos, sin rayas ni comillas dobles) y
+  pasar `python tools/docs/hooks/page_meta.py`.
+- Lo que esta rama cambia respecto al detalle de la fila (medido aquí el 2026-12-11):
+  - El catálogo enlaza a la API de cada adaptador: 14 enlaces que salen de una sola línea,
+    la constante `API` de `tools/docs/hooks/foundation_catalog.py`. El detalle de la fila
+    no los cuenta porque es anterior.
+  - La guía ya no tiene enlaces con ancla a los adaptadores (eran 2): ahora enlaza al
+    catálogo. En `docs/releases/releases.md` quedan 15 con ancla a un adaptador.
+  - El nombre público de cada modelo ya está escrito, una vez, en
+    `tools/docs/hooks/foundation_catalog.yml` (`name`). Propuesta: que los títulos de
+    `page_meta.yml` usen esos mismos nombres, y que la comprobación de "cada adaptador de
+    `_ADAPTER_REGISTRY` tiene su página" se añada a la que ya hace
+    `python tools/docs/hooks/foundation_catalog.py` (y su workflow) en lugar de crear otra.
+  - Propuesta: cada página de adaptador empieza con una frase y el enlace a su bloque del
+    catálogo (`user_guides/foundation-models-catalog.html#chronos`), y el catálogo enlaza
+    a la página. Quien busca "TimesFM python" quiere un ejemplo que funcione, y una página
+    de API solo tiene el docstring de una clase que el usuario no instancia.
+- Choca con la fase 3 (una página por modelo, D8): serían tres sitios por modelo (bloque
+  del catálogo, página de la API y página propia) compitiendo por la misma búsqueda, y
+  `page_meta.yml` exige textos únicos. D8 se decide después de T2, no antes.
+
+
 ## 8. Decisiones abiertas
 
 | ID | Pregunta | Propuesta |
@@ -434,7 +505,8 @@ Lo que queda escrito a mano o sin comprobar:
 | D5 | ¿En qué máquina y con qué frecuencia? | La misma máquina para todos, CPU y GPU por separado; en cada versión menor. No "en vivo": ya hay tres benchmarks así (sección 5) |
 | D6 | ¿Se publican los números de los modelos con licencia restrictiva? | Sí para los que lo permiten de forma expresa o no lo regulan; TimeH2O, pendiente de leer su licencia (sección 9). Es una lectura, no un consejo legal |
 | D7 | ¿Entran los modelos clásicos (naive estacional, LightGBM, AutoARIMA, AutoETS)? | Sí, con los resultados del estudio del selector, que usa los mismos casos |
-| D8 | ¿Una página por modelo? | Sí, en la fase 3, y antes mirar en Search Console qué búsquedas traen hoy gente a la guía |
+| D8 | ¿Una página por modelo? | Por decidir después de T2 (sección 7.2): las páginas de la API por adaptador llevarán el nombre del modelo en el título y pueden hacerla innecesaria. Antes, mirar en Search Console qué búsquedas traen hoy gente a la guía |
+| D9 | ¿Se fusiona esta rama con la fase 1 y T1, o espera a la fase 2? | Fusionarla ya con la fase 1 y T1, y hacer la fase 2 en una rama nueva. T2 tiene que entrar antes de publicar la 0.28.0 y depende de esta fusión; la fase 2 es de tamaño L y pide un entorno por adaptador, así que retrasaría T2 y la versión |
 
 
 ## 9. Sin comprobar y límites
