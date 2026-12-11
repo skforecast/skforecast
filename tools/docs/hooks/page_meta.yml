@@ -400,6 +400,12 @@ faq/parameters-search-backtesting-vs-one-step-ahead.ipynb:
     Backtesting vs one-step-ahead validation for hyperparameter and lag search:
     compare the speed and the accuracy of both strategies in skforecast.
 
+faq/mase-rmsse-scaled-error-metrics.ipynb:
+  title: "MASE and RMSSE: scaled error metrics"
+  description: >-
+    MASE and RMSSE in Python: formula, interpretation and calculation of the mean
+    absolute scaled error and the root mean squared scaled error of a forecast.
+
 faq/probabilistic-forecasting-crps-score.ipynb:
   title: CRPS for probabilistic forecasting
   description: >-

@@ -32,7 +32,7 @@ The main changes in this release are:
 
 + <span class="badge text-bg-fix">Fix</span> <code>[backtesting_forecaster]</code>, <code>[backtesting_stats]</code> and their hyperparameter searches gave wrong metrics, without a warning, when a fold of a timezone-aware series crossed a daylight saving time change and a predicted date was not in the series. ([#1556](https://github.com/skforecast/skforecast/pull/1556))
 
-+ <span class="badge text-bg-docs">Docs</span> New FAQ pages: [pandas 2 and pandas 3](../faq/pandas-2-and-pandas-3.md) and [How forecasters create the training matrices](../faq/how-forecasters-create-training-matrices.md). ([#1510](https://github.com/skforecast/skforecast/pull/1510), [#1549](https://github.com/skforecast/skforecast/pull/1549))
++ <span class="badge text-bg-docs">Docs</span> New FAQ pages: [pandas 2 and pandas 3](../faq/pandas-2-and-pandas-3.md), [How forecasters create the training matrices](../faq/how-forecasters-create-training-matrices.md) and [MASE and RMSSE: scaled error metrics](../faq/mase-rmsse-scaled-error-metrics.ipynb). ([#1510](https://github.com/skforecast/skforecast/pull/1510), [#1549](https://github.com/skforecast/skforecast/pull/1549))
 
 + <span class="badge text-bg-docs">Docs</span> New page [Which forecaster should I use?](../quick-start/choose-a-forecaster.md): a few questions about your data give the script of your first comparison, with the forecasters to try first and the baseline to beat. ([#1550](https://github.com/skforecast/skforecast/pull/1550))
 
@@ -169,6 +169,8 @@ The main changes in this release are:
 + New page [Which forecaster should I use?](../quick-start/choose-a-forecaster.md) in the Quick start. A few questions about the data (a number or a category, one series or several, all of them or one using the others, its frequency, whether any variable is known in advance and whether a pre-trained model can be used) give the forecasters to compare first, the baseline and a script that runs as it is. The page also lists every forecaster with when to use it, and what to try after the first comparison. Its rules come from a study on 26 public datasets. ([#1550](https://github.com/skforecast/skforecast/pull/1550))
 
 + New page [How forecasters create the training matrices](../faq/how-forecasters-create-training-matrices.md) in the FAQ: how each forecaster builds `X_train` and `y_train` from the lags, window features, exogenous variables and calendar features, what the estimator receives (numpy array or DataFrame) and how it handles missing values and categorical features. ([#1549](https://github.com/skforecast/skforecast/pull/1549))
+
++ New page [MASE and RMSSE: scaled error metrics](../faq/mase-rmsse-scaled-error-metrics.ipynb) in the FAQ: the formulas, a step by step calculation, how to read their values in backtesting against a baseline and when to use each one.
 
 + Revised the [Introduction to forecasting](../introduction-forecasting/introduction-forecasting.md) page and the first sections of the [Backtesting](../user_guides/backtesting.ipynb) user guide: exogenous variables are explained before the model families, the backtesting strategies use the standard terms (expanding window, rolling origin) and a new comparison of the cost and the error of the refit strategies on two series, and the images have alternative text. ([#1577](https://github.com/skforecast/skforecast/pull/1577))
 
