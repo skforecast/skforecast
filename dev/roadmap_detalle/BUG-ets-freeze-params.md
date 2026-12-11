@@ -19,10 +19,13 @@ que cierre la fila, junto con la carpeta de sus scripts, `dev/ets_freeze_params/
 - **Arreglo de Javier**: commit `5f020a070` de la rama `docs/forecaster-finder` (#1550),
   descrito abajo. Arregla el fallo, pero empeora o rechaza algunos ajustes válidos de
   modelos multiplicativos con `model` fijado (batería del 2026-12-01).
-- **Decisión de Joaquín, 2026-12-01**: el arreglo no entra en la 0.28.0 (se pensó sacarlo de
-  #1550 en una PR aparte); queda fuera, sin versión asignada, para revisarlo con Javier,
-  con la propuesta en dos fases de abajo. Falta comentárselo a Javier.
-  QW-ets-m-over-24-silent va en el mismo commit y se aplaza con él.
+- **Fuera de #1550 desde el 2026-12-10**: Joaquín decidió el 2026-12-01 que el arreglo no
+  entrara en la 0.28.0, y la rama `docs/forecaster-finder` volvió a dejar el código de `Ets`
+  (`_ets.py`, `_ets_base.py`, sus tests y `test_backtesting_stats.py`) como en `0.28.x`. El arreglo queda sin versión asignada,
+  para decidir con Javier entre él y la propuesta en dos fases de abajo. El commit
+  `5f020a070` sigue en la historia de esa rama (y en `refs/pull/1550/head` de GitHub): si
+  la PR se fusiona con squash y la rama se borra, se lee desde ahí.
+  QW-ets-m-over-24-silent va en el mismo commit y se retiró con él.
 - **Propuesta, por valorar con Javier**: ajustar en dos fases (abajo). Sin implementar ni
   medir.
 

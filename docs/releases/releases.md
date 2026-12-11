@@ -34,6 +34,8 @@ The main changes in this release are:
 
 + <span class="badge text-bg-docs">Docs</span> New FAQ pages: [pandas 2 and pandas 3](../faq/pandas-2-and-pandas-3.md) and [How forecasters create the training matrices](../faq/how-forecasters-create-training-matrices.md). ([#1510](https://github.com/skforecast/skforecast/pull/1510), [#1549](https://github.com/skforecast/skforecast/pull/1549))
 
++ <span class="badge text-bg-docs">Docs</span> New page [Which forecaster should I use?](../quick-start/choose-a-forecaster.md): a few questions about your data give the script of your first comparison, with the forecasters to try first and the baseline to beat. ([#1550](https://github.com/skforecast/skforecast/pull/1550))
+
 !!! warning "Before upgrading"
 
     Some results change, and some environments and code need to be updated (see **Added**, **Changed** and **Fixed**):
@@ -67,6 +69,8 @@ The main changes in this release are:
     + <code>[calculate_distance_from_holiday]</code> gives days instead of hours with some frequencies (`'SME'`, `'BQE'`, `'-1D'`...) and with a timezone-aware index without frequency in fixed UTC steps. With daily or coarser timezone-aware dates, the distances across the spring daylight saving time change are one day longer (they were one day short). ([#1505](https://github.com/skforecast/skforecast/pull/1505), [#1507](https://github.com/skforecast/skforecast/issues/1507), [#1554](https://github.com/skforecast/skforecast/pull/1554))
 
     + <code>[ForecasterRecursiveMultiSeries]</code> with series of `RangeIndex`: the prediction methods raise a `ValueError` when the index of `exog` starts before the first step predicted. Select the values from the first step: `exog.loc[first_step:]`.
+
+    + <code>[Arima]</code> with automatic selection: mixing `None` with a tuple raises a `ValueError`. Replace `Arima(order=None, m=12)` with `Arima(order=None, seasonal_order=None, m=12)`, which also selects the seasonal differencing. With a given `order`, replace `seasonal_order=None` with `(0, 0, 0)` (the default) for a model without a seasonal component, or set `order=None` too to select both.
 
 
 **Added**
@@ -154,9 +158,15 @@ The main changes in this release are:
 
 + The panels of <code>[show_datasets_info]</code>, <code>[fetch_dataset]</code>, <code>[load_demo_dataset]</code> and the out-of-range summary of <code>[RangeDriftDetector]</code> are 88 characters wide, like the skforecast warnings, and the URL of each dataset is a clickable link. ([#1493](https://github.com/skforecast/skforecast/pull/1493))
 
+*Statistical models*
+
++ <code>[Arima]</code> with automatic selection accepts only its two forms: `order=None` alone (non-seasonal, `m=1`) and `order=None, seasonal_order=None` (seasonal, with `m`). Mixing `None` with a tuple raises a `ValueError`: the tuple was not respected (`Arima(order=(3, 0, 2), seasonal_order=None)` selected `p` and `q` anyway, and `Arima(order=None, m=12)` selected seasonal terms without seasonal differencing). ([#1550](https://github.com/skforecast/skforecast/pull/1550))
+
 *Documentation*
 
 + New page [pandas 2 and pandas 3](../faq/pandas-2-and-pandas-3.md) in the FAQ with the differences that pandas 3 brings to skforecast (text dtype, dates in microseconds, time zones, read-only arrays, saving forecasters) and how to write code that works with both versions. ([#1510](https://github.com/skforecast/skforecast/pull/1510))
+
++ New page [Which forecaster should I use?](../quick-start/choose-a-forecaster.md) in the Quick start. A few questions about the data (a number or a category, one series or several, all of them or one using the others, its frequency, whether any variable is known in advance and whether a pre-trained model can be used) give the forecasters to compare first, the baseline and a script that runs as it is. The page also lists every forecaster with when to use it, and what to try after the first comparison. Its rules come from a study on 26 public datasets. ([#1550](https://github.com/skforecast/skforecast/pull/1550))
 
 + New page [How forecasters create the training matrices](../faq/how-forecasters-create-training-matrices.md) in the FAQ: how each forecaster builds `X_train` and `y_train` from the lags, window features, exogenous variables and calendar features, what the estimator receives (numpy array or DataFrame) and how it handles missing values and categorical features. ([#1549](https://github.com/skforecast/skforecast/pull/1549))
 

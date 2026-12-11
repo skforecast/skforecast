@@ -30,8 +30,9 @@ Foundation models are **pre-trained on massive corpora** — `fit()` does not tr
 
 ### Related skills
 
-- **Prerequisite**: `choosing-a-forecaster` (decide whether a zero-shot model fits the problem at all)
+- **Prerequisite**: `choosing-a-forecaster` (the first comparison for a new problem: a model you train, a foundation model and a baseline)
 - **Alongside**: `baseline-forecasting` (compare the zero-shot model against a naive rule with MASE)
+- **Alongside**: `forecasting-single-series` / `forecasting-multiple-series` (the trained candidate to compare it with)
 - **Next**: `hyperparameter-optimization` (tune `context_length` with `bayesian_search_foundation`)
 - **Next**: `metric-selection` (probabilistic metrics for the native quantile output)
 
@@ -42,7 +43,7 @@ Scan before writing code. Each row lists a rule, the symptom when it is broken, 
 | Rule | Symptom | Recovery |
 |------|---------|----------|
 | `fit()` stores context only; it never trains the model | Expecting training to happen or weights to update | Treat the model as pre-trained; evaluate with `backtesting_foundation` |
-| `cv.refit` and `cv.fixed_train_size` are overridden by `backtesting_foundation` | `IgnoredArgumentWarning` when `refit=True` or `fixed_train_size=False` | Leave them at their defaults; the context window expands per fold either way |
+| `cv.refit` and `cv.fixed_train_size` are overridden by `backtesting_foundation` | `IgnoredArgumentWarning` when `refit=True` or `fixed_train_size=False` | Evaluating it alone: leave them at their defaults. Comparing it with trained models: share their `cv` (`refit=True, fixed_train_size=False`) and pass `suppress_warnings=True`. The context window expands per fold either way |
 | Not every adapter uses `exog`, and fewer use past-only or categorical covariates (column "Exog" in [Choosing a Model](#choosing-a-model)) | `IgnoredArgumentWarning`, forecast made without `exog` | Pick an exog-capable adapter when covariates matter |
 | Exog columns that are not known in advance must be declared in `past_only_exog` of `FoundationModel` | `MissingExogWarning` at predict time; backtest metric better than in production, because every fold receives the future values of all the `exog` columns | `FoundationModel(model_id, past_only_exog=[...])` |
 | Several adapters accept only a fixed set of quantile levels (column "Quantiles") | Requested quantile rejected or unsupported | Request only supported quantiles, or use an adapter allowing any quantile in (0, 1) |
@@ -196,6 +197,8 @@ The adapter is resolved automatically from the `model_id` prefix — no need to 
 
 Each model has its own reference file (last column). Read the one of the model in use together with [references/adapters-common.md](references/adapters-common.md), which applies to every adapter.
 
+For a first comparison, use `autogluon/chronos-2-small`: Apache-2.0, small enough for a CPU and the model measured against LightGBM in the `choosing-a-forecaster` skill. The other models are not part of that measurement.
+
 To check what a model supports before installing its backend or loading its weights, use `get_model_info` (one `model_id`) or `list_adapters` (one entry per adapter, or a DataFrame with `as_frame=True`). Both return a frozen `FoundationModelInfo` read from the adapter classes, so it always matches the installed skforecast version; prefer it over hard-coding the table above.
 
 ```python
@@ -239,6 +242,13 @@ metric, predictions = backtesting_foundation(
 # metric columns: levels, mean_absolute_error, coverage, interval_width, n_evaluated
 # predictions columns: level, fold, step, y_true, q_0.1, q_0.5, q_0.9
 ```
+
+To compare with a model you train (`backtesting_forecaster`) or a statistical model
+(`backtesting_stats`), pass the same `cv` to the three functions, with
+`refit=True, fixed_train_size=False`: the foundation model always forecasts from the
+history up to each fold, so the trained model must be refitted in each fold to use the
+same data. `backtesting_foundation` then warns that those arguments do not apply to it;
+pass `suppress_warnings=True`.
 
 The metrics (and `n_evaluated`) use `q_0.5` as the point forecast. With two quantiles, optionally
 with the median (`[0.1, 0.9]` or `[0.1, 0.5, 0.9]`), `metric` also reports the
