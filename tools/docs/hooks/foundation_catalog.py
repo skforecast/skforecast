@@ -39,8 +39,11 @@ Notes for maintainers:
   `mkdocs serve` rebuilds the page (`watch` in `mkdocs.yml`). Editing *this
   file* or the code of an adapter has no effect until the server is restarted.
 - Every section is wrapped in a `<div markdown="block">`, so that
-  `docs/javascripts/foundation-catalog.js` can show one model at a time.
-  Without JavaScript every section is visible and the table links to them.
+  `docs/javascripts/foundation-catalog.js` can show one model at a time, chosen
+  with the links of the table or with the picker above the section. Without
+  JavaScript every section is visible and the table links to them. The styles
+  are in `docs/stylesheets/foundation-catalog.css`, loaded only on this page by
+  its template (`docs/overrides/foundation-catalog.html`).
 - A reference names `adapters-common.md` when a covariate without future values
   is ignored. That mention becomes a link to the section of the user guide on
   those covariates.
@@ -89,6 +92,12 @@ forecaster.fit({fit})
 predictions = forecaster.predict_interval({predict})
 """
 EXOG = '[["Temperature", "Holiday"]]'
+# Account a model needs: text of the table and text of its section
+ACCOUNT = {
+    "Not needed": "not needed",
+    "Hugging Face": "Hugging Face account, to accept the conditions of the model",
+    "Provider": "account of the provider, to accept its license",
+}
 
 # Populated by on_config.
 MARKDOWN = None
@@ -187,43 +196,69 @@ def _flags(info):
 
 def _covariates(info):
     if not info.allow_exog:
-        return "No"
-    kind = "Past-only and known future" if info.supports_past_only_covariates else "Known future"
+        return '<span class="skf-fm-none">None</span>'
+    # "Past" are the covariates without future values (past-only), "future" the
+    # ones known over the forecast horizon
+    kind = "Past, future" if info.supports_past_only_covariates else "Future"
     return kind + (", categorical" if info.supports_categorical_covariates else "")
 
 
 def _account(info):
     if info.requires_hf_auth:
-        return "Hugging Face account"
-    return "Account of the provider" if info.requires_provider_auth else "Not needed"
+        return "Hugging Face"
+    return "Provider" if info.requires_provider_auth else "Not needed"
+
+
+def _tag(text, good):
+    """A state of a model: a colored dot and its text, so that it is not told by color alone."""
+    return f'<span class="skf-fm-tag skf-fm-{"ok" if good else "warn"}">{text}</span>'
 
 
 def _table(models):
-    """Table of the models, as HTML: its rows carry the values of the filters."""
-    boxes = "".join(
-        f'<label><input type="checkbox" data-filter="{key}"> {label}</label>'
+    """
+    Filters, table of the models and model picker, as HTML. The rows carry the
+    values of the filters. The filters and the picker need JavaScript, so they
+    are hidden until docs/javascripts/foundation-catalog.js shows them.
+    """
+    chips = "".join(
+        f'<label class="skf-fm-chip"><input type="checkbox" data-filter="{key}">'
+        f"<span>{label}</span></label>"
         for key, label in FILTERS.items()
     )
-    rows = []
+    rows, options = [], []
     for m in models:
-        info = m["info"]
+        info, name = m["info"], html.escape(m["name"])
         attrs = " ".join(f'data-{k}="{int(v)}"' for k, v in _flags(info).items())
-        commercial = "Restricted" if info.commercial_use_restricted else "Allowed"
+        account = _account(info)
         rows.append(
             f'<tr data-model="{m["key"]}" {attrs}>'
-            f'<td><a href="#{m["key"]}">{html.escape(m["name"])}</a></td>'
+            f'<th scope="row"><a href="#{m["key"]}">{name}</a></th>'
             f'<td>{html.escape(m["provider"])}</td>'
-            f'<td>{commercial}</td>'
-            f'<td>{_covariates(info)}</td>'
-            f'<td>{_account(info)}</td>'
-            f'<td>{info.default_context_length}</td></tr>'
+            f'<td>{_tag("Restricted", False) if info.commercial_use_restricted else _tag("Allowed", True)}</td>'
+            f"<td>{_covariates(info)}</td>"
+            f'<td>{account if account == "Not needed" else _tag(account, False)}</td>'
+            f'<td class="skf-fm-num">{info.default_context_length}</td>'
+            f'<td><a class="skf-fm-view" href="#{m["key"]}" '
+            f'aria-label="View {name}">View</a></td></tr>'
+        )
+        options.append(
+            f'<option value="{m["key"]}">{name} ({html.escape(m["provider"])})</option>'
         )
     return (
-        f'<div class="skf-fm-filters" hidden>{boxes}</div>\n'
-        '<table>\n<thead><tr><th>Model</th><th>Provider</th><th>Commercial use</th>'
-        '<th>Covariates</th><th>Account</th><th>Default context</th></tr></thead>\n'
-        '<tbody>\n' + "\n".join(rows) + '\n</tbody>\n</table>\n'
-        '<p class="skf-fm-count" hidden></p>'
+        '<div class="skf-fm-toolbar" hidden>'
+        '<span class="skf-fm-label" id="skf-fm-filter">Filter</span>'
+        f'<div class="skf-fm-chips" role="group" aria-labelledby="skf-fm-filter">{chips}</div>'
+        '<div class="skf-fm-status"><span class="skf-fm-count" aria-live="polite"></span>'
+        '<button type="button" class="skf-fm-clear" hidden>Clear filters</button></div></div>\n'
+        '<div class="skf-fm-scroll">\n<table class="skf-fm-table">\n'
+        "<thead><tr><th>Model</th><th>Provider</th><th>Commercial use</th>"
+        '<th>Covariates</th><th>Account</th><th class="skf-fm-num">Default context</th>'
+        "<th>How to use</th></tr></thead>\n"
+        "<tbody>\n" + "\n".join(rows) + "\n</tbody>\n</table>\n</div>\n"
+        '<div class="skf-fm-picker" hidden>'
+        '<label for="skf-fm-select">Model</label>'
+        f'<select id="skf-fm-select">{"".join(options)}</select>'
+        '<a class="skf-fm-back" href="#">All models</a></div>'
     )
 
 
@@ -252,7 +287,7 @@ def _section(m):
     facts = [
         f'**Provider**: {m["provider"]}',
         f"**License**: [{info.license}]({info.license_url}) ({use})",
-        f"**Account**: {_account(info).lower()}",
+        f"**Account**: {ACCOUNT[_account(info)]}",
     ]
     install = m.get("install") or [f"pip install {_quote(info.backend_package)}"]
     ids = ", ".join(f"`{model_id}`" for model_id in m["model_ids"])

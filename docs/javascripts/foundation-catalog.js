@@ -15,10 +15,14 @@
  * after the other. It does nothing on pages without .skf-fm, and the page is
  * complete without it (every section is visible and the table links to them).
  *
- * The selected model is the hash of the URL (#tirex2), which is also the id of
- * its heading: a link to a model, from the table of contents or from another
- * page, selects it. With navigation.instant, `document$` emits on every page
- * change: the listeners of the previous page are removed before new ones start.
+ * A model is opened with a link of its row, which scrolls to it, or with the
+ * picker above its section, which changes it in place. The rows are not
+ * clickable: a row that reacts to a click has no sign that says so. The model
+ * shown is the hash of the URL (#tirex2), which is also the id of its heading:
+ * a link to a model, from the table of contents or from another page, opens it.
+ *
+ * With navigation.instant, `document$` emits on every page change: the
+ * listeners of the previous page are removed before new ones start.
  */
 (function () {
   "use strict";
@@ -29,43 +33,49 @@
   var filters = {};
 
   function start(root) {
-    var rows = Array.prototype.slice.call(root.querySelectorAll("tr[data-model]"));
-    var models = Array.prototype.slice.call(root.querySelectorAll(".skf-fm-model"));
-    var boxes = Array.prototype.slice.call(root.querySelectorAll("[data-filter]"));
+    var all = function (selector) {
+      return Array.prototype.slice.call(root.querySelectorAll(selector));
+    };
+    var rows = all("tr[data-model]");
+    var models = all(".skf-fm-model");
+    var boxes = all("[data-filter]");
     var count = root.querySelector(".skf-fm-count");
-    var selected = null;
+    var clear = root.querySelector(".skf-fm-clear");
+    var picker = root.querySelector(".skf-fm-picker");
+    var select = picker.querySelector("select");
+    var smooth = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      ? "auto" : "smooth";
 
-    function select(key) {
-      selected = key;
+    function show(key) {
       rows.forEach(function (row) {
         row.classList.toggle("skf-fm-selected", row.getAttribute("data-model") === key);
       });
       models.forEach(function (model) {
         model.hidden = model.getAttribute("data-model") !== key;
       });
+      select.value = key;
     }
 
-    function visible() {
-      return rows.filter(function (row) { return !row.hidden; });
+    /* Show a model and bring it into view, with the picker above it. */
+    function open(key, behavior) {
+      show(key);
+      picker.scrollIntoView({ behavior: behavior, block: "start" });
     }
 
     function filter() {
       var active = boxes.filter(function (box) { return box.checked; });
       filters = {};
       active.forEach(function (box) { filters[box.getAttribute("data-filter")] = true; });
+      var shown = 0;
       rows.forEach(function (row) {
         row.hidden = !active.every(function (box) {
           return row.getAttribute("data-" + box.getAttribute("data-filter")) === "1";
         });
+        if (!row.hidden) shown += 1;
       });
-      var shown = visible();
-      count.textContent = shown.length + " of " + rows.length + " models";
-      // The selected model no longer matches: select the first one that does
-      if (shown.length && shown.every(function (row) {
-        return row.getAttribute("data-model") !== selected;
-      })) {
-        select(shown[0].getAttribute("data-model"));
-      }
+      count.textContent = active.length
+        ? shown + " of " + rows.length + " models" : rows.length + " models";
+      clear.hidden = !active.length;
     }
 
     /* Model named by the hash of the URL, if any. */
@@ -75,38 +85,59 @@
         ? key : null;
     }
 
+    /* A link to a model from outside the table: its section was hidden when
+       the browser looked for it. */
     function onHash() {
       var key = fromHash();
-      if (!key) return;
-      select(key);
-      // The section was hidden when the browser looked for it
-      document.getElementById(key).scrollIntoView();
+      if (key) open(key, "auto");
     }
 
-    rows.forEach(function (row) {
-      row.addEventListener("click", function (e) {
-        var key = row.getAttribute("data-model");
-        if (e.target.closest("a")) e.preventDefault();
-        select(key);
-        // The hash names the model without scrolling: the table stays in view
-        history.replaceState(history.state, "", "#" + key);
-      });
-    });
+    function onClick(e) {
+      var link = e.target.closest("a");
+      if (!link || !root.contains(link)) return;
+      if (link.classList.contains("skf-fm-back")) {
+        e.preventDefault();
+        root.scrollIntoView({ behavior: smooth, block: "start" });
+        return;
+      }
+      var row = link.closest("tr[data-model]");
+      if (!row) return;
+      e.preventDefault();
+      var key = row.getAttribute("data-model");
+      history.replaceState(history.state, "", "#" + key);
+      open(key, smooth);
+      // Keyboard and screen reader users continue from the model
+      select.focus({ preventScroll: true });
+    }
+
+    function onSelect() {
+      show(select.value);
+      history.replaceState(history.state, "", "#" + select.value);
+    }
+
+    function onClear() {
+      boxes.forEach(function (box) { box.checked = false; });
+      filter();
+    }
+
     boxes.forEach(function (box) {
       box.checked = filters[box.getAttribute("data-filter")] === true;
       box.addEventListener("change", filter);
     });
+    clear.addEventListener("click", onClear);
+    select.addEventListener("change", onSelect);
+    root.addEventListener("click", onClick);
     // With navigation.instant, a link to a section of the page (the table of
     // contents) raises `popstate` instead of `hashchange`
     window.addEventListener("hashchange", onHash);
     window.addEventListener("popstate", onHash);
 
     root.classList.add("skf-fm-js");
-    root.querySelector(".skf-fm-filters").hidden = false;
-    count.hidden = false;
-    select(fromHash() || rows[0].getAttribute("data-model"));
+    root.querySelector(".skf-fm-toolbar").hidden = false;
+    picker.hidden = false;
     filter();
-    if (fromHash()) document.getElementById(selected).scrollIntoView();
+    if (fromHash()) open(fromHash(), "auto");
+    else show(rows[0].getAttribute("data-model"));
 
     return function () {
       window.removeEventListener("hashchange", onHash);

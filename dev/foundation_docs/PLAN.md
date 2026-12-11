@@ -384,6 +384,17 @@ Qué cambia respecto a lo propuesto arriba:
   categóricas, sin cuenta) y un modelo a la vez: instalación, script, checkpoints, enlaces y
   notas. El modelo elegido es el hash de la URL (`#tirex2`). Sin JavaScript se ven las 14
   secciones seguidas.
+- **Diseño de la página, revisado el 2026-12-11** a petición de Javier (tabla plana, filtros
+  que no parecían botones, fila clicable que no se entendía). Los filtros son una barra unida
+  a la tabla, con chips con borde y sombra que se rellenan de naranja con una marca al
+  activarse, como las opciones del selector de forecaster. La tabla tiene cabecera con fondo,
+  etiquetas de estado con punto y texto (no solo color), números a la derecha y la fila del
+  modelo mostrado resaltada. Las filas ya no son clicables: cada fila tiene un botón "View"
+  en una columna que no se pierde al desplazar la tabla, y sobre la sección del modelo hay un
+  desplegable "Model" que lo cambia en el sitio y un enlace para volver a la tabla. El índice
+  lateral de la página se oculta, porque con un solo modelo a la vista marcaba el que no era.
+  Contrastes calculados: 4,5:1 o más en los textos y 3:1 o más en los bordes de los
+  controles, en claro y en oscuro.
 - **La guía.** De 140 celdas y 890 KB a 54 celdas y 560 KB, sin ejecutar nada. Fuera las 13
   secciones por modelo, la tabla HTML, las notas de instalación y la tabla comparativa; las
   listas de modelos escritas a mano (los que admiten exógenas, los de covariables solo
