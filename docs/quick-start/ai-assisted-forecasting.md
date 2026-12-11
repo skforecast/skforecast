@@ -104,21 +104,21 @@ The files above are only loaded when the skforecast repository itself is open. T
 
 The AI context covers:
 
-- **Choice of forecaster** — when to use `ForecasterRecursive` vs `ForecasterRecursiveMultiSeries` vs `ForecasterRnn` vs `ForecasterFoundation`, etc.
-- **All 9 forecaster types** — constructors, `fit()`, and `predict()` methods including parameters and defaults.
-- **Model selection** — `backtesting_forecaster`, `bayesian_search_forecaster` and other hyperparameter optimization methods, `TimeSeriesFold`, `OneStepAheadFold`, and their multi-series variants.
-- **Statistical models** — `Arima`, `Sarimax`, `Ets`, `Arar` wrapped by `ForecasterStats`.
-- **Deep learning** — `ForecasterRnn` with `create_and_compile_model`, LSTM/GRU architectures.
-- **Foundation models (zero-shot)** — `FoundationModel` + `ForecasterFoundation` with Chronos-2, TimesFM 2.5/3.0, Moirai-2, TabICL, TabPFN-TS, TFC-T0, Nori, TS-ICL, Timestral, TiRex-2, TimeH2O, ChakraTS, and ci-proto backends.
-- **Feature engineering** — `CalendarFeatures`, `RollingFeatures`, custom features, and exogenous variables (all built into skforecast, no extra dependency).
-- **Feature selection** — `RFECV`, `SelectFromModel` for lags, window features, and exogenous variables.
-- **Drift detection** — `RangeDriftDetector` and `PopulationDriftDetector` for production monitoring.
-- **17 specialized workflow skills** — step-by-step guides for common tasks, loaded on-demand by advanced AI agents.
+- **Choice of forecaster**: when to use `ForecasterRecursive` vs `ForecasterRecursiveMultiSeries` vs `ForecasterRnn` vs `ForecasterFoundation`, etc.
+- **All 9 forecaster types**: constructors, `fit()`, and `predict()` methods including parameters and defaults.
+- **Model selection**: `backtesting_forecaster`, `bayesian_search_forecaster` and other hyperparameter optimization methods, `TimeSeriesFold`, `OneStepAheadFold`, and their multi-series variants.
+- **Statistical models**: `Arima`, `Sarimax`, `Ets`, `Arar` wrapped by `ForecasterStats`.
+- **Deep learning**: `ForecasterRnn` with `create_and_compile_model`, LSTM/GRU architectures.
+- **Foundation models (zero-shot)**: `FoundationModel` + `ForecasterFoundation` with Chronos-2, TimesFM 2.5/3.0, Moirai-2, TabICL, TabPFN-TS, TFC-T0, Nori, TS-ICL, Timestral, TiRex-2, TimeH2O, ChakraTS, and ci-proto backends.
+- **Feature engineering**: `CalendarFeatures`, `RollingFeatures`, custom features, and exogenous variables (all built into skforecast, no extra dependency).
+- **Feature selection**: `RFECV`, `SelectFromModel` for lags, window features, and exogenous variables.
+- **Drift detection**: `RangeDriftDetector` and `PopulationDriftDetector` for production monitoring.
+- **17 specialized workflow skills**: step-by-step guides for common tasks, loaded on-demand by advanced AI agents.
 
 
 ## Workflow skills
 
-Skforecast includes 17 modular **skills** — self-contained guides that AI agents can load on demand when a user asks about a specific topic. Each skill covers a complete workflow with decision trees, code examples, and common pitfalls.
+Skforecast includes 17 modular **skills**, self-contained guides that AI agents can load on demand when a user asks about a specific topic. Each skill covers a complete workflow with decision trees, code examples, and common pitfalls.
 
 | Skill | What it covers |
 |-------|----------------|
@@ -162,7 +162,7 @@ The context files are **auto-generated** from maintained source files (`tools/ai
 
 ## Tips for better results
 
-1. **Always provide the context URL** — Without it, LLMs may hallucinate methods that don't exist or use outdated API names (e.g., `ForecasterAutoreg` instead of `ForecasterRecursive`).
-2. **Be specific about your forecaster** — Mention which forecaster you're using. Parameter names and defaults differ across forecasters.
-3. **Mention the version** — Say "skforecast 0.28.0" so the LLM doesn't mix advice from older versions.
-4. **Validate the output** — AI-generated code is a starting point. Use backtesting or an appropriate holdout evaluation to verify model performance.
+1. **Always provide the context URL**: Without it, LLMs may hallucinate methods that don't exist or use outdated API names (e.g., `ForecasterAutoreg` instead of `ForecasterRecursive`).
+2. **Be specific about your forecaster**: Mention which forecaster you're using. Parameter names and defaults differ across forecasters.
+3. **Mention the version**: Say "skforecast 0.28.0" so the LLM doesn't mix advice from older versions.
+4. **Validate the output**: AI-generated code is a starting point. Use backtesting or an appropriate holdout evaluation to verify model performance.
