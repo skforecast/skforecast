@@ -148,10 +148,8 @@ publicada (P1.1 de la sección 11) y hay que pasar `/release-note consolidate`.
 | BUG-04 | `clone` descarta el pipeline precargado por el usuario (modelos afinados): resultado erróneo silencioso | P1 | | M | No empezado. Falta escribir el plan nuevo a partir del anexo A (la rama del primer arreglo se borró). Aplazado (Joaquín, 2026-11-29), con la revisión de los adaptadores: el arreglo cambia el contrato de todos los adaptadores (`_required_class_attributes`). Su salvaguarda, QW-foundation-preloaded-clone, se aplaza con él | Anexo A; R27-repro/BUG-04.py; R27-verify/BUG-04-repro.md |
 | QW-foundation-preloaded-clone | Mientras BUG-04 siga abierto: avisar cuando `backtesting_foundation` o una búsqueda clonen un `FoundationModel` con un modelo precargado por el usuario (`pipeline`, `model` o `module`), que el clon descarta para volver a cargar los pesos de `model_id`, y decirlo en el docstring de esos parámetros. Para el aviso, guardar en el `__init__` del adaptador si el objeto lo pasó el usuario (un backend cargado de forma perezosa no cuenta). Si el aviso no se hace, al menos el docstring | P1 (salvaguarda de BUG-04) | | XS a S | Aplazado con BUG-04 y la revisión de los adaptadores (Joaquín, 2026-11-29). Sin nota en la 0.28.0: las notas de versión solo describen lo implementado (Joaquín, 2026-12-01). Se retira al arreglar BUG-04 | Anexo A; las notas de `FoundationModel.get_params` ya dicen que el modelo precargado se excluye del clon |
 | FOUND-adapter-arg | Argumento `adapter` en `FoundationModel` (nombre o clase) para cargar checkpoints locales o de repositorios propios; `model_id` describe los pesos | P2 | | S a M | No empezado (`_resolve_adapter` sigue por prefijo). Solapa con la tabla de ids de FOUND-plan-02 (C3) | Anexo A |
-| FOUND-plan-02 | Cambios comunes: series con el contexto todo NaN devueltas con NaN y un aviso, tabla `_UNSUPPORTED_MODEL_IDS`, cuantiles a `float`, textos X-8 | P2 | | S a M | En curso: el helper de versión (3.4) está hecho (sección 13); 3.1 (cadena C14) ya puede empezar; 3.2, 3.3 y 3.6 sin empezar. Decisiones tomadas el 2026-12-09 (sección 6 del plan). La tabla de ids solapa con FOUND-adapter-arg | FAR `02_common.md` |
+| FOUND-plan-02 | Cambios comunes: tabla `_UNSUPPORTED_MODEL_IDS`, cuantiles a `float`, textos X-8 | P2 | | S a M | En curso: el helper de versión (3.4) y las series con el contexto todo NaN (3.1) están hechos (sección 13); 3.2, 3.3 y 3.6 sin empezar. Decisiones tomadas el 2026-12-09 (sección 6 del plan). La tabla de ids solapa con FOUND-adapter-arg | FAR `02_common.md` |
 | BUG-06 | `predict()` da la media y `predict_interval()` la mediana en TabICL, Nori y TabPFN con `point_estimate` distinto de `'median'`; `backtesting_foundation` con cuantiles no devuelve `pred` | P2 | | M | No empezado. Requisito de FE-05 y de GAP-foundation-backtesting-interval. Solapa con FOUND-plan-07, 08 y 09 (C4) | R27 §4; R27-repro/BUG-06.py |
-| BUG-found-bool-exog-nan | Una exog `bool` pasa a `object` cuando `FoundationModel` rellena con NaN una marca temporal ausente: Chronos-2, Timestral, ChakraTS y ci-proto la tratan como categórica sin aviso, y TimesFM 3, TS-ICL, TiRex-2, T0 y Nori dan `ValueError`. Convertirla a float una sola vez en `FoundationModel` | P2 (propuesta, por valorar) | | S | No empezado. Reproducido el 2026-12-08 con pandas 2.3 y 3. Propuesta, por valorar | [detalle](roadmap_detalle/BUG-found-bool-exog-nan.md) |
-| BUG-found-exog-dtype-mismatch | Una columna de exog con texto en el histórico y números en los valores futuros, o al revés, no se valida: Timestral y ci-proto dan un error de NumPy o la codifican entera como categórica, y Chronos-2, TimeH2O y ChakraTS la envían mezclada, sin aviso. Validarlo una vez en `FoundationModel` | P3 (propuesta, por valorar) | BUG-found-bool-exog-nan | S | No empezado. Medido el 2026-12-09 con los backends falsos de los tests. Propuesta, por valorar | [detalle](roadmap_detalle/BUG-found-exog-dtype-mismatch.md) |
 | FOUND-finetune-small | Cargar Chronos-2 con `Chronos2Pipeline.from_pretrained` (LoRA, probar con `peft`); comprobar que `model_path` existe en TabICL y TS-ICL; exponer `model_path` en TS-ICL solo si se pide | P3 | | S | No empezado | Anexo A |
 | FOUND-moirai-context-length | Con objeto precargado, buscar `context_length` lo descarta; en Moirai-2 se evita con unas 6 líneas | P3 | BUG-04 | S | Después de BUG-04. Es el mismo arreglo que MOI-P2 de FOUND-plan-06 (C4): una de las dos sobra | Anexo A |
 | FOUND-plan-04 | TimesFM 2.5 y 3: helper de import, `timesfm>=3.0`, quitar `_TimesFMCompat`, "media" por "mediana", `padding_mode`, kwargs reservados | P3 | FOUND-plan-02 | S a M | No empezado. Los kwargs reservados (T25-P4) solapan con FOUND-adapter-helpers | FAR `04_timesfm.md`; `TRIAJE.md` §4 |
@@ -486,8 +484,8 @@ que dice su fila.
   tras decidir BUG-splitter-positional-cuts),
   CAT-list-incomplete y CAT-list-union (tras D-CAT-LIST, C2), CAT-T4 (C2),
   BUG-ms-weighted-average-nan (XS a S) y BUG-search-all-trials-nan (C11).
-- **Foundation:** BUG-06 (C5), FOUND-plan-02 (decisiones tomadas, C4 y C14),
-  FOUND-adapter-arg (C3) y BUG-found-bool-exog-nan (nivel propuesto, por valorar).
+- **Foundation:** BUG-06 (C5), FOUND-plan-02 (decisiones tomadas, C4) y
+  FOUND-adapter-arg (C3).
 - **Rendimiento:** PERF-expand-index-utc.
 
 ### P3 y P4
@@ -523,8 +521,9 @@ orden de la subsección "Rendimiento y numpy interno".
   `TimeH2OAdapter` (FOUND-timeh2o, hecho en #1563). Los planes revisados el 2026-12-09
   (FOUND-plan-02 y 03) ya no lo cambian, así que BUG-04 no tiene que coordinarse con ellos
   por ese motivo; cuándo se hace sigue aplazado (ver su fila).
-- **C4. Planes de foundation:** FOUND-plan-03 está hecho (#1589); el resto de
-  FOUND-plan-02 sigue la cadena C14. Luego, cada uno tras sus decisiones de D-FAR, 04, 05, 06 y 09
+- **C4. Planes de foundation:** FOUND-plan-03 está hecho (#1589) y la sección 3.1 de
+  FOUND-plan-02 también (#1595); de FOUND-plan-02 quedan 3.2, 3.3 y 3.6. Luego, cada
+  uno tras sus decisiones de D-FAR, 04, 05, 06 y 09
   en cualquier orden, y 07 antes de 08 (MAINT-numpy-timedelta-warning
   puede ir antes, por separado, y 07 lo da por hecho); al final, FOUND-plan-10-rerun. FOUND-plan-10-ci es independiente.
   Cada adaptador tiene su módulo en `foundation/_adapters/` (FOUND-adapters-split, #1585),
@@ -592,15 +591,10 @@ orden de la subsección "Rendimiento y numpy interno".
   después de ISSUE-1508 y CAT-list-incomplete (C2), que cambian el comportamiento del mismo
   bloque en Recursive, Classifier, Direct y DMV; no en paralelo con ellos.
   MAINT-exog-shallow-copy-note puede ir dentro.
-- **C14. Exog de `FoundationModel.predict`:** la sección 3.1 del plan de FOUND-plan-02
-  (series con el contexto todo NaN) y después BUG-found-bool-exog-nan, seguidas y no en
-  paralelo: las dos cambian `FoundationModel.predict`. BUG-found-exog-dtype-mismatch va
-  detrás de BUG-found-bool-exog-nan y amplía la misma comprobación de columnas
-  (`_check_exog_columns`). FOUND-past-only-exog, la primera de la cadena, está hecha
-  (#1591): la comprobación de nombres va antes de excluir series y las columnas declaradas
-  se retiran antes de reindexar, así que no complica a ninguna de las dos. Su
-  `__sklearn_clone__` en `FoundationModel` es el mecanismo del que parte el diseño de
-  BUG-04 (C3).
+- **C14. Exog de `FoundationModel.predict`:** terminada. FOUND-past-only-exog (#1591), la
+  sección 3.1 del plan de FOUND-plan-02 (#1595) y BUG-found-bool-exog-nan con
+  BUG-found-exog-dtype-mismatch (#1596). El `__sklearn_clone__` de `FoundationModel`
+  (#1591) es el mecanismo del que parte el diseño de BUG-04 (C3).
 
 ### Rendimiento y numpy interno
 
@@ -1058,7 +1052,7 @@ Se vacía al publicar la 0.28.0. Todo fusionado en `0.28.x`.
   114,15 en CUDA; la guía no se reejecutó. El job `chakrats` de
   `foundation-backends.yml` pasa en `0.28.x` (ejecución 48146113424, contrato y humo):
   no guarda los pesos en caché y usa el secreto `YHAT_MODELS_TOKEN`. Sin probar: MPS.
-  Lo que queda, en BUG-found-bool-exog-nan y FOUND-adapter-helpers.
+  Lo que queda, en FOUND-adapter-helpers.
   No tuvo fila propia.
 - FOUND-ciproto: #1532 (PR externa) y #1582, que la incluye con los cambios de la
   revisión. `CIprotoAdapter` para Continuous Intelligence ci-proto
@@ -1083,8 +1077,7 @@ Se vacía al publicar la 0.28.0. Todo fusionado en `0.28.x`.
   torch 2.15.0 de CPU): no guarda los pesos en caché (1,3 GB por ejecución). Sin
   comprobar: MPS y CUDA en Linux (allí el backend instala `tilelang` para usar sus
   propios kernels).
-  Lo que queda, en BUG-found-bool-exog-nan, BUG-found-exog-dtype-mismatch y
-  FOUND-adapter-helpers. No tuvo fila propia.
+  Lo que queda, en FOUND-adapter-helpers. No tuvo fila propia.
 - FOUND-adapters-split: #1585. `foundation/_adapters.py` (8.654 líneas, 14 adaptadores) pasa
   a ser el paquete `foundation/_adapters/`, con un módulo por adaptador (los dos de TimesFM
   comparten `_timesfm.py`) y el registro en su `__init__.py`. `_resolve_torch_device` pasa a
@@ -1176,7 +1169,7 @@ Se vacía al publicar la 0.28.0. Todo fusionado en `0.28.x`.
 - FOUND-plan-02 (la sección 3.4 de su plan): #1588 (helper `_check_backend_version` en
   `foundation/_utils.py`, que lee el mínimo de `backend_package` y sustituye las tres copias
   de T0, ChakraTS y ci-proto; TimeH2O comprueba ahora `h2ofm>=0.43`; TabICL y el skill
-  entrecomillan `pip install "tabicl[forecast]"`). Lo que queda, 3.1, 3.2, 3.3 y 3.6, en su
+  entrecomillan `pip install "tabicl[forecast]"`). Lo que queda, 3.2, 3.3 y 3.6, en su
   fila.
 - MAINT-far-freeze-files: sin PR, commit directo a `0.28.x`. `make_env.sh` de
   `foundation_adapters_review/evidence/common/` escribe `pip-freeze.log`, que git ignora, en
@@ -1216,9 +1209,8 @@ Se vacía al publicar la 0.28.0. Todo fusionado en `0.28.x`.
   está en ninguna serie da `ValueError`; `__sklearn_clone__` en `FoundationModel`). Coste:
   nulo sin declaración; con ella, de 0,17 a 0,27 ms por serie en cada `predict` (del 4 al
   6 % de la inferencia de Chronos-2 small en GPU con 1000 series). Diseño en
-  `git show 83adf1555:dev/roadmap_detalle/FOUND-past-only-exog.md`. Lo que queda: la
-  sección 3.1 de FOUND-plan-02 y BUG-found-bool-exog-nan (C14), y el repr guardado de las guías de
-  foundation (FOUND-plan-10-rerun).
+  `git show 83adf1555:dev/roadmap_detalle/FOUND-past-only-exog.md`. Lo que queda: el
+  repr guardado de las guías de foundation (FOUND-plan-10-rerun).
 - DOC-page-weight (sin fila previa; pedido por Javier el 2026-12-11): #1593. Googlebot solo
   lee los primeros 2 MB del HTML de una página. El hook `tools/docs/hooks/page_weight.py`
   escribe las figuras de los cuadernos (195, en 44 páginas) como ficheros en
@@ -1244,6 +1236,25 @@ Se vacía al publicar la 0.28.0. Todo fusionado en `0.28.x`.
   `mkdocs build`, en Chrome a dos anchos y con una lectura independiente de la página; sin
   comprobar: el despliegue con `mike`. Lo que queda fuera: el enlace de la guía de
   foundation a su artículo, que va en la rama que reestructura esas guías.
+- FOUND-plan-02 (la sección 3.1 de su plan): #1595. Las series cuyo contexto no tiene
+  ningún valor observado (las últimas `context_length` observaciones, todas NaN) ya no se
+  envían al backend: sus filas se devuelven con NaN y un `MissingValuesWarning` (las 5
+  primeras series y el número de las restantes), y si no queda ninguna serie se lanza
+  `ValueError`. Se aplica después del filtro de `levels` y en los tres caminos de entrada.
+  Lo que queda, 3.2, 3.3 y 3.6, en su fila.
+- BUG-found-bool-exog-nan y BUG-found-exog-dtype-mismatch: #1596. `align_exog_dtypes` en
+  `foundation/_utils.py`, llamada una vez en `FoundationModel.predict`: las columnas
+  `object` con solo booleanos y ausentes pasan a float64 en la historia y en el futuro de
+  la serie (TimesFM 3.0, TS-ICL, TiRex-2, T0 y Nori fallaban, también en
+  `backtesting_foundation` cuando una serie terminaba dentro de una ventana de test), y con
+  `check_inputs=True` una columna numérica en una sola de las dos partes da `ValueError`.
+  La comprobación va en esa función y no en `_check_exog_columns`, para leer `dtypes` una
+  sola vez. Comprobado con pesos reales en 11 backends (sin TS-ICL ni Moirai-2). Coste: de
+  38 a 39 µs por serie con exógenas numéricas. Diseño en
+  `git show c9766e6df:dev/roadmap_detalle/BUG-found-bool-exog-nan.md` y
+  `git show c9766e6df:dev/roadmap_detalle/BUG-found-exog-dtype-mismatch.md`. Lo que queda:
+  la rama de `TimeH2OAdapter._bool_to_float` para columnas `object` solo se usa ya con una
+  columna sin ningún valor en el histórico ni en el futuro (FOUND-adapter-helpers).
 
 ---
 

@@ -95,5 +95,12 @@ que cierre la fila.
   constructor (`pipeline`, `module`, `model`), que es API pública, y un atributo de
   instancia renombrado cambia el estado de los forecasters guardados. Sin comprobar: si
   `save_forecaster` guarda esos atributos (QW-05 trata los pesos en el estado).
+- **Candidato 5, la conversión de booleanos de TimeH2O** (añadido el 2026-12-12): desde
+  #1596, `FoundationModel.predict` entrega como float las columnas `object` con solo
+  booleanos y ausentes (`align_exog_dtypes` en `foundation/_utils.py`). La rama de
+  `TimeH2OAdapter._bool_to_float` para columnas `object` solo se usa ya con una columna sin
+  ningún valor en el histórico ni en el futuro, y cuando se llama al adaptador
+  directamente, como hacen sus tests. Propuesta, por valorar: quitar esa rama o dejarla
+  solo para la columna sin valores.
 - **Otros candidatos**: los que aparezcan al revisar el adaptador TimeH2O junto a los demás
   se apuntan aquí.
