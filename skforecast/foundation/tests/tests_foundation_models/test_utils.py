@@ -12,6 +12,7 @@ from skforecast.foundation._utils import (
     get_exog_signature,
     group_series_by_exog_signature,
     align_context_exog,
+    align_exog_dtypes,
     drop_past_only_exog,
     check_past_only_exog_names,
     _check_past_only_exog_type,
@@ -734,6 +735,188 @@ def test_drop_past_only_exog_output():
 
     results = drop_past_only_exog(context_exog, None, ["mixed", "none"])
     assert results == {"mixed": None, "none": None}
+
+
+# ===========================================================================
+# align_exog_dtypes
+# ===========================================================================
+
+def test_align_exog_dtypes_output_when_object_columns_hold_booleans():
+    """
+    Test that align_exog_dtypes casts to float64 the object columns that
+    hold only booleans and missing values (NaN, None or pd.NA), in the
+    historical and in the future exog, and the same column of the other
+    part of the series when it is boolean. It keeps the other columns and
+    the frames without such columns (the same objects are returned), and
+    does not modify its inputs.
+    """
+    k = np.arange(3, dtype=float)
+    context_exog = {
+        "history": pd.DataFrame(
+            {"k": k, "flag": pd.Series([True, np.nan, False], dtype=object)}
+        ),
+        "future": pd.DataFrame({"flag": [True, False, True], "k": k}),
+        "both": pd.DataFrame({"flag": pd.Series([None, True, pd.NA], dtype=object)}),
+        "numeric": pd.DataFrame({"flag": [True, False, True], "k": k}),
+        "none": None,
+    }
+    exog = {
+        "history": pd.DataFrame({"k": k[:2], "flag": [True, False]}),
+        "future": pd.DataFrame(
+            {"flag": pd.Series([np.nan, False], dtype=object), "k": k[:2]}
+        ),
+        "both": pd.DataFrame({"flag": pd.Series([False, None], dtype=object)}),
+        "numeric": pd.DataFrame({"flag": [True, False], "k": k[:2]}),
+        "none": None,
+    }
+    series_names_in = ["history", "future", "both", "numeric", "none"]
+    dtypes_before = {
+        name: [frame.dtypes.tolist() for frame in (context_exog[name], exog[name])]
+        for name in series_names_in[:-1]
+    }
+
+    results_context_exog, results_exog = align_exog_dtypes(
+        context_exog, exog, series_names_in
+    )
+
+    assert list(results_context_exog.keys()) == series_names_in
+    assert list(results_exog.keys()) == series_names_in
+    pd.testing.assert_frame_equal(
+        results_context_exog["history"],
+        pd.DataFrame({"k": k, "flag": [1.0, np.nan, 0.0]}),
+    )
+    pd.testing.assert_frame_equal(
+        results_exog["history"], pd.DataFrame({"k": k[:2], "flag": [1.0, 0.0]})
+    )
+    pd.testing.assert_frame_equal(
+        results_context_exog["future"], pd.DataFrame({"flag": [1.0, 0.0, 1.0], "k": k})
+    )
+    pd.testing.assert_frame_equal(
+        results_exog["future"], pd.DataFrame({"flag": [np.nan, 0.0], "k": k[:2]})
+    )
+    pd.testing.assert_frame_equal(
+        results_context_exog["both"], pd.DataFrame({"flag": [np.nan, 1.0, np.nan]})
+    )
+    pd.testing.assert_frame_equal(
+        results_exog["both"], pd.DataFrame({"flag": [0.0, np.nan]})
+    )
+    assert results_context_exog["numeric"] is context_exog["numeric"]
+    assert results_exog["numeric"] is exog["numeric"]
+    assert results_context_exog["none"] is None
+    assert results_exog["none"] is None
+    assert dtypes_before == {
+        name: [frame.dtypes.tolist() for frame in (context_exog[name], exog[name])]
+        for name in series_names_in[:-1]
+    }
+
+
+def test_align_exog_dtypes_output_when_object_columns_are_not_cast():
+    """
+    Test that align_exog_dtypes returns its inputs, the same objects, when
+    the object columns hold text, booleans mixed with text or numbers, when
+    there is no object column, and when a part is None.
+    """
+    context_exog = {
+        "text": pd.DataFrame({"t": pd.Series(["a", np.nan, "b"], dtype=object)}),
+        "mixed": pd.DataFrame({"t": pd.Series([True, "a", False], dtype=object)}),
+        "numbers": pd.DataFrame({"t": pd.Series([1, 2.5, np.nan], dtype=object)}),
+        "category": pd.DataFrame({"t": pd.Categorical(["a", "b", "a"])}),
+        "past": pd.DataFrame({"k": [1.0, 2.0, 3.0]}),
+    }
+    exog = {
+        "text": pd.DataFrame({"t": pd.Series(["a", "b"], dtype=object)}),
+        "mixed": pd.DataFrame({"t": pd.Series([True, False], dtype=bool)}),
+        "numbers": pd.DataFrame({"t": [1.0, 2.0]}),
+        "category": pd.DataFrame({"t": pd.Categorical(["a", "b"])}),
+        "past": None,
+    }
+    series_names_in = list(context_exog.keys())
+
+    results_context_exog, results_exog = align_exog_dtypes(
+        context_exog, exog, series_names_in
+    )
+
+    assert results_context_exog is context_exog
+    assert results_exog is exog
+
+    results_context_exog, results_exog = align_exog_dtypes(
+        None, {"past": None}, ["past"]
+    )
+
+    assert results_context_exog is None
+    assert results_exog == {"past": None}
+
+
+@pytest.mark.parametrize(
+    "other_column, expected_dtype",
+    [
+        (None, object),
+        (pd.Series([True, False], dtype=bool), np.float64),
+        (pd.Series([1.0, 2.0]), np.float64),
+        (pd.Series([np.nan, True], dtype=object), np.float64),
+        (pd.Series([np.nan, np.nan], dtype=object), object),
+        (pd.Series(["a", "b"], dtype=object), object),
+        (pd.Series(["a", "b"], dtype="string"), object),
+        (pd.Series(["a", "b"], dtype="category"), object),
+    ],
+    ids=[
+        "absent", "bool", "float", "object_bool", "object_empty", "object_text",
+        "string", "category",
+    ],
+)
+@pytest.mark.parametrize("empty_part", ["history", "future"])
+def test_align_exog_dtypes_output_when_object_column_has_only_missing_values(
+    empty_part, other_column, expected_dtype
+):
+    """
+    Test that an object column with only missing values is cast to float64
+    only if the same column in the other part of the series (history or
+    future) is numeric or boolean. Otherwise it is left as it is, since it
+    may be a text column without values in that series.
+    """
+    empty = pd.DataFrame(
+        {"k": [1.0, 2.0], "flag": pd.Series([np.nan, None], dtype=object)}
+    )
+    other = pd.DataFrame({"k": [3.0, 4.0]})
+    if other_column is not None:
+        other["flag"] = other_column
+    if empty_part == "history":
+        context_exog, exog = {"s1": empty}, {"s1": other}
+    else:
+        context_exog, exog = {"s1": other}, {"s1": empty}
+
+    results = align_exog_dtypes(context_exog, exog, ["s1"])
+
+    result = results[0 if empty_part == "history" else 1]["s1"]
+    assert result["flag"].dtype == expected_dtype
+    assert result["flag"].isna().all()
+    assert empty["flag"].dtype == object
+
+
+@pytest.mark.parametrize("past_only", [True, False], ids=["past_only", "known"])
+def test_align_exog_dtypes_text_column_without_values_in_one_series(past_only):
+    """
+    Test that a text column with only missing values in one series is not
+    cast, so that it keeps the dtype it has in the other series (adapters
+    decide whether a column is categorical from a single series).
+    """
+    context_exog = {
+        "s1": pd.DataFrame({"t": pd.Series([np.nan, np.nan, np.nan], dtype=object)}),
+        "s2": pd.DataFrame({"t": pd.Series(["a", "b", "a"], dtype=object)}),
+    }
+    exog = {
+        "s1": pd.DataFrame({"t": pd.Series([np.nan, np.nan], dtype=object)}),
+        "s2": pd.DataFrame({"t": pd.Series(["a", "b"], dtype=object)}),
+    }
+    if past_only:
+        exog = {"s1": None, "s2": None}
+
+    results_context_exog, results_exog = align_exog_dtypes(
+        context_exog, exog, ["s1", "s2"]
+    )
+
+    assert results_context_exog is context_exog
+    assert results_exog is exog
 
 
 # ===========================================================================

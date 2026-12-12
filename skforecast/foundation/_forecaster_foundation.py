@@ -852,6 +852,10 @@ class ForecasterFoundation:
         `MissingValuesWarning` names it. If none of the series to predict
         has observed values in its context, a `ValueError` is raised.
 
+        A boolean exog column with timestamps missing from the context or
+        from the forecast horizon is passed to the model as float, with NaN
+        in the missing rows.
+
         """
 
         if not self.is_fitted and context is None:
@@ -965,6 +969,10 @@ class ForecasterFoundation:
         `MissingValuesWarning` names it. If none of the series to predict
         has observed values in its context, a `ValueError` is raised.
 
+        A boolean exog column with timestamps missing from the context or
+        from the forecast horizon is passed to the model as float, with NaN
+        in the missing rows.
+
         """
 
         if not self.is_fitted and context is None:
@@ -1074,6 +1082,10 @@ class ForecasterFoundation:
         sent to the model: its predictions are NaN and a
         `MissingValuesWarning` names it. If none of the series to predict
         has observed values in its context, a `ValueError` is raised.
+
+        A boolean exog column with timestamps missing from the context or
+        from the forecast horizon is passed to the model as float, with NaN
+        in the missing rows.
 
         """
 

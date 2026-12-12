@@ -56,6 +56,8 @@ The main changes in this release are:
 
     + <code>[ForecasterFoundation]</code>: predicting without the future values of an exogenous variable passed to `fit` issues a <code>[MissingExogWarning]</code>, with every model that uses exogenous variables. The predictions do not change. If the variable is not known in advance, declare it with `FoundationModel(..., past_only_exog=[...])`. A series whose last `context_length` observations are all NaN gets NaN predictions, with a <code>[MissingValuesWarning]</code>, instead of meaningless values or, with some models, an error for the whole call; if no series to predict has observed values, the prediction methods raise a `ValueError`.
 
+    + <code>[ForecasterFoundation]</code> with exogenous variables: with Chronos-2 and Timestral, the predictions can change when a boolean variable has timestamps missing from the context or the forecast horizon, because it is passed as numbers (NaN in the missing timestamps) instead of as a non-numeric column.
+
     + <code>[ForecasterRnn]</code>: each `fit` starts from the initial weights, so the results of repeated fits and of backtesting with refit change; use `warm_start=True` to keep chaining the fits. Forecasters saved with previous versions still predict, but must be created again to fit them, backtest them with `initial_train_size` or call `set_params`. ([#1515](https://github.com/skforecast/skforecast/pull/1515))
 
     + `n_jobs`: `n_jobs=0` raises a `ValueError` (use `n_jobs=-1`), and `n_jobs` in `kwargs_study_optimize` of the Bayesian searches is ignored with an `IgnoredArgumentWarning`, so those searches give other trials (now reproducible with `random_state`) and can take longer. ([#1513](https://github.com/skforecast/skforecast/pull/1513), [#1553](https://github.com/skforecast/skforecast/pull/1553))
@@ -252,6 +254,8 @@ The main changes in this release are:
 + <code>[TSICLAdapter]</code> with `device='cpu'` on a machine with CUDA ran the model in bfloat16 on the CPU with `tsicl` 0.3.0, about 5 times slower and with different forecasts than on a machine without CUDA. The model is now loaded in float32 when the device is not CUDA. ([#1589](https://github.com/skforecast/skforecast/pull/1589))
 
 + <code>[ForecasterFoundation]</code> and <code>[FoundationModel]</code> sent to the model, without a warning, the series whose context had no observed value (the last `context_length` observations all NaN): depending on the model, their predictions were meaningless or the whole call failed. Those series are no longer sent: their predictions are NaN and a <code>[MissingValuesWarning]</code> names them, the other series are predicted as usual, and a `ValueError` is raised if no series to predict has observed values. <code>[backtesting_foundation]</code> already left them out. ([#1595](https://github.com/skforecast/skforecast/pull/1595))
+
++ Fixed an issue in <code>[ForecasterFoundation]</code> and <code>[FoundationModel]</code> where a boolean exogenous variable with timestamps missing from the context or the forecast horizon reached the model as a non-numeric column. TimesFM 3.0, TS-ICL, TiRex-2, T0 and Nori raised a `ValueError` about non-numeric covariates, also in <code>[backtesting_foundation]</code> when a series ended inside a test window. The variable is now passed as numbers, with NaN in the missing timestamps.
 
 *Display in notebooks and console*
 

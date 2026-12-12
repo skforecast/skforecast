@@ -1697,3 +1697,157 @@ def test_predict_pads_and_chunks_only_series_with_observations(
     assert [list(call["context"]) for call in calls] == expected_calls
     assert predictions["level"].tolist() == ["s1", "s2", "s3"] * 2
     assert predictions["pred"].isna().tolist() == [False, True, False] * 2
+
+
+# Tests predict: boolean exog columns with missing values
+# ==============================================================================
+def _make_inputs_with_bool_exog():
+    """
+    Two daily series of 8 observations with a float and a bool exog column,
+    and their future values for 2 steps.
+    """
+    values = np.arange(8, dtype=float)
+    promo = np.array([True, False, True, True, False, True, False, True])
+    series = {
+        series_name: pd.Series(values, index=_NO_OBS_INDEX, name=series_name)
+        for series_name in ["s1", "s2"]
+    }
+    series_exog = {
+        series_name: pd.DataFrame({"a": values, "promo": promo}, index=_NO_OBS_INDEX)
+        for series_name in ["s1", "s2"]
+    }
+    exog = {
+        series_name: pd.DataFrame(
+            {"a": [8.0, 9.0], "promo": [True, False]}, index=_NO_OBS_FUTURE_INDEX
+        )
+        for series_name in ["s1", "s2"]
+    }
+
+    return series, series_exog, exog
+
+
+@pytest.mark.parametrize("path", _NO_OBS_PATHS, ids=lambda path: f"path: {path}")
+def test_predict_bool_exog_with_missing_timestamps_reaches_adapter_as_float(
+    monkeypatch, path
+):
+    """
+    Test that a bool exog column with a timestamp missing from the context
+    window and another missing from the forecast horizon, which the reindex
+    turns into object columns, reaches the adapter as float64 with NaN in
+    the missing rows, on the three entry paths. The bool column of a series
+    without missing timestamps keeps its dtype, and the exog passed by the
+    user and the exog stored in `fit` are not modified.
+    """
+    series, series_exog, exog = _make_inputs_with_bool_exog()
+    series_exog["s1"] = series_exog["s1"].drop(_NO_OBS_INDEX[5])
+    exog["s1"] = exog["s1"].iloc[:1]
+    m = FoundationModel("autogluon/chronos-2-small", context_length=4)
+    calls = _stub_adapter_predict(monkeypatch, m)
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", MissingValuesWarning)
+        _predict_by_path(m, path, series, series_exog, exog, steps=2)
+
+    assert len(calls) == 1
+    pd.testing.assert_frame_equal(
+        calls[0]["context_exog"]["s1"],
+        pd.DataFrame(
+            {"a": [4.0, np.nan, 6.0, 7.0], "promo": [0.0, np.nan, 0.0, 1.0]},
+            index=_NO_OBS_INDEX[4:],
+        ),
+    )
+    pd.testing.assert_frame_equal(
+        calls[0]["exog"]["s1"],
+        pd.DataFrame(
+            {"a": [8.0, np.nan], "promo": [1.0, np.nan]}, index=_NO_OBS_FUTURE_INDEX
+        ),
+    )
+    pd.testing.assert_frame_equal(
+        calls[0]["context_exog"]["s2"], series_exog["s2"].iloc[4:]
+    )
+    pd.testing.assert_frame_equal(calls[0]["exog"]["s2"], exog["s2"])
+    assert series_exog["s1"]["promo"].dtype == bool
+    assert exog["s1"]["promo"].dtype == bool
+    if path == "fit":
+        assert m.context_exog_["s1"]["promo"].dtype == object
+
+
+@pytest.mark.parametrize("path", ["fit", "context"], ids=lambda path: f"path: {path}")
+def test_predict_bool_exog_with_missing_timestamp_before_context_window(
+    monkeypatch, path
+):
+    """
+    Test that a bool exog column with a timestamp missing before the context
+    window, which is an object column in the whole history although the
+    window has no missing value, reaches the adapter as float64, in the
+    history and in the future of the series.
+    """
+    series, series_exog, exog = _make_inputs_with_bool_exog()
+    series_exog["s1"] = series_exog["s1"].drop(_NO_OBS_INDEX[1])
+    m = FoundationModel("autogluon/chronos-2-small", context_length=4)
+    calls = _stub_adapter_predict(monkeypatch, m)
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", MissingValuesWarning)
+        _predict_by_path(m, path, series, series_exog, exog, steps=2)
+
+    pd.testing.assert_frame_equal(
+        calls[0]["context_exog"]["s1"],
+        pd.DataFrame(
+            {"a": [4.0, 5.0, 6.0, 7.0], "promo": [0.0, 1.0, 0.0, 1.0]},
+            index=_NO_OBS_INDEX[4:],
+        ),
+    )
+    pd.testing.assert_frame_equal(
+        calls[0]["exog"]["s1"], exog["s1"].astype({"promo": float})
+    )
+    assert exog["s1"]["promo"].dtype == bool
+
+
+def test_predict_object_exog_cast_to_float_only_when_it_holds_booleans(monkeypatch):
+    """
+    Test that an object exog column passed by the user reaches the adapter
+    as float64 when it holds booleans and missing values, and unchanged when
+    it holds text.
+    """
+    series, series_exog, exog = _make_inputs_with_bool_exog()
+    for name in ["s1", "s2"]:
+        series_exog[name] = series_exog[name].assign(
+            promo=pd.Series(
+                [True, None, True, True, False, None, False, True],
+                index=_NO_OBS_INDEX, dtype=object,
+            ),
+            text=pd.Series(list("abababab"), index=_NO_OBS_INDEX, dtype=object),
+        )
+        exog[name] = exog[name].assign(
+            promo=pd.Series([None, False], index=_NO_OBS_FUTURE_INDEX, dtype=object),
+            text=pd.Series(["a", "b"], index=_NO_OBS_FUTURE_INDEX, dtype=object),
+        )
+    m = FoundationModel("autogluon/chronos-2-small", context_length=4)
+    calls = _stub_adapter_predict(monkeypatch, m)
+
+    m.predict(steps=2, context=series, context_exog=series_exog, exog=exog)
+
+    for name in ["s1", "s2"]:
+        pd.testing.assert_frame_equal(
+            calls[0]["context_exog"][name],
+            pd.DataFrame(
+                {
+                    "a": [4.0, 5.0, 6.0, 7.0],
+                    "promo": [0.0, np.nan, 0.0, 1.0],
+                    "text": pd.Series(list("abab"), dtype=object),
+                }
+            ).set_axis(_NO_OBS_INDEX[4:]),
+        )
+        pd.testing.assert_frame_equal(
+            calls[0]["exog"][name],
+            pd.DataFrame(
+                {
+                    "a": [8.0, 9.0],
+                    "promo": [np.nan, 0.0],
+                    "text": pd.Series(["a", "b"], dtype=object),
+                }
+            ).set_axis(_NO_OBS_FUTURE_INDEX),
+        )
+        assert series_exog[name]["promo"].dtype == object
+        assert exog[name]["promo"].dtype == object

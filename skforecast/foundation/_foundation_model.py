@@ -24,6 +24,7 @@ from ._utils import (
     check_preprocess_series_foundation,
     group_series_by_exog_signature,
     align_context_exog,
+    align_exog_dtypes,
     drop_past_only_exog,
     check_past_only_exog_names,
     _check_past_only_exog_type,
@@ -1321,6 +1322,16 @@ class FoundationModel:
         applies after the `levels` filter and on every path, also with
         `check_inputs=False`.
 
+        An exog column of `True` and `False` values is passed to the adapter
+        as float (1.0, 0.0 and NaN) when it has missing values. This happens
+        when a timestamp is missing from the exog of a series: the row is
+        filled with NaN and, since a `bool` column cannot hold NaN, pandas
+        turns it into an `object` column, which adapters do not read as
+        numeric. The cast applies to any `object` column that holds only
+        booleans and missing values, in the history and in the future of
+        that series, also with `check_inputs=False`. `object` columns with
+        any other content (text, numbers, mixed values) are not modified.
+
         """
 
         if not self.is_fitted and context is None:
@@ -1469,6 +1480,15 @@ class FoundationModel:
                        exog            = exog,
                        series_names_in = series_names_in,
                    )
+            # A boolean column that a reindex has turned into `object`, here
+            # or before reaching `predict` (`fit`, backtesting), is cast to
+            # float on every path: adapters tell the numeric covariates from
+            # the categorical ones by their dtype.
+            context_exog, exog = align_exog_dtypes(
+                                     context_exog    = context_exog,
+                                     exog            = exog,
+                                     series_names_in = series_names_in,
+                                 )
             if check_inputs:
                 self._check_exog_columns(
                     context_exog    = context_exog,
