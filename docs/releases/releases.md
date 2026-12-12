@@ -156,7 +156,7 @@ The main changes in this release are:
 
 + <code>[ForecasterFoundation]</code> and <code>[FoundationModel]</code> raise a `ValueError` in `predict`, `predict_interval` and `predict_quantiles` when an exogenous variable is numeric (or boolean) in the historical exog and text in the future `exog` of the same series, or the other way round. Before, depending on the model, the call failed with an unrelated error or returned predictions that ignored the variable, without a warning. Give the variable the same type in both. ([#1596](https://github.com/skforecast/skforecast/pull/1596))
 
-+ Changing `context_length`, `max_horizon` or `forecast_config_kwargs` of <code>[TimesFM25Adapter]</code>, as in each trial of <code>[bayesian_search_foundation]</code>, recompiles the loaded model instead of loading the weights again. Results are unchanged, a search over `context_length` is faster, and the discarded copies of the weights no longer accumulate in memory.
++ Changing `context_length`, `max_horizon` or `forecast_config_kwargs` of <code>[TimesFM25Adapter]</code>, as in each trial of <code>[bayesian_search_foundation]</code>, recompiles the loaded model instead of loading the weights again. Results are unchanged, a search over `context_length` is faster, and the discarded copies of the weights no longer accumulate in memory. ([#1597](https://github.com/skforecast/skforecast/pull/1597))
 
 *Datasets*
 
