@@ -162,9 +162,11 @@ class TimesFM25Adapter(_AdapterBase):
     ceiling). When `steps` is constant across calls, as in a typical
     backtesting loop, compilation happens only once, on the first fold. A
     later `predict` that requests more `steps` than any previous call
-    triggers a single recompilation for the larger horizon. To avoid any
-    runtime compilation altogether, pass an already-compiled model via the
-    `model` argument.
+    triggers a single recompilation for the larger horizon. Changing
+    `context_length`, `max_horizon` or `forecast_config_kwargs` with
+    `set_params` also recompiles the model on the next `predict`, without
+    loading the weights again. To avoid any runtime compilation
+    altogether, pass an already-compiled model via the `model` argument.
 
     References
     ----------
@@ -242,6 +244,7 @@ class TimesFM25Adapter(_AdapterBase):
         self.max_horizon            = max_horizon
         self.forecast_config_kwargs = forecast_config_kwargs or {}
         self.is_fitted              = False
+        self._recompile_pending     = False
 
     def get_params(self) -> dict:
         """
@@ -264,8 +267,8 @@ class TimesFM25Adapter(_AdapterBase):
 
     def set_params(self, **params) -> TimesFM25Adapter:
         """
-        Set adapter parameters. Resets the model when parameters that affect
-        loading or compilation change.
+        Set adapter parameters. Discards the model when `model_id` changes,
+        and marks it for recompilation when a compilation parameter changes.
 
         Parameters
         ----------
@@ -279,9 +282,14 @@ class TimesFM25Adapter(_AdapterBase):
 
         Notes
         -----
-        All four parameters affect the loaded (and compiled) model, so
-        changing any of them discards the cached model, which is reloaded
-        and recompiled lazily on the next `predict` call.
+        Changing `model_id` discards the cached model, which is reloaded and
+        compiled lazily on the next `predict` call. `context_length` and
+        `forecast_config_kwargs` are compilation arguments
+        (`timesfm.ForecastConfig`) and `max_horizon` only bounds `steps`, so
+        changing any of them keeps the loaded weights and recompiles the
+        same model on the next `predict` call. This avoids loading the weights again in each trial of a
+        hyperparameter search. A model passed through the `model` argument is
+        kept and recompiled in place.
 
         """
 
@@ -308,10 +316,10 @@ class TimesFM25Adapter(_AdapterBase):
             self, params,
             validate=validate,
             resets=(
+                ({"model_id"}, lambda: setattr(self, "_model", None)),
                 (
-                    {"model_id", "context_length", "max_horizon",
-                     "forecast_config_kwargs"},
-                    lambda: setattr(self, "_model", None),
+                    {"context_length", "max_horizon", "forecast_config_kwargs"},
+                    lambda: setattr(self, "_recompile_pending", True),
                 ),
             ),
         )
@@ -500,12 +508,15 @@ class TimesFM25Adapter(_AdapterBase):
 
         If the model was already compiled for a horizon `>= steps` (e.g. a
         pre-compiled model passed via the `model` constructor argument), this
-        method is a no-op.
+        method is a no-op, unless `set_params` changed a compilation
+        parameter since the last compilation. Recompiling replaces the
+        model's compiled decode function, so the previous one is released
+        at once.
 
         """
 
         fc = getattr(self._model, 'forecast_config', None)
-        if fc is not None and steps <= fc.max_horizon:
+        if not self._recompile_pending and fc is not None and steps <= fc.max_horizon:
             return
 
         timesfm = _import_timesfm(type(self))
@@ -516,6 +527,7 @@ class TimesFM25Adapter(_AdapterBase):
                 **self.forecast_config_kwargs,
             )
         )
+        self._recompile_pending = False
 
 
 class TimesFM3Adapter(_AdapterBase):
