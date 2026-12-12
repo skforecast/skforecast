@@ -2,8 +2,7 @@
 
 Detalle de la fila FOUND-gc-before-load de [`dev/ROADMAP.md`](../ROADMAP.md) (sección 3).
 La prioridad, lo que requiere y el orden están en la fila. Este fichero se borra con la PR
-que cierre la fila. La fila FOUND-timesfm25-recompile también lo enlaza, para su medición;
-la PR que cierre esa fila no lo borra.
+que cierre la fila.
 
 ## Estado vigente (2026-12-12)
 
@@ -17,7 +16,7 @@ la PR que cierre esa fila no lo borra.
 - **Qué cubre**: los ciclos de referencias que crea un backend entre el modelo y sus
   propios objetos, que solo libera el recolector de basura. El caso conocido es TimesFM 2.5:
   `TimesFM_2p5_200M_torch.compile()` guarda en `self.compiled_decode` una función que
-  referencia al propio modelo (timesfm 3.0.1 y 3.0.2). Con FOUND-timesfm25-recompile, el
+  referencia al propio modelo (timesfm 3.0.1 y 3.0.2). Con FOUND-timesfm25-recompile (#1597), el
   camino que dispara skforecast (`set_params` en cada trial de una búsqueda) ya no carga
   pesos; quedan los forecasters nuevos creados en un bucle por el usuario, la copia que
   `deepcopy_forecaster` crea en cada búsqueda y suelta al terminar, y una búsqueda con
@@ -33,7 +32,7 @@ la PR que cierre esa fila no lo borra.
 - **Coste medido**: `gc.collect()` tarda unos 100 ms por carga aquí (60 ms en el Mac del
   informe), frente a 1 a 1,4 s de cargar los pesos de TimesFM 2.5 desde la caché. Con el
   parche en caliente, las copias vivas quedan en 1 en los dos caminos.
-- **Medición de FOUND-timesfm25-recompile (mismo entorno)**: `bayesian_search_foundation`
+- **Medición de FOUND-timesfm25-recompile (#1597, mismo entorno)**: `bayesian_search_foundation`
   con 10 trials sobre `context_length` (64 a 512) pasa de 10 cargas de pesos y 25,5 s a 1
   carga y 16,0 s, con la misma tabla de resultados; recompilar el mismo modelo tarda unos
   0 ms y da predicciones idénticas bit a bit.

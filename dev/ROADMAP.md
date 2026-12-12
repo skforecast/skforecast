@@ -151,10 +151,9 @@ publicada (P1.1 de la sección 11) y hay que pasar `/release-note consolidate`.
 | FOUND-plan-02 | Cambios comunes: tabla `_UNSUPPORTED_MODEL_IDS`, cuantiles a `float`, textos X-8 | P2 | | S a M | En curso: el helper de versión (3.4) y las series con el contexto todo NaN (3.1) están hechos (sección 13); 3.2, 3.3 y 3.6 sin empezar. Decisiones tomadas el 2026-12-09 (sección 6 del plan). La tabla de ids solapa con FOUND-adapter-arg | FAR `02_common.md` |
 | BUG-06 | `predict()` da la media y `predict_interval()` la mediana en TabICL, Nori y TabPFN con `point_estimate` distinto de `'median'`; `backtesting_foundation` con cuantiles no devuelve `pred` | P2 | | M | No empezado. Requisito de FE-05 y de GAP-foundation-backtesting-interval. Solapa con FOUND-plan-07, 08 y 09 (C4) | R27 §4; R27-repro/BUG-06.py |
 | FOUND-finetune-small | Cargar Chronos-2 con `Chronos2Pipeline.from_pretrained` (LoRA, probar con `peft`); comprobar que `model_path` existe en TabICL y TS-ICL; exponer `model_path` en TS-ICL solo si se pide | P3 | | S | No empezado | Anexo A |
-| FOUND-moirai-context-length | Con objeto precargado, buscar `context_length` lo descarta; en Moirai-2 se evita con unas 6 líneas | P3 | BUG-04 | S | Después de BUG-04. Es el mismo arreglo que MOI-P2 de FOUND-plan-06 (C4): una de las dos sobra. TimesFM 2.5 aplica la misma idea en FOUND-timesfm25-recompile | Anexo A |
-| FOUND-timesfm25-recompile | Cambiar `context_length`, `max_horizon` o `forecast_config_kwargs` de `TimesFM25Adapter` recompila el modelo cargado en vez de recargar los pesos, que cada trial de una búsqueda recargaba y acumulaba (ciclo de referencias de `timesfm`) | P3 | | S | Hecho en #1597, pendiente de fusionar; pasa a la sección 13 al fusionarla. Prioridad propuesta, por valorar | [FOUND-gc-before-load](roadmap_detalle/FOUND-gc-before-load.md) |
+| FOUND-moirai-context-length | Con objeto precargado, buscar `context_length` lo descarta; en Moirai-2 se evita con unas 6 líneas | P3 | BUG-04 | S | Después de BUG-04. Es el mismo arreglo que MOI-P2 de FOUND-plan-06 (C4): una de las dos sobra. TimesFM 2.5 aplica la misma idea (FOUND-timesfm25-recompile, #1597, sección 13) | Anexo A |
 | FOUND-gc-before-load | Llamar a `gc.collect()` antes de cargar pesos, en un único punto de carga de los adaptadores, para liberar las copias que un ciclo de referencias del backend retiene (TimesFM 2.5) al crear forecasters en bucle o al terminar una búsqueda | P3 | BUG-04 | S | Aplazado a BUG-04, que crea ese punto de carga (Joaquín, 2026-12-12). Unos 100 ms por carga; sin medir en GPU | [FOUND-gc-before-load](roadmap_detalle/FOUND-gc-before-load.md) |
-| FOUND-context-length-reload | Comprobar si TabICL y TabPFN-TS recargan pesos al cambiar `context_length` (hoy descartan el modelo) y, si es caro, no recargarlos, como FOUND-timesfm25-recompile | P3 | | S | No empezado. Sin medir. Prioridad propuesta, por valorar | |
+| FOUND-context-length-reload | Comprobar si TabICL y TabPFN-TS recargan pesos al cambiar `context_length` (hoy descartan el modelo) y, si es caro, no recargarlos, como FOUND-timesfm25-recompile (#1597, sección 13) | P3 | | S | No empezado. Sin medir. Prioridad propuesta, por valorar | |
 | FOUND-plan-04 | TimesFM 2.5 y 3: helper de import, `timesfm>=3.0`, quitar `_TimesFMCompat`, "media" por "mediana", `padding_mode`, kwargs reservados | P3 | FOUND-plan-02 | S a M | No empezado. Los kwargs reservados (T25-P4) solapan con FOUND-adapter-helpers | FAR `04_timesfm.md`; `TRIAJE.md` §4 |
 | FOUND-plan-05 | Chronos-2: mínimo `>=2.2`, contrato `cross_learning`, `pd.Categorical` numérica, `device_map` | P3 | FOUND-plan-02 | S a M | No empezado. Hay que volver a probarlo con `chronos-forecasting` 3.0.0 y replantear el mínimo (D12). Los kwargs reservados (CHR-P8) solapan con FOUND-adapter-helpers | FAR `05_chronos.md`; `TRIAJE.md` §5 |
 | FOUND-plan-06 | Moirai-2: `uni2ts>=2.0`, no recargar pesos en `set_params`, guarda de cuantiles, `stacklevel` de MPS | P3 | FOUND-plan-02 | S a M | No empezado. La documentación de instalación se hizo en #1500. MOI-P2 es el mismo arreglo que FOUND-moirai-context-length; el `stacklevel` solapa con MAINT-warnings-stacklevel | FAR `06_moirai.md`; `TRIAJE.md` §6 |
@@ -1259,6 +1258,13 @@ Se vacía al publicar la 0.28.0. Todo fusionado en `0.28.x`.
   `git show c9766e6df:dev/roadmap_detalle/BUG-found-exog-dtype-mismatch.md`. Lo que queda:
   la rama de `TimeH2OAdapter._bool_to_float` para columnas `object` solo se usa ya con una
   columna sin ningún valor en el histórico ni en el futuro (FOUND-adapter-helpers).
+- FOUND-timesfm25-recompile: #1597. `TimesFM25Adapter.set_params` ya no descarta el modelo
+  al cambiar `context_length`, `max_horizon` o `forecast_config_kwargs`: marca el modelo
+  cargado, o el pasado con `model`, y lo recompila en el siguiente `predict`; solo
+  `model_id` recarga los pesos. Una búsqueda de 10 trials sobre `context_length` pasa de
+  10 cargas y 25,5 s a 1 carga y 16,0 s, con los mismos resultados (CPU; sin comprobar en
+  GPU). Lo que queda: FOUND-gc-before-load (los forecasters creados en un bucle siguen
+  dependiendo del recolector de basura) y FOUND-context-length-reload.
 
 ---
 
@@ -1302,7 +1308,7 @@ partida:
 2. Con un objeto precargado, buscar `context_length` lo descarta (con aviso) en Moirai-2,
    TabICL y TabPFN-TS, porque ese parámetro reinicia el backend: documentarlo; en
    Moirai-2 se evita con unas 6 líneas (FOUND-moirai-context-length). TimesFM 2.5 ya
-   conserva el objeto y lo recompila (FOUND-timesfm25-recompile).
+   conserva el objeto y lo recompila (FOUND-timesfm25-recompile, #1597).
 3. El código de la rama se fusionaba sin conflictos con #1479.
 
 **Revisión de los backends (2026-11-11).** Fuentes: código de chronos-forecasting 2.3.2,
