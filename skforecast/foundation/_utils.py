@@ -792,13 +792,15 @@ def align_exog_dtypes(
     context_exog: dict[str, pd.DataFrame | None] | None,
     exog: dict[str, pd.DataFrame | None] | None,
     series_names_in: list[str],
+    check_dtypes: bool = False,
 ) -> tuple[
     dict[str, pd.DataFrame | None] | None,
     dict[str, pd.DataFrame | None] | None,
 ]:
     """
     Cast to float the boolean columns of the historical and future
-    exogenous variables that have become `object` because of missing values.
+    exogenous variables that have become `object` because of missing values
+    and, optionally, check that each column is numeric in both or in neither.
 
     Parameters
     ----------
@@ -811,6 +813,10 @@ def align_exog_dtypes(
         DataFrame or `None`.
     series_names_in : list
         Series to process.
+    check_dtypes : bool, default False
+        If `True`, a `ValueError` is raised if a column that is in the
+        historical and in the future exog of a series is numeric (or
+        boolean) in only one of them, after the cast.
 
     Returns
     -------
@@ -842,10 +848,21 @@ def align_exog_dtypes(
     must keep the dtype it has in the other series. The input objects are
     not modified.
 
+    Adapters decide column by column, from its dtype, whether a covariate is
+    numeric or categorical, and they use its history and its future as a
+    single variable. With `check_dtypes=True`, a column that is numeric (or
+    boolean) in only one of the two raises a `ValueError` that lists the
+    columns of the first 5 series and the number of remaining series: the
+    backend would otherwise fail with an unrelated error or, worse, return
+    a forecast that ignores the covariate. A `category` column counts as
+    numeric if its categories are. The check reuses the dtypes read for the
+    cast, so it adds almost no time.
+
     """
 
     exog_parts = [context_exog, exog]
     is_copied = [False, False]
+    dtype_mismatch_by_series: dict[str, dict] = {}
     for series_name in series_names_in:
         frames = [
             part.get(series_name) if part is not None else None
@@ -905,10 +922,39 @@ def align_exog_dtypes(
                     frame[col] = frame[col].to_numpy(
                         dtype=np.float64, na_value=np.nan
                     )
+                    non_numeric_dtypes[i].pop(col, None)
                 if not is_copied[i]:
                     exog_parts[i] = dict(exog_parts[i])
                     is_copied[i] = True
-                exog_parts[i][series_name] = frame
+                exog_parts[i][series_name] = frames[i] = frame
+
+        if check_dtypes and frames[0] is not None and frames[1] is not None:
+            # Columns of both parts that are numeric in only one of them
+            mismatched_cols = [
+                col
+                for col in non_numeric_dtypes[0].keys() ^ non_numeric_dtypes[1].keys()
+                if col in frames[0].columns and col in frames[1].columns
+            ]
+            if mismatched_cols:
+                dtype_mismatch_by_series[series_name] = {
+                    col: (str(frames[0][col].dtype), str(frames[1][col].dtype))
+                    for col in sorted(mismatched_cols, key=str)
+                }
+
+    if dtype_mismatch_by_series:
+        # NOTE: Only the first series are listed, so that the message stays
+        # readable when many series have the same columns.
+        max_series = 5
+        n_more = len(dtype_mismatch_by_series) - max_series
+        series_repr = str(dict(list(dtype_mismatch_by_series.items())[:max_series]))
+        if n_more > 0:
+            series_repr += f" and {n_more} more"
+        raise ValueError(
+            f"`exog` columns must be numeric (or boolean) both in the "
+            f"historical exog and in the future `exog` of a series, or in "
+            f"neither. Columns with (historical dtype, future dtype) per "
+            f"series: {series_repr}."
+        )
 
     return exog_parts[0], exog_parts[1]
 

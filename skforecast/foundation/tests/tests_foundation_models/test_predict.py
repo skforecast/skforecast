@@ -1851,3 +1851,46 @@ def test_predict_object_exog_cast_to_float_only_when_it_holds_booleans(monkeypat
         )
         assert series_exog[name]["promo"].dtype == object
         assert exog[name]["promo"].dtype == object
+
+
+# Tests predict: exog columns numeric in the history or in the future only
+# ==============================================================================
+@pytest.mark.parametrize(
+    "text_part, dtypes",
+    [("history", "('object', 'float64')"), ("future", "('float64', 'object')")],
+    ids=lambda value: f"{value}",
+)
+@pytest.mark.parametrize("path", _NO_OBS_PATHS, ids=lambda path: f"path: {path}")
+def test_predict_ValueError_when_exog_column_is_numeric_in_only_one_part(
+    monkeypatch, path, text_part, dtypes
+):
+    """
+    Test that predict raises a ValueError, before the adapter is called,
+    when an exog column is text in the historical exog and numeric in the
+    future `exog` of a series, or the other way round, on the paths that
+    check the inputs. With `check_inputs=False` nothing is checked and the
+    adapter is called.
+    """
+    series, series_exog, exog = _make_inputs_without_observations(
+        series_names=["s1", "s2"], names_without_obs=[]
+    )
+    text_exog = series_exog if text_part == "history" else exog
+    for name in ["s1", "s2"]:
+        text_exog[name] = text_exog[name].astype({"a": str}).astype({"a": object})
+    m = FoundationModel("autogluon/chronos-2-small", context_length=4)
+    calls = _stub_adapter_predict(monkeypatch, m)
+
+    if path == "check_inputs_False":
+        predictions = _predict_by_path(m, path, series, series_exog, exog, steps=2)
+        assert len(calls) == 1
+        assert predictions.shape == (4, 2)
+    else:
+        err_msg = re.escape(
+            f"`exog` columns must be numeric (or boolean) both in the "
+            f"historical exog and in the future `exog` of a series, or in "
+            f"neither. Columns with (historical dtype, future dtype) per "
+            f"series: {{'s1': {{'a': {dtypes}}}, 's2': {{'a': {dtypes}}}}}."
+        )
+        with pytest.raises(ValueError, match=err_msg):
+            _predict_by_path(m, path, series, series_exog, exog, steps=2)
+        assert calls == []

@@ -854,7 +854,9 @@ class ForecasterFoundation:
 
         A boolean exog column with timestamps missing from the context or
         from the forecast horizon is passed to the model as float, with NaN
-        in the missing rows.
+        in the missing rows. An exog column that is numeric (or boolean) in
+        the historical exog and not in the future `exog` of the same series,
+        or the other way round, raises a `ValueError`.
 
         """
 
@@ -971,7 +973,9 @@ class ForecasterFoundation:
 
         A boolean exog column with timestamps missing from the context or
         from the forecast horizon is passed to the model as float, with NaN
-        in the missing rows.
+        in the missing rows. An exog column that is numeric (or boolean) in
+        the historical exog and not in the future `exog` of the same series,
+        or the other way round, raises a `ValueError`.
 
         """
 
@@ -1085,7 +1089,9 @@ class ForecasterFoundation:
 
         A boolean exog column with timestamps missing from the context or
         from the forecast horizon is passed to the model as float, with NaN
-        in the missing rows.
+        in the missing rows. An exog column that is numeric (or boolean) in
+        the historical exog and not in the future `exog` of the same series,
+        or the other way round, raises a `ValueError`.
 
         """
 

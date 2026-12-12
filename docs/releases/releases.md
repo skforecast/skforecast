@@ -56,7 +56,7 @@ The main changes in this release are:
 
     + <code>[ForecasterFoundation]</code>: predicting without the future values of an exogenous variable passed to `fit` issues a <code>[MissingExogWarning]</code>, with every model that uses exogenous variables. The predictions do not change. If the variable is not known in advance, declare it with `FoundationModel(..., past_only_exog=[...])`. A series whose last `context_length` observations are all NaN gets NaN predictions, with a <code>[MissingValuesWarning]</code>, instead of meaningless values or, with some models, an error for the whole call; if no series to predict has observed values, the prediction methods raise a `ValueError`.
 
-    + <code>[ForecasterFoundation]</code> with exogenous variables: with Chronos-2 and Timestral, the predictions can change when a boolean variable has timestamps missing from the context or the forecast horizon, because it is passed as numbers (NaN in the missing timestamps) instead of as a non-numeric column.
+    + <code>[ForecasterFoundation]</code> with exogenous variables: with Chronos-2 and Timestral, the predictions can change when a boolean variable has timestamps missing from the context or the forecast horizon, because it is passed as numbers (NaN in the missing timestamps) instead of as a non-numeric column. A variable that is numeric in the historical exog and text in the future `exog` of a series, or the other way round, raises a `ValueError`: give it the same type in both.
 
     + <code>[ForecasterRnn]</code>: each `fit` starts from the initial weights, so the results of repeated fits and of backtesting with refit change; use `warm_start=True` to keep chaining the fits. Forecasters saved with previous versions still predict, but must be created again to fit them, backtest them with `initial_train_size` or call `set_params`. ([#1515](https://github.com/skforecast/skforecast/pull/1515))
 
@@ -153,6 +153,8 @@ The main changes in this release are:
 + <code>[TSICLAdapter]</code> requires `tsicl>=0.3.0` (an `ImportError` gives the upgrade command): older versions dropped, without a warning, the future exogenous variables when series of different lengths were forecast together. The default checkpoint is now `tsicl-v2.ckpt`, as in `tsicl` (a new download of about 354 MB), which reads up to 8192 observations and uses past-only covariates, so the forecasts of TS-ICL change. `device='auto'` no longer selects MPS, which is experimental in `tsicl`. ([#1589](https://github.com/skforecast/skforecast/pull/1589))
 
 + <code>[ForecasterFoundation]</code> and <code>[FoundationModel]</code> issue a <code>[MissingExogWarning]</code> when an exogenous variable of the context has no future values in `predict` and is not declared in `past_only_exog`, since they may have been forgotten. It replaces the <code>[IgnoredArgumentWarning]</code> of the models that ignore such variables (TabICL, TabPFN-TS, T0, Nori, TimeH2O); the other models gave no warning. Predictions are unchanged. ([#1591](https://github.com/skforecast/skforecast/pull/1591))
+
++ <code>[ForecasterFoundation]</code> and <code>[FoundationModel]</code> raise a `ValueError` in `predict`, `predict_interval` and `predict_quantiles` when an exogenous variable is numeric (or boolean) in the historical exog and text in the future `exog` of the same series, or the other way round. Before, depending on the model, the call failed with an unrelated error or returned predictions that ignored the variable, without a warning. Give the variable the same type in both.
 
 *Datasets*
 

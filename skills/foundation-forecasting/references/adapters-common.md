@@ -73,6 +73,7 @@ All adapters implement the same minimal interface:
 | Historical column declared in `past_only_exog` (in the future `exog` or not) | Used as a past-only covariate, no warning        | Removed before calling the adapter, no warning at predict time (the `IgnoredArgumentWarning` is issued when the columns are declared) |
 | Historical column with no future values and not declared (`exog=None` or a subset of columns) | Used as a past-only covariate, `MissingExogWarning` listing the columns and series | Removed before calling the adapter, `MissingExogWarning` listing the columns and series |
 | Same columns on both sides (any order)                  | OK                                                            | OK                                                            |
+| Column that is numeric (or boolean) on one side and text on the other (a `category` column counts as the type of its categories) | `ValueError` listing the columns, their two dtypes and the series | `ValueError` listing the columns, their two dtypes and the series |
 
 ### Past-only covariates (`past_only_exog`)
 

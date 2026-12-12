@@ -1241,12 +1241,12 @@ class FoundationModel:
         check_inputs : bool, default True
             If `True`, the `context` and `context_exog` inputs are validated
             and normalized via `_check_preprocess_context` and the columns
-            of `exog` are validated against `context_exog`. If `False`,
-            `context` must already be a `dict[str, pandas Series]` and
-            `context_exog` must be a `dict[str, pandas DataFrame | None]`
-            or `None`; `context_exog` and `exog` are still aligned to the
-            context and to the forecast horizon. This argument is created
-            for internal use and is not recommended to be changed.
+            of `exog` (names and dtypes) are validated against `context_exog`.
+            If `False`, `context` must already be a `dict[str, pandas Series]`
+            and `context_exog` must be a `dict[str, pandas DataFrame | None]` or
+            `None`; `context_exog` and `exog` are still aligned to the context
+            and to the forecast horizon. This argument is created for internal
+            use and is not recommended to be changed.
 
         Returns
         -------
@@ -1331,6 +1331,13 @@ class FoundationModel:
         booleans and missing values, in the history and in the future of
         that series, also with `check_inputs=False`. `object` columns with
         any other content (text, numbers, mixed values) are not modified.
+
+        Each exog column must be of the same kind in the historical exog and
+        in the future `exog` of a series: numeric (or boolean) in both, or
+        non-numeric (text, categories) in both. Otherwise a `ValueError` is
+        raised, since adapters use the history and the future of a covariate
+        as a single variable. A `category` column counts as numeric if its
+        categories are. This is only checked with `check_inputs=True`.
 
         """
 
@@ -1483,11 +1490,14 @@ class FoundationModel:
             # A boolean column that a reindex has turned into `object`, here
             # or before reaching `predict` (`fit`, backtesting), is cast to
             # float on every path: adapters tell the numeric covariates from
-            # the categorical ones by their dtype.
+            # the categorical ones by their dtype. On the user-facing path,
+            # a column that is numeric only in the history or only in the
+            # future of a series is an error.
             context_exog, exog = align_exog_dtypes(
                                      context_exog    = context_exog,
                                      exog            = exog,
                                      series_names_in = series_names_in,
+                                     check_dtypes    = check_inputs,
                                  )
             if check_inputs:
                 self._check_exog_columns(

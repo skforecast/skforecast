@@ -912,11 +912,186 @@ def test_align_exog_dtypes_text_column_without_values_in_one_series(past_only):
         exog = {"s1": None, "s2": None}
 
     results_context_exog, results_exog = align_exog_dtypes(
-        context_exog, exog, ["s1", "s2"]
+        context_exog, exog, ["s1", "s2"], check_dtypes=True
     )
 
     assert results_context_exog is context_exog
     assert results_exog is exog
+
+
+@pytest.mark.parametrize(
+    "historical, future, dtypes",
+    [
+        (
+            pd.Series(["a", "b", "a"], dtype=object),
+            pd.Series([1.0, 2.0]),
+            "('object', 'float64')",
+        ),
+        (
+            pd.Series([1, 2, 3]),
+            pd.Series(["a", "b"], dtype=object),
+            "('int64', 'object')",
+        ),
+        (
+            pd.Series([True, False, True]),
+            pd.Series(["a", "b"], dtype="category"),
+            "('bool', 'category')",
+        ),
+        (
+            pd.Series([1.0, 2.0, 3.0]),
+            pd.Series(["a", "b"], dtype="string"),
+            "('float64', 'string')",
+        ),
+        (
+            pd.Series([1, 2, 1], dtype="category"),
+            pd.Series(["a", "b"], dtype=object),
+            "('category', 'object')",
+        ),
+        (
+            pd.Series([True, "a", False], dtype=object),
+            pd.Series([np.nan, True], dtype=object),
+            "('object', 'float64')",
+        ),
+    ],
+    ids=[
+        "text_numeric", "numeric_text", "bool_category", "numeric_string",
+        "numeric_category_text", "mixed_object_bool",
+    ],
+)
+def test_align_exog_dtypes_ValueError_when_column_numeric_in_only_one_part(
+    historical, future, dtypes
+):
+    """
+    Test that align_exog_dtypes with check_dtypes=True raises a ValueError
+    when a column is numeric (or boolean) in only one of the historical and
+    the future exog of a series, after the cast of the object columns with
+    booleans, and that nothing is raised with check_dtypes=False.
+    """
+    context_exog = {
+        "s1": pd.DataFrame({"k": [1.0, 2.0, 3.0], "t": historical}),
+        "s2": pd.DataFrame({"k": [1.0, 2.0, 3.0]}),
+    }
+    exog = {
+        "s1": pd.DataFrame({"t": future, "k": [4.0, 5.0]}),
+        "s2": pd.DataFrame({"k": [4.0, 5.0]}),
+    }
+
+    err_msg = re.escape(
+        f"`exog` columns must be numeric (or boolean) both in the historical "
+        f"exog and in the future `exog` of a series, or in neither. Columns "
+        f"with (historical dtype, future dtype) per series: "
+        f"{{'s1': {{'t': {dtypes}}}}}."
+    )
+    with pytest.raises(ValueError, match=err_msg):
+        align_exog_dtypes(context_exog, exog, ["s1", "s2"], check_dtypes=True)
+
+    align_exog_dtypes(context_exog, exog, ["s1", "s2"])
+
+
+def test_align_exog_dtypes_ValueError_lists_first_series_with_dtype_mismatch():
+    """
+    Test that the ValueError of align_exog_dtypes lists the columns of the
+    first 5 series, sorted by name, and the number of the remaining series.
+    """
+    series_names_in = [f"s{i}" for i in range(7)]
+    context_exog = {
+        name: pd.DataFrame({"b": ["x", "y"], "a": [1.0, 2.0], "k": [1.0, 2.0]})
+        for name in series_names_in
+    }
+    exog = {
+        name: pd.DataFrame({"b": [1.0], "a": ["x"], "k": [3.0]}).astype({"a": object})
+        for name in series_names_in
+    }
+    for frame in context_exog.values():
+        frame["b"] = frame["b"].astype(object)
+
+    mismatch = "{'a': ('float64', 'object'), 'b': ('object', 'float64')}"
+    err_msg = re.escape(
+        "Columns with (historical dtype, future dtype) per series: {"
+        + ", ".join(f"'s{i}': {mismatch}" for i in range(5))
+        + "} and 2 more."
+    )
+    with pytest.raises(ValueError, match=err_msg):
+        align_exog_dtypes(context_exog, exog, series_names_in, check_dtypes=True)
+
+
+def test_align_exog_dtypes_no_error_when_columns_have_compatible_dtypes():
+    """
+    Test that align_exog_dtypes with check_dtypes=True does not raise when
+    the columns of the historical and the future exog of a series are both
+    numeric (bool, integer, float, nullable dtypes, a category with numeric
+    categories, or an object column with booleans, which is cast) or both
+    non-numeric (text, category), nor for the columns that are in only one
+    of the two parts.
+    """
+    context_exog = {
+        "numeric": pd.DataFrame(
+            {
+                "bool_int": [True, False, True],
+                "nullable_float": pd.array([1, pd.NA, 3], dtype="Int64"),
+                "nullable_bool": pd.array([True, pd.NA, False], dtype="boolean"),
+                "category_int": pd.Categorical([1, 2, 1]),
+                "object_bool": pd.Series([True, np.nan, False], dtype=object),
+                "empty": pd.Series([np.nan, np.nan, np.nan], dtype=object),
+            }
+        ),
+        "text": pd.DataFrame(
+            {
+                "object_category": pd.Series(["a", "b", "a"], dtype=object),
+                "string_object": pd.array(["a", "b", "a"], dtype="string"),
+                "empty": pd.Series([np.nan, np.nan, np.nan], dtype=object),
+                "past_only": pd.Series(["a", "b", "a"], dtype=object),
+            }
+        ),
+        "past": pd.DataFrame({"t": pd.Series(["a", "b", "a"], dtype=object)}),
+        "future": None,
+    }
+    exog = {
+        "numeric": pd.DataFrame(
+            {
+                "bool_int": [1, 0],
+                "nullable_float": [1.5, 2.5],
+                "nullable_bool": [True, False],
+                "category_int": [1, 2],
+                "object_bool": [True, False],
+                "empty": [1.0, 2.0],
+            }
+        ),
+        "text": pd.DataFrame(
+            {
+                "object_category": pd.Categorical(["a", "b"]),
+                "string_object": pd.Series(["a", "b"], dtype=object),
+                "empty": pd.Series(["a", "b"], dtype=object),
+            }
+        ),
+        "past": None,
+        "future": pd.DataFrame({"t": [1.0, 2.0]}),
+    }
+    series_names_in = ["numeric", "text", "past", "future"]
+
+    results_context_exog, results_exog = align_exog_dtypes(
+        context_exog, exog, series_names_in, check_dtypes=True
+    )
+
+    assert results_context_exog["numeric"].dtypes.astype(str).to_dict() == {
+        "bool_int": "bool",
+        "nullable_float": "Int64",
+        "nullable_bool": "boolean",
+        "category_int": "category",
+        "object_bool": "float64",
+        "empty": "float64",
+    }
+    assert results_exog["numeric"].dtypes.astype(str).to_dict() == {
+        "bool_int": "int64",
+        "nullable_float": "float64",
+        "nullable_bool": "bool",
+        "category_int": "int64",
+        "object_bool": "float64",
+        "empty": "float64",
+    }
+    assert results_context_exog["text"] is context_exog["text"]
+    assert results_exog["text"] is exog["text"]
+    assert results_exog["future"] is exog["future"]
 
 
 # ===========================================================================
