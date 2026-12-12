@@ -11,6 +11,7 @@ from sklearn.linear_model import Ridge
 
 from skforecast.recursive import ForecasterRecursive
 from skforecast.foundation import ForecasterFoundation, FoundationModel
+from skforecast.foundation._adapters._timesfm import TimesFM3Adapter
 from skforecast.model_selection._split import TimeSeriesFold
 from skforecast.model_selection import backtesting_foundation
 from skforecast.exceptions import IgnoredArgumentWarning, MissingValuesWarning
@@ -23,6 +24,9 @@ from ....foundation.tests.tests_forecaster_foundation.fixtures_forecaster_founda
     y,
     series_wide,
     exog,
+)
+from ....foundation.tests.tests_foundation_models.fixtures_timesfm import (
+    FakeTimesFM3Forecaster,
 )
 from ..fixtures_model_selection import predict_shifted
 
@@ -2048,3 +2052,69 @@ def test_backtesting_foundation_ValueError_when_past_only_exog_not_in_exog(
             verbose=False,
             show_progress=False,
         )
+
+
+def test_output_backtesting_foundation_bool_exog_when_series_ends_inside_test_window(
+    monkeypatch
+):
+    """
+    Test backtesting_foundation with a bool exog column, a backend that only
+    accepts numeric covariates (TimesFM 3.0) and a series that ends inside a
+    test window. The future exog of that series lacks the timestamps after
+    its end, so the bool column becomes object when it is aligned to the
+    forecast horizon: it must reach the backend as numeric values, with NaN
+    in the missing timestamps.
+    """
+    received = []
+
+    class RecordingForecaster(FakeTimesFM3Forecaster):
+
+        def predict_batch(self, contexts, horizon, **kwargs):
+            received.append(kwargs["past_future_covariates"])
+            return super().predict_batch(contexts, horizon, **kwargs)
+
+    def load_model(self):
+        if self._model is None:
+            self._model = RecordingForecaster()
+
+    monkeypatch.setattr(TimesFM3Adapter, "_load_model", load_model)
+    index = pd.date_range("2020-01-01", periods=20, freq="D")
+    series = {
+        "s1": pd.Series(np.arange(20, dtype=float), index=index, name="s1"),
+        "s2": pd.Series(np.arange(17, dtype=float), index=index[:17], name="s2"),
+    }
+    exog_bool = pd.DataFrame({"promo": np.arange(20) % 2 == 0}, index=index)
+    forecaster = ForecasterFoundation(
+        estimator=FoundationModel("google/timesfm-3.0-pytorch", context_length=8)
+    )
+    cv = TimeSeriesFold(steps=4, initial_train_size=12, verbose=False)
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", MissingValuesWarning)
+        metric, backtest_predictions = backtesting_foundation(
+            forecaster=forecaster,
+            series=series,
+            exog=exog_bool,
+            cv=cv,
+            metric="mean_absolute_error",
+            verbose=False,
+            show_progress=False,
+        )
+
+    promo = [1.0, 0.0] * 6
+    expected = [
+        [promo, promo],
+        [promo, promo[:9] + [np.nan] * 3],
+    ]
+    assert len(received) == 2
+    for fold_received, fold_expected in zip(received, expected):
+        for covariates, covariates_expected in zip(fold_received, fold_expected):
+            assert covariates.dtype == np.float32
+            np.testing.assert_array_equal(
+                covariates, np.array([covariates_expected], dtype=np.float32)
+            )
+    assert backtest_predictions["level"].tolist() == ["s1", "s2"] * 8
+    assert backtest_predictions["pred"].isna().tolist() == (
+        [False] * 10 + [False, True] * 3
+    )
+    assert exog_bool["promo"].dtype == bool
