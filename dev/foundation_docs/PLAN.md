@@ -544,8 +544,17 @@ Paso 3, en curso el 2026-12-11 (sin commit hasta que haya resultados):
   de `benchmark.py`): sin GPU de NVIDIA su paquete arranca hasta 8 procesos, uno por serie,
   cada uno con una copia del modelo, y en el Mac de 16 GB los casos de 4 o más series pasan
   de 12 GB. Es la única excepción a "argumentos por defecto" y solo cambia el tiempo; la
-  página lo tiene que decir. El problema para los usuarios está en la fila
-  FOUND-tabicl-workers del roadmap.
+  página lo dice. El problema para los usuarios está en la fila FOUND-tabicl-workers del
+  roadmap.
+- TabPFN-TS, igual desde el 2026-12-12 (`one_process` de `benchmark.py`): su paquete hace
+  lo mismo (`CPUParallelWorker`, 8 procesos por defecto) y con los valores por defecto
+  dejaba 9 casos de `static` y 6 de `fresh` sin medir por memoria. Se aplicó el criterio
+  que Javier decidió para TabICL, sin preguntarle de nuevo; `static` y `fresh` de TabPFN-TS
+  se repiten al acabar la ejecución principal (tarea en cola). Nori no reparte las series
+  en procesos: sus casos sin medir son por tiempo.
+- Estado el 2026-12-12 a las 12:30: `static` y `fresh` terminadas, `static --exog` en el
+  modelo 14 de 16, falta `static --context 2048`. Los errores de la segunda ejecución son
+  idénticos a los de la primera en todos los casos comunes.
 - Falta: `python summarize.py`; registrar el hook en `mkdocs.yml` (línea
   `- tools/docs/hooks/foundation_benchmark.py`, quitada a propósito para no romper el
   `mkdocs serve` de Javier mientras no existen los `summary_*.csv`); construir el sitio,

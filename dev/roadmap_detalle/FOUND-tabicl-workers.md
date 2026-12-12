@@ -23,14 +23,22 @@ que cierre la fila.
     usaba 36 GB de swap y el caso no terminó en 10 minutos.
   - Con un solo proceso, el caso de 10 series tarda 134 segundos y el de 4, de 30 a 38. Las
     predicciones son las mismas (mismo MASE en las dos pruebas del caso de 4 series).
+- **TabPFN-TS hace lo mismo** (comprobado el 2026-12-12, `tabpfn-time-series` 1.4.0):
+  sin CUDA usa `CPUParallelWorker` (`worker/parallel_workers/cpu_worker.py`), con 8
+  procesos por defecto, también con `mps`. En el benchmark, con los valores por defecto,
+  los 9 casos de 4 o más series pasaron de 12 GB; con un solo proceso, el de 4 series
+  tarda 139 segundos y usa 3,7 GB. `TabPFNTimeSeriesPipeline` solo expone
+  `num_workers_per_gpu`, que se usa con CUDA. Nori (`synthefy-nori` 0.24.0) no reparte
+  las series en procesos.
 - **Por qué no se puede evitar hoy desde skforecast**: `TabICLForecaster` no tiene argumento
   para el número de procesos (crea el `SeriesDispatcher` sin pasarle `num_workers`) y
   `tabicl_config` va a `TabICLRegressor`, no al reparto. El usuario solo puede cambiar un
   atributo privado del backend: `forecaster.predictor._dispatcher.num_workers`, sobre un
   `TabICLForecaster` creado a mano y pasado con `model=`.
-- **Qué hace el benchmark**: `one_tabicl_process` de `benchmark.py` cambia el valor por
-  defecto del `SeriesDispatcher` a un proceso (decidido por Javier el 2026-12-11). Es la
-  única excepción a "argumentos por defecto" y solo cambia el tiempo.
+- **Qué hace el benchmark**: `one_process` de `benchmark.py` cambia a un proceso el valor
+  por defecto del `SeriesDispatcher` de TabICL (decidido por Javier el 2026-12-11) y del
+  `CPUParallelWorker` de TabPFN-TS (mismo criterio, aplicado el 2026-12-12). Es la única
+  excepción a "argumentos por defecto" y solo cambia el tiempo.
 - **Opciones, por valorar**:
   1. Una nota en `skills/foundation-forecasting/references/adapter-tabicl.md` (sale en el
      catálogo): memoria con varias series sin GPU de NVIDIA. Barata y sin tocar el paquete.
@@ -38,7 +46,6 @@ que cierre la fila.
      `SeriesDispatcher` al crear el modelo. Depende de un atributo privado de `tabicl`.
   3. Pedir en el repositorio de `tabicl` que `TabICLForecaster` exponga `num_workers`, y
      usarlo desde el adaptador cuando exista. Es la opción limpia y la más lenta.
-- **Sin comprobar**: si TabPFN-TS y Nori reparten igual (el benchmark lo dirá cuando llegue
-  a ellos); cuánta memoria usa cada proceso en una máquina con solo CPU, sin `mps`; si la
+- **Sin comprobar**: cuánta memoria usa cada proceso en una máquina con solo CPU, sin `mps`; si la
   versión de `tabicl` más reciente ya expone el argumento; si hay una issue abierta en su
   repositorio.
