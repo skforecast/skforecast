@@ -58,7 +58,7 @@ The main changes in this release are:
 
     + <code>[ForecasterFoundation]</code> with exogenous variables: with Chronos-2 and Timestral, the predictions can change when a boolean variable has timestamps missing from the context or the forecast horizon, because it is passed as numbers (NaN in the missing timestamps) instead of as a non-numeric column. A variable that is numeric in the historical exog and text in the future `exog` of a series, or the other way round, raises a `ValueError`: give it the same type in both. ([#1596](https://github.com/skforecast/skforecast/pull/1596))
 
-    + <code>[backtesting_foundation]</code> with `quantiles` returns a `pred` column and no longer adds `q_0.5`, with any model: code that renamed `q_0.5` to `pred`, or read it without requesting it, must use `pred` or pass `0.5` in `quantiles`. With TabICL or Nori (or TabPFN-TS with `point_estimate='mean'` or `'mode'`), its metrics and the `pred` column of `predict_interval` in <code>[ForecasterFoundation]</code> change, since they use the forecast of `predict`.
+    + <code>[backtesting_foundation]</code> with `quantiles` returns a `pred` column and no longer adds `q_0.5`, with any model: code that renamed `q_0.5` to `pred`, or read it without requesting it, must use `pred` or pass `0.5` in `quantiles`. With TabICL or Nori (or TabPFN-TS with `point_estimate='mean'` or `'mode'`), its metrics and the `pred` column of `predict_interval` in <code>[ForecasterFoundation]</code> change, since they use the forecast of `predict`. ([#1598](https://github.com/skforecast/skforecast/pull/1598))
 
     + <code>[ForecasterRnn]</code>: each `fit` starts from the initial weights, so the results of repeated fits and of backtesting with refit change; use `warm_start=True` to keep chaining the fits. Forecasters saved with previous versions still predict, but must be created again to fit them, backtest them with `initial_train_size` or call `set_params`. ([#1515](https://github.com/skforecast/skforecast/pull/1515))
 
@@ -160,7 +160,7 @@ The main changes in this release are:
 
 + Changing `context_length`, `max_horizon` or `forecast_config_kwargs` of <code>[TimesFM25Adapter]</code>, as in each trial of <code>[bayesian_search_foundation]</code>, recompiles the loaded model instead of loading the weights again. Results are unchanged, a search over `context_length` is faster, and the discarded copies of the weights no longer accumulate in memory. ([#1597](https://github.com/skforecast/skforecast/pull/1597))
 
-+ <code>[backtesting_foundation]</code> with `quantiles` returns a `pred` column, with the forecast of `predict`, before the `q_<level>` columns, and computes the metrics with it. The 0.5 quantile is no longer added when it is missing, so a single level gives no interval metrics (`coverage`, `interval_width`), and an empty list raises a `ValueError`.
++ <code>[backtesting_foundation]</code> with `quantiles` returns a `pred` column, with the forecast of `predict`, before the `q_<level>` columns, and computes the metrics with it. The 0.5 quantile is no longer added when it is missing, so a single level gives no interval metrics (`coverage`, `interval_width`), and an empty list raises a `ValueError`. ([#1598](https://github.com/skforecast/skforecast/pull/1598))
 
 *Datasets*
 
@@ -265,7 +265,7 @@ The main changes in this release are:
 
 + Fixed an issue in <code>[ForecasterFoundation]</code> and <code>[FoundationModel]</code> where a boolean exogenous variable with timestamps missing from the context or the forecast horizon reached the model as a non-numeric column. TimesFM 3.0, TS-ICL, TiRex-2, T0 and Nori raised a `ValueError` about non-numeric covariates, also in <code>[backtesting_foundation]</code> when a series ended inside a test window. The variable is now passed as numbers, with NaN in the missing timestamps. ([#1596](https://github.com/skforecast/skforecast/pull/1596))
 
-+ `predict_interval` of <code>[ForecasterFoundation]</code> and <code>[backtesting_foundation]</code> with `quantiles` used the 0.5 quantile as the point forecast instead of the forecast of `predict` (the mean by default with TabICL and Nori, and with TabPFN-TS when `point_estimate` is `'mean'` or `'mode'`), so the metrics of the backtesting changed when `quantiles` was passed.
++ `predict_interval` of <code>[ForecasterFoundation]</code> and <code>[backtesting_foundation]</code> with `quantiles` used the 0.5 quantile as the point forecast instead of the forecast of `predict` (the mean by default with TabICL and Nori, and with TabPFN-TS when `point_estimate` is `'mean'` or `'mode'`), so the metrics of the backtesting changed when `quantiles` was passed. ([#1598](https://github.com/skforecast/skforecast/pull/1598))
 
 *Display in notebooks and console*
 
