@@ -323,14 +323,16 @@ def _script(info):
 
 
 def _benchmark():
-    """Relative error and number of cases of each model_id measured in the benchmark."""
+    """Relative error, cases and cases run of each model_id measured in the benchmark."""
     if not BENCHMARK.is_file():
         return {}
     import csv
 
     with BENCHMARK.open(encoding="utf-8", newline="") as file:
-        return {row["model"]: (float(row["rel_mase"]), int(row["cases"]))
-                for row in csv.DictReader(file)}
+        return {
+            row["model"]: (float(row["rel_mase"]), int(row["cases"]), int(row["cases_run"]))
+            for row in csv.DictReader(file)
+        }
 
 
 def _section(m, benchmark):
@@ -348,10 +350,11 @@ def _section(m, benchmark):
              "API reference": f'../{API_PAGES}/{m["key"]}.md#{OBJECT}{info.adapter}'}
     result = []
     if info.default_model_id in benchmark:
-        error, cases = benchmark[info.default_model_id]
+        error, cases, run = benchmark[info.default_model_id]
+        not_run = "" if run == cases else f" ({cases - run} of them could not be run)"
         result = [
             f"**Benchmark**: {error:.2f} times the error of the seasonal naive forecast "
-            f"over {cases} cases, with its default arguments. "
+            f"over {cases} cases{not_run}, with its default arguments. "
             f"[Compare it with the other models]({BENCHMARK_PAGE}#results)"
         ]
     return "\n\n".join([
