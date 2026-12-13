@@ -172,7 +172,9 @@ class _AdapterBase(ABC):
         exog : dict pandas DataFrame, pandas Series, or None
             Per-series future covariates for the forecast horizon.
         quantiles : list of float, tuple of float, None
-            Quantile levels to return. If `None`, a point forecast is produced.
+            Quantile levels to return, as Python `float` (`FoundationModel`
+            converts them before the call). If `None`, a point forecast is
+            produced.
 
         Returns
         -------

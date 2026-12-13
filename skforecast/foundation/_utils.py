@@ -1231,8 +1231,8 @@ def _get_adapter_columns(
     Returns
     -------
     adapter_quantiles : list, None
-        Quantile levels to send to the adapter, a new list (the input is not
-        modified), or `None` if `quantiles` is `None`.
+        Quantile levels to send to the adapter as Python `float`, a new list
+        (the input is not modified), or `None` if `quantiles` is `None`.
     n_columns : int
         Number of columns of the array the adapter must return per series.
     output_idx : list
@@ -1254,12 +1254,21 @@ def _get_adapter_columns(
     forecast is not in this call: `FoundationModel` calls the adapter again
     with `quantiles=None`.
 
+    The levels are converted to Python `float` because some backends (TabICL,
+    TabPFN-TS) reject any other type, such as `int` or `numpy.float32`. A numpy
+    scalar is converted through its shortest decimal representation, so that
+    `numpy.float32(0.1)` becomes `0.1` and not `0.10000000149011612`, which
+    adapters with a fixed set of levels would reject.
+
     """
 
     if quantiles is None:
         return None, 1, [0]
 
-    adapter_quantiles = list(quantiles)
+    adapter_quantiles = [
+        float(str(q)) if isinstance(q, np.floating) else float(q)
+        for q in quantiles
+    ]
     n_quantiles = len(adapter_quantiles)
 
     if point_forecast_source == "same_call":

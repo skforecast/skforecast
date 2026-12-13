@@ -1951,6 +1951,61 @@ def test_predict_include_point_output_when_point_forecast_source_is_median_quant
         np.testing.assert_array_equal(result[f"q_{q}"].to_numpy(), [q] * 3)
 
 
+@pytest.mark.parametrize(
+    "quantiles, expected_levels, expected_columns",
+    [
+        ([0, 0.5, 1], [0.0, 0.5, 1.0], ["level", "q_0", "q_0.5", "q_1"]),
+        (
+            [np.float32(0.1), np.float32(0.5), np.float32(0.9)],
+            [0.1, 0.5, 0.9],
+            ["level", "q_0.10000000149011612", "q_0.5", "q_0.8999999761581421"],
+        ),
+    ],
+    ids=["int", "numpy_float32"],
+)
+def test_predict_forwards_quantiles_as_float_to_adapter(
+    quantiles, expected_levels, expected_columns
+):
+    """
+    Test that predict sends the quantile levels to the backend as Python
+    `float` (a numpy scalar through its decimal value) and names the output
+    columns after the levels as given.
+    """
+    pipeline = FakePipeline()
+    m = FoundationModel("autogluon/chronos-2-small", pipeline=pipeline)
+    m.fit(series=y)
+    result = m.predict(steps=3, quantiles=quantiles)
+
+    assert list(pipeline.last_quantile_levels) == expected_levels
+    assert all(type(q) is float for q in pipeline.last_quantile_levels)
+    assert list(result.columns) == expected_columns
+
+
+def test_predict_output_when_quantiles_are_numpy_float32_and_adapter_has_fixed_levels():
+    """
+    Test that levels given as `numpy.float32` are accepted by an adapter with
+    a fixed set of levels (TimesFM 2.5), whose check has a tolerance of 1e-9
+    that `float(numpy.float32(0.1))` would exceed, and that the predictions
+    are those of the same levels given as Python `float`.
+    """
+    m = FoundationModel(
+        "google/timesfm-2.5-200m-pytorch", model=FakeTimesFM25Model()
+    )
+    m.fit(series=y)
+    result = m.predict(
+        steps=3, quantiles=[np.float32(0.1), np.float32(0.5), np.float32(0.9)]
+    )
+    expected = m.predict(steps=3, quantiles=[0.1, 0.5, 0.9])
+
+    np.testing.assert_array_equal(
+        result.drop(columns="level").to_numpy(),
+        expected.drop(columns="level").to_numpy(),
+    )
+    assert list(result.columns) == [
+        "level", "q_0.10000000149011612", "q_0.5", "q_0.8999999761581421"
+    ]
+
+
 def test_predict_include_point_ignored_when_quantiles_is_None():
     """
     Test that `include_point=True` without quantiles returns the same output

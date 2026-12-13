@@ -37,6 +37,13 @@ class FakeTabICLForecaster:
         self.last_quantiles = None
 
     def predict_df(self, context_df, future_df, quantiles=None):
+        if quantiles is not None:
+            # Same check as the real backend, which rejects `int` and numpy
+            # levels.
+            if not isinstance(quantiles, list):
+                raise ValueError("Quantiles must be a list")
+            if not all(isinstance(q, float) for q in quantiles):
+                raise ValueError("Quantiles must be a list of floats")
         self.last_context_df = context_df.copy()
         self.last_future_df = future_df.copy()
         self.last_quantiles = list(quantiles) if quantiles is not None else None
