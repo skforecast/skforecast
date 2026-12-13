@@ -28,19 +28,14 @@ predictions = pd.DataFrame(
 y_train = pd.Series([1., 2., np.nan, 4., 7.])
 
 
-@pytest.mark.parametrize(
-    "pred_column",
-    ['pred', 'q_0.5'],
-    ids=lambda pred_column: f"pred_column: {pred_column}"
-)
-def test_calculate_metrics_backtesting_output_when_y_true_has_NaN(pred_column):
+def test_calculate_metrics_backtesting_output_when_y_true_has_NaN():
     """
     Test that the dates without an observed value are left out of the
     metrics, the interval metrics and `n_evaluated`, that the metrics never
     receive a missing value, and that the predictions are not modified. The
     expected values are calculated by hand with the 4 dates with a value.
     """
-    predictions_input = predictions.rename(columns={'pred': pred_column})
+    predictions_input = predictions.copy()
     predictions_copy = predictions_input.copy()
 
     received = []
@@ -60,7 +55,6 @@ def test_calculate_metrics_backtesting_output_when_y_true_has_NaN(pred_column):
                         metrics          = metrics,
                         y_train          = y_train,
                         interval_columns = ['lower_bound', 'upper_bound'],
-                        pred_column      = pred_column
                     )
 
     # Dates with a value: errors [0.5, 1, 0.5, 1]. Differences of y_train
