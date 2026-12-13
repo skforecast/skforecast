@@ -32,8 +32,10 @@ class ChakraTSAdapter(_AdapterBase):
     categorical. Each series is passed to the backend with its own length and
     its own covariates, so `FoundationModel` sends every series in the same
     call, whatever its covariates; the backend batches them itself and keeps
-    each series apart, so the forecast of a series does not depend on the other
-    series of the call.
+    each series apart, so a series is never forecast with the data of the
+    other series of the call. Its forecast can still change slightly with the
+    batch because of numerical precision (around 1e-07 in relative terms on a
+    CPU, up to about 1e-03 on a GPU).
 
     Parameters
     ----------
