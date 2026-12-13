@@ -303,6 +303,14 @@ propuesta es una foto por versión, no un servicio.
   de publicar resultados, y lo permite citando el modelo. Las de TimesFM 3.0, TabPFN-TS y
   TS-ICL permiten "internal benchmarking" y no dicen nada de publicarlo. La de TimeH2O no se
   pudo leer (repositorio con acceso restringido).
+  Leída el 2026-12-13 (texto de Javier, "H2O Model Non-Commercial Licence v1.0"): la
+  cláusula 4.1 permite publicar resultados de evaluación si se identifica el modelo y la
+  versión evaluada, se da la fecha, se describe el método y no se presentan de forma
+  engañosa; la 1.4 cuenta el benchmarking como uso no comercial. La página lo cumple: id
+  del modelo, revisión de los pesos y fecha de cada ejecución (nota plegada "Version of
+  each model and date of its run"), y la sección "How it was measured". La 4.2 pide, sin
+  exigirlo, avisar a legal@h2o.ai antes de publicar: decisión de Javier. Siguen sin decir
+  nada de publicar las de TimesFM 3.0, TabPFN-TS y TS-ICL.
 
 ### 5.6 Cómo sería la página
 

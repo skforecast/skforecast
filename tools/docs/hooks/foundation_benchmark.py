@@ -855,14 +855,19 @@ def _fresh(fresh, adapters, catalog):
 
 
 def _versions(static, adapters, catalog):
+    """
+    What was measured and when: the licenses of some models ask for the version
+    and the date of the evaluation next to any published result.
+    """
     labels = _labels(adapters, catalog)
     rows = [
         [_model_cell(model_id, adapters, catalog, labels),
          f'<td><code>{_esc(str(r["weights_revision"])[:10])}</code></td>',
-         f'<td>{r["weights_last_modified"]}</td>']
+         f'<td>{r["weights_last_modified"]}</td>', f'<td>{r["date"]}</td>']
         for model_id, r in static.iterrows()
     ]
-    head = ["<th>Model</th>", "<th>Revision of the weights</th>", "<th>Last change</th>"]
+    head = ["<th>Model</th>", "<th>Revision of the weights</th>",
+            "<th>Last change of the weights</th>", "<th>Date of the run</th>"]
     return _html_table(head, rows)
 
 
@@ -891,6 +896,9 @@ def render():
     tied = int(main["tied_with_best"].iloc[1:].sum())
 
     best_less = f"{_less(main['rel'].min()):.0f}%"
+    first_date, last_date = static["date"].min(), static["date"].max()
+    run_dates = (f"on {last_date}" if first_date == last_date
+                 else f"between {first_date} and {last_date}")
 
     def each(block):
         return _switch({key: block(views[key], VIEWS[key], adapters, catalog)
@@ -899,7 +907,7 @@ def render():
     parts = [
         _tiles(static),
         "## Error and time { #results }",
-        f"Each mark is a model with its default arguments, run on {static['date'].max()}. "
+        f"Each mark is a model with its default arguments, run {run_dates}. "
         f"Its error (MASE) is compared with that of the seasonal naive forecast, "
         f"which repeats the last season of each series and is the baseline any model "
         f"should beat: {best_less} means {best_less} less error than it, on "
@@ -1041,7 +1049,8 @@ def render():
             "error reduction of 0%.",
             _not_measured(static_skipped, fresh_skipped, adapters, catalog),
         ))
-    parts.append(_details("Weights of each model", _versions(static, adapters, catalog)))
+    parts.append(_details("Version of each model and date of its run",
+                          _versions(static, adapters, catalog)))
     return "\n\n".join(parts)
 
 
