@@ -115,6 +115,10 @@ class CIprotoAdapter(_AdapterBase):
         Quantile levels accepted by the backend. ci-proto forecasts the nine
         deciles (`0.1`, `0.2`, ..., `0.9`), so requesting any other level
         raises a `ValueError`.
+    point_forecast_source : str
+        How `FoundationModel` obtains the point forecast of `predict` in a
+        call that also asks for quantiles.
+        `"median_quantile"` for ci-proto: the point forecast is the 0.5 quantile.
     requires_hf_auth : bool
         Whether the checkpoints served by this adapter are gated on the
         Hugging Face Hub. `False` for ci-proto.
@@ -223,6 +227,7 @@ class CIprotoAdapter(_AdapterBase):
     supported_quantiles: list[float] = [
         0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9
     ]
+    point_forecast_source: str = "median_quantile"
     allow_exog: bool = True
     supports_past_only_covariates: bool = True
     supports_categorical_covariates: bool = True

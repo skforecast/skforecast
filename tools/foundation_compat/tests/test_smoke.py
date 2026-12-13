@@ -2,8 +2,9 @@
 # ==============================================================================
 # Forecast with the real weights of the adapter selected with `--backend`,
 # through the public API only, to follow the same path as a user. Only
-# invariants are checked (shapes, index, finite values): the predicted values
-# change with every version of the backend and with the hardware.
+# invariants are checked (shapes, index, finite values, and the same point
+# forecast in predict and predict_interval): the predicted values change with
+# every version of the backend and with the hardware.
 import numpy as np
 import pandas as pd
 import pytest
@@ -88,11 +89,14 @@ def test_predict_output_when_single_series(model):
 def test_predict_interval_output_when_single_series(model):
     """
     Test the shape, index and values of predict_interval with a single
-    series, and that the bounds are ordered.
+    series, that the bounds are ordered, and that `pred` is the point
+    forecast of predict, obtained with the bounds as the adapter declares in
+    `point_forecast_source`.
     """
     forecaster = ForecasterFoundation(estimator=model)
     forecaster.fit(series=series["series_1"])
     predictions = forecaster.predict_interval(steps=STEPS, interval=[0.1, 0.9])
+    point_predictions = forecaster.predict(steps=STEPS)
 
     assert predictions.columns.tolist() == [
         "level", "pred", "lower_bound", "upper_bound"
@@ -103,6 +107,7 @@ def test_predict_interval_output_when_single_series(model):
     values = predictions[["pred", "lower_bound", "upper_bound"]].to_numpy(dtype=float)
     assert np.isfinite(values).all()
     assert (predictions["lower_bound"] <= predictions["upper_bound"]).all()
+    pd.testing.assert_series_equal(predictions["pred"], point_predictions["pred"])
 
 
 def test_predict_output_when_multiple_series(model):

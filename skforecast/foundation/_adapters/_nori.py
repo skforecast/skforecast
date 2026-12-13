@@ -48,7 +48,13 @@ class NoriAdapter(_AdapterBase):
         be a positive integer.
     point_estimate : str, default 'mean'
         Method used to derive the point forecast from Nori's predictive
-        distribution. Accepted values: `'mean'`, `'median'`, `'mode'`.
+        distribution. Accepted values: `'mean'`, `'median'`, `'mode'`. It is
+        the point forecast of every method of the forecaster, including the
+        `pred` column of `predict_interval` and of `backtesting_foundation`;
+        since the backend returns either the point forecast or the quantiles
+        in one call, those two methods call it twice. With `'median'` the
+        point forecast may differ slightly from the 0.5 quantile, which the
+        backend computes in a different pass.
     add_calendar_features : bool, default True
         If `True`, add calendar features (month, day, day-of-week, day-of-year,
         quarter, hour) when the series has a `DatetimeIndex`. Ignored for
@@ -106,6 +112,12 @@ class NoriAdapter(_AdapterBase):
     supported_quantiles : list, None
         Quantile levels accepted by the backend. `None` means any level in
         `(0, 1)`.
+    point_forecast_source : str
+        How `FoundationModel` obtains the point forecast of `predict` in a
+        call that also asks for quantiles.
+        `"extra_call"` for Nori: the backend returns either the point
+        forecast or the quantiles in one call, so the point forecast
+        needs a second call.
     requires_hf_auth : bool
         Whether the checkpoints served by this adapter are gated on the
         Hugging Face Hub, so an authenticated account that has accepted the
@@ -159,6 +171,7 @@ class NoriAdapter(_AdapterBase):
     """
 
     supported_quantiles: list[float] | None = None
+    point_forecast_source: str = "extra_call"
     allow_exog: bool = True
     supports_past_only_covariates: bool = False
     supports_categorical_covariates: bool = False

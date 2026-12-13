@@ -1,10 +1,12 @@
 # Unit test predict_interval ForecasterFoundation
 # ==============================================================================
 import re
+import sys
 import pytest
 import numpy as np
 import pandas as pd
 from sklearn.exceptions import NotFittedError
+from skforecast.foundation import ForecasterFoundation, FoundationModel
 
 # Fixtures
 from .fixtures_forecaster_foundation import (
@@ -18,6 +20,23 @@ from .fixtures_forecaster_foundation import (
     series_df,
     lw_df,
 )
+from ..tests_foundation_models.fixtures_adapters import FakeTorch
+from ..tests_foundation_models.fixtures_chakrats import FakeChakraTS
+from ..tests_foundation_models.fixtures_chronos import FakePipeline
+from ..tests_foundation_models.fixtures_ciproto import FakeCIprotoForecaster
+from ..tests_foundation_models.fixtures_moirai import FakeMoirai2Forecast
+from ..tests_foundation_models.fixtures_nori import FakeNoriRegressor
+from ..tests_foundation_models.fixtures_t0 import FakeT0Forecaster
+from ..tests_foundation_models.fixtures_tabicl import FakeTabICLForecaster
+from ..tests_foundation_models.fixtures_tabpfn import FakeTabPFNTSPipeline
+from ..tests_foundation_models.fixtures_timeh2o import FakeTimeH2O
+from ..tests_foundation_models.fixtures_timesfm import (
+    FakeTimesFM25Model,
+    FakeTimesFM3Forecaster,
+)
+from ..tests_foundation_models.fixtures_timestral import FakeTimestralForecaster
+from ..tests_foundation_models.fixtures_tirex2 import fake_tirex2_modules
+from ..tests_foundation_models.fixtures_tsicl import FakeTSICL
 
 
 # Tests predict_interval — errors
@@ -232,3 +251,176 @@ def test_predict_interval_with_context_multiseries():
     forecaster.fit(series=series_df)
     result = forecaster.predict_interval(steps=5, context=lw_df)
     assert list(result.columns) == ["level", "pred", "lower_bound", "upper_bound"]
+
+
+# Tests predict_interval: pred is the point forecast of predict
+# ==============================================================================
+
+def _set_torch(monkeypatch, fake):
+    """
+    Replace `torch` with the stand-in that the adapter's tests use and return
+    the fake backend.
+    """
+    monkeypatch.setitem(sys.modules, "torch", FakeTorch)
+    return fake
+
+
+# (model_id, adapter kwargs, attribute that holds the backend, fake factory)
+ADAPTER_CASES = [
+    ("autogluon/chronos-2-small", {}, "_pipeline", lambda mp: FakePipeline()),
+    ("google/timesfm-2.5-200m-pytorch", {}, "_model", lambda mp: FakeTimesFM25Model()),
+    ("google/timesfm-3.0-pytorch", {}, "_model", lambda mp: FakeTimesFM3Forecaster()),
+    ("NX-AI/TiRex-2", {}, "_model", lambda mp: fake_tirex2_modules(mp)),
+    (
+        "Salesforce/moirai-2.0-R-small",
+        {},
+        "_forecast_obj",
+        lambda mp: FakeMoirai2Forecast(),
+    ),
+    ("soda-inria/tabicl", {}, "_model", lambda mp: FakeTabICLForecaster()),
+    (
+        "soda-inria/tabicl",
+        {"point_estimate": "median"},
+        "_model",
+        lambda mp: FakeTabICLForecaster(point_estimate="median"),
+    ),
+    ("priorlabs/tabpfn-ts", {}, "_model", lambda mp: FakeTabPFNTSPipeline()),
+    (
+        "priorlabs/tabpfn-ts",
+        {"point_estimate": "mean"},
+        "_model",
+        lambda mp: FakeTabPFNTSPipeline(tabpfn_output_selection="mean"),
+    ),
+    ("theforecastingcompany/t0-alpha", {}, "_model", lambda mp: FakeT0Forecaster()),
+    ("Synthefy/Nori", {}, "_model", lambda mp: FakeNoriRegressor()),
+    (
+        "Synthefy/Nori",
+        {"point_estimate": "median"},
+        "_model",
+        lambda mp: FakeNoriRegressor(),
+    ),
+    ("taharnbl/TS-ICL", {}, "_model", lambda mp: FakeTSICL()),
+    ("mistralai/Timestral-28M", {}, "_model", lambda mp: FakeTimestralForecaster()),
+    ("h2oai/timeh2o-v1", {}, "_model", lambda mp: FakeTimeH2O()),
+    ("yhatlabs/ChakraTS-OS-10M", {}, "_model", lambda mp: FakeChakraTS()),
+    (
+        "ContinuousIntelligence/ci-proto",
+        {},
+        "_model",
+        lambda mp: _set_torch(mp, FakeCIprotoForecaster()),
+    ),
+]
+
+
+@pytest.mark.parametrize(
+    "model_id, adapter_kwargs, backend_attr, make_fake",
+    ADAPTER_CASES,
+    ids=[f"{case[0]} {case[1]}" for case in ADAPTER_CASES],
+)
+def test_predict_interval_pred_is_predict_output_for_every_adapter(
+    model_id, adapter_kwargs, backend_attr, make_fake, monkeypatch
+):
+    """
+    For every registered adapter, with its fake backend, the `pred` column of
+    `predict_interval` and of `FoundationModel.predict` with
+    `include_point=True` is the output of `predict`, also when the point
+    forecast is not the 0.5 quantile (mean of TabICL and Nori, mean of
+    TabPFN-TS, median of Nori). The quantile columns are those of
+    `predict_quantiles`, in the requested order, without the 0.5 quantile.
+    """
+    forecaster = ForecasterFoundation(
+        estimator=FoundationModel(model_id, **adapter_kwargs)
+    )
+    setattr(forecaster.estimator.adapter, backend_attr, make_fake(monkeypatch))
+    forecaster.fit(series=series_df)
+
+    predictions = forecaster.predict(steps=4)
+    intervals = forecaster.predict_interval(steps=4, interval=[0.1, 0.9])
+    quantiles = forecaster.predict_quantiles(steps=4, quantiles=[0.9, 0.1])
+    point_and_quantiles = forecaster.estimator.predict(
+                              steps         = 4,
+                              quantiles     = [0.9, 0.1],
+                              include_point = True,
+                          )
+
+    assert list(point_and_quantiles.columns) == ["level", "pred", "q_0.9", "q_0.1"]
+    pd.testing.assert_frame_equal(
+        intervals[["level", "pred"]], predictions[["level", "pred"]]
+    )
+    pd.testing.assert_frame_equal(
+        point_and_quantiles[["level", "pred"]], predictions[["level", "pred"]]
+    )
+    pd.testing.assert_frame_equal(
+        point_and_quantiles[["level", "q_0.9", "q_0.1"]], quantiles
+    )
+    np.testing.assert_array_equal(
+        intervals["lower_bound"].to_numpy(), quantiles["q_0.1"].to_numpy()
+    )
+    np.testing.assert_array_equal(
+        intervals["upper_bound"].to_numpy(), quantiles["q_0.9"].to_numpy()
+    )
+
+
+@pytest.mark.parametrize(
+    "point_estimate, expected_pred",
+    [("mean", 0.0), ("median", 0.5), ("mode", 0.0)],
+    ids=lambda v: f"{v}",
+)
+def test_predict_interval_pred_follows_point_estimate(point_estimate, expected_pred):
+    """
+    With TabPFN-TS, whose fake backend returns a point forecast equal to the
+    0.5 quantile only with `'median'`, `pred` of `predict_interval` is the
+    point forecast of `predict` for every `point_estimate`, and the bounds
+    are the requested quantiles. The backend is called once, with the
+    requested levels only.
+    """
+    forecaster = ForecasterFoundation(
+        estimator=FoundationModel("priorlabs/tabpfn-ts", point_estimate=point_estimate)
+    )
+    fake = FakeTabPFNTSPipeline(tabpfn_output_selection=point_estimate)
+    forecaster.estimator.adapter._model = fake
+    forecaster.fit(series=y)
+
+    predictions = forecaster.predict(steps=3)
+    result = forecaster.predict_interval(steps=3, interval=[0.1, 0.9])
+
+    assert fake.last_quantiles == [0.1, 0.9]
+    np.testing.assert_array_equal(result["pred"].to_numpy(), [expected_pred] * 3)
+    pd.testing.assert_series_equal(result["pred"], predictions["pred"])
+    np.testing.assert_array_equal(result["lower_bound"].to_numpy(), [0.1] * 3)
+    np.testing.assert_array_equal(result["upper_bound"].to_numpy(), [0.9] * 3)
+
+
+@pytest.mark.parametrize(
+    "interval, expected_bounds",
+    [
+        (0.8, (0.5 - 0.8 / 2, 0.5 + 0.8 / 2)),
+        ([0.5, 0.9], (0.5, 0.9)),
+        ([0.1, 0.5], (0.1, 0.5)),
+        (1e-17, (0.5, 0.5)),
+    ],
+    ids=["float", "lower_is_median", "upper_is_median", "both_bounds_are_median"],
+)
+def test_predict_interval_output_when_a_bound_is_the_median(interval, expected_bounds):
+    """
+    `pred` is the point forecast of `predict` (the mean with the default
+    `point_estimate` of TabICL) and the bounds are the requested levels, also
+    when a bound is the 0.5 quantile and when a float so small that both
+    bounds are 0.5 is passed.
+    """
+    forecaster = ForecasterFoundation(
+        estimator=FoundationModel("soda-inria/tabicl")
+    )
+    forecaster.estimator.adapter._model = FakeTabICLForecaster()
+    forecaster.fit(series=y)
+
+    result = forecaster.predict_interval(steps=3, interval=interval)
+
+    assert list(result.columns) == ["level", "pred", "lower_bound", "upper_bound"]
+    np.testing.assert_array_equal(result["pred"].to_numpy(), [0.0] * 3)
+    np.testing.assert_array_almost_equal(
+        result["lower_bound"].to_numpy(), [expected_bounds[0]] * 3
+    )
+    np.testing.assert_array_almost_equal(
+        result["upper_bound"].to_numpy(), [expected_bounds[1]] * 3
+    )

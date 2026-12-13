@@ -57,10 +57,26 @@ class _AdapterBase(ABC):
     `None` sends every series of a group in one call. Declare it for
     backends whose cost per series, or memory, grows with the size of the
     batch.
+
+    `point_forecast_source` (str) declares how `FoundationModel` obtains the
+    point forecast of `predict` (the one returned with `quantiles=None`) in a
+    call that also asks for quantiles, so that the point is the same in every
+    method of the forecaster:
+
+    - `"median_quantile"`: the point forecast is the 0.5 level of the adapter's own
+    quantile path. `FoundationModel` adds 0.5 to the requested levels when it
+    is missing and uses that column.
+    - `"same_call"`: the point forecast is an output of its own that the
+    backend returns together with the quantiles. With quantiles, `predict`
+    returns the point forecast as the first column, followed by the
+    quantiles.
+    - `"extra_call"`: the backend cannot return both in one call.
+    `FoundationModel` calls `predict` again with `quantiles=None`.
     """
 
     _required_class_attributes = (
         "supported_quantiles",
+        "point_forecast_source",
         "allow_exog",
         "supports_past_only_covariates",
         "supports_categorical_covariates",
@@ -162,7 +178,11 @@ class _AdapterBase(ABC):
         -------
         predictions : dict
             Keys are series names. Each value is a 2-D array of shape
-            `(steps, n_quantiles)`.
+            `(steps, 1)` when `quantiles` is `None` and `(steps, n_quantiles)`
+            otherwise, with one column per requested level, in the requested
+            order. When `point_forecast_source` is `"same_call"` and
+            `quantiles` is not `None`, the shape is
+            `(steps, 1 + n_quantiles)`, with the point forecast first.
 
         """
 

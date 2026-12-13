@@ -106,6 +106,10 @@ class TSICLAdapter(_AdapterBase):
     supported_quantiles : list, None
         Quantile levels accepted by the backend. `None` means any level in
         `(0, 1)`.
+    point_forecast_source : str
+        How `FoundationModel` obtains the point forecast of `predict` in a
+        call that also asks for quantiles.
+        `"median_quantile"` for TS-ICL: the point forecast is the 0.5 quantile.
     requires_hf_auth : bool
         Whether the checkpoints served by this adapter are gated on the
         Hugging Face Hub, so an authenticated account that has accepted the
@@ -176,6 +180,7 @@ class TSICLAdapter(_AdapterBase):
 
     # Validation of this grid is delegated to the tsicl library.
     supported_quantiles: list[float] = [round(0.01 * i, 2) for i in range(1, 100)]
+    point_forecast_source: str = "median_quantile"
     allow_exog: bool = True
     supports_past_only_covariates: bool = True
     supports_categorical_covariates: bool = False

@@ -2444,7 +2444,6 @@ def _calculate_metrics_backtesting(
     metrics: list[Callable],
     y_train: pd.Series | None = None,
     interval_columns: list[str] | None = None,
-    pred_column: str = 'pred',
     estimator_id: str | None = None,
     differentiation: int | None = None,
     scale_abs: np.ndarray | None = None,
@@ -2466,7 +2465,7 @@ def _calculate_metrics_backtesting(
     predictions : pandas DataFrame
         Backtesting predictions used for the metrics, without the repeated
         dates of overlapping folds, and of a single estimator. Columns
-        `y_true` and `pred_column`, and the columns in `interval_columns`.
+        `y_true` and `pred`, and the columns in `interval_columns`.
         Its rows are not modified.
     metrics : list
         Metrics to calculate, with the argument `y_train`.
@@ -2477,8 +2476,6 @@ def _calculate_metrics_backtesting(
     interval_columns : list, default None
         Names of the lower and upper bound columns of the prediction interval.
         If `None`, the interval metrics are not calculated.
-    pred_column : str, default 'pred'
-        Name of the column with the point predictions.
     estimator_id : str, default None
         Identifier of the estimator that made the predictions, included in
         the error of NaN predictions when the forecaster has several
@@ -2506,7 +2503,7 @@ def _calculate_metrics_backtesting(
     """
 
     y_true = predictions['y_true']
-    y_pred = predictions[pred_column]
+    y_pred = predictions['pred']
     _check_nan_predictions_backtesting(
         y_true          = y_true,
         y_pred          = y_pred,

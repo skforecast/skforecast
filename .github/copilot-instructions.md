@@ -417,7 +417,7 @@ metric, predictions = backtesting_forecaster(
 # metric columns: mean_absolute_error, coverage, interval_width, n_evaluated
 ```
 
-The predictions of the four backtesting functions (`backtesting_forecaster`, `backtesting_forecaster_multiseries`, `backtesting_stats` and `backtesting_foundation`) always include, after `fold`, the column `step` (step of the forecast horizon at which each prediction was made, from `gap + 1` to `gap + steps`) and `y_true` (true value), before the predictions: `level, fold, step, y_true, pred, ...` with multiple series, and `estimator_id, fold, step, y_true, pred, ...` in `backtesting_stats` with several estimators. The dates without an observed value (missing values of `y` in the test set) stay in the predictions with `y_true` NaN and are left out of the metrics, with one series and with several; in the multi-series backtesting, every prediction column is NaN at those dates too. A predicted date that is not in the series (the frequency does not describe how the index advances, for example with a time zone and a daylight saving time change) gets NaN in `step` and `y_true` and a `MissingValuesWarning`, and is left out of the metrics. With overlapping folds (`fold_stride < steps`) every prediction is kept, so a date can appear several times with different `step`. The last column of `metric` is `n_evaluated`: the points used for the metrics (true value and prediction not missing, each date once with the prediction of its last fold), per level in multi-series and the sum in the aggregated rows; `weighted_average` is weighted by it. Metric names must be unique (they are the columns of `metric`; `create_mean_pinball_loss(alpha)` is named `mean_pinball_loss_q_{alpha}`) and cannot be `n_evaluated`.
+The predictions of the four backtesting functions (`backtesting_forecaster`, `backtesting_forecaster_multiseries`, `backtesting_stats` and `backtesting_foundation`) always include, after `fold`, the column `step` (step of the forecast horizon at which each prediction was made, from `gap + 1` to `gap + steps`) and `y_true` (true value), before the predictions: `level, fold, step, y_true, pred, ...` with multiple series, and `estimator_id, fold, step, y_true, pred, ...` in `backtesting_stats` with several estimators. `backtesting_foundation` with `quantiles` returns `pred` followed by one `q_<level>` column per requested level, in the requested order, and computes the metrics with `pred`, so they are the same with or without `quantiles`. The dates without an observed value (missing values of `y` in the test set) stay in the predictions with `y_true` NaN and are left out of the metrics, with one series and with several; in the multi-series backtesting, every prediction column is NaN at those dates too. A predicted date that is not in the series (the frequency does not describe how the index advances, for example with a time zone and a daylight saving time change) gets NaN in `step` and `y_true` and a `MissingValuesWarning`, and is left out of the metrics. With overlapping folds (`fold_stride < steps`) every prediction is kept, so a date can appear several times with different `step`. The last column of `metric` is `n_evaluated`: the points used for the metrics (true value and prediction not missing, each date once with the prediction of its last fold), per level in multi-series and the sum in the aggregated rows; `weighted_average` is weighted by it. Metric names must be unique (they are the columns of `metric`; `create_mean_pinball_loss(alpha)` is named `mean_pinball_loss_q_{alpha}`) and cannot be `n_evaluated`.
 
 ```python
 # Error and coverage by step of the horizon (group by ['level', 'step'] with multiple series)
@@ -569,13 +569,15 @@ forecaster.fit(series=data['target'])  # Only stores context; no training
 predictions = forecaster.predict(steps=24)  # Long-format: columns ['level', 'pred']
 
 # Prediction intervals (native quantile output, no bootstrapping needed)
-predictions = forecaster.predict_interval(steps=24, interval=[0.1, 0.9])
+predictions = forecaster.predict_interval(steps=24, interval=[0.1, 0.9])  # 'pred' is predict()
 predictions = forecaster.predict_quantiles(steps=24, quantiles=[0.1, 0.5, 0.9])
 
 # Multi-series (global zero-shot model): pass a wide DataFrame
 forecaster.fit(series=series_df)
 predictions = forecaster.predict(steps=24, levels=['series_1', 'series_2'])
 ```
+
+The point forecast (`pred`) is the same in `predict`, `predict_interval` and `backtesting_foundation`: the median for most adapters, and the estimate set with `point_estimate` for TabICL and Nori (mean by default) and TabPFN-TS (median by default). The mean can fall outside the interval of a skewed distribution.
 
 Supported adapters (selected automatically from `model_id`). Query them programmatically with `get_model_info` and `list_adapters` (see below):
 

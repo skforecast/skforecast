@@ -7,7 +7,7 @@ Read this file with `adapters-common.md`, which applies to every adapter: tunabl
 - **`supports_past_only_covariates`**: `False`
 - **`supports_heterogeneous_covariates`**: `True` (exog ignored, so every batch is homogeneous)
 - **Supported quantiles**: `[0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]`
-- **Point forecast**: mean (in practice equal to quantile `0.5`)
+- **Point forecast**: median (quantile `0.5`)
 
 | Parameter                | Type | Default | Description                                                         |
 |--------------------------|------|---------|---------------------------------------------------------------------|

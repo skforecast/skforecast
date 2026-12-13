@@ -31,6 +31,7 @@ from ._utils import (
     _get_past_only_exog_names,
     _extract_exog_columns,
     _left_pad_context,
+    _get_adapter_columns,
 )
 from ..utils import (
     check_preprocess_exog_multiseries,
@@ -1189,6 +1190,48 @@ class FoundationModel:
                 stacklevel=3,
             )
 
+    def _check_adapter_output(
+        self,
+        predictions: dict[str, np.ndarray],
+        series_names: list[str],
+        steps: int,
+        n_columns: int,
+    ) -> None:
+        """
+        Check that the adapter returns, for every series of the call, a 2-D
+        array of shape `(steps, n_columns)`. The columns are read by position,
+        so without this check an array with an extra column (an adapter that
+        returns the point forecast with the quantiles and does not declare
+        `point_forecast_source = "same_call"`) would give wrong values
+        without an error.
+
+        Parameters
+        ----------
+        predictions : dict
+            Output of the adapter's `predict`, one array per series.
+        series_names : list
+            Series sent to the adapter in the call.
+        steps : int
+            Number of steps ahead to forecast.
+        n_columns : int
+            Number of columns expected from the adapter.
+
+        Returns
+        -------
+        None
+
+        """
+
+        for series_name in series_names:
+            array = predictions.get(series_name)
+            shape = getattr(array, "shape", None)
+            if shape != (steps, n_columns):
+                raise ValueError(
+                    f"{type(self.adapter).__name__}.predict must return a 2-D "
+                    f"array of shape ({steps}, {n_columns}) for series "
+                    f"'{series_name}'. Got shape {shape}."
+                )
+
     def predict(
         self,
         steps: int,
@@ -1208,6 +1251,8 @@ class FoundationModel:
         ) = None,
         quantiles: list[float] | tuple[float, ...] | None = None,
         check_inputs: bool = True,
+        *,
+        include_point: bool = False,
     ) -> pd.DataFrame:
         """
         Predict n steps ahead.
@@ -1237,7 +1282,9 @@ class FoundationModel:
             - If `dict`: per-series exogenous variables.
         quantiles : list, tuple, default None
             Quantile levels to return, e.g. `[0.1, 0.5, 0.9]`. If `None`,
-            returns a point forecast (median).
+            returns the point forecast of the adapter: the median, except in
+            the adapters with a `point_estimate` parameter (TabICL, TabPFN-TS
+            and Nori), where it is the estimate selected there.
         check_inputs : bool, default True
             If `True`, the `context` and `context_exog` inputs are validated
             and normalized via `_check_preprocess_context` and the columns
@@ -1247,6 +1294,13 @@ class FoundationModel:
             `None`; `context_exog` and `exog` are still aligned to the context
             and to the forecast horizon. This argument is created for internal
             use and is not recommended to be changed.
+        include_point : bool, default False
+            If `True` and `quantiles` is not `None`, the `pred` column, the
+            same point forecast returned with `quantiles=None`, is returned
+            before the quantile columns. It is obtained as the adapter
+            declares in `point_forecast_source`. Ignored when `quantiles` is
+            `None`. This argument is created for internal use and is not
+            recommended to be changed.
 
         Returns
         -------
@@ -1254,10 +1308,11 @@ class FoundationModel:
             Value of predictions. The DataFrame includes the following columns:
 
             - level: Name of the series.
-            - pred: Predicted values (point forecast, median).
+            - pred: Predicted values (point forecast of the adapter).
 
             If `quantiles` is not `None`, the `pred` column is replaced by
-            one column per quantile level (e.g., `q_0.1`, `q_0.5`, `q_0.9`).
+            one column per quantile level (e.g., `q_0.1`, `q_0.5`, `q_0.9`),
+            preceded by `pred` when `include_point=True`.
 
         Notes
         -----
@@ -1358,6 +1413,10 @@ class FoundationModel:
                 raise TypeError(
                     "`quantiles` must be a `list` or `tuple`. For example, quantiles "
                     "0.1, 0.5, and 0.9 should be as `quantiles = [0.1, 0.5, 0.9]`."
+                )
+            if len(quantiles) == 0:
+                raise ValueError(
+                    "`quantiles` must contain at least one quantile level."
                 )
             for q in quantiles:
                 if not 0.0 <= q <= 1.0:
@@ -1555,7 +1614,19 @@ class FoundationModel:
                 for start in range(0, len(series_names_group), chunk_size)
             )
 
-        # Adapter returns dict[str, np.ndarray] with shape (steps, n_q)
+        # With `include_point`, the point forecast is the one returned with
+        # `quantiles=None`, obtained as the adapter declares in
+        # `point_forecast_source`.
+        point_forecast_source = self.adapter.point_forecast_source
+        include_point = include_point and quantiles is not None
+        adapter_quantiles, n_expected, output_idx = _get_adapter_columns(
+                                                        quantiles             = quantiles,
+                                                        point_forecast_source = point_forecast_source,
+                                                        include_point         = include_point,
+                                                    )
+        extra_point_call = include_point and point_forecast_source == "extra_call"
+
+        # Adapter returns dict[str, np.ndarray] with shape (steps, n_expected)
         raw_predictions: dict[str, np.ndarray] = {}
         for series_names_call in series_calls:
             call_context = {
@@ -1576,21 +1647,57 @@ class FoundationModel:
                                                       context      = call_context,
                                                       context_exog = call_context_exog,
                                                   )
-            raw_predictions.update(
-                self.adapter.predict(
-                    steps        = steps,
-                    context      = call_context,
-                    context_exog = call_context_exog,
-                    exog         = (
-                        {
-                            series_name: exog[series_name]
-                            for series_name in series_names_call
-                        }
-                        if exog is not None else None
-                    ),
-                    quantiles    = quantiles,
-                )
+            call_exog = (
+                {
+                    series_name: exog[series_name]
+                    for series_name in series_names_call
+                }
+                if exog is not None else None
             )
+            call_predictions = self.adapter.predict(
+                                   steps        = steps,
+                                   context      = call_context,
+                                   context_exog = call_context_exog,
+                                   exog         = call_exog,
+                                   quantiles    = adapter_quantiles,
+                               )
+            self._check_adapter_output(
+                predictions  = call_predictions,
+                series_names = series_names_call,
+                steps        = steps,
+                n_columns    = n_expected,
+            )
+            call_predictions = {
+                series_name: call_predictions[series_name][:, output_idx]
+                for series_name in series_names_call
+            }
+            if extra_point_call:
+                # The backend returns either the point forecast or the
+                # quantiles in one call. The warnings of the second call are
+                # recorded and discarded, since the adapter issues the same
+                # ones in both calls, but the filters are not changed, so a
+                # filter set to "error" still raises.
+                with warnings.catch_warnings(record=True):
+                    point_predictions = self.adapter.predict(
+                                            steps        = steps,
+                                            context      = call_context,
+                                            context_exog = call_context_exog,
+                                            exog         = call_exog,
+                                            quantiles    = None,
+                                        )
+                self._check_adapter_output(
+                    predictions  = point_predictions,
+                    series_names = series_names_call,
+                    steps        = steps,
+                    n_columns    = 1,
+                )
+                call_predictions = {
+                    series_name: np.column_stack(
+                        [point_predictions[series_name], call_predictions[series_name]]
+                    )
+                    for series_name in series_names_call
+                }
+            raw_predictions.update(call_predictions)
 
         # Build long-format DataFrame from raw predictions, with every
         # requested series: those not sent to the adapter keep their rows.
@@ -1614,6 +1721,8 @@ class FoundationModel:
         level_col = np.tile(series_names_out, steps)
 
         col_names = ["pred"] if quantiles is None else [f"q_{q}" for q in quantiles]
+        if include_point:
+            col_names = ["pred"] + col_names
         n_cols = len(col_names)
         # Pre-allocate (steps, n_series, n_cols), fill per series, then reshape
         # to step-major (steps*n_series, n_cols), one allocation instead of one

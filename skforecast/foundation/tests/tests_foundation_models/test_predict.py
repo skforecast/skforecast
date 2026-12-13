@@ -14,7 +14,9 @@ from skforecast.foundation._foundation_model import FoundationModel
 from .fixtures_adapters import y, data, y_dict
 from .fixtures_chronos import FakePipeline
 from .fixtures_timesfm import FakeTimesFM25Model, FakeTimesFM3Forecaster
+from .fixtures_nori import FakeNoriRegressor
 from .fixtures_t0 import FakeT0Forecaster
+from .fixtures_tabicl import FakeTabICLForecaster
 from .fixtures_timestral import FakeTimestralForecaster
 
 
@@ -1894,3 +1896,214 @@ def test_predict_ValueError_when_exog_column_is_numeric_in_only_one_part(
         with pytest.raises(ValueError, match=err_msg):
             _predict_by_path(m, path, series, series_exog, exog, steps=2)
         assert calls == []
+
+
+# Tests predict: point forecast with quantiles (include_point)
+# ==============================================================================
+@pytest.mark.parametrize(
+    "quantiles",
+    [[], ()],
+    ids=["list", "tuple"],
+)
+def test_predict_ValueError_when_quantiles_is_empty(quantiles):
+    """
+    Test predict raises ValueError when `quantiles` holds no level.
+    """
+    m = FoundationModel("autogluon/chronos-2-small", pipeline=FakePipeline())
+    m.fit(series=y)
+    err_msg = re.escape("`quantiles` must contain at least one quantile level.")
+    with pytest.raises(ValueError, match=err_msg):
+        m.predict(steps=3, quantiles=quantiles)
+
+
+@pytest.mark.parametrize(
+    "quantiles, expected_levels, expected_columns",
+    [
+        ([0.9, 0.1], [0.9, 0.5, 0.1], ["level", "pred", "q_0.9", "q_0.1"]),
+        ((0.1, 0.9), [0.1, 0.5, 0.9], ["level", "pred", "q_0.1", "q_0.9"]),
+        (
+            [0.1, 0.5, 0.9],
+            [0.1, 0.5, 0.9],
+            ["level", "pred", "q_0.1", "q_0.5", "q_0.9"],
+        ),
+        ([0.5], [0.5], ["level", "pred", "q_0.5"]),
+    ],
+    ids=["unsorted_without_median", "tuple", "with_median", "only_median"],
+)
+def test_predict_include_point_output_when_point_forecast_source_is_median_quantile(
+    quantiles, expected_levels, expected_columns
+):
+    """
+    Test that, for an adapter whose point forecast is its 0.5 quantile
+    (Chronos), `include_point=True` adds 0.5 to the levels sent to the backend
+    when it is missing, returns it as `pred` and not as a quantile column, and
+    returns the requested quantiles in the requested order.
+    """
+    pipeline = FakePipeline()
+    m = FoundationModel("autogluon/chronos-2-small", pipeline=pipeline)
+    m.fit(series=y)
+    result = m.predict(steps=3, quantiles=quantiles, include_point=True)
+
+    assert list(pipeline.last_quantile_levels) == expected_levels
+    assert list(result.columns) == expected_columns
+    pd.testing.assert_series_equal(result["pred"], m.predict(steps=3)["pred"])
+    for q in quantiles:
+        np.testing.assert_array_equal(result[f"q_{q}"].to_numpy(), [q] * 3)
+
+
+def test_predict_include_point_ignored_when_quantiles_is_None():
+    """
+    Test that `include_point=True` without quantiles returns the same output
+    as the point forecast.
+    """
+    m = FoundationModel("soda-inria/tabicl", model=FakeTabICLForecaster())
+    m.fit(series=y)
+    result = m.predict(steps=3, include_point=True)
+
+    pd.testing.assert_frame_equal(result, m.predict(steps=3))
+
+
+@pytest.mark.parametrize(
+    "include_point, expected_columns",
+    [(False, ["level", "q_0.1", "q_0.9"]), (True, ["level", "pred", "q_0.1", "q_0.9"])],
+    ids=lambda v: f"{v}",
+)
+def test_predict_include_point_output_when_point_forecast_source_is_same_call(
+    include_point, expected_columns
+):
+    """
+    Test that, for an adapter whose backend returns the point forecast with
+    the quantiles (TabICL, point forecast 0.0 with `point_estimate='mean'`),
+    the point forecast is returned as `pred` only with `include_point=True`,
+    and the backend receives only the requested levels.
+    """
+    fake = FakeTabICLForecaster()
+    m = FoundationModel("soda-inria/tabicl", model=fake)
+    m.fit(series=y)
+    result = m.predict(steps=3, quantiles=[0.1, 0.9], include_point=include_point)
+
+    assert fake.last_quantiles == [0.1, 0.9]
+    assert list(result.columns) == expected_columns
+    if include_point:
+        np.testing.assert_array_equal(result["pred"].to_numpy(), [0.0] * 3)
+    np.testing.assert_array_equal(result["q_0.1"].to_numpy(), [0.1] * 3)
+    np.testing.assert_array_equal(result["q_0.9"].to_numpy(), [0.9] * 3)
+
+
+def test_predict_include_point_output_when_point_forecast_source_is_extra_call():
+    """
+    Test that, for an adapter whose backend returns either the point forecast
+    or the quantiles in one call (Nori), `include_point=True` calls the
+    backend a second time for the point forecast, whose value is that of
+    `predict` (the mean, not the 0.5 quantile). The warning that the adapter
+    issues in both calls (non-DatetimeIndex series) is shown once.
+    """
+    fake = FakeNoriRegressor()
+    m = FoundationModel("Synthefy/Nori", model=fake)
+    y_range = y.reset_index(drop=True)
+    m.fit(series=y_range)
+
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        result = m.predict(steps=3, quantiles=[0.1, 0.9], include_point=True)
+
+    assert fake.calls == [("quantiles", [0.1, 0.9]), ("mean", None)]
+    n_index_warnings = sum(
+        "non-DatetimeIndex" in str(warning.message) for warning in caught
+    )
+    assert n_index_warnings == 1
+    assert list(result.columns) == ["level", "pred", "q_0.1", "q_0.9"]
+    np.testing.assert_array_almost_equal(
+        result["pred"].to_numpy(), [y_range.mean()] * 3
+    )
+    np.testing.assert_array_equal(result["q_0.1"].to_numpy(), [0.1] * 3)
+    np.testing.assert_array_equal(result["q_0.9"].to_numpy(), [0.9] * 3)
+
+
+@pytest.mark.parametrize(
+    "model_id, backend_kwargs, max_series_per_call",
+    [
+        ("autogluon/chronos-2-small", {"pipeline": FakePipeline()}, None),
+        ("soda-inria/tabicl", {"model": FakeTabICLForecaster()}, None),
+        ("Synthefy/Nori", {"model": FakeNoriRegressor()}, None),
+        ("mistralai/Timestral-28M", {"model": FakeTimestralForecaster()}, 1),
+    ],
+    ids=[
+        "median_quantile", "same_call", "extra_call",
+        "median_quantile_equal_length_chunks",
+    ],
+)
+def test_predict_include_point_output_when_multiseries_with_levels_and_series_without_observations(
+    model_id, backend_kwargs, max_series_per_call
+):
+    """
+    Test that, with several series of different lengths, a `levels` filter
+    in another order, a series without observed values in its context and,
+    for Timestral (which left-pads the context), one series per call, `pred` with
+    `include_point=True` is the output of `predict` (NaN for the series
+    without observations) and the quantile columns are those of `predict`
+    with the same `quantiles`.
+    """
+    idx = pd.date_range("2020-01-01", periods=30, freq="D")
+    series = {
+        "s1": pd.Series(np.arange(30, dtype=float), index=idx),
+        "s2": pd.Series(np.r_[np.arange(25.0), np.full(5, np.nan)], index=idx),
+        "s3": pd.Series([2.0, 4.0, 6.0], index=idx[27:]),
+    }
+    m = FoundationModel(model_id, context_length=5, **backend_kwargs)
+    if max_series_per_call is not None:
+        m.adapter.max_series_per_call = max_series_per_call
+    m.fit(series=series)
+
+    levels = ["s3", "s2", "s1"]
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", MissingValuesWarning)
+        predictions = m.predict(steps=3, levels=levels)
+        quantiles = m.predict(steps=3, levels=levels, quantiles=[0.9, 0.1])
+        result = m.predict(
+            steps=3, levels=levels, quantiles=[0.9, 0.1], include_point=True
+        )
+
+    assert list(result.columns) == ["level", "pred", "q_0.9", "q_0.1"]
+    pd.testing.assert_frame_equal(result[["level", "pred"]], predictions)
+    pd.testing.assert_frame_equal(result[["level", "q_0.9", "q_0.1"]], quantiles)
+    assert result.loc[result["level"] == "s2", ["pred", "q_0.9", "q_0.1"]].isna().all().all()
+
+
+@pytest.mark.parametrize(
+    "wrong_output, shape",
+    [("missing_point_column", (3, 2)), ("extra_column", (3, 4)), ("one_dimension", (3,))],
+    ids=lambda v: f"{v}",
+)
+def test_predict_ValueError_when_adapter_output_has_wrong_shape(
+    wrong_output, shape, monkeypatch
+):
+    """
+    Test predict raises ValueError when the adapter returns an array whose
+    shape is not `(steps, n_columns)`: an adapter whose backend returns the
+    point forecast with the quantiles (TabICL) that omits it, one that
+    returns an extra column (its columns would be read by position, with
+    wrong values and no error), or a 1-D array.
+    """
+    m = FoundationModel("soda-inria/tabicl", model=FakeTabICLForecaster())
+    m.fit(series=y)
+    adapter_predict = m.adapter.predict
+
+    def wrong_predict(**kwargs):
+        predictions = adapter_predict(**kwargs)
+        if wrong_output == "missing_point_column":
+            return {name: array[:, 1:] for name, array in predictions.items()}
+        if wrong_output == "extra_column":
+            return {
+                name: np.column_stack([array[:, :1], array])
+                for name, array in predictions.items()
+            }
+        return {name: array[:, 0] for name, array in predictions.items()}
+
+    monkeypatch.setattr(m.adapter, "predict", wrong_predict)
+    err_msg = re.escape(
+        f"TabICLAdapter.predict must return a 2-D array of shape (3, 3) for "
+        f"series 'sales'. Got shape {shape}."
+    )
+    with pytest.raises(ValueError, match=err_msg):
+        m.predict(steps=3, quantiles=[0.1, 0.9])
