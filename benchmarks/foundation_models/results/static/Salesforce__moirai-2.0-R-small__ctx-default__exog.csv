@@ -1,0 +1,11 @@
+case,window,model,context,exog,n_series,n_test,steps,mase,sql,seconds,memory_gb
+bike_sharing_hourly,,Salesforce/moirai-2.0-R-small,default,True,1,672,24,0.44932623127201043,0.3546018189400953,0.96,0.41
+vic_electricity_daily,,Salesforce/moirai-2.0-R-small,default,True,1,168,28,0.4804812877512869,0.3795357193627509,0.34,0.44
+bike_sharing_daily,,Salesforce/moirai-2.0-R-small,default,True,1,168,28,1.5093205286581597,1.1809890409919657,0.38,0.45
+bdg2_buildings_energy,,Salesforce/moirai-2.0-R-small,default,True,40,168,28,1.5209775908280874,1.2111206496747369,1.23,0.66
+h2o_exog_monthly,,Salesforce/moirai-2.0-R-small,default,True,1,36,12,0.6220599438963288,0.4902597675613026,0.3,0.66
+bdg2_one_building,,Salesforce/moirai-2.0-R-small,default,True,1,168,28,1.6067129371991156,1.2363465807257883,0.35,0.66
+m5_store_daily,,Salesforce/moirai-2.0-R-small,default,True,1,168,28,0.44620990176108283,0.35574765937358976,0.33,0.66
+turbine_hourly,,Salesforce/moirai-2.0-R-small,default,True,1,672,24,3.2027826509220696,2.479539116459174,0.49,0.66
+air_quality_pm25_hourly,,Salesforce/moirai-2.0-R-small,default,True,1,672,24,2.803065689674701,2.206874708202064,0.48,0.66
+m5_10_stores,,Salesforce/moirai-2.0-R-small,default,True,10,168,28,0.6112464352360572,0.4803683211490982,0.54,0.69

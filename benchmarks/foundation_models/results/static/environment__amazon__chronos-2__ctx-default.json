@@ -1,0 +1,21 @@
+{
+  "date": "2026-12-11",
+  "python": "3.12.13",
+  "platform": "macOS-27.2.1-arm64-arm-64bit",
+  "processor": "arm",
+  "cpu_count": 10,
+  "memory_gb": 17,
+  "skforecast": "0.28.0",
+  "numpy": "2.5.5",
+  "pandas": "3.1.2",
+  "torch": "2.15.0",
+  "chronos-forecasting": "3.0.0",
+  "adapter": "ChronosAdapter",
+  "context_length": 8192,
+  "weights_repo_id": "amazon/chronos-2",
+  "device": "mps:0",
+  "weights_revision": "29ec3766d36d6f73f0696f85560a422f50e8498c",
+  "weights_last_modified": "2026-06-05",
+  "max_memory_gb": 12.0,
+  "max_seconds": 1800.0
+}

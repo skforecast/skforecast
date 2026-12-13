@@ -164,7 +164,9 @@ The main changes in this release are:
 
 *Documentation*
 
-+ New page [Supported foundation models](../user_guides/foundation-models-catalog.md) in the user guides: a table of every foundation model that can be filtered by license, covariates and access requirements, and, for each model, its installation command, a script that forecasts with it and its details. It replaces the table and the section per model of [Forecasting with foundation models](../user_guides/foundation-forecasting-models.ipynb), which keeps the common workflow, and the comparison of the models on one dataset, which is removed.
++ New page [Supported foundation models](../user_guides/foundation-models-catalog.md) in the user guides: a table of every foundation model that can be filtered by license, covariates and access requirements, and, for each model, its installation command, a script that forecasts with it and its details. It replaces the table and the section per model of [Forecasting with foundation models](../user_guides/foundation-forecasting-models.ipynb), which keeps the common workflow.
+
++ New page [Benchmark of foundation models](../user_guides/foundation-models-benchmark.md) in the user guides: every supported foundation model measured with the same code on 32 cases of public datasets and on series published after the models, with its error relative to the seasonal naive forecast, its time, and LightGBM, AutoARIMA and AutoETS on the same cases. It replaces the comparison of the models on one dataset of the user guide.
 
 + In the API reference, the adapter of each foundation model (<code>[ChronosAdapter]</code>, <code>[TimesFM3Adapter]</code>, <code>[TiRex2Adapter]</code>...) has its own page, and the page of <code>[FoundationModel]</code> lists them with the `model_id` each one handles.
 

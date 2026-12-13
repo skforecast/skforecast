@@ -1,0 +1,23 @@
+case,window,reason,run
+air_quality_8_series,,more than 1800 seconds,ContinuousIntelligence__ci-proto__ctx-default
+ett_m1_7_series,,more than 1800 seconds,ContinuousIntelligence__ci-proto__ctx-default
+store_sales_50_items,,more than 1800 seconds,Synthefy__Nori__ctx-2048
+store_sales_50_items,,more than 1800 seconds,Synthefy__Nori__ctx-default
+air_quality_8_series,,more than 1800 seconds,Synthefy__Nori__ctx-default
+ett_m1_7_series,,more than 1800 seconds,Synthefy__Nori__ctx-default
+bike_sharing_hourly,,"error: TabPFNMPSOutOfMemoryError(""MPS out of memory with 24 test samples.\n\nThis is issue is usually caused by one of the following two reasons:\n\n1) Large test set — split into batches:\n\n    predictions = []\n    for i in range(0, len(X_test), 100):\n        pred = model.predict(X_test[i:i + 10",priorlabs__tabpfn-ts__ctx-default
+turbine_hourly,,"error: TabPFNMPSOutOfMemoryError(""MPS out of memory with 24 test samples.\n\nThis is issue is usually caused by one of the following two reasons:\n\n1) Large test set — split into batches:\n\n    predictions = []\n    for i in range(0, len(X_test), 100):\n        pred = model.predict(X_test[i:i + 10",priorlabs__tabpfn-ts__ctx-default
+air_quality_pm25_hourly,,"error: TabPFNMPSOutOfMemoryError(""MPS out of memory with 24 test samples.\n\nThis is issue is usually caused by one of the following two reasons:\n\n1) Large test set — split into batches:\n\n    predictions = []\n    for i in range(0, len(X_test), 100):\n        pred = model.predict(X_test[i:i + 10",priorlabs__tabpfn-ts__ctx-default
+air_quality_8_series,,"error: TabPFNMPSOutOfMemoryError(""MPS out of memory with 24 test samples.\n\nThis is issue is usually caused by one of the following two reasons:\n\n1) Large test set — split into batches:\n\n    predictions = []\n    for i in range(0, len(X_test), 100):\n        pred = model.predict(X_test[i:i + 10",priorlabs__tabpfn-ts__ctx-default
+ett_m1_7_series,,"error: TabPFNMPSOutOfMemoryError(""MPS out of memory with 24 test samples.\n\nThis is issue is usually caused by one of the following two reasons:\n\n1) Large test set — split into batches:\n\n    predictions = []\n    for i in range(0, len(X_test), 100):\n        pred = model.predict(X_test[i:i + 10",priorlabs__tabpfn-ts__ctx-default
+bike_sharing_hourly,,"error: TabPFNMPSOutOfMemoryError(""MPS out of memory with 24 test samples.\n\nThis is issue is usually caused by one of the following two reasons:\n\n1) Large test set — split into batches:\n\n    predictions = []\n    for i in range(0, len(X_test), 100):\n        pred = model.predict(X_test[i:i + 10",priorlabs__tabpfn-ts__ctx-default__exog
+turbine_hourly,,"error: TabPFNMPSOutOfMemoryError(""MPS out of memory with 24 test samples.\n\nThis is issue is usually caused by one of the following two reasons:\n\n1) Large test set — split into batches:\n\n    predictions = []\n    for i in range(0, len(X_test), 100):\n        pred = model.predict(X_test[i:i + 10",priorlabs__tabpfn-ts__ctx-default__exog
+air_quality_pm25_hourly,,"error: TabPFNMPSOutOfMemoryError(""MPS out of memory with 24 test samples.\n\nThis is issue is usually caused by one of the following two reasons:\n\n1) Large test set — split into batches:\n\n    predictions = []\n    for i in range(0, len(X_test), 100):\n        pred = model.predict(X_test[i:i + 10",priorlabs__tabpfn-ts__ctx-default__exog
+bike_sharing_hourly,,more than 12 GB of memory,soda-inria__tabicl__ctx-default
+turbine_hourly,,more than 12 GB of memory,soda-inria__tabicl__ctx-default
+air_quality_pm25_hourly,,more than 12 GB of memory,soda-inria__tabicl__ctx-default
+air_quality_8_series,,more than 12 GB of memory,soda-inria__tabicl__ctx-default
+ett_m1_7_series,,more than 12 GB of memory,soda-inria__tabicl__ctx-default
+bike_sharing_hourly,,more than 12 GB of memory,soda-inria__tabicl__ctx-default__exog
+turbine_hourly,,more than 12 GB of memory,soda-inria__tabicl__ctx-default__exog
+air_quality_pm25_hourly,,more than 12 GB of memory,soda-inria__tabicl__ctx-default__exog

@@ -1,0 +1,4 @@
+case,window,reason
+bike_sharing_hourly,,more than 12 GB of memory
+turbine_hourly,,more than 12 GB of memory
+air_quality_pm25_hourly,,more than 12 GB of memory

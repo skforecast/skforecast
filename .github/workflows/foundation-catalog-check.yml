@@ -7,6 +7,9 @@ name: Foundation Catalog Check
 # so this checks that the page can be rendered: every adapter has its entry and
 # its reference, and both can be shown on the page. It also checks that every
 # adapter has its API page (docs/api/adapters/), listed in the nav of mkdocs.yml.
+# The page "Benchmark of foundation models" is rendered in the same way from
+# benchmarks/foundation_models/results/summary_*.csv: the second step checks
+# that it can be rendered and that every adapter has a result.
 on:
   pull_request:
     branches:
@@ -16,6 +19,9 @@ on:
       - 'skforecast/foundation/**'
       - 'skills/foundation-forecasting/references/**'
       - 'tools/docs/hooks/foundation_catalog.*'
+      - 'tools/docs/hooks/foundation_benchmark.py'
+      - 'benchmarks/foundation_models/results/summary_*.csv'
+      - 'docs/user_guides/foundation-models-benchmark.md'
       - 'docs/user_guides/foundation-models-catalog.md'
       - 'docs/api/FoundationModel.md'
       - 'docs/api/adapters/**'
@@ -48,3 +54,5 @@ jobs:
         run: |
           python -m pip install . pyyaml
           python tools/docs/hooks/foundation_catalog.py
+      - name: Check the sources of the benchmark page
+        run: python tools/docs/hooks/foundation_benchmark.py

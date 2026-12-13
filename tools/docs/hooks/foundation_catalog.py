@@ -16,6 +16,10 @@ cannot fall behind the code:
   read `adapters-common.md`). People and AI agents read the same text.
 - What neither has (name, provider, links) is in `foundation_catalog.yml`
   sitting next to this file.
+- The result of each model in the benchmark is read from
+  `benchmarks/foundation_models/results/summary_static.csv`, which the page
+  "Benchmark of foundation models" shows in full (`foundation_benchmark.py`).
+  A model without a result has no such line.
 
 The same sources fill the table of adapters of `docs/api/FoundationModel.md`
 (marker `<!-- FOUNDATION-ADAPTERS -->`). Every adapter has an API page of its
@@ -77,6 +81,8 @@ API_PAGE = "api/FoundationModel.md"
 API_MARKER = "<!-- FOUNDATION-ADAPTERS -->"
 API_PAGES = "api/adapters"
 OBJECT = "skforecast.foundation._adapters."
+BENCHMARK = ROOT / "benchmarks" / "foundation_models" / "results" / "summary_static.csv"
+BENCHMARK_PAGE = "foundation-models-benchmark.md"
 COMMON = f"[Exogenous variables not known in advance]({GUIDE}#exogenous-variables-not-known-in-advance)"
 
 # Filters of the table: attribute of the row, label and value of each model
@@ -316,7 +322,18 @@ def _script(info):
     return script
 
 
-def _section(m):
+def _benchmark():
+    """Relative error and number of cases of each model_id measured in the benchmark."""
+    if not BENCHMARK.is_file():
+        return {}
+    import csv
+
+    with BENCHMARK.open(encoding="utf-8", newline="") as file:
+        return {row["model"]: (float(row["rel_mase"]), int(row["cases"]))
+                for row in csv.DictReader(file)}
+
+
+def _section(m, benchmark):
     """Section of a model: facts from the code, installation, script and notes."""
     info = m["info"]
     use = "restricts commercial use" if info.commercial_use_restricted else "allows commercial use"
@@ -329,10 +346,19 @@ def _section(m):
     ids = ", ".join(f"`{model_id}`" for model_id in m["model_ids"])
     links = {**m["links"], "Weights": f"https://huggingface.co/{info.weights_repo_id}",
              "API reference": f'../{API_PAGES}/{m["key"]}.md#{OBJECT}{info.adapter}'}
+    result = []
+    if info.default_model_id in benchmark:
+        error, cases = benchmark[info.default_model_id]
+        result = [
+            f"**Benchmark**: {error:.2f} times the error of the seasonal naive forecast "
+            f"over {cases} cases, with its default arguments. "
+            f"[Compare it with the other models]({BENCHMARK_PAGE}#results)"
+        ]
     return "\n\n".join([
         f'<div class="skf-fm-model" data-model="{m["key"]}" markdown="block">',
         f'## {m["name"]} {{ #{m["key"]} }}',
         " · ".join(facts),
+        *result,
         "```bash\n" + "\n".join(install) + "\n```",
         "```python\n" + _script(info) + "```",
         f'**Available `model_id`**: {ids}',
@@ -364,9 +390,10 @@ def _api_table(models):
 def render():
     """Markdown that replaces the marker of each page: the catalog and the API table."""
     models = _load()
+    benchmark = _benchmark()
     catalog = "\n\n".join(
         ['<div class="skf-fm" markdown="block">', _table(models)]
-        + [_section(m) for m in models]
+        + [_section(m, benchmark) for m in models]
         + ["</div>"]
     )
     return catalog, _api_table(models)

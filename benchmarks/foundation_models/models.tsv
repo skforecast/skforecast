@@ -1,0 +1,16 @@
+chronos	autogluon/chronos-2-small
+chronos	amazon/chronos-2
+chronos	autogluon/chronos-2-synth
+timesfm25	google/timesfm-2.5-200m-pytorch
+timesfm3	google/timesfm-3.0-pytorch
+tirex2	NX-AI/TiRex-2
+moirai	Salesforce/moirai-2.0-R-small
+t0	theforecastingcompany/t0-alpha
+tsicl	taharnbl/TS-ICL
+timestral	mistralai/Timestral-28M
+timeh2o	h2oai/timeh2o-v1
+chakrats	yhatlabs/ChakraTS-OS-10M
+ciproto	ContinuousIntelligence/ci-proto
+tabicl	soda-inria/tabicl
+tabpfn	priorlabs/tabpfn-ts
+nori	Synthefy/Nori

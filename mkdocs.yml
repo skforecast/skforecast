@@ -57,6 +57,7 @@ nav:
     - Foundation Models:
       - Forecasting with foundation models: user_guides/foundation-forecasting-models.ipynb
       - Supported foundation models: user_guides/foundation-models-catalog.md
+      - Benchmark of foundation models: user_guides/foundation-models-benchmark.md
       - Heterogeneous series with different lengths, exogenous variables and missing values: user_guides/foundation-forecasting-with-heterogeneous-series.ipynb
     - Statistical Models:
       - ForecasterStats: user_guides/forecasting-statistical-models.ipynb
@@ -216,6 +217,9 @@ hooks:
   # Renders the catalog of foundation models from the code, the references of
   # the foundation-forecasting skill and tools/docs/hooks/foundation_catalog.yml
   - tools/docs/hooks/foundation_catalog.py
+  # Renders the benchmark of foundation models from the results of
+  # benchmarks/foundation_models (summarize.py)
+  - tools/docs/hooks/foundation_benchmark.py
   # Warns about notebooks saved with Jupyter widgets (see the file)
   - tools/docs/hooks/notebook_widgets.py
   # Sets the search engine title and description of each page from

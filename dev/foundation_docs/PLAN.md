@@ -540,7 +540,7 @@ Paso 3, en curso el 2026-12-11 (sin commit hasta que haya resultados):
   - Límite de tiempo de 600 a 1800 segundos: con 600, ci-proto dejaba 6 casos fuera (y un
     séptimo se quedó a 4 segundos). En los 26 que corrió es el segundo de 13 (0,601,
     igualado con otros dos); con esos 6 contados como el naive, el octavo (0,661).
-- TabICL corre en un solo proceso (decidido por Javier el 2026-12-11; `one_tabicl_process`
+- TabICL corre en un solo proceso (decidido por Javier el 2026-12-11; `one_process`
   de `benchmark.py`): sin GPU de NVIDIA su paquete arranca hasta 8 procesos, uno por serie,
   cada uno con una copia del modelo, y en el Mac de 16 GB los casos de 4 o más series pasan
   de 12 GB. Es la única excepción a "argumentos por defecto" y solo cambia el tiempo; la
@@ -552,13 +552,36 @@ Paso 3, en curso el 2026-12-11 (sin commit hasta que haya resultados):
   que Javier decidió para TabICL, sin preguntarle de nuevo; `static` y `fresh` de TabPFN-TS
   se repiten al acabar la ejecución principal (tarea en cola). Nori no reparte las series
   en procesos: sus casos sin medir son por tiempo.
-- Estado el 2026-12-12 a las 12:30: `static` y `fresh` terminadas, `static --exog` en el
-  modelo 14 de 16, falta `static --context 2048`. Los errores de la segunda ejecución son
-  idénticos a los de la primera en todos los casos comunes.
-- Falta: `python summarize.py`; registrar el hook en `mkdocs.yml` (línea
-  `- tools/docs/hooks/foundation_benchmark.py`, quitada a propósito para no romper el
-  `mkdocs serve` de Javier mientras no existen los `summary_*.csv`); construir el sitio,
-  revisar la página en Chrome y sus frases con los números reales; `verify` y commit.
+- Terminado el 2026-12-13 a las 00:58: las cuatro pasadas de los 16 modelos. Los errores de
+  la segunda ejecución son idénticos a los de la primera en todos los casos comunes.
+- Otro fallo del arnés, visto al repetir TabPFN-TS con un proceso: un caso que falla por
+  memoria de la GPU de Apple (`TabPFNMPSOutOfMemoryError`) deja unos 10 GB ocupados en el
+  proceso, y los casos siguientes fallaban por herencia (8 saltados, entre ellos
+  `m5_store_daily` y `madrid_4_modes`, que solos se miden). Ahora un caso que falla después
+  de otros se reintenta en un proceso nuevo y solo ahí se da por perdido, como ya hacía el
+  límite de memoria; tras cualquier fallo se sigue en un proceso nuevo. TabPFN-TS se repitió
+  entero con su contexto por defecto (`static`, `--exog`, `fresh`); ningún otro modelo tenía
+  casos saltados por error.
+- Casos sin medir, definitivos (tabla "Not measured" de la página): ci-proto 2 de `static`
+  y 2 grupos de `fresh` por tiempo; Nori 3 de `static`, 1 con contexto 2048 y 3 grupos de
+  `fresh` por tiempo; TabICL 5 de `static` por memoria; TabPFN-TS los mismos 5 por memoria
+  de la GPU, y `wiki_daily` de `fresh` por tiempo. Con contexto 2048, ci-proto, TabICL y
+  TabPFN-TS miden los 32 casos: la página lo dice con una frase generada.
+- Cambios en el resumen y en la página al ver los números finales:
+  - Un caso sin medir cuenta como el naive también en la tabla de variables conocidas y en
+    la de datos recientes (antes cada modelo se promediaba sobre sus casos, y TabPFN-TS
+    salía el primero con 7 de 10). Las celdas llevan "(27 of 32 cases)".
+  - Columna "Peak memory (GB)" en la tabla de coste (añadida sin preguntar, por si Javier
+    la quiere quitar).
+  - Prueba de fuga: fuera los modelos sin todas las series (ci-proto, Nori, TabPFN-TS). El
+    intervalo de T0 queda por encima de cero por muy poco (+0,1 % a +4,6 %); la frase
+    generada dice que, con 12 intervalos, uno así puede ser azar.
+  - "4 of the other 15 models cannot be told apart from the first one" (antes contaba al
+    primero).
+- Hook registrado en `mkdocs.yml`; el sitio se construye sin avisos; página revisada en
+  Chrome (tablas sin desbordar, anclas de los 25 enlaces correctas).
+- Por comentar con Javier: `h2o_monthly` y `h2o_exog_monthly` son la misma serie contada
+  dos veces entre los 32 casos (vienen así del estudio del selector).
 - Decidido durante el trabajo: la predicción puntual es la mediana para todos (es lo que
   usa `backtesting_foundation` con `quantiles`), una sola pasada por caso; sin gráfica de
   error frente a tiempo, porque los tiempos son de un portátil con dispositivos distintos;

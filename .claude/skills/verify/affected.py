@@ -78,12 +78,21 @@ CATALOG_SOURCES = (
     "docs/user_guides/foundation-models-catalog.md", "docs/api/FoundationModel.md",
     "docs/api/adapters/", "mkdocs.yml",
 )
+# The page "Benchmark of foundation models" is rendered from the summaries of
+# the benchmark (tools/docs/hooks/foundation_benchmark.py), with the names and
+# licenses of the catalog: a new adapter needs a result.
+BENCHMARK_SOURCES = CATALOG_SOURCES + (
+    "tools/docs/hooks/foundation_benchmark.py",
+    "benchmarks/foundation_models/results/summary_",
+    "docs/user_guides/foundation-models-benchmark.md",
+)
 
 CHECKS = {
     "ai_context": "python tools/ai/generate_ai_context_files.py --check",
     "harness": f"python -m pytest {HARNESS_TESTS} -q -p no:cacheprovider",
     "docs": "python tools/docs/hooks/page_meta.py",
     "foundation_catalog": "python tools/docs/hooks/foundation_catalog.py",
+    "foundation_benchmark": "python tools/docs/hooks/foundation_benchmark.py",
 }
 NOTES = {
     "deps": (
@@ -390,6 +399,8 @@ def build_plan(files, root, base=None):
         checks.append(CHECKS["docs"])
     if any(p.startswith(CATALOG_SOURCES) for p in files):
         checks.append(CHECKS["foundation_catalog"])
+    if any(p.startswith(BENCHMARK_SOURCES) for p in files):
+        checks.append(CHECKS["foundation_benchmark"])
     if "notebooks" in by_category:
         # The runner takes paths relative to docs/.
         notebooks = " ".join(p[len("docs/"):] for p in by_category["notebooks"])

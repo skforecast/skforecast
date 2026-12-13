@@ -1,9 +1,0 @@
-case,window,model,exog,n_series,n_test,steps,mase,seconds
-wiki_daily,pre,amazon/chronos-2,False,40,168,14,0.7445764215467596,12.693555583013222
-wiki_daily,post,amazon/chronos-2,False,40,168,14,0.7453215478873059,7.8282448329846375
-temperature_daily,pre,amazon/chronos-2,False,20,168,14,1.200356787400759,4.679868624982191
-temperature_daily,post,amazon/chronos-2,False,20,168,14,1.3206040038259412,4.437554959004046
-demand_spain_daily,pre,amazon/chronos-2,False,1,168,14,0.5861016474571601,1.2039872499881312
-demand_spain_daily,post,amazon/chronos-2,False,1,168,14,0.633172828216348,1.215209624991985
-temperature_hourly,pre,amazon/chronos-2,False,10,672,24,1.61494695497048,5.633181125012925
-temperature_hourly,post,amazon/chronos-2,False,10,672,24,1.6859828797543255,5.745131667004898

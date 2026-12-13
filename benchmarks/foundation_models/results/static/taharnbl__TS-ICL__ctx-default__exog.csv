@@ -1,0 +1,11 @@
+case,window,model,context,exog,n_series,n_test,steps,mase,sql,seconds,memory_gb
+bike_sharing_hourly,,taharnbl/TS-ICL,default,True,1,672,24,0.393651158615419,0.31097148053062884,105.49,2.22
+vic_electricity_daily,,taharnbl/TS-ICL,default,True,1,168,28,0.2723408759012943,0.21422330904823436,3.29,2.45
+bike_sharing_daily,,taharnbl/TS-ICL,default,True,1,168,28,1.0816571405982387,0.8485703285833738,2.91,2.01
+bdg2_buildings_energy,,taharnbl/TS-ICL,default,True,40,168,28,1.4120212267851167,1.135107618560122,39.67,6.82
+h2o_exog_monthly,,taharnbl/TS-ICL,default,True,1,36,12,0.5043265028402378,0.38312736957552135,0.64,1.88
+bdg2_one_building,,taharnbl/TS-ICL,default,True,1,168,28,1.5276614733024765,1.1915969988984565,1.29,1.44
+m5_store_daily,,taharnbl/TS-ICL,default,True,1,168,28,0.4268267863030272,0.32947979769347807,5.34,2.26
+turbine_hourly,,taharnbl/TS-ICL,default,True,1,672,24,2.9578444133687616,2.3404560491822077,106.4,2.59
+air_quality_pm25_hourly,,taharnbl/TS-ICL,default,True,1,672,24,2.602091000953537,2.024926402739981,77.02,2.36
+m5_10_stores,,taharnbl/TS-ICL,default,True,10,168,28,0.6321638707765151,0.49171512709226006,35.12,6.65

@@ -1,115 +1,106 @@
-# Pilot of a benchmark of the foundation models
+# Benchmark of the foundation models
 
-A pilot, not a published benchmark: it was run once, on a laptop, to decide how
-a benchmark page of the foundation models should be built. The analysis it
-belongs to is in `dev/foundation_docs/PLAN.md` (in Spanish), section 5.
+The scripts and the results behind the page
+[Benchmark of foundation models](https://skforecast.org/latest/user_guides/foundation-models-benchmark.html)
+of the documentation. The page is rendered from `results/summary_*.csv` when
+the docs are built (`tools/docs/hooks/foundation_benchmark.py`), so the numbers
+are only written here, in the results.
 
 It is not part of the performance benchmarks of `benchmarks/run_benchmarks.py`.
 
 
 ## What it measures
 
-- **Models**: 8 checkpoints of 6 adapters, those that install without an
-  account: Chronos-2, Chronos-2 small, Chronos-2 synth (pretrained on synthetic
-  data only), TimesFM 2.5, TimesFM 3.0, TiRex-2, T0 and Moirai 2.0 small.
-- **Configuration**: `context_length=2048` for every model, target series only.
-  A second run adds the variables known in advance in the 10 cases that have
-  them.
+- **Models**: the default checkpoint of every adapter of `skforecast.foundation`,
+  plus two more of Chronos-2: `amazon/chronos-2` and `autogluon/chronos-2-synth`,
+  pretrained on synthetic data only, which is the reference of the leakage
+  test. The list is `models.tsv`.
+- **Configuration**: `FoundationModel(model_id)` with its default arguments, as
+  a user gets it, target series only. Two more runs of the suite `static`: one
+  with `context_length=2048` for every model, and one with the variables known
+  in advance in the 10 cases that have them. One exception, which changes the
+  time and not the forecasts: TabICL and TabPFN-TS run in one process
+  (without an NVIDIA GPU their packages start up to eight, each with a copy of
+  the model, more memory than the laptop has).
+- **Limits**: a case that takes more than 30 minutes (`--max-seconds`) or more
+  than 12 GB of memory (`--max-memory-gb`, the process and those it starts),
+  or that fails, is written to `*.skipped.csv` and counts as the seasonal naive
+  forecast. For the memory and the failures, only after trying it again in a
+  new process.
 - **Suite `static`**: the 32 distinct cases of the forecaster finder study
   (`benchmarks/forecaster_finder`), 25 public datasets of `skforecast.datasets`.
+  The results of LightGBM, AutoARIMA and AutoETS on the same cases are taken
+  from that study.
 - **Suite `fresh`**: 71 public series downloaded up to 2026-11-30 without an
   account (`fresh_data.py`): page views of 40 Wikipedia articles, air
   temperature of 20 cities (daily, and hourly for 10 of them) and the
   electricity demand of Spain. Each one is evaluated on two test windows over
-  the same days of the year, one in 2022 and one in 2026, after the weights of
-  most of the models were published.
-- **Error**: MASE, divided by the MASE of the seasonal naive of the case. Below
-  1, the model beats the baseline. Geometric mean across cases.
+  the same days of the year, one in 2022 and one in 2026, with the same length
+  of history (2048 observations plus one season).
+- **Error**: MASE of the median forecast and scaled quantile loss of the
+  quantiles 0.1 to 0.9, both divided by those of the seasonal naive of the
+  case. Below 1, the model beats the baseline. Geometric mean across cases. A
+  case a model could not run counts as the seasonal naive.
+- **Time**: seconds of the whole backtest of each case, which includes loading
+  the weights. Each backend chooses its device, written in
+  `results/<suite>/environment__<run>.json` with the versions of the run.
 
+The published run was made on a laptop (Apple M5, 16 GB) with other
+applications open, without an NVIDIA GPU: the times give the order of
+magnitude, not a comparison to the second. Run it on your machine to compare
+them.
 
-## Results
-
-Run on 2026-12-11 on an Apple M5 laptop with other applications open: the
-times give the order of magnitude only. Versions of each run are in
-`results/<suite>/environment__<model>.json`.
-
-`static`, target only, 32 cases:
-
-| Model | Relative MASE | Gap to the best, 95% interval | Cases won | Worse than the naive | Seconds |
-|:--|--:|--:|--:|--:|--:|
-| TimesFM 3.0 | 0.627 | | 5 | 1 | 113 |
-| Chronos-2 synth | 0.659 | -1% to +11% | 5 | 0 | 63 |
-| Chronos-2 | 0.659 | -1% to +11% | 8 | 0 | 56 |
-| TimesFM 2.5 | 0.661 | -2% to +13% | 7 | 3 | 355 |
-| Chronos-2 small | 0.666 | -1% to +14% | 1 | 0 | 50 |
-| T0 | 0.688 | +4% to +18% | 4 | 1 | 37 |
-| Moirai 2.0 small | 0.701 | +5% to +20% | 1 | 0 | 32 |
-| TiRex-2 | 0.707 | +8% to +18% | 1 | 1 | 59 |
-
-- The best model of a case is the best overall in 5 of the 32 cases. The rank
-  correlation between the order of one case and the overall order has a median
-  of 0.31 and is negative in 19% of the cases.
-- The first five models cannot be told apart: the interval of their gap to the
-  best one includes zero.
-- The variables known in advance change the MASE between -34% and +23%,
-  depending on the case and the model (50 pairs, lower in 74% of them).
-- In the 2026 window of `fresh`, the eight models are between 0.703 and 0.739,
-  in another order (rank correlation with the table above: 0.29).
-
-Leakage, measured as the loss of skill from the 2022 window to the 2026 one
-beyond that of Chronos-2 synth, which has seen no real series (70 series,
-bootstrap over the series):
-
-| Model | Last change of the weights | Extra loss | 95% interval |
-|:--|:--|--:|--:|
-| Chronos-2 small | 2025-12-03 | -0.2% | -2.1% to +1.8% |
-| Moirai 2.0 small | 2026-01-29 | -0.1% | -2.5% to +2.2% |
-| Chronos-2 | 2026-06-05 | +0.6% | -0.9% to +2.3% |
-| TimesFM 2.5 | 2025-10-02 | +0.8% | -1.7% to +3.0% |
-| TiRex-2 | 2026-11-13 | +1.0% | -1.0% to +2.9% |
-| TimesFM 3.0 | 2026-11-27 | +1.2% | -1.3% to +3.7% |
-| T0 | 2026-10-15 | +2.3% | -0.4% to +5.1% |
-
-No interval excludes zero. In `static`, Chronos-2 synth ties with Chronos-2,
-the same model pretrained on real data too.
-
-Limits: one run, one configuration, 8 of the 14 adapters not measured, times of
-a laptop in use, and a leakage test that compares two periods four years
-apart. The weights of Chronos-2, TiRex-2, TimesFM 3.0 and T0 changed
-after the start of the 2026 window.
+Limits: one run per model, and the adapters are not compared with a direct
+call to their backends, so a result measures the model as skforecast calls it.
+The leakage test compares two periods four years apart.
 
 
 ## Files
 
 | File | What it is |
 |:--|:--|
-| `pilot.py` | Runs one model on one suite and writes one row per case |
-| `run.sh` | Calls `pilot.py` until every case is written (it stops itself above 6 GB of memory and continues in a new process) |
+| `models.tsv` | Environment and `model_id` of every model |
+| `envs.py` | Creates the environment of each backend with uv, in `envs/` (not committed) |
 | `fresh_data.py` | Downloads the series of the suite `fresh` into `data/` (not committed) |
-| `summarize.py` | Prints the tables above and writes `results/summary_*.csv` |
-| `results/` | One CSV per model and suite, the versions of each run and the summaries |
+| `prepare_data.py` | Writes the data of every case to `data/`, so that the environments of the backends only need pandas to read it |
+| `benchmark.py` | Runs one model on one suite and writes one row per case |
+| `run.sh` | Calls `benchmark.py` until every case is written or skipped (it stops itself above its memory and time limits and continues in a new process) |
+| `run_all.sh` | Calls `run.sh` for every model of `models.tsv` |
+| `summarize.py` | Prints the tables and writes `results/summary_*.csv` |
+| `results/` | One CSV per run, the cases it could not run (`*.skipped.csv`), the versions of each run and the summaries |
 
 
 ## Reproduce
 
-Each backend in an environment with skforecast, `psutil` and what the cases of
-the forecaster finder import (`lightgbm`, `statsmodels`, `pyarrow`). On macOS,
-set `SKFORECAST_DYLD_LIBRARY_PATH` as the contributor guide says.
+`prepare_data.py` needs an environment with skforecast and what the cases of
+the forecaster finder import (`lightgbm`, `statsmodels`, `pyarrow`); on macOS,
+set `DYLD_LIBRARY_PATH` as the contributor guide says. The rest only needs
+Python 3.11 or later and `uv`. TabPFN-TS, ChakraTS and TimeH2O need an account
+(`TABPFN_TOKEN`, `YHAT_MODELS_TOKEN` and a Hugging Face login that has accepted
+the conditions of `h2oai/timeh2o-v1`): without it, their cases are written to
+`*.skipped.csv`.
 
 ```bash
 cd benchmarks/foundation_models
-python fresh_data.py                                  # a few minutes
-./run.sh python naive static
-./run.sh python naive fresh
-./run.sh python autogluon/chronos-2-small static
-./run.sh python autogluon/chronos-2-small static --exog
-./run.sh python autogluon/chronos-2-small fresh
-./run.sh <python of the environment of TiRex-2> NX-AI/TiRex-2 static
+python fresh_data.py                     # a few minutes
+python prepare_data.py
+python envs.py                           # one environment per backend, about 14 GB
+python benchmark.py --model naive --suite static
+python benchmark.py --model naive --suite fresh
+./run_all.sh static
+./run_all.sh static --context 2048
+./run_all.sh static --exog
+./run_all.sh fresh
 python summarize.py
 ```
 
-`pilot.py` calls the garbage collector after every case. It creates a new
+One model only:
+
+```bash
+./run.sh envs/tirex2/bin/python NX-AI/TiRex-2 static
+```
+
+`benchmark.py` calls the garbage collector after every case. It creates a new
 forecaster per case, and the weights of TimesFM 2.5 are not freed when the
 previous one is deleted: `compile()` of `timesfm` 3.0.1 stores in the model a
-function that refers to it, a cycle that only the garbage collector breaks. A
-run without that call was stopped when the machine ran out of memory.
+function that refers to it, a cycle that only the garbage collector breaks.

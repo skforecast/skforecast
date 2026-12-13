@@ -1,0 +1,9 @@
+case,window,model,context,exog,n_series,n_test,steps,mase,sql,seconds,memory_gb
+wiki_daily,pre,yhatlabs/ChakraTS-OS-10M,default,False,40,168,14,0.7516058781908189,0.6136044348485428,52.17,3.84
+wiki_daily,post,yhatlabs/ChakraTS-OS-10M,default,False,40,168,14,0.7500736197283857,0.6154697667635363,52.32,3.89
+temperature_daily,pre,yhatlabs/ChakraTS-OS-10M,default,False,20,168,14,1.201937932570709,0.9271106227126312,24.12,3.89
+temperature_daily,post,yhatlabs/ChakraTS-OS-10M,default,False,20,168,14,1.3198609047358283,1.0314293021756638,23.89,3.89
+demand_spain_daily,pre,yhatlabs/ChakraTS-OS-10M,default,False,1,168,14,0.5639133273017735,0.44893779225891617,2.3,3.96
+demand_spain_daily,post,yhatlabs/ChakraTS-OS-10M,default,False,1,168,14,0.6504889639531442,0.4950929225092699,1.95,3.96
+temperature_hourly,pre,yhatlabs/ChakraTS-OS-10M,default,False,10,672,24,1.5718294040249858,1.232951559912308,32.89,4.12
+temperature_hourly,post,yhatlabs/ChakraTS-OS-10M,default,False,10,672,24,1.6744184105277313,1.3209790192045734,32.31,4.12
