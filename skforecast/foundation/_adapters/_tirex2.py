@@ -30,9 +30,10 @@ class TiRex2Adapter(_AdapterBase):
     passed to the backend as its own `TimeseriesType`, with its own covariates,
     so `FoundationModel` sends every series in the same call, whatever its
     covariates, in chunks of at most `max_series_per_call` series. The backend
-    keeps each series apart when it mixes the variates, so the forecast of a
-    series does not depend on the other series of the call (up to float32
-    rounding).
+    keeps each series apart when it mixes the variates, so a series is never
+    forecast with the data of the other series of the call. Its forecast can
+    still change slightly with the call because of numerical precision (about
+    1e-05 in relative terms on CPU, also next to copies of itself).
 
     Parameters
     ----------

@@ -2,7 +2,7 @@
 
 Read this file with `adapters-common.md`, which applies to every adapter: tunable parameters and model reload cost, handling of exog, NaN and batches of series.
 
-- **`model_id` prefix**: `Synthefy/Nori`
+- **`model_id` prefix**: `Synthefy/Nori` (`Synthefy/Nori-Causal`, a causal discovery model, raises a `ValueError`)
 - **`allow_exog`**: `True` (known-future covariates; columns present in both the historical context and the forecast horizon are used as features, covariates without future values are ignored)
 - **Quantiles**: any value in `(0, 1)`
 

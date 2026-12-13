@@ -1300,6 +1300,55 @@ def test_get_adapter_columns_does_not_modify_quantiles():
     assert adapter_quantiles is not quantiles
 
 
+@pytest.mark.parametrize(
+    "quantiles, expected_quantiles",
+    [
+        ([0, 0.5, 1], [0.0, 0.5, 1.0]),
+        ([np.int64(0), np.int64(1)], [0.0, 1.0]),
+        ([np.float64(0.1), np.float64(0.9)], [0.1, 0.9]),
+        ([np.float32(0.1), np.float32(0.9)], [0.1, 0.9]),
+        ([np.float16(0.1), np.float16(0.9)], [0.1, 0.9]),
+    ],
+    ids=["int", "numpy_int64", "numpy_float64", "numpy_float32",
+         "numpy_float16"],
+)
+@pytest.mark.parametrize(
+    "point_forecast_source, include_point",
+    [
+        ("median_quantile", False),
+        ("median_quantile", True),
+        ("same_call", True),
+        ("extra_call", True),
+    ],
+    ids=lambda x: str(x),
+)
+def test_get_adapter_columns_returns_levels_as_python_float(
+    quantiles, expected_quantiles, point_forecast_source, include_point
+):
+    """
+    Test that _get_adapter_columns sends the levels to the adapter as Python
+    `float` (some backends reject any other type), a numpy scalar through its
+    decimal value so that `numpy.float32(0.1)` is sent as `0.1` (adapters with
+    a fixed set of levels reject `0.10000000149011612`), also when 0.5 is
+    inserted.
+    """
+    adapter_quantiles, _, _ = _get_adapter_columns(
+        quantiles             = quantiles,
+        point_forecast_source = point_forecast_source,
+        include_point         = include_point,
+    )
+
+    if (
+        point_forecast_source == "median_quantile"
+        and include_point
+        and 0.5 not in expected_quantiles
+    ):
+        expected_quantiles = sorted(expected_quantiles + [0.5])
+
+    assert adapter_quantiles == expected_quantiles
+    assert all(type(q) is float for q in adapter_quantiles)
+
+
 # Tests _check_past_only_exog_type, _get_past_only_exog_names
 # ==============================================================================
 @pytest.mark.parametrize(

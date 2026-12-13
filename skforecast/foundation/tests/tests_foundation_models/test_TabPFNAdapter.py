@@ -874,6 +874,39 @@ def test_TabPFNAdapter_registered_in_registry():
     assert cls is TabPFNAdapter
 
 
+@pytest.mark.parametrize(
+    "quantiles, expected_levels, expected_columns",
+    [
+        ([0, 0.5, 1], [0.0, 0.5, 1.0], ["level", "q_0", "q_0.5", "q_1"]),
+        (
+            [np.float32(0.1), np.float32(0.5), np.float32(0.9)],
+            [0.1, 0.5, 0.9],
+            ["level", "q_0.10000000149011612", "q_0.5", "q_0.8999999761581421"],
+        ),
+    ],
+    ids=["int", "numpy_float32"],
+)
+def test_TabPFNAdapter_predict_quantiles_int_or_numpy_through_FoundationModel(
+    quantiles, expected_levels, expected_columns
+):
+    """
+    Test that levels given as `int` or numpy scalars reach the backend, which
+    rejects any type other than `float` ("Quantiles must be a list of
+    floats"), as Python `float` when predicting through FoundationModel, and
+    that the output columns are named after the levels as given.
+    """
+    fake = FakeTabPFNTSPipeline()
+    model = FoundationModel("priorlabs/tabpfn-ts", model=fake)
+    model.fit(series=y)
+    result = model.predict(steps=3, quantiles=quantiles)
+
+    assert fake.last_quantiles == expected_levels
+    assert all(type(q) is float for q in fake.last_quantiles)
+    assert list(result.columns) == expected_columns
+    for q, level in zip(quantiles, expected_levels):
+        np.testing.assert_array_equal(result[f"q_{q}"].to_numpy(), [level] * 3)
+
+
 def test_TabPFNAdapter_used_by_FoundationModel():
     """
     Test that FoundationModel instantiates a TabPFNAdapter when given

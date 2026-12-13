@@ -73,6 +73,19 @@ def test_init_ValueError_when_unknown_model():
         FoundationModel("unknown/unsupported-model")
 
 
+def test_init_ValueError_when_model_id_is_not_supported():
+    """
+    Test that FoundationModel raises ValueError, with the reason, when the
+    model ID matches a registered prefix but its weights cannot be loaded.
+    """
+    err_msg = re.escape(
+        "Model 'theforecastingcompany/t0-alpha-onnx-fp16' is not supported: "
+        "ONNX exports"
+    )
+    with pytest.raises(ValueError, match=err_msg):
+        FoundationModel("theforecastingcompany/t0-alpha-onnx-fp16")
+
+
 # Tests FoundationModel.__init__ past_only_exog
 # ==============================================================================
 @pytest.mark.parametrize(

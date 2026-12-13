@@ -59,7 +59,9 @@ class FoundationModel:
     ----------
     model_id : str
         HuggingFace model ID. The adapter is resolved automatically from
-        the `model_id` prefix. Available model IDs:
+        the `model_id` prefix. Repositories that share a prefix but whose
+        weights the adapter cannot load (such as ONNX or Flax exports) raise
+        a `ValueError` that gives the reason. Available model IDs:
 
         Amazon Chronos-2 (supports `exog`):
 
@@ -1284,7 +1286,10 @@ class FoundationModel:
             Quantile levels to return, e.g. `[0.1, 0.5, 0.9]`. If `None`,
             returns the point forecast of the adapter: the median, except in
             the adapters with a `point_estimate` parameter (TabICL, TabPFN-TS
-            and Nori), where it is the estimate selected there.
+            and Nori), where it is the estimate selected there. The levels
+            are passed to the adapter as Python `float` (a numpy scalar
+            through its decimal value, so `numpy.float32(0.1)` is sent as
+            `0.1`); the output columns are named after the levels as given.
         check_inputs : bool, default True
             If `True`, the `context` and `context_exog` inputs are validated
             and normalized via `_check_preprocess_context` and the columns
@@ -1355,8 +1360,15 @@ class FoundationModel:
         with a `MissingValuesWarning`). Each series keeps its own exog
         columns. When `supports_heterogeneous_covariates` is `False`, the
         series are grouped by their exog columns (past-only and future) and
-        the adapter is called once per group, so the prediction of a series
-        never depends on the exog columns of the other series. When the
+        the adapter is called once per group, so a series is never forecast
+        with the exog columns of another series. This does not make its
+        forecast identical to the one obtained when it is predicted alone:
+        the numerical result of a backend can change slightly with the series
+        that share the call (floating point rounding, larger with reduced
+        precision, for example on a GPU), and some backends share information
+        between the series of a call by design (for example, Chronos-2 with
+        `cross_learning=True`), in which case the exog columns of the other
+        series decide which ones share the call. When the
         adapter declares `max_series_per_call` (backends whose cost per
         series, or memory, grows with the size of the batch), each group is
         split into consecutive chunks of at most that many series, and the
