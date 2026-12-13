@@ -295,6 +295,12 @@ propuesta es una foto por versión, no un servicio.
   deja en una copia y cuesta 60 ms (medido el 2026-12-11). Los otros ocho adaptadores están
   sin comprobar. No se arregla en este trabajo ni se le abre fila aquí: Javier lo trata
   aparte (decidido el 2026-12-11).
+  Arreglado en parte en #1597 (fusionada en la 0.28.x el 2026-12-12, fila
+  `FOUND-timesfm25-recompile`): `set_params` de TimesFM 2.5 ya no descarta el modelo, lo
+  recompila, así que una búsqueda sobre `context_length` carga los pesos una vez. Los
+  forecasters creados en un bucle siguen dependiendo del recolector: queda en la fila
+  `FOUND-gc-before-load`. El benchmark no cambia: no usa `set_params` y ya llama a
+  `gc.collect()` después de cada caso, y la PR no altera las predicciones.
 - **Un benchmark mide el modelo y el adaptador.** Un error en un adaptador se vería como un
   modelo malo. Antes de publicar el número de un modelo hay que comprobar que el adaptador da
   lo mismo que la llamada directa a su backend, y conviene enseñárselo al proveedor. El
