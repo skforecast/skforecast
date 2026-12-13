@@ -267,9 +267,9 @@ The main changes in this release are:
 
 + `predict_interval` of <code>[ForecasterFoundation]</code> and <code>[backtesting_foundation]</code> with `quantiles` used the 0.5 quantile as the point forecast instead of the forecast of `predict` (the mean by default with TabICL and Nori, and with TabPFN-TS when `point_estimate` is `'mean'` or `'mode'`), so the metrics of the backtesting changed when `quantiles` was passed. ([#1598](https://github.com/skforecast/skforecast/pull/1598))
 
-+ <code>[TabICLAdapter]</code> and <code>[TabPFNAdapter]</code> raised `ValueError: Quantiles must be a list of floats` when the quantile levels were integers (`[0, 0.5, 1]`) or numpy `float32` values. The levels are now sent to every model as Python floats; the output columns keep the names of the levels as given.
++ <code>[TabICLAdapter]</code> and <code>[TabPFNAdapter]</code> raised `ValueError: Quantiles must be a list of floats` when the quantile levels were integers (`[0, 0.5, 1]`) or numpy `float32` values. The levels are now sent to every model as Python floats; the output columns keep the names of the levels as given. ([#1600](https://github.com/skforecast/skforecast/pull/1600))
 
-+ <code>[FoundationModel]</code> and <code>[get_model_info]</code> accepted Hugging Face repositories that share the prefix of an adapter but cannot be loaded by it (`Synthefy/Nori-Causal`, the ONNX exports of T0, `google/timesfm-2.5-200m-flax`...), which failed later when downloading the weights. They now raise a `ValueError` with the reason when the model is created.
++ <code>[FoundationModel]</code> and <code>[get_model_info]</code> accepted Hugging Face repositories that share the prefix of an adapter but cannot be loaded by it (`Synthefy/Nori-Causal`, the ONNX exports of T0, `google/timesfm-2.5-200m-flax`...), which failed later when downloading the weights. They now raise a `ValueError` with the reason when the model is created. ([#1600](https://github.com/skforecast/skforecast/pull/1600))
 
 *Display in notebooks and console*
 
