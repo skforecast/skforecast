@@ -381,8 +381,9 @@ def test_TabPFNAdapter_predict_point_forecast_single_series():
 
 def test_TabPFNAdapter_predict_quantile_forecast_single_series():
     """
-    Test quantile forecast on a single series: returns (steps, n_quantiles)
-    shape, and quantile values match those defined in FakeTabPFNTSPipeline
+    Test quantile forecast on a single series: returns (steps, 1 + n_quantiles)
+    shape, with the point forecast first, and quantile values match those
+    defined in FakeTabPFNTSPipeline
     (each column value equals the quantile level).
     """
     steps = 6
@@ -405,9 +406,11 @@ def test_TabPFNAdapter_predict_quantile_forecast_single_series():
 
     assert set(predictions.keys()) == {"sales"}
     arr = predictions["sales"]
-    assert arr.shape == (steps, len(quantiles))
-    # FakeTabPFNTSPipeline returns q value itself for every step
-    for col_idx, q in enumerate(quantiles):
+    assert arr.shape == (steps, 1 + len(quantiles))
+    # The point forecast comes first; FakeTabPFNTSPipeline returns q value itself
+    # for every step in each quantile column
+    np.testing.assert_allclose(arr[:, 0], 0.5)
+    for col_idx, q in enumerate(quantiles, start=1):
         np.testing.assert_allclose(arr[:, col_idx], q)
 
 
@@ -422,8 +425,8 @@ def test_TabPFNAdapter_predict_quantile_forecast_single_series():
 def test_TabPFNAdapter_predict_point_forecast_multi_series(series_input):
     """
     Test point forecast on multi-series: returns a dict with one array per
-    series, each of shape (steps, 1) with value 0.0 (FakeTabPFNTSPipeline
-    target).
+    series, each of shape (steps, 1) with value 0.5 (FakeTabPFNTSPipeline
+    target with the default `point_estimate='median'`).
     """
     steps = 4
     adapter = TabPFNAdapter(
@@ -446,14 +449,15 @@ def test_TabPFNAdapter_predict_point_forecast_multi_series(series_input):
     for name in ["s1", "s2"]:
         assert predictions[name].shape == (steps, 1)
         np.testing.assert_array_almost_equal(
-            predictions[name][:, 0], np.full(steps, 0.0)
+            predictions[name][:, 0], np.full(steps, 0.5)
         )
 
 
 def test_TabPFNAdapter_predict_quantile_forecast_multi_series():
     """
     Test quantile forecast on multi-series: returns a dict with one array
-    per series, each of shape (steps, n_quantiles) with correct values.
+    per series, each of shape (steps, 1 + n_quantiles), with the point
+    forecast first, and correct values.
     """
     steps = 4
     quantiles = [0.1, 0.5, 0.9]
@@ -475,8 +479,9 @@ def test_TabPFNAdapter_predict_quantile_forecast_multi_series():
 
     assert set(predictions.keys()) == {"s1", "s2"}
     for name in ["s1", "s2"]:
-        assert predictions[name].shape == (steps, len(quantiles))
-        for col_idx, q in enumerate(quantiles):
+        assert predictions[name].shape == (steps, 1 + len(quantiles))
+        np.testing.assert_allclose(predictions[name][:, 0], 0.5)
+        for col_idx, q in enumerate(quantiles, start=1):
             np.testing.assert_allclose(predictions[name][:, col_idx], q)
 
 
@@ -681,7 +686,7 @@ def test_TabPFNAdapter_predict_range_index_issues_warning_and_returns_arrays():
         )
 
     assert "ts" in predictions
-    assert predictions["ts"].shape == (steps, 1)
+    assert predictions["ts"].shape == (steps, 2)
 
 
 def test_TabPFNAdapter_predict_range_index_timestamps_are_datetime():

@@ -125,6 +125,11 @@ class TimesFM25Adapter(_AdapterBase):
     supported_quantiles : list, None
         Quantile levels accepted by the backend. `None` means any level in
         `(0, 1)`.
+    point_forecast_source : str
+        How `FoundationModel` obtains the point forecast of `predict` in a
+        call that also asks for quantiles.
+        `"same_call"` for TimesFM 2.5: the backend returns its point
+        forecast (the median) together with the quantiles.
     requires_hf_auth : bool
         Whether the checkpoints served by this adapter are gated on the
         Hugging Face Hub, so an authenticated account that has accepted the
@@ -152,9 +157,9 @@ class TimesFM25Adapter(_AdapterBase):
     -----
     TimesFM 2.5 supports only the fixed quantile levels
     `[0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]`. Requesting any other
-    level raises a `ValueError`. The point forecast is documented by TimesFM
-    as the mean (in practice the 2.5 checkpoint returns a value equal to
-    quantile 0.5).
+    level raises a `ValueError`. The point forecast is the point output of
+    the backend, returned together with the quantiles, and it is the median
+    (quantile 0.5).
 
     Compilation behavior. The model is compiled lazily on the first `predict`
     call, sized for the exact number of `steps` requested (not for
@@ -177,6 +182,7 @@ class TimesFM25Adapter(_AdapterBase):
     """
 
     supported_quantiles: list[float] = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]
+    point_forecast_source: str = "same_call"
     allow_exog: bool = False
     supports_past_only_covariates: bool = False
     supports_categorical_covariates: bool = False
@@ -385,7 +391,9 @@ class TimesFM25Adapter(_AdapterBase):
         -------
         predictions : dict
             Keys are series names. Each value is a 2-D array of shape
-            `(steps, n_quantiles)`.
+            `(steps, 1)` when `quantiles` is `None` and
+            `(steps, 1 + n_quantiles)` otherwise, with the point forecast
+            first.
 
         Notes
         -----
@@ -426,8 +434,11 @@ class TimesFM25Adapter(_AdapterBase):
             else:
                 quantile_indices = [round(q * 10) for q in quantile_list]
                 qf = np.asarray(quantile_forecast[i])
-                # (steps, n_quantiles)
-                predictions[series_name] = qf[:, quantile_indices]
+                # (steps, 1 + n_quantiles): the point forecast comes first
+                # (point_forecast_source="same_call")
+                predictions[series_name] = np.column_stack(
+                    [np.asarray(point_forecast[i]), qf[:, quantile_indices]]
+                )
 
         return predictions
 
@@ -605,6 +616,11 @@ class TimesFM3Adapter(_AdapterBase):
     supported_quantiles : list, None
         Quantile levels accepted by the backend. `None` means any level in
         `(0, 1)`.
+    point_forecast_source : str
+        How `FoundationModel` obtains the point forecast of `predict` in a
+        call that also asks for quantiles.
+        `"same_call"` for TimesFM 3: the backend returns its point
+        forecast (the median) together with the quantiles.
     requires_hf_auth : bool
         Whether the checkpoints served by this adapter are gated on the
         Hugging Face Hub, so an authenticated account that has accepted the
@@ -664,6 +680,7 @@ class TimesFM3Adapter(_AdapterBase):
     """
 
     supported_quantiles: list[float] = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]
+    point_forecast_source: str = "same_call"
     allow_exog: bool = True
     supports_past_only_covariates: bool = True
     supports_categorical_covariates: bool = False
@@ -899,7 +916,9 @@ class TimesFM3Adapter(_AdapterBase):
         -------
         predictions : dict
             Keys are series names, in the same order as `context`. Each
-            value is a 2-D array of shape `(steps, n_quantiles)`.
+            value is a 2-D array of shape `(steps, 1)` when `quantiles` is
+            `None` and `(steps, 1 + n_quantiles)` otherwise, with the point
+            forecast first.
 
         Notes
         -----
@@ -982,8 +1001,12 @@ class TimesFM3Adapter(_AdapterBase):
             if quantile_list is None:
                 predictions[series_name] = np.asarray(out.forecast).reshape(-1, 1)
             else:
-                predictions[series_name] = (
-                    np.asarray(out.quantiles)[:, quantile_indices]
+                # The point forecast comes first (point_forecast_source="same_call")
+                predictions[series_name] = np.column_stack(
+                    [
+                        np.asarray(out.forecast),
+                        np.asarray(out.quantiles)[:, quantile_indices],
+                    ]
                 )
 
         return predictions

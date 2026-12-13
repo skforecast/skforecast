@@ -442,9 +442,9 @@ def test_TimesFM25Adapter_predict_point_forecast_single_series():
 
 def test_TimesFM25Adapter_predict_quantile_forecast_single_series():
     """
-    Test quantile forecast on a single series: returns dict with correct
-    shape and values matching FakeTimesFM25Model output (q_level at each
-    quantile index).
+    Test quantile forecast on a single series: returns dict with shape
+    (steps, 1 + n_quantiles), the point forecast first (0.0), and values
+    matching FakeTimesFM25Model output (q_level at each quantile index).
     """
     quantiles = [0.1, 0.5, 0.9]
     adapter = make_adapter()
@@ -458,14 +458,16 @@ def test_TimesFM25Adapter_predict_quantile_forecast_single_series():
     )
 
     arr = raw["sales"]
-    assert arr.shape == (5, 3)
-    for i, q in enumerate(quantiles):
+    assert arr.shape == (5, 4)
+    np.testing.assert_array_equal(arr[:, 0], np.zeros(5))
+    for i, q in enumerate(quantiles, start=1):
         np.testing.assert_array_almost_equal(arr[:, i], np.full(5, q))
 
 
 def test_TimesFM25Adapter_predict_all_supported_quantiles():
     """
-    Test that all 9 supported quantile levels are accepted without error.
+    Test that all 9 supported quantile levels are accepted without error,
+    returned after the point forecast.
     """
     adapter = make_adapter()
     ctx, ctx_exog = prepare_fit_args(y)
@@ -477,7 +479,7 @@ def test_TimesFM25Adapter_predict_all_supported_quantiles():
         exog=exog_p,
         quantiles=TimesFM25Adapter.supported_quantiles,
     )
-    assert raw["sales"].shape == (3, 9)
+    assert raw["sales"].shape == (3, 10)
 
 
 # ==============================================================================
@@ -512,7 +514,8 @@ def test_TimesFM25Adapter_predict_point_forecast_multi_series(series_input):
 def test_TimesFM25Adapter_predict_quantile_forecast_multi_series():
     """
     Test quantile forecast on multi-series: returns dict with one array per
-    series, each of shape (steps, n_quantiles) with correct values.
+    series, each of shape (steps, 1 + n_quantiles), with the point forecast
+    first, and correct values.
     """
     quantiles = [0.1, 0.5, 0.9]
     adapter = make_adapter()
@@ -526,8 +529,9 @@ def test_TimesFM25Adapter_predict_quantile_forecast_multi_series():
     )
 
     for name in ["s1", "s2"]:
-        assert raw[name].shape == (4, 3)
-        for i, q in enumerate(quantiles):
+        assert raw[name].shape == (4, 4)
+        np.testing.assert_array_equal(raw[name][:, 0], np.zeros(4))
+        for i, q in enumerate(quantiles, start=1):
             np.testing.assert_array_almost_equal(raw[name][:, i], np.full(4, q))
 
 

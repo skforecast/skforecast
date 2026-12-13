@@ -56,7 +56,9 @@ class TabPFNAdapter(_AdapterBase):
         account/API key).
     point_estimate : str, default 'median'
         Method used to aggregate the TabPFN ensemble output into the point
-        forecast. Accepted values: `'mean'`, `'median'`, `'mode'`.
+        forecast. Accepted values: `'mean'`, `'median'`, `'mode'`. It is the
+        point forecast of every method of the forecaster, including the
+        `pred` column of `predict_interval` and of `backtesting_foundation`.
     tabpfn_model_config : dict, default None
         Additional configuration forwarded verbatim to the underlying TabPFN
         regressor (e.g. `model_path`, `device`). If `None`, the library
@@ -113,6 +115,11 @@ class TabPFNAdapter(_AdapterBase):
     supported_quantiles : list, None
         Quantile levels accepted by the backend. `None` means any level in
         `(0, 1)`.
+    point_forecast_source : str
+        How `FoundationModel` obtains the point forecast of `predict` in a
+        call that also asks for quantiles.
+        `"same_call"` for TabPFN-TS: the backend returns the point
+        forecast selected by `point_estimate` together with the quantiles.
     requires_hf_auth : bool
         Whether the checkpoints served by this adapter are gated on the
         Hugging Face Hub, so an authenticated account that has accepted the
@@ -172,6 +179,7 @@ class TabPFNAdapter(_AdapterBase):
     """
 
     supported_quantiles: list[float] | None = None
+    point_forecast_source: str = "same_call"
     allow_exog: bool = True
     supports_past_only_covariates: bool = False
     supports_categorical_covariates: bool = False
@@ -408,7 +416,9 @@ class TabPFNAdapter(_AdapterBase):
         -------
         predictions : dict
             Keys are series names. Each value is a 2-D numpy ndarray of
-            shape `(steps, n_quantiles)`.
+            shape `(steps, 1)` when `quantiles` is `None` and
+            `(steps, 1 + n_quantiles)` otherwise, with the point forecast
+            first.
 
         """
 
@@ -474,7 +484,8 @@ class TabPFNAdapter(_AdapterBase):
             if quantile_list is None:
                 predictions[series_name] = group["target"].to_numpy().reshape(-1, 1)
             else:
-                predictions[series_name] = group[quantile_list].to_numpy()
+                # The point forecast comes first (point_forecast_source="same_call")
+                predictions[series_name] = group[["target"] + quantile_list].to_numpy()
 
         return predictions
 

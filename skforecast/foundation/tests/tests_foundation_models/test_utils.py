@@ -24,6 +24,7 @@ from skforecast.foundation._utils import (
     _validate_supported_quantiles,
     _match_quantile_indices,
     _left_pad_context,
+    _get_adapter_columns,
     _check_backend_version,
 )
 from skforecast.foundation._adapters import _ADAPTER_REGISTRY
@@ -1215,6 +1216,88 @@ def test_left_pad_context_output_when_equal_lengths_and_no_exog():
         padded_context["b"], pd.Series([4.0, np.nan, 6.0], index=index, name="b")
     )
     assert padded_exog is None
+
+
+# ===========================================================================
+# _get_adapter_columns
+# ===========================================================================
+
+@pytest.mark.parametrize(
+    "quantiles, point_forecast_source, include_point, expected",
+    [
+        (None, "median_quantile", True, (None, 1, [0])),
+        (None, "same_call", True, (None, 1, [0])),
+        (None, "extra_call", True, (None, 1, [0])),
+        ([0.9, 0.1], "median_quantile", False, ([0.9, 0.1], 2, [0, 1])),
+        ([0.1, 0.9], "median_quantile", True, ([0.1, 0.5, 0.9], 3, [1, 0, 2])),
+        ([0.9, 0.1], "median_quantile", True, ([0.9, 0.5, 0.1], 3, [1, 0, 2])),
+        ([0.6, 0.9], "median_quantile", True, ([0.5, 0.6, 0.9], 3, [0, 1, 2])),
+        ([0.1, 0.2], "median_quantile", True, ([0.1, 0.2, 0.5], 3, [2, 0, 1])),
+        ([0.9, 0.5, 0.1], "median_quantile", True, ([0.9, 0.5, 0.1], 3, [1, 0, 1, 2])),
+        ([0.5, 0.5], "median_quantile", True, ([0.5, 0.5], 2, [0, 0, 1])),
+        ([0.1, 0.1, 0.9], "median_quantile", True, ([0.1, 0.1, 0.5, 0.9], 4, [2, 0, 1, 3])),
+        ((0.1, 0.9), "median_quantile", True, ([0.1, 0.5, 0.9], 3, [1, 0, 2])),
+        ([0.9, 0.1], "same_call", False, ([0.9, 0.1], 3, [1, 2])),
+        ([0.9, 0.1], "same_call", True, ([0.9, 0.1], 3, [0, 1, 2])),
+        ([0.9, 0.1], "extra_call", False, ([0.9, 0.1], 2, [0, 1])),
+        ([0.9, 0.1], "extra_call", True, ([0.9, 0.1], 2, [0, 1])),
+    ],
+    ids=[
+        "None_median_quantile",
+        "None_same_call",
+        "None_extra_call",
+        "median_quantile_without_point",
+        "median_quantile_0.5_inserted_between",
+        "median_quantile_0.5_inserted_unsorted",
+        "median_quantile_0.5_inserted_first",
+        "median_quantile_0.5_inserted_last",
+        "median_quantile_0.5_requested",
+        "median_quantile_0.5_duplicated",
+        "median_quantile_duplicated_level",
+        "median_quantile_tuple",
+        "same_call_without_point",
+        "same_call_with_point",
+        "extra_call_without_point",
+        "extra_call_with_point",
+    ],
+)
+def test_get_adapter_columns_output(
+    quantiles, point_forecast_source, include_point, expected
+):
+    """
+    Test that _get_adapter_columns returns the levels sent to the adapter,
+    the number of columns it must return and the positions of the output
+    columns: the point forecast first (the column of 0.5, added in its sorted
+    position when missing, or the first column of a "same_call" adapter),
+    then one per requested level, in the requested order, also with
+    duplicated levels and a tuple. With "extra_call" the point forecast is
+    not taken from this call.
+    """
+    results = _get_adapter_columns(
+                  quantiles             = quantiles,
+                  point_forecast_source = point_forecast_source,
+                  include_point         = include_point,
+              )
+
+    assert results == expected
+
+
+def test_get_adapter_columns_does_not_modify_quantiles():
+    """
+    Test that _get_adapter_columns returns a new list of levels and does not
+    modify the requested ones when it adds 0.5.
+    """
+    quantiles = [0.1, 0.9]
+
+    adapter_quantiles, _, _ = _get_adapter_columns(
+                                  quantiles             = quantiles,
+                                  point_forecast_source = "median_quantile",
+                                  include_point         = True,
+                              )
+
+    assert quantiles == [0.1, 0.9]
+    assert adapter_quantiles == [0.1, 0.5, 0.9]
+    assert adapter_quantiles is not quantiles
 
 
 # Tests _check_past_only_exog_type, _get_past_only_exog_names

@@ -373,9 +373,9 @@ def test_TimesFM3Adapter_predict_point_forecast_single_series():
 
 def test_TimesFM3Adapter_predict_quantile_forecast_single_series():
     """
-    Test quantile forecast on a single series: shape (steps, n_quantiles),
-    values matching FakeTimesFM3Forecaster output (q_level at each quantile
-    index).
+    Test quantile forecast on a single series: shape (steps, 1 + n_quantiles),
+    the point forecast first (0.0), and values matching FakeTimesFM3Forecaster
+    output (q_level at each quantile index).
     """
     quantiles = [0.1, 0.5, 0.9]
     adapter = make_adapter()
@@ -389,14 +389,16 @@ def test_TimesFM3Adapter_predict_quantile_forecast_single_series():
     )
 
     arr = raw["sales"]
-    assert arr.shape == (5, 3)
-    for i, q in enumerate(quantiles):
+    assert arr.shape == (5, 4)
+    np.testing.assert_array_equal(arr[:, 0], np.zeros(5))
+    for i, q in enumerate(quantiles, start=1):
         np.testing.assert_array_almost_equal(arr[:, i], np.full(5, q))
 
 
 def test_TimesFM3Adapter_predict_all_supported_quantiles():
     """
-    Test that all 9 supported quantile levels are accepted without error.
+    Test that all 9 supported quantile levels are accepted without error,
+    returned after the point forecast.
     """
     adapter = make_adapter()
     ctx, ctx_exog = prepare_fit_args(y)
@@ -407,13 +409,14 @@ def test_TimesFM3Adapter_predict_all_supported_quantiles():
         steps=3, context=ctx_p, context_exog=ctx_exog_p,
         exog=exog_p, quantiles=TimesFM3Adapter.supported_quantiles,
     )
-    assert raw["sales"].shape == (3, 9)
+    assert raw["sales"].shape == (3, 10)
 
 
 def test_TimesFM3Adapter_predict_point_and_quantile_multi_series():
     """
     Test point and quantile forecasts on multi-series input: one array per
-    series with the correct shape and values.
+    series with the correct shape and values, the point forecast first in
+    the quantile forecast.
     """
     adapter = make_adapter()
     ctx, ctx_exog = prepare_fit_args(y_dict)
@@ -433,7 +436,8 @@ def test_TimesFM3Adapter_predict_point_and_quantile_multi_series():
     for name in ["s1", "s2"]:
         assert raw_point[name].shape == (4, 1)
         np.testing.assert_array_equal(raw_point[name][:, 0], np.zeros(4))
-        assert raw_quantile[name].shape == (4, 3)
+        assert raw_quantile[name].shape == (4, 4)
+        np.testing.assert_array_equal(raw_quantile[name][:, 0], np.zeros(4))
 
 
 def test_TimesFM3Adapter_predict_no_horizon_ceiling():
@@ -716,9 +720,9 @@ def test_TimesFM3Adapter_predict_quantile_index_mapping_uses_model_quantile_grid
 
     # FakeTimesFM3Forecaster fills column i with reversed_grid[i], so
     # matching by value (not by a fixed *10 formula) must select column 8
-    # for 0.1 and column 0 for 0.9.
-    np.testing.assert_array_almost_equal(raw["sales"][:, 0], np.full(3, 0.1))
-    np.testing.assert_array_almost_equal(raw["sales"][:, 1], np.full(3, 0.9))
+    # for 0.1 and column 0 for 0.9. The point forecast comes first.
+    np.testing.assert_array_almost_equal(raw["sales"][:, 1], np.full(3, 0.1))
+    np.testing.assert_array_almost_equal(raw["sales"][:, 2], np.full(3, 0.9))
 
 
 def test_TimesFM3Adapter_predict_ValueError_when_quantile_missing_from_model_grid():

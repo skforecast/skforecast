@@ -945,7 +945,14 @@ class ForecasterFoundation:
         -------
         predictions : pandas DataFrame
             Long-format DataFrame with columns `['level', 'pred', 'lower_bound',
-            'upper_bound']`.
+            'upper_bound']`. `pred` is the same point forecast returned by
+            `predict` (the median, except in the adapters with a
+            `point_estimate` parameter, where it is the estimate selected
+            there), so it may fall outside the interval, for example the mean
+            of a skewed distribution.
+
+            **Changed in version 0.28.0:** `pred` is the point forecast of
+            `predict` instead of the 0.5 quantile.
 
         Notes
         -----
@@ -993,20 +1000,22 @@ class ForecasterFoundation:
 
         lower_q, upper_q = float(interval[0]), float(interval[1])
 
-        # Always include the median (0.5) so 'pred' is the central forecast.
-        quantiles = sorted({lower_q, 0.5, upper_q})
-
-        predictions = self.predict_quantiles(
-                          steps        = steps,
-                          levels       = levels,
-                          context      = context,
-                          context_exog = context_exog,
-                          exog         = exog,
-                          quantiles    = quantiles,
-                          check_inputs = check_inputs,
+        # 'pred' is the same point forecast returned by `predict`, obtained in
+        # the same call as the bounds (`include_point=True`).
+        predictions = self.estimator.predict(
+                          steps         = steps,
+                          context       = context,
+                          context_exog  = context_exog,
+                          exog          = exog,
+                          quantiles     = [lower_q, upper_q],
+                          levels        = levels,
+                          check_inputs  = check_inputs,
+                          include_point = True,
                       )
 
-        predictions = predictions[['level', f'q_{0.5}', f'q_{lower_q}', f'q_{upper_q}']]
+        # Columns are selected by name, since both bounds may be the same
+        # level (and the same column) when `interval` is a tiny float.
+        predictions = predictions[['level', 'pred', f'q_{lower_q}', f'q_{upper_q}']]
         predictions.columns = ['level', 'pred', 'lower_bound', 'upper_bound']
 
         return predictions

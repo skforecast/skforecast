@@ -1207,6 +1207,80 @@ def _left_pad_context(
     return padded_context, padded_exog
 
 
+def _get_adapter_columns(
+    quantiles: list[float] | tuple[float, ...] | None,
+    point_forecast_source: str,
+    include_point: bool,
+) -> tuple[list[float] | None, int, list[int]]:
+    """
+    Quantile levels to send to the adapter, number of columns it must return
+    and positions of the output columns in its arrays.
+
+    Parameters
+    ----------
+    quantiles : list, tuple, None
+        Quantile levels requested to `FoundationModel.predict`, or `None` for
+        the point forecast only.
+    point_forecast_source : str
+        Value of the adapter's `point_forecast_source`: `"median_quantile"`,
+        `"same_call"` or `"extra_call"`.
+    include_point : bool
+        If `True`, the point forecast is returned before the quantiles.
+        Ignored when `quantiles` is `None`.
+
+    Returns
+    -------
+    adapter_quantiles : list, None
+        Quantile levels to send to the adapter, a new list (the input is not
+        modified), or `None` if `quantiles` is `None`.
+    n_columns : int
+        Number of columns of the array the adapter must return per series.
+    output_idx : list
+        Positions, in the adapter's arrays, of the output columns: the point
+        forecast first (when it comes from this call), then one per requested
+        level, in the requested order.
+
+    Notes
+    -----
+    - `quantiles=None`: the adapter returns one column, the point forecast.
+    - `"median_quantile"`: the adapter returns one column per level sent. With
+    `include_point`, the point forecast is the column of 0.5, which is
+    inserted in its sorted position when it is not requested, so that a
+    sorted request (as from `predict_interval`) stays sorted.
+    - `"same_call"`: the adapter returns the point forecast as the first
+    column, followed by one column per level. Without `include_point`, the
+    first column is dropped.
+    - `"extra_call"`: the adapter returns one column per level. The point
+    forecast is not in this call: `FoundationModel` calls the adapter again
+    with `quantiles=None`.
+
+    """
+
+    if quantiles is None:
+        return None, 1, [0]
+
+    adapter_quantiles = list(quantiles)
+    n_quantiles = len(adapter_quantiles)
+
+    if point_forecast_source == "same_call":
+        point_idx = [0] if include_point else []
+        quantile_idx = list(range(1, n_quantiles + 1))
+        return adapter_quantiles, 1 + n_quantiles, point_idx + quantile_idx
+
+    point_idx = []
+    quantile_idx = list(range(n_quantiles))
+    if include_point and point_forecast_source == "median_quantile":
+        if 0.5 in adapter_quantiles:
+            point_idx = [adapter_quantiles.index(0.5)]
+        else:
+            pos = sum(q < 0.5 for q in adapter_quantiles)
+            adapter_quantiles.insert(pos, 0.5)
+            point_idx = [pos]
+            quantile_idx = [i + (i >= pos) for i in quantile_idx]
+
+    return adapter_quantiles, len(adapter_quantiles), point_idx + quantile_idx
+
+
 def _resolve_torch_device(
     device: str,
     mps_fallback_message: str | None = None,

@@ -81,6 +81,10 @@ class MoiraiAdapter(_AdapterBase):
     supported_quantiles : list, None
         Quantile levels accepted by the backend. `None` means any level in
         `(0, 1)`.
+    point_forecast_source : str
+        How `FoundationModel` obtains the point forecast of `predict` in a
+        call that also asks for quantiles.
+        `"median_quantile"` for Moirai: the point forecast is the 0.5 quantile.
     requires_hf_auth : bool
         Whether the checkpoints served by this adapter are gated on the
         Hugging Face Hub, so an authenticated account that has accepted the
@@ -134,6 +138,7 @@ class MoiraiAdapter(_AdapterBase):
     """
 
     supported_quantiles: list[float] = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]
+    point_forecast_source: str = "median_quantile"
     allow_exog: bool = False
     supports_past_only_covariates: bool = False
     supports_categorical_covariates: bool = False
