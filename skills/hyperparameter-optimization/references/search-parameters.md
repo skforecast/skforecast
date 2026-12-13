@@ -127,6 +127,10 @@ Being accepted is not the same as being worth searching:
 | Synthefy Nori | `point_estimate`, `add_calendar_features`, `n_fourier_terms` |
 | Moirai-2, T0 | `context_length` only |
 
+`point_estimate` sets the point forecast of every method: `predict`, `pred` of
+`predict_interval` and the metrics of `backtesting_foundation`, with or without
+`quantiles`.
+
 Do not search `device`, `device_map`, `torch_dtype`, `mode`, `show_progress`,
 `allow_auto_download` or `max_horizon`: they are accepted but cannot improve
 accuracy. `model_id` and `checkpoint_version` do, but they select a different

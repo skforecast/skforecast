@@ -162,7 +162,7 @@ predictions = forecaster.predict_interval(
     steps=24,
     interval=[0.1, 0.9],   # 80% prediction interval (quantiles, 0-1 scale)
 )
-# Columns: ['level', 'pred', 'lower_bound', 'upper_bound']
+# Columns: ['level', 'pred', 'lower_bound', 'upper_bound']; 'pred' is predict()
 
 # Explicit quantiles
 predictions = forecaster.predict_quantiles(
@@ -173,6 +173,11 @@ predictions = forecaster.predict_quantiles(
 ```
 
 The levels that can be requested depend on the adapter (column "Quantiles" in [Choosing a Model](#choosing-a-model)): `any` level in `(0, 1)`; `deciles`, a subset of `[0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]`; `0.01 grid`, any level on a 0.01 grid in `[0.01, 0.99]` (e.g. `0.05`, `0.37`); or `21 levels`: `0.01`, `0.05`, every multiple of `0.05` up to `0.95`, and `0.99`. Any other level raises a `ValueError`.
+
+`pred` of `predict_interval` (and of `backtesting_foundation` with `quantiles`) is the
+point forecast of `predict`: the median, except for the adapters with `point_estimate`
+(TabICL and Nori, mean by default; TabPFN-TS, median by default). The mean can fall
+outside the interval of a skewed distribution.
 
 ## Choosing a Model
 
@@ -240,7 +245,7 @@ metric, predictions = backtesting_foundation(
     quantiles=[0.1, 0.5, 0.9],   # Native model quantiles; no bootstrapping
 )
 # metric columns: levels, mean_absolute_error, coverage, interval_width, n_evaluated
-# predictions columns: level, fold, step, y_true, q_0.1, q_0.5, q_0.9
+# predictions columns: level, fold, step, y_true, pred, q_0.1, q_0.5, q_0.9
 ```
 
 To compare with a model you train (`backtesting_forecaster`) or a statistical model
@@ -250,7 +255,9 @@ history up to each fold, so the trained model must be refitted in each fold to u
 same data. `backtesting_foundation` then warns that those arguments do not apply to it;
 pass `suppress_warnings=True`.
 
-The metrics (and `n_evaluated`) use `q_0.5` as the point forecast. With two quantiles, optionally
+The metrics (and `n_evaluated`) use `pred`, the point forecast of `predict`, so they
+are the same with or without `quantiles`; the 0.5 quantile is not added when it is not
+requested. With two quantiles, optionally
 with the median (`[0.1, 0.9]` or `[0.1, 0.5, 0.9]`), `metric` also reports the
 empirical `coverage` of the interval they define and its mean width
 (`interval_width`). With other quantiles they are not added.

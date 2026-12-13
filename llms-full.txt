@@ -332,7 +332,7 @@ metric, predictions = backtesting_forecaster(
 # metric columns: mean_absolute_error, coverage, interval_width, n_evaluated
 ```
 
-The predictions of the four backtesting functions (`backtesting_forecaster`, `backtesting_forecaster_multiseries`, `backtesting_stats` and `backtesting_foundation`) always include, after `fold`, the column `step` (step of the forecast horizon at which each prediction was made, from `gap + 1` to `gap + steps`) and `y_true` (true value), before the predictions: `level, fold, step, y_true, pred, ...` with multiple series, and `estimator_id, fold, step, y_true, pred, ...` in `backtesting_stats` with several estimators. The dates without an observed value (missing values of `y` in the test set) stay in the predictions with `y_true` NaN and are left out of the metrics, with one series and with several; in the multi-series backtesting, every prediction column is NaN at those dates too. A predicted date that is not in the series (the frequency does not describe how the index advances, for example with a time zone and a daylight saving time change) gets NaN in `step` and `y_true` and a `MissingValuesWarning`, and is left out of the metrics. With overlapping folds (`fold_stride < steps`) every prediction is kept, so a date can appear several times with different `step`. The last column of `metric` is `n_evaluated`: the points used for the metrics (true value and prediction not missing, each date once with the prediction of its last fold), per level in multi-series and the sum in the aggregated rows; `weighted_average` is weighted by it. Metric names must be unique (they are the columns of `metric`; `create_mean_pinball_loss(alpha)` is named `mean_pinball_loss_q_{alpha}`) and cannot be `n_evaluated`.
+The predictions of the four backtesting functions (`backtesting_forecaster`, `backtesting_forecaster_multiseries`, `backtesting_stats` and `backtesting_foundation`) always include, after `fold`, the column `step` (step of the forecast horizon at which each prediction was made, from `gap + 1` to `gap + steps`) and `y_true` (true value), before the predictions: `level, fold, step, y_true, pred, ...` with multiple series, and `estimator_id, fold, step, y_true, pred, ...` in `backtesting_stats` with several estimators. `backtesting_foundation` with `quantiles` returns `pred` followed by one `q_<level>` column per requested level, in the requested order, and computes the metrics with `pred`, so they are the same with or without `quantiles`. The dates without an observed value (missing values of `y` in the test set) stay in the predictions with `y_true` NaN and are left out of the metrics, with one series and with several; in the multi-series backtesting, every prediction column is NaN at those dates too. A predicted date that is not in the series (the frequency does not describe how the index advances, for example with a time zone and a daylight saving time change) gets NaN in `step` and `y_true` and a `MissingValuesWarning`, and is left out of the metrics. With overlapping folds (`fold_stride < steps`) every prediction is kept, so a date can appear several times with different `step`. The last column of `metric` is `n_evaluated`: the points used for the metrics (true value and prediction not missing, each date once with the prediction of its last fold), per level in multi-series and the sum in the aggregated rows; `weighted_average` is weighted by it. Metric names must be unique (they are the columns of `metric`; `create_mean_pinball_loss(alpha)` is named `mean_pinball_loss_q_{alpha}`) and cannot be `n_evaluated`.
 
 ```python
 # Error and coverage by step of the horizon (group by ['level', 'step'] with multiple series)
@@ -484,13 +484,15 @@ forecaster.fit(series=data['target'])  # Only stores context; no training
 predictions = forecaster.predict(steps=24)  # Long-format: columns ['level', 'pred']
 
 # Prediction intervals (native quantile output, no bootstrapping needed)
-predictions = forecaster.predict_interval(steps=24, interval=[0.1, 0.9])
+predictions = forecaster.predict_interval(steps=24, interval=[0.1, 0.9])  # 'pred' is predict()
 predictions = forecaster.predict_quantiles(steps=24, quantiles=[0.1, 0.5, 0.9])
 
 # Multi-series (global zero-shot model): pass a wide DataFrame
 forecaster.fit(series=series_df)
 predictions = forecaster.predict(steps=24, levels=['series_1', 'series_2'])
 ```
+
+The point forecast (`pred`) is the same in `predict`, `predict_interval` and `backtesting_foundation`: the median for most adapters, and the estimate set with `point_estimate` for TabICL and Nori (mean by default) and TabPFN-TS (median by default). The mean can fall outside the interval of a skewed distribution.
 
 Supported adapters (selected automatically from `model_id`). Query them programmatically with `get_model_info` and `list_adapters` (see below):
 
@@ -2625,7 +2627,7 @@ predictions = forecaster.predict_interval(
     steps=24,
     interval=[0.1, 0.9],   # 80% prediction interval (quantiles, 0-1 scale)
 )
-# Columns: ['level', 'pred', 'lower_bound', 'upper_bound']
+# Columns: ['level', 'pred', 'lower_bound', 'upper_bound']; 'pred' is predict()
 
 # Explicit quantiles
 predictions = forecaster.predict_quantiles(
@@ -2636,6 +2638,11 @@ predictions = forecaster.predict_quantiles(
 ```
 
 The levels that can be requested depend on the adapter (column "Quantiles" in [Choosing a Model](#choosing-a-model)): `any` level in `(0, 1)`; `deciles`, a subset of `[0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]`; `0.01 grid`, any level on a 0.01 grid in `[0.01, 0.99]` (e.g. `0.05`, `0.37`); or `21 levels`: `0.01`, `0.05`, every multiple of `0.05` up to `0.95`, and `0.99`. Any other level raises a `ValueError`.
+
+`pred` of `predict_interval` (and of `backtesting_foundation` with `quantiles`) is the
+point forecast of `predict`: the median, except for the adapters with `point_estimate`
+(TabICL and Nori, mean by default; TabPFN-TS, median by default). The mean can fall
+outside the interval of a skewed distribution.
 
 ## Choosing a Model
 
@@ -2703,7 +2710,7 @@ metric, predictions = backtesting_foundation(
     quantiles=[0.1, 0.5, 0.9],   # Native model quantiles; no bootstrapping
 )
 # metric columns: levels, mean_absolute_error, coverage, interval_width, n_evaluated
-# predictions columns: level, fold, step, y_true, q_0.1, q_0.5, q_0.9
+# predictions columns: level, fold, step, y_true, pred, q_0.1, q_0.5, q_0.9
 ```
 
 To compare with a model you train (`backtesting_forecaster`) or a statistical model
@@ -2713,7 +2720,9 @@ history up to each fold, so the trained model must be refitted in each fold to u
 same data. `backtesting_foundation` then warns that those arguments do not apply to it;
 pass `suppress_warnings=True`.
 
-The metrics (and `n_evaluated`) use `q_0.5` as the point forecast. With two quantiles, optionally
+The metrics (and `n_evaluated`) use `pred`, the point forecast of `predict`, so they
+are the same with or without `quantiles`; the 0.5 quantile is not added when it is not
+requested. With two quantiles, optionally
 with the median (`[0.1, 0.9]` or `[0.1, 0.5, 0.9]`), `metric` also reports the
 empirical `coverage` of the interval they define and its mean width
 (`interval_width`). With other quantiles they are not added.
@@ -2912,7 +2921,7 @@ Read this file with `adapters-common.md`, which applies to every adapter: tunabl
 | `model_id`               | str  | —        | Model ID (e.g. `Synthefy/Nori`). Selects the adapter and is forwarded to `NoriRegressor` as the checkpoint to load (its `model` argument), unless `nori_config` sets `model` or `model_path`. |
 | `model`                  | obj  | `None`   | Pre-instantiated `NoriRegressor`. If `None`, created lazily on first `predict`.                    |
 | `context_length`         | int  | `4096`   | Max historical observations kept as context.                                                        |
-| `point_estimate`         | str  | `'mean'` | Point forecast method: `'mean'`, `'median'` or `'mode'`.                                            |
+| `point_estimate`         | str  | `'mean'` | Point forecast method: `'mean'`, `'median'` or `'mode'`. Also `pred` of `predict_interval` and `backtesting_foundation`, which call the backend twice (point forecast and quantiles). With the quantile head checkpoints, `'mode'` gives the same as `'median'`, and neither is exactly the 0.5 quantile. |
 | `add_calendar_features`  | bool | `True`   | Add calendar features (month, day, day-of-week, day-of-year, quarter, hour) for `DatetimeIndex` series. Ignored for `RangeIndex`. |
 | `n_fourier_terms`        | int  | `2`      | Number of Fourier (sin/cos) seasonal harmonics on the yearly/weekly cycles (or the running index for `RangeIndex` series). `0` disables them. |
 | `nori_config`            | dict | `None`   | Extra kwargs forwarded to `NoriRegressor` at instantiation (e.g. `model_path`, `device`, `token`, `augmentations`). |
@@ -2958,7 +2967,7 @@ Read this file with `adapters-common.md`, which applies to every adapter: tunabl
 | `model_id`           | str   | —        | Model ID (e.g. `soda-inria/tabicl`). Used only for adapter resolution; the weights are downloaded from the `jingang/TabICL` Hugging Face repository. |
 | `model`              | obj   | `None`   | Pre-instantiated `TabICLForecaster`. If `None`, created lazily on first predict. |
 | `context_length`     | int   | `4096`   | Max historical observations kept as context.                                     |
-| `point_estimate`     | str   | `'mean'` | Point forecast method: `'mean'` or `'median'`.                                   |
+| `point_estimate`     | str   | `'mean'` | Point forecast method: `'mean'` or `'median'`. Also `pred` of `predict_interval` and `backtesting_foundation`. |
 | `tabicl_config`      | dict  | `None`   | Extra kwargs forwarded to `TabICLRegressor` at inference time.                   |
 | `temporal_features`  | list  | `None`   | `TimeTransform` instances applied before inference. `None` = TabICL defaults; `[]` = disable all. |
 | `show_progress`      | bool  | `False`  | Show the backend progress bar during inference.                                  |
@@ -2980,7 +2989,7 @@ Read this file with `adapters-common.md`, which applies to every adapter: tunabl
 | `model`               | obj   | `None`     | Pre-instantiated `TabPFNTSPipeline`. If `None`, created lazily on first predict. |
 | `context_length`      | int   | `32768`    | Max historical observations kept as context. Lower (e.g. 4096) for faster inference. |
 | `mode`                | str   | `'local'`  | `'local'` (on-device inference, CUDA > MPS > CPU) or `'client'` (Prior Labs cloud API, no GPU needed). |
-| `point_estimate`      | str   | `'median'` | Ensemble aggregation for the point forecast: `'mean'`, `'median'` or `'mode'`.   |
+| `point_estimate`      | str   | `'median'` | Ensemble aggregation for the point forecast: `'mean'`, `'median'` or `'mode'`. Also `pred` of `predict_interval` and `backtesting_foundation`. |
 | `tabpfn_model_config` | dict  | `None`     | Extra config forwarded to the underlying TabPFN regressor (e.g. `model_path`, `device`). |
 | `temporal_features`   | list  | `None`     | `FeatureGenerator` instances applied before inference. `None` = TabPFN-TS defaults; `[]` = disable all. |
 | `show_progress`       | bool  | `False`    | Show the backend progress bar during inference.                                  |
@@ -3032,7 +3041,7 @@ Read this file with `adapters-common.md`, which applies to every adapter: tunabl
 - **`supports_past_only_covariates`**: `False`
 - **`supports_heterogeneous_covariates`**: `True` (exog ignored, so every batch is homogeneous)
 - **Supported quantiles**: `[0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]`
-- **Point forecast**: mean (in practice equal to quantile `0.5`)
+- **Point forecast**: median (quantile `0.5`)
 
 | Parameter                | Type | Default | Description                                                         |
 |--------------------------|------|---------|---------------------------------------------------------------------|
@@ -3163,6 +3172,13 @@ Covariates must be numeric; encode categoricals as numbers before passing them.
 
 # Foundation Adapters: Common Behavior
 
+## Contents
+
+- Tunable parameters and model reload cost
+- Common behavior (interface and class attributes)
+- Exog column validation at predict time
+- Past-only covariates (`past_only_exog`)
+
 `FoundationModel` resolves the adapter automatically from `model_id`. All keyword arguments passed to `FoundationModel(...)` beyond `model_id` and `past_only_exog` are forwarded to the chosen adapter's `__init__`. `past_only_exog` (str, list of str or `None`, keyword-only) belongs to `FoundationModel` and works the same for every adapter: it names the exog columns whose future values are not known in advance (see [Past-only covariates](#past-only-covariates-past_only_exog)).
 
 ```python
@@ -3221,9 +3237,10 @@ Two consequences that matter when tuning:
 All adapters implement the same minimal interface:
 
 - `fit(series, exog=None)`: stores context and metadata; no training.
-- `predict(steps, context, context_exog, exog, quantiles)`: returns a `dict[str, np.ndarray]` of shape `(steps, n_quantiles)` keyed by series name.
+- `predict(steps, context, context_exog, exog, quantiles)`: returns a `dict[str, np.ndarray]` keyed by series name, of shape `(steps, 1)` without quantiles and `(steps, n_quantiles)` with them, or `(steps, 1 + n_quantiles)`, the point forecast first, when `point_forecast_source` is `"same_call"`.
 - `get_params()` / `set_params(**kwargs)`: sklearn-style parameter access.
 - `allow_exog` / `supports_past_only_covariates` / `supports_heterogeneous_covariates` / `supports_nan_in_series`: class attributes read by `FoundationModel` to decide how exog and NaN are handled. When `supports_heterogeneous_covariates` is `False` (Chronos-2, TS-ICL, TabICL, TimesFM 3.0, T0, Timestral), `FoundationModel.predict` groups the series by their (past-only, future) exog columns and calls `adapter.predict` once per group; adapters never receive a batch with mixed covariate columns. When `supports_nan_in_series` is `False`, a context with NaN raises `ValueError` before the adapter is called (all current adapters accept NaN; Nori drops the NaN rows itself). On every path, a series whose context has no observed value (its last `context_length` observations are all NaN) is never sent to an adapter: `FoundationModel.predict` returns its rows with NaN predictions and names it in a `MissingValuesWarning` (the first 5 series and the number of the remaining ones), its future exog is neither aligned nor validated, and a `ValueError` is raised if no series to predict has observed values. When `max_series_per_call` is an integer (Timestral: 50, TiRex-2: 64, ci-proto: 1), `FoundationModel.predict` splits each group into consecutive chunks of at most that many series and calls `adapter.predict` once per chunk, because the cost per series, and the memory, of the backend grow with the size of the batch (for ci-proto, because a call with several series is forecast jointly, so the forecast of a series would depend on the others); `None` (every other adapter) sends each group in one call. When `requires_equal_length_context` is `True` (T0, Timestral), `FoundationModel` left-pads the context and the historical exog of each call with NaN to the length of its longest series.
+- `point_forecast_source`: class attribute read by `FoundationModel` to return, in `predict_interval` and `backtesting_foundation`, the same point forecast as `predict`. `"median_quantile"` (the point forecast is the 0.5 quantile, which is added to the requested levels when missing): every adapter except the next ones; `"same_call"` (the backend returns its point forecast with the quantiles): TabICL, TabPFN-TS, TimesFM 2.5 and 3.0; `"extra_call"` (the backend is called again for the point forecast): Nori.
 - `supports_categorical_covariates` / `requires_hf_auth` / `requires_provider_auth` / `weights_repo_id` / `weights_in_hf_cache` / `backend_package` / `default_model_id` / `supported_quantiles`: descriptive class attributes. They are exposed, together with the ones above and the default `context_length`, through `get_model_info` and `list_adapters`. `supports_categorical_covariates` is `True` only for Chronos-2, Timestral, TimeH2O, ChakraTS and ci-proto (non-numeric covariates are passed natively); `requires_hf_auth` is `True` when the weights are gated on the Hugging Face Hub (only TimeH2O: accept the conditions on the model card and authenticate with `hf auth login` or `HF_TOKEN`); `requires_provider_auth` is `True` only for TabPFN-TS (Prior Labs token and license acceptance, outside the Hugging Face Hub) and ChakraTS (license acceptance with a yhatlabs.com account); `weights_repo_id` is the fixed Hugging Face repository of the backends that ignore `model_id` (`jingang/TabICL`, `Prior-Labs/tabpfn_3_5`, `taharnbl/TS-ICL`) and `None` when the weights are downloaded from `model_id`; `weights_in_hf_cache` is `False` only for TabPFN-TS, which keeps the weights in its own cache directory; `supported_quantiles` is `None` when any level in `(0, 1)` is accepted.
 
 ### Exog column validation at predict time
@@ -4702,6 +4719,10 @@ Being accepted is not the same as being worth searching:
 | TabICL, Prior Labs TabPFN-TS | `point_estimate`, `temporal_features` |
 | Synthefy Nori | `point_estimate`, `add_calendar_features`, `n_fourier_terms` |
 | Moirai-2, T0 | `context_length` only |
+
+`point_estimate` sets the point forecast of every method: `predict`, `pred` of
+`predict_interval` and the metrics of `backtesting_foundation`, with or without
+`quantiles`.
 
 Do not search `device`, `device_map`, `torch_dtype`, `mode`, `show_progress`,
 `allow_auto_download` or `max_horizon`: they are accepted but cannot improve
@@ -8039,7 +8060,7 @@ backtesting_foundation(
     levels=None,                        # str | list[str] | None
     add_aggregated_metric=True,         # bool
     exog=None,                          # pd.Series | pd.DataFrame | dict | None
-    quantiles=None,                     # list[float] | None, native model quantiles
+    quantiles=None,                     # list | tuple | None, native model quantiles, after 'pred'
     verbose=False,                      # bool
     show_progress=True,                 # bool
     suppress_warnings=False             # bool
