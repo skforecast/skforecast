@@ -2,7 +2,7 @@
 
 Read this file with `adapters-common.md`, which applies to every adapter: tunable parameters and model reload cost, handling of exog, NaN and batches of series.
 
-- **`model_id` prefix**: `google/timesfm-2.5`
+- **`model_id` prefix**: `google/timesfm-2.5` (only `google/timesfm-2.5-200m-pytorch` loads; the `-flax` and `-transformers` repositories raise a `ValueError`)
 - **`allow_exog`**: `False` (exog is ignored)
 - **`supports_past_only_covariates`**: `False`
 - **`supports_heterogeneous_covariates`**: `True` (exog ignored, so every batch is homogeneous)

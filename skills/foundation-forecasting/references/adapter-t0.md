@@ -2,7 +2,7 @@
 
 Read this file with `adapters-common.md`, which applies to every adapter: tunable parameters and model reload cost, handling of exog, NaN and batches of series.
 
-- **`model_id` prefix**: `theforecastingcompany/t0`
+- **`model_id` prefix**: `theforecastingcompany/t0` (the ONNX exports, `t0-*-onnx-*`, raise a `ValueError`; use the PyTorch checkpoint of the same model)
 - **`allow_exog`**: `True` (future-known covariates; historical and known-future values are concatenated into the `[context + horizon]` covariate stream)
 - **`supports_heterogeneous_covariates`**: `False` (`predict` takes the covariates of the batch as one array, so `FoundationModel` calls it once per group of series with the same exog columns)
 - **Quantiles**: any value in `(0, 1)` (levels between the trained ones are interpolated, levels beyond them are extrapolated; `t0-alpha` is trained on `0.1, 0.25, 0.5, 0.75, 0.9`)
