@@ -587,6 +587,25 @@ Paso 3, en curso el 2026-12-11 (sin commit hasta que haya resultados):
   error frente a tiempo, porque los tiempos son de un portátil con dispositivos distintos;
   los adaptadores no se comparan con la llamada directa a su backend (el de TiRex-2 es una
   traducción directa de la llamada, la comparación no diría nada) y la página lo dice.
+- Rediseño de la página (2026-12-13, con Javier): la primera versión tenía demasiadas
+  tablas y columnas. Decisiones:
+  - Una sola métrica en toda la página: reducción del error en % frente a la referencia
+    (más alto es mejor), y los casos como recuentos ("30 of 32").
+  - Sí hay gráfica de error frente a tiempo (se revierte la decisión anterior), con un
+    selector de referencia (naive estacional o LightGBM) y una casilla de variables
+    exógenas. Los ejes son los mismos en las tres vistas y la nota de la máquina
+    (constante `MACHINE` del hook) va bajo la gráfica. `summarize.py` escribe para ello
+    `summary_static_with_exog.csv`.
+  - Tarjetas "Where to start" elegidas por regla, tabla "All the models" con la etiqueta
+    "≈ 1st", gráfica de las variables exógenas, y el resto en notas plegadas con el mismo
+    estilo de tabla.
+  - `autogluon/chronos-2-synth` solo aparece en las notas plegadas: es la referencia de la
+    prueba de fuga, no un modelo que elegir.
+  - Prueba de fuga: no se señala a ningún modelo (sin etiquetas ni color, filas en el
+    orden de la tabla principal), porque la métrica es propia. `summary_fresh.csv` gana
+    las columnas `change` y `groups`.
+  - Estilos y script propios de la página: `docs/stylesheets/foundation-benchmark.css`,
+    `docs/javascripts/foundation-benchmark.js`, `docs/overrides/foundation-benchmark.html`.
 
 Después de cada paso la rama queda publicable (el sitio se construye y las comprobaciones
 pasan). Así, si el benchmark se alarga más que la fecha de la versión, se puede publicar lo

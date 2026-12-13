@@ -1,13 +1,12 @@
 ---
+template: foundation-benchmark.html
 search:
   boost: 2
 ---
 
 # Benchmark of foundation models
 
-Which foundation model forecasts best? This page measures every model of [Supported foundation models](foundation-models-catalog.md) with the same code, on the same data and on the same machine: public datasets from hourly to quarterly, series downloaded after the models were published, and the time each one takes.
-
-The short answer is that no model wins everywhere, and that other things weigh as much as the choice of the model: giving it the variables known in advance, how long it takes and whether its license allows your use. The numbers are a starting point to choose which models to try, and the [script at the end](#compare-the-models-on-your-data) compares them on your own data.
+Every model of [Supported foundation models](foundation-models-catalog.md), measured with the same code, on the same data and on the same laptop. No model wins everywhere: the results tell which ones to try first, and the [script at the end](#compare-the-models-on-your-data) compares them on your own data. If foundation models are new to you, [Forecasting with foundation models](foundation-forecasting-models.ipynb) explains how they work and how to use them.
 
 <!-- FOUNDATION-BENCHMARK -->
 

@@ -246,6 +246,30 @@ def classical_summary(rel: pd.DataFrame, data: pd.DataFrame, naive: pd.DataFrame
     table.round(4).to_csv(RESULTS / "summary_static_classical.csv")
     foundation.round(4).to_csv(RESULTS / "summary_static_classical_foundation.csv")
 
+    # The foundation models with the variables known in advance, against the
+    # seasonal naive and against LightGBM (which uses them too), for the views
+    # of the page. The gap between two models does not depend on the baseline.
+    plain = default.loc[~default["exog"]].pivot(index="case", columns="model")
+    with_exog = default.loc[default["exog"]].pivot(index="case", columns="model")
+    exog_cases = finder.index[finder["exog_kind"].notna()]
+    used = plain[["mase", "seconds"]].reindex(finder.index)
+    used.loc[exog_cases] = with_exog[["mase", "seconds"]].reindex(exog_cases).combine_first(
+        used.loc[exog_cases]
+    )
+    view = pd.DataFrame({
+        "rel_mase": foundation.apply(geo_mean),
+        "rel_lightgbm": foundation.apply(geo_mean) / geo_mean(finder["lgbm"]),
+        "cases_run": used["mase"].notna().sum(),
+        "cases": len(finder),
+        "seconds": used["seconds"].sum().round(0),
+    }).sort_values("rel_mase")
+    view = view.join(gap_to_best(foundation, view.index[0]))
+    view["tied_with_best"] = view["gap_low_95"] <= 0
+    view.index.name = "model"
+    print("\n=== With the variables known in advance where the case has them")
+    print(view.round(3).to_string())
+    view.round(4).to_csv(RESULTS / "summary_static_with_exog.csv")
+
 
 def fresh_summary() -> None:
     detail = load("fresh", detail=True)
@@ -309,26 +333,24 @@ def fresh_summary() -> None:
         groups = wide.index.get_level_values("case").to_numpy()
         positions = {c: np.flatnonzero(groups == c) for c in np.unique(groups)}
 
-        def did(idx) -> pd.Series:
+        def changes(idx) -> pd.Series:
+            """Change of the relative error from 2022 to 2026, mean of the logs."""
             w, s = wide.iloc[idx], scale.iloc[idx]
             cases = w.index.get_level_values("case")
             out = {}
             for model in complete:
-                if model == SYNTHETIC:
-                    continue
                 logs = []
                 for case in np.unique(cases):
                     m = cases == case
-                    skill = {
-                        (name, win): w.loc[m, (name, win)].mean() / s.loc[m, win].mean()
-                        for name in (model, SYNTHETIC) for win in ("pre", "post")
-                    }
-                    logs.append(
-                        np.log(skill[(model, "post")] / skill[(model, "pre")])
-                        - np.log(skill[(SYNTHETIC, "post")] / skill[(SYNTHETIC, "pre")])
-                    )
+                    pre = w.loc[m, (model, "pre")].mean() / s.loc[m, "pre"].mean()
+                    post = w.loc[m, (model, "post")].mean() / s.loc[m, "post"].mean()
+                    logs.append(np.log(post / pre))
                 out[model] = float(np.mean(logs))
             return pd.Series(out, dtype=float)
+
+        def did(idx) -> pd.Series:
+            change = changes(idx)
+            return (change - change[SYNTHETIC]).drop(SYNTHETIC)
 
         point = did(np.arange(len(wide)))
         boots = pd.DataFrame([
@@ -338,7 +360,10 @@ def fresh_summary() -> None:
         table["extra_loss"] = (np.exp(point) - 1) * 100
         table["extra_loss_low_95"] = (np.exp(boots.quantile(0.025)) - 1) * 100
         table["extra_loss_high_95"] = (np.exp(boots.quantile(0.975)) - 1) * 100
+        # What the interval compares: the change of each model in those groups
+        table["change"] = (np.exp(changes(np.arange(len(wide)))) - 1) * 100
         table["series"] = len(wide)
+        table["groups"] = len(positions)
     table = table.sort_values("rel_mase_2026")
     print("\n=== Fresh suite: relative MASE per test window, and loss of skill from "
           f"the 2022 window to the 2026 one beyond that of {SYNTHETIC}, in % (95% "

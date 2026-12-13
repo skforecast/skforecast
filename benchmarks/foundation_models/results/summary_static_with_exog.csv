@@ -1,0 +1,17 @@
+model,rel_mase,rel_lightgbm,cases_run,cases,seconds,gap_low_95,gap_high_95,tied_with_best
+h2oai/timeh2o-v1,0.5733,0.6841,32,32,671.0,0.0,0.0,True
+google/timesfm-3.0-pytorch,0.6083,0.7258,32,32,92.0,2.2,10.4,False
+yhatlabs/ChakraTS-OS-10M,0.6084,0.726,32,32,155.0,1.8,11.2,False
+ContinuousIntelligence/ci-proto,0.6097,0.7276,30,32,7353.0,1.1,12.1,False
+mistralai/Timestral-28M,0.6104,0.7284,32,32,32.0,2.0,11.8,False
+taharnbl/TS-ICL,0.6144,0.7331,32,32,722.0,2.2,12.7,False
+amazon/chronos-2,0.6397,0.7633,32,32,80.0,5.4,18.9,False
+autogluon/chronos-2-synth,0.6417,0.7658,32,32,81.0,5.0,20.5,False
+autogluon/chronos-2-small,0.6551,0.7817,32,32,38.0,5.8,23.8,False
+Synthefy/Nori,0.6613,0.7891,29,32,5066.0,7.2,26.1,False
+theforecastingcompany/t0-alpha,0.6816,0.8133,32,32,50.0,10.9,29.0,False
+google/timesfm-2.5-200m-pytorch,0.687,0.8198,32,32,161.0,11.5,29.4,False
+NX-AI/TiRex-2,0.6906,0.824,32,32,56.0,13.3,29.6,False
+Salesforce/moirai-2.0-R-small,0.7008,0.8362,32,32,23.0,12.9,32.8,False
+priorlabs/tabpfn-ts,0.7167,0.8552,27,32,3573.0,15.6,36.5,False
+soda-inria/tabicl,0.7441,0.888,27,32,2458.0,16.1,46.0,False

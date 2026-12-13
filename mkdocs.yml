@@ -199,6 +199,9 @@ extra_javascript:
   # Catalog of foundation models (user_guides/foundation-models-catalog.md): the
   # filters of its table and the model shown; it does nothing on other pages
   - javascripts/foundation-catalog.js
+  # Benchmark of foundation models (user_guides/foundation-models-benchmark.md):
+  # the tooltips of its charts; it does nothing on other pages
+  - javascripts/foundation-benchmark.js
   # Math rendering with KaTeX, served from docs/vendor/katex (update it with
   # tools/docs/vendor_katex.py)
   - vendor/katex/katex.min.js
