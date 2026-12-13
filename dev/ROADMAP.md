@@ -145,9 +145,9 @@ publicada (P1.1 de la sección 11) y hay que pasar `/release-note consolidate`.
 
 | ID | Qué | Prioridad | Requiere | Esfuerzo | Estado | Detalle |
 |---|---|---|---|---|---|---|
-| BUG-04 | `clone` descarta el pipeline precargado por el usuario (modelos afinados): resultado erróneo silencioso | P1 | | M | No empezado. Falta escribir el plan nuevo a partir del anexo A (la rama del primer arreglo se borró). Aplazado (Joaquín, 2026-11-29), con la revisión de los adaptadores: el arreglo cambia el contrato de todos los adaptadores (`_required_class_attributes`). Su salvaguarda, QW-foundation-preloaded-clone, se aplaza con él | Anexo A; R27-repro/BUG-04.py; R27-verify/BUG-04-repro.md |
-| QW-foundation-preloaded-clone | Mientras BUG-04 siga abierto: avisar cuando `backtesting_foundation` o una búsqueda clonen un `FoundationModel` con un modelo precargado por el usuario (`pipeline`, `model` o `module`), que el clon descarta para volver a cargar los pesos de `model_id`, y decirlo en el docstring de esos parámetros. Para el aviso, guardar en el `__init__` del adaptador si el objeto lo pasó el usuario (un backend cargado de forma perezosa no cuenta). Si el aviso no se hace, al menos el docstring | P1 (salvaguarda de BUG-04) | | XS a S | Aplazado con BUG-04 y la revisión de los adaptadores (Joaquín, 2026-11-29). Sin nota en la 0.28.0: las notas de versión solo describen lo implementado (Joaquín, 2026-12-01). Se retira al arreglar BUG-04 | Anexo A; las notas de `FoundationModel.get_params` ya dicen que el modelo precargado se excluye del clon |
-| FOUND-adapter-arg | Argumento `adapter` en `FoundationModel` (nombre o clase) para cargar checkpoints locales o de repositorios propios; `model_id` describe los pesos | P2 | | S a M | No empezado (`_resolve_adapter` sigue por prefijo). Con el adaptador elegido a mano, aplicar también `_check_model_id_supported` (#1600). Hacerla antes que BUG-04: propuesta, por valorar (C3) | Anexo A |
+| BUG-04 | `clone` descarta el modelo precargado por el usuario (modelos afinados), y `ForecasterFoundation` clona al construirse: predice con los pesos de `model_id`, sin aviso | P1 | | M | No empezado; falta el plan (anexo A). Aplazado (Joaquín, 2026-11-29) porque cambiaría el contrato de los adaptadores. Propuesta, por valorar: desaplazarlo, antes que FOUND-adapter-arg y tras un prototipo sin cambiar el contrato (C3) | Anexo A |
+| QW-foundation-preloaded-clone | Mientras BUG-04 siga abierto: avisar cuando `backtesting_foundation` o una búsqueda clonen un `FoundationModel` con un modelo precargado por el usuario (`pipeline`, `model` o `module`), que el clon descarta para volver a cargar los pesos de `model_id`, y decirlo en el docstring de esos parámetros. Para el aviso, guardar en el `__init__` del adaptador si el objeto lo pasó el usuario (un backend cargado de forma perezosa no cuenta). Si el aviso no se hace, al menos el docstring | P1 (salvaguarda de BUG-04) | | XS a S | Aplazado con BUG-04 (Joaquín, 2026-11-29). Se queda corto: el modelo se pierde al construir el forecaster. Propuesta, por valorar: retirarlo si BUG-04 se adelanta. Sin nota en la 0.28.0 (Joaquín, 2026-12-01) | Anexo A; las notas de `FoundationModel.get_params` ya dicen que el modelo precargado se excluye del clon |
+| FOUND-adapter-arg | Argumento `adapter` en `FoundationModel` (nombre o clase) para cargar checkpoints locales o de repositorios propios; `model_id` describe los pesos | P2 (P3 propuesto, por valorar) | | M | No empezado. El diseño del anexo A tiene cuatro defectos que resolver antes, y debe aplicar `_check_model_id_supported` (#1600). Después de BUG-04: propuesta, por valorar (C3) | [FOUND-adapter-arg](roadmap_detalle/FOUND-adapter-arg.md); anexo A |
 | FOUND-finetune-small | Cargar Chronos-2 con `Chronos2Pipeline.from_pretrained` (LoRA, probar con `peft`); comprobar que `model_path` existe en TabICL y TS-ICL; exponer `model_path` en TS-ICL solo si se pide | P3 | | S | No empezado | Anexo A |
 | FOUND-moirai-context-length | Con objeto precargado, buscar `context_length` lo descarta; en Moirai-2 se evita con unas 6 líneas | P3 | BUG-04 | S | Después de BUG-04. Es el mismo arreglo que MOI-P2 de FOUND-plan-06 (C4): una de las dos sobra. TimesFM 2.5 aplica la misma idea (FOUND-timesfm25-recompile, #1597, sección 13) | Anexo A |
 | FOUND-gc-before-load | Llamar a `gc.collect()` antes de cargar pesos, en un único punto de carga de los adaptadores, para liberar las copias que un ciclo de referencias del backend retiene (TimesFM 2.5) al crear forecasters en bucle o al terminar una búsqueda | P3 | BUG-04 | S | Aplazado a BUG-04, que crea ese punto de carga (Joaquín, 2026-12-12). Unos 100 ms por carga; sin medir en GPU | [FOUND-gc-before-load](roadmap_detalle/FOUND-gc-before-load.md) |
@@ -464,7 +464,9 @@ que dice su fila.
    BUG-ms-backtesting-inplace-pipeline, que con CatBoost pasó de un error a predicciones
    erróneas con #1551, es P4 por lo raro del caso (Joaquín, 2026-11-30).
 2. BUG-04 (M; falta escribir el plan; cadena C3): aplazado, con la revisión de los
-   adaptadores, igual que su salvaguarda, QW-foundation-preloaded-clone.
+   adaptadores, igual que su salvaguarda, QW-foundation-preloaded-clone. El modelo
+   precargado se pierde ya al construir `ForecasterFoundation` (comprobado el
+   2026-12-13); propuesta, por valorar: desaplazarlo (cadena C3).
 3. BUG-ets-freeze-params (S; sección 7): previo (desde la 0.27.0), así que no bloquea.
    Su arreglo se retiró de #1550 (2026-12-10); queda por decidir con Javier entre ese
    arreglo y la propuesta en dos fases.
@@ -525,15 +527,17 @@ orden de la subsección "Rendimiento y numpy interno".
   (FOUND-timeh2o, hecho en #1563). Los planes revisados el 2026-12-09
   (FOUND-plan-02 y 03) ya no lo cambian, así que BUG-04 no tiene que coordinarse con ellos
   por ese motivo; cuándo se hace sigue aplazado (ver su fila).
-  Propuesta del 2026-12-12, por valorar: hacer FOUND-adapter-arg antes que BUG-04 (el
-  paso previo de la propuesta, las secciones 3.2, 3.3 y 3.6 de FOUND-plan-02, está
-  hecho en #1600). Con el argumento `adapter`, un modelo afinado y guardado en disco se
-  pasa por su ruta, y el clon que crean
-  `backtesting_foundation` y las búsquedas vuelve a cargar esos mismos pesos: quien guarda
-  su modelo tiene un camino correcto sin cambiar el contrato de los adaptadores, y BUG-04
-  queda para el objeto en memoria. Mientras BUG-04 siga abierto, la nota del docstring de
-  QW-foundation-preloaded-clone puede remitir a ese camino. En TabICL, TabPFN-TS, Nori y
-  TS-ICL la ruta no basta: leen los pesos de su configuración, no de `model_id` (anexo A).
+  Propuesta del 2026-12-13, por valorar, que sustituye a la del 2026-12-12 (hacer
+  FOUND-adapter-arg antes que BUG-04): mantener este orden y desaplazar BUG-04.
+  `ForecasterFoundation.__init__` clona el estimador, así que el modelo precargado se
+  pierde ya al crear el forecaster, en el uso más directo de un modelo afinado.
+  FOUND-adapter-arg solo ayuda a quien guarda el modelo en disco, no sirve en TabICL,
+  TabPFN-TS, Nori ni TS-ICL (leen los pesos de su configuración, no de `model_id`), su
+  diseño tiene defectos que resolver (detalle de su fila) y las dos cambian
+  `__sklearn_clone__`. Antes del plan de BUG-04, un prototipo: según la revisión de
+  #1600 (sin comprobar), cada adaptador tiene un solo parámetro precargado que
+  `get_params` excluye, y `__sklearn_clone__` podría pasárselo al clon sin atributos
+  nuevos en el contrato. Si BUG-04 se adelanta, QW-foundation-preloaded-clone se retira.
 - **C4. Planes de foundation:** FOUND-plan-02 (#1588, #1595 y #1600) y FOUND-plan-03
   (#1589) están hechos. Quedan, cada uno tras sus decisiones de D-FAR, 04, 05, 06 y 09
   en cualquier orden, y 07 antes de 08 (MAINT-numpy-timedelta-warning
