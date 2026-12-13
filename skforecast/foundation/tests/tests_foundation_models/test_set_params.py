@@ -7,6 +7,7 @@ from skforecast.exceptions import IgnoredArgumentWarning
 from skforecast.foundation._foundation_model import FoundationModel
 from .fixtures_adapters import y, exog
 from .fixtures_chronos import FakePipeline
+from .fixtures_timesfm import FakeTimesFM25Model
 
 
 # Tests set_params
@@ -145,6 +146,27 @@ def test_set_params_ValueError_when_model_id_served_by_other_adapter(model_id, m
 
     assert m.model_id == "autogluon/chronos-2-small"
     assert m.adapter._pipeline is not None
+    assert m.is_fitted is True
+
+
+def test_set_params_ValueError_when_model_id_is_not_supported():
+    """
+    Test that set_params rejects a model_id served by the same adapter whose
+    weights cannot be loaded, and leaves the model untouched.
+    """
+    m = FoundationModel(
+        "google/timesfm-2.5-200m-pytorch", model=FakeTimesFM25Model()
+    )
+    m.fit(series=y)
+
+    err_msg = re.escape(
+        "Model 'google/timesfm-2.5-200m-flax' is not supported: only the "
+        "PyTorch checkpoint"
+    )
+    with pytest.raises(ValueError, match=err_msg):
+        m.set_params(model_id="google/timesfm-2.5-200m-flax")
+
+    assert m.model_id == "google/timesfm-2.5-200m-pytorch"
     assert m.is_fitted is True
 
 
