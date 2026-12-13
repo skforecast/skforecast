@@ -166,6 +166,7 @@ the exogenous variables
   display: flex;
   align-items: center;
   gap: 0;
+  white-space: nowrap;
   margin: 0;
   padding: 0;
   border: 0;
@@ -853,4 +854,31 @@ Tables of the collapsed blocks
   margin-left: 0.6rem;
   vertical-align: middle;
   font-variant-numeric: tabular-nums;
+}
+
+/*
+===============================
+Narrow screens
+===============================
+*/
+
+@media screen and (max-width: 44.9375em) {
+  /* The name of a model is enough: its id is in its section of the catalog */
+  .md-typeset .skf-fb-table tbody th a + code {
+    display: none;
+  }
+
+  .md-typeset .skf-fb-scroll + .skf-fb-swipe {
+    margin: -0.3em 0 0.8em;
+  }
+
+  /* The two choices fit in one line next to their title */
+  .md-typeset .skf-fb-seg legend {
+    margin-right: 0.4rem;
+  }
+
+  .md-typeset .skf-fb-seg label span {
+    padding-right: 0.5rem;
+    padding-left: 0.5rem;
+  }
 }

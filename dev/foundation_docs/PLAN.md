@@ -426,6 +426,10 @@ Lo que queda escrito a mano o sin comprobar:
   y T0; el de Chronos-2 da los valores guardados en la guía). Los otros ocho no se han
   ejecutado: piden un entorno por adaptador, que es lo que monta la fase 2. El hook sí
   comprueba que ninguna línea pase de 88 caracteres.
+  **Decidido el 2026-12-13 (Javier): no se ejecutan.** El benchmark ya ha ejecutado esos
+  ocho modelos en su entorno, con sus argumentos por defecto, en 32 casos y con exógenas
+  en 10, y la plantilla es la misma que funcionó con los otros seis. Queda sin comprobar
+  el `predict` con `interval=[0.1, 0.9]` de la plantilla en esos ocho adaptadores.
 - El catálogo no enseña ningún resultado. Los números vuelven con la fase 2.
 - Dos notas de instalación que solo estaban en la guía (uv para Moirai, y `gluonts`, que
   baja pandas a 2.3 con Moirai y TabPFN-TS) se han llevado a `adapter-moirai.md` y
@@ -519,7 +523,7 @@ es una propuesta, por valorar:
 |---|---|---|---|
 | 1, hecho (2026-12-11) | T2: una página de la API por adaptador, con el nombre del modelo en el título | Es pequeña, no depende del benchmark y fija las URL a las que enlazarán el catálogo y la página del benchmark. Quita el único aviso del build (`api/FoundationModel.html`, 1,82 MB) | Su prompt con el encargo completo |
 | 2, hecho (2026-12-11) | Decidir D8 (¿una página por modelo?) | Decidido: no se hace; el resultado de cada modelo va a su bloque del catálogo | |
-| 3 | Fase 2: el benchmark (ejecutores, entornos por adaptador, ejecución y página) | Es lo más largo y lo único con tiempo de máquina. En esos entornos se ejecutan también los 8 scripts del catálogo que faltan | D3 a D7 |
+| 3 | Fase 2: el benchmark (ejecutores, entornos por adaptador, ejecución y página) | Es lo más largo y lo único con tiempo de máquina. Los 8 scripts del catálogo que faltaban no se ejecutan (decidido el 2026-12-13, ver sección 7.1) | D3 a D7 |
 | 4 | Resultado de cada modelo en el catálogo (lo que queda de la fase 3) y enlaces entre guía, catálogo y benchmark | Depende de los pasos 2 y 3 | |
 | 5, resuelto (2026-12-11) | T1: la frase con el enlace al artículo | No se añade: el artículo no aporta nada que la guía, el catálogo y el benchmark no cubran | |
 | 6 | Cierre: notas de versión, roadmap (filas a la sección 13 y borrar el detalle de `DOC-foundation-api-split`), `verify`, fusionar `origin/0.28.x` otra vez y abrir la PR | | Subir la rama y abrir la PR |

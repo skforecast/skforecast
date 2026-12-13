@@ -175,13 +175,17 @@ def _model_cell(model_id, adapters, catalog, labels, ids=True):
             f'{_esc(labels[model_id])}</a>{code}</th>')
 
 
+# Shown only where a table does not fit and scrolls
+TABLE_SWIPE = '<p class="skf-fb skf-fb-swipe">Scroll sideways to see the whole table</p>'
+
+
 def _html_table(head, rows, cls=""):
     """Table with the style of the page: `head` and each row are lists of cells."""
     cls = f"skf-fb-table {cls}".strip()
     return (f'<div class="skf-fb skf-fb-scroll"><table class="{cls}"><thead><tr>'
             + "".join(head) + "</tr></thead><tbody>"
             + "".join("<tr>" + "".join(row) + "</tr>" for row in rows)
-            + "</tbody></table></div>")
+            + "</tbody></table></div>" + TABLE_SWIPE)
 
 
 class _Interval:
@@ -595,7 +599,8 @@ def _board(view, baseline, adapters, catalog):
             '<th class="skf-fb-num">Peak memory</th>'
             "<th>Commercial use</th><th>Account</th></tr>")
     return ('<div class="skf-fb skf-fb-scroll"><table class="skf-fb-table">'
-            f"<thead>{head}</thead><tbody>" + "".join(rows) + "</tbody></table></div>")
+            f"<thead>{head}</thead><tbody>" + "".join(rows) + "</tbody></table></div>"
+            + TABLE_SWIPE)
 
 
 def _dumbbell(exog, adapters, catalog):
