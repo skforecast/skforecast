@@ -24,6 +24,7 @@ from ._utils import (
     check_preprocess_series_foundation,
     group_series_by_exog_signature,
     align_context_exog,
+    align_exog_dtypes,
     drop_past_only_exog,
     check_past_only_exog_names,
     _check_past_only_exog_type,
@@ -35,6 +36,7 @@ from ..utils import (
     check_preprocess_exog_multiseries,
     align_series_and_exog_multiseries,
     expand_index,
+    _find_stack_level,
     _escape_control_chars,
     _escape_html,
     get_style_repr_html,
@@ -1239,12 +1241,12 @@ class FoundationModel:
         check_inputs : bool, default True
             If `True`, the `context` and `context_exog` inputs are validated
             and normalized via `_check_preprocess_context` and the columns
-            of `exog` are validated against `context_exog`. If `False`,
-            `context` must already be a `dict[str, pandas Series]` and
-            `context_exog` must be a `dict[str, pandas DataFrame | None]`
-            or `None`; `context_exog` and `exog` are still aligned to the
-            context and to the forecast horizon. This argument is created
-            for internal use and is not recommended to be changed.
+            of `exog` (names and dtypes) are validated against `context_exog`.
+            If `False`, `context` must already be a `dict[str, pandas Series]`
+            and `context_exog` must be a `dict[str, pandas DataFrame | None]` or
+            `None`; `context_exog` and `exog` are still aligned to the context
+            and to the forecast horizon. This argument is created for internal
+            use and is not recommended to be changed.
 
         Returns
         -------
@@ -1309,6 +1311,33 @@ class FoundationModel:
         of each call are left-padded with NaN to the length of its longest
         series. The index of the predictions is built from the unpadded
         context.
+
+        A series whose context has no observed value (the observations used
+        as context, the last `context_length` at most, are all NaN) is not
+        sent to the adapter: its rows are returned with NaN in every
+        prediction column and a `MissingValuesWarning` names it (the first
+        5 series and the number of the remaining ones). Its future `exog` is
+        neither aligned nor validated. If none of the series to predict has
+        observed values in its context, a `ValueError` is raised. This
+        applies after the `levels` filter and on every path, also with
+        `check_inputs=False`.
+
+        An exog column of `True` and `False` values is passed to the adapter
+        as float (1.0, 0.0 and NaN) when it has missing values. This happens
+        when a timestamp is missing from the exog of a series: the row is
+        filled with NaN and, since a `bool` column cannot hold NaN, pandas
+        turns it into an `object` column, which adapters do not read as
+        numeric. The cast applies to any `object` column that holds only
+        booleans and missing values, in the history and in the future of
+        that series, also with `check_inputs=False`. `object` columns with
+        any other content (text, numbers, mixed values) are not modified.
+
+        Each exog column must be of the same kind in the historical exog and
+        in the future `exog` of a series: numeric (or boolean) in both, or
+        non-numeric (text, categories) in both. Otherwise a `ValueError` is
+        raised, since adapters use the history and the future of a covariate
+        as a single variable. A `category` column counts as numeric if its
+        categories are. This is only checked with `check_inputs=True`.
 
         """
 
@@ -1380,6 +1409,51 @@ class FoundationModel:
                     for series_name in requested_levels
                 }
 
+        # Series without observed values in their context are not sent to the
+        # adapter: a model has nothing to forecast from, and what a backend
+        # returns for an all-NaN input is arbitrary. Their rows are returned
+        # with NaN. The check comes after the `levels` filter, so a series
+        # that is not requested does not warn, and before the exog block, so
+        # their future exog is neither aligned nor validated.
+        series_names_out = series_names_in
+        series_without_obs = [
+            series_name
+            for series_name in series_names_in
+            if context[series_name].count() == 0
+        ]
+        if series_without_obs:
+            if len(series_without_obs) == len(series_names_in):
+                raise ValueError(
+                    f"None of the series to predict has observed values in its "
+                    f"context: the observations used as context (the last "
+                    f"`context_length`={self.context_length} at most) are all "
+                    f"NaN. Use a larger `context_length` or impute the series."
+                )
+            # NOTE: Only the first series are listed, so that the message
+            # stays readable with many series. The NaN rows of the output
+            # identify all of them.
+            max_series = 5
+            n_more = len(series_without_obs) - max_series
+            series_repr = str(series_without_obs[:max_series])
+            if n_more > 0:
+                series_repr += f" and {n_more} more"
+            warnings.warn(
+                f"Series {series_repr} have no observed values in their "
+                f"context: the observations used as context (the last "
+                f"`context_length`={self.context_length} at most) are all NaN. "
+                f"They are not sent to the model and their predictions are NaN. "
+                f"Use a larger `context_length`, impute them or exclude them "
+                f"with `levels`.",
+                MissingValuesWarning,
+                stacklevel=_find_stack_level(),
+            )
+            series_without_obs = set(series_without_obs)
+            series_names_in = [
+                series_name
+                for series_name in series_names_in
+                if series_name not in series_without_obs
+            ]
+
         # Future exog
         if not self.allow_exog:
             has_exog = (exog is not None) or (context_exog is not None)
@@ -1413,6 +1487,18 @@ class FoundationModel:
                        exog            = exog,
                        series_names_in = series_names_in,
                    )
+            # A boolean column that a reindex has turned into `object`, here
+            # or before reaching `predict` (`fit`, backtesting), is cast to
+            # float on every path: adapters tell the numeric covariates from
+            # the categorical ones by their dtype. On the user-facing path,
+            # a column that is numeric only in the history or only in the
+            # future of a series is an error.
+            context_exog, exog = align_exog_dtypes(
+                                     context_exog    = context_exog,
+                                     exog            = exog,
+                                     series_names_in = series_names_in,
+                                     check_dtypes    = check_inputs,
+                                 )
             if check_inputs:
                 self._check_exog_columns(
                     context_exog    = context_exog,
@@ -1506,11 +1592,12 @@ class FoundationModel:
                 )
             )
 
-        # Build long-format DataFrame from raw predictions
-        n_series = len(series_names_in)
+        # Build long-format DataFrame from raw predictions, with every
+        # requested series: those not sent to the adapter keep their rows.
+        n_series = len(series_names_out)
         per_series_indices = [
             expand_index(context[series_name].index, steps=steps)
-            for series_name in series_names_in
+            for series_name in series_names_out
         ]
 
         if n_series == 1:
@@ -1524,7 +1611,7 @@ class FoundationModel:
                 if isinstance(per_series_indices[0], pd.DatetimeIndex)
                 else pd.Index(idx_arr)
             )
-        level_col = np.tile(series_names_in, steps)
+        level_col = np.tile(series_names_out, steps)
 
         col_names = ["pred"] if quantiles is None else [f"q_{q}" for q in quantiles]
         n_cols = len(col_names)
@@ -1532,8 +1619,11 @@ class FoundationModel:
         # to step-major (steps*n_series, n_cols), one allocation instead of one
         # per quantile, and the ravel order matches level_col / long_index.
         pred_matrix = np.empty((steps, n_series, n_cols), dtype=np.float64)
-        for i, series_name in enumerate(series_names_in):
-            pred_matrix[:, i, :] = raw_predictions[series_name]
+        for i, series_name in enumerate(series_names_out):
+            if series_name in series_without_obs:
+                pred_matrix[:, i, :] = np.nan
+            else:
+                pred_matrix[:, i, :] = raw_predictions[series_name]
         pred_matrix = pred_matrix.reshape(steps * n_series, n_cols)
         predictions: dict[str, np.ndarray] = {"level": level_col}
         for j, col in enumerate(col_names):

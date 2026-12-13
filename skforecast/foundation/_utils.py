@@ -733,6 +733,232 @@ def align_context_exog(
     return context_exog_aligned
 
 
+def _is_numeric_exog_dtype(dtype: Any) -> bool:
+    """
+    Return whether a dtype is numeric or boolean. A `category` dtype is
+    classified by the dtype of its categories.
+
+    Parameters
+    ----------
+    dtype : numpy dtype, pandas extension dtype
+        Dtype of an exog column.
+
+    Returns
+    -------
+    is_numeric : bool
+        `True` if the dtype is numeric or boolean.
+
+    """
+
+    if isinstance(dtype, np.dtype):
+        return dtype.kind in "biufc"
+    if isinstance(dtype, pd.CategoricalDtype):
+        return _is_numeric_exog_dtype(dtype.categories.dtype)
+
+    return pd.api.types.is_numeric_dtype(dtype) or pd.api.types.is_bool_dtype(dtype)
+
+
+def _get_non_numeric_exog_dtypes(data: pd.DataFrame | None) -> dict:
+    """
+    Return the columns of an exog entry that are neither numeric nor boolean,
+    with their dtype.
+
+    Parameters
+    ----------
+    data : pandas DataFrame, None
+        Exogenous variables of one series. `None` contributes no columns.
+
+    Returns
+    -------
+    non_numeric_dtypes : dict
+        Dtype of each column that is neither numeric nor boolean, keyed by
+        column name. Empty if every column is numeric or boolean.
+
+    """
+
+    non_numeric_dtypes = {}
+    if data is not None:
+        # NOTE: `dtypes` is read once per DataFrame, since building it takes
+        # most of the time of this function, and the column names are only
+        # read for the columns found.
+        for i, dtype in enumerate(data.dtypes.values):
+            if not _is_numeric_exog_dtype(dtype):
+                non_numeric_dtypes[data.columns[i]] = dtype
+
+    return non_numeric_dtypes
+
+
+def align_exog_dtypes(
+    context_exog: dict[str, pd.DataFrame | None] | None,
+    exog: dict[str, pd.DataFrame | None] | None,
+    series_names_in: list[str],
+    check_dtypes: bool = False,
+) -> tuple[
+    dict[str, pd.DataFrame | None] | None,
+    dict[str, pd.DataFrame | None] | None,
+]:
+    """
+    Cast to float the boolean columns of the historical and future
+    exogenous variables that have become `object` because of missing values
+    and, optionally, check that each column is numeric in both or in neither.
+
+    Parameters
+    ----------
+    context_exog : dict, None
+        Per-series historical exogenous variables as returned by
+        `align_context_exog`: each value is a pandas DataFrame or `None`.
+    exog : dict, None
+        Per-series future exogenous variables as returned by
+        `FoundationModel._prepare_future_exog`: each value is a pandas
+        DataFrame or `None`.
+    series_names_in : list
+        Series to process.
+    check_dtypes : bool, default False
+        If `True`, a `ValueError` is raised if a column that is in the
+        historical and in the future exog of a series is numeric (or
+        boolean) in only one of them, after the cast.
+
+    Returns
+    -------
+    context_exog : dict, None
+        Per-series historical exogenous variables. The same object if no
+        column is cast.
+    exog : dict, None
+        Per-series future exogenous variables. The same object if no column
+        is cast.
+
+    Notes
+    -----
+    A NumPy `bool` column cannot hold missing values: when a timestamp of
+    the context or of the forecast horizon is missing from it, the reindex
+    that fills the row turns the column into `object` (`True`, `False` and
+    NaN), which no adapter reads as numeric. Those columns, and the `object`
+    columns with booleans and missing values passed by the user, are cast to
+    float64 (1.0, 0.0 and NaN). A column cast in one part of a series
+    (history or future) is also cast in the other part if it is boolean
+    there, so that both have the same dtype: adapters that concatenate the
+    history and the future of a covariate would otherwise get an `object`
+    column, with floats and booleans, and read it as categorical.
+
+    The content of the column decides, not its dtype: `object` columns with
+    text, with mixed values or with numbers are left as they are. An `object`
+    column with only missing values is cast only if the same column in the
+    other part of the series (history or future) is numeric or boolean:
+    otherwise it may be a text column without values in that series, which
+    must keep the dtype it has in the other series. The input objects are
+    not modified.
+
+    Adapters decide column by column, from its dtype, whether a covariate is
+    numeric or categorical, and they use its history and its future as a
+    single variable. With `check_dtypes=True`, a column that is numeric (or
+    boolean) in only one of the two raises a `ValueError` that lists the
+    columns of the first 5 series and the number of remaining series: the
+    backend would otherwise fail with an unrelated error or, worse, return
+    a forecast that ignores the covariate. A `category` column counts as
+    numeric if its categories are. The check reuses the dtypes read for the
+    cast, so it adds almost no time.
+
+    """
+
+    exog_parts = [context_exog, exog]
+    is_copied = [False, False]
+    dtype_mismatch_by_series: dict[str, dict] = {}
+    for series_name in series_names_in:
+        frames = [
+            part.get(series_name) if part is not None else None
+            for part in exog_parts
+        ]
+        non_numeric_dtypes = [
+            _get_non_numeric_exog_dtypes(frame) for frame in frames
+        ]
+        if not non_numeric_dtypes[0] and not non_numeric_dtypes[1]:
+            continue
+
+        object_kinds = [
+            {
+                col: pd.api.types.infer_dtype(frame[col].to_numpy(), skipna=True)
+                for col, dtype in dtypes.items()
+                if pd.api.types.is_object_dtype(dtype)
+            }
+            for frame, dtypes in zip(frames, non_numeric_dtypes)
+        ]
+        cols_to_cast = [
+            [
+                col
+                for col, kind in object_kinds[i].items()
+                if kind == "boolean"
+                or (
+                    kind == "empty"
+                    and frames[1 - i] is not None
+                    and col in frames[1 - i].columns
+                    and (
+                        col not in non_numeric_dtypes[1 - i]
+                        or object_kinds[1 - i].get(col) == "boolean"
+                    )
+                )
+            ]
+            for i in (0, 1)
+        ]
+        # A column cast in one part is also cast in the other part if it is
+        # boolean there, so that its history and its future share the dtype:
+        # an adapter that concatenates both would otherwise get an `object`
+        # column (float and bool) and read it as categorical.
+        for i in (0, 1):
+            other_frame = frames[1 - i]
+            if other_frame is not None:
+                cols_to_cast[1 - i] += [
+                    col
+                    for col in cols_to_cast[i]
+                    if col not in cols_to_cast[1 - i]
+                    and col in other_frame.columns
+                    and pd.api.types.is_bool_dtype(other_frame[col].dtype)
+                ]
+        for i in (0, 1):
+            if cols_to_cast[i]:
+                # NOTE: A shallow copy shares the other columns with the
+                # input, and the cast columns are replaced, not modified.
+                frame = frames[i].copy(deep=False)
+                for col in cols_to_cast[i]:
+                    frame[col] = frame[col].to_numpy(
+                        dtype=np.float64, na_value=np.nan
+                    )
+                    non_numeric_dtypes[i].pop(col, None)
+                if not is_copied[i]:
+                    exog_parts[i] = dict(exog_parts[i])
+                    is_copied[i] = True
+                exog_parts[i][series_name] = frames[i] = frame
+
+        if check_dtypes and frames[0] is not None and frames[1] is not None:
+            # Columns of both parts that are numeric in only one of them
+            mismatched_cols = [
+                col
+                for col in non_numeric_dtypes[0].keys() ^ non_numeric_dtypes[1].keys()
+                if col in frames[0].columns and col in frames[1].columns
+            ]
+            if mismatched_cols:
+                dtype_mismatch_by_series[series_name] = {
+                    col: (str(frames[0][col].dtype), str(frames[1][col].dtype))
+                    for col in sorted(mismatched_cols, key=str)
+                }
+
+    if dtype_mismatch_by_series:
+        # NOTE: Only the first series are listed, so that the message stays
+        # readable when many series have the same columns.
+        max_series = 5
+        n_more = len(dtype_mismatch_by_series) - max_series
+        series_repr = str(dict(list(dtype_mismatch_by_series.items())[:max_series]))
+        if n_more > 0:
+            series_repr += f" and {n_more} more"
+        raise ValueError(
+            f"`exog` columns must be numeric (or boolean) both in the "
+            f"historical exog and in the future `exog` of a series, or in "
+            f"neither. Columns with (historical dtype, future dtype) per "
+            f"series: {series_repr}."
+        )
+
+    return exog_parts[0], exog_parts[1]
+
+
 def drop_past_only_exog(
     context_exog: dict[str, pd.DataFrame | None],
     exog: dict[str, pd.DataFrame | pd.Series | None] | None,

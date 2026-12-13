@@ -13,7 +13,11 @@ from .fixtures_adapters import (
     y, y_wide, y_dict,
     prepare_fit_args, prepare_predict_args
 )
-from .fixtures_timesfm import FakeTimesFM25Model
+from .fixtures_timesfm import (
+    FakeTimesFM25Model,
+    FakeTimesFM25UncompiledModel,
+    FakeTimesFM25ForecastConfig,
+)
 
 
 # Helpers
@@ -201,27 +205,42 @@ def test_TimesFM25Adapter_set_params_ValueError_when_model_id_not_timesfm_2_5():
     assert adapter._model is not None
 
 
+def test_TimesFM25Adapter_set_params_updates_and_resets_model_when_model_id():
+    """
+    Test that set_params updates model_id, resets _model (the weights
+    change) and returns self.
+    """
+    adapter = make_adapter()
+    assert adapter._model is not None
+    result = adapter.set_params(model_id="google/timesfm-2.5-200m-pytorch-v2")
+    assert result is adapter
+    assert adapter.model_id == "google/timesfm-2.5-200m-pytorch-v2"
+    assert adapter._model is None
+
+
 @pytest.mark.parametrize(
     "param, value",
     [
-        ("model_id", "google/timesfm-2.5-200m-pytorch-v2"),
         ("context_length", 256),
         ("max_horizon", 128),
         ("forecast_config_kwargs", {"normalize_inputs": True}),
     ],
     ids=lambda x: str(x)
 )
-def test_TimesFM25Adapter_set_params_updates_and_resets_model(param, value):
+def test_TimesFM25Adapter_set_params_keeps_model_and_marks_recompile(param, value):
     """
-    Test that set_params updates the given parameter, resets _model (since
-    all TimesFM 2.5 params affect loading or compilation), and returns self.
+    Test that set_params updates a compilation parameter, keeps the loaded
+    model (the weights do not change), marks it for recompilation and
+    returns self.
     """
-    adapter = make_adapter()
-    assert adapter._model is not None
+    fake_model = FakeTimesFM25Model()
+    adapter = make_adapter(model=fake_model)
+    assert adapter._recompile_pending is False
     result = adapter.set_params(**{param: value})
     assert result is adapter
     assert getattr(adapter, param) == value
-    assert adapter._model is None
+    assert adapter._model is fake_model
+    assert adapter._recompile_pending is True
 
 
 def test_TimesFM25Adapter_set_params_no_reset_when_value_unchanged():
@@ -239,6 +258,52 @@ def test_TimesFM25Adapter_set_params_no_reset_when_value_unchanged():
     )
 
     assert adapter._model is not None  # not reset because values unchanged
+    assert adapter._recompile_pending is False
+
+
+def test_TimesFM25Adapter_set_params_context_length_does_not_reload_weights(
+    monkeypatch
+):
+    """
+    Test that changing context_length between two predict calls recompiles
+    the model loaded by the adapter instead of loading the weights again.
+    """
+    loaded = []
+
+    class _CountingModel(FakeTimesFM25UncompiledModel):
+        @classmethod
+        def _from_pretrained(cls, **kwargs):
+            model = cls()
+            loaded.append(model)
+            return model
+
+    mock_timesfm = types.ModuleType("timesfm")
+    mock_timesfm.TimesFM_2p5_200M_torch = _CountingModel
+    mock_timesfm.ForecastConfig = FakeTimesFM25ForecastConfig
+    monkeypatch.setitem(sys.modules, "timesfm", mock_timesfm)
+
+    adapter = TimesFM25Adapter(
+        model_id="google/timesfm-2.5-200m-pytorch", context_length=40
+    )
+    ctx, ctx_exog = prepare_fit_args(y)
+    adapter.fit(context=ctx, context_exog=ctx_exog)
+
+    ctx_p, ctx_exog_p, exog_p = prepare_predict_args(adapter, steps=5)
+    adapter.predict(
+        steps=5, context=ctx_p, context_exog=ctx_exog_p,
+        exog=exog_p, quantiles=None
+    )
+    adapter.set_params(context_length=20)
+    ctx_p, ctx_exog_p, exog_p = prepare_predict_args(adapter, steps=5)
+    adapter.predict(
+        steps=5, context=ctx_p, context_exog=ctx_exog_p,
+        exog=exog_p, quantiles=None
+    )
+
+    assert len(loaded) == 1
+    assert adapter._model is loaded[0]
+    assert [fc.max_context for fc in adapter._model.compile_calls] == [40, 20]
+    assert adapter._recompile_pending is False
 
 
 # ==============================================================================
@@ -583,6 +648,43 @@ def test_TimesFM25Adapter_ensure_compiled_noop_when_already_compiled():
     adapter._ensure_compiled(steps=100)
 
     assert tracking_model.compile_calls == 0
+
+
+def test_TimesFM25Adapter_ensure_compiled_recompiles_preloaded_model_after_set_params(
+    monkeypatch
+):
+    """
+    Test that a model passed through the `model` argument and already
+    compiled for a large horizon is kept and recompiled in place once after
+    set_params changes a compilation parameter, with the new values, and
+    that later calls are no-ops again.
+    """
+    mock_timesfm = types.ModuleType("timesfm")
+    mock_timesfm.ForecastConfig = FakeTimesFM25ForecastConfig
+    monkeypatch.setitem(sys.modules, "timesfm", mock_timesfm)
+
+    user_model = FakeTimesFM25UncompiledModel()
+    user_model.forecast_config = FakeTimesFM25ForecastConfig(
+        max_context=512, max_horizon=100
+    )
+    adapter = TimesFM25Adapter(
+        model_id="google/timesfm-2.5-200m-pytorch", model=user_model
+    )
+
+    adapter._ensure_compiled(steps=12)
+    assert user_model.compile_calls == []
+
+    adapter.set_params(
+        context_length=64, forecast_config_kwargs={"normalize_inputs": True}
+    )
+    adapter._ensure_compiled(steps=12)
+    adapter._ensure_compiled(steps=12)
+
+    assert adapter._model is user_model
+    assert len(user_model.compile_calls) == 1
+    fc = user_model.compile_calls[0]
+    assert (fc.max_context, fc.max_horizon) == (64, 12)
+    assert fc.kwargs == {"normalize_inputs": True}
 
 
 # ==============================================================================

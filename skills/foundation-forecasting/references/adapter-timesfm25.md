@@ -15,4 +15,4 @@ Read this file with `adapters-common.md`, which applies to every adapter: tunabl
 | `max_horizon`            | int    | `512`    | Max forecast horizon. `predict(steps=...)` must be ≤ this. |
 | `forecast_config_kwargs` | dict   | `None`   | Extra arguments passed to `timesfm.ForecastConfig` at compile time. |
 
-The model is compiled when it predicts, for the requested `steps` (up to `max_horizon`), so that it does not compute more steps than needed. TimesFM 2.5 weights have no non-commercial restriction, so no `LicenseWarning` is raised.
+The model is compiled when it predicts, for the requested `steps` (up to `max_horizon`), so that it does not compute more steps than needed. Changing `context_length`, `max_horizon` or `forecast_config_kwargs` with `set_params` recompiles the loaded model on the next `predict` without loading the weights again. TimesFM 2.5 weights have no non-commercial restriction, so no `LicenseWarning` is raised.

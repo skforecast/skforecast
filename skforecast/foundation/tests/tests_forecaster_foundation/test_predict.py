@@ -6,7 +6,7 @@ import pytest
 import numpy as np
 import pandas as pd
 from sklearn.exceptions import NotFittedError
-from skforecast.exceptions import MissingExogWarning
+from skforecast.exceptions import MissingExogWarning, MissingValuesWarning
 
 # Fixtures
 from .fixtures_forecaster_foundation import (
@@ -269,3 +269,47 @@ def test_predict_MissingExogWarning_when_exog_column_not_declared_and_not_passed
     )
     with pytest.warns(MissingExogWarning, match=warn_msg):
         forecaster.predict(steps=5)
+
+
+# Tests predict with a series without observed values in its context
+# ==============================================================================
+@pytest.mark.parametrize(
+    "method, kwargs",
+    [
+        ("predict", {}),
+        ("predict_interval", {"interval": [0.1, 0.9]}),
+        ("predict_quantiles", {"quantiles": [0.1, 0.5, 0.9]}),
+    ],
+    ids=lambda value: f"{value}",
+)
+def test_predict_methods_output_NaN_and_MissingValuesWarning_when_context_has_no_observations(
+    method, kwargs
+):
+    """
+    Test that, in every predict method, a series whose last `context_length`
+    observations are all NaN is not sent to the backend, its rows are
+    returned with NaN in every prediction column, and a MissingValuesWarning
+    that points to the line of the user's call names it.
+    """
+    series = series_df.copy()
+    series.loc[series.index[-10:], "s2"] = np.nan
+    forecaster = make_forecaster(context_length=10)
+    forecaster.fit(series=series)
+
+    warn_msg = re.escape(
+        "Series ['s2'] have no observed values in their context: the "
+        "observations used as context (the last `context_length`=10 at most) "
+        "are all NaN. They are not sent to the model and their predictions "
+        "are NaN."
+    )
+    with pytest.warns(MissingValuesWarning, match=warn_msg) as record:
+        predictions = getattr(forecaster, method)(steps=5, **kwargs)
+
+    assert len(record) == 1
+    assert record[0].filename == __file__
+    assert len(forecaster.estimator.adapter._pipeline.last_inputs) == 1
+    value_columns = [col for col in predictions.columns if col != "level"]
+    assert predictions["level"].tolist() == ["s1", "s2"] * 5
+    is_s2 = predictions["level"] == "s2"
+    assert predictions.loc[is_s2, value_columns].isna().all(axis=None)
+    assert predictions.loc[~is_s2, value_columns].notna().all(axis=None)

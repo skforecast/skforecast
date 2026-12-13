@@ -3483,9 +3483,10 @@ def _backtesting_foundation(
         # test start: the context is rebuilt from the first valid value up to
         # the train end, trailing NaN included. A series is predicted in this
         # fold only if it has an actual value in the test window and its
-        # context window is not entirely NaN (an all-NaN context is rejected
-        # on the user-facing path but would reach the adapter here because
-        # `check_inputs=False`).
+        # context window is not entirely NaN (`predict` would not send it to
+        # the adapter and would return NaN predictions with a warning: here
+        # the series is left out of the fold and reported once, with the
+        # rest of the skipped series).
         context = {
             series_name: (
                 series[series_name]

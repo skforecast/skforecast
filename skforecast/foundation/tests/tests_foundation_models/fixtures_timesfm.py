@@ -43,6 +43,41 @@ class FakeTimesFM25Model:
         return point_forecast, quantile_forecast
 
 
+class FakeTimesFM25ForecastConfig:
+    """
+    Fake `timesfm.ForecastConfig` that stores its arguments as attributes.
+    """
+
+    def __init__(self, max_context, max_horizon, **kwargs):
+        self.max_context = max_context
+        self.max_horizon = max_horizon
+        self.kwargs = kwargs
+
+
+class FakeTimesFM25UncompiledModel(FakeTimesFM25Model):
+    """
+    Fake TimesFM 2.5 model that starts uncompiled (`forecast_config = None`)
+    and records every compilation in `compile_calls`.
+    """
+
+    def __init__(self):
+        super().__init__()
+        self.forecast_config = None
+        self.compile_calls = []
+
+    @classmethod
+    def from_pretrained(cls, model_id):
+        return cls._from_pretrained(model_id=model_id)
+
+    @classmethod
+    def _from_pretrained(cls, **kwargs):
+        return cls()
+
+    def compile(self, forecast_config):
+        self.compile_calls.append(forecast_config)
+        self.forecast_config = forecast_config
+
+
 # Fake TimesFM 3.0 forecaster
 # ==============================================================================
 class _FakeTimesFM3ForecastOutput:

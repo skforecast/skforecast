@@ -846,6 +846,18 @@ class ForecasterFoundation:
         provided `context` and `context_exog` (if provided) are used for
         prediction.
 
+        A series whose context has no observed value (the observations used
+        as context, the last `context_length` at most, are all NaN) is not
+        sent to the model: its predictions are NaN and a
+        `MissingValuesWarning` names it. If none of the series to predict
+        has observed values in its context, a `ValueError` is raised.
+
+        A boolean exog column with timestamps missing from the context or
+        from the forecast horizon is passed to the model as float, with NaN
+        in the missing rows. An exog column that is numeric (or boolean) in
+        the historical exog and not in the future `exog` of the same series,
+        or the other way round, raises a `ValueError`.
+
         """
 
         if not self.is_fitted and context is None:
@@ -953,6 +965,18 @@ class ForecasterFoundation:
         provided `context` and `context_exog` (if provided) are used for
         prediction.
 
+        A series whose context has no observed value (the observations used
+        as context, the last `context_length` at most, are all NaN) is not
+        sent to the model: its predictions are NaN and a
+        `MissingValuesWarning` names it. If none of the series to predict
+        has observed values in its context, a `ValueError` is raised.
+
+        A boolean exog column with timestamps missing from the context or
+        from the forecast horizon is passed to the model as float, with NaN
+        in the missing rows. An exog column that is numeric (or boolean) in
+        the historical exog and not in the future `exog` of the same series,
+        or the other way round, raises a `ValueError`.
+
         """
 
         if not self.is_fitted and context is None:
@@ -1056,6 +1080,18 @@ class ForecasterFoundation:
         - **Fitted, `context` provided**: Stored context is ignored, the
         provided `context` and `context_exog` (if provided) are used for
         prediction.
+
+        A series whose context has no observed value (the observations used
+        as context, the last `context_length` at most, are all NaN) is not
+        sent to the model: its predictions are NaN and a
+        `MissingValuesWarning` names it. If none of the series to predict
+        has observed values in its context, a `ValueError` is raised.
+
+        A boolean exog column with timestamps missing from the context or
+        from the forecast horizon is passed to the model as float, with NaN
+        in the missing rows. An exog column that is numeric (or boolean) in
+        the historical exog and not in the future `exog` of the same series,
+        or the other way round, raises a `ValueError`.
 
         """
 
