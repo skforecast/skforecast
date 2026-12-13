@@ -88,7 +88,7 @@ Los documentos borrados se leen con `git show <commit>:<ruta>`.
 | `ROADMAP.md` | Este documento | Nunca |
 | `00_template.ipynb` | Plantilla de notebook de trabajo | Nunca |
 | `roadmap_detalle/` | Un fichero `<ID>.md` por cada fila cuyo detalle no cabe en ella (regla "Una fila es una entrada de índice") | Cada fichero, con la PR que cierra su fila |
-| `foundation_adapters_review/` | Planes 02 a 10 de alineación de los adaptadores foundation, su evidencia y el triaje del 2026-12-09 (`TRIAJE.md`), que dice qué sigue valiendo de cada plan | Se cierren FOUND-plan-02 a FOUND-plan-10 |
+| `foundation_adapters_review/` | Planes 02 a 10 de alineación de los adaptadores foundation, su evidencia y el triaje del 2026-12-09 (`TRIAJE.md`), que dice qué sigue valiendo de cada plan | Se cierren FOUND-plan-04 a FOUND-plan-10 |
 | `n_jobs_benchmark/` | Informe y scripts de medida de `n_jobs` (#1503) | Se cierre PERF-n_jobs-next |
 | `preprocessing_speedups/` | Plan y kit de validación de los atajos de preprocesado (en curso) | Se cierren PERF-categorical-codes, STUDY-fit-insample-binning y PERF-one-step-ahead-inverse |
 | `backtesting_multiseries_speedups/` | Plan de PERF-backtesting-folds-positions y de la segunda parte de PERF-03, con las medidas y los prototipos de la revisión del 2026-11-19 | Se cierren PERF-backtesting-folds-positions y PERF-03 |
@@ -147,21 +147,20 @@ publicada (P1.1 de la sección 11) y hay que pasar `/release-note consolidate`.
 |---|---|---|---|---|---|---|
 | BUG-04 | `clone` descarta el pipeline precargado por el usuario (modelos afinados): resultado erróneo silencioso | P1 | | M | No empezado. Falta escribir el plan nuevo a partir del anexo A (la rama del primer arreglo se borró). Aplazado (Joaquín, 2026-11-29), con la revisión de los adaptadores: el arreglo cambia el contrato de todos los adaptadores (`_required_class_attributes`). Su salvaguarda, QW-foundation-preloaded-clone, se aplaza con él | Anexo A; R27-repro/BUG-04.py; R27-verify/BUG-04-repro.md |
 | QW-foundation-preloaded-clone | Mientras BUG-04 siga abierto: avisar cuando `backtesting_foundation` o una búsqueda clonen un `FoundationModel` con un modelo precargado por el usuario (`pipeline`, `model` o `module`), que el clon descarta para volver a cargar los pesos de `model_id`, y decirlo en el docstring de esos parámetros. Para el aviso, guardar en el `__init__` del adaptador si el objeto lo pasó el usuario (un backend cargado de forma perezosa no cuenta). Si el aviso no se hace, al menos el docstring | P1 (salvaguarda de BUG-04) | | XS a S | Aplazado con BUG-04 y la revisión de los adaptadores (Joaquín, 2026-11-29). Sin nota en la 0.28.0: las notas de versión solo describen lo implementado (Joaquín, 2026-12-01). Se retira al arreglar BUG-04 | Anexo A; las notas de `FoundationModel.get_params` ya dicen que el modelo precargado se excluye del clon |
-| FOUND-adapter-arg | Argumento `adapter` en `FoundationModel` (nombre o clase) para cargar checkpoints locales o de repositorios propios; `model_id` describe los pesos | P2 | | S a M | No empezado (`_resolve_adapter` sigue por prefijo). Solapa con la tabla de ids de FOUND-plan-02 (C3). Hacerla antes que BUG-04: propuesta, por valorar (C3) | Anexo A |
-| FOUND-plan-02 | Cambios comunes: tabla `_UNSUPPORTED_MODEL_IDS`, cuantiles a `float`, textos X-8 | P2 | | S a M | En curso: el helper de versión (3.4) y las series con el contexto todo NaN (3.1) están hechos (sección 13); 3.2, 3.3 y 3.6 sin empezar. Decisiones tomadas el 2026-12-09 (sección 6 del plan). La tabla de ids solapa con FOUND-adapter-arg | FAR `02_common.md` |
+| FOUND-adapter-arg | Argumento `adapter` en `FoundationModel` (nombre o clase) para cargar checkpoints locales o de repositorios propios; `model_id` describe los pesos | P2 | | S a M | No empezado (`_resolve_adapter` sigue por prefijo). Con el adaptador elegido a mano, aplicar también `_check_model_id_supported` (#1600). Hacerla antes que BUG-04: propuesta, por valorar (C3) | Anexo A |
 | FOUND-finetune-small | Cargar Chronos-2 con `Chronos2Pipeline.from_pretrained` (LoRA, probar con `peft`); comprobar que `model_path` existe en TabICL y TS-ICL; exponer `model_path` en TS-ICL solo si se pide | P3 | | S | No empezado | Anexo A |
 | FOUND-moirai-context-length | Con objeto precargado, buscar `context_length` lo descarta; en Moirai-2 se evita con unas 6 líneas | P3 | BUG-04 | S | Después de BUG-04. Es el mismo arreglo que MOI-P2 de FOUND-plan-06 (C4): una de las dos sobra. TimesFM 2.5 aplica la misma idea (FOUND-timesfm25-recompile, #1597, sección 13) | Anexo A |
 | FOUND-gc-before-load | Llamar a `gc.collect()` antes de cargar pesos, en un único punto de carga de los adaptadores, para liberar las copias que un ciclo de referencias del backend retiene (TimesFM 2.5) al crear forecasters en bucle o al terminar una búsqueda | P3 | BUG-04 | S | Aplazado a BUG-04, que crea ese punto de carga (Joaquín, 2026-12-12). Unos 100 ms por carga; sin medir en GPU | [FOUND-gc-before-load](roadmap_detalle/FOUND-gc-before-load.md) |
 | FOUND-context-length-reload | Comprobar si TabICL y TabPFN-TS recargan pesos al cambiar `context_length` (hoy descartan el modelo) y, si es caro, no recargarlos, como FOUND-timesfm25-recompile (#1597, sección 13) | P3 | | S | No empezado. Sin medir. Prioridad propuesta, por valorar | |
-| FOUND-plan-04 | TimesFM 2.5 y 3: helper de import, `timesfm>=3.0`, quitar `_TimesFMCompat`, "media" por "mediana", `padding_mode`, kwargs reservados | P3 | FOUND-plan-02 | S a M | No empezado. #1598 corrigió "media" por "mediana" salvo un comentario (T25-P2), y los dos adaptadores devuelven el punto junto a los cuantiles. Los kwargs reservados (T25-P4) solapan con FOUND-adapter-helpers | FAR `04_timesfm.md`; `TRIAJE.md` §4 |
-| FOUND-plan-05 | Chronos-2: mínimo `>=2.2`, contrato `cross_learning`, `pd.Categorical` numérica, `device_map` | P3 | FOUND-plan-02 | S a M | No empezado. Hay que volver a probarlo con `chronos-forecasting` 3.0.0 y replantear el mínimo (D12). Los kwargs reservados (CHR-P8) solapan con FOUND-adapter-helpers | FAR `05_chronos.md`; `TRIAJE.md` §5 |
+| FOUND-plan-04 | TimesFM 2.5 y 3: helper de import, `timesfm>=3.0`, quitar `_TimesFMCompat`, "media" por "mediana", `padding_mode`, kwargs reservados | P3 | | S a M | No empezado. #1598 corrigió "media" por "mediana" salvo un comentario (T25-P2), y los dos adaptadores devuelven el punto junto a los cuantiles. Los kwargs reservados (T25-P4) solapan con FOUND-adapter-helpers | FAR `04_timesfm.md`; `TRIAJE.md` §4 |
+| FOUND-plan-05 | Chronos-2: mínimo `>=2.2`, contrato `cross_learning`, `pd.Categorical` numérica, `device_map` | P3 | | S a M | No empezado. Hay que volver a probarlo con `chronos-forecasting` 3.0.0 y replantear el mínimo (D12). Los kwargs reservados (CHR-P8) solapan con FOUND-adapter-helpers | FAR `05_chronos.md`; `TRIAJE.md` §5 |
 | FOUND-chronos3 | Soporte de Chronos-3 (`amazon/chronos-3-*`, cinco tamaños en el Hub desde el 2026-11-27; `Chronos3Pipeline` de `chronos-forecasting` 3.0.0). Hoy esos ids dan `ValueError`: el registro solo acepta los de Chronos-2 | P3 (propuesta, por valorar) | | S a M | Propuesta del 2026-12-12, por valorar. Sin estudiar el pipeline ni los pesos. Va seguida de FOUND-plan-05, que fija el mínimo de versión (D12) en el mismo módulo (C4) | FAR `TRIAJE.md` §5 y §12 |
-| FOUND-plan-06 | Moirai-2: `uni2ts>=2.0`, no recargar pesos en `set_params`, guarda de cuantiles, `stacklevel` de MPS | P3 | FOUND-plan-02 | S a M | No empezado. La documentación de instalación se hizo en #1500. MOI-P2 es el mismo arreglo que FOUND-moirai-context-length; el `stacklevel` solapa con MAINT-warnings-stacklevel | FAR `06_moirai.md`; `TRIAJE.md` §6 |
-| FOUND-plan-07 | TabICL: helpers comunes (reemitir avisos ocultos por `redirect_stderr`, timestamps sin `Timedelta(days=n)`), mínimo de versión, cuantiles, docs | P3 | FOUND-plan-02 | S a M | No empezado. Va antes que 08. Parte de BUG-06 (#1598): `predict` devuelve `target` con los cuantiles y el fake lo hace seguir a `point_estimate`. Solapa con MAINT-numpy-timedelta-warning | FAR `07_tabicl.md`; `TRIAJE.md` §7 |
+| FOUND-plan-06 | Moirai-2: `uni2ts>=2.0`, no recargar pesos en `set_params`, guarda de cuantiles, `stacklevel` de MPS | P3 | | S a M | No empezado. La documentación de instalación se hizo en #1500. MOI-P2 es el mismo arreglo que FOUND-moirai-context-length; el `stacklevel` solapa con MAINT-warnings-stacklevel | FAR `06_moirai.md`; `TRIAJE.md` §6 |
+| FOUND-plan-07 | TabICL: helpers comunes (reemitir avisos ocultos por `redirect_stderr`, timestamps sin `Timedelta(days=n)`), mínimo de versión, cuantiles, docs | P3 | | S a M | No empezado. Va antes que 08. Parte de BUG-06 (#1598): `predict` devuelve `target` con los cuantiles y el fake lo hace seguir a `point_estimate`. Solapa con MAINT-numpy-timedelta-warning | FAR `07_tabicl.md`; `TRIAJE.md` §7 |
 | FOUND-plan-08 | TabPFN-TS: helpers de 07, `pipeline_kwargs` (D17), categóricas (D18), mínimo `>=1.4` (D19) | P3 | FOUND-plan-07 | S a M | No empezado (TPF-P4 hecho en #1480). Hay que volver a probarlo con `tabpfn` 10.3.0. Parte de BUG-06 (#1598), igual que 07. Solapa con MAINT-numpy-timedelta-warning | FAR `08_tabpfn.md`; `TRIAJE.md` §8 |
-| FOUND-plan-09 | Nori: conservar las filas de contexto con covariables NaN (D23), `synthefy-nori>=0.22`, quitar workarounds, docs de Nori-1-5 | P3 | FOUND-plan-02 | S a M | No empezado. El mínimo hay que replantearlo: Nori-1-5 exige `synthefy-nori` 0.24.0 desde el 2026-11-24. BUG-06 (#1598) no cambió `NoriAdapter.predict` (el punto sale de otra llamada) | FAR `09_nori.md`; `TRIAJE.md` §9 |
+| FOUND-plan-09 | Nori: conservar las filas de contexto con covariables NaN (D23), `synthefy-nori>=0.22`, quitar workarounds, docs de Nori-1-5 | P3 | | S a M | No empezado. El mínimo hay que replantearlo: Nori-1-5 exige `synthefy-nori` 0.24.0 desde el 2026-11-24. BUG-06 (#1598) no cambió `NoriAdapter.predict` (el punto sale de otra llamada) | FAR `09_nori.md`; `TRIAJE.md` §9 |
 | FOUND-plan-10-ci | Caché de los pesos de TabPFN en `foundation-backends.yml` (3.5), entrada `nori15` (3.6), README de `tools/foundation_compat` (3.7) | P3 | | S | No empezado. La issue #1578 ("no result" en el run programado) se cerró a mano el 2026-12-11; su causa probable sigue (el run programado toma la matriz de `main` y el código de `0.28.x`). La caché de TabPFN necesita antes decidir si su licencia lo permite | FAR `10_docs_ci.md`; `TRIAJE.md` §10 |
-| FOUND-plan-10-rerun | Repetir las comprobaciones 3.2 y 3.3 del plan 10 y reejecutar la guía de foundation cuando se fusionen los planes 02 a 09 (la reejecución de #1480 solo incluía el 01) | P3 | FOUND-plan-02 a 09 | S | Después de 02 a 09. La guía es hoy un compuesto de cuatro ejecuciones: el plan hay que replantearlo para 14 adaptadores. Al reejecutar, el repr guardado de las dos guías de foundation mostrará la línea `Past-only exogenous` (#1591) | FAR `10_docs_ci.md`; `TRIAJE.md` §10 |
+| FOUND-plan-10-rerun | Repetir las comprobaciones 3.2 y 3.3 del plan 10 y reejecutar la guía de foundation cuando se fusionen los planes 04 a 09 (la reejecución de #1480 solo incluía el 01) | P3 | FOUND-plan-04 a 09 | S | Después de 04 a 09. La guía es hoy un compuesto de cuatro ejecuciones: el plan hay que replantearlo para 14 adaptadores. Al reejecutar, el repr guardado de las dos guías de foundation mostrará la línea `Past-only exogenous` (#1591) | FAR `10_docs_ci.md`; `TRIAJE.md` §10 |
 | QW-05 | `save_forecaster` sin los pesos foundation cargados tras `predict` (0,01 MB frente a 111,81 MB) | P3 | BUG-04 | S | No empezado. Con BUG-04 basta comparar por identidad en `__getstate__` | R27 §2; anexo A |
 | GAP-foundation-backtesting-interval | `interval` en `backtesting_foundation` (hoy solo `quantiles`) | P3 | | S | No empezado, sin bloqueo desde BUG-06 (#1598). Llamaría a `predict_interval` y devolvería `pred, lower_bound, upper_bound`, como en ML. Falta decidir si excluye `quantiles`. Un float como `0.8` da el nivel `0.09999999999999998` | R27 §6 |
 | PERF-01 | `backtesting_foundation` llama al modelo una vez por fold aunque es zero-shot (3,4 veces más rápido con una serie, nada con 50) | P3 | | M | No empezado | R27 §4; R27-repro/PERF-01.py |
@@ -488,7 +487,7 @@ que dice su fila.
   tras decidir BUG-splitter-positional-cuts),
   CAT-list-incomplete y CAT-list-union (tras D-CAT-LIST, C2), CAT-T4 (C2),
   BUG-ms-weighted-average-nan (XS a S) y BUG-search-all-trials-nan (C11).
-- **Foundation:** FOUND-plan-02 (decisiones tomadas, C4) y FOUND-adapter-arg (C3).
+- **Foundation:** FOUND-adapter-arg (C3).
 - **Rendimiento:** PERF-expand-index-utc.
 
 ### P3 y P4
@@ -520,22 +519,23 @@ orden de la subsección "Rendimiento y numpy interno".
 - **C3. Foundation afinados:** BUG-04, después FOUND-adapter-arg y FOUND-finetune-small; también
   después de BUG-04, FOUND-moirai-context-length, FOUND-gc-before-load y QW-05 (y tras
   este, FOUND-skops).
-  FOUND-adapter-arg convive con la tabla de ids no soportados de FOUND-plan-02: no en
-  paralelo. BUG-04 cambia el contrato de todos los adaptadores, también el de
-  `TimeH2OAdapter` (FOUND-timeh2o, hecho en #1563). Los planes revisados el 2026-12-09
+  FOUND-adapter-arg aplica también, con el adaptador elegido a mano, la tabla de ids no
+  soportados de FOUND-plan-02 (`_check_model_id_supported`, #1600). BUG-04
+  cambia el contrato de todos los adaptadores, también el de `TimeH2OAdapter`
+  (FOUND-timeh2o, hecho en #1563). Los planes revisados el 2026-12-09
   (FOUND-plan-02 y 03) ya no lo cambian, así que BUG-04 no tiene que coordinarse con ellos
   por ese motivo; cuándo se hace sigue aplazado (ver su fila).
-  Propuesta del 2026-12-12, por valorar: cambiar el orden a las secciones 3.2, 3.3 y 3.6
-  de FOUND-plan-02, después FOUND-adapter-arg y después BUG-04. Con el argumento
-  `adapter`, un modelo afinado y guardado en disco se pasa por su ruta, y el clon que crean
+  Propuesta del 2026-12-12, por valorar: hacer FOUND-adapter-arg antes que BUG-04 (el
+  paso previo de la propuesta, las secciones 3.2, 3.3 y 3.6 de FOUND-plan-02, está
+  hecho en #1600). Con el argumento `adapter`, un modelo afinado y guardado en disco se
+  pasa por su ruta, y el clon que crean
   `backtesting_foundation` y las búsquedas vuelve a cargar esos mismos pesos: quien guarda
   su modelo tiene un camino correcto sin cambiar el contrato de los adaptadores, y BUG-04
   queda para el objeto en memoria. Mientras BUG-04 siga abierto, la nota del docstring de
   QW-foundation-preloaded-clone puede remitir a ese camino. En TabICL, TabPFN-TS, Nori y
   TS-ICL la ruta no basta: leen los pesos de su configuración, no de `model_id` (anexo A).
-- **C4. Planes de foundation:** FOUND-plan-03 está hecho (#1589) y la sección 3.1 de
-  FOUND-plan-02 también (#1595); de FOUND-plan-02 quedan 3.2, 3.3 y 3.6. Luego, cada
-  uno tras sus decisiones de D-FAR, 04, 05, 06 y 09
+- **C4. Planes de foundation:** FOUND-plan-02 (#1588, #1595 y #1600) y FOUND-plan-03
+  (#1589) están hechos. Quedan, cada uno tras sus decisiones de D-FAR, 04, 05, 06 y 09
   en cualquier orden, y 07 antes de 08 (MAINT-numpy-timedelta-warning
   puede ir antes, por separado, y 07 lo da por hecho); al final, FOUND-plan-10-rerun. FOUND-plan-10-ci es independiente.
   FOUND-chronos3 (propuesta, por valorar) va justo después de FOUND-plan-05: mismo módulo
@@ -1184,8 +1184,8 @@ Se vacía al publicar la 0.28.0. Todo fusionado en `0.28.x`.
 - FOUND-plan-02 (la sección 3.4 de su plan): #1588 (helper `_check_backend_version` en
   `foundation/_utils.py`, que lee el mínimo de `backend_package` y sustituye las tres copias
   de T0, ChakraTS y ci-proto; TimeH2O comprueba ahora `h2ofm>=0.43`; TabICL y el skill
-  entrecomillan `pip install "tabicl[forecast]"`). Lo que queda, 3.2, 3.3 y 3.6, en su
-  fila.
+  entrecomillan `pip install "tabicl[forecast]"`). Lo que quedaba, 3.2, 3.3 y 3.6, en
+  #1600 (abajo).
 - MAINT-far-freeze-files: sin PR, commit directo a `0.28.x`. `make_env.sh` de
   `foundation_adapters_review/evidence/common/` escribe `pip-freeze.log`, que git ignora, en
   lugar de `requirements-freeze.txt`, que GitHub lee como manifiesto de dependencias y que
@@ -1256,7 +1256,7 @@ Se vacía al publicar la 0.28.0. Todo fusionado en `0.28.x`.
   envían al backend: sus filas se devuelven con NaN y un `MissingValuesWarning` (las 5
   primeras series y el número de las restantes), y si no queda ninguna serie se lanza
   `ValueError`. Se aplica después del filtro de `levels` y en los tres caminos de entrada.
-  Lo que queda, 3.2, 3.3 y 3.6, en su fila.
+  Lo que quedaba, 3.2, 3.3 y 3.6, en #1600 (abajo).
 - BUG-found-bool-exog-nan y BUG-found-exog-dtype-mismatch: #1596. `align_exog_dtypes` en
   `foundation/_utils.py`, llamada una vez en `FoundationModel.predict`: las columnas
   `object` con solo booleanos y ausentes pasan a float64 en la historia y en el futuro de
@@ -1287,6 +1287,24 @@ Se vacía al publicar la 0.28.0. Todo fusionado en `0.28.x`.
   compatibilidad comprueba ahora esa igualdad (una de las invariantes de XC-7,
   FOUND-ci-ideas). Propuesta, por valorar, para FOUND-plan-09: Nori en una sola pasada
   con `output_type="full"` (su media difiere de la de `'mean'` en 2,5e-8 a 9e-8).
+- FOUND-plan-02 (las secciones 3.2, 3.3 y 3.6 de su plan, lo que quedaba): #1600. Los ids
+  de Hugging Face que empiezan por el prefijo de un adaptador pero cuyos pesos este no
+  puede cargar (`Synthefy/Nori-Causal`, las exportaciones ONNX de T0 y las de Flax y
+  Transformers de TimesFM 2.5) dan `ValueError` con el motivo al crear el modelo, en
+  lugar de un 404 en `predict`: tabla `_UNSUPPORTED_MODEL_IDS`, sin distinguir
+  mayúsculas, que consulta `_check_model_id_supported`, que FOUND-adapter-arg puede reutilizar.
+  Los niveles de cuantil llegan al adaptador como `float` de Python, y los escalares de
+  numpy por su valor decimal: TabICL y TabPFN-TS aceptan ya `[0, 0.5, 1]` y niveles
+  `float32`, y los nombres de las columnas no cambian. Los textos sobre agrupar las series
+  por sus columnas de exog dicen qué se garantiza (una serie nunca recibe la exog de otra)
+  y qué no (ruido numérico del lote; Chronos-2 con `cross_learning=True`); TiRex-2 en CPU
+  cambia unos 1e-05 en lote, no 1e-07 como decía la guía. Comprobado con pesos reales en
+  11 backends (sin TabPFN-TS, Moirai-2 ni TS-ICL). Propuestas, por valorar: subir a 1e-6
+  la tolerancia de `_validate_supported_quantiles` y de la búsqueda de cuantiles de
+  Moirai-2, para aceptar un `float` con valor de `float32` (`array.tolist()`), que hoy
+  rechazan los adaptadores de niveles fijos (medido en 5 backends); y, en FOUND-plan-04,
+  corregir `adapter-timesfm3.md` y el docstring de `TimesFM3Adapter`, que dicen que pedir
+  unos niveles da lo mismo que filtrar la salida completa (difieren en 1,6e-07).
 
 ---
 

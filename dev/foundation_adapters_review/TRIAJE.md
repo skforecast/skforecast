@@ -164,6 +164,9 @@ Valen para los planes 02 a 10 y no se repiten en cada tabla:
 > - 3.6: medido el ruido de TS-ICL, TimeH2O y ChakraTS.
 > - El vínculo con BUG-04 desaparece: el plan 03 ya no añade ningún atributo al contrato.
 >
+> Hechas: 3.4 (#1588), 3.1 (#1595), y 3.2, 3.3 y 3.6 (#1600). Queda 3.5, que se propone
+> pasar a MAINT-warnings-stacklevel.
+>
 > Lo que sigue es el texto del triaje, sin actualizar.
 
 Ninguna propuesta está hecha entera. El plan necesita poca reescritura en 3.1, 3.3 y 3.6, y
@@ -275,7 +278,7 @@ está hecha y ninguna hay que volver a probar por el backend. Reescritura: poca,
 | T25-P4 (3.5) | Rechazar `max_context`, `max_horizon` y `return_backcast` en `forecast_config_kwargs` | vigente con cambios | No hay validación (`_timesfm.py:243`, `:301`). El patrón que imita se llama `_reserved_predict_kwargs` | Solapa con FOUND-adapter-helpers (candidato 2): hay cinco copias de `_validate_predict_kwargs` y esta propuesta añade una validación gemela más |
 | T25-P6 (3.6) | Smoke con horizonte >128 y fake fiel | vigente con cambios | El fake (`fixtures_timesfm.py:8`) y `STEPS = 12` del smoke siguen igual. El test de orden de cuantiles coincide con el de la sección 3.6 del plan 10 | Solapa con FOUND-ci-ideas (invariantes genéricas del smoke) |
 | T25-P7 (3.7; D10) | No implementar XReg y matizar los docs | vigente | `allow_exog = False` (`_timesfm.py:178`); faltan los textos | |
-| T25-P3 (3.8; D9) | Ids `-flax` y `-transformers` de TimesFM 2.5 (se implementa en 02) | vigente con cambios | Igual que 3.2 del plan 02: sin tabla, prefijo `google/timesfm-2.5` (`_adapters/__init__.py:38`). Los dos repos no se han vuelto a consultar en el Hub | Solapa con FOUND-adapter-arg, a través de 02 |
+| T25-P3 (3.8; D9) | Ids `-flax` y `-transformers` de TimesFM 2.5 (se implementa en 02) | hecha | #1600 (3.2 del plan 02): los dos ids dan `ValueError` con el motivo. D9 (estrechar el prefijo) sigue abierta y no cambia la tabla, que se consulta antes que los prefijos | |
 | T25-P8 (3.9) | `torch_compile=False` explícito y documentar `per_core_batch_size`, dispositivo y el límite de 16384 | vigente | `from_pretrained(self.model_id)` sin kwargs (`_timesfm.py:470`). Sin comprobar: si el `config.json` del Hub sigue con `torch_compile: false` | |
 | TV-3 (en 3.9) | Aviso cuando un modelo precompilado tiene `max_context < context_length` | vigente | `_timesfm.py:507` solo compara `max_horizon`. El aviso nuevo puede usar `_find_stack_level` | |
 | TV-2 (en 02) | Contexto recortado todo NaN | vigente | Es 3.1 del plan 02. Con numpy >=2.0 siguen las dos ramas: ceros con numpy 2.0 y 2.1, `ValueError` desde 2.2. La evidencia con numpy 1.26.4 ya no aplica | |
@@ -359,11 +362,11 @@ tampoco. Ninguna propuesta está hecha. Reescritura: poca, salvo TAB-P1, TAB-P3 
 |---|---|---|---|---|
 | TAB-P1 | Helper común en `_utils.py` que oculta la barra de tqdm y reemite los avisos del backend que hoy tapa `redirect_stderr` | vigente con cambios | El bloque sigue (`_tabicl.py:419`) y el helper no existe. Desde #1467 hay código parecido en `skforecast/utils/_warnings.py` (`_reemit_worker_warnings`, que reemite con `warn_explicit` pasando el módulo): el esbozo del plan debe alinearse con él o reutilizarlo. Tras #1585, `import contextlib` e `import io` son de cada módulo y hay que quitarlos de `_tabicl.py` (el plan dice que se quedan) | BUG-06 (#1598, hecho) cambió ese `predict`: con cuantiles devuelve `target` primero. El bloque de `redirect_stderr` no cambió |
 | TPF-P5 en TabICL (X-5) | `_get_future_timestamps` sin `pd.Timedelta(days=n)`, con un helper común | vigente con cambios | `_tabicl.py:538` sigue igual. El aviso de numpy solo sale con pandas 2.3, no con pandas 3: el motivo, el criterio `-W error::DeprecationWarning` (solo discrimina con pandas 2) y la nota de versión hay que reescribirlos | Solapa con MAINT-numpy-timedelta-warning, que es este mismo cambio para TabICL y TabPFN y puede ir antes: si va, la propuesta sale de 07 y de 08 |
-| TAB-P2 (D-Q) | Niveles de cuantil a `float` | vigente | Es 3.3 del plan 02. `tabicl` sigue exigiendo `isinstance(q, float)` (`_engine.py:111`, igual en 2.2.1) | |
+| TAB-P2 (D-Q) | Niveles de cuantil a `float` | hecha | #1600 (3.3 del plan 02): `FoundationModel` los convierte antes de llamar al adaptador. `tabicl` sigue exigiendo `isinstance(q, float)` (`_engine.py:111`, igual en 2.2.1) | |
 | TAB-P3 (D20) | Mínimo en `backend_package`, comillas en el `ImportError` y comprobación de versión en ejecución | vigente con cambios | Sin mínimo (`_tabicl.py:165`) y sin comillas (`:466`). Depende de cómo quede D-VER. `llms-base.txt:465` y `SKILL.md:297` ya listan mínimos por paquete: con D20 hay que añadir ahí el de tabicl (el plan decía no tocar esa línea) | |
 | TAB-P4 (D21) | Documentar que `model_id` solo elige el adaptador | vigente | El docstring sigue diciendo "HuggingFace model ID" (`_tabicl.py:30`) | |
 | TAB-P5 (con TAB-V2) | Textos de docstrings, guía, skill y `llms-base.txt` | vigente con cambios | Ninguno corregido. El aviso de `"fourier"` debe decir 2.2.0 y 2.2.1 (la issue upstream #172 y el PR #174 siguen abiertos). La descripción de `supported_quantiles` es un texto repetido en los 14 adaptadores: decidir si solo cambia la de TabICL | |
-| TAB-P6 | `FakeTabICLForecaster` fiel al backend | vigente | `fixtures_tabicl.py:8`: no valida tipos ni emite avisos | BUG-06 (#1598, hecho) cambió este fake: `target` sigue a `point_estimate`. Quedan los tipos y los avisos |
+| TAB-P6 | `FakeTabICLForecaster` fiel al backend | vigente | `fixtures_tabicl.py:8`: no valida tipos ni emite avisos | BUG-06 (#1598, hecho) cambió este fake: `target` sigue a `point_estimate`. #1600 le hizo rechazar los niveles que no son una lista de `float`, como el backend. Quedan los demás tipos y los avisos |
 | TAB-V1 | Documentar que `context_length` cuenta filas, NaN incluidos | vigente | El recorte sigue en `_foundation_model.py:649` | |
 
 Otras referencias desfasadas del plan 07: "tabicl 2.2.0 es la última" y los "2 commits sin
@@ -409,7 +412,7 @@ adaptador. Reescritura: media.
 
 | Id | Qué propone | Triaje | Qué lo demuestra o qué falta | Roadmap |
 |---|---|---|---|---|
-| NORI-P1 (D-REG) | Rechazar `Synthefy/Nori-Causal` (se implementa en 02) | vigente | Es 3.2 del plan 02. El repo sigue en `afdc891`, sin `nori.pt` | Solapa con FOUND-adapter-arg, a través de 02 |
+| NORI-P1 (D-REG) | Rechazar `Synthefy/Nori-Causal` (se implementa en 02) | hecha | #1600 (3.2 del plan 02): da `ValueError` con el motivo | |
 | NORI-P2 (D23) | Quitar solo las filas con el objetivo NaN y pasar al backend las covariables NaN | volver a probar | El filtro sigue (`_nori.py:455`). #1479 no le afecta. Desde `f63af2985` las columnas nullable con `pd.NA` llegan como NaN. Repetir la sección D de `verify_nori.py` con 0.24.0 y con el Nori-1-5 nuevo. El script `evidence/nori/patch_keep_nan_covariates.py` llama a `_known_future_columns`, que ya no existe: falla. La guía de series heterogéneas también describe el descarte de filas | |
 | NORI-P3 (D24; con NORI-V1 y V2) | `synthefy-nori>=0.22`, comillas en el `ImportError` y comprobación en ejecución | vigente con cambios, y volver a probar | Sin mínimo (`_nori.py:173`) y sin comillas (`:508`). El valor 0.22 está desfasado para Nori-1-5 (ver D24). "El único patrón de comprobación en ejecución es `TimesFM3Adapter`" ya es falso | |
 | NORI-P4 | Documentar Nori-1-5, `'mode'` igual a `'median'`, el texto de NaN y los enlaces | vigente con cambios | Nada hecho: ningún fichero fuera de `dev/` menciona `Nori-1-5`. La nota del mínimo cambia (0.24) y falta en la lista del plan la guía de series heterogéneas | BUG-06 (#1598, hecho) documentó que `'mode'` da lo mismo que `'median'` con los checkpoints de cabeza de cuantiles y que ninguno es el cuantil 0.5 exacto (`NoriAdapter` y `adapter-nori.md`) |
@@ -471,7 +474,7 @@ desde los dos lados.
 | FOUND-moirai-context-length | MOI-P2 (06) | Es el mismo arreglo (no recargar los pesos de Moirai-2 al cambiar `context_length`). La fila lo hace depender de BUG-04; el plan, no. Una de las dos sobra |
 | MAINT-numpy-timedelta-warning | TPF-P5 (07 y 08) | Es el mismo cambio. La fila puede ir antes y entonces la propuesta sale de los dos planes |
 | MAINT-warnings-stacklevel | 3.5 del plan 02; MOI-P6 y MOI-V1 (06) | La fila propone `_find_stack_level` en todo el paquete. El plan 02 revisado propone hacer ahí, en un PR propio, los 19 `stacklevel` fijos de `skforecast/foundation/` (lista en su sección 3.5), y MOI-P6 es uno de ellos |
-| FOUND-adapter-arg | 3.2 del plan 02 (D-REG), con T25-P3 (04) y NORI-P1 (09) | Las dos cambian `_resolve_adapter`. No en paralelo |
+| FOUND-adapter-arg | 3.2 del plan 02 (D-REG), con T25-P3 (04) y NORI-P1 (09), hechas en #1600 | La tabla de ids no soportados está en `_check_model_id_supported`, que `_resolve_adapter` llama antes de los prefijos. Con el adaptador elegido a mano, FOUND-adapter-arg la aplica también |
 | BUG-04 | TSI-P1 (03) | El solape desaparece con la revisión a fondo de 03: TSI-P1 se retira y ningún plan de esta carpeta añade ya un atributo a `_required_class_attributes`. BUG-04 no tiene que esperar a los planes por ese motivo |
 | FOUND-ci-ideas | T25-P6 (04); 3.6 del plan 10 | El test de orden de cuantiles del smoke es una de las invariantes genéricas de la fila, y la matriz generada desde `adapters.toml` es lo que evitaría de forma estable el fallo de #1578 |
 | #1596 (BUG-found-bool-exog-nan y BUG-found-exog-dtype-mismatch, hechos) | CHR-P4 (05) | `align_exog_dtypes` trata una `category` de números como numérica al validar la exog. Si CHR-P4 hace que Chronos-2 la envíe como categórica, esa regla (`_is_numeric_exog_dtype` en `foundation/_utils.py`) se revisa en el mismo PR |
