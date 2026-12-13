@@ -62,6 +62,20 @@ body:
     validations:
       required: false
     
+  - type: dropdown
+    id: contribution
+    attributes:
+      label: "Would you like to work on this?"
+      description: >
+        Pull requests must be linked to an issue that a maintainer has assigned to you.
+        If you would like to work on this, describe how you plan to solve it in a comment
+        and wait for a maintainer to assign the issue before opening a pull request.
+      options:
+        - "No"
+        - "Yes, I will describe my approach and wait to be assigned"
+    validations:
+      required: true
+
   - type: markdown
     attributes:
       value: >
