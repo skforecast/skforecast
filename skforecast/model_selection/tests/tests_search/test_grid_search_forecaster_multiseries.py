@@ -1,6 +1,7 @@
 # Unit test grid_search_forecaster_multiseries
 # ==============================================================================
 import re
+import warnings
 import pytest
 from unittest.mock import patch
 from joblib import Parallel, cpu_count
@@ -12,6 +13,7 @@ import pandas as pd
 from copy import deepcopy
 from sklearn.linear_model import Ridge
 from lightgbm import LGBMRegressor
+from xgboost import XGBRegressor
 from skforecast.recursive import ForecasterRecursiveMultiSeries
 from skforecast.direct import ForecasterDirectMultiVariate
 from skforecast.preprocessing import reshape_series_wide_to_long
@@ -36,6 +38,7 @@ from ..fixtures_model_selection_multiseries import (
     exog_long_dt_item_sales,
     exog_dict_nans
 )
+from ..fixtures_model_selection import y_cat_effect, exog_cat_effect
 
 from tqdm import tqdm
 from functools import partialmethod
@@ -507,6 +510,74 @@ def test_output_grid_search_forecaster_multiseries_ForecasterDirectMultiVariate_
             "alpha": [10.0, 0.1, 1.0, 0.1, 1.0, 10.0],
         },
         index=pd.RangeIndex(start=0, stop=6, step=1),
+    )
+
+    pd.testing.assert_frame_equal(results, expected_results)
+
+
+@pytest.mark.parametrize(
+    "estimator, expected_metric",
+    [
+        (
+            XGBRegressor(n_estimators=10, max_depth=2, random_state=123, verbosity=0),
+            [0.2673461097555846, 1.8144019420146484]
+        ),
+        (
+            HistGradientBoostingRegressor(
+                max_iter=10, max_depth=2, min_samples_leaf=3, random_state=123
+            ),
+            [1.7525082708447246, 3.1045279207624294]
+        ),
+    ],
+    ids=['XGBRegressor', 'HistGradientBoostingRegressor']
+)
+def test_output_grid_search_forecaster_multiseries_one_step_ahead_ForecasterDirectMultiVariate_categorical_set_params(
+    estimator, expected_metric
+):
+    """
+    Test output of grid_search_forecaster_multiseries with OneStepAheadFold and
+    a ForecasterDirectMultiVariate whose estimator configures the categorical
+    features with `set_params` (XGBoost and HistGradientBoosting). The
+    `set_params` of each candidate replaces the estimators of the forecaster
+    with clones, and the categorical configuration of the split must be
+    restored, otherwise the categorical feature is evaluated as numeric. The
+    expected metrics are the ones of `backtesting_forecaster_multiseries` with
+    `steps=1` and `refit=False` (up to 1e-7 with XGBoost).
+    """
+    series = pd.DataFrame(
+        {'l1': y_cat_effect.to_numpy(), 'l2': y_cat_effect.to_numpy()[::-1]},
+        index=y_cat_effect.index
+    )
+    forecaster = ForecasterDirectMultiVariate(
+        estimator=estimator, level='l1', lags=3, steps=1
+    )
+    cv = OneStepAheadFold(initial_train_size=40)
+
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore')
+        results = grid_search_forecaster_multiseries(
+            forecaster    = forecaster,
+            series        = series,
+            exog          = exog_cat_effect,
+            cv            = cv,
+            param_grid    = {'learning_rate': [0.1, 0.3]},
+            metric        = 'mean_absolute_error',
+            return_best   = False,
+            verbose       = False,
+            show_progress = False
+        )
+
+    expected_results = pd.DataFrame(
+        {
+            "levels": [['l1'], ['l1']],
+            "lags": [[1, 2, 3], [1, 2, 3]],
+            "lags_label": [[1, 2, 3], [1, 2, 3]],
+            "params": [{'learning_rate': 0.3}, {'learning_rate': 0.1}],
+            "mean_absolute_error": np.array(expected_metric),
+            "n_evaluated": [20, 20],
+            "learning_rate": np.array([0.3, 0.1]),
+        },
+        index=pd.RangeIndex(start=0, stop=2, step=1),
     )
 
     pd.testing.assert_frame_equal(results, expected_results)
