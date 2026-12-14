@@ -44,7 +44,7 @@ The main changes in this release are:
 
     + pandas 3: outputs use its default dtypes (`str` instead of `object` for text), and `tz_convert` drops calendar frequencies such as `'D'`, `'W'` or `'MS'`, so timezone-aware daily or weekly indexes need `freq='24h'` or `freq='168h'`. With <code>[ForecasterEquivalentDate]</code>, `offset=pd.offsets.Day(n)` on hourly timezone-aware data gives other predictions near a daylight saving time change, or a `ValueError` (`Cannot infer dst time` or `nonexistent time`): use `offset=24 * n`. See [pandas 2 and pandas 3](../faq/pandas-2-and-pandas-3.md).
 
-    + Saved forecasters: those saved with pandas 3 with `joblib`, `pickle` or `cloudpickle` and a `DatetimeIndex` do not load with pandas 2 (save them with `backend='skops'` to load them with pandas 2.3), and those saved with pandas 2 with these backends and a named time zone need `pytz` to load with pandas 3. Forecasters saved with numpy 1.x still load.
+    + Saved forecasters: those saved with pandas 3 with `joblib`, `pickle` or `cloudpickle` and a `DatetimeIndex` do not load with pandas 2 (save them with `backend='skops'` to load them with pandas 2.3), and those saved with pandas 2 with these backends and a named time zone need `pytz` to load with pandas 3. Forecasters saved with numpy 1.x still load. A <code>[ForecasterFoundation]</code> is saved without the weights that its adapter loads: the machine where it is loaded needs the backend and the weights in its cache, or a connection to download them.
 
     + <code>[load_forecaster]</code>: with `backend='skops'`, `trusted=True` no longer trusts every type in the file, only those of a skforecast forecaster: pass your own functions and classes, or estimators of other libraries, in a list (`trusted=[...]`). `trusted` with another backend raises a `ValueError` (remove it), and `backend='skops'` requires skops 0.14 or later.
 
@@ -259,6 +259,10 @@ The main changes in this release are:
 
 + Fixed two issues in <code>[ConformalIntervalCalibrator]</code>. `fit` learned NaN correction factors, without a warning, for a series with a missing true value or bound (for example, a gap in the backtesting predictions), so `transform` returned all its intervals as NaN, and `fit_coverage_` counted those rows as outside the interval: they are now left out, and series without any complete row raise a `ValueError`. And `transform` truncated the calibrated bounds to integers when the bounds had an integer dtype. ([#1571](https://github.com/skforecast/skforecast/pull/1571))
 
+*Save and load*
+
++ When <code>[save_forecaster]</code> failed (for example, with an object that cannot be serialized), it left a partial file that could not be loaded and overwrote the file saved before with the same name. The forecaster is now written to a temporary file that replaces the previous one only once it is complete. ([#1603](https://github.com/skforecast/skforecast/pull/1603))
+
 *Foundation models*
 
 + The `ImportError` of <code>[TabICLAdapter]</code> when `tabicl` is not installed suggested `pip install tabicl[forecast]`, which fails in zsh (the default shell of macOS). The package is now quoted: `pip install "tabicl[forecast]"`. ([#1588](https://github.com/skforecast/skforecast/pull/1588))
@@ -276,6 +280,8 @@ The main changes in this release are:
 + <code>[FoundationModel]</code> and <code>[get_model_info]</code> accepted Hugging Face repositories that share the prefix of an adapter but cannot be loaded by it (`Synthefy/Nori-Causal`, the ONNX exports of T0, `google/timesfm-2.5-200m-flax`...), which failed later when downloading the weights. They now raise a `ValueError` with the reason when the model is created. ([#1600](https://github.com/skforecast/skforecast/pull/1600))
 
 + <code>[ForecasterFoundation]</code> and <code>[bayesian_search_foundation]</code> discarded, without a warning, the model passed already loaded to <code>[FoundationModel]</code> (for example a fine-tuned model) and predicted with the weights of `model_id`. Their copies now share that model, without copying its weights, and two estimators sharing a TimesFM 2.5 model no longer use each other's compilation. ([#1601](https://github.com/skforecast/skforecast/pull/1601))
+
++ <code>[ForecasterFoundation]</code> saved after `predict` stored the weights that the adapter had loaded (hundreds of MB, up to 1.3 GB), and saving failed with TimesFM 2.5 and T0, as did `copy.deepcopy` with T0. These weights are no longer saved nor copied: they are loaded again on the first `predict` after loading. A model passed in `model` is still saved. ([#1603](https://github.com/skforecast/skforecast/pull/1603))
 
 *Display in notebooks and console*
 

@@ -1,6 +1,7 @@
 # Unit test TSICLAdapter
 # ==============================================================================
 import re
+import pickle
 import builtins
 import warnings
 from unittest.mock import MagicMock, patch
@@ -69,6 +70,21 @@ def test_TSICLAdapter_init_custom_params_stored():
     assert adapter.context_length == 512
     assert adapter.device == "cpu"
     assert adapter.allow_auto_download is False
+
+
+def test_TSICLAdapter_pickle_drops_resolved_device():
+    """
+    Test that the resolved device is not pickled, so that `device` is
+    resolved again on the machine where the adapter is loaded, and that the
+    adapter keeps it.
+    """
+    adapter = TSICLAdapter(model_id="taharnbl/TS-ICL", device="auto")
+    adapter._resolved_device = "cuda"
+
+    loaded = pickle.loads(pickle.dumps(adapter))
+
+    assert loaded._resolved_device is None
+    assert adapter._resolved_device == "cuda"
 
 
 # ==============================================================================

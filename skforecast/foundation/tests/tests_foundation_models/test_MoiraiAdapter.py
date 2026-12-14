@@ -142,6 +142,22 @@ def test_MoiraiAdapter_pickle_moves_module_saved_with_previous_versions_to_model
     assert "_module" not in vars(loaded)
 
 
+def test_MoiraiAdapter_pickle_drops_forecast_obj():
+    """
+    Test that the inference wrapper is not pickled, so that it is built again
+    on the first predict after loading, and that the adapter keeps it.
+    """
+    adapter = MoiraiAdapter(model_id="Salesforce/moirai-2.0-R-small", model=[1, 2])
+    forecast_obj = FakeMoirai2Forecast()
+    adapter._forecast_obj = forecast_obj
+
+    loaded = pickle.loads(pickle.dumps(adapter))
+
+    assert loaded._forecast_obj is None
+    assert loaded._model == [1, 2]
+    assert adapter._forecast_obj is forecast_obj
+
+
 # ==============================================================================
 # Tests MoiraiAdapter.get_params / set_params
 # ==============================================================================

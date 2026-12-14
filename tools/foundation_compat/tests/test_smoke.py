@@ -14,6 +14,7 @@ from skforecast.foundation import (
     get_model_info,
 )
 from skforecast.model_selection import TimeSeriesFold, backtesting_foundation
+from skforecast.utils import load_forecaster, save_forecaster
 
 CONTEXT_LENGTH = 64
 STEPS = 12
@@ -132,6 +133,24 @@ def test_predict_output_when_the_model_is_passed_by_the_user(model, backend_conf
     predictions = forecaster.predict(steps=STEPS)
 
     assert forecaster.estimator.adapter._model is backend
+    pd.testing.assert_frame_equal(predictions, expected)
+
+
+def test_save_and_load_forecaster_after_predict(model, tmp_path):
+    """
+    Test that a forecaster saved after predict is saved without the weights
+    loaded by the adapter (a small file), and that, once loaded, it loads
+    them again and predicts the same values.
+    """
+    forecaster = ForecasterFoundation(estimator=model)
+    forecaster.fit(series=series["series_1"])
+    expected = forecaster.predict(steps=STEPS)
+    file_name = tmp_path / "forecaster.joblib"
+    save_forecaster(forecaster=forecaster, file_name=str(file_name))
+    forecaster_loaded = load_forecaster(file_name=str(file_name), verbose=False)
+    predictions = forecaster_loaded.predict(steps=STEPS)
+
+    assert file_name.stat().st_size < 1_000_000
     pd.testing.assert_frame_equal(predictions, expected)
 
 

@@ -2,6 +2,7 @@
 # ==============================================================================
 import re
 import sys
+import pickle
 import types
 import warnings
 import pytest
@@ -576,6 +577,46 @@ def test_TimesFM25Adapter_predict_context_length_trims_history():
         exog=exog_p, quantiles=None
     )
     assert len(fake_model.last_inputs[0]) == context_length
+
+
+# ==============================================================================
+# Tests TimesFM25Adapter.__getstate__
+# ==============================================================================
+def test_TimesFM25Adapter_pickle_compiles_model_again_after_loading(monkeypatch):
+    """
+    Test that the copy of the model compiled by the adapter is not pickled,
+    and that the adapter compiles the model again on the first predict after
+    loading, with the `context_length` set after the model passed by the user
+    was compiled.
+    """
+    mock_timesfm = types.ModuleType("timesfm")
+    mock_timesfm.ForecastConfig = FakeTimesFM25ForecastConfig
+    monkeypatch.setitem(sys.modules, "timesfm", mock_timesfm)
+
+    adapter = make_adapter(context_length=40)
+    ctx, ctx_exog = prepare_fit_args(y)
+    adapter.fit(context=ctx, context_exog=ctx_exog)
+    adapter.set_params(context_length=20)
+    ctx_p, ctx_exog_p, exog_p = prepare_predict_args(adapter, steps=5)
+    adapter.predict(
+        steps=5, context=ctx_p, context_exog=ctx_exog_p,
+        exog=exog_p, quantiles=None
+    )
+
+    loaded = pickle.loads(pickle.dumps(adapter))
+
+    assert adapter._compiled_model is not None
+    assert loaded._compiled_model is None
+    assert loaded._recompile_pending is True
+
+    ctx_p, ctx_exog_p, exog_p = prepare_predict_args(loaded, steps=5)
+    loaded.predict(
+        steps=5, context=ctx_p, context_exog=ctx_exog_p,
+        exog=exog_p, quantiles=None
+    )
+
+    assert loaded._compiled_model.forecast_config.max_context == 20
+    assert loaded._recompile_pending is False
 
 
 # ==============================================================================

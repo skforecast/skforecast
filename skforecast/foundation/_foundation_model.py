@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 from typing import Any
+import copy
 import sys
 import warnings
 import numpy as np
@@ -134,7 +135,10 @@ class FoundationModel:
         model), used instead of loading the weights of `model_id`. Its type
         depends on the adapter (for example `BaseChronosPipeline` for
         Chronos-2): see the documentation of the adapter class. If `None`,
-        the adapter loads its weights on the first `predict`. It is not a
+        the adapter loads its weights on the first `predict`; these weights
+        are not saved with the forecaster (`save_forecaster`, pickle) nor
+        copied by `copy.deepcopy`, and are loaded again on the first
+        `predict` after loading or copying. `model` is not a
         parameter of `get_params`: copies made with `sklearn.base.clone`
         (such as the estimator of `ForecasterFoundation` and the copies of
         the hyperparameter search) share the same object, without copying
@@ -145,7 +149,8 @@ class FoundationModel:
         **Changed in version 0.28.0:** the copies share the object (before,
         they loaded the weights of `model_id`), and Chronos-2 and Moirai-2
         take it in `model` instead of `pipeline` and `module`, which are
-        deprecated.
+        deprecated. The weights loaded by the adapter are no longer saved
+        with the forecaster.
     past_only_exog : str, list, default None
         Names of the exogenous variables whose future values are not known
         in advance (past-only covariates), for example a sensor reading or
@@ -1862,6 +1867,36 @@ class FoundationModel:
         model.past_only_exog = clone(self.past_only_exog, safe=False)
 
         return model
+
+    def __getstate__(self) -> dict:
+        """
+        Return the state to pickle, without the weights loaded by the adapter.
+
+        Returns
+        -------
+        state : dict
+            Attributes of the object. If the adapter loaded its own backend,
+            the adapter is replaced by a shallow copy with `_model` set to
+            `None`, so that the weights are loaded again on the first
+            `predict` after loading.
+
+        Notes
+        -----
+        The object keeps its backend and predicts without loading the weights
+        again. The backend object passed by the user in `model` is kept.
+        `copy.deepcopy` also uses this state, so a deep copy loads the weights
+        of the adapter on its first `predict`.
+
+        """
+
+        user_model = self._get_user_model()
+        state = self.__dict__.copy()
+        if user_model is None and self.adapter._model is not None:
+            adapter = copy.copy(self.adapter)
+            adapter._model = None
+            state["adapter"] = adapter
+
+        return state
 
     def set_params(self, **params) -> FoundationModel:
         """

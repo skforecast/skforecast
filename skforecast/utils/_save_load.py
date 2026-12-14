@@ -6,18 +6,21 @@
 
 
 from __future__ import annotations
+import contextlib
 from copy import copy
 import dis
 from functools import partial
 import importlib
 import inspect
 import json
+import os
 from packaging.version import Version
 from pathlib import Path
 import re
 import sys
 import textwrap
 from typing import Any, Callable
+import uuid
 import warnings
 import zipfile
 import zoneinfo
@@ -1080,6 +1083,21 @@ def save_forecaster(
     -------
     None
 
+    Notes
+    -----
+    The forecaster is first written to a temporary file in the folder of
+    `file_name`, which replaces `file_name` only once it is complete: if
+    saving fails, no partial file is left, and a file saved before with the
+    same name is kept.
+
+    A `ForecasterFoundation` is saved without the weights that its adapter
+    loads: they are loaded again on the first `predict` after loading the
+    forecaster, so the machine where it is loaded needs the backend installed
+    and the weights in its cache, or a connection to download them (with the
+    credentials, for the models that require them). A model passed by the
+    user in the `model` argument of `FoundationModel` is saved with the
+    forecaster.
+
     """
 
     if backend not in _BACKEND_EXTENSIONS:
@@ -1097,13 +1115,8 @@ def save_forecaster(
     else:
         file_name = file_name.with_name(file_name.name + extension)
 
-    # Save forecaster
-    if backend == 'joblib':
-        joblib.dump(forecaster, filename=file_name)
-    elif backend == 'pickle':
-        with open(file_name, 'wb') as file:
-            pickle.dump(forecaster, file)
-    elif backend == 'cloudpickle':
+    # Checks that can fail, done before any file is created
+    if backend == 'cloudpickle':
         try:
             import cloudpickle
         except ImportError as exc:
@@ -1111,8 +1124,6 @@ def save_forecaster(
                 "'cloudpickle' is required for backend='cloudpickle' but is not "
                 "installed. Install it with: pip install cloudpickle"
             ) from exc
-        with open(file_name, 'wb') as file:
-            cloudpickle.dump(forecaster, file)
     elif backend == 'skops':
         unsupported_forecasters = {
             'ForecasterStats', 'ForecasterRnn', 'ForecasterFoundation'
@@ -1125,7 +1136,30 @@ def save_forecaster(
                 f"backend='joblib', 'pickle', or 'cloudpickle' instead."
             )
         skops_io = _import_skops_io()
-        skops_io.dump(_skops_decompose_forecaster(forecaster), file_name)
+        skops_forecaster = _skops_decompose_forecaster(forecaster)
+
+    # Save forecaster
+    # NOTE: The forecaster is written to a temporary file in the same folder,
+    # which replaces `file_name` only once it is complete, so that a failure
+    # leaves no partial file and keeps a file saved before with the same name
+    # (`os.replace` is atomic only within the same file system).
+    tmp_file_name = file_name.with_name(f"{file_name.name}.{uuid.uuid4().hex}.tmp")
+    file = open(tmp_file_name, 'xb')
+    try:
+        with file:
+            if backend == 'joblib':
+                joblib.dump(forecaster, filename=file)
+            elif backend == 'pickle':
+                pickle.dump(forecaster, file)
+            elif backend == 'cloudpickle':
+                cloudpickle.dump(forecaster, file)
+            else:
+                skops_io.dump(skops_forecaster, file)
+        os.replace(tmp_file_name, file_name)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            os.remove(tmp_file_name)
+        raise
 
     if backend != 'cloudpickle':
         if hasattr(forecaster, 'weight_func') and forecaster.weight_func is not None:
