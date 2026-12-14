@@ -317,6 +317,37 @@ propuesta es una foto por versión, no un servicio.
   each model and date of its run"), y la sección "How it was measured". La 4.2 pide, sin
   exigirlo, avisar a legal@h2o.ai antes de publicar: decisión de Javier. Siguen sin decir
   nada de publicar las de TimesFM 3.0, TabPFN-TS y TS-ICL.
+  Revisión completa del 2026-12-14 (los 16 checkpoints, texto de cada licencia descargado
+  del Hub ese día; no es un consejo legal). Ninguna licencia prohíbe publicar resultados.
+  - **Sin condiciones** (Apache-2.0, BSD-3-Clause): los tres checkpoints de Chronos-2,
+    TimesFM 2.5, TiRex-2, T0, Nori y TabICL. Los ficheros `LICENSE` de TiRex-2 y T0 son el
+    texto de Apache 2.0 sin añadidos.
+  - **Moirai 2.0** (CC-BY-NC-4.0): la restricción es sobre copiar y compartir los pesos
+    con fin comercial; publicar métricas no lo es.
+  - **TimeH2O**: permitido de forma expresa (4.1), condiciones cumplidas. Aviso opcional
+    a legal@h2o.ai (4.2).
+  - **ChakraTS**: permitido de forma expresa (sección 6), pero la 5.2 obliga a citar el
+    modelo con la cita de su ficha y a nombrarlo "ChakraTS-OS" con su tamaño
+    ("ChakraTS-OS-10M"). La página lo llama "ChakraTS" y no lleva la cita: pendiente.
+  - **TimesFM 3.0, TabPFN-TS, TS-ICL**: no hablan de publicar. Su "Non-Commercial
+    Purpose" es "testing, evaluation, or research" sin fin comercial; el "internal
+    benchmarking" es un ejemplo de una lista abierta ("This includes"), no un límite.
+    Las restricciones son sobre uso comercial o en producción y sobre distribuir el
+    modelo. Lectura: permitido mientras el benchmark no sea parte de un producto o
+    servicio de pago. La de TabPFN-TS añade que no está disponible para consumidores
+    (§ 13 BGB): quien la acepta declara que actúa con fines profesionales. La de TimesFM
+    3.0 no da permiso para usar nombres de Google (sin excepción para describir el
+    modelo); nombrarlo para identificarlo es uso descriptivo, sin logotipos.
+  - **Timestral** (MIT modificada): no limita el uso ni la publicación, pero no concede
+    ningún derecho si la empresa de quien lo usa, o su empleador, ingresa más de 20
+    millones de dólares al mes. Depende de quién ejecutó el benchmark: lo responde Javier.
+  - **ci-proto** (Apache 2.0 con sección 10): publicar resultados no es distribuir ni
+    ofrecer un producto que use los pesos, así que la sección 10 no se aplica a la
+    página. Sí podría aplicarse a skforecast como biblioteca que usa su código (frase de
+    atribución en la documentación y un aviso único a contact@continuousintelligence.co.uk):
+    es una cuestión del adaptador, no del benchmark, y hoy la documentación no lleva esa
+    frase.
+  - Ninguna licencia concede uso de logotipos; ni el catálogo ni el benchmark los usan.
 
 ### 5.6 Cómo sería la página
 
