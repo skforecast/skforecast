@@ -11,8 +11,7 @@ def _make_model(**kwargs):
     """
     Create a FoundationModel with a fake Chronos pipeline injected.
     """
-    m = FoundationModel("autogluon/chronos-2-small", **kwargs)
-    m.adapter.pipeline = FakePipeline()
+    m = FoundationModel("autogluon/chronos-2-small", model=FakePipeline(), **kwargs)
     return m
 
 

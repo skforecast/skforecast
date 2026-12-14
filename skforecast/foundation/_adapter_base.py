@@ -8,7 +8,11 @@
 # modify it only when the contract itself changes. To add a new backend,
 # subclass `_AdapterBase` in a module of its own inside `_adapters/`, declare
 # every class attribute in `_required_class_attributes`, and import the class
-# and register it in `_ADAPTER_REGISTRY` in `_adapters/__init__.py`.
+# and register it in `_ADAPTER_REGISTRY` in `_adapters/__init__.py`. Every
+# adapter accepts the backend object already loaded by the user in the
+# keyword argument `model`, stores it in `_model` (`None` until the lazy load)
+# and leaves it out of `get_params`: `FoundationModel` relies on that to pass
+# it to its clones.
 
 from __future__ import annotations
 from abc import ABC, abstractmethod
@@ -27,6 +31,14 @@ class _AdapterBase(ABC):
     Adapters only translate already-normalized per-series inputs into the
     backend call. Generic handling of the inputs belongs to `FoundationModel`,
     driven by the capability class attributes.
+
+    Every adapter accepts in `__init__` the keyword argument `model`, a
+    backend object already loaded by the user (for example a fine-tuned
+    model), stores it in the attribute `_model` and loads its own backend in
+    the same attribute, lazily, only when `_model` is `None`. `model` is not
+    returned by `get_params`: `FoundationModel` passes the object to its
+    clones itself, and detects that `set_params` discarded it when `_model`
+    no longer holds it.
 
     `requires_equal_length_context` (bool) declares whether the backend needs
     every series of a call to have the same context length. If `True`,
@@ -193,8 +205,8 @@ class _AdapterBase(ABC):
     @abstractmethod
     def get_params(self) -> dict:
         """
-        Return the adapter's constructor parameters, except the injected
-        backend object.
+        Return the adapter's constructor parameters, except the backend
+        object loaded by the user (`model`).
 
         Returns
         -------

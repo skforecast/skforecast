@@ -54,7 +54,9 @@ class ForecasterFoundation:
     Attributes
     ----------
     estimator : FoundationModel
-        A clone of the `FoundationModel` instance provided by the user.
+        A clone of the `FoundationModel` instance provided by the user. It
+        shares the model passed in `model` (for example a fine-tuned model),
+        if any, without copying its weights.
     model_id : str
         HuggingFace model ID. Delegates to `estimator.model_id`.
     context_ : dict

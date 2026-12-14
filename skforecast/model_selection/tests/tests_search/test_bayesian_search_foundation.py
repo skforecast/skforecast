@@ -14,6 +14,7 @@ from tqdm import tqdm
 
 from skforecast.exceptions import IgnoredArgumentWarning
 from skforecast.foundation import ForecasterFoundation, FoundationModel
+from skforecast.foundation._adapters import ChronosAdapter
 from skforecast.model_selection import (
     backtesting_foundation,
     bayesian_search_foundation,
@@ -183,6 +184,54 @@ def test_bayesian_search_foundation_single_series():
 
     # levels column contains the resolved level name
     assert all(lv == ["y"] for lv in results["levels"])
+
+
+def test_bayesian_search_foundation_uses_the_model_passed_by_the_user(monkeypatch):
+    """
+    Test that every trial of the search, run on copies of the forecaster
+    made by `deepcopy_forecaster` (not patched here), predicts with the
+    model passed by the user in `model`, without loading the weights of
+    `model_id`, and that the best parameters keep it.
+    """
+
+    def load_pipeline(self):
+        if self._model is None:
+            raise AssertionError("The weights of `model_id` were loaded.")
+
+    class CountingPipeline(FakePipeline):
+        calls = 0
+
+        def predict_quantiles(self, *args, **kwargs):
+            self.calls += 1
+            return super().predict_quantiles(*args, **kwargs)
+
+    monkeypatch.setattr(ChronosAdapter, "_load_pipeline", load_pipeline)
+    pipeline = CountingPipeline()
+    forecaster = ForecasterFoundation(
+        estimator=FoundationModel("autogluon/chronos-2-small", model=pipeline)
+    )
+    cv = TimeSeriesFold(steps=5, initial_train_size=40)
+
+    def search_space(trial):
+        return {
+            "context_length": trial.suggest_categorical("context_length", [24, 48])
+        }
+
+    results, _ = bayesian_search_foundation(
+        forecaster=forecaster,
+        series=y,
+        cv=cv,
+        search_space=search_space,
+        metric="mean_absolute_error",
+        n_trials=2,
+        return_best=True,
+        show_progress=False,
+    )
+
+    # 2 trials of 2 folds
+    assert pipeline.calls == 4
+    assert results["n_evaluated"].tolist() == [10, 10]
+    assert forecaster.estimator.adapter._model is pipeline
 
 
 # ==============================================================================

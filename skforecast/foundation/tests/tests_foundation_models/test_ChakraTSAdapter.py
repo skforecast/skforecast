@@ -732,8 +732,8 @@ def test_ForecasterFoundation_ChakraTS_predict_interval_and_quantiles_output(
     """
     Test that ForecasterFoundation maps the median and the bounds of an
     interval (also from a float coverage) to the right quantiles of ChakraTS,
-    and keeps the requested order in predict_quantiles. The model is injected after the
-    construction of the forecaster, which clones the estimator without it.
+    and keeps the requested order in predict_quantiles. The model passed in
+    `model` is shared with the clone of the estimator made by the forecaster.
     """
     y = pd.Series(
         [1.0, 2.0, 3.0, 4.0],
@@ -741,9 +741,8 @@ def test_ForecasterFoundation_ChakraTS_predict_interval_and_quantiles_output(
         name="y",
     )
     forecaster = ForecasterFoundation(
-        estimator=FoundationModel("yhatlabs/ChakraTS-OS-10M")
+        estimator=FoundationModel("yhatlabs/ChakraTS-OS-10M", model=FakeChakraTS())
     )
-    forecaster.estimator.adapter._model = FakeChakraTS()
     forecaster.fit(series=y)
 
     intervals = forecaster.predict_interval(steps=2, interval=interval)

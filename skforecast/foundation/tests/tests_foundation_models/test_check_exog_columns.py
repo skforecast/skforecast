@@ -314,7 +314,7 @@ def test_predict_ValueError_zero_shot_when_exog_without_context_exog():
     without `context_exog` raises ValueError from the column check, before
     reaching the adapter.
     """
-    m = FoundationModel("autogluon/chronos-2-small", pipeline=FakePipeline())
+    m = FoundationModel("autogluon/chronos-2-small", model=FakePipeline())
     future = pd.DataFrame(
         {"feat": [1.0, 2.0, 3.0]},
         index=pd.date_range(y.index[-1] + y.index.freq, periods=3, freq=y.index.freq),
@@ -330,7 +330,7 @@ def test_predict_check_exog_columns_only_for_requested_levels():
     `levels`: a series whose future exog column has no history does not raise
     when it is not among the requested levels.
     """
-    m = FoundationModel("autogluon/chronos-2-small", pipeline=FakePipeline())
+    m = FoundationModel("autogluon/chronos-2-small", model=FakePipeline())
     m.fit(series=y_wide, exog={"s1": exog_shared})
     future_idx = pd.date_range(
         y_wide.index[-1] + y_wide.index.freq, periods=3, freq=y_wide.index.freq
