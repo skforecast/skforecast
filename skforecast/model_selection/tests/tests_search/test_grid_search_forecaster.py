@@ -1,5 +1,6 @@
 # Unit test grid_search_forecaster
 # ==============================================================================
+import re
 import warnings
 import numpy as np
 import pandas as pd
@@ -16,7 +17,11 @@ from sklearn.preprocessing import StandardScaler
 from sklearn.ensemble import HistGradientBoostingRegressor
 from sklearn.tree import DecisionTreeRegressor
 from lightgbm import LGBMRegressor
-from skforecast.recursive import ForecasterRecursive, ForecasterRecursiveClassifier
+from skforecast.recursive import (
+    ForecasterRecursive,
+    ForecasterRecursiveClassifier,
+    ForecasterRecursiveMultiSeries
+)
 from skforecast.direct import ForecasterDirect
 from skforecast.model_selection import backtesting_forecaster
 from skforecast.model_selection._search import grid_search_forecaster
@@ -35,6 +40,30 @@ from ..fixtures_model_selection import predict_shifted
 tqdm.__init__ = partialmethod(tqdm.__init__, disable=True)  # hide progress bar
 
  
+def test_grid_search_forecaster_TypeError_when_forecaster_not_accepted():
+    """
+    Test TypeError is raised before the search when the forecaster is not
+    accepted by grid_search_forecaster, naming the function to use. Before,
+    the error of each candidate was skipped and the results were empty.
+    """
+    forecaster = ForecasterRecursiveMultiSeries(estimator=Ridge(), lags=3)
+    cv = TimeSeriesFold(steps=3, initial_train_size=len(y) - 12)
+
+    err_msg = re.escape(
+        "`grid_search_forecaster` does not accept a "
+        "`ForecasterRecursiveMultiSeries`. Use "
+        "`grid_search_forecaster_multiseries` instead."
+    )
+    with pytest.raises(TypeError, match=err_msg):
+        grid_search_forecaster(
+            forecaster = forecaster,
+            y          = y,
+            cv         = cv,
+            param_grid = {'alpha': [0.1, 1]},
+            metric     = 'mean_absolute_error'
+        )
+
+
 def test_output_grid_search_forecaster_ForecasterRecursive_with_mocked():
     """
     Test output of grid_search_forecaster in ForecasterRecursive with mocked

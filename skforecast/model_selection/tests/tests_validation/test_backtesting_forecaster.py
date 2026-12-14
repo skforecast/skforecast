@@ -51,12 +51,6 @@ def test_backtesting_forecaster_TypeError_when_forecaster_not_supported_types():
                     estimator = Ridge(random_state=123),
                     lags      = 2
                  )
-    forecaters_allowed = [
-        'ForecasterRecursive', 
-        'ForecasterDirect',
-        'ForecasterEquivalentDate',
-        'ForecasterRecursiveClassifier'
-    ]
     cv = TimeSeriesFold(
             steps                 = 3,
             initial_train_size    = len(y[:-12]),
@@ -69,9 +63,9 @@ def test_backtesting_forecaster_TypeError_when_forecaster_not_supported_types():
             return_all_indexes    = False,
         )
     err_msg = re.escape(
-        f"`forecaster` must be of type {forecaters_allowed}. For all other "
-        f"types of forecasters use the other functions available in the "
-        f"`model_selection` module."
+        "`backtesting_forecaster` does not accept a "
+        "`ForecasterRecursiveMultiSeries`. Use "
+        "`backtesting_forecaster_multiseries` instead."
     )
     
     with pytest.raises(TypeError, match = err_msg):
