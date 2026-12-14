@@ -158,6 +158,9 @@ ForecasterRnn(
 ```python
 FoundationModel(
     model_id,                  # str (required), e.g. 'autogluon/chronos-2-small'
+    model=None,                # object, keyword-only: backend already loaded by the
+                               #   user (e.g. fine-tuned), used instead of the weights
+                               #   of model_id; shared with clones, not in get_params
     past_only_exog=None,       # str | list[str], keyword-only: exog columns whose
                                #   future values are not known in advance
     **kwargs,                  # Forwarded to the resolved adapter. Common keys:

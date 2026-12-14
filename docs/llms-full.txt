@@ -545,6 +545,7 @@ Key points:
 - `predict(..., context=...)` lets you override the stored context (used internally by backtesting).
 - Use `backtesting_foundation` (not `backtesting_forecaster`) to evaluate a `ForecasterFoundation`. It deep-copies `cv` and forces `refit=True`, `fixed_train_size=False`, so the context window expands with each fold up to `context_length`; no weights are ever trained. Passing a `cv` with `refit=True` or `fixed_train_size=False` raises an `IgnoredArgumentWarning` that only says so: when the same `cv` is shared with trained models to compare them, pass `suppress_warnings=True`.
 - Use `bayesian_search_foundation` (not `bayesian_search_forecaster`) to tune inference-time parameters such as `context_length`. Only `TimeSeriesFold` is supported.
+- A model already loaded by the user (for example a fine-tuned one) is passed with `FoundationModel(model_id, model=loaded_model)` on every adapter (`pipeline` on Chronos-2 and `module` on Moirai-2 are deprecated aliases until 0.30.0). `ForecasterFoundation`, `backtesting_foundation` and `bayesian_search_foundation` share the same object, without copying or reloading weights; its PyTorch module (the object or its `model` attribute) is set to evaluation mode before predicting, and a `set_params` that forces a model reload discards it with an `IgnoredArgumentWarning`.
 - Loading a model whose weights are released under a license that restricts commercial use (TimesFM 3.0, Moirai-2, TabPFN-TS, TS-ICL, Timestral, TimeH2O, ChakraTS) raises a `LicenseWarning` naming the license and a link to the model card; review the link, since terms vary (e.g. TabPFN-TS permits commercial use under an enterprise license; Timestral grants no rights to companies above USD 20 million of monthly revenue; the TimeH2O license excludes commercial use and also production use, even when it is not commercial). Absence of the warning does not guarantee a model's license is unrestricted. Suppress it like any other skforecast warning (`suppress_warnings=True` or `warnings.simplefilter`).
 - At predict time, the columns of the future `exog` are validated per series against the historical exog (the one passed to `fit`, or `context_exog`). A future column with no historical values raises a `ValueError`, and so does a column that is numeric (or boolean) in the historical exog and text in the future `exog` of the same series, or the other way round (a `category` column counts as the type of its categories). A historical column with no future values is a past-only covariate: used as such when `forecaster.supports_past_only_covariates` is `True` (Chronos-2, TS-ICL, TimesFM 3.0, Timestral, TiRex-2, ChakraTS, ci-proto), ignored otherwise (TabICL, TabPFN-TS, TFC-T0, Nori, TimeH2O): the forecast is then the same as without that column. If the column is not declared in `past_only_exog`, a `MissingExogWarning` is issued, since its future values may have been forgotten.
 - Exog timestamps missing from the context or from the forecast horizon are filled with NaN, with a `MissingValuesWarning`. A boolean exog column with missing timestamps (or an `object` column with only booleans and missing values) is passed to the model as numbers (1.0, 0.0 and NaN), not as a categorical column.
@@ -2786,7 +2787,7 @@ automatically to the last `context_length` observations.
 4. **Requesting unsupported quantiles**: only the adapters with `any` in the column "Quantiles" accept arbitrary levels; the others raise a `ValueError` outside their fixed levels.
 5. **Large model downloads**: first call can be slow; consider using smaller variants (`*-small`) for experimentation.
 6. **Forgetting to install the backend**: each foundation model requires its own library (see [Installation](#installation)). Install only the one(s) you need.
-7. **Tuning a parameter that forces a model reload**: `model_id` and device/dtype arguments reload the model on every trial, and `context_length` does the same on Moirai-2, TabICL and TabPFN-TS (on TimesFM 2.5 it only recompiles the loaded model; TimesFM 3.0 is unaffected). Full matrix: [references/adapters-common.md](references/adapters-common.md).
+7. **Tuning a parameter that forces a model reload**: `model_id` and device/dtype arguments reload the model on every trial, and `context_length` does the same on TabICL and TabPFN-TS (TimesFM 2.5 and Moirai-2 keep the loaded weights; TimesFM 3.0 is unaffected). Full matrix: [references/adapters-common.md](references/adapters-common.md).
 8. **Passing categorical covariates to an adapter that does not accept them**: only the adapters with `categorical` in the column "Exog" take non-numeric columns natively; the others need numeric covariates (most raise a `ValueError` otherwise). `ForecasterFoundation` has no `transformer_exog`, so encode categoricals as numbers in `exog` before passing it to `fit` and `predict`.
 9. **Passing a future `exog` column that was not in the historical exog** (`fit` without that column, or `context` without `context_exog`): `ValueError` on every adapter. Pass the same columns to `fit` (or `context_exog`) and to `predict`.
 10. **Not declaring the exog columns that are not known in advance**: predicting without their future values issues a `MissingExogWarning`, and a backtest gives their future values to the model, so its metric is too optimistic. Declare them in `past_only_exog` of `FoundationModel`. Only the adapters with `past` in the column "Exog" use them; the others ignore them (`IgnoredArgumentWarning` when they are declared) and the forecast is the same as without those columns.
@@ -2844,7 +2845,7 @@ Read this file with `adapters-common.md`, which applies to every adapter: tunabl
 | Parameter        | Type    | Default  | Description                                                                    |
 |------------------|---------|----------|--------------------------------------------------------------------------------|
 | `model_id`       | str     | —        | HuggingFace model ID (e.g. `autogluon/chronos-2-small`).                       |
-| `pipeline`       | object  | `None`   | Pre-loaded `BaseChronosPipeline`. If `None`, loaded lazily on first `predict`. |
+| `model`          | object  | `None`   | Pre-loaded `BaseChronosPipeline` (e.g. fine-tuned). If `None`, loaded lazily on first `predict`. Before 0.28.0 `pipeline`, deprecated. |
 | `context_length` | int     | `8192`   | Max historical observations kept as context.                                   |
 | `predict_kwargs` | dict    | `None`   | Extra kwargs forwarded to the pipeline's `predict_quantiles`.                  |
 | `device_map`     | str     | `'auto'` | Device placement: `'auto'` (CUDA > MPS > CPU), `'cuda'`, `'mps'`, `'cpu'`.     |
@@ -2852,6 +2853,26 @@ Read this file with `adapters-common.md`, which applies to every adapter: tunabl
 | `cross_learning` | bool    | `False`  | If `True`, shares information across series in multi-series batches.           |
 
 `cross_learning` is ignored in single-series mode.
+
+**Fine-tuned model**: `Chronos2Pipeline.fit` fine-tunes a copy of the model and returns a new pipeline, which is passed in `model` (see "A model loaded by the user" in `adapters-common.md`). `model_id` names the checkpoint it comes from; the forecaster predicts with `finetuned`, not with those weights.
+
+```python
+from chronos import BaseChronosPipeline
+from skforecast.foundation import FoundationModel, ForecasterFoundation
+
+pipeline = BaseChronosPipeline.from_pretrained(
+    "autogluon/chronos-2-small", device_map="cpu"
+)
+finetuned = pipeline.fit(
+    inputs=[y_train.to_numpy()], prediction_length=12, num_steps=100,
+    output_dir="chronos2_finetuned",  # checkpoints written by the backend
+)
+
+estimator = FoundationModel("autogluon/chronos-2-small", model=finetuned)
+forecaster = ForecasterFoundation(estimator=estimator)
+forecaster.fit(series=y_train)
+predictions = forecaster.predict(steps=12)
+```
 
 ---
 ### Reference: adapter-ciproto
@@ -2901,7 +2922,7 @@ Read this file with `adapters-common.md`, which applies to every adapter: tunabl
 | Parameter        | Type | Default  | Description                                                              |
 |------------------|------|----------|--------------------------------------------------------------------------|
 | `model_id`       | str  | —        | HuggingFace model ID (e.g. `Salesforce/moirai-2.0-R-small`).             |
-| `module`         | obj  | `None`   | Pre-loaded `Moirai2Module`. If `None`, loaded lazily.                    |
+| `model`          | obj  | `None`   | Pre-loaded `Moirai2Module`. If `None`, loaded lazily. Before 0.28.0 `module`, deprecated. |
 | `context_length` | int  | `2048`   | Max historical observations kept as context.                             |
 | `device`         | str  | `'auto'` | Device placement: `'auto'` (CUDA, otherwise CPU), `'cuda'`, `'cpu'`. MPS is not supported by uni2ts: `'mps'` (or `'auto'` on Apple Silicon without CUDA) falls back to CPU with a warning. |
 
@@ -3048,12 +3069,12 @@ Read this file with `adapters-common.md`, which applies to every adapter: tunabl
 | Parameter                | Type | Default | Description                                                         |
 |--------------------------|------|---------|---------------------------------------------------------------------|
 | `model_id`               | str  | —       | HuggingFace model ID (e.g. `google/timesfm-2.5-200m-pytorch`). Must start with `google/timesfm-2.5`; any other id raises `ValueError`. |
-| `model`                  | obj  | `None`  | Pre-loaded, already-compiled model. If `None`, loaded lazily. |
+| `model`                  | obj  | `None`  | Pre-loaded model, compiled or not; it is not modified. If `None`, loaded lazily. |
 | `context_length`         | int  | `512`   | Max historical observations kept as context. |
 | `max_horizon`            | int  | `512`   | Max forecast horizon. `predict(steps=...)` must be ≤ this. |
 | `forecast_config_kwargs` | dict | `None`  | Extra kwargs forwarded to `timesfm.ForecastConfig` at compile time. |
 
-The model is compiled lazily for the exact requested `steps` (up to `max_horizon`) to avoid unnecessary decode iterations. Changing `context_length`, `max_horizon` or `forecast_config_kwargs` with `set_params` recompiles the loaded model on the next `predict` without loading the weights again. TimesFM 2.5 weights have no non-commercial restriction, so no `LicenseWarning` is raised.
+The model is compiled lazily for the exact requested `steps` (up to `max_horizon`) to avoid unnecessary decode iterations. Changing `context_length`, `max_horizon` or `forecast_config_kwargs` with `set_params` recompiles the loaded model on the next `predict` without loading the weights again. A model passed in `model` and already compiled for enough steps is used as is; otherwise the adapter compiles its own copy, which shares the weights, so estimators sharing the model do not change each other's compilation. A clone of the estimator starts again from the model as passed, so a model compiled by the user keeps its own compilation in the clones (and in the trials of a search) unless a compilation parameter changes on them: to search `context_length`, `max_horizon` or `forecast_config_kwargs`, pass the model uncompiled. TimesFM 2.5 weights have no non-commercial restriction, so no `LicenseWarning` is raised.
 
 ---
 ### Reference: adapter-timesfm3
@@ -3204,7 +3225,9 @@ in use.
 
 ## Tunable Parameters and Model Reload Cost
 
-The parameters that can be changed after construction (via `set_params`, and therefore searched with `bayesian_search_foundation`) are exactly the keys returned by each adapter's `get_params()`. Any other key raises `ValueError`. `FoundationModel.set_params` (and `ForecasterFoundation.set_params`) also accepts `past_only_exog`, which is not searchable: `bayesian_search_foundation` takes it from the forecaster and applies it to every trial. Note that `model` / `pipeline` / `module` are constructor-only and are **not** settable.
+The parameters that can be changed after construction (via `set_params`, and therefore searched with `bayesian_search_foundation`) are exactly the keys returned by each adapter's `get_params()`. Any other key raises `ValueError`. `FoundationModel.set_params` (and `ForecasterFoundation.set_params`) also accepts `past_only_exog`, which is not searchable: `bayesian_search_foundation` takes it from the forecaster and applies it to every trial. Note that `model` is constructor-only and is **not** settable.
+
+**A model loaded by the user** (for example a fine-tuned model) is passed in `model` on every adapter: `FoundationModel(model_id, model=finetuned_model)`. Chronos-2 and Moirai-2 took it in `pipeline` and `module`, deprecated since 0.28.0 (`FutureWarning`, removed in 0.30.0). The object is shared, not copied, with the clone made by `ForecasterFoundation` and with the copies of `bayesian_search_foundation`, so every trial predicts with it without loading weights. A `set_params` call (or a searched parameter) that forces a model reload (last column of the table) discards it with an `IgnoredArgumentWarning`, and the adapter loads its own weights. `FoundationModel` sets its PyTorch module (the object itself or its `model` attribute, as in Chronos-2 and TimesFM) to evaluation mode before predicting (it stays so in your own code), and `save_forecaster` saves it with the forecaster.
 
 Being accepted is not the same as being worth searching. Most adapters expose runtime settings that cannot improve accuracy: `device`, `device_map`, `torch_dtype`, `batch_size`, `mode` (local vs cloud inference), `show_progress`, `allow_auto_download`, and `max_horizon` (a ceiling only, the TimesFM model is recompiled for the requested `steps` regardless). Keep these fixed. `model_id` (and `checkpoint_version` on TS-ICL) does change accuracy, but it selects a different pre-trained model, so compare those with separate searches instead of mixing them into one search space.
 
@@ -3213,7 +3236,7 @@ Being accepted is not the same as being worth searching. Most adapters expose ru
 | ChronosAdapter | `model_id`, `cross_learning`, `context_length`, `device_map`, `torch_dtype`, `predict_kwargs` | `context_length`, `cross_learning`, (`predict_kwargs`) | `model_id`, `device_map`, `torch_dtype` |
 | TimesFM25Adapter | `model_id`, `context_length`, `max_horizon`, `forecast_config_kwargs` | `context_length`, (`forecast_config_kwargs`) | `model_id` (the others only recompile the loaded model) |
 | TimesFM3Adapter | `model_id`, `context_length`, `device`, `predict_kwargs` | `context_length`, (`predict_kwargs`) | `model_id`, `device` |
-| MoiraiAdapter | `model_id`, `context_length`, `device` | `context_length` | **all of them** |
+| MoiraiAdapter | `model_id`, `context_length`, `device` | `context_length` | `model_id`, `device` (`context_length` only rebuilds the inference wrapper) |
 | TabICLAdapter | `model_id`, `context_length`, `point_estimate`, `tabicl_config`, `temporal_features`, `show_progress` | `context_length`, `point_estimate`, `temporal_features`, (`tabicl_config`) | all except `show_progress` |
 | TabPFNAdapter | `model_id`, `context_length`, `mode`, `point_estimate`, `tabpfn_model_config`, `temporal_features`, `show_progress` | `context_length`, `point_estimate`, `temporal_features`, (`tabpfn_model_config`) | all except `show_progress` |
 | T0Adapter | `model_id`, `context_length`, `device_map`, `torch_dtype` | `context_length` | `model_id`, `device_map`, `torch_dtype` |
@@ -3229,8 +3252,8 @@ Parameters in parentheses are backend passthrough dicts: they can hold quality-r
 
 Two consequences that matter when tuning:
 
-- **`context_length` is not uniformly cheap.** It reloads the model on Moirai-2, TabICL and TabPFN-TS; on TimesFM 2.5 it only recompiles the loaded model (no reload); it is free on Chronos-2, TimesFM 3.0, T0, TS-ICL, Nori, Timestral, TiRex-2, TimeH2O, ChakraTS and ci-proto.
-- **Reset only on change.** All foundation adapters compare the old and new values first (via the shared `set_params` helper), so re-sampling an identical value never triggers a reload. A reload happens only when a reload-triggering key is set to a genuinely new value, for example sampling a different `context_length` on Moirai-2, TabICL or TabPFN-TS.
+- **`context_length` is not uniformly cheap.** It reloads the model on TabICL and TabPFN-TS; on TimesFM 2.5 it only recompiles the loaded model and on Moirai-2 it only rebuilds the inference wrapper (no reload); it is free on Chronos-2, TimesFM 3.0, T0, TS-ICL, Nori, Timestral, TiRex-2, TimeH2O, ChakraTS and ci-proto.
+- **Reset only on change.** All foundation adapters compare the old and new values first (via the shared `set_params` helper), so re-sampling an identical value never triggers a reload. A reload happens only when a reload-triggering key is set to a genuinely new value, for example sampling a different `context_length` on TabICL or TabPFN-TS.
 
 `model_id` forces a reload on every adapter except `TSICLAdapter`, where the checkpoint is selected by `checkpoint_version` instead.
 
@@ -4732,7 +4755,7 @@ accuracy. `model_id` and `checkpoint_version` do, but they select a different
 pre-trained model — compare those with separate searches.
 
 Cost warning: `model_id` and device/dtype arguments force a full model reload,
-and `context_length` does too on TimesFM 2.5 (but not TimesFM 3.0), Moirai-2, TabICL and TabPFN-TS.
+and `context_length` does too on TabICL and TabPFN-TS.
 Full matrix: the `foundation-forecasting` skill
 (`references/adapters-common.md`).
 
@@ -7480,6 +7503,9 @@ ForecasterRnn(
 ```python
 FoundationModel(
     model_id,                  # str (required), e.g. 'autogluon/chronos-2-small'
+    model=None,                # object, keyword-only: backend already loaded by the
+                               #   user (e.g. fine-tuned), used instead of the weights
+                               #   of model_id; shared with clones, not in get_params
     past_only_exog=None,       # str | list[str], keyword-only: exog columns whose
                                #   future values are not known in advance
     **kwargs,                  # Forwarded to the resolved adapter. Common keys:
