@@ -15,7 +15,7 @@ from sklearn.ensemble import RandomForestRegressor
 from sklearn.linear_model import Ridge
 from sklearn.metrics import mean_absolute_error, r2_score
 from sklearn.preprocessing import StandardScaler
-from skforecast.recursive import ForecasterRecursiveMultiSeries
+from skforecast.recursive import ForecasterRecursive, ForecasterRecursiveMultiSeries
 from skforecast.direct import ForecasterDirectMultiVariate
 from skforecast.model_selection import backtesting_forecaster_multiseries
 from skforecast.model_selection import bayesian_search_forecaster_multiseries
@@ -73,6 +73,34 @@ series_short_one_point = {
     'l2': series_short['l2'],
     'short': pd.Series(5 + np.arange(6) % 3, index=index_short[40:46], dtype=float),
 }
+
+
+def test_bayesian_search_forecaster_multiseries_TypeError_when_forecaster_not_accepted():
+    """
+    Test TypeError is raised before the search when the forecaster is not
+    accepted by bayesian_search_forecaster_multiseries, naming the function to
+    use. Before, the error of each trial was skipped and the results were
+    empty.
+    """
+    forecaster = ForecasterRecursive(estimator=Ridge(), lags=3)
+    cv = TimeSeriesFold(steps=3, initial_train_size=len(series_wide_range) - 12)
+
+    def search_space(trial):
+        return {'alpha': trial.suggest_float('alpha', 0.1, 1)}
+
+    err_msg = re.escape(
+        "`bayesian_search_forecaster_multiseries` does not accept a "
+        "`ForecasterRecursive`. Use `bayesian_search_forecaster` instead."
+    )
+    with pytest.raises(TypeError, match=err_msg):
+        bayesian_search_forecaster_multiseries(
+            forecaster   = forecaster,
+            series       = series_wide_range,
+            cv           = cv,
+            search_space = search_space,
+            metric       = 'mean_absolute_error',
+            n_trials     = 2
+        )
 
 
 def test_TypeError_bayesian_search_forecaster_multiseries_when_cv_not_valid():

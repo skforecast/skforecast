@@ -203,6 +203,8 @@ predictions = forecaster.predict(steps=10, exog=exog_test)
 
 ## Wrong Backtesting Function
 
+Every function of `model_selection` raises a `TypeError` that names the one to use, for example: `` `backtesting_forecaster` does not accept a `ForecasterStats`. Use `backtesting_stats` instead. ``
+
 ```python
 # ❌ WRONG: using backtesting_forecaster with ForecasterStats
 from skforecast.model_selection import backtesting_forecaster
@@ -223,6 +225,8 @@ backtesting_forecaster_multiseries(
 ```
 
 ## Wrong Search Function
+
+The searches raise the same `TypeError` before evaluating any candidate. When the forecaster has no search of that kind, it names the ones it has: `` `bayesian_search_forecaster` does not accept a `ForecasterStats`, and `ForecasterStats` has no bayesian search. Use `grid_search_stats` or `random_search_stats` instead. ``
 
 ```python
 # ❌ WRONG: grid_search_forecaster with ForecasterStats

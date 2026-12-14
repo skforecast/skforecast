@@ -70,11 +70,8 @@ def test_backtesting_forecaster_multiseries_TypeError_when_forecaster_not_a_fore
             fixed_train_size   = False
          )
     err_msg = re.escape(
-        "`forecaster` must be of type ['ForecasterRecursiveMultiSeries', "
-        "'ForecasterDirectMultiVariate', 'ForecasterRnn'], for all "
-        "other types of forecasters use the functions "
-        "available in the `model_selection` module. "
-        f"Got {type(forecaster).__name__}"
+        "`backtesting_forecaster_multiseries` does not accept a "
+        "`ForecasterRecursive`. Use `backtesting_forecaster` instead."
     )
     with pytest.raises(TypeError, match = err_msg):
         backtesting_forecaster_multiseries(

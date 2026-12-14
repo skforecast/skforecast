@@ -58,8 +58,8 @@ def test_TypeError_bayesian_search_foundation_wrong_forecaster_type():
         return {"context_length": trial.suggest_categorical("context_length", [24, 48])}
 
     err_msg = re.escape(
-        "`forecaster` must be a `ForecasterFoundation` instance. "
-        "Got ForecasterRecursive."
+        "`bayesian_search_foundation` does not accept a "
+        "`ForecasterRecursive`. Use `bayesian_search_forecaster` instead."
     )
     with pytest.raises(TypeError, match=err_msg):
         bayesian_search_foundation(
