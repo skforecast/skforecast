@@ -208,6 +208,13 @@ def get_model_info(model_id: str) -> FoundationModelInfo:
         Capabilities and requirements of `model_id`. The license fields and
         `weights_repo_id` are resolved for this specific `model_id`.
 
+    Raises
+    ------
+    ValueError
+        If no adapter serves `model_id`, or if `model_id` shares the prefix of
+        an adapter but its weights cannot be loaded by it (for example, an
+        ONNX export).
+
     """
 
     if not isinstance(model_id, str):

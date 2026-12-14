@@ -179,14 +179,14 @@ def test_ChronosAdapter_device_map_stored_in_get_params(device_map):
 def test_ChronosAdapter_set_params_device_map_resets_pipeline():
     """
     Test that changing device_map via set_params resets the cached
-    _pipeline to None.
+    _model to None.
     """
     adapter = ChronosAdapter(
-        model_id="autogluon/chronos-2-small", pipeline=FakePipeline()
+        model_id="autogluon/chronos-2-small", model=FakePipeline()
     )
-    assert adapter._pipeline is not None
+    assert adapter._model is not None
     adapter.set_params(device_map="cpu")
-    assert adapter._pipeline is None
+    assert adapter._model is None
     assert adapter.device_map == "cpu"
 
 
@@ -243,7 +243,7 @@ def test_ChronosAdapter_predict_full_pipeline_with_device_map():
     """
     adapter = ChronosAdapter(
         model_id="autogluon/chronos-2-small",
-        pipeline=FakePipeline(),
+        model=FakePipeline(),
         device_map="cpu",
     )
     ctx, ctx_exog = prepare_fit_args(y)
@@ -289,14 +289,14 @@ def test_MoiraiAdapter_device_stored_in_get_params(device):
 
 def test_MoiraiAdapter_set_params_device_resets_forecast_obj():
     """
-    Test that changing device via set_params resets _module and
+    Test that changing device via set_params resets _model and
     _forecast_obj to None.
     """
     adapter = MoiraiAdapter(model_id="Salesforce/moirai-2.0-R-small")
-    adapter._module = MagicMock()
+    adapter._model = MagicMock()
     adapter._forecast_obj = FakeMoirai2Forecast()
     adapter.set_params(device="cpu")
-    assert adapter._module is None
+    assert adapter._model is None
     assert adapter._forecast_obj is None
     assert adapter.device == "cpu"
 
@@ -315,7 +315,7 @@ def test_MoiraiAdapter_ensure_forecast_obj_calls_to_with_resolved_device():
 
     adapter = MoiraiAdapter(
         model_id="Salesforce/moirai-2.0-R-small",
-        module=mock_module,
+        model=mock_module,
         device="cuda",
     )
 
@@ -363,7 +363,7 @@ def test_MoiraiAdapter_ensure_forecast_obj_mps_falls_back_to_cpu(device):
 
     adapter = MoiraiAdapter(
         model_id="Salesforce/moirai-2.0-R-small",
-        module=mock_module,
+        model=mock_module,
         device=device,
     )
 

@@ -29,6 +29,19 @@ def test_get_model_info_ValueError_when_no_adapter_matches_model_id():
         get_model_info(model_id="unknown/my-model")
 
 
+def test_get_model_info_ValueError_when_model_id_is_not_supported():
+    """
+    Test that get_model_info raises the same ValueError as FoundationModel
+    when `model_id` matches a registered prefix but cannot be loaded.
+    """
+    err_msg = re.escape(
+        "Model 'Synthefy/Nori-Causal' is not supported: it is a causal "
+        "discovery model"
+    )
+    with pytest.raises(ValueError, match=err_msg):
+        get_model_info(model_id="Synthefy/Nori-Causal")
+
+
 def test_get_model_info_ValueError_when_no_license_is_registered(monkeypatch):
     """
     Test that get_model_info raises a ValueError when the adapter is

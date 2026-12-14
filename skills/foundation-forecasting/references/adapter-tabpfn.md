@@ -13,7 +13,7 @@ Read this file with `adapters-common.md`, which applies to every adapter: tunabl
 | `model`               | object | `None`     | Pre-instantiated `TabPFNTSPipeline`. If `None`, created on the first prediction. |
 | `context_length`      | int    | `32768`    | Max historical observations kept as context. Lower (e.g. 4096) for faster inference. |
 | `mode`                | str    | `'local'`  | `'local'` (on-device inference, CUDA > MPS > CPU) or `'client'` (Prior Labs cloud API, no GPU needed). |
-| `point_estimate`      | str    | `'median'` | Ensemble aggregation for the point forecast: `'mean'`, `'median'` or `'mode'`.   |
+| `point_estimate`      | str    | `'median'` | Ensemble aggregation for the point forecast: `'mean'`, `'median'` or `'mode'`. Also `pred` of `predict_interval` and `backtesting_foundation`. |
 | `tabpfn_model_config` | dict   | `None`     | Extra configuration passed to the underlying TabPFN regressor (e.g. `model_path`, `device`). |
 | `temporal_features`   | list   | `None`     | `FeatureGenerator` instances applied before inference. `None` = TabPFN-TS defaults; `[]` = disable all. |
 | `show_progress`       | bool   | `False`    | Show the backend progress bar during inference.                                  |

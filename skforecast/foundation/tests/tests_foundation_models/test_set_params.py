@@ -3,10 +3,12 @@
 import re
 import warnings
 import pytest
+from sklearn.base import clone
 from skforecast.exceptions import IgnoredArgumentWarning
 from skforecast.foundation._foundation_model import FoundationModel
 from .fixtures_adapters import y, exog
 from .fixtures_chronos import FakePipeline
+from .fixtures_timesfm import FakeTimesFM25Model
 
 
 # Tests set_params
@@ -14,16 +16,18 @@ from .fixtures_chronos import FakePipeline
 def test_set_params_model_id_resets_pipeline():
     """
     Test that set_params(model_id=...) updates model_id on the adapter
-    and resets the cached pipeline.
+    and resets the cached pipeline, warning that the pipeline passed by the
+    user is discarded.
     """
-    m = FoundationModel("autogluon/chronos-2-small", pipeline=FakePipeline())
-    assert m.adapter._pipeline is not None
+    m = FoundationModel("autogluon/chronos-2-small", model=FakePipeline())
+    assert m.adapter._model is not None
 
-    m.set_params(model_id="autogluon/chronos-2-large")
+    with pytest.warns(IgnoredArgumentWarning, match="has been discarded"):
+        m.set_params(model_id="autogluon/chronos-2-large")
 
     assert m.adapter.model_id == "autogluon/chronos-2-large"
     assert m.model_id == "autogluon/chronos-2-large"
-    assert m.adapter._pipeline is None
+    assert m.adapter._model is None
     assert m.is_fitted is False
 
 
@@ -50,10 +54,10 @@ def test_set_params_non_pipeline_key_no_reset():
     Test that set_params with a non-pipeline key (cross_learning) does
     not reset the cached pipeline.
     """
-    m = FoundationModel("autogluon/chronos-2-small", pipeline=FakePipeline())
+    m = FoundationModel("autogluon/chronos-2-small", model=FakePipeline())
     m.set_params(cross_learning=True)
     assert m.adapter.cross_learning is True
-    assert m.adapter._pipeline is not None
+    assert m.adapter._model is not None
     assert m.is_fitted is False
 
 
@@ -90,7 +94,7 @@ def test_set_params_resets_fitted_state_and_metadata():
     Test that set_params resets is_fitted, fit_date, and all metadata
     attributes to their initial state after a model has been fitted.
     """
-    m = FoundationModel("autogluon/chronos-2-small", pipeline=FakePipeline())
+    m = FoundationModel("autogluon/chronos-2-small", model=FakePipeline())
     m.fit(series=y, exog=exog)
 
     assert m.is_fitted is True
@@ -137,14 +141,35 @@ def test_set_params_ValueError_when_model_id_served_by_other_adapter(model_id, m
     than the one fixed at construction, or by no adapter at all, and leaves
     the model untouched (pipeline kept, fitted state not reset).
     """
-    m = FoundationModel("autogluon/chronos-2-small", pipeline=FakePipeline())
+    m = FoundationModel("autogluon/chronos-2-small", model=FakePipeline())
     m.fit(series=y)
 
     with pytest.raises(ValueError, match=re.escape(match)):
         m.set_params(model_id=model_id)
 
     assert m.model_id == "autogluon/chronos-2-small"
-    assert m.adapter._pipeline is not None
+    assert m.adapter._model is not None
+    assert m.is_fitted is True
+
+
+def test_set_params_ValueError_when_model_id_is_not_supported():
+    """
+    Test that set_params rejects a model_id served by the same adapter whose
+    weights cannot be loaded, and leaves the model untouched.
+    """
+    m = FoundationModel(
+        "google/timesfm-2.5-200m-pytorch", model=FakeTimesFM25Model()
+    )
+    m.fit(series=y)
+
+    err_msg = re.escape(
+        "Model 'google/timesfm-2.5-200m-flax' is not supported: only the "
+        "PyTorch checkpoint"
+    )
+    with pytest.raises(ValueError, match=err_msg):
+        m.set_params(model_id="google/timesfm-2.5-200m-flax")
+
+    assert m.model_id == "google/timesfm-2.5-200m-pytorch"
     assert m.is_fitted is True
 
 
@@ -156,7 +181,7 @@ def test_set_params_past_only_exog_updated_and_kept_when_other_params_change():
     the fitted state without discarding the loaded pipeline, and that setting
     other parameters keeps the declaration.
     """
-    m = FoundationModel("autogluon/chronos-2-small", pipeline=FakePipeline())
+    m = FoundationModel("autogluon/chronos-2-small", model=FakePipeline())
     m.fit(series=y, exog=exog)
     past_only_exog = ["feat_b"]
 
@@ -165,7 +190,7 @@ def test_set_params_past_only_exog_updated_and_kept_when_other_params_change():
     assert m.past_only_exog is past_only_exog
     assert m.get_params()["past_only_exog"] is past_only_exog
     assert m.is_fitted is False
-    assert m.adapter._pipeline is not None
+    assert m.adapter._model is not None
 
     m.set_params(context_length=64)
     assert m.past_only_exog is past_only_exog
@@ -213,6 +238,88 @@ def test_set_params_nothing_changes_when_a_value_is_invalid(params, error):
 
     assert m.context_length == 128
     assert m.past_only_exog == "feat_a"
+
+
+# Tests set_params with the model passed by the user
+# ==============================================================================
+@pytest.mark.parametrize(
+    "params",
+    [{"device_map": "cpu"}, {"model_id": "amazon/chronos-2", "cross_learning": True}],
+    ids=lambda params: f"params: {params}",
+)
+def test_set_params_IgnoredArgumentWarning_when_it_discards_the_model_passed_by_the_user(
+    params
+):
+    """
+    Test that set_params warns, pointing to the code of the user, when a
+    parameter that resets the backend discards the model passed in `model`,
+    and that the copies made afterwards do not receive it.
+    """
+    m = FoundationModel("autogluon/chronos-2-small", model=FakePipeline())
+
+    warn_msg = re.escape(
+        f"Setting {sorted(params)} resets the backend of ChronosAdapter: the "
+        f"model passed in `model` has been discarded, and the adapter will "
+        f"load its own weights on the next call to `predict`."
+    )
+    with pytest.warns(IgnoredArgumentWarning, match=warn_msg) as record:
+        m.set_params(**params)
+
+    assert record[0].filename == __file__
+    assert m.adapter._model is None
+    assert clone(m).adapter._model is None
+    assert m._user_model is None
+
+
+@pytest.mark.parametrize(
+    "user_model, params",
+    [
+        (True, {"device_map": "auto"}),
+        (True, {"cross_learning": True, "context_length": 64}),
+        (True, {"past_only_exog": "feat_a"}),
+        (False, {"device_map": "cpu"}),
+    ],
+    ids=["same_value", "params_not_in_backend", "past_only_exog", "loaded_by_adapter"],
+)
+def test_set_params_no_warning_when_the_model_of_the_user_is_kept_or_not_passed(
+    user_model, params
+):
+    """
+    Test that set_params does not warn when the model passed by the user is
+    kept (same value or parameters that do not reset the backend), or when
+    the discarded backend was loaded by the adapter.
+    """
+    backend = FakePipeline()
+    if user_model:
+        m = FoundationModel("autogluon/chronos-2-small", model=backend)
+    else:
+        m = FoundationModel("autogluon/chronos-2-small")
+        m.adapter._model = backend  # As the lazy load in `predict` does
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        m.set_params(**params)
+
+    if user_model:
+        assert m.adapter._model is backend
+        assert clone(m).adapter._model is backend
+    else:
+        assert m.adapter._model is None
+
+
+def test_set_params_of_the_adapter_drops_the_model_passed_by_the_user():
+    """
+    Test that, when the backend passed by the user is discarded by calling
+    `set_params` of the adapter directly (without the warning of the
+    FoundationModel), the next copy does not receive it and the reference is
+    dropped.
+    """
+    m = FoundationModel("autogluon/chronos-2-small", model=FakePipeline())
+    m.adapter.set_params(device_map="cpu")
+    cloned = clone(m)
+
+    assert cloned.adapter._model is None
+    assert m._user_model is None
 
 
 @pytest.mark.parametrize(

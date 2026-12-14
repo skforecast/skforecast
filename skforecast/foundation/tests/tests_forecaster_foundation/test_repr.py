@@ -102,7 +102,7 @@ def test_repr_before_fit():
 
     forecaster = ForecasterFoundation(
         estimator=FoundationModel(
-            "autogluon/chronos-2-small", pipeline=FakePipeline()
+            "autogluon/chronos-2-small", model=FakePipeline()
         ),
         forecaster_id="custom_id_42",
     )

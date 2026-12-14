@@ -213,7 +213,7 @@ def test_fit_ValueError_when_past_only_exog_not_in_exog(
     """
     m = FoundationModel(
         "autogluon/chronos-2-small",
-        pipeline=FakePipeline(),
+        model=FakePipeline(),
         past_only_exog=["feat_a", "typo"],
     )
     err_msg = re.escape(
@@ -233,7 +233,7 @@ def test_fit_leaves_fitted_model_unfitted_when_refit_raises():
     the previous fit, when a new fit raises an error.
     """
     m = FoundationModel(
-        "autogluon/chronos-2-small", pipeline=FakePipeline(), past_only_exog="feat_b"
+        "autogluon/chronos-2-small", model=FakePipeline(), past_only_exog="feat_b"
     )
     m.fit(series=y, exog=exog)
     assert m.is_fitted is True
@@ -253,7 +253,7 @@ def test_fit_no_error_when_past_only_exog_in_exog_of_only_one_series():
     the exog of one series.
     """
     m = FoundationModel(
-        "autogluon/chronos-2-small", pipeline=FakePipeline(), past_only_exog="feat"
+        "autogluon/chronos-2-small", model=FakePipeline(), past_only_exog="feat"
     )
     m.fit(series=y_dict, exog={"s1": exog_shared, "s2": None})
 

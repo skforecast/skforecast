@@ -2,6 +2,7 @@
 # ==============================================================================
 import re
 import sys
+import pickle
 import types
 import warnings
 import pytest
@@ -207,15 +208,17 @@ def test_TimesFM25Adapter_set_params_ValueError_when_model_id_not_timesfm_2_5():
 
 def test_TimesFM25Adapter_set_params_updates_and_resets_model_when_model_id():
     """
-    Test that set_params updates model_id, resets _model (the weights
-    change) and returns self.
+    Test that set_params updates model_id, resets _model and _compiled_model
+    (the weights change) and returns self.
     """
     adapter = make_adapter()
+    adapter._compiled_model = object()
     assert adapter._model is not None
     result = adapter.set_params(model_id="google/timesfm-2.5-200m-pytorch-v2")
     assert result is adapter
     assert adapter.model_id == "google/timesfm-2.5-200m-pytorch-v2"
     assert adapter._model is None
+    assert adapter._compiled_model is None
 
 
 @pytest.mark.parametrize(
@@ -302,7 +305,8 @@ def test_TimesFM25Adapter_set_params_context_length_does_not_reload_weights(
 
     assert len(loaded) == 1
     assert adapter._model is loaded[0]
-    assert [fc.max_context for fc in adapter._model.compile_calls] == [40, 20]
+    assert [fc.max_context for fc in adapter._compiled_model.compile_calls] == [40, 20]
+    assert adapter._compiled_model.forecast_config.max_context == 20
     assert adapter._recompile_pending is False
 
 
@@ -442,9 +446,9 @@ def test_TimesFM25Adapter_predict_point_forecast_single_series():
 
 def test_TimesFM25Adapter_predict_quantile_forecast_single_series():
     """
-    Test quantile forecast on a single series: returns dict with correct
-    shape and values matching FakeTimesFM25Model output (q_level at each
-    quantile index).
+    Test quantile forecast on a single series: returns dict with shape
+    (steps, 1 + n_quantiles), the point forecast first (0.0), and values
+    matching FakeTimesFM25Model output (q_level at each quantile index).
     """
     quantiles = [0.1, 0.5, 0.9]
     adapter = make_adapter()
@@ -458,14 +462,16 @@ def test_TimesFM25Adapter_predict_quantile_forecast_single_series():
     )
 
     arr = raw["sales"]
-    assert arr.shape == (5, 3)
-    for i, q in enumerate(quantiles):
+    assert arr.shape == (5, 4)
+    np.testing.assert_array_equal(arr[:, 0], np.zeros(5))
+    for i, q in enumerate(quantiles, start=1):
         np.testing.assert_array_almost_equal(arr[:, i], np.full(5, q))
 
 
 def test_TimesFM25Adapter_predict_all_supported_quantiles():
     """
-    Test that all 9 supported quantile levels are accepted without error.
+    Test that all 9 supported quantile levels are accepted without error,
+    returned after the point forecast.
     """
     adapter = make_adapter()
     ctx, ctx_exog = prepare_fit_args(y)
@@ -477,7 +483,7 @@ def test_TimesFM25Adapter_predict_all_supported_quantiles():
         exog=exog_p,
         quantiles=TimesFM25Adapter.supported_quantiles,
     )
-    assert raw["sales"].shape == (3, 9)
+    assert raw["sales"].shape == (3, 10)
 
 
 # ==============================================================================
@@ -512,7 +518,8 @@ def test_TimesFM25Adapter_predict_point_forecast_multi_series(series_input):
 def test_TimesFM25Adapter_predict_quantile_forecast_multi_series():
     """
     Test quantile forecast on multi-series: returns dict with one array per
-    series, each of shape (steps, n_quantiles) with correct values.
+    series, each of shape (steps, 1 + n_quantiles), with the point forecast
+    first, and correct values.
     """
     quantiles = [0.1, 0.5, 0.9]
     adapter = make_adapter()
@@ -526,8 +533,9 @@ def test_TimesFM25Adapter_predict_quantile_forecast_multi_series():
     )
 
     for name in ["s1", "s2"]:
-        assert raw[name].shape == (4, 3)
-        for i, q in enumerate(quantiles):
+        assert raw[name].shape == (4, 4)
+        np.testing.assert_array_equal(raw[name][:, 0], np.zeros(4))
+        for i, q in enumerate(quantiles, start=1):
             np.testing.assert_array_almost_equal(raw[name][:, i], np.full(4, q))
 
 
@@ -569,6 +577,46 @@ def test_TimesFM25Adapter_predict_context_length_trims_history():
         exog=exog_p, quantiles=None
     )
     assert len(fake_model.last_inputs[0]) == context_length
+
+
+# ==============================================================================
+# Tests TimesFM25Adapter.__getstate__
+# ==============================================================================
+def test_TimesFM25Adapter_pickle_compiles_model_again_after_loading(monkeypatch):
+    """
+    Test that the copy of the model compiled by the adapter is not pickled,
+    and that the adapter compiles the model again on the first predict after
+    loading, with the `context_length` set after the model passed by the user
+    was compiled.
+    """
+    mock_timesfm = types.ModuleType("timesfm")
+    mock_timesfm.ForecastConfig = FakeTimesFM25ForecastConfig
+    monkeypatch.setitem(sys.modules, "timesfm", mock_timesfm)
+
+    adapter = make_adapter(context_length=40)
+    ctx, ctx_exog = prepare_fit_args(y)
+    adapter.fit(context=ctx, context_exog=ctx_exog)
+    adapter.set_params(context_length=20)
+    ctx_p, ctx_exog_p, exog_p = prepare_predict_args(adapter, steps=5)
+    adapter.predict(
+        steps=5, context=ctx_p, context_exog=ctx_exog_p,
+        exog=exog_p, quantiles=None
+    )
+
+    loaded = pickle.loads(pickle.dumps(adapter))
+
+    assert adapter._compiled_model is not None
+    assert loaded._compiled_model is None
+    assert loaded._recompile_pending is True
+
+    ctx_p, ctx_exog_p, exog_p = prepare_predict_args(loaded, steps=5)
+    loaded.predict(
+        steps=5, context=ctx_p, context_exog=ctx_exog_p,
+        exog=exog_p, quantiles=None
+    )
+
+    assert loaded._compiled_model.forecast_config.max_context == 20
+    assert loaded._recompile_pending is False
 
 
 # ==============================================================================
@@ -618,6 +666,8 @@ def test_TimesFM25Adapter_ensure_compiled_calls_compile_with_actual_steps():
 
     assert len(tracking_model.compile_calls) == 1
     assert tracking_model.compile_calls[0].max_horizon == 12
+    assert adapter._compiled_model.forecast_config.max_horizon == 12
+    assert tracking_model.forecast_config is None
 
 
 def test_TimesFM25Adapter_ensure_compiled_noop_when_already_compiled():
@@ -643,48 +693,114 @@ def test_TimesFM25Adapter_ensure_compiled_noop_when_already_compiled():
         model=tracking_model
     )
 
-    adapter._ensure_compiled(steps=12)
-    adapter._ensure_compiled(steps=50)
-    adapter._ensure_compiled(steps=100)
+    assert adapter._ensure_compiled(steps=12) is tracking_model
+    assert adapter._ensure_compiled(steps=50) is tracking_model
+    assert adapter._ensure_compiled(steps=100) is tracking_model
 
     assert tracking_model.compile_calls == 0
+    assert adapter._compiled_model is None
 
 
-def test_TimesFM25Adapter_ensure_compiled_recompiles_preloaded_model_after_set_params(
+def test_TimesFM25Adapter_ensure_compiled_compiles_a_copy_of_preloaded_model_after_set_params(
     monkeypatch
 ):
     """
-    Test that a model passed through the `model` argument and already
-    compiled for a large horizon is kept and recompiled in place once after
-    set_params changes a compilation parameter, with the new values, and
-    that later calls are no-ops again.
+    Test that a model passed through the `model` argument and compiled by
+    the user is used as is, and that, after set_params changes a compilation
+    parameter, the adapter compiles a copy once with the new values (later
+    calls are no-ops again) while the model of the user keeps its own
+    configuration.
     """
     mock_timesfm = types.ModuleType("timesfm")
     mock_timesfm.ForecastConfig = FakeTimesFM25ForecastConfig
     monkeypatch.setitem(sys.modules, "timesfm", mock_timesfm)
 
     user_model = FakeTimesFM25UncompiledModel()
-    user_model.forecast_config = FakeTimesFM25ForecastConfig(
-        max_context=512, max_horizon=100
-    )
+    user_config = FakeTimesFM25ForecastConfig(max_context=512, max_horizon=100)
+    user_model.forecast_config = user_config
     adapter = TimesFM25Adapter(
         model_id="google/timesfm-2.5-200m-pytorch", model=user_model
     )
 
-    adapter._ensure_compiled(steps=12)
+    assert adapter._ensure_compiled(steps=12) is user_model
     assert user_model.compile_calls == []
 
     adapter.set_params(
         context_length=64, forecast_config_kwargs={"normalize_inputs": True}
     )
-    adapter._ensure_compiled(steps=12)
-    adapter._ensure_compiled(steps=12)
+    compiled_model = adapter._ensure_compiled(steps=12)
+    assert adapter._ensure_compiled(steps=12) is compiled_model
 
     assert adapter._model is user_model
-    assert len(user_model.compile_calls) == 1
-    fc = user_model.compile_calls[0]
+    assert compiled_model is adapter._compiled_model
+    assert compiled_model is not user_model
+    assert user_model.forecast_config is user_config
+    assert len(compiled_model.compile_calls) == 1
+    fc = compiled_model.forecast_config
     assert (fc.max_context, fc.max_horizon) == (64, 12)
     assert fc.kwargs == {"normalize_inputs": True}
+
+
+def test_TimesFM25Adapter_predict_adapters_sharing_a_model_do_not_change_each_other(
+    monkeypatch
+):
+    """
+    Test that two adapters that share an uncompiled model and have different
+    `context_length` each compile their own copy once, predict with it when
+    they alternate, and leave the shared model uncompiled.
+    """
+    mock_timesfm = types.ModuleType("timesfm")
+    mock_timesfm.ForecastConfig = FakeTimesFM25ForecastConfig
+    monkeypatch.setitem(sys.modules, "timesfm", mock_timesfm)
+
+    shared_model = FakeTimesFM25UncompiledModel()
+    adapters = [
+        TimesFM25Adapter(
+            model_id="google/timesfm-2.5-200m-pytorch",
+            model=shared_model,
+            context_length=context_length,
+        )
+        for context_length in (64, 32)
+    ]
+    ctx, ctx_exog = prepare_fit_args(y)
+    for _ in range(2):
+        for adapter in adapters:
+            adapter.fit(context=ctx, context_exog=ctx_exog)
+            ctx_p, ctx_exog_p, exog_p = prepare_predict_args(adapter, steps=5)
+            adapter.predict(
+                steps=5, context=ctx_p, context_exog=ctx_exog_p,
+                exog=exog_p, quantiles=None
+            )
+
+    # The shallow copies share the list `compile_calls` of the fake model,
+    # which holds the compilations of both adapters.
+    assert shared_model.forecast_config is None
+    assert shared_model.last_horizon is None
+    assert len(shared_model.compile_calls) == 2
+    for adapter, context_length in zip(adapters, (64, 32)):
+        assert adapter._model is shared_model
+        assert adapter._compiled_model.forecast_config.max_context == context_length
+        assert adapter._compiled_model.last_horizon == 5
+
+
+def test_TimesFM25Adapter_predict_adapter_saved_without_new_attributes():
+    """
+    Test that an adapter saved with a version without `_recompile_pending`
+    and `_compiled_model` (0.27.0) predicts, using the class-level defaults.
+    """
+    adapter = make_adapter()
+    del adapter.__dict__["_recompile_pending"]
+    del adapter.__dict__["_compiled_model"]
+    ctx, ctx_exog = prepare_fit_args(y)
+    adapter.fit(context=ctx, context_exog=ctx_exog)
+    ctx_p, ctx_exog_p, exog_p = prepare_predict_args(adapter, steps=5)
+
+    predictions = adapter.predict(
+        steps=5, context=ctx_p, context_exog=ctx_exog_p,
+        exog=exog_p, quantiles=None
+    )
+
+    assert predictions["sales"].shape == (5, 1)
 
 
 # ==============================================================================

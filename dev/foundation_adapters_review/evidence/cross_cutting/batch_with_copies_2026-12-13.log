@@ -1,0 +1,13 @@
+W1213 16:23:23.761000 28228 site-packages\torch\utils\flop_counter.py:113] triton not found; flop counting will not work for triton kernels
+model_id=NX-AI/TiRex-2 kwargs={'context_length': 128, 'device': 'cpu'}
+  a alone, second call: relative_diff=0
+  a + 2 copies of a: relative_diff=1.3e-05
+  a + b + c: relative_diff=1.3e-05
+  a + b: relative_diff=2e-05
+  a + 10 * b: relative_diff=2e-05
+model_id=yhatlabs/ChakraTS-OS-10M kwargs={'context_length': 128, 'device': 'cuda'}
+  a alone, second call: relative_diff=0
+  a + 2 copies of a: relative_diff=0.00023
+  a + b + c: relative_diff=0.00023
+  a + b: relative_diff=0.00023
+  a + 10 * b: relative_diff=0.00023

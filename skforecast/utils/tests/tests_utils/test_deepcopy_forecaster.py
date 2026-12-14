@@ -518,3 +518,27 @@ def test_deepcopy_forecaster_foundation_keeps_past_only_exog_without_warning():
     assert forecaster_copy.past_only_exog == ["comp"]
     assert forecaster_copy.past_only_exog is not forecaster.past_only_exog
     assert forecaster_copy.is_fitted is False
+
+
+def test_deepcopy_forecaster_foundation_shares_the_model_passed_by_the_user():
+    """
+    Test that the copy of a ForecasterFoundation shares the model passed by
+    the user in `model` (the same object, the weights are not copied), and
+    that a backend loaded by the adapter is not passed to the copy.
+    """
+    backend = object()
+    forecaster = ForecasterFoundation(
+        estimator=FoundationModel("autogluon/chronos-2-small", model=backend)
+    )
+    forecaster_copy = deepcopy_forecaster(forecaster)
+
+    assert forecaster.estimator.adapter._model is backend
+    assert forecaster_copy.estimator.adapter._model is backend
+
+    forecaster = ForecasterFoundation(
+        estimator=FoundationModel("autogluon/chronos-2-small")
+    )
+    forecaster.estimator.adapter._model = object()  # As the lazy load does
+    forecaster_copy = deepcopy_forecaster(forecaster)
+
+    assert forecaster_copy.estimator.adapter._model is None

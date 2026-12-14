@@ -12,7 +12,9 @@ class FakeTabICLForecaster:
     `predict_df()` returns a DataFrame with a (item_id, timestamp)
     MultiIndex where:
 
-    - ``"target"`` column = 0.0 for every step.
+    - ``"target"`` column, the point forecast selected by `point_estimate`,
+      as in the real backend: 0.5 (the value of the 0.5 quantile) with
+      `'median'` and 0.0 (different from every quantile) with `'mean'`.
     - Each quantile column ``q`` = ``q`` (quantile value itself) for every
       step, making assertions straightforward.
 
@@ -35,6 +37,13 @@ class FakeTabICLForecaster:
         self.last_quantiles = None
 
     def predict_df(self, context_df, future_df, quantiles=None):
+        if quantiles is not None:
+            # Same check as the real backend, which rejects `int` and numpy
+            # levels.
+            if not isinstance(quantiles, list):
+                raise ValueError("Quantiles must be a list")
+            if not all(isinstance(q, float) for q in quantiles):
+                raise ValueError("Quantiles must be a list of floats")
         self.last_context_df = context_df.copy()
         self.last_future_df = future_df.copy()
         self.last_quantiles = list(quantiles) if quantiles is not None else None
@@ -49,7 +58,7 @@ class FakeTabICLForecaster:
             item_rows = future_df[future_df["item_id"] == item_id]
             for _, row in item_rows.iterrows():
                 idx_tuples.append((item_id, row["timestamp"]))
-                r = {"target": 0.0}
+                r = {"target": 0.5 if self.point_estimate == "median" else 0.0}
                 for q in quantiles:
                     r[q] = float(q)
                 rows.append(r)

@@ -8,7 +8,7 @@ from skforecast.foundation._foundation_model import FoundationModel
 def test_get_params_returns_expected_keys_and_values():
     """
     Test that get_params returns a dict with the canonical parameter names,
-    excludes internal attributes like 'pipeline', and reflects the values
+    excludes the loaded backend object ('model'), and reflects the values
     passed at construction time.
     """
     m = FoundationModel(
@@ -27,7 +27,7 @@ def test_get_params_returns_expected_keys_and_values():
         "predict_kwargs",
         "past_only_exog",
     }
-    assert "pipeline" not in params
+    assert "model" not in params
     assert params["model_id"] == "autogluon/chronos-2-small"
     assert params["context_length"] == 64
     assert params["cross_learning"] is True

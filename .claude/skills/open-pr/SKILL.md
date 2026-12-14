@@ -29,7 +29,7 @@ CI does not run unit tests on pull requests to release branches (only the AI con
 - Push the branch (`git push -u origin <branch>`; this asks for confirmation).
 - Write the body:
   - Maintainers (Javier Escobar Ortiz, Joaquín Amat Rodrigo; check `git config user.name`): a `## Description` of what changes and why (link the issue if any) and a `## Verification` section listing each check run with its command and result (number of tests passed), plus what was not run. Leave out the checklist of `.github/pull_request_template.md`: it is written for external contributors (the CLA does not apply to the copyright holders), and the verification results say more than ticked boxes.
-  - Anyone else: fill `.github/pull_request_template.md`, with the Description and the checklist, ticking only what was actually verified.
+  - Anyone else: fill `.github/pull_request_template.md`, with the `Closes #` line of the assigned issue, the Description and the checklist, ticking only what was actually verified.
 - Create it with `gh pr create --base <release-branch> --title "<title>" --body-file <file>` (in cloud sessions use the session's PR flow if `gh` is not authenticated).
 - Add the link of the new PR to its release note entries, `([#1234](https://github.com/skforecast/skforecast/pull/1234))` at the end of each one (see the trailers in the `release-note` skill), then commit and push that change to the same branch.
 - The `## Description` carries the technical detail that the release note leaves out: the cause of a bug, how it was fixed, the benchmarks (with the Python and dependency versions they ran with) and the edge cases.

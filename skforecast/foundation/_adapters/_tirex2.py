@@ -30,9 +30,10 @@ class TiRex2Adapter(_AdapterBase):
     passed to the backend as its own `TimeseriesType`, with its own covariates,
     so `FoundationModel` sends every series in the same call, whatever its
     covariates, in chunks of at most `max_series_per_call` series. The backend
-    keeps each series apart when it mixes the variates, so the forecast of a
-    series does not depend on the other series of the call (up to float32
-    rounding).
+    keeps each series apart when it mixes the variates, so a series is never
+    forecast with the data of the other series of the call. Its forecast can
+    still change slightly with the call because of numerical precision (about
+    1e-05 in relative terms on CPU, also next to copies of itself).
 
     Parameters
     ----------
@@ -103,6 +104,10 @@ class TiRex2Adapter(_AdapterBase):
         Quantile levels accepted by the backend. TiRex-2 forecasts the native
         nine-quantile grid `[0.1, ..., 0.9]`, so requesting any other level
         raises a `ValueError`.
+    point_forecast_source : str
+        How `FoundationModel` obtains the point forecast of `predict` in a
+        call that also asks for quantiles.
+        `"median_quantile"` for TiRex-2: the point forecast is the 0.5 quantile.
     requires_hf_auth : bool
         Whether the checkpoints served by this adapter are gated on the Hugging
         Face Hub. `False` for TiRex-2.
@@ -152,6 +157,7 @@ class TiRex2Adapter(_AdapterBase):
     supported_quantiles: list[float] = [
         0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9
     ]
+    point_forecast_source: str = "median_quantile"
     allow_exog: bool = True
     supports_past_only_covariates: bool = True
     supports_categorical_covariates: bool = False

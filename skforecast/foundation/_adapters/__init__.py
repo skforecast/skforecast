@@ -15,6 +15,8 @@
 
 from __future__ import annotations
 
+import re
+
 from ._chronos import ChronosAdapter
 from ._timesfm import TimesFM25Adapter, TimesFM3Adapter
 from ._moirai import MoiraiAdapter
@@ -52,10 +54,58 @@ _ADAPTER_REGISTRY: dict[str, type] = {
     "ContinuousIntelligence/ci-proto": CIprotoAdapter,
 }
 
+# Hugging Face repositories whose id starts with a registered prefix but whose
+# weights the adapter cannot load. Without this table they would be accepted
+# when the model is created and fail later, when the weights are downloaded.
+# Keys are regular expressions matched at the start of the id, ignoring case
+# (the Hub resolves repository ids ignoring case); values give the reason.
+_UNSUPPORTED_MODEL_IDS: dict[str, str] = {
+    r"Synthefy/Nori-Causal": (
+        "it is a causal discovery model, not a forecasting model"
+    ),
+    r"theforecastingcompany/t0-[^/]*-onnx": (
+        "ONNX exports are run with onnxruntime and cannot be loaded by "
+        "T0Adapter; use the PyTorch checkpoint of the same model instead "
+        "(for example, 'theforecastingcompany/t0-alpha')"
+    ),
+    r"google/timesfm-2\.5-200m-(flax|transformers)": (
+        "only the PyTorch checkpoint, 'google/timesfm-2.5-200m-pytorch', can "
+        "be loaded by TimesFM25Adapter"
+    ),
+}
+
+
+def _check_model_id_supported(model_id: str) -> None:
+    """
+    Raise an error if *model_id* is a known repository that cannot be loaded.
+
+    Parameters
+    ----------
+    model_id : str
+        The model ID to check.
+
+    Returns
+    -------
+    None
+
+    Raises
+    ------
+    ValueError
+        If `model_id` matches an entry of `_UNSUPPORTED_MODEL_IDS`.
+
+    """
+
+    for pattern, reason in _UNSUPPORTED_MODEL_IDS.items():
+        if re.match(pattern, model_id, flags=re.IGNORECASE):
+            raise ValueError(f"Model '{model_id}' is not supported: {reason}.")
+
 
 def _resolve_adapter(model_id: str) -> type:
     """
     Return the adapter class for *model_id* based on prefix matching.
+
+    Repositories that match a registered prefix but cannot be loaded (listed
+    in `_UNSUPPORTED_MODEL_IDS`) are rejected first.
 
     Parameters
     ----------
@@ -67,7 +117,15 @@ def _resolve_adapter(model_id: str) -> type:
     adapter_cls : type
         The adapter class corresponding to the given model ID.
 
+    Raises
+    ------
+    ValueError
+        If `model_id` is a known repository that cannot be loaded, or if no
+        registered prefix matches it.
+
     """
+
+    _check_model_id_supported(model_id)
 
     for prefix, cls in _ADAPTER_REGISTRY.items():
         if model_id.startswith(prefix):

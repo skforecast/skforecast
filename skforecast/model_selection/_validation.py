@@ -3269,7 +3269,7 @@ def _backtesting_foundation(
     levels: str | list[str] | None = None,
     add_aggregated_metric: bool = True,
     exog: dict[str, pd.Series | pd.DataFrame | None] | None = None,
-    quantiles: list[float] | None = None,
+    quantiles: list[float] | tuple[float, ...] | None = None,
     verbose: bool = False,
     show_progress: bool = True,
     suppress_warnings: bool = False,
@@ -3325,9 +3325,11 @@ def _backtesting_foundation(
     exog : dict[str, pd.Series | pd.DataFrame | None] | None, default None
         Exogenous variable/s included as predictor/s. Must cover the full
         time range of `series` including the forecast horizon of each fold.
-    quantiles : list, default None
-        Sequence of quantile levels (between 0 and 1 inclusive) to estimate.
-        For example, `quantiles = [0.1, 0.5, 0.9]`.
+    quantiles : list, tuple, default None
+        Sequence of quantile levels (between 0 and 1 inclusive) to estimate,
+        returned after the point forecast. For example,
+        `quantiles = [0.1, 0.9]`. The metrics are computed with the point
+        forecast, the same with or without `quantiles`.
     verbose : bool, default False
         Print number of folds and index of training and validation sets used
         for backtesting.
@@ -3377,12 +3379,12 @@ def _backtesting_foundation(
         - y_true: True value of the series (NaN if it is missing).
         `step` and `y_true` are NaN for a predicted date that is not in the
         series, which raises a `MissingValuesWarning`.
-        - pred: Predicted values.
+        - pred: Predicted values, the point forecast of `predict`.
 
         **New in version 0.27.0**: columns `step` and `y_true`.
 
         If `quantiles` is provided, one column per quantile is included
-        (e.g. `q_0.1`, `q_0.5`, `q_0.9`) instead of pred.
+        after `pred` (e.g. `q_0.1`, `q_0.9`), in the requested order.
 
         Depending on the relation between `steps` and `fold_stride`, the
         output may include repeated indexes (if `fold_stride < steps`) or
@@ -3510,7 +3512,9 @@ def _backtesting_foundation(
             # (`_backtesting_forecaster_multiseries` raises a ValueError
             # instead, it has no forecaster to train). The levels not
             # predicted are reported after all folds.
-            col_names = ["pred"] if quantiles is None else [f"q_{q}" for q in quantiles]
+            col_names = ["pred"]
+            if quantiles is not None:
+                col_names += [f"q_{q}" for q in quantiles]
             pred = pd.DataFrame(
                 {
                     # NOTE: `str` is `object` in pandas 2. In pandas 3, `object`
@@ -3537,14 +3541,17 @@ def _backtesting_foundation(
             context_exog = None
 
         if quantiles is not None:
-            pred = forecaster.predict_quantiles(
-                       steps        = steps_with_gap,
-                       levels       = levels_predict,
-                       context      = context,
-                       context_exog = context_exog,
-                       exog         = exog_test,
-                       quantiles    = quantiles,
-                       check_inputs = False
+            # NOTE: The point forecast is obtained with the quantiles, so that
+            # `pred` is the output of `predict` (`include_point=True`).
+            pred = forecaster.estimator.predict(
+                       steps         = steps_with_gap,
+                       levels        = levels_predict,
+                       context       = context,
+                       context_exog  = context_exog,
+                       exog          = exog_test,
+                       quantiles     = quantiles,
+                       check_inputs  = False,
+                       include_point = True
                    )
         else:
             pred = forecaster.predict(
@@ -3599,10 +3606,9 @@ def _backtesting_foundation(
             .set_index('level', append=True)
         )
 
+        mask_cols = ['pred']
         if quantiles is not None:
-            mask_cols = [c for c in backtest_predictions.columns if c.startswith('q_')]
-        else:
-            mask_cols = ['pred']
+            mask_cols += [c for c in backtest_predictions.columns if c.startswith('q_')]
 
         # NOTE: The predictions of the dates without an observed value (missing
         # values, or dates before the start or after the end of the series)
@@ -3620,14 +3626,8 @@ def _backtesting_foundation(
                 .loc[~backtest_predictions_for_metrics.index.duplicated(keep='last')]
             )
 
-        # For quantile-only output, use the median quantile as the metric target.
-        if quantiles is not None:
-            metric_col = 'q_0.5'
-        else:
-            metric_col = 'pred'
-
         predictions_for_metrics = (
-            backtest_predictions_for_metrics[['fold', 'y_true', metric_col]]
+            backtest_predictions_for_metrics[['fold', 'y_true', 'pred']]
             .set_axis(['fold', 'y_true', 'y_pred'], axis=1)
         )
         interval_columns = _get_interval_columns(
@@ -3636,7 +3636,7 @@ def _backtesting_foundation(
                            )
         if interval_columns is not None:
             predictions_for_metrics = (
-                backtest_predictions_for_metrics[['fold', 'y_true', metric_col, *interval_columns]]
+                backtest_predictions_for_metrics[['fold', 'y_true', 'pred', *interval_columns]]
                 .set_axis(['fold', 'y_true', 'y_pred', 'lower_bound', 'upper_bound'], axis=1)
             )
 
@@ -3685,14 +3685,11 @@ def _backtesting_foundation(
                                columns  = backtest_predictions_for_metrics.columns,
                                interval = quantiles
                            )
-        # For quantile-only output, the point prediction is the median quantile.
-        pred_column = 'q_0.5' if quantiles is not None else 'pred'
         metric_values = _calculate_metrics_backtesting(
                             predictions      = backtest_predictions_for_metrics,
                             metrics          = metrics,
                             y_train          = y_train,
                             interval_columns = interval_columns,
-                            pred_column      = pred_column,
                             scale_abs        = scale_abs,
                             scale_sq         = scale_sq
                         )
@@ -3718,7 +3715,7 @@ def backtesting_foundation(
     levels: str | list[str] | None = None,
     add_aggregated_metric: bool = True,
     exog: pd.Series | pd.DataFrame | dict | None = None,
-    quantiles: list[float] | None = None,
+    quantiles: list[float] | tuple[float, ...] | None = None,
     verbose: bool = False,
     show_progress: bool = True,
     suppress_warnings: bool = False,
@@ -3785,9 +3782,11 @@ def backtesting_foundation(
         values: in each fold, the model does not see their values in the
         forecast horizon. A declared name that is not a column of the exog
         of any series raises a `ValueError`.
-    quantiles : list, default None
-        Sequence of quantile levels (between 0 and 1 inclusive) to estimate.
-        For example, `quantiles = [0.1, 0.5, 0.9]`.
+    quantiles : list, tuple, default None
+        Sequence of quantile levels (between 0 and 1 inclusive) to estimate,
+        returned after the point forecast. For example,
+        `quantiles = [0.1, 0.9]`. The metrics are computed with the point
+        forecast, the same with or without `quantiles`.
     verbose : bool, default False
         Print number of folds and index of training and validation sets used
         for backtesting.
@@ -3837,12 +3836,15 @@ def backtesting_foundation(
         - y_true: True value of the series (NaN if it is missing).
         `step` and `y_true` are NaN for a predicted date that is not in the
         series, which raises a `MissingValuesWarning`.
-        - pred: Predicted values.
+        - pred: Predicted values, the point forecast of `predict`.
 
         **New in version 0.27.0**: columns `step` and `y_true`.
 
         If `quantiles` is provided, one column per quantile is included
-        (e.g. `q_0.1`, `q_0.5`, `q_0.9`) instead of pred.
+        after `pred` (e.g. `q_0.1`, `q_0.9`), in the requested order.
+
+        **Changed in version 0.28.0**: with `quantiles`, `pred` is returned
+        and used for the metrics, and the quantile 0.5 is no longer added.
 
         Depending on the relation between `steps` and `fold_stride`, the
         output may include repeated indexes (if `fold_stride < steps`) or
@@ -3894,15 +3896,12 @@ def backtesting_foundation(
     if forecaster.allow_exog:
         check_past_only_exog_names(forecaster.past_only_exog, exog_dict)
 
-    if quantiles is not None:
-        if 0.5 not in quantiles:
-            warnings.warn(
-                "The median quantile (0.5) is required to compute the main "
-                "predictions and metrics. Since it is not included in `quantiles`, "
-                "it will be added automatically.",
-                IgnoredArgumentWarning
-            )
-            quantiles = sorted(quantiles + [0.5])
+    # NOTE: `check_interval` accepts an empty list, and the folds would only
+    # fail when the first one is predicted, or never if every fold is skipped.
+    if isinstance(quantiles, (list, tuple)) and len(quantiles) == 0:
+        raise ValueError(
+            "`quantiles` must contain at least one quantile level."
+        )
 
     check_backtesting_input(
         forecaster             = forecaster,

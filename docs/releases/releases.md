@@ -44,7 +44,7 @@ The main changes in this release are:
 
     + pandas 3: outputs use its default dtypes (`str` instead of `object` for text), and `tz_convert` drops calendar frequencies such as `'D'`, `'W'` or `'MS'`, so timezone-aware daily or weekly indexes need `freq='24h'` or `freq='168h'`. With <code>[ForecasterEquivalentDate]</code>, `offset=pd.offsets.Day(n)` on hourly timezone-aware data gives other predictions near a daylight saving time change, or a `ValueError` (`Cannot infer dst time` or `nonexistent time`): use `offset=24 * n`. See [pandas 2 and pandas 3](../faq/pandas-2-and-pandas-3.md).
 
-    + Saved forecasters: those saved with pandas 3 with `joblib`, `pickle` or `cloudpickle` and a `DatetimeIndex` do not load with pandas 2 (save them with `backend='skops'` to load them with pandas 2.3), and those saved with pandas 2 with these backends and a named time zone need `pytz` to load with pandas 3. Forecasters saved with numpy 1.x still load.
+    + Saved forecasters: those saved with pandas 3 with `joblib`, `pickle` or `cloudpickle` and a `DatetimeIndex` do not load with pandas 2 (save them with `backend='skops'` to load them with pandas 2.3), and those saved with pandas 2 with these backends and a named time zone need `pytz` to load with pandas 3. Forecasters saved with numpy 1.x still load. A <code>[ForecasterFoundation]</code> is saved without the weights that its adapter loads: the machine where it is loaded needs the backend and the weights in its cache, or a connection to download them.
 
     + <code>[load_forecaster]</code>: with `backend='skops'`, `trusted=True` no longer trusts every type in the file, only those of a skforecast forecaster: pass your own functions and classes, or estimators of other libraries, in a list (`trusted=[...]`). `trusted` with another backend raises a `ValueError` (remove it), and `backend='skops'` requires skops 0.14 or later.
 
@@ -57,6 +57,10 @@ The main changes in this release are:
     + <code>[ForecasterFoundation]</code>: predicting without the future values of an exogenous variable passed to `fit` issues a <code>[MissingExogWarning]</code>, with every model that uses exogenous variables. The predictions do not change. If the variable is not known in advance, declare it with `FoundationModel(..., past_only_exog=[...])`. A series whose last `context_length` observations are all NaN gets NaN predictions, with a <code>[MissingValuesWarning]</code>, instead of meaningless values or, with some models, an error for the whole call; if no series to predict has observed values, the prediction methods raise a `ValueError`.
 
     + <code>[ForecasterFoundation]</code> with exogenous variables: with Chronos-2 and Timestral, the predictions can change when a boolean variable has timestamps missing from the context or the forecast horizon, because it is passed as numbers (NaN in the missing timestamps) instead of as a non-numeric column. A variable that is numeric in the historical exog and text in the future `exog` of a series, or the other way round, raises a `ValueError`: give it the same type in both. ([#1596](https://github.com/skforecast/skforecast/pull/1596))
+
+    + <code>[backtesting_foundation]</code> with `quantiles` returns a `pred` column and no longer adds `q_0.5`, with any model: code that renamed `q_0.5` to `pred`, or read it without requesting it, must use `pred` or pass `0.5` in `quantiles`. With TabICL or Nori (or TabPFN-TS with `point_estimate='mean'` or `'mode'`), its metrics and the `pred` column of `predict_interval` in <code>[ForecasterFoundation]</code> change, since they use the forecast of `predict`. ([#1598](https://github.com/skforecast/skforecast/pull/1598))
+
+    + <code>[ForecasterFoundation]</code> with a model passed already loaded (`model`, or `pipeline` with Chronos-2 and `module` with Moirai-2): the forecaster and the searches predict with that model instead of the weights of `model_id`, so their results change. Pass it in `model`: `pipeline` and `module` are deprecated. ([#1601](https://github.com/skforecast/skforecast/pull/1601))
 
     + <code>[ForecasterRnn]</code>: each `fit` starts from the initial weights, so the results of repeated fits and of backtesting with refit change; use `warm_start=True` to keep chaining the fits. Forecasters saved with previous versions still predict, but must be created again to fit them, backtest them with `initial_train_size` or call `set_params`. ([#1515](https://github.com/skforecast/skforecast/pull/1515))
 
@@ -156,7 +160,11 @@ The main changes in this release are:
 
 + <code>[ForecasterFoundation]</code> and <code>[FoundationModel]</code> raise a `ValueError` in `predict`, `predict_interval` and `predict_quantiles` when an exogenous variable is numeric (or boolean) in the historical exog and text in the future `exog` of the same series, or the other way round. Before, depending on the model, the call failed with an unrelated error or returned predictions that ignored the variable, without a warning. Give the variable the same type in both. ([#1596](https://github.com/skforecast/skforecast/pull/1596))
 
-+ Changing `context_length`, `max_horizon` or `forecast_config_kwargs` of <code>[TimesFM25Adapter]</code>, as in each trial of <code>[bayesian_search_foundation]</code>, recompiles the loaded model instead of loading the weights again. Results are unchanged, a search over `context_length` is faster, and the discarded copies of the weights no longer accumulate in memory. ([#1597](https://github.com/skforecast/skforecast/pull/1597))
++ Changing `context_length`, `max_horizon` or `forecast_config_kwargs` of <code>[TimesFM25Adapter]</code>, as in each trial of <code>[bayesian_search_foundation]</code>, recompiles the loaded model instead of loading the weights again, and changing `context_length` of <code>[MoiraiAdapter]</code> no longer loads them again either. Results are unchanged, a search over `context_length` is faster, and the discarded copies of the weights no longer accumulate in memory. ([#1597](https://github.com/skforecast/skforecast/pull/1597), [#1601](https://github.com/skforecast/skforecast/pull/1601))
+
++ <code>[backtesting_foundation]</code> with `quantiles` returns a `pred` column, with the forecast of `predict`, before the `q_<level>` columns, and computes the metrics with it. The 0.5 quantile is no longer added when it is missing, so a single level gives no interval metrics (`coverage`, `interval_width`), and an empty list raises a `ValueError`. ([#1598](https://github.com/skforecast/skforecast/pull/1598))
+
++ The model already loaded by the user (for example a fine-tuned model) is passed in the `model` argument of <code>[FoundationModel]</code>, the same with every adapter: `pipeline` of <code>[ChronosAdapter]</code> and `module` of <code>[MoiraiAdapter]</code> are deprecated (`FutureWarning`) and will be removed in 0.30.0. `set_params` warns with an <code>[IgnoredArgumentWarning]</code> when a parameter that reloads the model discards it, and <code>[FoundationModel]</code> sets its PyTorch module (the object or its `model` attribute) to evaluation mode before predicting. ([#1601](https://github.com/skforecast/skforecast/pull/1601))
 
 *Datasets*
 
@@ -257,6 +265,10 @@ The main changes in this release are:
 
 + Fixed two issues in <code>[ConformalIntervalCalibrator]</code>. `fit` learned NaN correction factors, without a warning, for a series with a missing true value or bound (for example, a gap in the backtesting predictions), so `transform` returned all its intervals as NaN, and `fit_coverage_` counted those rows as outside the interval: they are now left out, and series without any complete row raise a `ValueError`. And `transform` truncated the calibrated bounds to integers when the bounds had an integer dtype. ([#1571](https://github.com/skforecast/skforecast/pull/1571))
 
+*Save and load*
+
++ When <code>[save_forecaster]</code> failed (for example, with an object that cannot be serialized), it left a partial file that could not be loaded and overwrote the file saved before with the same name. The forecaster is now written to a temporary file that replaces the previous one only once it is complete. ([#1603](https://github.com/skforecast/skforecast/pull/1603))
+
 *Foundation models*
 
 + The `ImportError` of <code>[TabICLAdapter]</code> when `tabicl` is not installed suggested `pip install tabicl[forecast]`, which fails in zsh (the default shell of macOS). The package is now quoted: `pip install "tabicl[forecast]"`. ([#1588](https://github.com/skforecast/skforecast/pull/1588))
@@ -266,6 +278,16 @@ The main changes in this release are:
 + <code>[ForecasterFoundation]</code> and <code>[FoundationModel]</code> sent to the model, without a warning, the series whose context had no observed value (the last `context_length` observations all NaN): depending on the model, their predictions were meaningless or the whole call failed. Those series are no longer sent: their predictions are NaN and a <code>[MissingValuesWarning]</code> names them, the other series are predicted as usual, and a `ValueError` is raised if no series to predict has observed values. <code>[backtesting_foundation]</code> already left them out. ([#1595](https://github.com/skforecast/skforecast/pull/1595))
 
 + Fixed an issue in <code>[ForecasterFoundation]</code> and <code>[FoundationModel]</code> where a boolean exogenous variable with timestamps missing from the context or the forecast horizon reached the model as a non-numeric column. TimesFM 3.0, TS-ICL, TiRex-2, T0 and Nori raised a `ValueError` about non-numeric covariates, also in <code>[backtesting_foundation]</code> when a series ended inside a test window. The variable is now passed as numbers, with NaN in the missing timestamps. ([#1596](https://github.com/skforecast/skforecast/pull/1596))
+
++ `predict_interval` of <code>[ForecasterFoundation]</code> and <code>[backtesting_foundation]</code> with `quantiles` used the 0.5 quantile as the point forecast instead of the forecast of `predict` (the mean by default with TabICL and Nori, and with TabPFN-TS when `point_estimate` is `'mean'` or `'mode'`), so the metrics of the backtesting changed when `quantiles` was passed. ([#1598](https://github.com/skforecast/skforecast/pull/1598))
+
++ <code>[TabICLAdapter]</code> and <code>[TabPFNAdapter]</code> raised `ValueError: Quantiles must be a list of floats` when the quantile levels were integers (`[0, 0.5, 1]`) or numpy `float32` values. The levels are now sent to every model as Python floats; the output columns keep the names of the levels as given. ([#1600](https://github.com/skforecast/skforecast/pull/1600))
+
++ <code>[FoundationModel]</code> and <code>[get_model_info]</code> accepted Hugging Face repositories that share the prefix of an adapter but cannot be loaded by it (`Synthefy/Nori-Causal`, the ONNX exports of T0, `google/timesfm-2.5-200m-flax`...), which failed later when downloading the weights. They now raise a `ValueError` with the reason when the model is created. ([#1600](https://github.com/skforecast/skforecast/pull/1600))
+
++ <code>[ForecasterFoundation]</code> and <code>[bayesian_search_foundation]</code> discarded, without a warning, the model passed already loaded to <code>[FoundationModel]</code> (for example a fine-tuned model) and predicted with the weights of `model_id`. Their copies now share that model, without copying its weights, and two estimators sharing a TimesFM 2.5 model no longer use each other's compilation. ([#1601](https://github.com/skforecast/skforecast/pull/1601))
+
++ <code>[ForecasterFoundation]</code> saved after `predict` stored the weights that the adapter had loaded (hundreds of MB, up to 1.3 GB), and saving failed with TimesFM 2.5 and T0, as did `copy.deepcopy` with T0. These weights are no longer saved nor copied: they are loaded again on the first `predict` after loading. A model passed in `model` is still saved. ([#1603](https://github.com/skforecast/skforecast/pull/1603))
 
 *Display in notebooks and console*
 

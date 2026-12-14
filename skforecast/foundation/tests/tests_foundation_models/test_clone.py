@@ -5,33 +5,13 @@ import pytest
 from sklearn.base import clone
 from skforecast.exceptions import IgnoredArgumentWarning
 from skforecast.foundation._foundation_model import FoundationModel
+from .fixtures_adapters import MODEL_IDS
 
 
 # Tests sklearn.base.clone compatibility
 # ==============================================================================
 @pytest.mark.parametrize(
-    "model_id",
-    [
-        "autogluon/chronos-2-small",
-        "google/timesfm-2.5-200m-pytorch",
-        "google/timesfm-3.0-pytorch",
-        "Salesforce/moirai-2.0-R-small",
-        "soda-inria/tabicl",
-        "priorlabs/tabpfn-ts",
-        "theforecastingcompany/t0-alpha",
-        "taharnbl/TS-ICL",
-        "Synthefy/Nori",
-        "mistralai/Timestral-28M",
-        "NX-AI/TiRex-2",
-        "h2oai/timeh2o-v1",
-        "yhatlabs/ChakraTS-OS-10M",
-        "ContinuousIntelligence/ci-proto",
-    ],
-    ids=[
-        "chronos", "timesfm", "timesfm3", "moirai", "tabicl", "tabpfn", "t0",
-        "tsicl", "nori", "timestral", "tirex2", "timeh2o", "chakrats",
-        "ciproto",
-    ],
+    "model_id", list(MODEL_IDS.values()), ids=list(MODEL_IDS)
 )
 def test_clone_round_trip_every_adapter_default_params(model_id):
     """
@@ -118,3 +98,44 @@ def test_clone_keeps_past_only_exog_without_repeating_the_warning(
     if isinstance(past_only_exog, list):
         assert cloned.past_only_exog is not model.past_only_exog
     assert cloned.is_fitted is False
+
+
+@pytest.mark.parametrize(
+    "model_id", list(MODEL_IDS.values()), ids=list(MODEL_IDS)
+)
+def test_clone_shares_the_model_passed_by_the_user_every_adapter(model_id):
+    """
+    Test that sklearn.base.clone passes the backend object given in `model`
+    to the copy (the same object, not a copy), also when a copy is cloned
+    again, without exposing it in `get_params`.
+    """
+    backend = object()
+    model = FoundationModel(model_id, model=backend)
+    cloned = clone(model)
+    cloned_twice = clone(cloned)
+
+    assert cloned.adapter._model is backend
+    assert cloned_twice.adapter._model is backend
+    assert "model" not in cloned.get_params()
+    assert cloned.get_params() == model.get_params()
+
+
+@pytest.mark.parametrize(
+    "model_id", list(MODEL_IDS.values()), ids=list(MODEL_IDS)
+)
+def test_clone_does_not_pass_a_backend_loaded_by_the_adapter_every_adapter(model_id):
+    """
+    Test that a backend loaded lazily by the adapter is not passed to the
+    copy, which loads its own weights, and that a model saved with a version
+    without `_user_model` (class-level default) is cloned without error.
+    """
+    model = FoundationModel(model_id)
+    model.adapter._model = object()  # As the lazy load in `predict` does
+    cloned = clone(model)
+
+    assert cloned.adapter._model is None
+
+    model.__dict__.pop("_user_model", None)
+    cloned = clone(model)
+
+    assert cloned.adapter._model is None

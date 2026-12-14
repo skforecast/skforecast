@@ -975,9 +975,9 @@ def test_ForecasterFoundation_CIproto_predict_interval_and_quantiles_output(
     """
     Test that ForecasterFoundation maps the median and the bounds of an
     interval (also from a float coverage) to the right deciles of ci-proto,
-    and keeps the requested order in predict_quantiles. The forecaster clones
-    the estimator, so the model is loaded lazily from the fake backend (with
-    an explicit device, since "auto" asks torch for the available one).
+    and keeps the requested order in predict_quantiles. The model is loaded
+    lazily from the fake backend (with an explicit device, since "auto" asks
+    torch for the available one).
     """
     fake_continuousintelligence_module(monkeypatch)
     y = pd.Series(

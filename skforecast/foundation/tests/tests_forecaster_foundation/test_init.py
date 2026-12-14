@@ -36,16 +36,22 @@ def test_init_TypeError_when_estimator_is_not_FoundationModel(estimator):
 def test_init_estimator_is_cloned_and_derived_attributes_correctly_stored():
     """
     estimator is cloned (not aliased) so that two forecasters wrapping the
-    same FoundationModel do not share fit-derived state, and context_length,
-    model_id, and window_size are correctly derived from the clone.
+    same FoundationModel do not share fit-derived state, the clone shares the
+    pipeline passed by the user in `model` and predicts with it, and
+    context_length, model_id, and window_size are correctly derived from the
+    clone.
     """
+    pipeline = FakePipeline()
     estimator = FoundationModel(
-        "autogluon/chronos-2-small", context_length=128, pipeline=FakePipeline()
+        "autogluon/chronos-2-small", context_length=128, model=pipeline
     )
     forecaster = ForecasterFoundation(estimator=estimator)
 
     assert forecaster.estimator is not estimator
     assert isinstance(forecaster.estimator, FoundationModel)
+    assert forecaster.estimator.adapter._model is pipeline
+    forecaster.fit(series=y)
+    assert forecaster.predict(steps=3).shape == (3, 2)
     assert forecaster.context_length == 128
     assert forecaster.model_id == "autogluon/chronos-2-small"
     assert forecaster.model_id == estimator.model_id
@@ -83,7 +89,7 @@ def test_init_two_forecasters_sharing_estimator_do_not_leak_state():
     the other's series_names_in_, context_range_, or exog_in_.
     """
     estimator = FoundationModel(
-        "autogluon/chronos-2-small", context_length=8, pipeline=FakePipeline()
+        "autogluon/chronos-2-small", context_length=8, model=FakePipeline()
     )
     forecaster_1 = ForecasterFoundation(estimator=estimator)
     forecaster_2 = ForecasterFoundation(estimator=estimator)
@@ -157,7 +163,7 @@ def test_init_forecaster_id_correctly_stored(forecaster_id, expected):
     forecaster_id is stored exactly as provided (or defaults to None).
     """
     estimator = FoundationModel(
-        "autogluon/chronos-2-small", pipeline=FakePipeline()
+        "autogluon/chronos-2-small", model=FakePipeline()
     )
     forecaster = ForecasterFoundation(
         estimator=estimator, forecaster_id=forecaster_id

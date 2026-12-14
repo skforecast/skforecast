@@ -332,7 +332,7 @@ metric, predictions = backtesting_forecaster(
 # metric columns: mean_absolute_error, coverage, interval_width, n_evaluated
 ```
 
-The predictions of the four backtesting functions (`backtesting_forecaster`, `backtesting_forecaster_multiseries`, `backtesting_stats` and `backtesting_foundation`) always include, after `fold`, the column `step` (step of the forecast horizon at which each prediction was made, from `gap + 1` to `gap + steps`) and `y_true` (true value), before the predictions: `level, fold, step, y_true, pred, ...` with multiple series, and `estimator_id, fold, step, y_true, pred, ...` in `backtesting_stats` with several estimators. The dates without an observed value (missing values of `y` in the test set) stay in the predictions with `y_true` NaN and are left out of the metrics, with one series and with several; in the multi-series backtesting, every prediction column is NaN at those dates too. A predicted date that is not in the series (the frequency does not describe how the index advances, for example with a time zone and a daylight saving time change) gets NaN in `step` and `y_true` and a `MissingValuesWarning`, and is left out of the metrics. With overlapping folds (`fold_stride < steps`) every prediction is kept, so a date can appear several times with different `step`. The last column of `metric` is `n_evaluated`: the points used for the metrics (true value and prediction not missing, each date once with the prediction of its last fold), per level in multi-series and the sum in the aggregated rows; `weighted_average` is weighted by it. Metric names must be unique (they are the columns of `metric`; `create_mean_pinball_loss(alpha)` is named `mean_pinball_loss_q_{alpha}`) and cannot be `n_evaluated`.
+The predictions of the four backtesting functions (`backtesting_forecaster`, `backtesting_forecaster_multiseries`, `backtesting_stats` and `backtesting_foundation`) always include, after `fold`, the column `step` (step of the forecast horizon at which each prediction was made, from `gap + 1` to `gap + steps`) and `y_true` (true value), before the predictions: `level, fold, step, y_true, pred, ...` with multiple series, and `estimator_id, fold, step, y_true, pred, ...` in `backtesting_stats` with several estimators. `backtesting_foundation` with `quantiles` returns `pred` followed by one `q_<level>` column per requested level, in the requested order, and computes the metrics with `pred`, so they are the same with or without `quantiles`. The dates without an observed value (missing values of `y` in the test set) stay in the predictions with `y_true` NaN and are left out of the metrics, with one series and with several; in the multi-series backtesting, every prediction column is NaN at those dates too. A predicted date that is not in the series (the frequency does not describe how the index advances, for example with a time zone and a daylight saving time change) gets NaN in `step` and `y_true` and a `MissingValuesWarning`, and is left out of the metrics. With overlapping folds (`fold_stride < steps`) every prediction is kept, so a date can appear several times with different `step`. The last column of `metric` is `n_evaluated`: the points used for the metrics (true value and prediction not missing, each date once with the prediction of its last fold), per level in multi-series and the sum in the aggregated rows; `weighted_average` is weighted by it. Metric names must be unique (they are the columns of `metric`; `create_mean_pinball_loss(alpha)` is named `mean_pinball_loss_q_{alpha}`) and cannot be `n_evaluated`.
 
 ```python
 # Error and coverage by step of the horizon (group by ['level', 'step'] with multiple series)
@@ -484,13 +484,15 @@ forecaster.fit(series=data['target'])  # Only stores context; no training
 predictions = forecaster.predict(steps=24)  # Long-format: columns ['level', 'pred']
 
 # Prediction intervals (native quantile output, no bootstrapping needed)
-predictions = forecaster.predict_interval(steps=24, interval=[0.1, 0.9])
+predictions = forecaster.predict_interval(steps=24, interval=[0.1, 0.9])  # 'pred' is predict()
 predictions = forecaster.predict_quantiles(steps=24, quantiles=[0.1, 0.5, 0.9])
 
 # Multi-series (global zero-shot model): pass a wide DataFrame
 forecaster.fit(series=series_df)
 predictions = forecaster.predict(steps=24, levels=['series_1', 'series_2'])
 ```
+
+The point forecast (`pred`) is the same in `predict`, `predict_interval` and `backtesting_foundation`: the median for most adapters, and the estimate set with `point_estimate` for TabICL and Nori (mean by default) and TabPFN-TS (median by default). The mean can fall outside the interval of a skewed distribution.
 
 Supported adapters (selected automatically from `model_id`). Query them programmatically with `get_model_info` and `list_adapters` (see below):
 
@@ -510,6 +512,8 @@ Supported adapters (selected automatically from `model_id`). Query them programm
 | TimeH2OAdapter (H2O.ai) | `h2oai/timeh2o` | Yes (known-future and categorical covariates) | 16384 | Any in `(0, 1)` |
 | ChakraTSAdapter (YHat Labs) | `yhatlabs/ChakraTS-OS` | Yes (past, known-future and categorical covariates) | 32768 | Subset of `[0.01, 0.05, 0.1, ..., 0.95, 0.99]` (21 levels) |
 | CIprotoAdapter (Continuous Intelligence) | `ContinuousIntelligence/ci-proto` | Yes (past, known-future and categorical covariates) | 16384 | `[0.1, 0.2, ..., 0.9]` |
+
+Repositories that share a prefix but whose weights the adapter cannot load (`Synthefy/Nori-Causal`, the ONNX exports of T0, the Flax and Transformers exports of TimesFM 2.5) raise a `ValueError` with the reason when the model is created. Quantile levels can be given as `int`, `float` or numpy scalars: they are sent to the backend as Python `float`, and the output columns keep the levels as given (`[0, 0.5, 1]` gives `q_0`, `q_0.5` and `q_1`).
 
 ```python
 from skforecast.foundation import get_model_info, list_adapters
@@ -541,11 +545,13 @@ Key points:
 - `predict(..., context=...)` lets you override the stored context (used internally by backtesting).
 - Use `backtesting_foundation` (not `backtesting_forecaster`) to evaluate a `ForecasterFoundation`. It deep-copies `cv` and forces `refit=True`, `fixed_train_size=False`, so the context window expands with each fold up to `context_length`; no weights are ever trained. Passing a `cv` with `refit=True` or `fixed_train_size=False` raises an `IgnoredArgumentWarning` that only says so: when the same `cv` is shared with trained models to compare them, pass `suppress_warnings=True`.
 - Use `bayesian_search_foundation` (not `bayesian_search_forecaster`) to tune inference-time parameters such as `context_length`. Only `TimeSeriesFold` is supported.
+- A model already loaded by the user (for example a fine-tuned one) is passed with `FoundationModel(model_id, model=loaded_model)` on every adapter (`pipeline` on Chronos-2 and `module` on Moirai-2 are deprecated aliases until 0.30.0). `ForecasterFoundation`, `backtesting_foundation` and `bayesian_search_foundation` share the same object, without copying or reloading weights; its PyTorch module (the object or its `model` attribute) is set to evaluation mode before predicting, and a `set_params` that forces a model reload discards it with an `IgnoredArgumentWarning`.
+- A `ForecasterFoundation` is saved (`save_forecaster`) without the weights that its adapter loads; they are loaded again on the first `predict` after loading, so the target machine needs the backend and the weights in its cache, or a connection to download them. A model passed in `model` is saved with the forecaster.
 - Loading a model whose weights are released under a license that restricts commercial use (TimesFM 3.0, Moirai-2, TabPFN-TS, TS-ICL, Timestral, TimeH2O, ChakraTS) raises a `LicenseWarning` naming the license and a link to the model card; review the link, since terms vary (e.g. TabPFN-TS permits commercial use under an enterprise license; Timestral grants no rights to companies above USD 20 million of monthly revenue; the TimeH2O license excludes commercial use and also production use, even when it is not commercial). Absence of the warning does not guarantee a model's license is unrestricted. Suppress it like any other skforecast warning (`suppress_warnings=True` or `warnings.simplefilter`).
 - At predict time, the columns of the future `exog` are validated per series against the historical exog (the one passed to `fit`, or `context_exog`). A future column with no historical values raises a `ValueError`, and so does a column that is numeric (or boolean) in the historical exog and text in the future `exog` of the same series, or the other way round (a `category` column counts as the type of its categories). A historical column with no future values is a past-only covariate: used as such when `forecaster.supports_past_only_covariates` is `True` (Chronos-2, TS-ICL, TimesFM 3.0, Timestral, TiRex-2, ChakraTS, ci-proto), ignored otherwise (TabICL, TabPFN-TS, TFC-T0, Nori, TimeH2O): the forecast is then the same as without that column. If the column is not declared in `past_only_exog`, a `MissingExogWarning` is issued, since its future values may have been forgotten.
 - Exog timestamps missing from the context or from the forecast horizon are filled with NaN, with a `MissingValuesWarning`. A boolean exog column with missing timestamps (or an `object` column with only booleans and missing values) is passed to the model as numbers (1.0, 0.0 and NaN), not as a categorical column.
 - Declare the exog columns whose future values are not known in advance with `FoundationModel(model_id, past_only_exog=['col'])` (str, list of str or `None`; keyword-only; part of `get_params` and `set_params`; read-only as `forecaster.past_only_exog`). They are removed from the future `exog` in `predict`, `predict_interval`, `predict_quantiles`, `backtesting_foundation` and `bayesian_search_foundation`, so one `exog` with every column can be passed and, in each fold, the model sees the declared columns only up to the forecast origin (without the declaration, a backtest gives the model their future values and the metric is too optimistic). A name that is not a column of the historical exog of any series raises a `ValueError`; an adapter with `supports_past_only_covariates=False` issues an `IgnoredArgumentWarning` when columns are declared; `past_only_exog` cannot be part of the `search_space`.
-- Multi-series input may be heterogeneous: series can have different lengths, a different subset of exog columns each, and NaN values. Each series is forecast with its own exog columns only. When the backend needs identical covariate columns in a batch (`forecaster.supports_heterogeneous_covariates` is `False`: Chronos-2, TS-ICL, TabICL, TimesFM 3.0, TFC-T0, Timestral), the series are grouped by their exog columns and the backend is called once per group, so the forecast of a series never depends on the exog of the others. `forecaster.supports_nan_in_series` tells whether the backend accepts NaN in the context. A series whose context has no observed value (its last `context_length` observations are all NaN) is not sent to the model: `predict`, `predict_interval` and `predict_quantiles` return its rows with NaN and a `MissingValuesWarning` names it; if no series to predict has observed values in its context, a `ValueError` is raised.
+- Multi-series input may be heterogeneous: series can have different lengths, a different subset of exog columns each, and NaN values. Each series is forecast with its own exog columns only. When the backend needs identical covariate columns in a batch (`forecaster.supports_heterogeneous_covariates` is `False`: Chronos-2, TS-ICL, TabICL, TimesFM 3.0, TFC-T0, Timestral), the series are grouped by their exog columns and the backend is called once per group, so a series is never forecast with the exog columns of another. Its forecast can still differ slightly from the one obtained when it is predicted alone (floating point rounding with the other series of the call, larger with reduced precision, for example on a GPU), and backends that share information between the series of a call by design (Chronos-2 with `cross_learning=True`) depend on which series share it. `forecaster.supports_nan_in_series` tells whether the backend accepts NaN in the context. A series whose context has no observed value (its last `context_length` observations are all NaN) is not sent to the model: `predict`, `predict_interval` and `predict_quantiles` return its rows with NaN and a `MissingValuesWarning` names it; if no series to predict has observed values in its context, a `ValueError` is raised.
 - TS-ICL (`taharnbl/TS-ICL`, backend `tsicl` >= 0.3.0): the default checkpoint is `tsicl-v2.ckpt` (up to 8192 observations of context); `checkpoint_version='tsicl-v1.ckpt'` reads up to 4096 and ignores past-only covariates without a warning. The model runs in bfloat16 on CUDA and in float32 on any other device, `device='auto'` never selects MPS, and the backend sorts the quantiles, clips at 0 the forecasts of series without negative values and rounds those of integer series.
 - Timestral: with a known covariate that is constant over the context and changes over the horizon (a price, or a 0/1 indicator that is 0 over the whole context), the upper quantiles can become very large (mistralai/timestral#7); a `FeatureOutOfRangeWarning` names the affected series and columns, and setting their historical values to NaN avoids it.
 - TiRex-2: each checkpoint forecasts at most `future_len` steps ahead (320 for `NX-AI/TiRex-2`, 928 for the gifteval checkpoints), so a longer `steps` raises a `ValueError` (the backend would silently return a shorter forecast). All the series go to the backend in the same call whatever their exog, in calls of at most 64 series.
@@ -611,7 +617,7 @@ save_forecaster(forecaster, file_name='forecaster.skops', backend='skops')
 forecaster = load_forecaster('forecaster.skops', trusted=True, verbose=False)
 ```
 
-- Backends: `'joblib'` (`.joblib`), `'pickle'` (`.pkl`), `'cloudpickle'` (`.cloudpickle`, embeds custom functions) and `'skops'` (`.skops`, not available for `ForecasterStats`, `ForecasterRnn` and `ForecasterFoundation`).
+- Backends: `'joblib'` (`.joblib`), `'pickle'` (`.pkl`), `'cloudpickle'` (`.cloudpickle`, embeds custom functions) and `'skops'` (`.skops`, not available for `ForecasterStats`, `ForecasterRnn` and `ForecasterFoundation`). If saving fails, no partial file is left and a file saved before with the same name is kept.
 - Loading a joblib, pickle or cloudpickle file runs code stored in it: only load files whose source you trust. skops is safer (it does not run code stored in the file, and passing `backend='skops'` keeps a file with another extension from being loaded with pickle), but the estimator libraries do not check their internal data (e.g. the trees of a model), so only load files from sources you trust, also with skops.
 - `trusted` (only with `backend='skops'`, `ValueError` otherwise): `None` (default) raises `UntrustedTypesFoundException`; `True` trusts the types of a skforecast forecaster (skforecast, pandas, numpy, and scikit-learn, LightGBM, XGBoost and CatBoost estimators); a list such as `trusted=['my_module.my_weight_func']` adds your own functions, classes or other estimators to them.
 - With every backend except cloudpickle, custom functions (`weight_func`) defined in `__main__` are exported as `.py` files next to the forecaster and must be importable when loading.
@@ -2591,7 +2597,7 @@ predictions = forecaster.predict(steps=24, levels=['series_1', 'series_2'])
 
 ## With Exogenous Variables
 
-The column "Exog" of the table in [Choosing a Model](#choosing-a-model) says what each adapter uses: `future` (covariates whose values are known over the horizon), `past` (past-only covariates) and `categorical` (non-numeric columns, passed natively). An adapter with "No" ignores `exog` with an `IgnoredArgumentWarning`. At predict time the future `exog` columns are validated per series against the historical exog: a future column with no history raises `ValueError`, and so does a column that is numeric in one and text in the other; a historical column with no future values is a past-only covariate, used by the adapters with `past` (`supports_past_only_covariates=True`) and ignored by the others. Series in a multi-series input may differ in length and in their exog columns: each series is forecast with its own columns, and adapters whose backend needs identical columns per batch (`supports_heterogeneous_covariates=False`) are called once per group of series sharing the same columns, so the forecast of a series never depends on the exog of the others.
+The column "Exog" of the table in [Choosing a Model](#choosing-a-model) says what each adapter uses: `future` (covariates whose values are known over the horizon), `past` (past-only covariates) and `categorical` (non-numeric columns, passed natively). An adapter with "No" ignores `exog` with an `IgnoredArgumentWarning`. At predict time the future `exog` columns are validated per series against the historical exog: a future column with no history raises `ValueError`, and so does a column that is numeric in one and text in the other; a historical column with no future values is a past-only covariate, used by the adapters with `past` (`supports_past_only_covariates=True`) and ignored by the others. Series in a multi-series input may differ in length and in their exog columns: each series is forecast with its own columns, and adapters whose backend needs identical columns per batch (`supports_heterogeneous_covariates=False`) are called once per group of series sharing the same columns, so a series is never forecast with the exog columns of another (its forecast can still change slightly with the series that share the call, by floating point rounding or, as in Chronos-2 with `cross_learning=True`, by design).
 
 ```python
 # Historical + future exog (must cover the forecast horizon)
@@ -2625,7 +2631,7 @@ predictions = forecaster.predict_interval(
     steps=24,
     interval=[0.1, 0.9],   # 80% prediction interval (quantiles, 0-1 scale)
 )
-# Columns: ['level', 'pred', 'lower_bound', 'upper_bound']
+# Columns: ['level', 'pred', 'lower_bound', 'upper_bound']; 'pred' is predict()
 
 # Explicit quantiles
 predictions = forecaster.predict_quantiles(
@@ -2636,6 +2642,11 @@ predictions = forecaster.predict_quantiles(
 ```
 
 The levels that can be requested depend on the adapter (column "Quantiles" in [Choosing a Model](#choosing-a-model)): `any` level in `(0, 1)`; `deciles`, a subset of `[0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]`; `0.01 grid`, any level on a 0.01 grid in `[0.01, 0.99]` (e.g. `0.05`, `0.37`); or `21 levels`: `0.01`, `0.05`, every multiple of `0.05` up to `0.95`, and `0.99`. Any other level raises a `ValueError`.
+
+`pred` of `predict_interval` (and of `backtesting_foundation` with `quantiles`) is the
+point forecast of `predict`: the median, except for the adapters with `point_estimate`
+(TabICL and Nori, mean by default; TabPFN-TS, median by default). The mean can fall
+outside the interval of a skewed distribution.
 
 ## Choosing a Model
 
@@ -2656,7 +2667,7 @@ The levels that can be requested depend on the adapter (column "Quantiles" in [C
 | `yhatlabs/ChakraTS-OS-10M` (YHat Labs) | past, future, categorical | 21 levels | Restricted | 32768 | Small (10.6M parameters, fast on CPU) | [chakrats](references/adapter-chakrats.md) |
 | `ContinuousIntelligence/ci-proto` (Continuous Intelligence) | past, future, categorical | deciles | - | 16384 | Long context (a second checkpoint for more than 16384 observations), non-negative and integer forecasts for count series; one backend call per series | [ciproto](references/adapter-ciproto.md) |
 
-The adapter is resolved automatically from the `model_id` prefix — no need to import adapter classes directly.
+The adapter is resolved automatically from the `model_id` prefix, so there is no need to import adapter classes directly. A repository that shares a prefix but cannot be loaded by the adapter raises a `ValueError` with the reason (see the reference file of the adapter).
 
 Each model has its own reference file (last column). Read the one of the model in use together with [references/adapters-common.md](references/adapters-common.md), which applies to every adapter.
 
@@ -2703,7 +2714,7 @@ metric, predictions = backtesting_foundation(
     quantiles=[0.1, 0.5, 0.9],   # Native model quantiles; no bootstrapping
 )
 # metric columns: levels, mean_absolute_error, coverage, interval_width, n_evaluated
-# predictions columns: level, fold, step, y_true, q_0.1, q_0.5, q_0.9
+# predictions columns: level, fold, step, y_true, pred, q_0.1, q_0.5, q_0.9
 ```
 
 To compare with a model you train (`backtesting_forecaster`) or a statistical model
@@ -2713,7 +2724,9 @@ history up to each fold, so the trained model must be refitted in each fold to u
 same data. `backtesting_foundation` then warns that those arguments do not apply to it;
 pass `suppress_warnings=True`.
 
-The metrics (and `n_evaluated`) use `q_0.5` as the point forecast. With two quantiles, optionally
+The metrics (and `n_evaluated`) use `pred`, the point forecast of `predict`, so they
+are the same with or without `quantiles`; the 0.5 quantile is not added when it is not
+requested. With two quantiles, optionally
 with the median (`[0.1, 0.9]` or `[0.1, 0.5, 0.9]`), `metric` also reports the
 empirical `coverage` of the interval they define and its mean width
 (`interval_width`). With other quantiles they are not added.
@@ -2775,7 +2788,7 @@ automatically to the last `context_length` observations.
 4. **Requesting unsupported quantiles**: only the adapters with `any` in the column "Quantiles" accept arbitrary levels; the others raise a `ValueError` outside their fixed levels.
 5. **Large model downloads**: first call can be slow; consider using smaller variants (`*-small`) for experimentation.
 6. **Forgetting to install the backend**: each foundation model requires its own library (see [Installation](#installation)). Install only the one(s) you need.
-7. **Tuning a parameter that forces a model reload**: `model_id` and device/dtype arguments reload the model on every trial, and `context_length` does the same on Moirai-2, TabICL and TabPFN-TS (on TimesFM 2.5 it only recompiles the loaded model; TimesFM 3.0 is unaffected). Full matrix: [references/adapters-common.md](references/adapters-common.md).
+7. **Tuning a parameter that forces a model reload**: `model_id` and device/dtype arguments reload the model on every trial, and `context_length` does the same on TabICL and TabPFN-TS (TimesFM 2.5 and Moirai-2 keep the loaded weights; TimesFM 3.0 is unaffected). Full matrix: [references/adapters-common.md](references/adapters-common.md).
 8. **Passing categorical covariates to an adapter that does not accept them**: only the adapters with `categorical` in the column "Exog" take non-numeric columns natively; the others need numeric covariates (most raise a `ValueError` otherwise). `ForecasterFoundation` has no `transformer_exog`, so encode categoricals as numbers in `exog` before passing it to `fit` and `predict`.
 9. **Passing a future `exog` column that was not in the historical exog** (`fit` without that column, or `context` without `context_exog`): `ValueError` on every adapter. Pass the same columns to `fit` (or `context_exog`) and to `predict`.
 10. **Not declaring the exog columns that are not known in advance**: predicting without their future values issues a `MissingExogWarning`, and a backtest gives their future values to the model, so its metric is too optimistic. Declare them in `past_only_exog` of `FoundationModel`. Only the adapters with `past` in the column "Exog" use them; the others ignore them (`IgnoredArgumentWarning` when they are declared) and the forecast is the same as without those columns.
@@ -2814,7 +2827,7 @@ Read this file with `adapters-common.md`, which applies to every adapter: tunabl
 | `device`         | str    | `'auto'` | Device placement: `'auto'` lets `yhatmodels` choose (CUDA, then MPS when the installed torch can run the model on it, then CPU), or an explicit `'cuda'`, `'cuda:1'`, `'mps'`, `'cpu'`. |
 | `predict_kwargs` | dict   | `None`   | Extra arguments passed to `ChakraTS.forecast`: `preset` (`'pro'`, the default of the model, or `'fast'`), `max_context`, `cross_series`. `data`, `h`, `quantiles`, `level`, `past`, `known`, `future`, `id_col`, `time_col`, `target_col` and `freq` are set by the adapter and rejected. |
 
-For each series, columns present in its future `exog` become known covariates spanning `context + horizon`, and columns present only in its `context_exog` become past covariates. Numeric and boolean columns are passed as numbers; any other column is passed as a categorical covariate (its labels as text), which `yhatmodels` encodes per series. NaN in the series and in the numeric covariates are missing values; a missing label of a categorical covariate is a category of its own. `predict_kwargs={'cross_series': True}` forecasts the series without covariates in groups of 16, so their forecasts depend on the other series of the call.
+For each series, columns present in its future `exog` become known covariates spanning `context + horizon`, and columns present only in its `context_exog` become past covariates. Numeric and boolean columns are passed as numbers; any other column is passed as a categorical covariate (its labels as text), which `yhatmodels` encodes per series. NaN in the series and in the numeric covariates are missing values; a missing label of a categorical covariate is a category of its own. `predict_kwargs={'cross_series': True}` forecasts the series without covariates in groups of 16, so their forecasts depend on the other series of the call. Without it, every series is forecast from its own data only, but its forecast can still change slightly with the batch because of numerical precision (around 1e-07 in relative terms on a CPU, up to about 1e-03 on a GPU).
 
 **License**: the weights are licensed under the [Chakra Non-Commercial Model License v1.0](https://huggingface.co/yhatlabs/ChakraTS-OS-10M/blob/main/LICENSE.md) for non-commercial purposes only (such as research, evaluation and benchmarking); loading them raises a `LicenseWarning` with a link to the license. Built with ChakraTS-OS by YHat Labs. Before the first download, `yhatmodels` asks once to accept the license with a yhatlabs.com account (browser, a token in `YHAT_MODELS_TOKEN`, or `yhatmodels accept-license`); the adapter never accepts it on the user's behalf, and weights already in the Hugging Face cache are not checked. In unattended runs (CI, executed notebooks), set `YHATMODELS_NONINTERACTIVE=1` so that a missing acceptance raises a `LicenseNotAcceptedError` at once instead of waiting for the browser.
 
@@ -2832,7 +2845,7 @@ Read this file with `adapters-common.md`, which applies to every adapter: tunabl
 | Parameter        | Type   | Default  | Description                                                                    |
 |------------------|--------|----------|--------------------------------------------------------------------------------|
 | `model_id`       | str    | required | HuggingFace model ID (e.g. `autogluon/chronos-2-small`).                       |
-| `pipeline`       | object | `None`   | Pre-loaded `BaseChronosPipeline`. If `None`, loaded on the first prediction. |
+| `model`          | object | `None`   | Pre-loaded `BaseChronosPipeline` (e.g. fine-tuned). If `None`, loaded on the first prediction. Before 0.28.0 `pipeline`, deprecated. |
 | `context_length` | int    | `8192`   | Max historical observations kept as context.                                   |
 | `predict_kwargs` | dict   | `None`   | Extra arguments passed to the pipeline's `predict_quantiles`.                  |
 | `device_map`     | str    | `'auto'` | Device placement: `'auto'` (CUDA > MPS > CPU), `'cuda'`, `'mps'`, `'cpu'`.     |
@@ -2840,6 +2853,26 @@ Read this file with `adapters-common.md`, which applies to every adapter: tunabl
 | `cross_learning` | bool   | `False`  | If `True`, shares information across series in multi-series batches.           |
 
 `cross_learning` is ignored in single-series mode.
+
+**Fine-tuned model**: `Chronos2Pipeline.fit` fine-tunes a copy of the model and returns a new pipeline, which is passed in `model` (see "A model loaded by the user" in `adapters-common.md`). `model_id` names the checkpoint it comes from; the forecaster predicts with `finetuned`, not with those weights.
+
+```python
+from chronos import BaseChronosPipeline
+from skforecast.foundation import FoundationModel, ForecasterFoundation
+
+pipeline = BaseChronosPipeline.from_pretrained(
+    "autogluon/chronos-2-small", device_map="cpu"
+)
+finetuned = pipeline.fit(
+    inputs=[y_train.to_numpy()], prediction_length=12, num_steps=100,
+    output_dir="chronos2_finetuned",  # checkpoints written by the backend
+)
+
+estimator = FoundationModel("autogluon/chronos-2-small", model=finetuned)
+forecaster = ForecasterFoundation(estimator=estimator)
+forecaster.fit(series=y_train)
+predictions = forecaster.predict(steps=12)
+```
 
 ---
 ### Reference: adapter-ciproto
@@ -2888,7 +2921,7 @@ Read this file with `adapters-common.md`, which applies to every adapter: tunabl
 | Parameter        | Type   | Default  | Description                                                              |
 |------------------|--------|----------|--------------------------------------------------------------------------|
 | `model_id`       | str    | required | HuggingFace model ID (e.g. `Salesforce/moirai-2.0-R-small`).             |
-| `module`         | object | `None`   | Pre-loaded `Moirai2Module`. If `None`, loaded on the first prediction.                    |
+| `model`          | object | `None`   | Pre-loaded `Moirai2Module`. If `None`, loaded on the first prediction. Before 0.28.0 `module`, deprecated. |
 | `context_length` | int    | `2048`   | Max historical observations kept as context.                             |
 | `device`         | str    | `'auto'` | Device placement: `'auto'` (CUDA, otherwise CPU), `'cuda'`, `'cpu'`. MPS is not supported by uni2ts: `'mps'` (or `'auto'` on Apple Silicon without CUDA) falls back to CPU with a warning. |
 
@@ -2901,7 +2934,7 @@ Read this file with `adapters-common.md`, which applies to every adapter: tunabl
 
 Read this file with `adapters-common.md`, which applies to every adapter: tunable parameters and model reload cost, handling of exog, NaN and batches of series.
 
-- **`model_id`**: starts with `Synthefy/Nori`
+- **`model_id`**: starts with `Synthefy/Nori` (`Synthefy/Nori-Causal`, a causal discovery model, raises a `ValueError`)
 - **Covariates**: known-future (`allow_exog=True`; columns present in both the historical context and the forecast horizon are used as features, covariates without future values are ignored)
 - **Quantiles**: any value in `(0, 1)`
 
@@ -2910,7 +2943,7 @@ Read this file with `adapters-common.md`, which applies to every adapter: tunabl
 | `model_id`              | str    | required | Model ID (e.g. `Synthefy/Nori`). It tells skforecast which model to use and is passed to `NoriRegressor` as the weights to load (its `model` argument), unless `nori_config` sets `model` or `model_path`. |
 | `model`                 | object | `None`   | Pre-instantiated `NoriRegressor`. If `None`, created on the first prediction.                    |
 | `context_length`        | int    | `4096`   | Max historical observations kept as context.                                                        |
-| `point_estimate`        | str    | `'mean'` | Point forecast method: `'mean'`, `'median'` or `'mode'`.                                            |
+| `point_estimate`        | str    | `'mean'` | Point forecast method: `'mean'`, `'median'` or `'mode'`. Also `pred` of `predict_interval` and `backtesting_foundation`, which call the backend twice (point forecast and quantiles). With the quantile head checkpoints, `'mode'` gives the same as `'median'`, and neither is exactly the 0.5 quantile. |
 | `add_calendar_features` | bool   | `True`   | Add calendar features (month, day, day-of-week, day-of-year, quarter, hour) for `DatetimeIndex` series. Ignored for `RangeIndex`. |
 | `n_fourier_terms`       | int    | `2`      | Number of Fourier (sin/cos) seasonal harmonics on the yearly/weekly cycles (or the running index for `RangeIndex` series). `0` disables them. |
 | `nori_config`           | dict   | `None`   | Extra arguments passed to `NoriRegressor` at instantiation (e.g. `model_path`, `device`, `token`, `augmentations`). |
@@ -2924,7 +2957,7 @@ Nori frames forecasting as tabular in-context regression rather than a native se
 
 Read this file with `adapters-common.md`, which applies to every adapter: tunable parameters and model reload cost, handling of exog, NaN and batches of series.
 
-- **`model_id`**: starts with `theforecastingcompany/t0`
+- **`model_id`**: starts with `theforecastingcompany/t0` (the ONNX exports, `t0-*-onnx-*`, raise a `ValueError`; use the PyTorch checkpoint of the same model)
 - **Covariates**: known-future (`allow_exog=True`; historical and known-future values are concatenated into the `[context + horizon]` covariate stream)
 - **Series with different covariates**: forecast in separate calls (`supports_heterogeneous_covariates=False`; `predict` takes the covariates of the batch as one array, so `FoundationModel` calls it once per group of series with the same exog columns)
 - **Quantiles**: any value in `(0, 1)` (levels between the trained ones are interpolated, levels beyond them are extrapolated; `t0-alpha` is trained on `0.1, 0.25, 0.5, 0.75, 0.9`)
@@ -2956,7 +2989,7 @@ Read this file with `adapters-common.md`, which applies to every adapter: tunabl
 | `model_id`          | str    | required | Model ID (e.g. `soda-inria/tabicl`). It only tells skforecast which model to use; the weights are downloaded from the `jingang/TabICL` Hugging Face repository. |
 | `model`             | object | `None`   | Pre-instantiated `TabICLForecaster`. If `None`, created on the first prediction. |
 | `context_length`    | int    | `4096`   | Max historical observations kept as context.                                     |
-| `point_estimate`    | str    | `'mean'` | Point forecast method: `'mean'` or `'median'`.                                   |
+| `point_estimate`    | str    | `'mean'` | Point forecast method: `'mean'` or `'median'`. Also `pred` of `predict_interval` and `backtesting_foundation`. |
 | `tabicl_config`     | dict   | `None`   | Extra arguments passed to `TabICLRegressor` at inference time.                   |
 | `temporal_features` | list   | `None`   | `TimeTransform` instances applied before inference. `None` = TabICL defaults; `[]` = disable all. |
 | `show_progress`     | bool   | `False`  | Show the backend progress bar during inference.                                  |
@@ -2979,7 +3012,7 @@ Read this file with `adapters-common.md`, which applies to every adapter: tunabl
 | `model`               | object | `None`     | Pre-instantiated `TabPFNTSPipeline`. If `None`, created on the first prediction. |
 | `context_length`      | int    | `32768`    | Max historical observations kept as context. Lower (e.g. 4096) for faster inference. |
 | `mode`                | str    | `'local'`  | `'local'` (on-device inference, CUDA > MPS > CPU) or `'client'` (Prior Labs cloud API, no GPU needed). |
-| `point_estimate`      | str    | `'median'` | Ensemble aggregation for the point forecast: `'mean'`, `'median'` or `'mode'`.   |
+| `point_estimate`      | str    | `'median'` | Ensemble aggregation for the point forecast: `'mean'`, `'median'` or `'mode'`. Also `pred` of `predict_interval` and `backtesting_foundation`. |
 | `tabpfn_model_config` | dict   | `None`     | Extra configuration passed to the underlying TabPFN regressor (e.g. `model_path`, `device`). |
 | `temporal_features`   | list   | `None`     | `FeatureGenerator` instances applied before inference. `None` = TabPFN-TS defaults; `[]` = disable all. |
 | `show_progress`       | bool   | `False`    | Show the backend progress bar during inference.                                  |
@@ -3025,20 +3058,20 @@ By default the backend averages the forecasts of every patch size (2, 4, 8 and 1
 
 Read this file with `adapters-common.md`, which applies to every adapter: tunable parameters and model reload cost, handling of exog, NaN and batches of series.
 
-- **`model_id`**: starts with `google/timesfm-2.5`
+- **`model_id`**: starts with `google/timesfm-2.5` (only `google/timesfm-2.5-200m-pytorch` loads; the `-flax` and `-transformers` repositories raise a `ValueError`)
 - **Covariates**: none, `exog` is ignored (`allow_exog=False`, `supports_past_only_covariates=False`; `supports_heterogeneous_covariates=True` because, without covariates, all the series go in the same call)
 - **Quantiles**: `[0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]`
-- **Point forecast**: mean (in practice equal to quantile `0.5`)
+- **Point forecast**: median (quantile `0.5`)
 
 | Parameter                | Type   | Default  | Description                                                         |
 |--------------------------|--------|----------|---------------------------------------------------------------------|
 | `model_id`               | str    | required | HuggingFace model ID (e.g. `google/timesfm-2.5-200m-pytorch`). Must start with `google/timesfm-2.5`; any other id raises `ValueError`. |
-| `model`                  | object | `None`   | Pre-loaded, already-compiled model. If `None`, loaded on the first prediction. |
+| `model`                  | object | `None`   | Pre-loaded model, compiled or not; it is not modified. If `None`, loaded on the first prediction. |
 | `context_length`         | int    | `512`    | Max historical observations kept as context. |
 | `max_horizon`            | int    | `512`    | Max forecast horizon. `predict(steps=...)` must be ≤ this. |
 | `forecast_config_kwargs` | dict   | `None`   | Extra arguments passed to `timesfm.ForecastConfig` at compile time. |
 
-The model is compiled when it predicts, for the requested `steps` (up to `max_horizon`), so that it does not compute more steps than needed. Changing `context_length`, `max_horizon` or `forecast_config_kwargs` with `set_params` recompiles the loaded model on the next `predict` without loading the weights again. TimesFM 2.5 weights have no non-commercial restriction, so no `LicenseWarning` is raised.
+The model is compiled when it predicts, for the requested `steps` (up to `max_horizon`), so that it does not compute more steps than needed. Changing `context_length`, `max_horizon` or `forecast_config_kwargs` with `set_params` recompiles the loaded model on the next `predict` without loading the weights again. A model passed in `model` and already compiled for enough steps is used as is; otherwise the adapter compiles its own copy, which shares the weights, so estimators sharing the model do not change each other's compilation. A clone of the estimator starts again from the model as passed, so a model compiled by the user keeps its own compilation in the clones (and in the trials of a search) unless a compilation parameter changes on them: to search `context_length`, `max_horizon` or `forecast_config_kwargs`, pass the model uncompiled. TimesFM 2.5 weights have no non-commercial restriction, so no `LicenseWarning` is raised.
 
 ---
 ### Reference: adapter-timesfm3
@@ -3156,6 +3189,13 @@ Covariates must be numeric; encode categoricals as numbers before passing them.
 
 # Foundation Adapters: Common Behavior
 
+## Contents
+
+- Tunable parameters and model reload cost
+- Common behavior (interface and class attributes)
+- Exog column validation at predict time
+- Past-only covariates (`past_only_exog`)
+
 `FoundationModel` resolves the adapter automatically from `model_id`. All keyword arguments passed to `FoundationModel(...)` beyond `model_id` and `past_only_exog` are forwarded to the chosen adapter's `__init__`. `past_only_exog` (str, list of str or `None`, keyword-only) belongs to `FoundationModel` and works the same for every adapter: it names the exog columns whose future values are not known in advance (see [Past-only covariates](#past-only-covariates-past_only_exog)).
 
 ```python
@@ -3179,7 +3219,11 @@ in use.
 
 ## Tunable Parameters and Model Reload Cost
 
-The parameters that can be changed after construction (via `set_params`, and therefore searched with `bayesian_search_foundation`) are exactly the keys returned by each adapter's `get_params()`. Any other key raises `ValueError`. `FoundationModel.set_params` (and `ForecasterFoundation.set_params`) also accepts `past_only_exog`, which is not searchable: `bayesian_search_foundation` takes it from the forecaster and applies it to every trial. Note that `model` / `pipeline` / `module` are constructor-only and are **not** settable.
+The parameters that can be changed after construction (via `set_params`, and therefore searched with `bayesian_search_foundation`) are exactly the keys returned by each adapter's `get_params()`. Any other key raises `ValueError`. `FoundationModel.set_params` (and `ForecasterFoundation.set_params`) also accepts `past_only_exog`, which is not searchable: `bayesian_search_foundation` takes it from the forecaster and applies it to every trial. Note that `model` is constructor-only and is **not** settable.
+
+**A model loaded by the user** (for example a fine-tuned model) is passed in `model` on every adapter: `FoundationModel(model_id, model=finetuned_model)`. Chronos-2 and Moirai-2 took it in `pipeline` and `module`, deprecated since 0.28.0 (`FutureWarning`, removed in 0.30.0). The object is shared, not copied, with the clone made by `ForecasterFoundation` and with the copies of `bayesian_search_foundation`, so every trial predicts with it without loading weights. A `set_params` call (or a searched parameter) that forces a model reload (last column of the table) discards it with an `IgnoredArgumentWarning`, and the adapter loads its own weights. `FoundationModel` sets its PyTorch module (the object itself or its `model` attribute, as in Chronos-2 and TimesFM) to evaluation mode before predicting (it stays so in your own code), and `save_forecaster` saves it with the forecaster.
+
+**Saving.** The weights that the adapter loads itself are not saved: `save_forecaster` (and `copy.deepcopy`) leave them out, and they are loaded again on the first `predict` after loading. The machine where the forecaster is loaded needs the backend installed and the weights in its cache, or a connection to download them (with the credentials, for the models that require them).
 
 Being accepted is not the same as being worth searching. Most adapters expose runtime settings that cannot improve accuracy: `device`, `device_map`, `torch_dtype`, `batch_size`, `mode` (local vs cloud inference), `show_progress`, `allow_auto_download`, and `max_horizon` (a ceiling only, the TimesFM model is recompiled for the requested `steps` regardless). Keep these fixed. `model_id` (and `checkpoint_version` on TS-ICL) does change accuracy, but it selects a different pre-trained model, so compare those with separate searches instead of mixing them into one search space.
 
@@ -3188,7 +3232,7 @@ Being accepted is not the same as being worth searching. Most adapters expose ru
 | ChronosAdapter | `model_id`, `cross_learning`, `context_length`, `device_map`, `torch_dtype`, `predict_kwargs` | `context_length`, `cross_learning`, (`predict_kwargs`) | `model_id`, `device_map`, `torch_dtype` |
 | TimesFM25Adapter | `model_id`, `context_length`, `max_horizon`, `forecast_config_kwargs` | `context_length`, (`forecast_config_kwargs`) | `model_id` (the others only recompile the loaded model) |
 | TimesFM3Adapter | `model_id`, `context_length`, `device`, `predict_kwargs` | `context_length`, (`predict_kwargs`) | `model_id`, `device` |
-| MoiraiAdapter | `model_id`, `context_length`, `device` | `context_length` | **all of them** |
+| MoiraiAdapter | `model_id`, `context_length`, `device` | `context_length` | `model_id`, `device` (`context_length` only rebuilds the inference wrapper) |
 | TabICLAdapter | `model_id`, `context_length`, `point_estimate`, `tabicl_config`, `temporal_features`, `show_progress` | `context_length`, `point_estimate`, `temporal_features`, (`tabicl_config`) | all except `show_progress` |
 | TabPFNAdapter | `model_id`, `context_length`, `mode`, `point_estimate`, `tabpfn_model_config`, `temporal_features`, `show_progress` | `context_length`, `point_estimate`, `temporal_features`, (`tabpfn_model_config`) | all except `show_progress` |
 | T0Adapter | `model_id`, `context_length`, `device_map`, `torch_dtype` | `context_length` | `model_id`, `device_map`, `torch_dtype` |
@@ -3204,8 +3248,8 @@ Parameters in parentheses are backend passthrough dicts: they can hold quality-r
 
 Two consequences that matter when tuning:
 
-- **`context_length` is not uniformly cheap.** It reloads the model on Moirai-2, TabICL and TabPFN-TS; on TimesFM 2.5 it only recompiles the loaded model (no reload); it is free on Chronos-2, TimesFM 3.0, T0, TS-ICL, Nori, Timestral, TiRex-2, TimeH2O, ChakraTS and ci-proto.
-- **Reset only on change.** All foundation adapters compare the old and new values first (via the shared `set_params` helper), so re-sampling an identical value never triggers a reload. A reload happens only when a reload-triggering key is set to a genuinely new value, for example sampling a different `context_length` on Moirai-2, TabICL or TabPFN-TS.
+- **`context_length` is not uniformly cheap.** It reloads the model on TabICL and TabPFN-TS; on TimesFM 2.5 it only recompiles the loaded model and on Moirai-2 it only rebuilds the inference wrapper (no reload); it is free on Chronos-2, TimesFM 3.0, T0, TS-ICL, Nori, Timestral, TiRex-2, TimeH2O, ChakraTS and ci-proto.
+- **Reset only on change.** All foundation adapters compare the old and new values first (via the shared `set_params` helper), so re-sampling an identical value never triggers a reload. A reload happens only when a reload-triggering key is set to a genuinely new value, for example sampling a different `context_length` on TabICL or TabPFN-TS.
 
 `model_id` forces a reload on every adapter except `TSICLAdapter`, where the checkpoint is selected by `checkpoint_version` instead.
 
@@ -3214,9 +3258,10 @@ Two consequences that matter when tuning:
 All adapters implement the same minimal interface:
 
 - `fit(series, exog=None)`: stores context and metadata; no training.
-- `predict(steps, context, context_exog, exog, quantiles)`: returns a `dict[str, np.ndarray]` of shape `(steps, n_quantiles)` keyed by series name.
+- `predict(steps, context, context_exog, exog, quantiles)`: receives the quantile levels as a list of Python `float` (`FoundationModel` converts `int` and numpy levels, a numpy scalar through its decimal value, so `numpy.float32(0.1)` arrives as `0.1`; the output columns keep the levels as given) and returns a `dict[str, np.ndarray]` keyed by series name, of shape `(steps, 1)` without quantiles and `(steps, n_quantiles)` with them, or `(steps, 1 + n_quantiles)`, the point forecast first, when `point_forecast_source` is `"same_call"`.
 - `get_params()` / `set_params(**kwargs)`: sklearn-style parameter access.
 - `allow_exog` / `supports_past_only_covariates` / `supports_heterogeneous_covariates` / `supports_nan_in_series`: class attributes read by `FoundationModel` to decide how exog and NaN are handled. When `supports_heterogeneous_covariates` is `False` (Chronos-2, TS-ICL, TabICL, TimesFM 3.0, T0, Timestral), `FoundationModel.predict` groups the series by their (past-only, future) exog columns and calls `adapter.predict` once per group; adapters never receive a batch with mixed covariate columns. When `supports_nan_in_series` is `False`, a context with NaN raises `ValueError` before the adapter is called (all current adapters accept NaN; Nori drops the NaN rows itself). On every path, a series whose context has no observed value (its last `context_length` observations are all NaN) is never sent to an adapter: `FoundationModel.predict` returns its rows with NaN predictions and names it in a `MissingValuesWarning` (the first 5 series and the number of the remaining ones), its future exog is neither aligned nor validated, and a `ValueError` is raised if no series to predict has observed values. When `max_series_per_call` is an integer (Timestral: 50, TiRex-2: 64, ci-proto: 1), `FoundationModel.predict` splits each group into consecutive chunks of at most that many series and calls `adapter.predict` once per chunk, because the cost per series, and the memory, of the backend grow with the size of the batch (for ci-proto, because a call with several series is forecast jointly, so the forecast of a series would depend on the others); `None` (every other adapter) sends each group in one call. When `requires_equal_length_context` is `True` (T0, Timestral), `FoundationModel` left-pads the context and the historical exog of each call with NaN to the length of its longest series.
+- `point_forecast_source`: class attribute read by `FoundationModel` to return, in `predict_interval` and `backtesting_foundation`, the same point forecast as `predict`. `"median_quantile"` (the point forecast is the 0.5 quantile, which is added to the requested levels when missing): every adapter except the next ones; `"same_call"` (the backend returns its point forecast with the quantiles): TabICL, TabPFN-TS, TimesFM 2.5 and 3.0; `"extra_call"` (the backend is called again for the point forecast): Nori.
 - `supports_categorical_covariates` / `requires_hf_auth` / `requires_provider_auth` / `weights_repo_id` / `weights_in_hf_cache` / `backend_package` / `default_model_id` / `supported_quantiles`: descriptive class attributes. They are exposed, together with the ones above and the default `context_length`, through `get_model_info` and `list_adapters`. `supports_categorical_covariates` is `True` only for Chronos-2, Timestral, TimeH2O, ChakraTS and ci-proto (non-numeric covariates are passed natively); `requires_hf_auth` is `True` when the weights are gated on the Hugging Face Hub (only TimeH2O: accept the conditions on the model card and authenticate with `hf auth login` or `HF_TOKEN`); `requires_provider_auth` is `True` only for TabPFN-TS (Prior Labs token and license acceptance, outside the Hugging Face Hub) and ChakraTS (license acceptance with a yhatlabs.com account); `weights_repo_id` is the fixed Hugging Face repository of the backends that ignore `model_id` (`jingang/TabICL`, `Prior-Labs/tabpfn_3_5`, `taharnbl/TS-ICL`) and `None` when the weights are downloaded from `model_id`; `weights_in_hf_cache` is `False` only for TabPFN-TS, which keeps the weights in its own cache directory; `supported_quantiles` is `None` when any level in `(0, 1)` is accepted.
 
 ### Exog column validation at predict time
@@ -4696,13 +4741,17 @@ Being accepted is not the same as being worth searching:
 | Synthefy Nori | `point_estimate`, `add_calendar_features`, `n_fourier_terms` |
 | Moirai-2, T0 | `context_length` only |
 
+`point_estimate` sets the point forecast of every method: `predict`, `pred` of
+`predict_interval` and the metrics of `backtesting_foundation`, with or without
+`quantiles`.
+
 Do not search `device`, `device_map`, `torch_dtype`, `mode`, `show_progress`,
 `allow_auto_download` or `max_horizon`: they are accepted but cannot improve
 accuracy. `model_id` and `checkpoint_version` do, but they select a different
 pre-trained model — compare those with separate searches.
 
 Cost warning: `model_id` and device/dtype arguments force a full model reload,
-and `context_length` does too on TimesFM 2.5 (but not TimesFM 3.0), Moirai-2, TabICL and TabPFN-TS.
+and `context_length` does too on TabICL and TabPFN-TS.
 Full matrix: the `foundation-forecasting` skill
 (`references/adapters-common.md`).
 
@@ -7450,6 +7499,9 @@ ForecasterRnn(
 ```python
 FoundationModel(
     model_id,                  # str (required), e.g. 'autogluon/chronos-2-small'
+    model=None,                # object, keyword-only: backend already loaded by the
+                               #   user (e.g. fine-tuned), used instead of the weights
+                               #   of model_id; shared with clones, not in get_params
     past_only_exog=None,       # str | list[str], keyword-only: exog columns whose
                                #   future values are not known in advance
     **kwargs,                  # Forwarded to the resolved adapter. Common keys:
@@ -8032,7 +8084,7 @@ backtesting_foundation(
     levels=None,                        # str | list[str] | None
     add_aggregated_metric=True,         # bool
     exog=None,                          # pd.Series | pd.DataFrame | dict | None
-    quantiles=None,                     # list[float] | None, native model quantiles
+    quantiles=None,                     # list | tuple | None, native model quantiles, after 'pred'
     verbose=False,                      # bool
     show_progress=True,                 # bool
     suppress_warnings=False             # bool

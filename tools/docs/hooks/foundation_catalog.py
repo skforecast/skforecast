@@ -60,7 +60,8 @@ Notes for maintainers:
   its template (`docs/overrides/foundation-catalog.html`).
 - A reference names `adapters-common.md` when a covariate without future values
   is ignored. That mention becomes a link to the section of the user guide on
-  those covariates.
+  those covariates. A mention of one of its sections by name (`see "..." in
+  `adapters-common.md``), which the user guides do not have, is left out.
 """
 
 import html
@@ -217,6 +218,8 @@ def _notes(reference):
         blocks = blocks[1:]
     text = "\n\n".join(blocks)
     text = re.sub(r"^(#+ )", r"##\1", text, flags=re.M)
+    # A pointer to a section that only the skill has is left out of the page
+    text = re.sub(r' \(see "[^"]+" in `adapters-common\.md`\)', "", text)
     text = re.sub(r"see `adapters-common\.md`", f"see {COMMON}", text)
     _require("adapters-common.md" not in text,
              f"{reference.name} names `adapters-common.md` in a way this hook does not "

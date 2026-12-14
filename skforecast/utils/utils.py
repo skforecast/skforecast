@@ -5091,9 +5091,10 @@ def deepcopy_forecaster(
     hyperparameters, `sklearn.base.clone`) to avoid copying expensive 
     fitted state (e.g., tree structures). The Keras model of `ForecasterRnn` 
     cannot be cloned this way, so it is copied and reset to the weights it had
-    when the forecaster was created, with the optimizer reset. Additional
-    heavy attributes (residuals and last window) can be optionally
-    included via parameters.
+    when the forecaster was created, with the optimizer reset. The clone of a
+    `FoundationModel` shares the model passed by the user in `model`, if any,
+    instead of copying its weights. Additional heavy attributes (residuals
+    and last window) can be optionally included via parameters.
 
     Parameters
     ----------

@@ -9,7 +9,7 @@
 # Update this file whenever an adapter changes how it calls its backend. To
 # list the calls of the adapters:
 #
-#     grep -rn "self._model\.\|self._pipeline\.\|self._forecast_obj\." \
+#     grep -rn "self._model\.\|self._forecast_obj\." \
 #         skforecast/foundation/_adapters/
 #
 # Keys of each call:

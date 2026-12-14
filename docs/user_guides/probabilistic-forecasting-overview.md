@@ -70,7 +70,7 @@ Foundation models are large models pre-trained on a vast number of time series, 
 
 [`ForecasterFoundation`](https://skforecast.org/latest/api/forecasterfoundation) gives access to these quantiles with the same API as the other forecasters, for a single series or for many:
 
-+ [`predict_interval()`](https://skforecast.org/latest/api/forecasterfoundation#skforecast.foundation._forecaster_foundation.ForecasterFoundation.predict_interval): the lower and upper bounds of the interval, which are the two quantiles predicted by the model for the requested interval.
++ [`predict_interval()`](https://skforecast.org/latest/api/forecasterfoundation#skforecast.foundation._forecaster_foundation.ForecasterFoundation.predict_interval): the lower and upper bounds of the interval, which are the two quantiles predicted by the model for the requested interval, together with the same point forecast that `predict()` returns.
 
 + [`predict_quantiles()`](https://skforecast.org/latest/api/forecasterfoundation#skforecast.foundation._forecaster_foundation.ForecasterFoundation.predict_quantiles): any list of the quantiles the model supports.
 

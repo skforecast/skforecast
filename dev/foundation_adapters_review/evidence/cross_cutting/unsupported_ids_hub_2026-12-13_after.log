@@ -1,0 +1,36 @@
+amazon/chronos-2: ChronosAdapter
+autogluon/chronos-2: ChronosAdapter
+autogluon/chronos-2-small: ChronosAdapter
+autogluon/chronos-2-synth: ChronosAdapter
+google/timesfm-2.5-200m-flax: ValueError: Model 'google/timesfm-2.5-200m-flax' is not supported: only the PyTorch checkpoint, 'google/timesfm-2.5-200m-p
+google/timesfm-2.5-200m-pytorch: TimesFM25Adapter
+google/timesfm-2.5-200m-transformers: ValueError: Model 'google/timesfm-2.5-200m-transformers' is not supported: only the PyTorch checkpoint, 'google/timesfm-2.
+google/timesfm-3.0-pytorch: TimesFM3Adapter
+NX-AI/TiRex-2: TiRex2Adapter
+NX-AI/TiRex-2-fevbench: TiRex2Adapter
+NX-AI/TiRex-2-gifteval-pretrain: TiRex2Adapter
+NX-AI/TiRex-2-gifteval-zs: TiRex2Adapter
+Salesforce/moirai-2.0-R-small: MoiraiAdapter
+theforecastingcompany/t0-alpha: T0Adapter
+theforecastingcompany/t0-alpha-onnx-fp16: ValueError: Model 'theforecastingcompany/t0-alpha-onnx-fp16' is not supported: ONNX exports are run with onnxruntime and c
+theforecastingcompany/t0-alpha-onnx-int8: ValueError: Model 'theforecastingcompany/t0-alpha-onnx-int8' is not supported: ONNX exports are run with onnxruntime and c
+theforecastingcompany/t0-beta: T0Adapter
+theforecastingcompany/t0-beta-onnx-fp16: ValueError: Model 'theforecastingcompany/t0-beta-onnx-fp16' is not supported: ONNX exports are run with onnxruntime and ca
+theforecastingcompany/t0-beta-onnx-int8: ValueError: Model 'theforecastingcompany/t0-beta-onnx-int8' is not supported: ONNX exports are run with onnxruntime and ca
+theforecastingcompany/t0-gamma: T0Adapter
+theforecastingcompany/t0-gamma-onnx-fp16: ValueError: Model 'theforecastingcompany/t0-gamma-onnx-fp16' is not supported: ONNX exports are run with onnxruntime and c
+Synthefy/Nori: NoriAdapter
+Synthefy/Nori-1-5: NoriAdapter
+Synthefy/Nori-100M: NoriAdapter
+Synthefy/Nori-30M: NoriAdapter
+Synthefy/Nori-Causal: ValueError: Model 'Synthefy/Nori-Causal' is not supported: it is a causal discovery model, not a forecasting model.
+taharnbl/TS-ICL: TSICLAdapter
+mistralai/Timestral-123M: TimestralAdapter
+mistralai/Timestral-209M: TimestralAdapter
+mistralai/Timestral-28M: TimestralAdapter
+mistralai/Timestral-5M: TimestralAdapter
+h2oai/timeh2o-v1: TimeH2OAdapter
+h2oai/timeh2o-v1-tiny: TimeH2OAdapter
+yhatlabs/ChakraTS-OS-10M: ChakraTSAdapter
+ContinuousIntelligence/ci-proto: CIprotoAdapter
+repos=35 rejected=8 resolved=27

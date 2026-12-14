@@ -32,8 +32,10 @@ class ChakraTSAdapter(_AdapterBase):
     categorical. Each series is passed to the backend with its own length and
     its own covariates, so `FoundationModel` sends every series in the same
     call, whatever its covariates; the backend batches them itself and keeps
-    each series apart, so the forecast of a series does not depend on the other
-    series of the call.
+    each series apart, so a series is never forecast with the data of the
+    other series of the call. Its forecast can still change slightly with the
+    batch because of numerical precision (around 1e-07 in relative terms on a
+    CPU, up to about 1e-03 on a GPU).
 
     Parameters
     ----------
@@ -104,6 +106,10 @@ class ChakraTSAdapter(_AdapterBase):
         Quantile levels accepted by the backend. ChakraTS forecasts 21 native
         levels (`0.01`, `0.05`, every multiple of `0.05` up to `0.95`, and
         `0.99`), so requesting any other level raises a `ValueError`.
+    point_forecast_source : str
+        How `FoundationModel` obtains the point forecast of `predict` in a
+        call that also asks for quantiles.
+        `"median_quantile"` for ChakraTS: the point forecast is the 0.5 quantile.
     requires_hf_auth : bool
         Whether the checkpoints served by this adapter are gated on the
         Hugging Face Hub. `False` for ChakraTS.
@@ -184,6 +190,7 @@ class ChakraTSAdapter(_AdapterBase):
         0.01, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5,
         0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95, 0.99,
     ]
+    point_forecast_source: str = "median_quantile"
     allow_exog: bool = True
     supports_past_only_covariates: bool = True
     supports_categorical_covariates: bool = True

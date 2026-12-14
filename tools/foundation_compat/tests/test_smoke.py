@@ -2,8 +2,9 @@
 # ==============================================================================
 # Forecast with the real weights of the adapter selected with `--backend`,
 # through the public API only, to follow the same path as a user. Only
-# invariants are checked (shapes, index, finite values): the predicted values
-# change with every version of the backend and with the hardware.
+# invariants are checked (shapes, index, finite values, and the same point
+# forecast in predict and predict_interval): the predicted values change with
+# every version of the backend and with the hardware.
 import numpy as np
 import pandas as pd
 import pytest
@@ -13,6 +14,7 @@ from skforecast.foundation import (
     get_model_info,
 )
 from skforecast.model_selection import TimeSeriesFold, backtesting_foundation
+from skforecast.utils import load_forecaster, save_forecaster
 
 CONTEXT_LENGTH = 64
 STEPS = 12
@@ -88,11 +90,14 @@ def test_predict_output_when_single_series(model):
 def test_predict_interval_output_when_single_series(model):
     """
     Test the shape, index and values of predict_interval with a single
-    series, and that the bounds are ordered.
+    series, that the bounds are ordered, and that `pred` is the point
+    forecast of predict, obtained with the bounds as the adapter declares in
+    `point_forecast_source`.
     """
     forecaster = ForecasterFoundation(estimator=model)
     forecaster.fit(series=series["series_1"])
     predictions = forecaster.predict_interval(steps=STEPS, interval=[0.1, 0.9])
+    point_predictions = forecaster.predict(steps=STEPS)
 
     assert predictions.columns.tolist() == [
         "level", "pred", "lower_bound", "upper_bound"
@@ -103,6 +108,50 @@ def test_predict_interval_output_when_single_series(model):
     values = predictions[["pred", "lower_bound", "upper_bound"]].to_numpy(dtype=float)
     assert np.isfinite(values).all()
     assert (predictions["lower_bound"] <= predictions["upper_bound"]).all()
+    pd.testing.assert_series_equal(predictions["pred"], point_predictions["pred"])
+
+
+def test_predict_output_when_the_model_is_passed_by_the_user(model, backend_config):
+    """
+    Test that a FoundationModel created with the backend object that the
+    adapter has loaded, as a user passes a fine-tuned model in `model`, is
+    shared by the clone of ForecasterFoundation, which predicts the same
+    values as the forecaster that loaded it.
+    """
+    original = ForecasterFoundation(estimator=model)
+    original.fit(series=series["series_1"])
+    expected = original.predict(steps=STEPS)
+    backend = original.estimator.adapter._model
+
+    estimator = FoundationModel(
+        model_id=backend_config["model_id"],
+        context_length=CONTEXT_LENGTH,
+        model=backend,
+    )
+    forecaster = ForecasterFoundation(estimator=estimator)
+    forecaster.fit(series=series["series_1"])
+    predictions = forecaster.predict(steps=STEPS)
+
+    assert forecaster.estimator.adapter._model is backend
+    pd.testing.assert_frame_equal(predictions, expected)
+
+
+def test_save_and_load_forecaster_after_predict(model, tmp_path):
+    """
+    Test that a forecaster saved after predict is saved without the weights
+    loaded by the adapter (a small file), and that, once loaded, it loads
+    them again and predicts the same values.
+    """
+    forecaster = ForecasterFoundation(estimator=model)
+    forecaster.fit(series=series["series_1"])
+    expected = forecaster.predict(steps=STEPS)
+    file_name = tmp_path / "forecaster.joblib"
+    save_forecaster(forecaster=forecaster, file_name=str(file_name))
+    forecaster_loaded = load_forecaster(file_name=str(file_name), verbose=False)
+    predictions = forecaster_loaded.predict(steps=STEPS)
+
+    assert file_name.stat().st_size < 1_000_000
+    pd.testing.assert_frame_equal(predictions, expected)
 
 
 def test_predict_output_when_multiple_series(model):

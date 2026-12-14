@@ -88,7 +88,7 @@ Los documentos borrados se leen con `git show <commit>:<ruta>`.
 | `ROADMAP.md` | Este documento | Nunca |
 | `00_template.ipynb` | Plantilla de notebook de trabajo | Nunca |
 | `roadmap_detalle/` | Un fichero `<ID>.md` por cada fila cuyo detalle no cabe en ella (regla "Una fila es una entrada de índice") | Cada fichero, con la PR que cierra su fila |
-| `foundation_adapters_review/` | Planes 02 a 10 de alineación de los adaptadores foundation, su evidencia y el triaje del 2026-12-09 (`TRIAJE.md`), que dice qué sigue valiendo de cada plan | Se cierren FOUND-plan-02 a FOUND-plan-10 |
+| `foundation_adapters_review/` | Planes 02 a 10 de alineación de los adaptadores foundation, su evidencia y el triaje del 2026-12-09 (`TRIAJE.md`), que dice qué sigue valiendo de cada plan | Se cierren FOUND-plan-04 a FOUND-plan-10 |
 | `n_jobs_benchmark/` | Informe y scripts de medida de `n_jobs` (#1503) | Se cierre PERF-n_jobs-next |
 | `preprocessing_speedups/` | Plan y kit de validación de los atajos de preprocesado (en curso) | Se cierren PERF-categorical-codes, STUDY-fit-insample-binning y PERF-one-step-ahead-inverse |
 | `backtesting_multiseries_speedups/` | Plan de PERF-backtesting-folds-positions y de la segunda parte de PERF-03, con las medidas y los prototipos de la revisión del 2026-11-19 | Se cierren PERF-backtesting-folds-positions y PERF-03 |
@@ -123,10 +123,10 @@ publicada (P1.1 de la sección 11) y hay que pasar `/release-note consolidate`.
 
 | ID | Qué | Prioridad | Requiere | Esfuerzo | Estado | Detalle |
 |---|---|---|---|---|---|---|
+| MAINT-tensorflow | Adaptar skforecast a que TensorFlow solo reciba correcciones desde la 2.22, mientras Keras lo sigue usando por defecto: (1) el `ImportError` sin backend recomienda torch; (2) documentación y contexto de IA del backend; (3) quitar `tensorflow` del extra `all`; (4) prueba de humo de `ForecasterRnn` por backend | P2 (propuesta, por valorar) | D-TF (parte 3) | S a M | Sin empezar. Partes 1 y 2 en una PR (P2); 3 y 4 después (P3) | [detalle](roadmap_detalle/MAINT-tensorflow.md) |
 | MAINT-docs-deps | Subir `mkdocs-material`, `mkdocstrings`, `mkdocstrings-python` y `pymdown-extensions` (`black` ya se subió en `a1a837b4a`); no subir `mkdocs-jupyter` 0.27.0 (carga MathJax desde un CDN, choca con KaTeX y con el plugin `privacy`). Añadir `pymdown-extensions` al `ignore` de `.github/dependabot.yml` (#1517 está abierta contra `main`) | P3 | | S | Opcional: medido, sin efecto visible | R28 "MAINT-docs-deps" |
 | MAINT-zensical | `mkdocs-material` llega a fin de vida el 2027-05-05; sucesor: Zensical (https://zensical.org/docs/compatibility/mkdocs/migration/) | P3 | | M a L | Sin analizar | R28 "MAINT-docs-deps" |
 | DEP-statsmodels-016 | statsmodels 0.15 avisa (`FutureWarning`) de que `kpss` y `adfuller` devolverán un objeto de resultado desde la 0.16. skforecast los llama en `stats/seasonal/_differencing.py` y `stats/arima/_auto_arima.py`, silencia el aviso y lee el resultado por posición. Al subir el límite `<0.16`: comprobar que el objeto nuevo admite `[0]` y `[1]` y, cuando el mínimo lo permita, pasar `result_object` de forma explícita | P3 | | XS | Bloqueado: hasta subir el límite `<0.16`. Sin efecto hoy: el aviso está silenciado y el límite `<0.16` lo cubre. Visto el 2026-11-20 (informe externo, statsmodels 0.15.0), sin comprobar aquí; según el informe, `result_object` no existe en el mínimo (0.14.6) | Esta fila |
-| MAINT-tensorflow-223 | Cuando salga tensorflow 2.22 final: `<2.23`, revisar el marcador `python_version < "3.14"` de `pyproject.toml` y los `skipif` de los tres tests de TensorFlow | P3 | | XS | Bloqueado: hoy solo hay 2.22.0rc0 | R28 §2 |
 | TEST-unused-imports | 15 imports sin usar en 6 ficheros de tests (`ruff --select F401,F811`): multiserie `test_recursive_predict_bootstrapping.py`, stats `test_predict_interval.py`, clasificador `test_create_predict_X.py`, `test_align_series_and_exog_multiseries.py`, `test_initialize_transformer_series.py` | P3 | | XS | Comprobado el 2026-11-19 | UTILS §4 (T9, N-08) |
 | TEST-inplace-transformer-fast-path | Seis tests de #1504 que dicen comprobar que un transformador que escribe en su entrada no la modifica no pasan por la copia de `transform_numpy`: usan `StandardScaler(copy=False)` con `fit=False`, que toma el camino rápido (`_transform_numpy_fast_path` calcula en un array nuevo) y sale antes de copiar. Son `test_set_out_sample_residuals_does_not_modify_y_true_y_pred_with_in_place_transformer` de Recursive, Direct, MultiSeries y DMV, el caso `StandardScaler(copy=False)` de `test_predict_and_calculate_metrics_one_step_ahead_multiseries_ForecasterDirectMultiVariate_with_in_place_transformer` y `test_revert_differentiation_one_step_ahead_with_in_place_transformer`. Añadirles un caso con un `FunctionTransformer` in situ (como en `test_transform_numpy`), con valores esperados fijos | P3 | | XS | Sin empezar. Comprobado el 2026-11-23: sin las tres copias de #1504, esos seis pasan con pandas 2 y 3 (el de `ForecasterRnn` sí falla). La copia la siguen vigilando los tests de las funciones auxiliares y los de `predict`, backtesting y `_calculate_metrics_one_step_ahead` | Revisión de #1504 del 2026-11-23 (scripts no versionados) |
 | MAINT-numpy-timedelta-warning | `DeprecationWarning` de numpy (unidad `generic` de timedelta) con pandas 2, de `pd.Timedelta(days=n)` en `_get_future_timestamps` de TabICL y TabPFN (series con `RangeIndex`) | P3 | | XS | Comprobado el 2026-12-02: sale con pandas 2.3.3 y numpy 2.5.5, no con pandas 3.1.1. Se puede hacer ya, sin esperar a FOUND-plan-07, que también lo incluye | P3 §10 (línea 2234 aprox.); coincide con FOUND-plan-07 |
@@ -146,33 +146,29 @@ publicada (P1.1 de la sección 11) y hay que pasar `/release-note consolidate`.
 
 | ID | Qué | Prioridad | Requiere | Esfuerzo | Estado | Detalle |
 |---|---|---|---|---|---|---|
-| BUG-04 | `clone` descarta el pipeline precargado por el usuario (modelos afinados): resultado erróneo silencioso | P1 | | M | No empezado. Falta escribir el plan nuevo a partir del anexo A (la rama del primer arreglo se borró). Aplazado (Joaquín, 2026-11-29), con la revisión de los adaptadores: el arreglo cambia el contrato de todos los adaptadores (`_required_class_attributes`). Su salvaguarda, QW-foundation-preloaded-clone, se aplaza con él | Anexo A; R27-repro/BUG-04.py; R27-verify/BUG-04-repro.md |
-| QW-foundation-preloaded-clone | Mientras BUG-04 siga abierto: avisar cuando `backtesting_foundation` o una búsqueda clonen un `FoundationModel` con un modelo precargado por el usuario (`pipeline`, `model` o `module`), que el clon descarta para volver a cargar los pesos de `model_id`, y decirlo en el docstring de esos parámetros. Para el aviso, guardar en el `__init__` del adaptador si el objeto lo pasó el usuario (un backend cargado de forma perezosa no cuenta). Si el aviso no se hace, al menos el docstring | P1 (salvaguarda de BUG-04) | | XS a S | Aplazado con BUG-04 y la revisión de los adaptadores (Joaquín, 2026-11-29). Sin nota en la 0.28.0: las notas de versión solo describen lo implementado (Joaquín, 2026-12-01). Se retira al arreglar BUG-04 | Anexo A; las notas de `FoundationModel.get_params` ya dicen que el modelo precargado se excluye del clon |
-| FOUND-adapter-arg | Argumento `adapter` en `FoundationModel` (nombre o clase) para cargar checkpoints locales o de repositorios propios; `model_id` describe los pesos | P2 | | S a M | No empezado (`_resolve_adapter` sigue por prefijo). Solapa con la tabla de ids de FOUND-plan-02 (C3). Hacerla antes que BUG-04: propuesta, por valorar (C3) | Anexo A |
-| FOUND-plan-02 | Cambios comunes: tabla `_UNSUPPORTED_MODEL_IDS`, cuantiles a `float`, textos X-8 | P2 | | S a M | En curso: el helper de versión (3.4) y las series con el contexto todo NaN (3.1) están hechos (sección 13); 3.2, 3.3 y 3.6 sin empezar. Decisiones tomadas el 2026-12-09 (sección 6 del plan). La tabla de ids solapa con FOUND-adapter-arg | FAR `02_common.md` |
-| BUG-06 | `predict()` da la media y `predict_interval()` la mediana en TabICL, Nori y TabPFN con `point_estimate` distinto de `'median'`; `backtesting_foundation` con cuantiles no devuelve `pred` | P2 | | M | No empezado. Requisito de FE-05 y de GAP-foundation-backtesting-interval. Solapa con FOUND-plan-07, 08 y 09 (C4) | R27 §4; R27-repro/BUG-06.py |
+| FOUND-adapter-arg | Argumento `adapter` en `FoundationModel` (nombre o clase) para cargar checkpoints locales o de repositorios propios; `model_id` describe los pesos | P2 (P3 propuesto, por valorar) | | M | No empezado. El diseño del anexo A tiene cuatro defectos que resolver antes, y debe aplicar `_check_model_id_supported` (#1600). Con BUG-04 hecho (#1601), sirve para cargar un checkpoint desde disco (C3) | [FOUND-adapter-arg](roadmap_detalle/FOUND-adapter-arg.md); anexo A |
 | FOUND-finetune-small | Cargar Chronos-2 con `Chronos2Pipeline.from_pretrained` (LoRA, probar con `peft`); comprobar que `model_path` existe en TabICL y TS-ICL; exponer `model_path` en TS-ICL solo si se pide | P3 | | S | No empezado | Anexo A |
-| FOUND-moirai-context-length | Con objeto precargado, buscar `context_length` lo descarta; en Moirai-2 se evita con unas 6 líneas | P3 | BUG-04 | S | Después de BUG-04. Es el mismo arreglo que MOI-P2 de FOUND-plan-06 (C4): una de las dos sobra. TimesFM 2.5 aplica la misma idea (FOUND-timesfm25-recompile, #1597, sección 13) | Anexo A |
-| FOUND-gc-before-load | Llamar a `gc.collect()` antes de cargar pesos, en un único punto de carga de los adaptadores, para liberar las copias que un ciclo de referencias del backend retiene (TimesFM 2.5) al crear forecasters en bucle o al terminar una búsqueda | P3 | BUG-04 | S | Aplazado a BUG-04, que crea ese punto de carga (Joaquín, 2026-12-12). Unos 100 ms por carga; sin medir en GPU | [FOUND-gc-before-load](roadmap_detalle/FOUND-gc-before-load.md) |
+| FOUND-gc-before-load | Llamar a `gc.collect()` antes de cargar pesos, en un único punto de carga de los adaptadores, para liberar las copias que un ciclo de referencias del backend retiene (TimesFM 2.5) al crear forecasters en bucle o al terminar una búsqueda | P3 | | S | No empezado. BUG-04 (#1601) unificó el atributo (`_model`), pero no creó un punto de carga común: siguen 13 cargadores. Unos 100 ms por carga; sin medir en GPU | [FOUND-gc-before-load](roadmap_detalle/FOUND-gc-before-load.md) |
 | FOUND-context-length-reload | Comprobar si TabICL y TabPFN-TS recargan pesos al cambiar `context_length` (hoy descartan el modelo) y, si es caro, no recargarlos, como FOUND-timesfm25-recompile (#1597, sección 13) | P3 | | S | No empezado. Sin medir. Prioridad propuesta, por valorar | |
-| FOUND-plan-04 | TimesFM 2.5 y 3: helper de import, `timesfm>=3.0`, quitar `_TimesFMCompat`, "media" por "mediana", `padding_mode`, kwargs reservados | P3 | FOUND-plan-02 | S a M | No empezado. Los kwargs reservados (T25-P4) solapan con FOUND-adapter-helpers | FAR `04_timesfm.md`; `TRIAJE.md` §4 |
-| FOUND-plan-05 | Chronos-2: mínimo `>=2.2`, contrato `cross_learning`, `pd.Categorical` numérica, `device_map` | P3 | FOUND-plan-02 | S a M | No empezado. Hay que volver a probarlo con `chronos-forecasting` 3.0.0 y replantear el mínimo (D12). Los kwargs reservados (CHR-P8) solapan con FOUND-adapter-helpers | FAR `05_chronos.md`; `TRIAJE.md` §5 |
+| FOUND-plan-04 | TimesFM 2.5 y 3: helper de import, `timesfm>=3.0`, quitar `_TimesFMCompat`, "media" por "mediana", `padding_mode`, kwargs reservados | P3 | | S a M | No empezado. #1598 corrigió "media" por "mediana" salvo un comentario (T25-P2), y los dos adaptadores devuelven el punto junto a los cuantiles. Los kwargs reservados (T25-P4) solapan con FOUND-adapter-helpers | FAR `04_timesfm.md`; `TRIAJE.md` §4 |
+| FOUND-plan-05 | Chronos-2: mínimo `>=2.2`, contrato `cross_learning`, `pd.Categorical` numérica, `device_map` | P3 | | S a M | No empezado. Hay que volver a probarlo con `chronos-forecasting` 3.0.0 y replantear el mínimo (D12). Los kwargs reservados (CHR-P8) solapan con FOUND-adapter-helpers | FAR `05_chronos.md`; `TRIAJE.md` §5 |
 | FOUND-chronos3 | Soporte de Chronos-3 (`amazon/chronos-3-*`, cinco tamaños en el Hub desde el 2026-11-27; `Chronos3Pipeline` de `chronos-forecasting` 3.0.0). Hoy esos ids dan `ValueError`: el registro solo acepta los de Chronos-2 | P3 (propuesta, por valorar) | | S a M | Propuesta del 2026-12-12, por valorar. Sin estudiar el pipeline ni los pesos. Va seguida de FOUND-plan-05, que fija el mínimo de versión (D12) en el mismo módulo (C4) | FAR `TRIAJE.md` §5 y §12 |
-| FOUND-plan-06 | Moirai-2: `uni2ts>=2.0`, no recargar pesos en `set_params`, guarda de cuantiles, `stacklevel` de MPS | P3 | FOUND-plan-02 | S a M | No empezado. La documentación de instalación se hizo en #1500. MOI-P2 es el mismo arreglo que FOUND-moirai-context-length; el `stacklevel` solapa con MAINT-warnings-stacklevel | FAR `06_moirai.md`; `TRIAJE.md` §6 |
-| FOUND-plan-07 | TabICL: helpers comunes (reemitir avisos ocultos por `redirect_stderr`, timestamps sin `Timedelta(days=n)`), mínimo de versión, cuantiles, docs | P3 | FOUND-plan-02 | S a M | No empezado. Va antes que 08. Solapa con BUG-06 (mismo `predict` y mismo fake) y con MAINT-numpy-timedelta-warning | FAR `07_tabicl.md`; `TRIAJE.md` §7 |
+| FOUND-plan-06 | Moirai-2: `uni2ts>=2.0`, guarda de cuantiles, `stacklevel` de MPS | P3 | | S a M | No empezado. La documentación de instalación se hizo en #1500, y la parte de `context_length` de MOI-P2 en #1601; `device` sigue descartando el módulo, que puede estar compartido. El `stacklevel` solapa con MAINT-warnings-stacklevel | FAR `06_moirai.md`; `TRIAJE.md` §6 |
+| FOUND-plan-07 | TabICL: helpers comunes (reemitir avisos ocultos por `redirect_stderr`, timestamps sin `Timedelta(days=n)`), mínimo de versión, cuantiles, docs | P3 | | S a M | No empezado. Va antes que 08. Parte de BUG-06 (#1598): `predict` devuelve `target` con los cuantiles y el fake lo hace seguir a `point_estimate`. Solapa con MAINT-numpy-timedelta-warning | FAR `07_tabicl.md`; `TRIAJE.md` §7 |
 | FOUND-tabicl-workers | TabICL y TabPFN-TS sin GPU de NVIDIA arrancan hasta 8 procesos, uno por serie, cada uno con una copia del modelo (TabICL: de 5 a 7,5 GB un solo proceso): con 4 series pasan de 12 GB en un Mac de 16 GB. Los adaptadores no permiten cambiarlo | P3 | | S | Propuesta, por valorar (2026-12-11), también su prioridad: nota en las referencias, argumento en los adaptadores o pedirlo en los paquetes | [detalle](roadmap_detalle/FOUND-tabicl-workers.md) |
-| FOUND-plan-08 | TabPFN-TS: helpers de 07, `pipeline_kwargs` (D17), categóricas (D18), mínimo `>=1.4` (D19) | P3 | FOUND-plan-07 | S a M | No empezado (TPF-P4 hecho en #1480). Hay que volver a probarlo con `tabpfn` 10.3.0. Solapa con BUG-06 y con MAINT-numpy-timedelta-warning | FAR `08_tabpfn.md`; `TRIAJE.md` §8 |
-| FOUND-plan-09 | Nori: conservar las filas de contexto con covariables NaN (D23), `synthefy-nori>=0.22`, quitar workarounds, docs de Nori-1-5 | P3 | FOUND-plan-02 | S a M | No empezado. El mínimo hay que replantearlo: Nori-1-5 exige `synthefy-nori` 0.24.0 desde el 2026-11-24. Solapa con BUG-06 | FAR `09_nori.md`; `TRIAJE.md` §9 |
+| FOUND-plan-08 | TabPFN-TS: helpers de 07, `pipeline_kwargs` (D17), categóricas (D18), mínimo `>=1.4` (D19) | P3 | FOUND-plan-07 | S a M | No empezado (TPF-P4 hecho en #1480). Hay que volver a probarlo con `tabpfn` 10.3.0. Parte de BUG-06 (#1598), igual que 07. Solapa con MAINT-numpy-timedelta-warning | FAR `08_tabpfn.md`; `TRIAJE.md` §8 |
+| FOUND-plan-09 | Nori: conservar las filas de contexto con covariables NaN (D23), `synthefy-nori>=0.22`, quitar workarounds, docs de Nori-1-5 | P3 | | S a M | No empezado. El mínimo hay que replantearlo: Nori-1-5 exige `synthefy-nori` 0.24.0 desde el 2026-11-24. BUG-06 (#1598) no cambió `NoriAdapter.predict` (el punto sale de otra llamada) | FAR `09_nori.md`; `TRIAJE.md` §9 |
 | FOUND-plan-10-ci | Caché de los pesos de TabPFN en `foundation-backends.yml` (3.5), entrada `nori15` (3.6), README de `tools/foundation_compat` (3.7) | P3 | | S | No empezado. La issue #1578 ("no result" en el run programado) se cerró a mano el 2026-12-11; su causa probable sigue (el run programado toma la matriz de `main` y el código de `0.28.x`). La caché de TabPFN necesita antes decidir si su licencia lo permite | FAR `10_docs_ci.md`; `TRIAJE.md` §10 |
-| FOUND-plan-10-rerun | Repetir las comprobaciones 3.2 y 3.3 del plan 10 y reejecutar la guía de foundation cuando se fusionen los planes 02 a 09 (la reejecución de #1480 solo incluía el 01) | P3 | FOUND-plan-02 a 09 | S | Después de 02 a 09. La guía es hoy un compuesto de cuatro ejecuciones: el plan hay que replantearlo para 14 adaptadores. Al reejecutar, el repr guardado de las dos guías de foundation mostrará la línea `Past-only exogenous` (#1591) | FAR `10_docs_ci.md`; `TRIAJE.md` §10 |
-| QW-05 | `save_forecaster` sin los pesos foundation cargados tras `predict` (0,01 MB frente a 111,81 MB) | P3 | BUG-04 | S | No empezado. Con BUG-04 basta comparar por identidad en `__getstate__` | R27 §2; anexo A |
-| GAP-foundation-backtesting-interval | `interval` en `backtesting_foundation` (hoy solo `quantiles`) | P3 | BUG-06 | S | Después de BUG-06 | R27 §6 |
+| FOUND-plan-10-rerun | Repetir las comprobaciones 3.2 y 3.3 del plan 10 y reejecutar la guía de foundation cuando se fusionen los planes 04 a 09 (la reejecución de #1480 solo incluía el 01) | P3 | FOUND-plan-04 a 09 | S | Después de 04 a 09. La guía es hoy un compuesto de cuatro ejecuciones: el plan hay que replantearlo para 14 adaptadores. Al reejecutar, el repr guardado de las dos guías de foundation mostrará la línea `Past-only exogenous` (#1591) | FAR `10_docs_ci.md`; `TRIAJE.md` §10 |
+| DOC-foundation-custom-model | Ejemplo en las guías de usuario de un modelo cargado por el usuario (afinado o pesos locales) con `FoundationModel(model_id, model=...)`, en una sección de la guía de foundation o en una guía nueva. Hoy solo hay una frase en los skills | P3 | | S | No empezado; formato por decidir (Joaquín, 2026-12-13). Una guía nueva se ejecuta solo con Chronos-2; una sección de la guía actual iría con FOUND-plan-10-rerun | |
+| QW-05 | Guardar o copiar un `ForecasterFoundation` (`save_forecaster`, `pickle`, `copy.deepcopy`) sin los pesos del backend: los que carga el adaptador (parte 1) y el modelo que pasa el usuario en `model` (parte 2) | P3 (P2 propuesto, por valorar) | FOUND-adapter-arg (parte 2) | S | En curso: la parte 1 está hecha (#1603; el workflow de backends pasa con los 14 adaptadores). La parte 2 va después de FOUND-adapter-arg | [QW-05](roadmap_detalle/QW-05.md); R27 §2 |
+| GAP-foundation-backtesting-interval | `interval` en `backtesting_foundation` (hoy solo `quantiles`) | P3 | | S | No empezado, sin bloqueo desde BUG-06 (#1598). Llamaría a `predict_interval` y devolvería `pred, lower_bound, upper_bound`, como en ML. Falta decidir si excluye `quantiles`. Un float como `0.8` da el nivel `0.09999999999999998` | R27 §6 |
 | PERF-01 | `backtesting_foundation` llama al modelo una vez por fold aunque es zero-shot (3,4 veces más rápido con una serie, nada con 50) | P3 | | M | No empezado | R27 §4; R27-repro/PERF-01.py |
 | FOUND-adapter-helpers | Unificar código repetido y nombres internos en los adaptadores, sin cambiar la API pública: el aviso de covariables constantes (Timestral y TimeH2O), `_validate_predict_kwargs` (cinco copias), las ramas para un exog `pd.Series`, que nunca llega, y los nombres de los helpers de covariables | P3 (propuesta, por valorar) | | S | No empezado. Propuesta, por valorar (2026-12-01). Solapa con FOUND-plan-04 y 05 (C4) | [detalle](roadmap_detalle/FOUND-adapter-helpers.md) |
 | FOUND-ci-ideas | XC-7 (invariantes genéricas en el smoke), XC-12 (carril de CI con la versión mínima de cada backend), matriz del workflow generada desde `adapters.toml` | P4 | | S a M | Ideas sin plan propio | FAR `evidence/cross_cutting.md`; `10_docs_ci.md` §8 |
 | FOUND-t0-options | Opciones de `tfc-t0` que #1478 dejó en el valor por defecto: `symmetric_averaging`, `clip_nonnegative`, `snap_integers`, covariables HISTORICAL, `drop_constant_covariates` (T0-P8, D5) | P4 | | S | Pospuesto en #1478 | `91a8d2f13:dev/foundation_adapters_review/01_t0.md`; `evidence/t0/options_060.log` |
 | FOUND-suppress-warnings | `suppress_warnings` en `ForecasterFoundation.predict*` (hueco de consistencia con ML) | P4 | | S | No empezado | R27 §5 |
-| FOUND-skops | Guardar `ForecasterFoundation` con skops | P4 | QW-05 | S | Posible cuando el backend quede fuera del estado (QW-05) | R27 §5 |
+| FOUND-skops | Guardar `ForecasterFoundation` con skops | P4 | QW-05 | S | Posible cuando el backend quede fuera del estado (parte 2 de QW-05) | R27 §5 |
 
 ## 4. Backtesting, búsquedas, métricas y paralelización
 
@@ -188,7 +184,7 @@ publicada (P1.1 de la sección 11) y hay que pasar `/release-note consolidate`.
 | BUG-search-all-trials-nan | Las búsquedas bayesianas (`bayesian_search_forecaster`, `bayesian_search_forecaster_multiseries` y `bayesian_search_foundation`) devuelven un DataFrame vacío, sin error, cuando ningún trial termina. Si el objetivo devuelve NaN, optuna marca el trial como fallido ("The value nan is not acceptable"); no pasa por `_skip_trial`, así que no aparece en el aviso de candidatos descartados, y lo único que se ve es el log de optuna (que `_FailedTrialsLogFilter` deja pasar). Además, `pd.concat([results, results['params'].apply(pd.Series)], axis=1)` sobre el resultado vacío añade una segunda columna `params`, y `to_json(orient='records')` falla después con `ValueError: DataFrame columns must be unique`. Arreglo propuesto: (1) tratar un objetivo NaN como un trial descartado (`_skip_trial` con un error que diga qué métrica salió NaN), para que entre en el aviso; (2) error claro cuando ningún trial termina, con la causa del primero, si se acuerda (hoy un resultado vacío es lo previsto, también cuando todos los trials se descartan por una excepción: es la misma decisión que BUG-05 para rejilla y aleatoria); (3) no duplicar `params` en el resultado vacío (XS, independiente) | P2 | | S | Reproducido el 2026-11-27 con el caso de BUG-ms-weighted-average-nan: 3 de 3 trials fallan con NaN, 0 filas, columnas `[..., 'params', ..., 'params']` y `to_json` falla. El informe externo (20 trials, 22 minutos con `suppress_warnings=True`) solo lo vio al guardar los resultados. Las tres funciones montan el resultado igual (buscar `TrialState.COMPLETE`) | Informe externo del 2026-11-27; reproducción en la fila anterior |
 | QW-shared-cv-refit-warnings | No hay un `TimeSeriesFold` que se pueda compartir entre las tres familias sin avisos: con `refit=False`, `backtesting_stats` avisa de que lo cambia a `True` (todo lo que no es `Sarimax`); con `refit=True`, `backtesting_foundation` avisa de que lo ignora. La documentación recomienda comparar familias con el mismo `cv`. Propuesta: que `backtesting_foundation` no avise de `refit` (su comportamiento equivale a reentrenar: usa todo lo anterior a cada bloque), o un valor de `refit` que signifique "lo natural de cada familia" | P3 | | S | Encontrado el 2026-11-27 al quitar los avisos de los fragmentos del selector, que hoy usan `suppress_warnings=True` en la llamada de Chronos-2 | FINDER-REV H21 |
 | QW-arima-partial-auto | En `Arima`, si solo uno de `order` y `seasonal_order` es `None`, la tupla del otro no se respeta: sus órdenes AR y MA se buscan igualmente, y `Arima(order=None, m=12)` busca términos estacionales con `D=0` fijo | P3 | | S | Hecho en la rama `docs/forecaster-finder` (#1550): fuera de las dos formas de la selección automática, `ValueError`. Evaluado el 2026-12-10; falta que lo revise Joaquín | [detalle](roadmap_detalle/QW-arima-partial-auto.md) |
-| FE-05 | Comparar varios forecasters de cualquier familia en un solo backtesting, sobre los mismos puntos y con la misma escala | P3 | D-FE05, BUG-06 | M | Diseño analizado y prototipado; decisión pendiente D-FE05. Requisito: BUG-06 | R27 §3 ("FE-05: análisis de diseño"); R27-repro/FE-05-prototype.py |
+| FE-05 | Comparar varios forecasters de cualquier familia en un solo backtesting, sobre los mismos puntos y con la misma escala | P3 | D-FE05 | M | Diseño analizado y prototipado; decisión pendiente D-FE05. El punto 3 del diseño ya se cumple: foundation da `pred` y los límites coherentes con `predict()` (BUG-06, #1598) | R27 §3 ("FE-05: análisis de diseño"); R27-repro/FE-05-prototype.py |
 | PERF-03 | Métricas pedidas por nombre en numpy (búsqueda `OneStepAheadFold` con 1000 series: 2,6 veces más rápida con Ridge); incluir RMSE. Segunda parte (M1): en el backtesting multiserie, pasar a las métricas cortes de arrays por nivel en lugar de un grupo de pandas (1000 series y MAE: el bucle por nivel baja de unos 715 a 203 ms con la misma función de scikit-learn, y a 7 ms con la primera parte) | P3 | D-PERF03 | S | No empezado (`_get_metric`). M1: plan escrito y prototipado en memoria, idéntico con las nueve métricas de regresión. M1 medido otra vez el 2026-11-19 (600 series, 50 folds): de 480 a 680 ms a 36 a 40 ms por backtesting, y por cada candidato de una búsqueda. La primera parte vale por sí sola (búsquedas one-step-ahead) y va antes del camino rápido; M1 sola es un 5 % de la llamada y su peso aparece con PERF-backtesting-ms-fast-path (las métricas pasan a ser del 30 al 40 % de lo que queda): va dentro de su paso 2. La fórmula directa no siempre es idéntica bit a bit (4e-16 en un caso) Con LightGBM y datos reales (búsqueda de py59), las métricas son parte de un 3 % de la búsqueda: el 2,6 veces es con Ridge (NPREV §10.6). | R27 §4; R27-repro/PERF-03.py; BTSPEED §2; NPREV §9.3 |
 | FE-04 | `ForecasterEquivalentDate` en `backtesting_forecaster_multiseries`, con los mismos folds que el modelo global | P3 | | M | No empezado | R27 §3; R27-verify/FE-04-risk.md, FE-04-value.md |
 | BUG-refit-directmultivariate-short | Búsquedas de `ForecasterDirectMultiVariate` con series cortas y refit | P3 | | S a M | No empezado, no reproducido | R27 §4; TRANSP §14.1 |
@@ -387,6 +383,7 @@ Cerradas el 2026-11-20, cada una en la fila de su elemento: D-NP2 = (a') (BUG-ms
 | D-PERF03 | PERF-03 | Si las métricas en numpy pueden diferir en el último bit de las de scikit-learn (4e-16 en un caso) |
 | D-CAT-LIST | CAT-list-union | Qué significa una lista en `categorical_features`: (a) lo que detecta `'auto'` más lo listado; (b) la lista exacta, con un error claro en `fit` si una columna no numérica queda fuera; (c) como está, con los puntos (2) y (7) de BUG-ms-fit-dataframe-categorical (aviso para la `category` de enteros y error claro para el texto). Propuesta de Joaquín (2026-11-24): (a), pendiente de la valoración que pide la fila. Desde el 2026-11-25 no bloquea la PR 1 de BUG-ms-fit-dataframe-categorical: solo condiciona CAT-list-incomplete y CAT-list-union. Para la valoración: con (a), una lista deja de limitar qué columnas se codifican y ya no protege del bug de ISSUE-1508 (un `transformer_exog` que devuelve numpy con una columna de texto: `'auto'` detecta todas las columnas como categóricas), así que ISSUE-1508 tendría que ir antes; deducido de la definición de (a) y del issue, sin ejecutar. Si sale (a), CAT-list-union no entra en la 0.28.0 (cambia modelos sin aviso en los forecasters de una serie) y la 0.28.0 lleva solo el aviso |
 | D-CALIBRATED | CAT-calibrated-native | Qué hace el clasificador con un boosting dentro de `CalibratedClassifierCV`: (a) configurar las categóricas nativas en el modelo interno, que es lo que el forecaster pretendía (calibrar deja de cambiar cómo se tratan los lags); cambia los modelos de quien hoy calibra, necesita las guardas de la fila y reejecutar la celda de la guía de clasificación; (b) que `use_native_categoricals` sea `False` con el envoltorio, como con un `Pipeline` (CAT-T3): casi gratis, pero `features_encoding='categorical'` pasaría a dar `ValueError`, y está sin verificar que no cambie ningún modelo. Sin propuesta todavía |
+| D-TF | MAINT-tensorflow (parte 3) | Qué hacer con `tensorflow` en el extra `all`. (a) Quitarlo, con nota de versión: quien instale `[all]` sin fijar `KERAS_BACKEND` verá el `ImportError` de la parte 1 en lugar de usar TensorFlow sin saberlo. (b) Mantenerlo una versión más: subir el límite a `<2.23`, quitar el marcador `python_version < "3.14"` (la 2.22 admite Python 3.14), quitar los `skipif` de Python 3.14 de los tests de TensorFlow y anunciar la retirada. Propuesta: (a), después de la parte 1 o en su misma PR |
 | D-ORDEN | Todo | Nivel de cada fila, columna "Requiere" y orden y cadenas de la sección 11 (propuesta del 2026-11-21, por revisar) |
 
 ## 11. Orden de trabajo
@@ -470,9 +467,7 @@ que dice su fila.
    ninguno abierto. Los de la revisión de la 0.28.x están cerrados (sección 13), y
    BUG-ms-backtesting-inplace-pipeline, que con CatBoost pasó de un error a predicciones
    erróneas con #1551, es P4 por lo raro del caso (Joaquín, 2026-11-30).
-2. BUG-04 (M; falta escribir el plan; cadena C3): aplazado, con la revisión de los
-   adaptadores, igual que su salvaguarda, QW-foundation-preloaded-clone.
-3. BUG-ets-freeze-params (S; sección 7): previo (desde la 0.27.0), así que no bloquea.
+2. BUG-ets-freeze-params (S; sección 7): previo (desde la 0.27.0), así que no bloquea.
    Su arreglo se retiró de #1550 (2026-12-10); queda por decidir con Javier entre ese
    arreglo y la propuesta en dos fases.
 
@@ -489,12 +484,12 @@ que dice su fila.
   va con él).
 - **Errores visibles:** BUG-stats-last-window, BUG-11, BUG-07, ISSUE-1509 (C2), QW-06 (C1),
   BUG-skops-tz-dst (C10), BUG-rnn-old-pickle (XS), BUG-rnn-short-exog (XS a S),
+  MAINT-tensorflow (partes 1 y 2, en una PR; nivel propuesto, por revisar),
   BUG-splitter-pandas2-dst-union (XS,
   tras decidir BUG-splitter-positional-cuts),
   CAT-list-incomplete y CAT-list-union (tras D-CAT-LIST, C2), CAT-T4 (C2),
   BUG-ms-weighted-average-nan (XS a S) y BUG-search-all-trials-nan (C11).
-- **Foundation:** BUG-06 (C5), FOUND-plan-02 (decisiones tomadas, C4) y
-  FOUND-adapter-arg (C3).
+- **Foundation:** FOUND-adapter-arg (C3).
 - **Rendimiento:** PERF-expand-index-utc.
 
 ### P3 y P4
@@ -523,25 +518,17 @@ orden de la subsección "Rendimiento y numpy interno".
   de STUDY-fit-insample-binning, si se hace, cambia la predicción in-sample de `fit`, así
   que va antes o después de MAINT-ms-fit-numpy-estimator, que toca ese `fit`, no a la vez
   (la parte ya fusionada, #1520, solo cambia `_validation.py` y no interfiere).
-- **C3. Foundation afinados:** BUG-04, después FOUND-adapter-arg y FOUND-finetune-small; también
-  después de BUG-04, FOUND-moirai-context-length, FOUND-gc-before-load y QW-05 (y tras
-  este, FOUND-skops).
-  FOUND-adapter-arg convive con la tabla de ids no soportados de FOUND-plan-02: no en
-  paralelo. BUG-04 cambia el contrato de todos los adaptadores, también el de
-  `TimeH2OAdapter` (FOUND-timeh2o, hecho en #1563). Los planes revisados el 2026-12-09
-  (FOUND-plan-02 y 03) ya no lo cambian, así que BUG-04 no tiene que coordinarse con ellos
-  por ese motivo; cuándo se hace sigue aplazado (ver su fila).
-  Propuesta del 2026-12-12, por valorar: cambiar el orden a las secciones 3.2, 3.3 y 3.6
-  de FOUND-plan-02, después FOUND-adapter-arg y después BUG-04. Con el argumento
-  `adapter`, un modelo afinado y guardado en disco se pasa por su ruta, y el clon que crean
-  `backtesting_foundation` y las búsquedas vuelve a cargar esos mismos pesos: quien guarda
-  su modelo tiene un camino correcto sin cambiar el contrato de los adaptadores, y BUG-04
-  queda para el objeto en memoria. Mientras BUG-04 siga abierto, la nota del docstring de
-  QW-foundation-preloaded-clone puede remitir a ese camino. En TabICL, TabPFN-TS, Nori y
-  TS-ICL la ruta no basta: leen los pesos de su configuración, no de `model_id` (anexo A).
-- **C4. Planes de foundation:** FOUND-plan-03 está hecho (#1589) y la sección 3.1 de
-  FOUND-plan-02 también (#1595); de FOUND-plan-02 quedan 3.2, 3.3 y 3.6. Luego, cada
-  uno tras sus decisiones de D-FAR, 04, 05, 06 y 09
+- **C3. Foundation afinados:** BUG-04 (#1601) y la parte 1 de QW-05 (#1603) están
+  hechos. Quedan FOUND-adapter-arg, la parte 2 de QW-05, que va después (y tras ella,
+  FOUND-skops), y FOUND-finetune-small. FOUND-adapter-arg aplica
+  también, con el adaptador elegido a mano, la tabla de ids no soportados de
+  FOUND-plan-02 (`_check_model_id_supported`, #1600). Solo ayuda a quien guarda el modelo
+  en disco, no sirve en TabICL, TabPFN-TS, Nori ni TS-ICL (leen los pesos de su
+  configuración, no de `model_id`) y su diseño tiene defectos que resolver (detalle de su
+  fila). Con `adapter` en `get_params`, la línea de `__sklearn_clone__` que pasa `model`
+  al clon (#1601) no cambia.
+- **C4. Planes de foundation:** FOUND-plan-02 (#1588, #1595 y #1600) y FOUND-plan-03
+  (#1589) están hechos. Quedan, cada uno tras sus decisiones de D-FAR, 04, 05, 06 y 09
   en cualquier orden, y 07 antes de 08 (MAINT-numpy-timedelta-warning
   puede ir antes, por separado, y 07 lo da por hecho); al final, FOUND-plan-10-rerun. FOUND-plan-10-ci es independiente.
   FOUND-chronos3 (propuesta, por valorar) va justo después de FOUND-plan-05: mismo módulo
@@ -555,19 +542,20 @@ orden de la subsección "Rendimiento y numpy interno".
   no fallan pero dejan de tener efecto, y `nori/verification/verify_nori.py` (`mod.np`,
   en `_adapters._nori`), que falla con `AttributeError`.
   Solapes de los planes con otras filas (triaje del 2026-12-09, sección 11 de
-  `dev/foundation_adapters_review/TRIAJE.md`): BUG-06 (C5) cambia el mismo `predict` y los
-  mismos backends falsos de TabICL, TabPFN-TS y Nori que FOUND-plan-07, 08 y 09 (seguidos,
-  no en paralelo; el orden está sin decidir). FOUND-adapter-helpers unifica las copias de
-  `_validate_predict_kwargs`, y FOUND-plan-04 y 05 añaden una validación gemela cada uno:
-  si la fila va antes, los planes usan el helper común. FOUND-moirai-context-length es el
-  mismo arreglo que MOI-P2 de FOUND-plan-06. El `stacklevel` de los avisos de foundation
+  `dev/foundation_adapters_review/TRIAJE.md`): BUG-06 (#1598, hecho) cambió el mismo
+  `predict` y los mismos backends falsos de TabICL, TabPFN-TS y Nori que FOUND-plan-07, 08
+  y 09, que parten de ese código (lo que les deja, en sus filas del triaje).
+  FOUND-adapter-helpers unifica las copias de `_validate_predict_kwargs`, y FOUND-plan-04 y
+  05 añaden una validación gemela cada uno:
+  si la fila va antes, los planes usan el helper común. La parte de `context_length` de
+  MOI-P2 (FOUND-plan-06) se hizo en #1601. El `stacklevel` de los avisos de foundation
   (sección 3.5 del plan de FOUND-plan-02, y el de FOUND-plan-06) se hace en
   MAINT-warnings-stacklevel, en un PR propio.
   El test de orden de cuantiles del smoke (FOUND-plan-04 y 10-ci) es una de las
   invariantes de FOUND-ci-ideas.
-- **C5. Backtesting foundation:** BUG-06 antes de GAP-foundation-backtesting-interval y de
-  FE-05. PERF-01 toca también `backtesting_foundation`: seguida, no en paralelo con
-  BUG-06.
+- **C5. Backtesting foundation:** BUG-06 está hecho (#1598), así que
+  GAP-foundation-backtesting-interval y FE-05 ya no lo esperan. PERF-01 toca también
+  `backtesting_foundation`.
 - **C6. Métricas del backtesting:** D-BUG02, BUG-02 y después FE-01; BUG-02 va antes de M1 (la
   segunda parte de PERF-03). La primera parte de PERF-03 (tras D-PERF03) va antes de
   PERF-backtesting-ms-fast-path, que lleva M1 dentro. PERF-backtesting-grouped-warnings:
@@ -614,7 +602,8 @@ orden de la subsección "Rendimiento y numpy interno".
 - **C14. Exog de `FoundationModel.predict`:** terminada. FOUND-past-only-exog (#1591), la
   sección 3.1 del plan de FOUND-plan-02 (#1595) y BUG-found-bool-exog-nan con
   BUG-found-exog-dtype-mismatch (#1596). El `__sklearn_clone__` de `FoundationModel`
-  (#1591) es el mecanismo del que parte el diseño de BUG-04 (C3).
+  (#1591) es el mecanismo con el que BUG-04 (#1601) pasa al clon el modelo del
+  usuario.
 
 ### Rendimiento y numpy interno
 
@@ -1189,8 +1178,8 @@ Se vacía al publicar la 0.28.0. Todo fusionado en `0.28.x`.
 - FOUND-plan-02 (la sección 3.4 de su plan): #1588 (helper `_check_backend_version` en
   `foundation/_utils.py`, que lee el mínimo de `backend_package` y sustituye las tres copias
   de T0, ChakraTS y ci-proto; TimeH2O comprueba ahora `h2ofm>=0.43`; TabICL y el skill
-  entrecomillan `pip install "tabicl[forecast]"`). Lo que queda, 3.2, 3.3 y 3.6, en su
-  fila.
+  entrecomillan `pip install "tabicl[forecast]"`). Lo que quedaba, 3.2, 3.3 y 3.6, en
+  #1600 (abajo).
 - MAINT-far-freeze-files: sin PR, commit directo a `0.28.x`. `make_env.sh` de
   `foundation_adapters_review/evidence/common/` escribe `pip-freeze.log`, que git ignora, en
   lugar de `requirements-freeze.txt`, que GitHub lee como manifiesto de dependencias y que
@@ -1261,7 +1250,7 @@ Se vacía al publicar la 0.28.0. Todo fusionado en `0.28.x`.
   envían al backend: sus filas se devuelven con NaN y un `MissingValuesWarning` (las 5
   primeras series y el número de las restantes), y si no queda ninguna serie se lanza
   `ValueError`. Se aplica después del filtro de `levels` y en los tres caminos de entrada.
-  Lo que queda, 3.2, 3.3 y 3.6, en su fila.
+  Lo que quedaba, 3.2, 3.3 y 3.6, en #1600 (abajo).
 - BUG-found-bool-exog-nan y BUG-found-exog-dtype-mismatch: #1596. `align_exog_dtypes` en
   `foundation/_utils.py`, llamada una vez en `FoundationModel.predict`: las columnas
   `object` con solo booleanos y ausentes pasan a float64 en la historia y en el futuro de
@@ -1282,51 +1271,62 @@ Se vacía al publicar la 0.28.0. Todo fusionado en `0.28.x`.
   10 cargas y 25,5 s a 1 carga y 16,0 s, con los mismos resultados (CPU; sin comprobar en
   GPU). Lo que queda: FOUND-gc-before-load (los forecasters creados en un bucle siguen
   dependiendo del recolector de basura) y FOUND-context-length-reload.
+- BUG-06: #1598. `predict_interval()['pred']` de `ForecasterFoundation` es el punto de
+  `predict()`, y `backtesting_foundation` con `quantiles` devuelve `pred` antes de las
+  columnas `q_*` y calcula con ella las métricas, iguales con y sin cuantiles; ya no añade
+  el 0.5. Antes, TabICL y Nori (media por defecto) y TabPFN-TS con `'mean'` o `'mode'`
+  daban dos puntos distintos. Nuevo atributo de los adaptadores, `point_forecast_source`
+  (`"median_quantile"`, `"same_call"` o `"extra_call"`, solo Nori, que llama dos veces al
+  backend). Comprobado con pesos reales en los 14 adaptadores, y el smoke de
+  compatibilidad comprueba ahora esa igualdad (una de las invariantes de XC-7,
+  FOUND-ci-ideas). Propuesta, por valorar, para FOUND-plan-09: Nori en una sola pasada
+  con `output_type="full"` (su media difiere de la de `'mean'` en 2,5e-8 a 9e-8).
+- FOUND-plan-02 (las secciones 3.2, 3.3 y 3.6 de su plan, lo que quedaba): #1600. Los ids
+  de Hugging Face que empiezan por el prefijo de un adaptador pero cuyos pesos este no
+  puede cargar (`Synthefy/Nori-Causal`, las exportaciones ONNX de T0 y las de Flax y
+  Transformers de TimesFM 2.5) dan `ValueError` con el motivo al crear el modelo, en
+  lugar de un 404 en `predict`: tabla `_UNSUPPORTED_MODEL_IDS`, sin distinguir
+  mayúsculas, que consulta `_check_model_id_supported`, que FOUND-adapter-arg puede reutilizar.
+  Los niveles de cuantil llegan al adaptador como `float` de Python, y los escalares de
+  numpy por su valor decimal: TabICL y TabPFN-TS aceptan ya `[0, 0.5, 1]` y niveles
+  `float32`, y los nombres de las columnas no cambian. Los textos sobre agrupar las series
+  por sus columnas de exog dicen qué se garantiza (una serie nunca recibe la exog de otra)
+  y qué no (ruido numérico del lote; Chronos-2 con `cross_learning=True`); TiRex-2 en CPU
+  cambia unos 1e-05 en lote, no 1e-07 como decía la guía. Comprobado con pesos reales en
+  11 backends (sin TabPFN-TS, Moirai-2 ni TS-ICL). Propuestas, por valorar: subir a 1e-6
+  la tolerancia de `_validate_supported_quantiles` y de la búsqueda de cuantiles de
+  Moirai-2, para aceptar un `float` con valor de `float32` (`array.tolist()`), que hoy
+  rechazan los adaptadores de niveles fijos (medido en 5 backends); y, en FOUND-plan-04,
+  corregir `adapter-timesfm3.md` y el docstring de `TimesFM3Adapter`, que dicen que pedir
+  unos niveles da lo mismo que filtrar la salida completa (difieren en 1,6e-07).
+- BUG-04: #1601. El modelo cargado por el usuario (por ejemplo, uno afinado) se pasa en
+  `model` con los 14 adaptadores (`pipeline` de Chronos-2 y `module` de Moirai-2 quedan
+  deprecados hasta la 0.30.0), un argumento de `FoundationModel` fuera de `get_params`.
+  `ForecasterFoundation`, `deepcopy_forecaster` y las búsquedas lo comparten, sin copiar
+  los pesos, en lugar de cargar los de `model_id`; `set_params` avisa cuando lo descarta y
+  `predict` lo pone en modo evaluación. TimesFM 2.5 compila una copia propia del modelo,
+  que comparte los pesos, así que dos estimadores que lo comparten ya no se pisan la
+  compilación. Incluye FOUND-moirai-context-length (Moirai-2 conserva el módulo al cambiar
+  `context_length`) y retira QW-foundation-preloaded-clone, porque el modelo ya no se
+  descarta sin aviso. Con Chronos-2 small afinado, el forecaster predice con el modelo
+  afinado (diferencia 0,0) y una búsqueda de 3 trials no carga pesos; el workflow de
+  backends pasa con los 14 (2026-12-14). Lo que queda: QW-05, FOUND-gc-before-load,
+  FOUND-context-length-reload (TabICL y TabPFN-TS descartan el modelo del usuario al
+  cambiar `context_length`, con aviso) y DOC-foundation-custom-model.
 
 ---
 
-## Anexo A: BUG-04 y modelos afinados
+## Anexo A: modelos afinados
 
-Copiado de la sección 3.1 de R28 (2026-11-11).
+Copiado de la sección 3.1 de R28 (2026-11-11); la parte de BUG-04, resumida el
+2026-12-14 al cerrarlo.
 
-**Decisión.** El arreglo de BUG-04 no entró en la 0.27.0: el tema (usar y cargar modelos
-foundation afinados) resultó más grande que el bug. Se planifica entero en la 0.28.0
-(aplazado el 2026-11-29: fila BUG-04). El plan antiguo (`PLAN_UnifiedFinetunedCheckpoint.md`, parámetro común `finetuned_checkpoint`) se
-eliminó el 2026-11-11 por desactualizado: **falta crear un plan nuevo** a partir de lo de
-abajo (la revisión propone otro diseño: un argumento `adapter`).
-
-**Lo que se hizo (descartado).** Hubo una rama local `fix/foundation-clone-preloaded-model`
-con el arreglo (4 commits, sin push ni PR), borrada el 2026-11-11. Su diseño, como punto de
-partida:
-
-- Contrato: dos atributos obligatorios nuevos en `_required_class_attributes`,
-  `backend_attribute` (`'_pipeline'`, `'_module'` o `'_model'`) y `backend_param`
-  (`'pipeline'`, `'module'`, `'model'` o `None`). Todos los adaptadores aceptan un objeto
-  precargado. `_AdapterBase` no es pública.
-- `FoundationModel.__sklearn_clone__` clona `get_params()` y pasa al clon la misma
-  referencia del objeto del usuario (anotado en `adapter._preloaded_backend`), sin copiar
-  pesos; un backend cargado de forma perezosa no pasa al clon. Meterlo en `get_params` se
-  descartó: `clone` haría un `deepcopy` (Chronos-2 small: 112 MB y unos 0,1 s por copia; 5
-  `deepcopy_forecaster` suman +20 MB de RSS con la referencia frente a +562 MB copiando).
-- `set_params` que cambia un parámetro fijado en el backend (`model_id`, dispositivo,
-  dtype...) descarta el objeto con `IgnoredArgumentWarning`. El repr muestra solo la clase.
-- `save_forecaster` guarda el objeto con sus pesos. Para QW-05 basta comparar por identidad
-  con `_preloaded_backend` en `__getstate__` (prototipo: 0,01 MB con backend perezoso,
-  111,81 MB con el del usuario).
-- `BUG-04.py` (R27-repro): las dos partes dan lo esperado con la rama (A7 cambiado para
-  comprobar que `clone` comparte el objeto; parte B con `ft.model.eval()`).
-
-**Pendiente de la revisión del 2026-11-11 sobre esa rama:**
-
-1. Llamar a `eval()` sobre el objeto del usuario antes de predecir: `BaseChronosPipeline.fit`
-   (chronos-forecasting 2.3.2) devuelve el modelo en modo entrenamiento y, con dropout
-   activo, dos `predict` seguidos difieren hasta 0,35. Los adaptadores ya lo hacen cuando
-   cargan ellos el modelo (Moirai-2, T0).
-2. Con un objeto precargado, buscar `context_length` lo descarta (con aviso) en Moirai-2,
-   TabICL y TabPFN-TS, porque ese parámetro reinicia el backend: documentarlo; en
-   Moirai-2 se evita con unas 6 líneas (FOUND-moirai-context-length). TimesFM 2.5 ya
-   conserva el objeto y lo recompila (FOUND-timesfm25-recompile, #1597).
-3. El código de la rama se fusionaba sin conflictos con #1479.
+**BUG-04 está hecho** (#1601, sección 13), con otro diseño que el de la rama descartada del
+2026-11-11: un solo argumento, `model`, en todos los adaptadores y en `FoundationModel`, sin
+atributos nuevos en el contrato. Cubre los dos puntos que la revisión de esa rama dejó
+pendientes (el modo evaluación antes de predecir y `context_length` en Moirai-2). El diseño
+de la rama y esa revisión se leen con `git show 48a8d782a:dev/ROADMAP.md` (anexo A). Lo que
+sigue vale para FOUND-adapter-arg y FOUND-finetune-small.
 
 **Revisión de los backends (2026-11-11).** Fuentes: código de chronos-forecasting 2.3.2,
 timesfm 3.0.1, uni2ts 2.0.0, tabicl 2.2.0, tabpfn-time-series 1.4.0 con tabpfn 9.2.0, tfc-t0
@@ -1351,8 +1351,8 @@ fine-tuning real de Chronos-2 small.
 
 - `_resolve_adapter` elige el adaptador por el prefijo de `model_id`: una ruta local o un
   repositorio propio (`./chronos2-ft`, `miorg/chronos2-ft`) da `ValueError: No adapter
-  found`, aunque el backend sepa cargarlo. El único camino hoy es el objeto precargado, con
-  `model_id` como simple etiqueta.
+  found`, aunque el backend sepa cargarlo. El único camino hoy es pasar el objeto ya cargado en
+  `model` (#1601), con `model_id` como etiqueta que elige el adaptador.
 - `_warn_if_non_commercial` también va por el prefijo de `model_id`: con una ruta local se
   perdería el aviso de licencia (copias de TimesFM 3, Moirai-2 o TS-ICL, cuya licencia cubre
   también las versiones afinadas).
@@ -1360,14 +1360,13 @@ fine-tuning real de Chronos-2 small.
   una ruta mal escrita da el modelo base sin aviso.
 - skforecast no afina: el `fit` de los adaptadores solo guarda el contexto.
 
-**Qué necesitan los usuarios:** (1) usar en memoria un modelo recién afinado (BUG-04 con el
-punto 1 de arriba); (2) cargar un checkpoint desde disco o desde su propio repositorio
+**Qué necesitan los usuarios:** (1) usar en memoria un modelo recién afinado (hecho en
+#1601); (2) cargar un checkpoint desde disco o desde su propio repositorio
 (producción, reproducibilidad, entornos sin internet, copias locales de los pesos base), que
 hoy solo bloquea el prefijo de `model_id`.
 
 **Propuesta:**
 
-- BUG-04 con el diseño de arriba, más los puntos 1 y 2.
 - FOUND-adapter-arg: argumento `adapter` en `FoundationModel` (nombre o clase) que sustituye
   a la resolución por prefijo: `FoundationModel("./chronos2-ft", adapter="chronos")`.
   `model_id` describe los pesos y llega tal cual a la carga del backend (sirve sin más en

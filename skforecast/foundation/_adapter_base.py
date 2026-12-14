@@ -8,7 +8,11 @@
 # modify it only when the contract itself changes. To add a new backend,
 # subclass `_AdapterBase` in a module of its own inside `_adapters/`, declare
 # every class attribute in `_required_class_attributes`, and import the class
-# and register it in `_ADAPTER_REGISTRY` in `_adapters/__init__.py`.
+# and register it in `_ADAPTER_REGISTRY` in `_adapters/__init__.py`. Every
+# adapter accepts the backend object already loaded by the user in the
+# keyword argument `model`, stores it in `_model` (`None` until the lazy load)
+# and leaves it out of `get_params`: `FoundationModel` relies on that to pass
+# it to its clones.
 
 from __future__ import annotations
 from abc import ABC, abstractmethod
@@ -27,6 +31,14 @@ class _AdapterBase(ABC):
     Adapters only translate already-normalized per-series inputs into the
     backend call. Generic handling of the inputs belongs to `FoundationModel`,
     driven by the capability class attributes.
+
+    Every adapter accepts in `__init__` the keyword argument `model`, a
+    backend object already loaded by the user (for example a fine-tuned
+    model), stores it in the attribute `_model` and loads its own backend in
+    the same attribute, lazily, only when `_model` is `None`. `model` is not
+    returned by `get_params`: `FoundationModel` passes the object to its
+    clones itself, and detects that `set_params` discarded it when `_model`
+    no longer holds it.
 
     `requires_equal_length_context` (bool) declares whether the backend needs
     every series of a call to have the same context length. If `True`,
@@ -57,10 +69,26 @@ class _AdapterBase(ABC):
     `None` sends every series of a group in one call. Declare it for
     backends whose cost per series, or memory, grows with the size of the
     batch.
+
+    `point_forecast_source` (str) declares how `FoundationModel` obtains the
+    point forecast of `predict` (the one returned with `quantiles=None`) in a
+    call that also asks for quantiles, so that the point is the same in every
+    method of the forecaster:
+
+    - `"median_quantile"`: the point forecast is the 0.5 level of the adapter's own
+    quantile path. `FoundationModel` adds 0.5 to the requested levels when it
+    is missing and uses that column.
+    - `"same_call"`: the point forecast is an output of its own that the
+    backend returns together with the quantiles. With quantiles, `predict`
+    returns the point forecast as the first column, followed by the
+    quantiles.
+    - `"extra_call"`: the backend cannot return both in one call.
+    `FoundationModel` calls `predict` again with `quantiles=None`.
     """
 
     _required_class_attributes = (
         "supported_quantiles",
+        "point_forecast_source",
         "allow_exog",
         "supports_past_only_covariates",
         "supports_categorical_covariates",
@@ -156,13 +184,19 @@ class _AdapterBase(ABC):
         exog : dict pandas DataFrame, pandas Series, or None
             Per-series future covariates for the forecast horizon.
         quantiles : list of float, tuple of float, None
-            Quantile levels to return. If `None`, a point forecast is produced.
+            Quantile levels to return, as Python `float` (`FoundationModel`
+            converts them before the call). If `None`, a point forecast is
+            produced.
 
         Returns
         -------
         predictions : dict
             Keys are series names. Each value is a 2-D array of shape
-            `(steps, n_quantiles)`.
+            `(steps, 1)` when `quantiles` is `None` and `(steps, n_quantiles)`
+            otherwise, with one column per requested level, in the requested
+            order. When `point_forecast_source` is `"same_call"` and
+            `quantiles` is not `None`, the shape is
+            `(steps, 1 + n_quantiles)`, with the point forecast first.
 
         """
 
@@ -171,8 +205,8 @@ class _AdapterBase(ABC):
     @abstractmethod
     def get_params(self) -> dict:
         """
-        Return the adapter's constructor parameters, except the injected
-        backend object.
+        Return the adapter's constructor parameters, except the backend
+        object loaded by the user (`model`).
 
         Returns
         -------

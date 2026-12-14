@@ -1,10 +1,14 @@
 # Unit test ChronosAdapter
 # ==============================================================================
 import re
+import copy
+import pickle
 import pytest
 import numpy as np
 import pandas as pd
+from sklearn.base import clone
 from skforecast.foundation._adapters import ChronosAdapter
+from skforecast.foundation._foundation_model import FoundationModel
 from .fixtures_adapters import (
     y, exog, y_wide, y_dict, exog_shared,
     prepare_fit_args, prepare_predict_args
@@ -27,7 +31,7 @@ def test_ChronosAdapter_init_default_params():
     assert adapter.device_map == "auto"
     assert adapter.torch_dtype is None
     assert adapter.cross_learning is False
-    assert adapter._pipeline is None
+    assert adapter._model is None
     assert adapter.context_ is None
     assert adapter.context_exog_ is None
     assert adapter.is_fitted is False
@@ -48,6 +52,58 @@ def test_ChronosAdapter_init_ValueError_when_context_length_invalid(context_leng
         ChronosAdapter(
             model_id="autogluon/chronos-2-small", context_length=context_length
         )
+
+
+@pytest.mark.parametrize(
+    "estimator_cls",
+    [ChronosAdapter, FoundationModel],
+    ids=lambda cls: f"estimator: {cls.__name__}",
+)
+def test_ChronosAdapter_init_FutureWarning_when_deprecated_pipeline_argument(
+    estimator_cls
+):
+    """
+    Test that the deprecated `pipeline` argument stores the pipeline in
+    _model with a FutureWarning that points to the code of the user, also
+    through FoundationModel, which then shares it with its clones, and that
+    passing it together with `model` raises a ValueError.
+    """
+    pipeline = FakePipeline()
+    warn_msg = re.escape(
+        "`pipeline` is deprecated since version 0.28.0 and will be removed in "
+        "version 0.30.0. Use `model` instead."
+    )
+    with pytest.warns(FutureWarning, match=warn_msg) as record:
+        estimator = estimator_cls("autogluon/chronos-2-small", pipeline=pipeline)
+
+    assert record[0].filename == __file__
+    assert "pipeline" not in estimator.get_params()
+    if estimator_cls is FoundationModel:
+        assert estimator.adapter._model is pipeline
+        assert clone(estimator).adapter._model is pipeline
+    else:
+        assert estimator._model is pipeline
+
+    err_msg = re.escape(
+        "Pass the loaded pipeline in `model` only: `pipeline` is a deprecated "
+        "alias of `model`."
+    )
+    with pytest.raises(ValueError, match=err_msg):
+        estimator_cls("autogluon/chronos-2-small", model=pipeline, pipeline=pipeline)
+
+
+def test_ChronosAdapter_pickle_moves_pipeline_saved_with_previous_versions_to_model():
+    """
+    Test that an adapter saved with a version before 0.28.0, which stores
+    the pipeline in `_pipeline`, is loaded (pickle and deepcopy) with the
+    pipeline in `_model`.
+    """
+    adapter = ChronosAdapter(model_id="autogluon/chronos-2-small", model=FakePipeline())
+    adapter.__dict__["_pipeline"] = adapter.__dict__.pop("_model")
+
+    for loaded in (pickle.loads(pickle.dumps(adapter)), copy.deepcopy(adapter)):
+        assert isinstance(loaded._model, FakePipeline)
+        assert "_pipeline" not in vars(loaded)
 
 
 def test_ChronosAdapter_init_custom_params_stored():
@@ -124,19 +180,19 @@ def test_ChronosAdapter_set_params_updates_and_resets_pipeline(
     param, value, resets_pipeline
 ):
     """
-    Test that set_params updates the given parameter and resets _pipeline
+    Test that set_params updates the given parameter and resets _model
     only when model_id, device_map, or torch_dtype changes. Returns self.
     """
     adapter = ChronosAdapter(
-        model_id="autogluon/chronos-2-small", pipeline=FakePipeline()
+        model_id="autogluon/chronos-2-small", model=FakePipeline()
     )
-    assert adapter._pipeline is not None
+    assert adapter._model is not None
     result = adapter.set_params(**{param: value})
     assert result is adapter
     if resets_pipeline:
-        assert adapter._pipeline is None
+        assert adapter._model is None
     else:
-        assert adapter._pipeline is not None
+        assert adapter._model is not None
 
 
 def test_ChronosAdapter_set_params_predict_kwargs_none_normalises_to_empty_dict():
@@ -154,17 +210,17 @@ def test_ChronosAdapter_set_params_predict_kwargs_none_normalises_to_empty_dict(
 
 def test_ChronosAdapter_set_params_no_reset_when_value_unchanged():
     """
-    Test that set_params does not reset _pipeline when reset keys are set to
+    Test that set_params does not reset _model when reset keys are set to
     their current values (no actual change).
     """
     adapter = ChronosAdapter(
-        model_id="autogluon/chronos-2-small", pipeline=FakePipeline()
+        model_id="autogluon/chronos-2-small", model=FakePipeline()
     )
-    assert adapter._pipeline is not None
+    assert adapter._model is not None
 
     adapter.set_params(model_id="autogluon/chronos-2-small", device_map="auto")
 
-    assert adapter._pipeline is not None  # not reset because values unchanged
+    assert adapter._model is not None  # not reset because values unchanged
 
 
 # ==============================================================================
@@ -293,7 +349,7 @@ def test_ChronosAdapter_predict_point_forecast_single_series():
     correct level name, and values = 0.5 (FakePipeline median).
     """
     adapter = ChronosAdapter(
-        model_id="autogluon/chronos-2-small", pipeline=FakePipeline()
+        model_id="autogluon/chronos-2-small", model=FakePipeline()
     )
     ctx, ctx_exog = prepare_fit_args(y)
     adapter.fit(context=ctx, context_exog=ctx_exog)
@@ -318,7 +374,7 @@ def test_ChronosAdapter_predict_quantile_forecast_single_series():
     """
     quantiles = [0.1, 0.5, 0.9]
     adapter = ChronosAdapter(
-        model_id="autogluon/chronos-2-small", pipeline=FakePipeline()
+        model_id="autogluon/chronos-2-small", model=FakePipeline()
     )
     ctx, ctx_exog = prepare_fit_args(y)
     adapter.fit(context=ctx, context_exog=ctx_exog)
@@ -349,7 +405,7 @@ def test_ChronosAdapter_predict_point_forecast_multi_series(series_input):
     series, each of shape (steps, 1) with value 0.5.
     """
     adapter = ChronosAdapter(
-        model_id="autogluon/chronos-2-small", pipeline=FakePipeline()
+        model_id="autogluon/chronos-2-small", model=FakePipeline()
     )
     ctx, ctx_exog = prepare_fit_args(series_input)
     adapter.fit(context=ctx, context_exog=ctx_exog)
@@ -373,7 +429,7 @@ def test_ChronosAdapter_predict_quantile_forecast_multi_series():
     """
     quantiles = [0.1, 0.5, 0.9]
     adapter = ChronosAdapter(
-        model_id="autogluon/chronos-2-small", pipeline=FakePipeline()
+        model_id="autogluon/chronos-2-small", model=FakePipeline()
     )
     ctx, ctx_exog = prepare_fit_args(y_dict)
     adapter.fit(context=ctx, context_exog=ctx_exog)
@@ -400,7 +456,7 @@ def test_ChronosAdapter_predict_pipeline_receives_correct_args():
     """
     pipeline = FakePipeline()
     adapter = ChronosAdapter(
-        model_id="autogluon/chronos-2-small", pipeline=pipeline
+        model_id="autogluon/chronos-2-small", model=pipeline
     )
     ctx, ctx_exog = prepare_fit_args(y)
     adapter.fit(context=ctx, context_exog=ctx_exog)
@@ -435,7 +491,7 @@ def test_ChronosAdapter_predict_cross_learning_forwarded_multiseries():
     # cross_learning=True
     adapter = ChronosAdapter(
         model_id="autogluon/chronos-2-small",
-        pipeline=pipeline,
+        model=pipeline,
         cross_learning=True
     )
     ctx, ctx_exog = prepare_fit_args(y_dict)
@@ -450,7 +506,7 @@ def test_ChronosAdapter_predict_cross_learning_forwarded_multiseries():
 
     # cross_learning=False (default)
     adapter2 = ChronosAdapter(
-        model_id="autogluon/chronos-2-small", pipeline=pipeline
+        model_id="autogluon/chronos-2-small", model=pipeline
     )
     adapter2.fit(context=ctx, context_exog=ctx_exog)
     adapter2.predict(
@@ -471,7 +527,7 @@ def test_ChronosAdapter_predict_past_and_future_covariates_forwarded():
     """
     pipeline = FakePipeline()
     adapter = ChronosAdapter(
-        model_id="autogluon/chronos-2-small", pipeline=pipeline
+        model_id="autogluon/chronos-2-small", model=pipeline
     )
 
     # Fit with exog → predict should pass past_covariates
@@ -502,7 +558,7 @@ def test_ChronosAdapter_predict_context_length_trims_history():
     pipeline = FakePipeline()
     adapter = ChronosAdapter(
         model_id="autogluon/chronos-2-small",
-        pipeline=pipeline,
+        model=pipeline,
         context_length=context_length
     )
     ctx, ctx_exog = prepare_fit_args(y, context_length=context_length)
@@ -687,7 +743,7 @@ def test_ChronosAdapter_predict_series_without_exog_key_has_no_covariates():
     """
     pipeline = FakePipeline()
     adapter = ChronosAdapter(
-        model_id="autogluon/chronos-2-small", pipeline=pipeline
+        model_id="autogluon/chronos-2-small", model=pipeline
     )
     ctx, _ = prepare_fit_args(y)
     adapter.fit(context=ctx, context_exog=None)

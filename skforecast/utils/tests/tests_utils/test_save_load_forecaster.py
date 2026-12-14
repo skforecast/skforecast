@@ -15,6 +15,7 @@ import inspect
 import numpy as np
 import pandas as pd
 import warnings
+from sklearn.base import clone
 from sklearn.compose import make_column_transformer
 from sklearn.ensemble import HistGradientBoostingRegressor
 from sklearn.ensemble import RandomForestRegressor
@@ -42,6 +43,7 @@ from ....recursive import ForecasterStats
 from ....recursive import ForecasterEquivalentDate
 from ....direct import ForecasterDirect
 from ....direct import ForecasterDirectMultiVariate
+from ....foundation import ForecasterFoundation, FoundationModel
 from ....stats import Arima
 from ....preprocessing import RollingFeatures
 from ....preprocessing import RollingFeaturesClassification
@@ -82,6 +84,17 @@ def custom_weights_scale(y, scale):  # pragma: no cover
 class CustomWeights:  # pragma: no cover
     def __call__(self, y):
         return np.ones(len(y))
+
+
+class NotSerializableWeights:  # pragma: no cover
+    """
+    Weight function that cannot be pickled.
+    """
+    def __call__(self, y):
+        return np.ones(len(y))
+
+    def __reduce_ex__(self, protocol):
+        raise TypeError("cannot pickle 'NotSerializableWeights' object")
 
 
 # Function whose source code is not available (as one defined in the Python
@@ -586,6 +599,98 @@ def test_save_forecaster_file_name_extension(
 
     assert os.listdir(tmp_path) == [expected_file]
     np.testing.assert_array_equal(forecaster_loaded.lags, forecaster.lags)
+
+
+def test_save_forecaster_replaces_file_saved_before(tmp_path):
+    """
+    Test that save_forecaster replaces a file saved before with the same name,
+    without leaving the temporary file in the folder.
+    """
+    y = pd.Series(np.arange(20, dtype=float))
+    file_name = str(tmp_path / "forecaster.joblib")
+    for lags in [3, 5]:
+        forecaster = ForecasterRecursive(estimator=LinearRegression(), lags=lags)
+        forecaster.fit(y=y)
+        save_forecaster(forecaster=forecaster, file_name=file_name)
+
+    forecaster_loaded = load_forecaster(file_name=file_name, verbose=False)
+
+    assert os.listdir(tmp_path) == ["forecaster.joblib"]
+    np.testing.assert_array_equal(forecaster_loaded.lags, np.array([1, 2, 3, 4, 5]))
+
+
+@pytest.mark.parametrize(
+    "previous_file",
+    [False, True],
+    ids=lambda previous_file: f"previous_file: {previous_file}"
+)
+@pytest.mark.parametrize(
+    "backend, file_name",
+    [("joblib", "forecaster.joblib"), ("pickle", "forecaster.pkl")],
+    ids=["joblib", "pickle"]
+)
+def test_save_forecaster_leaves_no_partial_file_when_saving_fails(
+    backend, file_name, previous_file, tmp_path
+):
+    """
+    Test that, when the forecaster cannot be serialized, save_forecaster
+    raises the error and leaves neither a partial file nor the temporary file,
+    and that a file saved before with the same name is kept.
+    """
+    y = pd.Series(np.arange(20, dtype=float))
+    file_path = tmp_path / file_name
+    if previous_file:
+        forecaster = ForecasterRecursive(estimator=LinearRegression(), lags=3)
+        forecaster.fit(y=y)
+        save_forecaster(
+            forecaster=forecaster, file_name=str(file_path), backend=backend
+        )
+        previous_content = file_path.read_bytes()
+
+    forecaster = ForecasterRecursive(
+        estimator=LinearRegression(), lags=3, weight_func=NotSerializableWeights()
+    )
+    forecaster.fit(y=y)
+    err_msg = re.escape("cannot pickle 'NotSerializableWeights' object")
+    with pytest.raises(TypeError, match=err_msg):
+        save_forecaster(
+            forecaster=forecaster, file_name=str(file_path), backend=backend
+        )
+
+    if previous_file:
+        assert os.listdir(tmp_path) == [file_name]
+        assert file_path.read_bytes() == previous_content
+    else:
+        assert os.listdir(tmp_path) == []
+
+
+def test_save_forecaster_keeps_file_saved_before_when_replacing_it_fails(
+    monkeypatch, tmp_path
+):
+    """
+    Test that, when the temporary file cannot replace the file saved before
+    (for example, on Windows, while another process has it open),
+    save_forecaster raises the error, removes the temporary file and keeps
+    the file saved before.
+    """
+    y = pd.Series(np.arange(20, dtype=float))
+    file_path = tmp_path / "forecaster.joblib"
+    forecaster = ForecasterRecursive(estimator=LinearRegression(), lags=3)
+    forecaster.fit(y=y)
+    save_forecaster(forecaster=forecaster, file_name=str(file_path))
+    previous_content = file_path.read_bytes()
+
+    def replace(src, dst):
+        raise PermissionError("Access is denied")
+
+    monkeypatch.setattr(save_load_module.os, "replace", replace)
+    forecaster = ForecasterRecursive(estimator=LinearRegression(), lags=5)
+    forecaster.fit(y=y)
+    with pytest.raises(PermissionError, match="Access is denied"):
+        save_forecaster(forecaster=forecaster, file_name=str(file_path))
+
+    assert os.listdir(tmp_path) == ["forecaster.joblib"]
+    assert file_path.read_bytes() == previous_content
 
 
 def test_load_forecaster_ValueError_when_invalid_backend():
@@ -2111,3 +2216,25 @@ def test_load_forecaster_adds_note_when_pytz_is_not_installed(
         ]
     else:
         assert notes == []
+
+
+def test_save_and_load_forecaster_foundation_keeps_the_model_passed_by_the_user(
+    tmp_path
+):
+    """
+    Test that a ForecasterFoundation created with a model passed in `model`
+    saves it, and that, after loading, the estimator still knows the loaded
+    copy as the model of the user, so its clones share it.
+    """
+    estimator = FoundationModel(
+        "autogluon/chronos-2-small", model={"weights": [1.0, 2.0]}
+    )
+    forecaster = ForecasterFoundation(estimator=estimator)
+    file_name = str(tmp_path / "forecaster.joblib")
+
+    save_forecaster(forecaster=forecaster, file_name=file_name)
+    forecaster_loaded = load_forecaster(file_name=file_name, verbose=False)
+
+    loaded_model = forecaster_loaded.estimator.adapter._model
+    assert loaded_model == {"weights": [1.0, 2.0]}
+    assert clone(forecaster_loaded.estimator).adapter._model is loaded_model

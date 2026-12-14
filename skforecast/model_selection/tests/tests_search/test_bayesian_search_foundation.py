@@ -14,7 +14,11 @@ from tqdm import tqdm
 
 from skforecast.exceptions import IgnoredArgumentWarning
 from skforecast.foundation import ForecasterFoundation, FoundationModel
-from skforecast.model_selection import bayesian_search_foundation
+from skforecast.foundation._adapters import ChronosAdapter
+from skforecast.model_selection import (
+    backtesting_foundation,
+    bayesian_search_foundation,
+)
 from skforecast.model_selection._split import TimeSeriesFold, OneStepAheadFold
 from skforecast.recursive import ForecasterRecursive
 from sklearn.linear_model import Ridge
@@ -28,6 +32,9 @@ from skforecast.foundation.tests.tests_forecaster_foundation.fixtures_forecaster
     series_wide,
     exog,
     df_exog,
+)
+from skforecast.foundation.tests.tests_foundation_models.fixtures_nori import (
+    FakeNoriRegressor,
 )
 
 optuna.logging.set_verbosity(optuna.logging.WARNING)
@@ -177,6 +184,54 @@ def test_bayesian_search_foundation_single_series():
 
     # levels column contains the resolved level name
     assert all(lv == ["y"] for lv in results["levels"])
+
+
+def test_bayesian_search_foundation_uses_the_model_passed_by_the_user(monkeypatch):
+    """
+    Test that every trial of the search, run on copies of the forecaster
+    made by `deepcopy_forecaster` (not patched here), predicts with the
+    model passed by the user in `model`, without loading the weights of
+    `model_id`, and that the best parameters keep it.
+    """
+
+    def load_pipeline(self):
+        if self._model is None:
+            raise AssertionError("The weights of `model_id` were loaded.")
+
+    class CountingPipeline(FakePipeline):
+        calls = 0
+
+        def predict_quantiles(self, *args, **kwargs):
+            self.calls += 1
+            return super().predict_quantiles(*args, **kwargs)
+
+    monkeypatch.setattr(ChronosAdapter, "_load_pipeline", load_pipeline)
+    pipeline = CountingPipeline()
+    forecaster = ForecasterFoundation(
+        estimator=FoundationModel("autogluon/chronos-2-small", model=pipeline)
+    )
+    cv = TimeSeriesFold(steps=5, initial_train_size=40)
+
+    def search_space(trial):
+        return {
+            "context_length": trial.suggest_categorical("context_length", [24, 48])
+        }
+
+    results, _ = bayesian_search_foundation(
+        forecaster=forecaster,
+        series=y,
+        cv=cv,
+        search_space=search_space,
+        metric="mean_absolute_error",
+        n_trials=2,
+        return_best=True,
+        show_progress=False,
+    )
+
+    # 2 trials of 2 folds
+    assert pipeline.calls == 4
+    assert results["n_evaluated"].tolist() == [10, 10]
+    assert forecaster.estimator.adapter._model is pipeline
 
 
 # ==============================================================================
@@ -1001,4 +1056,57 @@ def test_bayesian_search_foundation_ValueError_when_past_only_exog_in_search_spa
             n_trials=2,
             return_best=False,
             show_progress=False,
+        )
+
+
+# ==============================================================================
+# Point forecast: same metric as backtesting with quantiles
+# ==============================================================================
+
+def test_bayesian_search_foundation_point_estimate_metric_equals_backtesting_with_quantiles():
+    """
+    Test that the metric of each trial that sets `point_estimate` (Nori, whose
+    fake backend returns the mean or the median of the context, neither of
+    them the 0.5 quantile) is the one of `backtesting_foundation` with the
+    same `point_estimate` and `quantiles`, since both use the point forecast
+    of `predict`.
+    """
+    forecaster = ForecasterFoundation(estimator=FoundationModel("Synthefy/Nori"))
+    forecaster.estimator.adapter._model = FakeNoriRegressor()
+    cv = TimeSeriesFold(steps=5, initial_train_size=40)
+
+    def search_space(trial):
+        return {
+            "point_estimate": trial.suggest_categorical(
+                "point_estimate", ["mean", "median"]
+            )
+        }
+
+    with patch(PATCH_DEEPCOPY, side_effect=deepcopy):
+        results, _ = bayesian_search_foundation(
+            forecaster=forecaster,
+            series=y,
+            cv=cv,
+            search_space=search_space,
+            metric="mean_absolute_error",
+            n_trials=4,
+            return_best=False,
+            show_progress=False,
+        )
+
+    for point_estimate, metric_value in zip(
+        results["point_estimate"], results["mean_absolute_error"]
+    ):
+        forecaster_trial = deepcopy(forecaster)
+        forecaster_trial.set_params({"point_estimate": point_estimate})
+        metric_quantiles, _ = backtesting_foundation(
+            forecaster=forecaster_trial,
+            series=y,
+            cv=cv,
+            metric="mean_absolute_error",
+            quantiles=[0.1, 0.9],
+            show_progress=False,
+        )
+        assert metric_value == pytest.approx(
+            metric_quantiles.loc[0, "mean_absolute_error"]
         )
