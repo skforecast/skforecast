@@ -6,11 +6,10 @@ import pytest
 from unittest.mock import patch
 import numpy as np
 import pandas as pd
-from sklearn.linear_model import Ridge
 from sklearn.metrics import mean_absolute_error
 from sklearn.model_selection import ParameterGrid
 from skforecast.stats import Sarimax, Ets
-from skforecast.recursive import ForecasterRecursive, ForecasterStats
+from skforecast.recursive import ForecasterStats
 from skforecast.model_selection._split import TimeSeriesFold
 from skforecast.model_selection._search import _evaluate_grid_hyperparameters_stats
 
@@ -22,36 +21,6 @@ from ....recursive.tests.tests_forecaster_stats.fixtures_forecaster_stats import
 from tqdm import tqdm
 from functools import partialmethod
 tqdm.__init__ = partialmethod(tqdm.__init__, disable=True)  # hide progress bar
-
-
-def test_TypeError_evaluate_grid_hyperparameters_stats_when_forecaster_not_ForecasterStats():
-    """
-    Test TypeError is raised in _evaluate_grid_hyperparameters_stats when 
-    forecaster is not of type `ForecasterStats`.
-    """
-    forecaster = ForecasterRecursive(estimator=Ridge(), lags=3)
-
-    cv = TimeSeriesFold(
-             steps              = 3,
-             initial_train_size = len(y_datetime) - 12,
-             refit              = False,
-         )
-
-    err_msg = re.escape(
-        "`forecaster` must be of type `ForecasterStats`, for all other "
-        "types of forecasters use the functions available in the "
-        "`model_selection` module."
-    )
-    with pytest.raises(TypeError, match=err_msg):
-        _evaluate_grid_hyperparameters_stats(
-            forecaster  = forecaster,
-            y           = y_datetime,
-            cv          = cv,
-            param_grid  = [{'alpha': 0.1}, {'alpha': 0.5}],
-            metric      = 'mean_absolute_error',
-            return_best = False,
-            verbose     = False
-        )
 
 
 def test_ValueError_evaluate_grid_hyperparameters_stats_when_multiple_estimators():

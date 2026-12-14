@@ -228,6 +228,144 @@ def _check_initial_train_size(
         )
 
 
+# NOTE: Function of the `model_selection` module to use with each forecaster
+# for each task, `None` when the forecaster does not have the task. It is the
+# single source of the forecasters accepted by each public function, see
+# `check_model_selection_forecaster`: a new public function or a new forecaster
+# must be added here.
+MODEL_SELECTION_FUNCTIONS = {
+    "ForecasterRecursive": {
+        "backtesting": "backtesting_forecaster",
+        "grid search": "grid_search_forecaster",
+        "random search": "random_search_forecaster",
+        "bayesian search": "bayesian_search_forecaster",
+    },
+    "ForecasterDirect": {
+        "backtesting": "backtesting_forecaster",
+        "grid search": "grid_search_forecaster",
+        "random search": "random_search_forecaster",
+        "bayesian search": "bayesian_search_forecaster",
+    },
+    "ForecasterRecursiveClassifier": {
+        "backtesting": "backtesting_forecaster",
+        "grid search": "grid_search_forecaster",
+        "random search": "random_search_forecaster",
+        "bayesian search": "bayesian_search_forecaster",
+    },
+    "ForecasterEquivalentDate": {
+        "backtesting": "backtesting_forecaster",
+        "grid search": "grid_search_equivalent_date",
+        "random search": None,
+        "bayesian search": None,
+    },
+    "ForecasterRecursiveMultiSeries": {
+        "backtesting": "backtesting_forecaster_multiseries",
+        "grid search": "grid_search_forecaster_multiseries",
+        "random search": "random_search_forecaster_multiseries",
+        "bayesian search": "bayesian_search_forecaster_multiseries",
+    },
+    "ForecasterDirectMultiVariate": {
+        "backtesting": "backtesting_forecaster_multiseries",
+        "grid search": "grid_search_forecaster_multiseries",
+        "random search": "random_search_forecaster_multiseries",
+        "bayesian search": "bayesian_search_forecaster_multiseries",
+    },
+    "ForecasterRnn": {
+        "backtesting": "backtesting_forecaster_multiseries",
+        "grid search": "grid_search_forecaster_multiseries",
+        "random search": "random_search_forecaster_multiseries",
+        "bayesian search": "bayesian_search_forecaster_multiseries",
+    },
+    "ForecasterStats": {
+        "backtesting": "backtesting_stats",
+        "grid search": "grid_search_stats",
+        "random search": "random_search_stats",
+        "bayesian search": None,
+    },
+    "ForecasterFoundation": {
+        "backtesting": "backtesting_foundation",
+        "grid search": None,
+        "random search": None,
+        "bayesian search": "bayesian_search_foundation",
+    },
+}
+
+
+def check_model_selection_forecaster(
+    forecaster: object,
+    function_name: str
+) -> None:
+    """
+    Check that the forecaster is accepted by a public function of the
+    `model_selection` module. If it is not, the error names the function to
+    use with that forecaster, taken from `MODEL_SELECTION_FUNCTIONS`.
+
+    Parameters
+    ----------
+    forecaster : object
+        Forecaster passed to the function.
+    function_name : str
+        Name of the public function of the `model_selection` module that
+        receives the forecaster, for example `'backtesting_forecaster'`.
+
+    Returns
+    -------
+    None
+
+    Raises
+    ------
+    TypeError
+        If the forecaster is not accepted by `function_name`.
+
+    """
+
+    tasks = {
+        function: task
+        for functions in MODEL_SELECTION_FUNCTIONS.values()
+        for task, function in functions.items()
+        if function is not None
+    }
+    task = tasks[function_name]
+    accepted = [
+        name
+        for name, functions in MODEL_SELECTION_FUNCTIONS.items()
+        if functions[task] == function_name
+    ]
+
+    forecaster_name = type(forecaster).__name__
+    if forecaster_name in accepted:
+        return
+
+    functions = MODEL_SELECTION_FUNCTIONS.get(forecaster_name)
+    if functions is None:
+        raise TypeError(
+            f"`{function_name}` does not accept a `{forecaster_name}`. "
+            f"Accepted forecasters: {accepted}."
+        )
+
+    if functions[task] is not None:
+        raise TypeError(
+            f"`{function_name}` does not accept a `{forecaster_name}`. "
+            f"Use `{functions[task]}` instead."
+        )
+
+    # NOTE: Every forecaster has a backtesting function, so the forecaster
+    # lacks a kind of search: the error names the searches it has.
+    alternatives = [
+        f"`{function}`"
+        for other_task, function in functions.items()
+        if function is not None and other_task != "backtesting"
+    ]
+    if len(alternatives) > 1:
+        alternatives = ", ".join(alternatives[:-1]) + " or " + alternatives[-1]
+    else:
+        alternatives = alternatives[0]
+    raise TypeError(
+        f"`{function_name}` does not accept a `{forecaster_name}`, and "
+        f"`{forecaster_name}` has no {task}. Use {alternatives} instead."
+    )
+
+
 def check_backtesting_input(
     forecaster: object,
     cv: object,

@@ -3340,7 +3340,7 @@ Scan before writing code. Each row lists a rule, the symptom when it is broken, 
 | Set the index frequency before fitting | `ValueError: ... DatetimeIndex with frequency` | Call `y = y.asfreq('D')` (or the correct alias) |
 | A pandas `DateOffset` offset requires a `DatetimeIndex` with frequency | `TypeError: ... the index must be a pandas DatetimeIndex with frequency` | Use a `DatetimeIndex` with `asfreq`, or use an integer `offset` for a `RangeIndex` |
 | `offset * n_offsets` must be smaller than the training window | `ValueError: ... offset ... is larger than the available data` (or configs silently skipped in search) | Reduce `offset`/`n_offsets`, or increase `initial_train_size` |
-| Baselines have no `estimator`, `lags`, or `exog` | Error from `grid_search_forecaster` (baselines lack `set_lags`) | Tune with `grid_search_equivalent_date`; do not pass `exog` |
+| Baselines have no `estimator`, `lags`, or `exog` | `TypeError` from `grid_search_forecaster` that names `grid_search_equivalent_date` | Tune with `grid_search_equivalent_date`; do not pass `exog` |
 
 ## Overview
 
@@ -7127,6 +7127,8 @@ predictions = forecaster.predict(steps=10, exog=exog_test)
 
 ## Wrong Backtesting Function
 
+Every function of `model_selection` raises a `TypeError` that names the one to use, for example: `` `backtesting_forecaster` does not accept a `ForecasterStats`. Use `backtesting_stats` instead. ``
+
 ```python
 # ❌ WRONG: using backtesting_forecaster with ForecasterStats
 from skforecast.model_selection import backtesting_forecaster
@@ -7147,6 +7149,8 @@ backtesting_forecaster_multiseries(
 ```
 
 ## Wrong Search Function
+
+The searches raise the same `TypeError` before evaluating any candidate. When the forecaster has no search of that kind, it names the ones it has: `` `bayesian_search_forecaster` does not accept a `ForecasterStats`, and `ForecasterStats` has no bayesian search. Use `grid_search_stats` or `random_search_stats` instead. ``
 
 ```python
 # ❌ WRONG: grid_search_forecaster with ForecasterStats
@@ -8104,7 +8108,7 @@ backtesting_foundation(
 
 ```python
 grid_search_forecaster(
-    forecaster,              # ForecasterRecursive | ForecasterDirect
+    forecaster,              # ForecasterRecursive | ForecasterDirect | ForecasterRecursiveClassifier
     y,                       # pd.Series with DatetimeIndex
     cv,                      # TimeSeriesFold | OneStepAheadFold
     param_grid,              # dict, sklearn-style parameter grid
@@ -8120,7 +8124,7 @@ grid_search_forecaster(
 ) -> pd.DataFrame
 
 random_search_forecaster(
-    forecaster,              # ForecasterRecursive | ForecasterDirect
+    forecaster,              # ForecasterRecursive | ForecasterDirect | ForecasterRecursiveClassifier
     y,                       # pd.Series with DatetimeIndex
     cv,                      # TimeSeriesFold | OneStepAheadFold
     param_distributions,     # dict, parameter distributions for sampling
@@ -8138,7 +8142,7 @@ random_search_forecaster(
 ) -> pd.DataFrame
 
 bayesian_search_forecaster(
-    forecaster,              # ForecasterRecursive | ForecasterDirect
+    forecaster,              # ForecasterRecursive | ForecasterDirect | ForecasterRecursiveClassifier
     y,                       # pd.Series with DatetimeIndex
     cv,                      # TimeSeriesFold | OneStepAheadFold
     search_space,            # Callable, Optuna trial search space function

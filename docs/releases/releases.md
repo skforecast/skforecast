@@ -66,6 +66,8 @@ The main changes in this release are:
 
     + `n_jobs`: `n_jobs=0` raises a `ValueError` (use `n_jobs=-1`), and `n_jobs` in `kwargs_study_optimize` of the Bayesian searches is ignored with an `IgnoredArgumentWarning`, so those searches give other trials (now reproducible with `random_state`) and can take longer. ([#1513](https://github.com/skforecast/skforecast/pull/1513), [#1553](https://github.com/skforecast/skforecast/pull/1553))
 
+    + <code>[bayesian_search_forecaster]</code> no longer accepts a <code>[ForecasterEquivalentDate]</code> (it raises a `TypeError`): use <code>[grid_search_equivalent_date]</code>. ([#1602](https://github.com/skforecast/skforecast/pull/1602))
+
     + Categorical features: a `Pipeline` ending in XGBoost or `HistGradientBoosting` no longer gets native categorical features (pass the estimator without the `Pipeline` to keep them); in <code>[ForecasterRecursiveMultiSeries]</code> with `categorical_features=None`, an exogenous variable of dtype `category` reaches the estimator as a numeric column (use `categorical_features='auto'` to keep it categorical); and with CatBoost, backtesting and searches with refit change. Forecasters saved with a previous version keep their old configuration: create them again, and fit again those that gave wrong predictions (see **Changed** and **Fixed**). ([#1544](https://github.com/skforecast/skforecast/pull/1544), [#1546](https://github.com/skforecast/skforecast/pull/1546), [#1548](https://github.com/skforecast/skforecast/pull/1548))
 
     + <code>[backtesting_forecaster]</code>, <code>[backtesting_stats]</code> and their searches with a timezone-aware index: predicted dates that are not in the series are left out of the metrics with a `MissingValuesWarning`, so the metrics and the best candidate of a search can change. ([#1556](https://github.com/skforecast/skforecast/pull/1556))
@@ -121,6 +123,8 @@ The main changes in this release are:
 + After a parallel backtesting on Linux, XGBoost models fitted in the same session are no longer up to 5 times slower. ([#1503](https://github.com/skforecast/skforecast/pull/1503))
 
 + `n_jobs=0`, which joblib does not allow, raises a `ValueError` in the backtesting functions, the hyperparameter searches (with <code>[OneStepAheadFold]</code>, `n_jobs` is ignored), <code>[ForecasterDirect]</code> and <code>[ForecasterDirectMultiVariate]</code>; before, it used all the CPUs. ([#1513](https://github.com/skforecast/skforecast/pull/1513))
+
++ <code>[bayesian_search_forecaster]</code> no longer accepts a <code>[ForecasterEquivalentDate]</code>, which worked although it was not documented: it raises a `TypeError`. Use <code>[grid_search_equivalent_date]</code> to search its configuration. ([#1602](https://github.com/skforecast/skforecast/pull/1602))
 
 *Categorical features*
 
@@ -232,6 +236,8 @@ The main changes in this release are:
 + Fixed three issues with `n_jobs` in backtesting, hyperparameter search, <code>[ForecasterDirect]</code> and <code>[ForecasterDirectMultiVariate]</code>: a negative value other than `-1` used all the CPUs (now `-2` uses all but one, as in joblib); with an integer `n_jobs`, `refit=0` ran the folds in one process with a warning about intermittent refit (now in parallel, as `refit=False`); and with <code>[TimeSeriesFold]</code>, a value that is not an integer or `'auto'` made every candidate fail (now a `TypeError` is raised first). ([#1513](https://github.com/skforecast/skforecast/pull/1513))
 
 + Hyperparameter searches with <code>[OneStepAheadFold]</code> and <code>[ForecasterRecursiveMultiSeries]</code> with `encoding='onehot'` and integer series names raised a `FutureWarning` of pandas about downcasting. ([#1497](https://github.com/skforecast/skforecast/pull/1497))
+
++ <code>[grid_search_forecaster]</code>, <code>[random_search_forecaster]</code>, <code>[bayesian_search_forecaster]</code> and their multi-series versions did not check the forecaster: with one they do not support, they returned empty results with a `RuntimeWarning`, or a confusing error. They now raise a `TypeError`, and every function of <code>[model_selection]</code> names the one to use with that forecaster. ([#1602](https://github.com/skforecast/skforecast/pull/1602))
 
 *Dates and frequencies*
 

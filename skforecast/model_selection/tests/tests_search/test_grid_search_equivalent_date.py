@@ -29,9 +29,8 @@ def test_grid_search_equivalent_date_TypeError_when_forecaster_not_equivalent_da
     cv = TimeSeriesFold(steps=3, initial_train_size=len(y) - 12, refit=False)
 
     err_msg = re.escape(
-        "`forecaster` must be of type `ForecasterEquivalentDate`, for all "
-        "other types of forecasters use the functions available in the "
-        "`model_selection` module."
+        "`grid_search_equivalent_date` does not accept a "
+        "`ForecasterRecursive`. Use `grid_search_forecaster` instead."
     )
     with pytest.raises(TypeError, match=err_msg):
         grid_search_equivalent_date(

@@ -30,6 +30,7 @@ from ..model_selection._split import TimeSeriesFold
 from ..model_selection._utils import (
     _initialize_levels_model_selection_multiseries,
     check_backtesting_input,
+    check_model_selection_forecaster,
     limit_n_jobs_by_workload,
     limit_n_jobs_by_prediction_workload,
     select_n_jobs_backtesting,
@@ -1312,19 +1313,10 @@ def backtesting_forecaster(
     
     """
 
-    forecasters_allowed = [
-        'ForecasterRecursive', 
-        'ForecasterDirect',
-        'ForecasterEquivalentDate',
-        'ForecasterRecursiveClassifier'
-    ]
-    
-    if type(forecaster).__name__ not in forecasters_allowed:
-        raise TypeError(
-            f"`forecaster` must be of type {forecasters_allowed}. For all other "
-            f"types of forecasters use the other functions available in the "
-            f"`model_selection` module."
-        )
+    check_model_selection_forecaster(
+        forecaster    = forecaster,
+        function_name = 'backtesting_forecaster'
+    )
     
     check_backtesting_input(
         forecaster              = forecaster,
@@ -2417,20 +2409,12 @@ def backtesting_forecaster_multiseries(
     
     """
 
-    multi_series_forecasters = [
-        'ForecasterRecursiveMultiSeries', 
-        'ForecasterDirectMultiVariate',
-        'ForecasterRnn'
-    ]
+    check_model_selection_forecaster(
+        forecaster    = forecaster,
+        function_name = 'backtesting_forecaster_multiseries'
+    )
 
     forecaster_name = type(forecaster).__name__
-
-    if forecaster_name not in multi_series_forecasters:
-        raise TypeError(
-            f"`forecaster` must be of type {multi_series_forecasters}, "
-            f"for all other types of forecasters use the functions available in "
-            f"the `model_selection` module. Got {forecaster_name}"
-        )
 
     if forecaster_name == 'ForecasterRecursiveMultiSeries':
         series, series_indexes = check_preprocess_series(series)
@@ -3212,12 +3196,10 @@ def backtesting_stats(
     
     """
     
-    if type(forecaster).__name__  != 'ForecasterStats':
-        raise TypeError(
-            "`forecaster` must be of type `ForecasterStats`. For all other "
-            "types of forecasters use the other functions available in the "
-            "`model_selection` module."
-        )
+    check_model_selection_forecaster(
+        forecaster    = forecaster,
+        function_name = 'backtesting_stats'
+    )
     
     if alpha is not None and interval is not None:
         raise ValueError(
@@ -3866,12 +3848,10 @@ def backtesting_foundation(
 
     """
 
-    if type(forecaster).__name__ != 'ForecasterFoundation':
-        raise TypeError(
-            "`forecaster` must be of type `ForecasterFoundation`. For all "
-            "other types of forecasters use the other functions available in "
-            "the `model_selection` module."
-        )
+    check_model_selection_forecaster(
+        forecaster    = forecaster,
+        function_name = 'backtesting_foundation'
+    )
 
     series_dict, series_indexes = check_preprocess_series_foundation(series)
     series_names_in_ = list(series_dict.keys())

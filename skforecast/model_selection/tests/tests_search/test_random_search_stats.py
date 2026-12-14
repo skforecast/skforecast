@@ -1,10 +1,13 @@
 # Unit test random_search_stats
 # ==============================================================================
+import re
+import pytest
 import numpy as np
 import pandas as pd
+from sklearn.linear_model import Ridge
 from sklearn.metrics import r2_score
 from skforecast.stats import Arima, Sarimax
-from skforecast.recursive import ForecasterStats
+from skforecast.recursive import ForecasterRecursive, ForecasterStats
 from skforecast.model_selection._split import TimeSeriesFold
 from skforecast.model_selection._search import random_search_stats
 
@@ -14,6 +17,28 @@ from ....recursive.tests.tests_forecaster_stats.fixtures_forecaster_stats import
 from tqdm import tqdm
 from functools import partialmethod
 tqdm.__init__ = partialmethod(tqdm.__init__, disable=True)  # hide progress bar
+
+
+def test_random_search_stats_TypeError_when_forecaster_not_accepted():
+    """
+    Test TypeError is raised before the search when the forecaster is not a
+    `ForecasterStats`, naming the function to use.
+    """
+    forecaster = ForecasterRecursive(estimator=Ridge(), lags=3)
+    cv = TimeSeriesFold(steps=3, initial_train_size=len(y_datetime) - 12)
+
+    err_msg = re.escape(
+        "`random_search_stats` does not accept a `ForecasterRecursive`. Use "
+        "`random_search_forecaster` instead."
+    )
+    with pytest.raises(TypeError, match=err_msg):
+        random_search_stats(
+            forecaster          = forecaster,
+            y                   = y_datetime,
+            cv                  = cv,
+            param_distributions = {'alpha': [0.1, 1]},
+            metric              = 'mean_absolute_error'
+        )
 
 
 def test_output_random_search_stats_sarimax_with_mocked():
