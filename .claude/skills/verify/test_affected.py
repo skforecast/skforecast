@@ -6,6 +6,7 @@ Tests of affected.py (scope of the verify skill). Run them with
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -212,6 +213,26 @@ def test_stamp_is_invalidated_by_any_change(tmp_path):
     assert affected.matching_stamp(str(tmp_path)) is not None
     (tmp_path / "a.py").write_text("a = 3\n")
     assert affected.matching_stamp(str(tmp_path)) is None
+
+
+def test_stamp_sees_an_edit_with_the_size_and_time_of_the_index(tmp_path):
+    # A tracked file rewritten with the size and the modification time that the
+    # index has for it: git only reads it again while the index is not newer
+    # than the file, so the copy of the index must keep its modification time.
+    past = int(time.time()) - 60
+    (tmp_path / "a.py").write_text("a = 1\n")
+    os.utime(tmp_path / "a.py", (past, past))
+    git(["init", "-q", "-b", "main"], tmp_path)
+    git(["config", "core.trustctime", "false"], tmp_path)  # utime cannot set it
+    git(["add", "."], tmp_path)
+    git(["commit", "-q", "-m", "base"], tmp_path)
+    os.utime(tmp_path / ".git" / "index", (past, past))
+    assert affected.write_stamp(str(tmp_path)) is not None
+
+    (tmp_path / "a.py").write_text("a = 2\n")
+    os.utime(tmp_path / "a.py", (past, past))
+    assert affected.matching_stamp(str(tmp_path)) is None
+    assert git_status(tmp_path) == " M a.py\n"
 
 
 def test_stamp_does_not_touch_the_index(tmp_path):
