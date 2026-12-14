@@ -225,6 +225,24 @@ class MoiraiAdapter(_AdapterBase):
         self._forecast_obj  = None
         self.is_fitted      = False
 
+    def __getstate__(self) -> dict:
+        """
+        Return the state to pickle, without the inference wrapper.
+
+        Returns
+        -------
+        state : dict
+            Attributes of the adapter, with `_forecast_obj` set to `None`.
+            The wrapper holds the module and is built again on the first
+            `predict` after loading.
+
+        """
+
+        state = self.__dict__.copy()
+        state["_forecast_obj"] = None
+
+        return state
+
     def __setstate__(self, state: dict) -> None:
         """
         Restore the adapter from a pickled state.

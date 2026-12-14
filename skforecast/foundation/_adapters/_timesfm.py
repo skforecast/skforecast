@@ -266,6 +266,34 @@ class TimesFM25Adapter(_AdapterBase):
         self._recompile_pending     = False
         self._compiled_model        = None
 
+    def __getstate__(self) -> dict:
+        """
+        Return the state to pickle, without the compiled copy of the model.
+
+        Returns
+        -------
+        state : dict
+            Attributes of the adapter. If the model was compiled by the
+            adapter, `_compiled_model` is set to `None` and
+            `_recompile_pending` to `True`, so that the model is compiled
+            again on the first `predict` after loading.
+
+        Notes
+        -----
+        The compiled copy holds a decode function defined inside `compile`,
+        which cannot be pickled. `_recompile_pending` is set so that a model
+        passed by the user, compiled with other settings, is not used as it
+        is after loading.
+
+        """
+
+        state = self.__dict__.copy()
+        if state.get("_compiled_model") is not None:
+            state["_compiled_model"] = None
+            state["_recompile_pending"] = True
+
+        return state
+
     def get_params(self) -> dict:
         """
         Return the adapter's constructor parameters.

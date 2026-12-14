@@ -18,6 +18,25 @@ def normalize_exog_to_dict(exog, series_names):
     return {name: exog for name in series_names}
 
 
+# One model ID of every registered adapter
+MODEL_IDS = {
+    "chronos":   "autogluon/chronos-2-small",
+    "timesfm":   "google/timesfm-2.5-200m-pytorch",
+    "timesfm3":  "google/timesfm-3.0-pytorch",
+    "moirai":    "Salesforce/moirai-2.0-R-small",
+    "tabicl":    "soda-inria/tabicl",
+    "tabpfn":    "priorlabs/tabpfn-ts",
+    "t0":        "theforecastingcompany/t0-alpha",
+    "tsicl":     "taharnbl/TS-ICL",
+    "nori":      "Synthefy/Nori",
+    "timestral": "mistralai/Timestral-28M",
+    "tirex2":    "NX-AI/TiRex-2",
+    "timeh2o":   "h2oai/timeh2o-v1",
+    "chakrats":  "yhatlabs/ChakraTS-OS-10M",
+    "ciproto":   "ContinuousIntelligence/ci-proto",
+}
+
+
 # Shared time-series fixtures
 # ==============================================================================
 _idx_single = pd.date_range("2020-01-01", periods=50, freq="ME")

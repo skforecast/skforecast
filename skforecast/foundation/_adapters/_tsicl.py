@@ -256,6 +256,24 @@ class TSICLAdapter(_AdapterBase):
         self.allow_auto_download  = allow_auto_download
         self.is_fitted            = False
 
+    def __getstate__(self) -> dict:
+        """
+        Return the state to pickle, without the resolved device.
+
+        Returns
+        -------
+        state : dict
+            Attributes of the adapter, with `_resolved_device` set to `None`,
+            so that `device` is resolved again on the machine where the
+            adapter is loaded.
+
+        """
+
+        state = self.__dict__.copy()
+        state["_resolved_device"] = None
+
+        return state
+
     def get_params(self) -> dict:
         """
         Return the adapter's constructor parameters.
