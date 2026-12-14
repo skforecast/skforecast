@@ -9,7 +9,7 @@ Read this file with `adapters-common.md`, which applies to every adapter: tunabl
 | Parameter        | Type    | Default  | Description                                                                    |
 |------------------|---------|----------|--------------------------------------------------------------------------------|
 | `model_id`       | str     | —        | HuggingFace model ID (e.g. `autogluon/chronos-2-small`).                       |
-| `pipeline`       | object  | `None`   | Pre-loaded `BaseChronosPipeline`. If `None`, loaded lazily on first `predict`. |
+| `model`          | object  | `None`   | Pre-loaded `BaseChronosPipeline` (e.g. fine-tuned). If `None`, loaded lazily on first `predict`. Before 0.28.0 `pipeline`, deprecated. |
 | `context_length` | int     | `8192`   | Max historical observations kept as context.                                   |
 | `predict_kwargs` | dict    | `None`   | Extra kwargs forwarded to the pipeline's `predict_quantiles`.                  |
 | `device_map`     | str     | `'auto'` | Device placement: `'auto'` (CUDA > MPS > CPU), `'cuda'`, `'mps'`, `'cpu'`.     |
@@ -17,3 +17,23 @@ Read this file with `adapters-common.md`, which applies to every adapter: tunabl
 | `cross_learning` | bool    | `False`  | If `True`, shares information across series in multi-series batches.           |
 
 `cross_learning` is ignored in single-series mode.
+
+**Fine-tuned model**: `Chronos2Pipeline.fit` fine-tunes a copy of the model and returns a new pipeline, which is passed in `model` (see "A model loaded by the user" in `adapters-common.md`). `model_id` names the checkpoint it comes from; the forecaster predicts with `finetuned`, not with those weights.
+
+```python
+from chronos import BaseChronosPipeline
+from skforecast.foundation import FoundationModel, ForecasterFoundation
+
+pipeline = BaseChronosPipeline.from_pretrained(
+    "autogluon/chronos-2-small", device_map="cpu"
+)
+finetuned = pipeline.fit(
+    inputs=[y_train.to_numpy()], prediction_length=12, num_steps=100,
+    output_dir="chronos2_finetuned",  # checkpoints written by the backend
+)
+
+estimator = FoundationModel("autogluon/chronos-2-small", model=finetuned)
+forecaster = ForecasterFoundation(estimator=estimator)
+forecaster.fit(series=y_train)
+predictions = forecaster.predict(steps=12)
+```

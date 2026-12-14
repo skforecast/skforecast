@@ -15,6 +15,7 @@ import inspect
 import numpy as np
 import pandas as pd
 import warnings
+from sklearn.base import clone
 from sklearn.compose import make_column_transformer
 from sklearn.ensemble import HistGradientBoostingRegressor
 from sklearn.ensemble import RandomForestRegressor
@@ -42,6 +43,7 @@ from ....recursive import ForecasterStats
 from ....recursive import ForecasterEquivalentDate
 from ....direct import ForecasterDirect
 from ....direct import ForecasterDirectMultiVariate
+from ....foundation import ForecasterFoundation, FoundationModel
 from ....stats import Arima
 from ....preprocessing import RollingFeatures
 from ....preprocessing import RollingFeaturesClassification
@@ -2111,3 +2113,25 @@ def test_load_forecaster_adds_note_when_pytz_is_not_installed(
         ]
     else:
         assert notes == []
+
+
+def test_save_and_load_forecaster_foundation_keeps_the_model_passed_by_the_user(
+    tmp_path
+):
+    """
+    Test that a ForecasterFoundation created with a model passed in `model`
+    saves it, and that, after loading, the estimator still knows the loaded
+    copy as the model of the user, so its clones share it.
+    """
+    estimator = FoundationModel(
+        "autogluon/chronos-2-small", model={"weights": [1.0, 2.0]}
+    )
+    forecaster = ForecasterFoundation(estimator=estimator)
+    file_name = str(tmp_path / "forecaster.joblib")
+
+    save_forecaster(forecaster=forecaster, file_name=file_name)
+    forecaster_loaded = load_forecaster(file_name=file_name, verbose=False)
+
+    loaded_model = forecaster_loaded.estimator.adapter._model
+    assert loaded_model == {"weights": [1.0, 2.0]}
+    assert clone(forecaster_loaded.estimator).adapter._model is loaded_model

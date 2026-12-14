@@ -1,6 +1,7 @@
 # Unit test skforecast.foundation._utils
 # ==============================================================================
 import re
+import types
 import importlib.metadata
 import pytest
 import warnings
@@ -26,6 +27,7 @@ from skforecast.foundation._utils import (
     _left_pad_context,
     _get_adapter_columns,
     _check_backend_version,
+    _set_eval_mode,
 )
 from skforecast.foundation._adapters import _ADAPTER_REGISTRY
 from skforecast.exceptions import (
@@ -34,6 +36,7 @@ from skforecast.exceptions import (
     LicenseWarning,
     MissingValuesWarning,
 )
+from .fixtures_adapters import FakeTrainableModule
 
 
 # ---------------------------------------------------------------------------
@@ -1454,3 +1457,42 @@ def test_check_past_only_exog_names_ValueError_when_name_not_in_exog(
     )
     with pytest.raises(ValueError, match=err_msg):
         check_past_only_exog_names(past_only_exog, exog)
+
+
+# Tests _set_eval_mode
+# ==============================================================================
+def test_set_eval_mode_calls_eval_on_the_object_and_its_model_in_training_mode():
+    """
+    Test that _set_eval_mode calls `eval` once on an object in training mode
+    and on its `model` attribute (wrappers such as Chronos2Pipeline), and not
+    on those already in evaluation mode.
+    """
+    module = FakeTrainableModule()
+    _set_eval_mode(module)
+    assert (module.training, module.eval_calls) == (False, 1)
+
+    _set_eval_mode(module)
+    assert module.eval_calls == 1
+
+    wrapper = types.SimpleNamespace(model=FakeTrainableModule())
+    _set_eval_mode(wrapper)
+    assert (wrapper.model.training, wrapper.model.eval_calls) == (False, 1)
+
+
+@pytest.mark.parametrize(
+    "backend",
+    [
+        object(),
+        types.SimpleNamespace(training=True),
+        types.SimpleNamespace(training=1, eval=lambda: pytest.fail("eval called")),
+        types.SimpleNamespace(model=None),
+    ],
+    ids=["no_mode", "training_without_eval", "training_not_bool", "model_None"],
+)
+def test_set_eval_mode_leaves_other_objects_unchanged(backend):
+    """
+    Test that _set_eval_mode does nothing, without error, on objects that
+    are not in training mode or have no `eval` method (for example sklearn
+    style estimators such as TabICL or Nori).
+    """
+    _set_eval_mode(backend)

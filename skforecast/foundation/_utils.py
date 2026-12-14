@@ -1336,3 +1336,31 @@ def _resolve_torch_device(
         device = "cpu"
 
     return device
+
+
+def _set_eval_mode(backend: Any) -> None:
+    """
+    Set a backend object loaded by the user to evaluation mode, so that
+    layers such as dropout are deterministic at inference. Fine-tuning
+    usually leaves the model in training mode. The object is changed in
+    place and its mode is not restored.
+
+    Parameters
+    ----------
+    backend : object
+        Backend object passed by the user. The object itself and its `model`
+        attribute (where the PyTorch module of wrappers such as
+        `Chronos2Pipeline` or `TimesFM_2p5_200M_torch` lives) are set to
+        evaluation mode if they are in training mode (`training` is `True`)
+        and have an `eval` method. Other objects are left unchanged.
+
+    Returns
+    -------
+    None
+
+    """
+
+    for obj in (backend, getattr(backend, "model", None)):
+        is_training = getattr(obj, "training", False) is True
+        if is_training and callable(getattr(obj, "eval", None)):
+            obj.eval()

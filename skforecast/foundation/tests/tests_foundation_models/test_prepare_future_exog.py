@@ -28,7 +28,7 @@ _exog_series = pd.Series(np.arange(5, dtype=float), index=_future_idx, name="fea
 
 
 def _make_model():
-    return FoundationModel("autogluon/chronos-2-small", pipeline=FakePipeline())
+    return FoundationModel("autogluon/chronos-2-small", model=FakePipeline())
 
 
 # Tests _exog_to_dict
@@ -463,7 +463,7 @@ def test_prepare_future_exog_drops_columns_declared_in_past_only_exog(past_only_
     without declared columns as it is, and does not modify the input.
     """
     m = FoundationModel(
-        "autogluon/chronos-2-small", pipeline=FakePipeline(),
+        "autogluon/chronos-2-small", model=FakePipeline(),
         past_only_exog=past_only_exog,
     )
     steps = 5
@@ -500,7 +500,7 @@ def test_prepare_future_exog_drops_declared_columns_of_broadcast_dataframe():
     context = _context_multi
 
     m = FoundationModel(
-        "autogluon/chronos-2-small", pipeline=FakePipeline(), past_only_exog="feat_b"
+        "autogluon/chronos-2-small", model=FakePipeline(), past_only_exog="feat_b"
     )
     result = m._prepare_future_exog(
         steps=steps, context=context, exog=_exog_df, series_names_in=_series_multi,

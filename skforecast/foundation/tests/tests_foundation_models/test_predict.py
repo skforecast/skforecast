@@ -11,7 +11,7 @@ from skforecast.exceptions import (
     MissingValuesWarning,
 )
 from skforecast.foundation._foundation_model import FoundationModel
-from .fixtures_adapters import y, data, y_dict
+from .fixtures_adapters import y, data, y_dict, FakeTrainableModule
 from .fixtures_chronos import FakePipeline
 from .fixtures_timesfm import FakeTimesFM25Model, FakeTimesFM3Forecaster
 from .fixtures_nori import FakeNoriRegressor
@@ -43,7 +43,7 @@ def test_predict_ValueError_when_steps_not_positive(steps):
     Test predict raises ValueError when steps is 0, negative, or not an
     integer type.
     """
-    m = FoundationModel("autogluon/chronos-2-small", pipeline=FakePipeline())
+    m = FoundationModel("autogluon/chronos-2-small", model=FakePipeline())
     m.fit(series=y)
     err_msg = re.escape("`steps` must be a positive integer.")
     with pytest.raises(ValueError, match=err_msg):
@@ -56,7 +56,7 @@ def test_predict_ValueError_when_steps_is_bool(steps):
     Test predict rejects boolean `steps` rather than silently treating
     True as steps=1 (bool is an int subclass).
     """
-    m = FoundationModel("autogluon/chronos-2-small", pipeline=FakePipeline())
+    m = FoundationModel("autogluon/chronos-2-small", model=FakePipeline())
     m.fit(series=y)
     err_msg = re.escape("`steps` must be a positive integer.")
     with pytest.raises(ValueError, match=err_msg):
@@ -72,7 +72,7 @@ def test_predict_ValueError_when_quantile_out_of_range(bad_quantile):
     """
     Test predict raises ValueError when a quantile level is outside [0, 1].
     """
-    m = FoundationModel("autogluon/chronos-2-small", pipeline=FakePipeline())
+    m = FoundationModel("autogluon/chronos-2-small", model=FakePipeline())
     m.fit(series=y)
     err_msg = re.escape(
         f"All quantiles must be between 0 and 1. Got {bad_quantile}."
@@ -91,7 +91,7 @@ def test_predict_TypeError_when_quantiles_not_list_or_tuple(bad_quantiles):
     Test predict raises TypeError when `quantiles` is not a list or tuple
     (e.g. a bare float, a numpy scalar, or a set).
     """
-    m = FoundationModel("autogluon/chronos-2-small", pipeline=FakePipeline())
+    m = FoundationModel("autogluon/chronos-2-small", model=FakePipeline())
     m.fit(series=y)
     err_msg = re.escape(
         "`quantiles` must be a `list` or `tuple`. For example, quantiles "
@@ -106,7 +106,7 @@ def test_predict_ValueError_when_steps_is_bool_false():
     Test predict raises ValueError when steps is False. bool is a subclass
     of int in Python, so False (== 0) fails the `steps < 1` check.
     """
-    m = FoundationModel("autogluon/chronos-2-small", pipeline=FakePipeline())
+    m = FoundationModel("autogluon/chronos-2-small", model=FakePipeline())
     m.fit(series=y)
     err_msg = re.escape("`steps` must be a positive integer.")
     with pytest.raises(ValueError, match=err_msg):
@@ -119,7 +119,7 @@ def test_predict_IgnoredArgumentWarning_when_context_exog_without_context():
     provided but context is not, because context_exog is silently
     replaced by the stored context_exog_.
     """
-    m = FoundationModel("autogluon/chronos-2-small", pipeline=FakePipeline())
+    m = FoundationModel("autogluon/chronos-2-small", model=FakePipeline())
     m.fit(series=y)
     dummy_exog = pd.DataFrame(
         {"feat": np.arange(50, dtype=float)},
@@ -140,7 +140,7 @@ def test_predict_output_point_forecast():
     ["level", "pred"], correct length, correct index, and expected values
     (FakePipeline returns median = 0.5).
     """
-    m = FoundationModel("autogluon/chronos-2-small", pipeline=FakePipeline())
+    m = FoundationModel("autogluon/chronos-2-small", model=FakePipeline())
     m.fit(series=data)
     result = m.predict(steps=12)
 
@@ -161,7 +161,7 @@ def test_predict_output_quantile_forecast():
     index, and each quantile column equals its level (FakePipeline property).
     """
     quantiles = [0.1, 0.5, 0.9]
-    m = FoundationModel("autogluon/chronos-2-small", pipeline=FakePipeline())
+    m = FoundationModel("autogluon/chronos-2-small", model=FakePipeline())
     m.fit(series=data)
     result = m.predict(steps=12, quantiles=quantiles)
 
@@ -185,7 +185,7 @@ def test_predict_output_multiseries_point_forecast():
     ["level", "pred"], correct length (steps * n_series), correct level
     values, and all predictions equal 0.5.
     """
-    m = FoundationModel("autogluon/chronos-2-small", pipeline=FakePipeline())
+    m = FoundationModel("autogluon/chronos-2-small", model=FakePipeline())
     m.fit(series=y_dict)
     result = m.predict(steps=5)
 
@@ -205,7 +205,7 @@ def test_predict_output_multiseries_quantile_forecast():
     Test multi-series quantile forecast: returns a long DataFrame with
     columns ["level", "q_0.1", "q_0.5", "q_0.9"] and correct length.
     """
-    m = FoundationModel("autogluon/chronos-2-small", pipeline=FakePipeline())
+    m = FoundationModel("autogluon/chronos-2-small", model=FakePipeline())
     m.fit(series=y_dict)
     result = m.predict(steps=5, quantiles=[0.1, 0.5, 0.9])
 
@@ -221,7 +221,7 @@ def test_predict_output_when_context_single_series():
     Test that predict with context produces a forecast index that
     immediately follows the context index.
     """
-    m = FoundationModel("autogluon/chronos-2-small", pipeline=FakePipeline())
+    m = FoundationModel("autogluon/chronos-2-small", model=FakePipeline())
     m.fit(series=y)
 
     context = pd.Series(
@@ -268,7 +268,7 @@ def test_predict_output_when_context_multiseries(context_input):
     Test that a wide DataFrame or dict[str, pd.Series] passed as
     context produces a long DataFrame with the correct forecast index.
     """
-    m = FoundationModel("autogluon/chronos-2-small", pipeline=FakePipeline())
+    m = FoundationModel("autogluon/chronos-2-small", model=FakePipeline())
     m.fit(series=y_dict)
     result = m.predict(steps=4, context=context_input)
 
@@ -291,7 +291,7 @@ def test_predict_output_when_context_without_fit():
     Test that predict works on an unfitted model when context is
     provided.
     """
-    m = FoundationModel("autogluon/chronos-2-small", pipeline=FakePipeline())
+    m = FoundationModel("autogluon/chronos-2-small", model=FakePipeline())
     assert m.is_fitted is False
 
     context = pd.Series(
@@ -311,7 +311,7 @@ def test_predict_ValueError_when_context_is_empty_dict():
     Test predict raises ValueError when `context` is an empty dict,
     both when `check_inputs=True` and `check_inputs=False`.
     """
-    m = FoundationModel("autogluon/chronos-2-small", pipeline=FakePipeline())
+    m = FoundationModel("autogluon/chronos-2-small", model=FakePipeline())
     m.fit(series=y)
 
     err_msg1 = re.escape("`series` cannot be an empty dictionary or an empty DataFrame.")
@@ -341,7 +341,7 @@ def test_predict_ValueError_when_check_inputs_False_and_context_freq_not_inferab
     timestamp-building logic) because it goes through the shared
     `expand_index` call that builds the output prediction index.
     """
-    m = FoundationModel("autogluon/chronos-2-small", pipeline=FakePipeline())
+    m = FoundationModel("autogluon/chronos-2-small", model=FakePipeline())
     context = {"sales": pd.Series(np.arange(len(index), dtype=float), index=index, name="sales")}
 
     err_msg = re.escape("Could not infer a frequency from `index`.")
@@ -357,7 +357,7 @@ def test_predict_passes_future_exog_to_pipeline():
     future_covariates to the pipeline.
     """
     pipeline = FakePipeline()
-    m = FoundationModel("autogluon/chronos-2-small", pipeline=pipeline)
+    m = FoundationModel("autogluon/chronos-2-small", model=pipeline)
     exog_fit = pd.DataFrame(
         {"feat_a": np.arange(len(y), dtype=float)}, index=y.index
     )
@@ -378,7 +378,7 @@ def test_predict_ValueError_when_future_exog_column_has_no_history():
     in the context_exog of the same series.
     """
     pipeline = FakePipeline()
-    m = FoundationModel("autogluon/chronos-2-small", pipeline=pipeline)
+    m = FoundationModel("autogluon/chronos-2-small", model=pipeline)
     exog_fit = pd.DataFrame(
         {"feat_a": np.arange(len(y), dtype=float)}, index=y.index
     )
@@ -403,7 +403,7 @@ def test_predict_cross_learning_forwarded_to_pipeline():
     """
     pipeline = FakePipeline()
     m = FoundationModel(
-        "autogluon/chronos-2-small", pipeline=pipeline, cross_learning=True
+        "autogluon/chronos-2-small", model=pipeline, cross_learning=True
     )
     m.fit(series=y_dict)
     m.predict(steps=3)
@@ -434,7 +434,7 @@ def test_predict_does_not_modify_context():
     """
     Test that predict does not modify context.
     """
-    m = FoundationModel("autogluon/chronos-2-small", pipeline=FakePipeline())
+    m = FoundationModel("autogluon/chronos-2-small", model=FakePipeline())
     m.fit(series=y)
 
     context = pd.Series(
@@ -454,7 +454,7 @@ def test_predict_ValueError_when_levels_is_empty():
     """
     Test predict raises ValueError when `levels` is an empty list.
     """
-    m = FoundationModel("autogluon/chronos-2-small", pipeline=FakePipeline())
+    m = FoundationModel("autogluon/chronos-2-small", model=FakePipeline())
     m.fit(series=y_dict)
 
     err_msg = re.escape("`levels` must be a single string or a list-like of strings, but cannot be empty.")
@@ -469,7 +469,7 @@ def test_predict_levels_filters_before_adapter_inference():
     unnecessary inference work).
     """
     pipe = FakePipeline()
-    m = FoundationModel("autogluon/chronos-2-small", pipeline=pipe)
+    m = FoundationModel("autogluon/chronos-2-small", model=pipe)
     m.fit(series=y_dict)  # 2 series: s1, s2
 
     result = m.predict(steps=5, levels=["s1"])
@@ -487,7 +487,7 @@ def test_predict_levels_preserves_requested_order():
     series were fitted.
     """
     pipe = FakePipeline()
-    m = FoundationModel("autogluon/chronos-2-small", pipeline=pipe)
+    m = FoundationModel("autogluon/chronos-2-small", model=pipe)
     m.fit(series=y_dict)  # fitted order: s1, s2
 
     result = m.predict(steps=3, levels=["s2", "s1"])
@@ -503,7 +503,7 @@ def test_predict_levels_accepts_string():
     Test that `levels` accepts a single string, not only a list.
     """
     pipe = FakePipeline()
-    m = FoundationModel("autogluon/chronos-2-small", pipeline=pipe)
+    m = FoundationModel("autogluon/chronos-2-small", model=pipe)
     m.fit(series=y_dict)
 
     result = m.predict(steps=3, levels="s2")
@@ -517,7 +517,7 @@ def test_predict_levels_ValueError_when_unknown_level():
     Test predict raises ValueError with a clear message when `levels`
     contains a name not present in the fitted series.
     """
-    m = FoundationModel("autogluon/chronos-2-small", pipeline=FakePipeline())
+    m = FoundationModel("autogluon/chronos-2-small", model=FakePipeline())
     m.fit(series=y_dict)  # series: s1, s2
 
     err_msg = re.escape("`levels` ['foo'] not found in available series")
@@ -565,7 +565,7 @@ def test_predict_groups_series_by_exog_signature_when_adapter_requires_it():
     context, context_exog, exog = _make_heterogeneous_inputs()
     pipeline = FakePipeline()
     m = FoundationModel(
-        "autogluon/chronos-2-small", pipeline=pipeline, past_only_exog="p"
+        "autogluon/chronos-2-small", model=pipeline, past_only_exog="p"
     )
     m.fit(series=context, exog=context_exog)
 
@@ -597,7 +597,7 @@ def test_predict_single_call_when_adapter_supports_heterogeneous_covariates(monk
     context, context_exog, exog = _make_heterogeneous_inputs()
     pipeline = FakePipeline()
     m = FoundationModel(
-        "autogluon/chronos-2-small", pipeline=pipeline, past_only_exog="p"
+        "autogluon/chronos-2-small", model=pipeline, past_only_exog="p"
     )
     monkeypatch.setattr(m.adapter, "supports_heterogeneous_covariates", True)
     m.fit(series=context, exog=context_exog)
@@ -607,6 +607,35 @@ def test_predict_single_call_when_adapter_supports_heterogeneous_covariates(monk
     assert len(pipeline.calls) == 1
     assert len(pipeline.calls[0]["inputs"]) == 4
     assert list(predictions["level"].unique()) == ["full", "none", "past", "full2"]
+
+
+@pytest.mark.parametrize(
+    "passed_by_user", [True, False], ids=lambda value: f"passed_by_user: {value}"
+)
+def test_predict_sets_the_model_of_the_user_to_evaluation_mode_once(passed_by_user):
+    """
+    Test that predict sets the model passed by the user in `model` to
+    evaluation mode once per call, also when the backend is called once per
+    group of series, and that a backend loaded by the adapter is not
+    changed.
+    """
+    context, context_exog, exog = _make_heterogeneous_inputs()
+    pipeline = FakePipeline()
+    pipeline.model = FakeTrainableModule()
+    if passed_by_user:
+        m = FoundationModel(
+            "autogluon/chronos-2-small", model=pipeline, past_only_exog="p"
+        )
+    else:
+        m = FoundationModel("autogluon/chronos-2-small", past_only_exog="p")
+        m.adapter._model = pipeline  # As the lazy load does
+    m.fit(series=context, exog=context_exog)
+
+    m.predict(steps=3, exog=exog)
+
+    assert len(pipeline.calls) == 3
+    assert pipeline.model.eval_calls == (1 if passed_by_user else 0)
+    assert pipeline.model.training is not passed_by_user
 
 
 def test_predict_timesfm_v3_one_predict_batch_call_per_exog_signature():
@@ -652,7 +681,7 @@ def test_predict_aligns_context_exog_and_exog_when_check_inputs_False():
         "s1": pd.DataFrame({"a": [1.0]}, index=_HETERO_FUTURE_INDEX[:1]),
     }
     pipeline = FakePipeline()
-    m = FoundationModel("autogluon/chronos-2-small", pipeline=pipeline)
+    m = FoundationModel("autogluon/chronos-2-small", model=pipeline)
 
     warn_msg = re.escape(
         "`exog` for series ['s1'] has been reindexed to match the expected "
@@ -694,7 +723,7 @@ def test_predict_ValueError_when_context_has_nan_and_adapter_does_not_support_it
         "s1": pd.Series(_p, index=_HETERO_INDEX, name="s1"),
         "s2": pd.Series(np.where(_p > 5, np.nan, _p), index=_HETERO_INDEX, name="s2"),
     }
-    m = FoundationModel("autogluon/chronos-2-small", pipeline=FakePipeline())
+    m = FoundationModel("autogluon/chronos-2-small", model=FakePipeline())
     monkeypatch.setattr(m.adapter, "supports_nan_in_series", False)
     m.fit(series=context)
 
@@ -834,7 +863,7 @@ def test_predict_does_not_pad_when_adapter_does_not_require_equal_length_context
     own length and index.
     """
     context, context_exog, exog, _, _ = _make_different_length_inputs()
-    m = FoundationModel("autogluon/chronos-2-small", pipeline=FakePipeline())
+    m = FoundationModel("autogluon/chronos-2-small", model=FakePipeline())
     calls = _record_adapter_predict(monkeypatch, m)
     m.fit(series=context, exog=context_exog)
 
@@ -1376,11 +1405,11 @@ def test_predict_output_when_model_has_no_past_only_exog_attribute():
     model saved with a version that did not have it, predicts as a model
     with nothing declared.
     """
-    m = FoundationModel("autogluon/chronos-2-small", pipeline=FakePipeline())
+    m = FoundationModel("autogluon/chronos-2-small", model=FakePipeline())
     del m.__dict__["past_only_exog"]
     m.fit(series=y)
     expected = (
-        FoundationModel("autogluon/chronos-2-small", pipeline=FakePipeline())
+        FoundationModel("autogluon/chronos-2-small", model=FakePipeline())
         .fit(series=y)
         .predict(steps=3)
     )
@@ -1909,7 +1938,7 @@ def test_predict_ValueError_when_quantiles_is_empty(quantiles):
     """
     Test predict raises ValueError when `quantiles` holds no level.
     """
-    m = FoundationModel("autogluon/chronos-2-small", pipeline=FakePipeline())
+    m = FoundationModel("autogluon/chronos-2-small", model=FakePipeline())
     m.fit(series=y)
     err_msg = re.escape("`quantiles` must contain at least one quantile level.")
     with pytest.raises(ValueError, match=err_msg):
@@ -1940,7 +1969,7 @@ def test_predict_include_point_output_when_point_forecast_source_is_median_quant
     returns the requested quantiles in the requested order.
     """
     pipeline = FakePipeline()
-    m = FoundationModel("autogluon/chronos-2-small", pipeline=pipeline)
+    m = FoundationModel("autogluon/chronos-2-small", model=pipeline)
     m.fit(series=y)
     result = m.predict(steps=3, quantiles=quantiles, include_point=True)
 
@@ -1972,7 +2001,7 @@ def test_predict_forwards_quantiles_as_float_to_adapter(
     columns after the levels as given.
     """
     pipeline = FakePipeline()
-    m = FoundationModel("autogluon/chronos-2-small", pipeline=pipeline)
+    m = FoundationModel("autogluon/chronos-2-small", model=pipeline)
     m.fit(series=y)
     result = m.predict(steps=3, quantiles=quantiles)
 
@@ -2078,7 +2107,7 @@ def test_predict_include_point_output_when_point_forecast_source_is_extra_call()
 @pytest.mark.parametrize(
     "model_id, backend_kwargs, max_series_per_call",
     [
-        ("autogluon/chronos-2-small", {"pipeline": FakePipeline()}, None),
+        ("autogluon/chronos-2-small", {"model": FakePipeline()}, None),
         ("soda-inria/tabicl", {"model": FakeTabICLForecaster()}, None),
         ("Synthefy/Nori", {"model": FakeNoriRegressor()}, None),
         ("mistralai/Timestral-28M", {"model": FakeTimestralForecaster()}, 1),

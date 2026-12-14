@@ -1,6 +1,7 @@
 # Unit test __init__ FoundationModel
 # ==============================================================================
 import re
+import inspect
 import warnings
 import pytest
 from skforecast.exceptions import IgnoredArgumentWarning
@@ -61,6 +62,30 @@ def test_init_output_when_custom_params(kwargs, expected):
     for attr, value in expected.items():
         assert getattr(m.adapter, attr) == value
     assert m.context_length == m.adapter.context_length
+
+
+def test_init_model_argument_is_passed_to_the_adapter_and_not_in_get_params():
+    """
+    Test that `model` is a keyword-only argument of FoundationModel with
+    default None, that the object is passed to the adapter and kept as the
+    model of the user, and that it is not a parameter of `get_params` nor of
+    `set_params`.
+    """
+    parameter = inspect.signature(FoundationModel).parameters["model"]
+    assert parameter.kind is inspect.Parameter.KEYWORD_ONLY
+    assert parameter.default is None
+
+    backend = object()
+    m = FoundationModel("autogluon/chronos-2-small", model=backend)
+
+    assert m.adapter._model is backend
+    assert m._get_user_model() is backend
+    assert "model" not in m.get_params()
+    assert FoundationModel("autogluon/chronos-2-small").adapter._model is None
+
+    err_msg = re.escape("Invalid parameter(s) for FoundationModel: ['model'].")
+    with pytest.raises(ValueError, match=err_msg):
+        m.set_params(model=object())
 
 
 def test_init_ValueError_when_unknown_model():

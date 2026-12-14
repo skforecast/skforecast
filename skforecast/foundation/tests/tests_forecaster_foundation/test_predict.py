@@ -246,7 +246,7 @@ def test_predict_methods_drop_future_values_of_past_only_exog(method, kwargs):
             steps=5, exog=df_exog_predict, **kwargs
         )
 
-    inputs = forecaster.estimator.adapter._pipeline.last_inputs[0]
+    inputs = forecaster.estimator.adapter._model.last_inputs[0]
     assert sorted(inputs["past_covariates"]) == ["feat_a", "feat_b"]
     assert sorted(inputs["future_covariates"]) == ["feat_a"]
     assert len(predictions) == 5
@@ -307,7 +307,7 @@ def test_predict_methods_output_NaN_and_MissingValuesWarning_when_context_has_no
 
     assert len(record) == 1
     assert record[0].filename == __file__
-    assert len(forecaster.estimator.adapter._pipeline.last_inputs) == 1
+    assert len(forecaster.estimator.adapter._model.last_inputs) == 1
     value_columns = [col for col in predictions.columns if col != "level"]
     assert predictions["level"].tolist() == ["s1", "s2"] * 5
     is_s2 = predictions["level"] == "s2"

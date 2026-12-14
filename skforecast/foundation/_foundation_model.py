@@ -32,6 +32,7 @@ from ._utils import (
     _extract_exog_columns,
     _left_pad_context,
     _get_adapter_columns,
+    _set_eval_mode,
 )
 from ..utils import (
     check_preprocess_exog_multiseries,
@@ -128,6 +129,23 @@ class FoundationModel:
         - `'ContinuousIntelligence/ci-proto'`
 
         See References for links to model documentation and model cards.
+    model : object, default None
+        Backend object already loaded by the user (for example a fine-tuned
+        model), used instead of loading the weights of `model_id`. Its type
+        depends on the adapter (for example `BaseChronosPipeline` for
+        Chronos-2): see the documentation of the adapter class. If `None`,
+        the adapter loads its weights on the first `predict`. It is not a
+        parameter of `get_params`: copies made with `sklearn.base.clone`
+        (such as the estimator of `ForecasterFoundation` and the copies of
+        the hyperparameter search) share the same object, without copying
+        the weights, and its PyTorch module (the object itself or its
+        `model` attribute) is set to evaluation mode before predicting. A
+        `set_params` call that resets the backend discards it with a
+        warning. Keyword-only argument.
+        **Changed in version 0.28.0:** the copies share the object (before,
+        they loaded the weights of `model_id`), and Chronos-2 and Moirai-2
+        take it in `model` instead of `pipeline` and `module`, which are
+        deprecated.
     past_only_exog : str, list, default None
         Names of the exogenous variables whose future values are not known
         in advance (past-only covariates), for example a sensor reading or
@@ -378,14 +396,17 @@ class FoundationModel:
 
     """
 
-    # NOTE: Class-level default, so that models saved with a version without
-    # `past_only_exog` still have the attribute when they are loaded.
+    # NOTE: Class-level defaults, so that models saved with a version without
+    # `past_only_exog` or `_user_model` still have the attributes when they
+    # are loaded.
     past_only_exog = None
+    _user_model = None
 
     def __init__(
         self,
         model_id: str,
         *,
+        model: object | None = None,
         past_only_exog: str | list[str] | None = None,
         **kwargs: Any,
     ) -> None:
@@ -393,7 +414,8 @@ class FoundationModel:
         _check_past_only_exog_type(past_only_exog)
 
         adapter_cls                    = _resolve_adapter(model_id)
-        self.adapter                   = adapter_cls(model_id=model_id, **kwargs)
+        self.adapter                   = adapter_cls(model_id=model_id, model=model, **kwargs)
+        self._user_model               = self.adapter._model
         self.past_only_exog            = past_only_exog
         self.index_type_               = None
         self.index_freq_               = None
@@ -436,6 +458,26 @@ class FoundationModel:
                 IgnoredArgumentWarning,
                 stacklevel=stacklevel,
             )
+
+    def _get_user_model(self) -> Any:
+        """
+        Backend object passed by the user in `model`, if the adapter still
+        uses it.
+
+        Returns
+        -------
+        user_model : object, None
+            The object passed in `model`, or `None` if no object was passed
+            or the adapter has discarded it (for example, `set_params`
+            changed a parameter that resets the backend). Once discarded, the
+            reference is dropped so the object is not kept in memory.
+
+        """
+
+        if self._user_model is not None and self.adapter._model is not self._user_model:
+            self._user_model = None
+
+        return self._user_model
 
     @property
     def model_id(self) -> str:
@@ -1638,6 +1680,13 @@ class FoundationModel:
                                                     )
         extra_point_call = include_point and point_forecast_source == "extra_call"
 
+        # A model loaded by the user (e.g. after fine-tuning) may be in
+        # training mode. A backend loaded by the adapter is already in
+        # evaluation mode.
+        user_model = self._get_user_model()
+        if user_model is not None:
+            _set_eval_mode(user_model)
+
         # Adapter returns dict[str, np.ndarray] with shape (steps, n_expected)
         raw_predictions: dict[str, np.ndarray] = {}
         for series_names_call in series_calls:
@@ -1774,11 +1823,10 @@ class FoundationModel:
         Required so that `sklearn.base.clone` can create an unfitted copy of
         this object. `clone` is invoked when a `ForecasterFoundation` is
         constructed (in its `__init__`) and by `deepcopy_forecaster` during
-        model selection and hyperparameter search. The pre-loaded pipeline is
-        intentionally excluded so that clones are created without copying heavy
-        model weights; the pipeline is reloaded lazily on the first `predict`
-        call.
-        
+        model selection and hyperparameter search. The backend object passed
+        in `model` is not a parameter: `clone` passes the same object to the
+        copy (see `__sklearn_clone__`), so the weights are not copied.
+
         """
 
         return {**self.adapter.get_params(), "past_only_exog": self.past_only_exog}
@@ -1799,13 +1847,18 @@ class FoundationModel:
         warning of the constructor for adapters that cannot use past-only
         covariates is not issued again for every copy.
 
+        The backend object passed by the user in `model` (for example, a
+        fine-tuned model) is shared with the copy, not copied, as long as the
+        adapter still uses it. A backend loaded lazily by the adapter is not
+        passed: the copy loads its own weights on its first `predict`.
+
         """
 
         adapter_params = {
             param_name: clone(param_value, safe=False)
             for param_name, param_value in self.adapter.get_params().items()
         }
-        model = type(self)(**adapter_params)
+        model = type(self)(**adapter_params, model=self._get_user_model())
         model.past_only_exog = clone(self.past_only_exog, safe=False)
 
         return model
@@ -1830,6 +1883,14 @@ class FoundationModel:
         -------
         self : FoundationModel
             The same object with updated parameters.
+
+        Notes
+        -----
+        A parameter that is part of the loaded backend (for example
+        `model_id`, the device or the dtype, depending on the adapter) resets
+        it. If the backend is the object passed by the user in `model`, it
+        is discarded with an `IgnoredArgumentWarning`, and the adapter loads
+        its own weights on the next call to `predict`.
 
         """
 
@@ -1860,7 +1921,19 @@ class FoundationModel:
         if "past_only_exog" in params:
             _check_past_only_exog_type(params["past_only_exog"])
 
+        user_model = self._get_user_model()
         self.adapter.set_params(**adapter_params)
+        if user_model is not None and self._get_user_model() is None:
+            warnings.warn(
+                f"Setting {sorted(adapter_params)} resets the backend of "
+                f"{type(self.adapter).__name__}: the model passed in `model` "
+                f"has been discarded, and the adapter will load its own "
+                f"weights on the next call to `predict`. To keep using that "
+                f"model, create a new FoundationModel with `model` and the "
+                f"new parameters.",
+                IgnoredArgumentWarning,
+                stacklevel=_find_stack_level(),
+            )
 
         if "past_only_exog" in params:
             past_only_exog_changes = _get_past_only_exog_names(

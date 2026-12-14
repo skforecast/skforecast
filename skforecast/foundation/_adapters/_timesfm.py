@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 from typing import Any
+import copy
 import numpy as np
 import pandas as pd
 
@@ -60,9 +61,10 @@ class TimesFM25Adapter(_AdapterBase):
         HuggingFace model ID, e.g. `"google/timesfm-2.5-200m-pytorch"`. Must
         start with `"google/timesfm-2.5"`.
     model : object, default None
-        Pre-loaded model instance. If `None`, the model is loaded lazily on
-        the first `predict` call. If passed directly, it should already be
-        compiled.
+        Model already loaded by the user (`TimesFM_2p5_200M_torch`),
+        compiled or not. It is not modified: when the adapter needs to
+        compile it, it compiles a copy that shares the weights. If `None`,
+        the model is loaded lazily on the first `predict` call.
     context_length : int, default 512
         Maximum number of historical observations to use as context. At fit
         time only the last `context_length` observations are stored. At
@@ -172,6 +174,10 @@ class TimesFM25Adapter(_AdapterBase):
     `set_params` also recompiles the model on the next `predict`, without
     loading the weights again. To avoid any runtime compilation
     altogether, pass an already-compiled model via the `model` argument.
+    The adapter never compiles the model passed in `model`: it compiles a
+    copy that shares the weights, so estimators that share the model (such
+    as the clones of a `FoundationModel`) do not change each other's
+    compilation.
 
     References
     ----------
@@ -199,6 +205,11 @@ class TimesFM25Adapter(_AdapterBase):
 
     _model_id_prefix: str = "google/timesfm-2.5"
 
+    # NOTE: Class-level defaults, so that adapters saved with a version
+    # without these attributes still have them when they are loaded.
+    _recompile_pending: bool = False
+    _compiled_model: Any = None
+
     def __init__(
         self,
         model_id: str,
@@ -217,8 +228,10 @@ class TimesFM25Adapter(_AdapterBase):
             HuggingFace model ID, e.g. `"google/timesfm-2.5-200m-pytorch"`.
             Must start with `"google/timesfm-2.5"`.
         model : object, default None
-            Pre-loaded model instance. If `None`, the model is loaded
-            lazily on the first `predict` call.
+            Model already loaded by the user (`TimesFM_2p5_200M_torch`),
+            compiled or not. It is not modified: when the adapter needs to
+            compile it, it compiles a copy that shares the weights. If
+            `None`, the model is loaded lazily on the first `predict` call.
         context_length : int, default 512
             Maximum number of historical observations to retain as context.
             At `fit` time only the last `context_length` observations of
@@ -251,6 +264,7 @@ class TimesFM25Adapter(_AdapterBase):
         self.forecast_config_kwargs = forecast_config_kwargs or {}
         self.is_fitted              = False
         self._recompile_pending     = False
+        self._compiled_model        = None
 
     def get_params(self) -> dict:
         """
@@ -292,10 +306,11 @@ class TimesFM25Adapter(_AdapterBase):
         compiled lazily on the next `predict` call. `context_length` and
         `forecast_config_kwargs` are compilation arguments
         (`timesfm.ForecastConfig`) and `max_horizon` only bounds `steps`, so
-        changing any of them keeps the loaded weights and recompiles the
-        same model on the next `predict` call. This avoids loading the weights again in each trial of a
-        hyperparameter search. A model passed through the `model` argument is
-        kept and recompiled in place.
+        changing any of them keeps the loaded weights and recompiles on the
+        next `predict` call. This avoids loading the weights again in each
+        trial of a hyperparameter search. A model passed through the `model`
+        argument is kept and not modified: the adapter compiles its own copy,
+        which shares the weights.
 
         """
 
@@ -318,11 +333,15 @@ class TimesFM25Adapter(_AdapterBase):
                 )
             return candidate_params
 
+        def _reset_model() -> None:
+            self._model = None
+            self._compiled_model = None
+
         return _apply_set_params(
             self, params,
             validate=validate,
             resets=(
-                ({"model_id"}, lambda: setattr(self, "_model", None)),
+                ({"model_id"}, _reset_model),
                 (
                     {"context_length", "max_horizon", "forecast_config_kwargs"},
                     lambda: setattr(self, "_recompile_pending", True),
@@ -412,14 +431,14 @@ class TimesFM25Adapter(_AdapterBase):
             )
 
         self._load_model()
-        self._ensure_compiled(steps)
+        model = self._ensure_compiled(steps)
 
         series_names_in = list(context.keys())
         inputs_list = [
             context[series_name].to_numpy() for series_name in series_names_in
         ]
 
-        point_forecast, quantile_forecast = self._model.forecast(
+        point_forecast, quantile_forecast = model.forecast(
             horizon=steps,
             inputs=inputs_list,
         )
@@ -488,10 +507,11 @@ class TimesFM25Adapter(_AdapterBase):
 
         self._model = _TimesFMCompat.from_pretrained(self.model_id)
 
-    def _ensure_compiled(self, steps: int) -> None:
+    def _ensure_compiled(self, steps: int) -> Any:
         """
         Compile the model for the given forecast horizon if not already
-        compiled for at least `steps` steps.
+        compiled for at least `steps` steps, and return the model to predict
+        with.
 
         Parameters
         ----------
@@ -500,7 +520,9 @@ class TimesFM25Adapter(_AdapterBase):
 
         Returns
         -------
-        None
+        model : TimesFM_2p5_200M_torch
+            The copy compiled by the adapter, if there is one, or else
+            `self._model`.
 
         Notes
         -----
@@ -520,18 +542,29 @@ class TimesFM25Adapter(_AdapterBase):
         If the model was already compiled for a horizon `>= steps` (e.g. a
         pre-compiled model passed via the `model` constructor argument), this
         method is a no-op, unless `set_params` changed a compilation
-        parameter since the last compilation. Recompiling replaces the
-        model's compiled decode function, so the previous one is released
-        at once.
+        parameter since the last compilation.
+
+        `compile` stores its configuration and compiled decode function in
+        the model object, which other estimators can share (the clones of a
+        `FoundationModel` share the model passed by the user). The adapter
+        therefore compiles a shallow copy of `self._model`, which shares the
+        weights, and keeps it in `self._compiled_model`; later compilations
+        reuse that copy, so the previous decode function is released at once.
 
         """
 
-        fc = getattr(self._model, 'forecast_config', None)
+        model = self._model
+        if self._compiled_model is not None:
+            model = self._compiled_model
+        fc = getattr(model, 'forecast_config', None)
         if not self._recompile_pending and fc is not None and steps <= fc.max_horizon:
-            return
+            return model
+
+        if self._compiled_model is None:
+            self._compiled_model = copy.copy(self._model)
 
         timesfm = _import_timesfm(type(self))
-        self._model.compile(
+        self._compiled_model.compile(
             timesfm.ForecastConfig(
                 max_context = self.context_length,
                 max_horizon = steps,
@@ -539,6 +572,8 @@ class TimesFM25Adapter(_AdapterBase):
             )
         )
         self._recompile_pending = False
+
+        return self._compiled_model
 
 
 class TimesFM3Adapter(_AdapterBase):

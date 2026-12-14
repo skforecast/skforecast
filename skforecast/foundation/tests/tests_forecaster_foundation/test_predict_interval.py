@@ -267,7 +267,7 @@ def _set_torch(monkeypatch, fake):
 
 # (model_id, adapter kwargs, attribute that holds the backend, fake factory)
 ADAPTER_CASES = [
-    ("autogluon/chronos-2-small", {}, "_pipeline", lambda mp: FakePipeline()),
+    ("autogluon/chronos-2-small", {}, "_model", lambda mp: FakePipeline()),
     ("google/timesfm-2.5-200m-pytorch", {}, "_model", lambda mp: FakeTimesFM25Model()),
     ("google/timesfm-3.0-pytorch", {}, "_model", lambda mp: FakeTimesFM3Forecaster()),
     ("NX-AI/TiRex-2", {}, "_model", lambda mp: fake_tirex2_modules(mp)),

@@ -110,6 +110,31 @@ def test_predict_interval_output_when_single_series(model):
     pd.testing.assert_series_equal(predictions["pred"], point_predictions["pred"])
 
 
+def test_predict_output_when_the_model_is_passed_by_the_user(model, backend_config):
+    """
+    Test that a FoundationModel created with the backend object that the
+    adapter has loaded, as a user passes a fine-tuned model in `model`, is
+    shared by the clone of ForecasterFoundation, which predicts the same
+    values as the forecaster that loaded it.
+    """
+    original = ForecasterFoundation(estimator=model)
+    original.fit(series=series["series_1"])
+    expected = original.predict(steps=STEPS)
+    backend = original.estimator.adapter._model
+
+    estimator = FoundationModel(
+        model_id=backend_config["model_id"],
+        context_length=CONTEXT_LENGTH,
+        model=backend,
+    )
+    forecaster = ForecasterFoundation(estimator=estimator)
+    forecaster.fit(series=series["series_1"])
+    predictions = forecaster.predict(steps=STEPS)
+
+    assert forecaster.estimator.adapter._model is backend
+    pd.testing.assert_frame_equal(predictions, expected)
+
+
 def test_predict_output_when_multiple_series(model):
     """
     Test the shape, levels and values of predict with two series.

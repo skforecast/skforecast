@@ -165,3 +165,19 @@ class FakeTorch:
     @staticmethod
     def as_tensor(value, dtype=None):
         return np.asarray(value, dtype=dtype).view(FakeTensor)
+
+
+class FakeTrainableModule:
+    """
+    Minimal `torch.nn.Module` stand-in with a training mode: `training` and
+    `eval`, which switches it off and counts its calls in `eval_calls`.
+    """
+
+    def __init__(self, training=True):
+        self.training = training
+        self.eval_calls = 0
+
+    def eval(self):
+        self.training = False
+        self.eval_calls += 1
+        return self
