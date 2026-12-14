@@ -4,15 +4,19 @@ Detalle de la fila FOUND-gc-before-load de [`dev/ROADMAP.md`](../ROADMAP.md) (se
 La prioridad, lo que requiere y el orden están en la fila. Este fichero se borra con la PR
 que cierre la fila.
 
-## Estado vigente (2026-12-12)
+## Estado vigente (2026-12-14)
 
-- **Qué es**: llamar a `gc.collect()` justo antes de que un adaptador cargue pesos, en un
-  único punto de carga común a todos los adaptadores. Joaquín decidió el 2026-12-12
-  hacerlo con BUG-04 y no antes; la prioridad P3 es una propuesta, por valorar. Hoy ese punto no
-  existe: hay 13 cargadores con tres nombres (`_load_model`; `_load_pipeline` en Chronos;
-  `_load_module` en Moirai) y tres atributos (`_model`, `_pipeline`, `_module`). Hacerlo
-  ahora serían 13 llamadas sueltas a una función auxiliar de `_utils.py`; con BUG-04, que ya
-  cambia el contrato de los adaptadores, sería una sola.
+- **Qué es**: llamar a `gc.collect()` justo antes de que un adaptador cargue pesos.
+  Joaquín decidió el 2026-12-12 esperar a BUG-04, porque se contaba con que creara un
+  punto de carga común. BUG-04 se hizo en #1601 sin él: los 14 adaptadores guardan el
+  backend en `_model`, pero siguen 13 cargadores con tres nombres (`_load_model`;
+  `_load_pipeline` en Chronos; `_load_module` en Moirai). Hacerlo hoy son 13 llamadas a
+  una función auxiliar de `_utils.py`, o un punto de carga nuevo en `_AdapterBase`. La
+  prioridad P3 es una propuesta, por valorar.
+- **Alternativa descartada en el plan de BUG-04**: compartir con los clones también el
+  backend que carga el propio adaptador, no solo el del usuario. Evitaría las cargas de
+  `deepcopy_forecaster` y, con ellas, las copias que retiene el ciclo, pero cambia el
+  comportamiento de todos los usuarios (los clones dejan de ser independientes).
 - **Qué cubre**: los ciclos de referencias que crea un backend entre el modelo y sus
   propios objetos, que solo libera el recolector de basura. El caso conocido es TimesFM 2.5:
   `TimesFM_2p5_200M_torch.compile()` guarda en `self.compiled_decode` una función que

@@ -33,13 +33,15 @@ se borra con la PR que cierre la fila.
   por el espacio de nombres del proveedor, así que no coinciden con una ruta local.
 - **Esfuerzo**: M, por los cuatro puntos anteriores (estimación de la revisión de #1600;
   antes, S a M).
-- **Orden y prioridad (propuestas, por valorar)**: después de BUG-04 (cadena C3), porque
-  los dos cambian `__sklearn_clone__` y BUG-04 es un P1. Si va después, deja de ser el
-  camino para los modelos afinados mientras BUG-04 siga abierto, y pasa a ser una
-  funcionalidad nueva: P3.
+- **Orden y prioridad (propuestas, por valorar)**: BUG-04 está hecho (#1601): un modelo
+  afinado en memoria se pasa con `FoundationModel(model_id, model=...)`. Esta fila queda
+  como funcionalidad nueva para cargar un checkpoint desde disco o desde un repositorio
+  propio: P3. `__sklearn_clone__` ya pasa `model` al clon; con `adapter` en `get_params`,
+  esa línea no cambia.
 
 ## Registro
 
 - 2026-11-11: propuesta en la revisión R28 (anexo A del roadmap).
 - 2026-12-12: propuesta, por valorar, de hacerla antes que BUG-04. La sustituye la del
   2026-12-13, en la cadena C3.
+- 2026-12-14: BUG-04 hecho en #1601, antes que esta fila.

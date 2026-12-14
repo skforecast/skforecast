@@ -45,7 +45,7 @@ sí ejecutó la evidencia de esos dos planes). Las líneas citadas son de
 | 03 TS-ICL | `tsicl` 0.3.0, nueva | | | TSI-P1, P2, P7, P8 | TSI-P1 a P6 | **Hecha el 2026-12-09.** TSI-P1, TSI-P3 y la guarda de horizonte se retiran: las sustituye exigir `tsicl>=0.3.0`. Cuatro decisiones nuevas (D34 a D37) |
 | 04 TimesFM | sin cambio | | 8 | 7 | | Poca, salvo 3.1 y 3.3 (D-VER) |
 | 05 Chronos-2 | `chronos-forecasting` 3.0.0, mayor | | CHR-P1, P3, P5, P7 | CHR-P2, P6, P8 | CHR-P2, P4 y dos hallazgos nuevos | Media |
-| 06 Moirai-2 | sin cambio | MOI-P1, en parte | MOI-P2, P3, P4, P5, P7 | MOI-P6 con MOI-V1 | | Media (MOI-P1 con D15) |
+| 06 Moirai-2 | sin cambio | MOI-P1 y MOI-P2, en parte | MOI-P3, P4, P5, P7 | MOI-P6 con MOI-V1 | | Media (MOI-P1 con D15) |
 | 07 TabICL | `tabicl` 2.2.1, de parche | | TAB-P2, P4, P6, V1 | TAB-P1, P3, P5 y TPF-P5 | | Poca, salvo TAB-P1, TAB-P3 y TPF-P5 |
 | 08 TabPFN-TS | `tabpfn` 10.3.0, mayor | TPF-P4 | TPF-P3, P9 | TPF-P1, P2, P5, P7, P8 | TPF-P6 y los pesos reales | Media |
 | 09 Nori | `synthefy-nori` 0.24.0 | | NORI-P1, P8, P10 | NORI-P3, P4, P7, P9 | NORI-P2, P3, P5, P6 | Media |
@@ -340,7 +340,7 @@ entorno "old" (2.1.0 y 2.2.0) necesita transformers <5, incompatible con el de 3
 | Id | Qué propone | Triaje | Qué lo demuestra o qué falta | Roadmap |
 |---|---|---|---|---|
 | MOI-P1 (D15) | `uni2ts>=2.0`, `ImportError` que distinga tres casos y documentar la instalación | hecha en parte | #1500 reescribió el mensaje (`_moirai.py:367`) y toda la documentación de instalación con otra receta: `pip install uni2ts "pandas>=2.3"` y después `"numpy>=2" "scipy>=1.13"`, porque `uni2ts` fija `numpy~=1.26` y skforecast exige numpy 2 (`adapters.toml`: `overrides = ["numpy>=2", "scipy>=1.13"]`). Queda: el mínimo `>=2.0` (`_moirai.py:148` sigue en `"uni2ts"`), el mensaje con casos (con `uni2ts` 1.1.1 instalado sigue diciendo "is required") y decir que solo funciona en Python 3.11 y 3.12. La plantilla de mensaje del plan parte del texto antiguo | |
-| MOI-P2 | `set_params(context_length=...)` o `device=...` no recargan los pesos y conservan el módulo inyectado | vigente | Un único reset para `model_id`, `context_length` y `device` (`_moirai.py:235`) | Solapa con FOUND-moirai-context-length, que describe el mismo arreglo y lo hace depender de BUG-04 |
+| MOI-P2 | `set_params(context_length=...)` o `device=...` no recargan los pesos y conservan el módulo inyectado | hecha en parte | #1601 separó el reinicio: `context_length` conserva el módulo y rehace solo el envoltorio (`_forecast_obj`); `model_id` y `device` lo siguen descartando, `device` porque mover el envoltorio mueve el módulo, que puede estar compartido con otros estimadores | FOUND-moirai-context-length, hecha en #1601 (sección 13 del roadmap) |
 | MOI-P3 | `ValueError` si la rejilla de cuantiles del checkpoint difiere de la soportada | vigente | Sin guarda en `_ensure_forecast_obj` (`_moirai.py:398`) | |
 | MOI-P4 (con MOI-V2) | Correcciones de texto: solo R-small, contexto sin tope duro, licencia en la guía | vigente | `_moirai.py:30` sigue con `R-{small,base,large}`; la guía sigue con `2048` como contexto máximo | |
 | MOI-P5 (D11) | Contexto todo NaN (se implementa en 02) | vigente | Es 3.1 del plan 02 | |
@@ -471,7 +471,7 @@ desde los dos lados.
 |---|---|---|
 | #1598 (BUG-06, hecho) | TAB-P1 y TAB-P6 (07); TPF-P1 y TPF-P9 (08); NORI-P4, NORI-P5 y NORI-P8 (09) | Cambió `predict` y `point_estimate` de TabICL, TabPFN-TS y Nori, y sus fakes. Los planes parten de ese código; lo que deja a cada propuesta está en su fila (secciones 7, 8 y 9) |
 | FOUND-adapter-helpers | T25-P4 (04) y CHR-P8 (05) | El candidato 2 de la fila unifica las cinco copias de `_validate_predict_kwargs`. Las dos propuestas añaden una validación gemela más cada una. Si la fila va antes, las propuestas usan el helper común; si va después, tiene siete copias que unificar |
-| FOUND-moirai-context-length | MOI-P2 (06) | Es el mismo arreglo (no recargar los pesos de Moirai-2 al cambiar `context_length`). La fila lo hace depender de BUG-04; el plan, no. Una de las dos sobra |
+| FOUND-moirai-context-length (hecha) | MOI-P2 (06) | #1601 hizo la parte de `context_length` de MOI-P2; la de `device` queda fuera mientras el módulo pueda estar compartido |
 | MAINT-numpy-timedelta-warning | TPF-P5 (07 y 08) | Es el mismo cambio. La fila puede ir antes y entonces la propuesta sale de los dos planes |
 | MAINT-warnings-stacklevel | 3.5 del plan 02; MOI-P6 y MOI-V1 (06) | La fila propone `_find_stack_level` en todo el paquete. El plan 02 revisado propone hacer ahí, en un PR propio, los 19 `stacklevel` fijos de `skforecast/foundation/` (lista en su sección 3.5), y MOI-P6 es uno de ellos |
 | FOUND-adapter-arg | 3.2 del plan 02 (D-REG), con T25-P3 (04) y NORI-P1 (09), hechas en #1600 | La tabla de ids no soportados está en `_check_model_id_supported`, que `_resolve_adapter` llama antes de los prefijos. Con el adaptador elegido a mano, FOUND-adapter-arg la aplica también |
