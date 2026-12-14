@@ -348,10 +348,11 @@ propuesta es una foto por versión, no un servicio.
     ofrecer un producto que use los pesos, así que la sección 10 no se aplica a la
     página. Sí podría aplicarse a skforecast como biblioteca que usa su código (frase de
     atribución en la documentación y un aviso único a contact@continuousintelligence.co.uk):
-    es una cuestión del adaptador, no del benchmark. Hecho el 2026-12-14: la frase está
-    en `adapter-ciproto.md`, y por tanto en el catálogo. Pendiente de Javier: el aviso
-    por correo, antes de publicar la 0.28.0 (quién es, el modelo, para qué se usa y
-    dónde está la atribución).
+    es una cuestión del adaptador, no del benchmark. Decidido el 2026-12-14 (Javier):
+    ni frase ni aviso. El adaptador lo aportó la propia Continuous Intelligence (#1532,
+    desde su fork y con el CLA), con su guía y su nota de licencia y sin esa frase, y
+    Joaquín ya había decidido el 2026-12-09 no plantear la duda al contribuidor. La
+    frase se añadió y se quitó ese mismo día.
   - Ninguna licencia concede uso de logotipos; ni el catálogo ni el benchmark los usan.
 
 ### 5.6 Cómo sería la página
