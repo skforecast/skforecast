@@ -48,6 +48,23 @@ NOT_MEASURED = {}
 # Machine of the published run, shown under the chart of the times. Update it
 # when the benchmark is run on another one.
 MACHINE = "Apple M5 laptop, 10 cores, 16 GB of memory, no NVIDIA GPU"
+# What the license of a model asks for in a published benchmark, by model_id:
+# the name to give it and the citation of its model card (ChakraTS: section 5.2
+# of its license).
+NAMES = {"yhatlabs/ChakraTS-OS-10M": "ChakraTS-OS-10M"}
+CITATIONS = {
+    "yhatlabs/ChakraTS-OS-10M": (
+        "@misc{yhatlabs2026chakratsos,\n"
+        "  title        = {{ChakraTS-OS}: open-weight time-series forecasting "
+        "models},\n"
+        "  author       = {{YHat Labs}},\n"
+        "  year         = {2026},\n"
+        "  howpublished = {\\url{https://huggingface.co/yhatlabs/ChakraTS-OS-10M}},"
+        "\n"
+        "  url          = {https://huggingface.co/yhatlabs/ChakraTS-OS-10M}\n"
+        "}"
+    ),
+}
 
 # Populated by on_config.
 MARKDOWN = None
@@ -142,7 +159,8 @@ def _less(rel):
 def _labels(adapters, catalog):
     """
     Short name of each model_id: that of its model, plus what its id adds when
-    several checkpoints of the model are measured (Chronos-2 small).
+    several checkpoints of the model are measured (Chronos-2 small), or the
+    name its license asks for (`NAMES`).
     """
     names = [catalog[a]["name"] for a in adapters.values()]
     labels = {}
@@ -150,7 +168,7 @@ def _labels(adapters, catalog):
         name, tail = catalog[a]["name"], model_id.split("/")[1]
         if names.count(name) > 1 and tail.lower().startswith(name.lower() + "-"):
             name += " " + tail[len(name) + 1:]
-        labels[model_id] = name
+        labels[model_id] = NAMES.get(model_id, name)
     return labels
 
 
@@ -876,6 +894,33 @@ def _versions(static, adapters, catalog):
     return _html_table(head, rows)
 
 
+def _licenses(static, adapters, catalog):
+    """License of each model, with its link, and the citations they ask for."""
+    labels = _labels(adapters, catalog)
+    rows = []
+    for model_id in static.index:
+        info = catalog[adapters[model_id]]["info"]
+        use = "Restricted" if info.commercial_use_restricted else "Allowed"
+        # The Hub tags as "other" a license without a name of its own
+        name = "Own license" if info.license == "other" else info.license
+        rows.append([
+            _model_cell(model_id, adapters, catalog, labels),
+            f'<td><a href="{_esc(info.license_url)}">{_esc(name)}</a></td>',
+            f"<td>{use}</td>",
+        ])
+    head = ["<th>Model</th>", "<th>License of the weights</th>",
+            "<th>Commercial use</th>"]
+    blocks = [_html_table(head, rows)]
+    for model_id, citation in CITATIONS.items():
+        if model_id in static.index:
+            blocks.append(
+                f"{labels[model_id]} is cited as its license asks of a published "
+                "benchmark:"
+            )
+            blocks.append(f"<pre><code>{_esc(citation)}</code></pre>")
+    return blocks
+
+
 def render():
     """Markdown that replaces the marker of the page."""
     catalog = _catalog()
@@ -1056,6 +1101,13 @@ def render():
         ))
     parts.append(_details("Version of each model and date of its run",
                           _versions(static, adapters, catalog)))
+    parts.append(_details(
+        "Licenses and citations",
+        "The results are published for information and are not endorsed by the "
+        "providers of the models. Each license applies to the weights; read it "
+        "before using a model.",
+        *_licenses(static, adapters, catalog),
+    ))
     return "\n\n".join(parts)
 
 

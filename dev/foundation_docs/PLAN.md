@@ -328,7 +328,9 @@ propuesta es una foto por versión, no un servicio.
     a legal@h2o.ai (4.2).
   - **ChakraTS**: permitido de forma expresa (sección 6), pero la 5.2 obliga a citar el
     modelo con la cita de su ficha y a nombrarlo "ChakraTS-OS" con su tamaño
-    ("ChakraTS-OS-10M"). La página lo llama "ChakraTS" y no lleva la cita: pendiente.
+    ("ChakraTS-OS-10M"). Hecho el 2026-12-14: la página lo llama "ChakraTS-OS-10M"
+    (`NAMES` del hook) y la nota plegada "Licenses and citations" lleva la licencia de
+    cada modelo y esa cita (`CITATIONS`).
   - **TimesFM 3.0, TabPFN-TS, TS-ICL**: no hablan de publicar. Su "Non-Commercial
     Purpose" es "testing, evaluation, or research" sin fin comercial; el "internal
     benchmarking" es un ejemplo de una lista abierta ("This includes"), no un límite.
@@ -340,13 +342,16 @@ propuesta es una foto por versión, no un servicio.
     modelo); nombrarlo para identificarlo es uso descriptivo, sin logotipos.
   - **Timestral** (MIT modificada): no limita el uso ni la publicación, pero no concede
     ningún derecho si la empresa de quien lo usa, o su empleador, ingresa más de 20
-    millones de dólares al mes. Depende de quién ejecutó el benchmark: lo responde Javier.
+    millones de dólares al mes. Resuelto (Javier, 2026-12-14): el benchmark es de
+    skforecast, que no es una actividad comercial, así que el límite no se alcanza.
   - **ci-proto** (Apache 2.0 con sección 10): publicar resultados no es distribuir ni
     ofrecer un producto que use los pesos, así que la sección 10 no se aplica a la
     página. Sí podría aplicarse a skforecast como biblioteca que usa su código (frase de
     atribución en la documentación y un aviso único a contact@continuousintelligence.co.uk):
-    es una cuestión del adaptador, no del benchmark, y hoy la documentación no lleva esa
-    frase.
+    es una cuestión del adaptador, no del benchmark. Hecho el 2026-12-14: la frase está
+    en `adapter-ciproto.md`, y por tanto en el catálogo. Pendiente de Javier: el aviso
+    por correo, antes de publicar la 0.28.0 (quién es, el modelo, para qué se usa y
+    dónde está la atribución).
   - Ninguna licencia concede uso de logotipos; ni el catálogo ni el benchmark los usan.
 
 ### 5.6 Cómo sería la página
