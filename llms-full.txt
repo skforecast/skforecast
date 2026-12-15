@@ -581,7 +581,7 @@ selected_lags, selected_window_features, selected_exog, selected_calendar_featur
     random_state=123,
     verbose=True
 )
-forecaster.set_lags(selected_lags)
+forecaster.set_lags(selected_lags)  # Leaves the forecaster not fitted: fit it again
 ```
 
 ## Drift Detection
@@ -1385,7 +1385,7 @@ def transform_batch(y: pd.Series) -> pd.DataFrame:
 
 **Multiple `RollingFeatures` instances.** When passing a list, each instance is processed independently and their feature names are concatenated. Names must be unique across instances; collisions silently overwrite columns. Use the `features_names=` argument of `RollingFeatures` to disambiguate when reusing the same `stat`/`window_size` combination.
 
-**Runtime mutation.** After construction, use `forecaster.set_window_features(new_window_features)` to swap the configuration (analogous to `set_lags`). This recomputes `window_size`, `max_size_window_features`, `window_features_names`, and the differentiator's window. Useful inside manual hyperparameter loops.
+**Runtime mutation.** After construction, use `forecaster.set_window_features(new_window_features)` to swap the configuration (analogous to `set_lags`). This recomputes `window_size`, `max_size_window_features`, `window_features_names`, and the differentiator's window. Like `set_lags` and `set_params`, it leaves a fitted forecaster as not fitted: call `fit` again before predicting. Useful inside manual hyperparameter loops.
 
 **Interaction with `differentiation`.** Window features are computed on the **differenced** series, not the original one. With `differentiation=1`, `roll_mean_7` is the mean of seven consecutive *changes*, not seven raw values. Take this into account when interpreting feature importances.
 
@@ -2092,7 +2092,7 @@ Consequences:
 
 **Lags-free mode:** `lags=None, window_features=...` is supported. `window_size` falls back to `max_size_window_features`. At least one of the two must be non-`None` — passing both as `None` raises `ValueError` from `set_lags` / `set_window_features`.
 
-**Runtime mutation:** `forecaster.set_window_features(new_wf)` (analogous to `set_lags`) replaces the configuration after init and recomputes `window_size`, `window_features_names`, `window_features_class_names`, and the differentiator's window size. Useful in manual hyperparameter loops where the forecaster instance is reused across configurations.
+**Runtime mutation:** `forecaster.set_window_features(new_wf)` (analogous to `set_lags`) replaces the configuration after init and recomputes `window_size`, `window_features_names`, `window_features_class_names`, and the differentiator's window size. The forecaster is left as not fitted (`is_fitted=False`, as with `set_params`), so call `fit` again before predicting. Useful in manual hyperparameter loops where the forecaster instance is reused across configurations.
 
 ## Custom window feature classes (protocol)
 
@@ -5060,7 +5060,8 @@ selected_lags, selected_window_features, selected_exog, selected_calendar_featur
     verbose=True,
 )
 
-# Apply selected lags to the same forecaster (simplest approach)
+# Apply selected lags to the same forecaster (simplest approach). `set_lags`
+# leaves the forecaster not fitted: call `fit` again before predicting.
 forecaster.set_lags(selected_lags)
 
 # selected_window_features is a list of names (strings), not the RollingFeatures
@@ -5150,7 +5151,7 @@ selected_lags, selected_wf, selected_exog, selected_cal = select_features(
 
 1. **Using the wrong selector**: RFECV works best for recursive feature elimination. For faster selection, use `SelectFromModel`.
 2. **Too small subsample**: If `subsample` is too small, selection may be unreliable. Use at least 0.3.
-3. **Not updating forecaster**: After selection, update the forecaster with `forecaster.set_lags(selected_lags)` — the original is not modified in place by `select_features`.
+3. **Not updating forecaster**: After selection, update the forecaster with `forecaster.set_lags(selected_lags)` — the original is not modified in place by `select_features`. Then fit it again: `set_lags` leaves it not fitted.
 4. **Running on full dataset**: Always run on training data only (`y_train`, `exog_train`).
 5. **Confusing `selected_window_features` with `RollingFeatures`**: The returned `selected_window_features` is a list of **feature name strings** (e.g. `['roll_mean_7', 'roll_std_14']`), not the `RollingFeatures` object itself. Create a new `RollingFeatures` with only the selected statistics and window sizes (e.g. `RollingFeatures(stats=['mean', 'std'], window_sizes=[7, 14])`). If none was selected, set `window_features=None`: `RollingFeatures(stats=[])` raises a `ValueError`.
 6. **Using `TimeSeriesSplit` as the `cv` of the selector**: The records are sampled without replacement and passed to the selector in random order, so its folds are random (an integer `cv` gives the same folds as `KFold(shuffle=True)`, with the records of every series spread over the folds in multi-series). A `TimeSeriesSplit` gives no temporal validation and raises a warning. Validate the selection with backtesting.
@@ -7989,6 +7990,8 @@ forecaster.set_params(
 # ForecasterStats also accepts dict[str, dict] for multiple models
 # ForecasterFoundation: sets the parameters of the adapter
 # ForecasterEquivalentDate: sets `offset`, `n_offsets` and `agg_func`
+# set_params, set_lags and set_window_features leave the forecaster not fitted:
+# call fit() again before predicting
 
 # set_lags: available in all forecasters except ForecasterFoundation,
 # ForecasterStats and ForecasterEquivalentDate

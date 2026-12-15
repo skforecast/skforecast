@@ -2,9 +2,15 @@
 # ==============================================================================
 import re
 import pytest
+import numpy as np
+import pandas as pd
+from sklearn.exceptions import NotFittedError
 from sklearn.linear_model import LinearRegression 
 from skforecast.preprocessing import RollingFeatures
 from skforecast.direct import ForecasterDirectMultiVariate
+
+# Fixtures
+from .fixtures_forecaster_direct_multivariate import series
 
 
 @pytest.mark.parametrize("lags", 
@@ -128,3 +134,54 @@ def test_set_window_features_to_None():
     assert forecaster.window_features_names is None
     assert forecaster.window_features_class_names is None
     assert forecaster.window_size == 5
+
+
+def test_set_window_features_resets_is_fitted_and_predictions_after_refit():
+    """
+    Test that `set_window_features` leaves a fitted forecaster as not fitted, so
+    `predict` raises a NotFittedError instead of applying the coefficients of the
+    old window features (the number of predictors does not change). A call that
+    raises an error keeps the forecaster fitted. After fitting again, the
+    predictions are equal to those of a forecaster created with the new window
+    features.
+    """
+    forecaster = ForecasterDirectMultiVariate(
+                     LinearRegression(), level='l1', steps=3, lags=None,
+                     window_features=RollingFeatures(stats='mean', window_sizes=4)
+                 )
+    forecaster.fit(series=series)
+
+    err_msg = re.escape(
+        "At least one of the arguments `lags` or `window_features` "
+        "must be different from None. This is required to create the "
+        "predictors used in training the forecaster."
+    )
+    with pytest.raises(ValueError, match = err_msg):
+        forecaster.set_window_features(window_features=None)
+    assert forecaster.is_fitted
+
+    forecaster.set_window_features(
+        window_features=RollingFeatures(stats='max', window_sizes=4)
+    )
+    assert not forecaster.is_fitted
+    err_msg = re.escape(
+        "This Forecaster instance is not fitted yet. Call `fit` with "
+        "appropriate arguments before using predict."
+    )
+    with pytest.raises(NotFittedError, match = err_msg):
+        forecaster.predict(steps=3)
+
+    forecaster.fit(series=series)
+    results = forecaster.predict(steps=3)
+
+    # Expected values: ForecasterDirectMultiVariate(LinearRegression(), level='l1',
+    # steps=3, lags=None, window_features=RollingFeatures(stats='max', window_sizes=4))
+    expected = pd.DataFrame(
+                   data = {
+                       'level': ['l1', 'l1', 'l1'],
+                       'pred': np.array([0.4893100650514677, 0.3500147532097356, 0.2634082171584871])
+                   },
+                   index = pd.RangeIndex(start=50, stop=53, step=1)
+               )
+
+    pd.testing.assert_frame_equal(results, expected)

@@ -2,9 +2,15 @@
 # ==============================================================================
 import re
 import pytest
+import numpy as np
+import pandas as pd
+from sklearn.exceptions import NotFittedError
 from sklearn.linear_model import LinearRegression
 from skforecast.preprocessing import RollingFeatures
 from ....recursive import ForecasterRecursiveMultiSeries
+
+# Fixtures
+from .fixtures_forecaster_recursive_multiseries import series_wide_range
 
 
 def test_set_window_features_ValueError_when_window_features_set_to_None_and_lags_is_None():
@@ -157,3 +163,56 @@ def test_set_window_features_to_None():
     assert forecaster.window_features_names is None
     assert forecaster.window_features_class_names is None
     assert forecaster.window_size == 5
+
+
+def test_set_window_features_resets_is_fitted_and_predictions_after_refit():
+    """
+    Test that `set_window_features` leaves a fitted forecaster as not fitted, so
+    `predict` raises a NotFittedError instead of applying the coefficients of the
+    old window features (the number of predictors does not change). A call that
+    raises an error keeps the forecaster fitted. After fitting again, the
+    predictions are equal to those of a forecaster created with the new window
+    features.
+    """
+    forecaster = ForecasterRecursiveMultiSeries(
+                     LinearRegression(), lags=None,
+                     window_features=RollingFeatures(stats='mean', window_sizes=4)
+                 )
+    forecaster.fit(series=series_wide_range)
+
+    err_msg = re.escape(
+        "At least one of the arguments `lags` or `window_features` "
+        "must be different from None. This is required to create the "
+        "predictors used in training the forecaster."
+    )
+    with pytest.raises(ValueError, match = err_msg):
+        forecaster.set_window_features(window_features=None)
+    assert forecaster.is_fitted
+
+    forecaster.set_window_features(
+        window_features=RollingFeatures(stats='max', window_sizes=4)
+    )
+    assert not forecaster.is_fitted
+    err_msg = re.escape(
+        "This Forecaster instance is not fitted yet. Call `fit` with "
+        "appropriate arguments before using predict."
+    )
+    with pytest.raises(NotFittedError, match = err_msg):
+        forecaster.predict(steps=3)
+
+    forecaster.fit(series=series_wide_range)
+    results = forecaster.predict(steps=3)
+
+    # Expected values: ForecasterRecursiveMultiSeries(LinearRegression(), lags=None,
+    # window_features=RollingFeatures(stats='max', window_sizes=4))
+    expected = pd.DataFrame(
+                   data = {
+                       'level': ['1', '2', '1', '2', '1', '2'],
+                       'pred': np.array([0.4680972068126034, 0.5638476377360668,
+                                         0.4680972068126034, 0.5359511413974523,
+                                         0.5311145440883542, 0.5359511413974523])
+                   },
+                   index = pd.Index([50, 50, 51, 51, 52, 52])
+               )
+
+    pd.testing.assert_frame_equal(results, expected)
