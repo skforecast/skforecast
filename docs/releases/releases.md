@@ -273,6 +273,8 @@ The main changes in this release are:
 
 + Fixed two issues in <code>[ConformalIntervalCalibrator]</code>. `fit` learned NaN correction factors, without a warning, for a series with a missing true value or bound (for example, a gap in the backtesting predictions), so `transform` returned all its intervals as NaN, and `fit_coverage_` counted those rows as outside the interval: they are now left out, and series without any complete row raise a `ValueError`. And `transform` truncated the calibrated bounds to integers when the bounds had an integer dtype. ([#1571](https://github.com/skforecast/skforecast/pull/1571))
 
++ The bootstrapping methods (`predict_bootstrapping`, `predict_interval`...) of <code>[ForecasterRecursive]</code> and <code>[ForecasterRecursiveMultiSeries]</code> passed the `transform` method of the window features a window that grew with each step. Custom classes that do not keep only the last values of their input gave wrong predictions without a warning; <code>[RollingFeatures]</code> was not affected. [User guide](../user_guides/window-features-and-custom-features.ipynb#create-your-custom-window-features) ([#1609](https://github.com/skforecast/skforecast/pull/1609))
+
 *Save and load*
 
 + When <code>[save_forecaster]</code> failed (for example, with an object that cannot be serialized), it left a partial file that could not be loaded and overwrote the file saved before with the same name. The forecaster is now written to a temporary file that replaces the previous one only once it is complete. ([#1603](https://github.com/skforecast/skforecast/pull/1603))

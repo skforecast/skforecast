@@ -3471,7 +3471,9 @@ class ForecasterRecursiveMultiSeries(ForecasterBase):
             if has_window_features:
                 wf_col_offset = n_lags
                 # Reshape to (window_length, n_samples)
-                wf_in = last_window_boot[:window_size + step, :, :].reshape(window_size + step, n_samples)
+                wf_in = last_window_boot[step:window_size + step, :, :].reshape(
+                    window_size, n_samples
+                )
                 for wf in self.window_features:
                     wf_out = wf.transform(wf_in)
                     n_wf_cols = wf_out.shape[1]
