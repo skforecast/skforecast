@@ -9,7 +9,7 @@ Read this file with `adapters-common.md`, which applies to every adapter: tunabl
 | Parameter        | Type    | Default  | Description                                                                    |
 |------------------|---------|----------|--------------------------------------------------------------------------------|
 | `model_id`       | str     | —        | HuggingFace model ID (e.g. `autogluon/chronos-2-small`).                       |
-| `model`          | object  | `None`   | Pre-loaded `BaseChronosPipeline` (e.g. fine-tuned). If `None`, loaded lazily on first `predict`. Before 0.28.0 `pipeline`, deprecated. |
+| `model`          | object, str  | `None`   | Pre-loaded `BaseChronosPipeline` (e.g. fine-tuned). Or the location of the weights: a local folder or a Hugging Face repository `'owner/name'`. If `None`, loaded lazily on first `predict`. Before 0.28.0 `pipeline`, deprecated. |
 | `context_length` | int     | `8192`   | Max historical observations kept as context.                                   |
 | `predict_kwargs` | dict    | `None`   | Extra kwargs forwarded to the pipeline's `predict_quantiles`.                  |
 | `device_map`     | str     | `'auto'` | Device placement: `'auto'` (CUDA > MPS > CPU), `'cuda'`, `'mps'`, `'cpu'`.     |
@@ -33,6 +33,10 @@ finetuned = pipeline.fit(
 )
 
 estimator = FoundationModel("autogluon/chronos-2-small", model=finetuned)
+
+# Or save it and pass its folder: loaded lazily, and saved as a path
+finetuned.save_pretrained("./chronos2-ft")
+estimator = FoundationModel("autogluon/chronos-2-small", model="./chronos2-ft")
 forecaster = ForecasterFoundation(estimator=estimator)
 forecaster.fit(series=y_train)
 predictions = forecaster.predict(steps=12)
