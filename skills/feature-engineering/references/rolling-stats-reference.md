@@ -228,7 +228,7 @@ Consequences:
 - The forecaster keeps its last `len(y) - window_size` rows (`window_size` of the forecaster, see above); fewer rows raise `ValueError`. Rows aligned with `y.index[window_sizes:]` are enough.
 - The index of those rows must equal the forecaster's `train_index` (`ValueError` otherwise).
 
-**Input of `transform`:** the forecaster passes `window_size` rows (the maximum of the lags and all window features, plus the differentiation in recursive forecasters), so `transform` must first keep the last `window_sizes` rows. The input is 1D `(window_size,)` in `predict`, and 2D `(window_size, n_samples)` in the bootstrapping of the recursive forecasters, where the output must be `(n_samples, n_features)`.
+**Input of `transform`:** the forecaster passes `window_size` rows (the maximum of the lags and all window features, plus the differentiation in recursive forecasters), so `transform` must first keep the last `window_sizes` rows. `transform` must accept two input shapes: 1D `(window_size,)`, one window, with output `(n_features,)`; and 2D `(window_size, n_samples)`, one window per column, with output `(n_samples, n_features)`. `ForecasterRecursiveMultiSeries` passes 2D input also in `predict` (one column per series), and `ForecasterRecursive` in its bootstrapping (one column per sample).
 
 **Minimal custom example:**
 
