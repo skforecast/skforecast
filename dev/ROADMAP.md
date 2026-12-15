@@ -234,7 +234,6 @@ publicada (P1.1 de la sección 11) y hay que pasar `/release-note consolidate`.
 | ISSUE-1506 | Con un estimador que modifica su entrada en `fit` (`StandardScaler(copy=False)`), `ForecasterDirect` y `ForecasterDirectMultiVariate` predicen mal y `ForecasterRecursive` da residuos in-sample erróneos, sin aviso. MultiSeries ya lo detecta (`_check_in_place_fit`) | P2 | | S a M | Abierto. Propuesta, por valorar: cubrir también `predict` de los Direct (detalle de BUG-ms-backtesting-inplace-pipeline) | [#1506](https://github.com/skforecast/skforecast/issues/1506) |
 | ISSUE-1508 | `transformer_exog` que devuelve numpy con una columna de texto: todas las exógenas pasan a `object` y `categorical_features='auto'` codifica también las numéricas, sin aviso | P2 | | S | Abierto. Dato para D-CAT-LIST (2026-11-25): hoy una lista limita qué columnas se codifican; con la opción (a) dejaría de proteger de este bug, así que iría antes de CAT-list-union | [#1508](https://github.com/skforecast/skforecast/issues/1508) |
 | BUG-set-lags-stale-fit | `set_lags` y `set_window_features` en un forecaster ya entrenado dejan `is_fitted=True` (`set_params` lo pone a `False`): si el número de columnas no cambia, `predict` usa los coeficientes con otros lags, sin aviso; si cambia, el error no dice que falta reentrenar | P2 (propuesta, por valorar) |  | S | Reproducido el 2026-12-15. Sin empezar | [detalle](roadmap_detalle/BUG-set-lags-stale-fit.md) |
-| BUG-dmv-lags-none-window-features | `ForecasterDirectMultiVariate` con un `None` en el dict de `lags` y `window_features`: `fit` funciona y `predict` da `TypeError: bad operand type for unary -`. En las búsquedas, ese candidato se descarta con un aviso | P2 (propuesta, por valorar) |  | S | Reproducido el 2026-12-15. Sin empezar | [detalle](roadmap_detalle/BUG-dmv-lags-none-window-features.md) |
 | BUG-ms-exog-none-bool | Multiserie: si una serie no tiene exog, las columnas `int` pasan a `float64` y una `bool` a `object`; con `categorical_features='auto'` la `bool` se codifica entonces como categórica, y con `None` LightGBM falla en `fit` | P2 | | S | Reproducido el 2026-11-19. Relacionado con ISSUE-1509. Mismo patrón en `predict` con pandas 2, y tiene un caso de aceptación en `predict` | [detalle](roadmap_detalle/BUG-ms-exog-none-bool.md) |
 | BUG-ms-predict-empty-levels-window | `ForecasterRecursiveMultiSeries.predict` con `levels=[]`, `last_window` y `exog` lanza el `ValueError: No objects to concatenate` de pandas en lugar del error propio, que sí sale sin `last_window`. Comprobar `levels=[]` antes de usar la ventana | P4 | | XS | Reproducido el 2026-11-24 en 0.27.0 y 0.28.x. Un test de `test_predict.py` fija el comportamiento actual: cambiarlo al arreglarlo | [detalle](roadmap_detalle/BUG-ms-predict-empty-levels-window.md) |
 | CAT-T4 (antes HANDOFF-T4) | `categorical_features='auto'` sin categóricas resetea la configuración del usuario y da un aviso falso en cada refit; la guía `categorical-features.ipynb` dice "will have no effect" | P2 | | S | Reproducido. Decidido (D-T4 = (a)): avisar una vez en `__init__`, quitar los avisos de `fit` y corregir la guía. Aplazado en la selección de la 0.28.0 | [detalle](roadmap_detalle/CAT-T4.md) |
@@ -494,8 +493,7 @@ que dice su fila.
   BUG-splitter-pandas2-dst-union (XS,
   tras decidir BUG-splitter-positional-cuts),
   CAT-list-incomplete y CAT-list-union (tras D-CAT-LIST, C2), CAT-T4 (C2),
-  BUG-ms-weighted-average-nan (XS a S), BUG-search-all-trials-nan (C11) y
-  BUG-dmv-lags-none-window-features (nivel propuesto, por revisar).
+  BUG-ms-weighted-average-nan (XS a S) y BUG-search-all-trials-nan (C11).
 - **Rendimiento:** PERF-expand-index-utc.
 
 ### P3 y P4
@@ -1324,6 +1322,10 @@ Se vacía al publicar la 0.28.0. Todo fusionado en `0.28.x`.
   la ruta en TabICL y TS-ICL, y exponer `model_path` de TS-ICL). Smoke test nuevo con los
   pesos de la caché local; el workflow de backends pasa con los 14 (2026-12-15). Lo que
   queda: la parte 2 de QW-05, DOC-foundation-custom-model y FOUND-finetune-small.
+- BUG-dmv-lags-none-window-features: #1608. `ForecasterDirectMultiVariate` predice con `None`
+  para una serie en el dict de `lags` y `window_features`, también si esa serie es `level`;
+  antes daba `TypeError` y las búsquedas descartaban el candidato. Las predicciones de las
+  demás configuraciones de `lags` no cambian. Previo (ya estaba en la 0.27.0).
 - BUG-boot-window-grows y DOC-custom-window-feature-examples: #1609. En el bootstrapping de
   `ForecasterRecursive` y `ForecasterRecursiveMultiSeries`, `transform` de las window
   features recibe siempre `window_size` filas (antes, una más en cada paso): con residuos a

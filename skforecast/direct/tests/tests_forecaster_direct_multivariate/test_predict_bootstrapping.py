@@ -375,3 +375,44 @@ def test_predict_output_when_window_features_steps_10():
     expected.insert(0, 'level', np.tile(['l1'], 10))
     
     pd.testing.assert_frame_equal(predictions, expected)
+
+
+@pytest.mark.parametrize(
+    'level, expected_boot',
+    [('l1', [[0.43354754807272283, 0.18360688973126316, 0.7434007686018872, 0.43354754807272283],
+             [0.7282298001292493, 0.5111840916351242, 0.7209020747258721, 0.5111840916351242],
+             [0.4009984227138693, 0.42688805921325484, 0.4009984227138693, 0.6328558300831242]]),
+     ('l2', [[0.7579015723594325, 0.7241394436169997, 0.6629041286040398, 0.7579015723594325],
+             [0.35692895165959493, 0.6302656157691866, 0.5512744308190811, 0.6302656157691866],
+             [0.7866204851419641, 0.7729663563918684, 0.7866204851419641, 1.0300620860355696]])],
+    ids=['level: l1', 'level: l2']
+)
+def test_predict_bootstrapping_output_when_lags_dict_with_None_window_features_and_exog(
+    level, expected_boot
+):
+    """
+    Test output of predict_bootstrapping when `lags` is a dict with None for one
+    series and `window_features` are used. The series without lags is another
+    series ('l1' as level) or the level ('l2').
+    """
+    forecaster = ForecasterDirectMultiVariate(
+                     estimator          = LinearRegression(),
+                     level              = level,
+                     steps              = 3,
+                     lags               = {'l1': 3, 'l2': None},
+                     window_features    = RollingFeatures(stats=['mean'], window_sizes=4),
+                     transformer_series = None
+                 )
+    forecaster.fit(series=series, exog=exog['exog_1'], store_in_sample_residuals=True)
+    results = forecaster.predict_bootstrapping(
+        n_boot=4, exog=exog_predict['exog_1'], random_state=123
+    )
+
+    expected = pd.DataFrame(
+                   data    = np.array(expected_boot),
+                   columns = [f"pred_boot_{i}" for i in range(4)],
+                   index   = pd.RangeIndex(start=50, stop=53)
+               )
+    expected.insert(0, 'level', np.tile([level], 3))
+
+    pd.testing.assert_frame_equal(results, expected)
