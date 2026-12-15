@@ -223,6 +223,8 @@ The main changes in this release are:
 
 + <code>[ForecasterRecursiveMultiSeries]</code> raised a `TypeError` when a text exogenous variable had different text dtypes in different series, such as `string` and `object`, or, with pandas 3, `str` and `object` (a column with all values missing is `object`). ([#1497](https://github.com/skforecast/skforecast/pull/1497))
 
++ The prediction methods of <code>[ForecasterDirectMultiVariate]</code> raised `TypeError: bad operand type for unary -: 'NoneType'` when `lags` was a dict with `None` for a series and `window_features` were used, and the hyperparameter searches discarded those candidates with a warning. ([#1608](https://github.com/skforecast/skforecast/pull/1608))
+
 *Categorical features*
 
 + <code>[ForecasterRecursiveMultiSeries]</code> gave wrong predictions, without a warning, with LightGBM, XGBoost or CatBoost when an exogenous variable of dtype `category` was not included in `categorical_features` (`None`, or a list without it) and its values were not its codes (for example, 10, 20, 30): the estimator was fitted with the codes and predicted with the values. Searches with <code>[OneStepAheadFold]</code> did not show it. ([#1548](https://github.com/skforecast/skforecast/pull/1548))
@@ -274,6 +276,8 @@ The main changes in this release are:
 *Probabilistic forecasting*
 
 + Fixed two issues in <code>[ConformalIntervalCalibrator]</code>. `fit` learned NaN correction factors, without a warning, for a series with a missing true value or bound (for example, a gap in the backtesting predictions), so `transform` returned all its intervals as NaN, and `fit_coverage_` counted those rows as outside the interval: they are now left out, and series without any complete row raise a `ValueError`. And `transform` truncated the calibrated bounds to integers when the bounds had an integer dtype. ([#1571](https://github.com/skforecast/skforecast/pull/1571))
+
++ The bootstrapping methods (`predict_bootstrapping`, `predict_interval`...) of <code>[ForecasterRecursive]</code> and <code>[ForecasterRecursiveMultiSeries]</code> passed the `transform` method of the window features a window that grew with each step. Custom classes that do not keep only the last values of their input gave wrong predictions without a warning; <code>[RollingFeatures]</code> was not affected. [User guide](../user_guides/window-features-and-custom-features.ipynb#create-your-custom-window-features) ([#1609](https://github.com/skforecast/skforecast/pull/1609))
 
 *Save and load*
 

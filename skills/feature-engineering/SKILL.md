@@ -200,7 +200,7 @@ The forecaster's `window_features` argument accepts **any object (or list of obj
 
 ```python
 def transform_batch(y: pd.Series) -> pd.DataFrame:
-    # Returns one row per training sample, indexed to align with y[max_window_size:]
+    # Returns one row per training sample, indexed to align with y[window_sizes:]
     ...
 ```
 
@@ -249,7 +249,7 @@ def transform_batch(y: pd.Series) -> pd.DataFrame:
 **Window sizes:**
 - Tie them to actual seasonality: hourly → 24, 168; daily → 7, 30; weekly → 4, 13, 52; monthly → 12.
 - Multi-scale usually wins: combine one short (reactive) and one long (trend) window — e.g. `stats=['mean', 'std', 'mean', 'std'], window_sizes=[7, 7, 30, 30]`.
-- Keep `max_window_size < ~25-30% of len(y_train)` to preserve enough training rows.
+- Keep the largest window `< ~25-30% of len(y_train)` to preserve enough training rows.
 
 **Practical recipe:**
 1. **Baseline**: lags only (from ACF/PACF) + calendar features if applicable. Measure via backtesting.

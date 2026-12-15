@@ -1932,7 +1932,7 @@ class ForecasterRecursive(ForecasterBase):
                     X[:, :n_lags] = last_window[neg_lags - remaining, :].T
             
             if has_window_features:
-                window_data = last_window[:-remaining, :]
+                window_data = last_window[i:-remaining, :]
                 # transform accepts 2D: (window_length, n_boot) -> (n_boot, n_stats)
                 # and concatenate along axis=1: (n_boot, total_window_features)
                 X[:, n_lags : exog_start] = np.concatenate(

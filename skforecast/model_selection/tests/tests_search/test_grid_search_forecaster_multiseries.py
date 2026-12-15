@@ -14,7 +14,7 @@ from sklearn.linear_model import Ridge
 from lightgbm import LGBMRegressor
 from skforecast.recursive import ForecasterRecursive, ForecasterRecursiveMultiSeries
 from skforecast.direct import ForecasterDirectMultiVariate
-from skforecast.preprocessing import reshape_series_wide_to_long
+from skforecast.preprocessing import RollingFeatures, reshape_series_wide_to_long
 from skforecast.model_selection import grid_search_forecaster_multiseries
 from skforecast.model_selection._split import TimeSeriesFold, OneStepAheadFold
 from sklearn.preprocessing import StandardScaler
@@ -269,6 +269,63 @@ def test_output_grid_search_forecaster_multiseries_ForecasterDirectMultiVariate_
         'alpha': np.array([0.01, 0.1, 1., 1., 0.1, 0.01])
         },
         index = pd.Index([0, 1, 2, 3, 4, 5], dtype='int64')
+    )
+
+    pd.testing.assert_frame_equal(results, expected_results)
+
+
+def test_output_grid_search_forecaster_multiseries_ForecasterDirectMultiVariate_lags_dict_with_None_and_window_features():
+    """
+    Test output of grid_search_forecaster_multiseries in ForecasterDirectMultiVariate
+    when `window_features` are used and `lags_grid` has dicts with None for one
+    series, the level ('l2': None) or another series ('l1': None). All the
+    candidates are evaluated, none is discarded.
+    """
+    forecaster = ForecasterDirectMultiVariate(
+                     estimator          = Ridge(random_state=123),
+                     level              = 'l1',
+                     lags               = 2,
+                     window_features    = RollingFeatures(stats=['mean'], window_sizes=3),
+                     steps              = 3,
+                     transformer_series = None
+                 )
+    cv = TimeSeriesFold(
+            initial_train_size = len(series_wide_range) - 12,
+            steps              = 3,
+            refit              = False,
+            fixed_train_size   = False
+         )
+    lags_grid = [{'l1': 2, 'l2': None}, {'l1': None, 'l2': 2}, 2]
+    param_grid = {'alpha': [0.1]}
+
+    results = grid_search_forecaster_multiseries(
+                  forecaster    = forecaster,
+                  series        = series_wide_range,
+                  param_grid    = param_grid,
+                  cv            = cv,
+                  metric        = 'mean_absolute_error',
+                  lags_grid     = lags_grid,
+                  return_best   = False,
+                  verbose       = False,
+                  show_progress = False
+              )
+
+    expected_results = pd.DataFrame({
+        'levels': [['l1'], ['l1'], ['l1']],
+        'lags': [{'l1': np.array([1, 2]), 'l2': None},
+                 np.array([1, 2]),
+                 {'l1': None, 'l2': np.array([1, 2])}],
+        'lags_label': [{'l1': np.array([1, 2]), 'l2': None},
+                       np.array([1, 2]),
+                       {'l1': None, 'l2': np.array([1, 2])}],
+        'params': [{'alpha': 0.1}, {'alpha': 0.1}, {'alpha': 0.1}],
+        'mean_absolute_error': np.array(
+            [0.20149162419120667, 0.20954569170951107, 0.21219224327402056]
+        ),
+        'n_evaluated': [12] * 3,
+        'alpha': np.array([0.1, 0.1, 0.1])
+        },
+        index = pd.Index([0, 1, 2], dtype='int64')
     )
 
     pd.testing.assert_frame_equal(results, expected_results)
