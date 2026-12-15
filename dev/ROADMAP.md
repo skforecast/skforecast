@@ -304,6 +304,7 @@ publicada (P1.1 de la sección 11) y hay que pasar `/release-note consolidate`.
 | BUG-ets-freeze-params | Con error o estacionalidad multiplicativos, `Ets` acepta niveles y predicciones no positivos: `backtesting_stats` con un `Ets` automático y `freeze_params=True` (por defecto) puede predecir -1e10. Desde la 0.27.0 | P1 | | S | El arreglo escrito en #1550 (`5f020a070`) empeora o rechaza 9 ajustes válidos: retirado de esa PR (2026-12-10). Propuesta en dos fases, por valorar. Remedio: `freeze_params=False` | [detalle](roadmap_detalle/BUG-ets-freeze-params.md); scripts en `dev/ets_freeze_params/` |
 | BUG-stats-last-window (antes HANDOFF-STATS-LW) | `ForecasterStats.fit(store_last_window=False)` y después `predict(last_window=...)`: `AttributeError: 'NoneType' object has no attribute 'name'` (el `rename` que añadió T6). Pasa con Arima y Sarimax | P2 | | S | Reproducido el 2026-11-19 | UTILS §5; R27 §5 (HANDOFF-STATS-LW) |
 | QW-ets-m-over-24-silent | `Ets(m=52)` (cualquier `m > 24`) ajusta sin avisar un modelo sin estacionalidad: en una serie semanal con estacionalidad anual selecciona `Ets(AAdN)` | P2 | | XS | Sin hacer. Escrito en `5f020a070` (`IgnoredArgumentWarning` en la selección automática, no con `seasonal=False`; docstring y skill) y retirado de #1550 el 2026-12-10 con BUG-ets-freeze-params, del mismo commit: va con él | Hallazgo H4 de la revisión del selector (`58e09f9:dev/forecaster_finder/REVISION.md`); ningún notebook de `docs/` usa `m > 24` (2026-12-01) |
+| QW-ets-seasonal-m1 | `Ets` con un modelo estacional (`'AAA'`, `'ANA'`...) y `m=1` (por defecto) ajusta sin avisar un modelo sin estacionalidad: el nombre dice `Ets(AAA)`, pero no hay estados estacionales y `'ANA'` predice igual que `'ANN'`. Es el caso de `Arima` que corrige #1605 | P2 | | XS | Visto el 2026-12-15 en una serie mensual. Falta ver la selección automática y elegir entre `ValueError` y aviso (propuesta, por valorar) | Reproducir: `Ets(model='ANA')` frente a `Ets(model='ANN')` con el `m` por defecto; conviene hacerlo con QW-ets-m-over-24-silent |
 | PERF-02 | Ajuste de Ets y Sarimax de 3 a 70 veces más lento con carga en la máquina | P3 | | S | Volver a medir: BUG-08 (#1425) cambió el escenario | R27 §4; R27-repro/PERF-02.py |
 | DEP-arima-dictstyle | `FutureWarning` sin versión desde la 0.22 (`_arima_base.py`) | P3 | D-ARIMA | S | Decisión pendiente D-ARIMA | R27 §6 |
 | PERF-arima-seasonal-kalman | Kalman de Arima estacional más rápido (14 ms por evaluación, 729 evaluaciones con n=5000 y m=24) | P4 | | L | | R27 §5; `402be62d6:dev/roadmap_0.27.0/work/lens_stats.md` |
@@ -475,8 +476,8 @@ que dice su fila.
   ISSUE-1508, BUG-01
   (solo un aviso), QW-01, BUG-ms-exog-none-bool (C2),
   BUG-backtesting-refit-skipfolds (tras D-SKIPFOLDS), BUG-02 (tras
-  D-BUG02, C6) y QW-ets-m-over-24-silent (XS; escrito en el commit de BUG-ets-freeze-params,
-  va con él).
+  D-BUG02, C6), QW-ets-m-over-24-silent (XS; escrito en el commit de BUG-ets-freeze-params,
+  va con él) y QW-ets-seasonal-m1 (XS; nivel propuesto, por revisar).
 - **Errores visibles:** BUG-stats-last-window, BUG-11, BUG-07, ISSUE-1509 (C2), QW-06 (C1),
   BUG-skops-tz-dst (C10), BUG-rnn-old-pickle (XS), BUG-rnn-short-exog (XS a S),
   MAINT-tensorflow (partes 1 y 2, en una PR; nivel propuesto, por revisar),
