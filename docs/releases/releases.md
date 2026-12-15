@@ -44,7 +44,7 @@ The main changes in this release are:
 
     + pandas 3: outputs use its default dtypes (`str` instead of `object` for text), and `tz_convert` drops calendar frequencies such as `'D'`, `'W'` or `'MS'`, so timezone-aware daily or weekly indexes need `freq='24h'` or `freq='168h'`. With <code>[ForecasterEquivalentDate]</code>, `offset=pd.offsets.Day(n)` on hourly timezone-aware data gives other predictions near a daylight saving time change, or a `ValueError` (`Cannot infer dst time` or `nonexistent time`): use `offset=24 * n`. See [pandas 2 and pandas 3](../faq/pandas-2-and-pandas-3.md).
 
-    + Saved forecasters: those saved with pandas 3 with `joblib`, `pickle` or `cloudpickle` and a `DatetimeIndex` do not load with pandas 2 (save them with `backend='skops'` to load them with pandas 2.3), and those saved with pandas 2 with these backends and a named time zone need `pytz` to load with pandas 3. Forecasters saved with numpy 1.x still load. A <code>[ForecasterFoundation]</code> is saved without the weights that its adapter loads: the machine where it is loaded needs the backend and the weights in its cache, or a connection to download them.
+    + Saved forecasters: those saved with pandas 3 with `joblib`, `pickle` or `cloudpickle` and a `DatetimeIndex` do not load with pandas 2 (save them with `backend='skops'` to load them with pandas 2.3), and those saved with pandas 2 with these backends and a named time zone need `pytz` to load with pandas 3. Forecasters saved with numpy 1.x still load. A <code>[ForecasterFoundation]</code> is saved without the weights that its adapter loads: the machine where it is loaded needs the backend and the weights in its cache, or a connection to download them. A model passed already loaded in `model` is not saved either: after loading, pass it again with `set_model` before predicting.
 
     + <code>[load_forecaster]</code>: with `backend='skops'`, `trusted=True` no longer trusts every type in the file, only those of a skforecast forecaster: pass your own functions and classes, or estimators of other libraries, in a list (`trusted=[...]`). `trusted` with another backend raises a `ValueError` (remove it), and `backend='skops'` requires skops 0.14 or later.
 
@@ -100,6 +100,8 @@ The main changes in this release are:
 + New argument `past_only_exog` in <code>[FoundationModel]</code> to declare the exogenous variables whose future values are not known in advance. Only their history is used, also in <code>[backtesting_foundation]</code> and <code>[bayesian_search_foundation]</code>, where every fold gives the model the future values of the columns that are not declared. [User guide](../user_guides/foundation-forecasting-models.ipynb#exogenous-variables-not-known-in-advance) ([#1591](https://github.com/skforecast/skforecast/pull/1591))
 
 + The `model` argument of <code>[FoundationModel]</code> also accepts the location of the weights: a local folder or checkpoint file, or a Hugging Face repository `'owner/name'`, loaded on the first `predict` (for example, `FoundationModel("autogluon/chronos-2-small", model="./chronos2-ft")`). A saved forecaster keeps the location, not the weights. ([#1606](https://github.com/skforecast/skforecast/pull/1606))
+
++ New method `set_model` in <code>[ForecasterFoundation]</code> and <code>[FoundationModel]</code> to replace the model passed in `model` (a loaded model, the location of the weights or `None`) keeping the parameters and the fit. A forecaster created with a loaded model is saved without it, with a <code>[SaveLoadSkforecastWarning]</code>: after loading, pass the model again with `set_model` before predicting. ([#1612](https://github.com/skforecast/skforecast/pull/1612))
 
 + New datasets in <code>[fetch_dataset]</code>: `europe_electricity_load`, hourly electricity load (MW) of Spain, Portugal, France, Italy and Germany from 2019 to 2025, with one column per country that flags its national public holidays; and `demo_multi_series` and `demo_multi_series_exog`, daily energy consumption of five buildings of the ASHRAE competition, of different lengths, and their exogenous variables, in long format. ([#1583](https://github.com/skforecast/skforecast/pull/1583))
 
@@ -301,7 +303,7 @@ The main changes in this release are:
 
 + <code>[ForecasterFoundation]</code> and <code>[bayesian_search_foundation]</code> discarded, without a warning, the model passed already loaded to <code>[FoundationModel]</code> (for example a fine-tuned model) and predicted with the weights of `model_id`. Their copies now share that model, without copying its weights, and two estimators sharing a TimesFM 2.5 model no longer use each other's compilation. ([#1601](https://github.com/skforecast/skforecast/pull/1601))
 
-+ <code>[ForecasterFoundation]</code> saved after `predict` stored the weights that the adapter had loaded (hundreds of MB, up to 1.3 GB), and saving failed with TimesFM 2.5 and T0, as did `copy.deepcopy` with T0. These weights are no longer saved nor copied: they are loaded again on the first `predict` after loading. A model passed in `model` is still saved. ([#1603](https://github.com/skforecast/skforecast/pull/1603))
++ <code>[ForecasterFoundation]</code> saved after `predict` stored the weights that the adapter had loaded (hundreds of MB, up to 1.3 GB), and saving failed with TimesFM 2.5 and T0, as did `copy.deepcopy` with T0. These weights are no longer saved nor copied: they are loaded again on the first `predict` after loading. A model passed in `model` is not saved either, and `copy.deepcopy` shares it: after loading, pass it again with `set_model`. ([#1603](https://github.com/skforecast/skforecast/pull/1603), [#1612](https://github.com/skforecast/skforecast/pull/1612))
 
 *Display in notebooks and console*
 
@@ -2607,6 +2609,7 @@ Version 0.4 has undergone a huge code refactoring. Main changes are related to i
 [MissingExogWarning]: ../api/exceptions.md#skforecast.exceptions.exceptions.MissingExogWarning
 [MissingValuesWarning]: ../api/exceptions.md#skforecast.exceptions.exceptions.MissingValuesWarning
 [ResidualsUsageWarning]: ../api/exceptions.md#skforecast.exceptions.exceptions.ResidualsUsageWarning
+[SaveLoadSkforecastWarning]: ../api/exceptions.md#skforecast.exceptions.exceptions.SaveLoadSkforecastWarning
 
 <!-- OLD -->
 [ForecasterAutoreg]: https://skforecast.org/0.13.0/api/forecasterautoreg

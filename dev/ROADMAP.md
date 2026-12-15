@@ -148,6 +148,7 @@ publicada (P1.1 de la sección 11) y hay que pasar `/release-note consolidate`.
 | FOUND-finetune-small | Cargar Chronos-2 con `Chronos2Pipeline.from_pretrained` (LoRA, probar con `peft`); comprobar que existe el `model_path` de `tabicl_config` y de `tabpfn_model_config` (el de `model` ya se comprueba, #1606) | P3 | | S | No empezado | Anexo A |
 | FOUND-gc-before-load | Llamar a `gc.collect()` antes de cargar pesos, en un único punto de carga de los adaptadores, para liberar las copias que un ciclo de referencias del backend retiene (TimesFM 2.5) al crear forecasters en bucle o al terminar una búsqueda | P3 | | S | No empezado. BUG-04 (#1601) unificó el atributo (`_model`), pero no creó un punto de carga común: siguen 13 cargadores. Unos 100 ms por carga; sin medir en GPU | [FOUND-gc-before-load](roadmap_detalle/FOUND-gc-before-load.md) |
 | FOUND-context-length-reload | Comprobar si TabICL y TabPFN-TS recargan pesos al cambiar `context_length` (hoy descartan el modelo) y, si es caro, no recargarlos, como FOUND-timesfm25-recompile (#1597, sección 13) | P3 | | S | No empezado. Sin medir. Prioridad propuesta, por valorar | |
+| FOUND-timesfm25-user-compile | TimesFM 2.5 con un modelo que el usuario pasa ya compilado: recompilar cuando su `forecast_config` no coincide con `context_length` y `forecast_config_kwargs`. Hoy un adaptador nuevo (un clon, o `set_model` tras cargar) usa la compilación del usuario si cubre `steps` | P3 (propuesta, por valorar) | | S | No empezado. Propuesta, por valorar: Joaquín lo dejó fuera de #1612 (2026-12-15). Hoy está documentado y fijado por un test | [detalle](roadmap_detalle/FOUND-timesfm25-user-compile.md) |
 | FOUND-plan-04 | TimesFM 2.5 y 3: helper de import, `timesfm>=3.0`, quitar `_TimesFMCompat`, "media" por "mediana", `padding_mode`, kwargs reservados | P3 | | S a M | No empezado. #1598 corrigió "media" por "mediana" salvo un comentario (T25-P2), y los dos adaptadores devuelven el punto junto a los cuantiles. Los kwargs reservados (T25-P4) solapan con FOUND-adapter-helpers | FAR `04_timesfm.md`; `TRIAJE.md` §4 |
 | FOUND-plan-05 | Chronos-2: mínimo `>=2.2`, contrato `cross_learning`, `pd.Categorical` numérica, `device_map` | P3 | | S a M | No empezado. Hay que volver a probarlo con `chronos-forecasting` 3.0.0 y replantear el mínimo (D12). Los kwargs reservados (CHR-P8) solapan con FOUND-adapter-helpers | FAR `05_chronos.md`; `TRIAJE.md` §5 |
 | FOUND-chronos3 | Soporte de Chronos-3 (`amazon/chronos-3-*`, cinco tamaños en el Hub desde el 2026-11-27; `Chronos3Pipeline` de `chronos-forecasting` 3.0.0). Hoy esos ids dan `ValueError`: el registro solo acepta los de Chronos-2 | P3 (propuesta, por valorar) | | S a M | Propuesta del 2026-12-12, por valorar. Sin estudiar el pipeline ni los pesos. Va seguida de FOUND-plan-05, que fija el mínimo de versión (D12) en el mismo módulo (C4) | FAR `TRIAJE.md` §5 y §12 |
@@ -158,14 +159,13 @@ publicada (P1.1 de la sección 11) y hay que pasar `/release-note consolidate`.
 | FOUND-plan-10-ci | Caché de los pesos de TabPFN en `foundation-backends.yml` (3.5), entrada `nori15` (3.6), README de `tools/foundation_compat` (3.7) | P3 | | S | No empezado. La issue #1578 ("no result" en el run programado) se cerró a mano el 2026-12-11; su causa probable sigue (el run programado toma la matriz de `main` y el código de `0.28.x`). La caché de TabPFN necesita antes decidir si su licencia lo permite | FAR `10_docs_ci.md`; `TRIAJE.md` §10 |
 | FOUND-plan-10-rerun | Repetir las comprobaciones 3.2 y 3.3 del plan 10 y reejecutar la guía de foundation cuando se fusionen los planes 04 a 09 (la reejecución de #1480 solo incluía el 01) | P3 | FOUND-plan-04 a 09 | S | Después de 04 a 09. La guía es hoy un compuesto de cuatro ejecuciones: el plan hay que replantearlo para 14 adaptadores. Al reejecutar, el repr guardado de las dos guías de foundation mostrará la línea `Past-only exogenous` (#1591) | FAR `10_docs_ci.md`; `TRIAJE.md` §10 |
 | DOC-foundation-custom-model | Explicar en una guía de usuario cómo usar pesos propios en `FoundationModel(model_id, model=...)`: un objeto ya cargado (#1601) o su ubicación (#1606), con `save_pretrained` y la ruta. Hoy solo están en docstrings, skills y release note | P3 | | S | No empezado; formato por decidir (Joaquín, 2026-12-13): una sección de la guía de foundation, con FOUND-plan-10-rerun, o una nueva, solo con Chronos-2 | |
-| QW-05 | Guardar o copiar un `ForecasterFoundation` (`save_forecaster`, `pickle`, `copy.deepcopy`) sin los pesos del backend: los que carga el adaptador (parte 1) y el modelo que pasa el usuario en `model` (parte 2) | P3 (P2 propuesto, por valorar) | | S | En curso: la parte 1 está hecha (#1603; el workflow de backends pasa con los 14 adaptadores). La parte 2 puede empezar: FOUND-adapter-arg está hecho (#1606) | [QW-05](roadmap_detalle/QW-05.md); R27 §2 |
 | GAP-foundation-backtesting-interval | `interval` en `backtesting_foundation` (hoy solo `quantiles`) | P3 | | S | No empezado, sin bloqueo desde BUG-06 (#1598). Llamaría a `predict_interval` y devolvería `pred, lower_bound, upper_bound`, como en ML. Falta decidir si excluye `quantiles`. Un float como `0.8` da el nivel `0.09999999999999998` | R27 §6 |
 | PERF-01 | `backtesting_foundation` llama al modelo una vez por fold aunque es zero-shot (3,4 veces más rápido con una serie, nada con 50) | P3 | | M | No empezado | R27 §4; R27-repro/PERF-01.py |
 | FOUND-adapter-helpers | Unificar código repetido y nombres internos en los adaptadores, sin cambiar la API pública: el aviso de covariables constantes (Timestral y TimeH2O), `_validate_predict_kwargs` (cinco copias), las ramas para un exog `pd.Series`, que nunca llega, y los nombres de los helpers de covariables | P3 (propuesta, por valorar) | | S | No empezado. Propuesta, por valorar (2026-12-01). Solapa con FOUND-plan-04 y 05 (C4) | [detalle](roadmap_detalle/FOUND-adapter-helpers.md) |
 | FOUND-ci-ideas | XC-7 (invariantes genéricas en el smoke), XC-12 (carril de CI con la versión mínima de cada backend), matriz del workflow generada desde `adapters.toml` | P4 | | S a M | Ideas sin plan propio | FAR `evidence/cross_cutting.md`; `10_docs_ci.md` §8 |
 | FOUND-t0-options | Opciones de `tfc-t0` que #1478 dejó en el valor por defecto: `symmetric_averaging`, `clip_nonnegative`, `snap_integers`, covariables HISTORICAL, `drop_constant_covariates` (T0-P8, D5) | P4 | | S | Pospuesto en #1478 | `91a8d2f13:dev/foundation_adapters_review/01_t0.md`; `evidence/t0/options_060.log` |
 | FOUND-suppress-warnings | `suppress_warnings` en `ForecasterFoundation.predict*` (hueco de consistencia con ML) | P4 | | S | No empezado | R27 §5 |
-| FOUND-skops | Guardar `ForecasterFoundation` con skops | P4 | QW-05 | S | Posible cuando el backend quede fuera del estado (parte 2 de QW-05) | R27 §5 |
+| FOUND-skops | Guardar `ForecasterFoundation` con skops | P4 | | S | Puede empezar: QW-05 está hecho (#1612) y el estado ya no lleva ningún backend. Sin comprobar si skops serializa el resto del estado | R27 §5 |
 
 ## 4. Backtesting, búsquedas, métricas y paralelización
 
@@ -515,9 +515,9 @@ orden de la subsección "Rendimiento y numpy interno".
   de STUDY-fit-insample-binning, si se hace, cambia la predicción in-sample de `fit`, así
   que va antes o después de MAINT-ms-fit-numpy-estimator, que toca ese `fit`, no a la vez
   (la parte ya fusionada, #1520, solo cambia `_validation.py` y no interfiere).
-- **C3. Foundation afinados:** BUG-04 (#1601), la parte 1 de QW-05 (#1603) y
-  FOUND-adapter-arg (#1606) están hechos. Quedan la parte 2 de QW-05 (y tras ella,
-  FOUND-skops) y FOUND-finetune-small.
+- **C3. Foundation afinados:** BUG-04 (#1601), QW-05 (#1603 y #1612) y
+  FOUND-adapter-arg (#1606) están hechos. Quedan FOUND-skops, que ya puede empezar, y
+  FOUND-finetune-small.
 - **C4. Planes de foundation:** FOUND-plan-02 (#1588, #1595 y #1600) y FOUND-plan-03
   (#1589) están hechos. Quedan, cada uno tras sus decisiones de D-FAR, 04, 05, 06 y 09
   en cualquier orden, y 07 antes de 08 (MAINT-numpy-timedelta-warning
@@ -1301,7 +1301,7 @@ Se vacía al publicar la 0.28.0. Todo fusionado en `0.28.x`.
   `context_length`) y retira QW-foundation-preloaded-clone, porque el modelo ya no se
   descarta sin aviso. Con Chronos-2 small afinado, el forecaster predice con el modelo
   afinado (diferencia 0,0) y una búsqueda de 3 trials no carga pesos; el workflow de
-  backends pasa con los 14 (2026-12-14). Lo que queda: QW-05, FOUND-gc-before-load,
+  backends pasa con los 14 (2026-12-14). Lo que queda: FOUND-gc-before-load,
   FOUND-context-length-reload (TabICL y TabPFN-TS descartan el modelo del usuario al
   cambiar `context_length`, con aviso) y DOC-foundation-custom-model.
 - FOUND-adapter-arg: #1606. Con otro diseño que el del anexo A: sin argumento `adapter`,
@@ -1314,7 +1314,7 @@ Se vacía al publicar la 0.28.0. Todo fusionado en `0.28.x`.
   con el forecaster, no los pesos. Incluye dos puntos de FOUND-finetune-small (comprobar
   la ruta en TabICL y TS-ICL, y exponer `model_path` de TS-ICL). Smoke test nuevo con los
   pesos de la caché local; el workflow de backends pasa con los 14 (2026-12-15). Lo que
-  queda: la parte 2 de QW-05, DOC-foundation-custom-model y FOUND-finetune-small.
+  queda: DOC-foundation-custom-model y FOUND-finetune-small.
 - BUG-dmv-lags-none-window-features: #1608. `ForecasterDirectMultiVariate` predice con `None`
   para una serie en el dict de `lags` y `window_features`, también si esa serie es `level`;
   antes daba `TypeError` y las búsquedas descartaban el candidato. Las predicciones de las
@@ -1338,6 +1338,20 @@ Se vacía al publicar la 0.28.0. Todo fusionado en `0.28.x`.
   con estimadores de terceros. Con la 1.10, las métricas de scikit-learn se calculan con el
   dtype de las predicciones (float32 con XGBoost; diferencia medida, 1,4e-7). Windows y
   Python 3.13, sin comprobar.
+- QW-05: #1603 y #1612. Un `ForecasterFoundation` guardado (`save_forecaster`, `pickle`,
+  `joblib`) no lleva ningún backend: ni los pesos que carga el adaptador (#1603), que se
+  vuelven a cargar en el primer `predict`, ni el modelo que el usuario pasa en `model`
+  (#1612). En ese caso avisa al guardar y al cargar, `predict` y
+  `bayesian_search_foundation` dan `ValueError`, y el modelo se vuelve a pasar con el
+  método nuevo `set_model`, sin volver a hacer `fit`. `copy.deepcopy` y `copy.copy`
+  comparten el modelo del usuario con la copia, como el clon. Con Chronos-2 small, el
+  fichero pasa de 111,8 MB a 0,005 MB y `copy.deepcopy`, de 0,036 s a 0,0003 s; T0 ya se
+  puede guardar y copiar. `save_forecaster` escribe en un fichero temporal, así que un
+  fallo no deja un fichero a medias ni borra el anterior (#1603). Un pickle de la 0.27
+  con un modelo propio en `pipeline` o `module` se trata como cargado por el adaptador:
+  al volver a guardarlo pierde el modelo sin aviso. El workflow de backends pasa con los
+  14 adaptadores sobre la rama de #1612, con el smoke test nuevo (2026-12-15). Lo que
+  queda: FOUND-skops, FOUND-timesfm25-user-compile y DOC-foundation-custom-model.
 
 ---
 

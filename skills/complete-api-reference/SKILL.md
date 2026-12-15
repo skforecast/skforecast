@@ -72,6 +72,6 @@ Full constructor and method signatures for all public skforecast classes and
 functions, split by domain:
 
 - **Forecaster constructors**: See [references/forecaster-constructors.md](references/forecaster-constructors.md)
-- **Forecaster methods** (`fit()`, `predict()`, `predict_interval()`, `predict_quantiles()`, `predict_dist()`, `set_params()`, `set_lags()`, `set_out_sample_residuals()`, availability matrix): See [references/forecaster-methods.md](references/forecaster-methods.md)
+- **Forecaster methods** (`fit()`, `predict()`, `predict_interval()`, `predict_quantiles()`, `predict_dist()`, `set_params()`, `set_lags()`, `set_model()`, `set_out_sample_residuals()`, availability matrix): See [references/forecaster-methods.md](references/forecaster-methods.md)
 - **Backtesting, search, cross-validation, feature selection**: See [references/model-selection-signatures.md](references/model-selection-signatures.md)
 - **Drift detection and preprocessing**: See [references/preprocessing-signatures.md](references/preprocessing-signatures.md)

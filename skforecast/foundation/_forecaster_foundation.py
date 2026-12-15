@@ -1158,6 +1158,37 @@ class ForecasterFoundation:
         self.estimator.set_params(**params)
         self.is_fitted = False
 
+    def set_model(self, model: object | None) -> None:
+        """
+        Set the backend object, or the location of the weights, that the
+        estimator uses, as the `model` argument of `FoundationModel` does.
+        The parameters and the fit are kept, so a fitted forecaster stays
+        fitted.
+
+        Use it after loading a forecaster that was saved with a backend
+        object in `model`: that object is not saved, and `predict` raises an
+        error until it is passed again.
+
+        Parameters
+        ----------
+        model : object, str, pathlib.Path, None
+            Backend object already loaded by the user, location of the
+            weights (a local folder or checkpoint file, or a Hugging Face
+            repository), or `None` to let the adapter load the weights of
+            `model_id`. See the `model` argument of `FoundationModel`.
+
+        Returns
+        -------
+        None
+
+        Notes
+        -----
+        **New in version 0.28.0**
+
+        """
+
+        self.estimator.set_model(model)
+
     def summary(self) -> None:
         """
         Show forecaster information.

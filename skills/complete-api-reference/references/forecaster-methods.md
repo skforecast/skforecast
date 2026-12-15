@@ -10,7 +10,7 @@ Method signatures for every skforecast forecaster, plus the availability matrix.
 - predict_quantiles()
 - predict_dist()
 - set_out_sample_residuals()
-- set_params() and set_lags()
+- set_params(), set_lags() and set_model()
 - Method availability matrix
 
 ## Forecaster Methods: fit()
@@ -433,7 +433,7 @@ forecaster.set_out_sample_residuals(
 #                    ForecasterStats
 ```
 
-## Forecaster Methods: set_params() and set_lags()
+## Forecaster Methods: set_params(), set_lags() and set_model()
 
 ```python
 # set_params: available in all forecasters
@@ -453,6 +453,13 @@ forecaster.set_lags(
 ) -> None
 # ForecasterDirectMultiVariate also accepts dict[str, int | list]
 # ForecasterRnn: set_lags() exists but is a no-op for API consistency
+
+# set_model: ForecasterFoundation only. Replaces the `model` of its
+# FoundationModel and keeps the parameters and the fit. Needed after loading
+# a forecaster saved with a model object in `model`, which is not saved
+forecaster.set_model(
+    model                    # object | str | pathlib.Path | None (required)
+) -> None
 ```
 
 ## Method Availability Matrix
@@ -466,6 +473,7 @@ forecaster.set_lags(
 | `predict_proba()` | — | — | — | — | — | — | — | — | ✓ |
 | `set_params()` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `set_lags()` | ✓ | ✓ | ✓ | ✓ | — | ✓* | — | — | ✓ |
+| `set_model()` | — | — | — | — | ✓ | — | — | — | — |
 | `set_out_sample_residuals()` | ✓ | ✓ | ✓ | ✓ | — | ✓ | — | ✓ | — |
 
 > ✓ = supported, — = not available, ✓* = exists but is a no-op

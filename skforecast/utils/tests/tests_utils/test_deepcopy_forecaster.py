@@ -1,5 +1,6 @@
 # Unit test deepcopy_forecaster
 # ==============================================================================
+import pickle
 import warnings
 import pytest
 import numpy as np
@@ -16,7 +17,7 @@ from skforecast.direct import ForecasterDirect
 from skforecast.direct import ForecasterDirectMultiVariate
 from skforecast.stats import Arima
 from skforecast.foundation import ForecasterFoundation, FoundationModel
-from skforecast.exceptions import IgnoredArgumentWarning
+from skforecast.exceptions import IgnoredArgumentWarning, SaveLoadSkforecastWarning
 
 
 # Fixtures
@@ -558,4 +559,25 @@ def test_deepcopy_forecaster_foundation_keeps_the_location_of_the_weights():
     forecaster_copy = deepcopy_forecaster(forecaster)
 
     assert forecaster_copy.estimator.adapter._model_path == "my-user/my-chronos"
+    assert forecaster_copy.estimator.adapter._model is None
+
+
+def test_deepcopy_forecaster_foundation_keeps_the_type_of_a_model_not_restored():
+    """
+    Test that the copy of a ForecasterFoundation loaded without the model
+    passed by the user in `model` keeps the type of that model, without
+    warnings, so that the copy does not load the weights of `model_id`.
+    """
+    forecaster = ForecasterFoundation(
+        estimator=FoundationModel("autogluon/chronos-2-small", model=[1.0, 2.0])
+    )
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", category=SaveLoadSkforecastWarning)
+        forecaster_loaded = pickle.loads(pickle.dumps(forecaster))
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        forecaster_copy = deepcopy_forecaster(forecaster_loaded)
+
+    assert forecaster_copy.estimator._user_model_type == "builtins.list"
     assert forecaster_copy.estimator.adapter._model is None

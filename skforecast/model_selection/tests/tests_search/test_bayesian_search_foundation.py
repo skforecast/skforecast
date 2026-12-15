@@ -2,6 +2,8 @@
 # ==============================================================================
 import os
 import re
+import pickle
+import warnings
 import pytest
 import numpy as np
 import pandas as pd
@@ -12,7 +14,7 @@ from unittest.mock import patch
 import optuna
 from tqdm import tqdm
 
-from skforecast.exceptions import IgnoredArgumentWarning
+from skforecast.exceptions import IgnoredArgumentWarning, SaveLoadSkforecastWarning
 from skforecast.foundation import ForecasterFoundation, FoundationModel
 from skforecast.foundation._adapters import ChronosAdapter
 from skforecast.model_selection import (
@@ -1020,6 +1022,40 @@ def test_bayesian_search_foundation_ValueError_when_past_only_exog_not_in_exog()
             search_space=search_space,
             metric="mean_absolute_error",
             exog=exog,
+            n_trials=2,
+            return_best=False,
+            show_progress=False,
+        )
+
+
+def test_bayesian_search_foundation_ValueError_when_the_model_of_the_user_was_not_saved():
+    """
+    Test that a forecaster loaded without the model passed by the user in
+    `model` raises ValueError before the search starts, instead of skipping
+    every trial.
+    """
+    forecaster = make_forecaster()
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", category=SaveLoadSkforecastWarning)
+        forecaster = pickle.loads(pickle.dumps(forecaster))
+    cv = TimeSeriesFold(steps=5, initial_train_size=40)
+
+    def search_space(trial):
+        return {
+            "context_length": trial.suggest_categorical("context_length", [24, 48])
+        }
+
+    err_msg = re.escape(
+        "was not saved, so this FoundationModel cannot predict. Pass it again "
+        "with `set_model(model)`"
+    )
+    with pytest.raises(ValueError, match=err_msg):
+        bayesian_search_foundation(
+            forecaster=forecaster,
+            series=y,
+            cv=cv,
+            search_space=search_space,
+            metric="mean_absolute_error",
             n_trials=2,
             return_best=False,
             show_progress=False,

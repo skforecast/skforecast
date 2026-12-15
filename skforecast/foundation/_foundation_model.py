@@ -20,6 +20,7 @@ from ..exceptions import (
     InputTypeWarning,
     MissingExogWarning,
     MissingValuesWarning,
+    SaveLoadSkforecastWarning,
 )
 from ._utils import (
     _is_local_path,
@@ -144,9 +145,14 @@ class FoundationModel:
         (such as the estimator of `ForecasterFoundation` and the copies of
         the hyperparameter search) share the same object, without copying
         the weights, and its PyTorch module (the object itself or its
-        `model` attribute) is set to evaluation mode before predicting. A
+        `model` attribute) is set to evaluation mode before predicting.
+        `copy.deepcopy` also shares the object with the copy. A
         `set_params` call that resets the backend discards it with a
-        warning. Keyword-only argument.
+        warning. The object is not saved with the forecaster
+        (`save_forecaster`, pickle), which issues a
+        `SaveLoadSkforecastWarning` when it is saved and when it is loaded:
+        after loading, `predict` raises an error until the model is passed
+        again with `set_model`. Keyword-only argument.
 
         A `str` or `pathlib.Path` is the location of the weights to load
         instead of those of `model_id`: a local folder or checkpoint file,
@@ -163,8 +169,9 @@ class FoundationModel:
         passed in `model` (before, they loaded the weights of `model_id`),
         and Chronos-2 and Moirai-2 take that object in `model` instead of
         `pipeline` and `module`, which are deprecated. The weights loaded by
-        the adapter are no longer saved with the forecaster. `model` also
-        accepts the location of the weights.
+        the adapter are no longer saved with the forecaster, and neither is
+        the object passed in `model`, which `copy.deepcopy` shares instead of
+        copying. `model` also accepts the location of the weights.
     past_only_exog : str, list, default None
         Names of the exogenous variables whose future values are not known
         in advance (past-only covariates), for example a sensor reading or
@@ -416,10 +423,11 @@ class FoundationModel:
     """
 
     # NOTE: Class-level defaults, so that models saved with a version without
-    # `past_only_exog` or `_user_model` still have the attributes when they
-    # are loaded.
+    # `past_only_exog`, `_user_model` or `_user_model_type` still have the
+    # attributes when they are loaded.
     past_only_exog = None
     _user_model = None
+    _user_model_type = None
 
     def __init__(
         self,
@@ -438,6 +446,7 @@ class FoundationModel:
             _check_model_repo(self._model_path, adapter_cls)
 
         self._user_model               = self.adapter._model
+        self._user_model_type          = None
         self.past_only_exog            = past_only_exog
         self.index_type_               = None
         self.index_freq_               = None
@@ -521,6 +530,27 @@ class FoundationModel:
             return user_model
 
         return self._model_path
+
+    def _check_model_restored(self) -> None:
+        """
+        Raise an error if this object was loaded without the backend object
+        that the user had passed in `model` and it has not been passed again
+        with `set_model`.
+
+        Returns
+        -------
+        None
+
+        """
+
+        if self._user_model_type is not None:
+            raise ValueError(
+                f"The model passed in `model` ({self._user_model_type}) was "
+                f"not saved, so this FoundationModel cannot predict. Pass it "
+                f"again with `set_model(model)` (`forecaster.set_model(model)` "
+                f"in a ForecasterFoundation), or call `set_model(None)` to use "
+                f"the weights of `model_id`."
+            )
 
     @property
     def _model_path(self) -> str | None:
@@ -1518,6 +1548,8 @@ class FoundationModel:
 
         """
 
+        self._check_model_restored()
+
         if not self.is_fitted and context is None:
             raise ValueError(
                 "Call `fit` before `predict`, or pass `context`."
@@ -1922,6 +1954,10 @@ class FoundationModel:
         passed: the copy loads its own weights on its first `predict`, from
         the location passed in `model` if there is one.
 
+        The copy of an object loaded without the backend object that the
+        user had passed in `model` cannot predict either, until that object
+        is passed again with `set_model`.
+
         """
 
         adapter_params = {
@@ -1930,41 +1966,168 @@ class FoundationModel:
         }
         model = type(self)(**adapter_params, model=self._get_model_arg())
         model.past_only_exog = clone(self.past_only_exog, safe=False)
+        model._user_model_type = self._user_model_type
 
         return model
 
-    def __getstate__(self) -> dict:
+    def _state_without_backend(self) -> dict:
         """
-        Return the state to pickle, without the weights loaded by the adapter.
+        Attributes of the object without its backend: neither the one loaded
+        by the adapter nor the object passed by the user in `model`.
 
         Returns
         -------
         state : dict
-            Attributes of the object. If the adapter loaded its own backend,
-            the adapter is replaced by a shallow copy with `_model` set to
-            `None`, so that the weights are loaded again on the first
-            `predict` after loading.
-
-        Notes
-        -----
-        The object keeps its backend and predicts without loading the weights
-        again. The backend object passed by the user in `model` is kept. If
-        `model` is the location of the weights, the location is kept and the
-        weights loaded from it are not: they are loaded again from that
-        location.
-        `copy.deepcopy` also uses this state, so a deep copy loads the weights
-        of the adapter on its first `predict`.
+            Copy of the attributes of the object with `_user_model` set to
+            `None`. If the adapter holds a backend, the adapter is replaced
+            by a shallow copy with `_model` set to `None`.
 
         """
 
-        user_model = self._get_user_model()
         state = self.__dict__.copy()
-        if user_model is None and self.adapter._model is not None:
+        state["_user_model"] = None
+        if self.adapter._model is not None:
             adapter = copy.copy(self.adapter)
             adapter._model = None
             state["adapter"] = adapter
 
         return state
+
+    def __getstate__(self) -> dict:
+        """
+        Return the state to pickle, without the backend.
+
+        Returns
+        -------
+        state : dict
+            Attributes of the object without the backend (see
+            `_state_without_backend`). If the backend is the object passed by
+            the user in `model`, its type is stored in `_user_model_type`.
+
+        Notes
+        -----
+        The object keeps its backend and predicts without loading the weights
+        again. The weights loaded by the adapter are loaded again on the
+        first `predict` after loading; if `model` is the location of the
+        weights, the location is kept and they are loaded from it. The
+        backend object passed by the user in `model` cannot be loaded again:
+        a `SaveLoadSkforecastWarning` is issued, and the object loaded from
+        this state raises an error in `predict` until the model is passed
+        again with `set_model`.
+        `copy.copy` and `copy.deepcopy` do not use this state (see
+        `__copy__` and `__deepcopy__`).
+
+        """
+
+        user_model = self._get_user_model()
+        state = self._state_without_backend()
+        if user_model is not None:
+            state["_user_model_type"] = (
+                f"{type(user_model).__module__}.{type(user_model).__qualname__}"
+            )
+
+        if state.get("_user_model_type") is not None:
+            warnings.warn(
+                f"The model passed in `model` of FoundationModel "
+                f"({state['_user_model_type']}) is not saved with it. After "
+                f"loading, pass the model again with `set_model` before "
+                f"predicting. To save it, write the model to disk (for "
+                f"example with its `save_pretrained` method) and pass that "
+                f"location in `model`: the location is saved and the weights "
+                f"are loaded from it.",
+                SaveLoadSkforecastWarning
+            )
+
+        return state
+
+    def __setstate__(self, state: dict) -> None:
+        """
+        Restore the state of a pickled object.
+
+        Parameters
+        ----------
+        state : dict
+            Attributes of the object, as returned by `__getstate__`.
+
+        Returns
+        -------
+        None
+
+        Notes
+        -----
+        If the object was saved without the backend object that the user had
+        passed in `model`, a `SaveLoadSkforecastWarning` is issued.
+
+        """
+
+        # NOTE: A backend saved with skforecast 0.27 (`_pipeline` of Chronos-2
+        # and `_module` of Moirai-2, which their adapters move to `_model`)
+        # comes without `_user_model`, so it cannot be told apart from one
+        # loaded by the adapter and is treated as such: it is used after
+        # loading, and it is not saved again.
+        self.__dict__.update(state)
+
+        if self._user_model_type is not None:
+            warnings.warn(
+                f"This FoundationModel was saved without the model passed in "
+                f"`model` ({self._user_model_type}). Before predicting, pass "
+                f"the model again with `set_model`, or the location of its "
+                f"weights if they were written to disk: `predict` raises an "
+                f"error until then.",
+                SaveLoadSkforecastWarning
+            )
+
+    def __deepcopy__(self, memo: dict) -> FoundationModel:
+        """
+        Create a deep copy that shares the backend object passed by the user
+        in `model`, as `sklearn.base.clone` does.
+
+        Parameters
+        ----------
+        memo : dict
+            Objects already copied by `copy.deepcopy`.
+
+        Returns
+        -------
+        model : FoundationModel
+            Copy of the object, with the same parameters and context.
+
+        Notes
+        -----
+        The weights are never copied. The backend object passed by the user
+        in `model` is assigned to the copy once the rest of the state is
+        copied, so any other reference to it in the object being copied
+        follows the usual rules of `copy.deepcopy`. A backend loaded by the
+        adapter is left out: the copy loads its own weights on its first
+        `predict`.
+
+        """
+
+        user_model = self._get_user_model()
+        model = type(self).__new__(type(self))
+        memo[id(self)] = model
+        model.__dict__.update(copy.deepcopy(self._state_without_backend(), memo))
+        if user_model is not None:
+            model._user_model = user_model
+            model.adapter._model = user_model
+
+        return model
+
+    def __copy__(self) -> FoundationModel:
+        """
+        Create a shallow copy, which shares the adapter and its backend.
+
+        Returns
+        -------
+        model : FoundationModel
+            New object with the same attributes.
+
+        """
+
+        model = type(self).__new__(type(self))
+        model.__dict__.update(self.__dict__)
+
+        return model
 
     def set_params(self, **params) -> FoundationModel:
         """
@@ -2062,5 +2225,57 @@ class FoundationModel:
         self.adapter.context_          = None
         self.adapter.context_exog_     = None
         self.adapter.is_fitted         = False
+
+        return self
+
+    def set_model(self, model: object | None) -> FoundationModel:
+        """
+        Set the backend object, or the location of the weights, that the
+        adapter uses, as the `model` argument of the constructor does. The
+        parameters and the context stored by `fit` are kept, so a fitted
+        FoundationModel stays fitted.
+
+        Use it to pass again the model of a FoundationModel that was saved
+        with a backend object in `model`: that object is not saved, and
+        `predict` raises an error until it is passed again.
+
+        Parameters
+        ----------
+        model : object, str, pathlib.Path, None
+            Backend object already loaded by the user, location of the
+            weights (a local folder or checkpoint file, or a Hugging Face
+            repository), or `None` to let the adapter load the weights of
+            `model_id`. See the `model` argument of the constructor.
+
+        Returns
+        -------
+        self : FoundationModel
+            The same object with the new model.
+
+        Notes
+        -----
+        The adapter is created again with its current parameters and the new
+        `model`, so the backend in use, and what the adapter derived from it,
+        is discarded. A location is validated as in the constructor: a local
+        path that does not exist raises a `FileNotFoundError`, and a
+        repository of another adapter, or a location together with a
+        parameter that also selects the weights, raises a `ValueError`. In
+        that case the object is left unchanged.
+
+        Copies made before (`sklearn.base.clone`, `copy.deepcopy`) keep the
+        model they had.
+
+        **New in version 0.28.0**
+
+        """
+
+        adapter = type(self)(**self.adapter.get_params(), model=model).adapter
+        adapter.context_      = self.adapter.context_
+        adapter.context_exog_ = self.adapter.context_exog_
+        adapter.is_fitted     = self.adapter.is_fitted
+
+        self.adapter          = adapter
+        self._user_model      = adapter._model
+        self._user_model_type = None
 
         return self

@@ -1,15 +1,19 @@
 # Unit test predict FoundationModel
 # ==============================================================================
 import re
+import pickle
 import warnings
 import pytest
 import numpy as np
 import pandas as pd
+from sklearn.base import clone
 from skforecast.exceptions import (
     IgnoredArgumentWarning,
     MissingExogWarning,
     MissingValuesWarning,
+    SaveLoadSkforecastWarning,
 )
+from skforecast.foundation._adapters import ChronosAdapter
 from skforecast.foundation._foundation_model import FoundationModel
 from .fixtures_adapters import y, data, y_dict, FakeTrainableModule
 from .fixtures_chronos import FakePipeline
@@ -31,6 +35,38 @@ def test_predict_ValueError_when_not_fitted_and_no_context():
     err_msg = re.escape("Call `fit` before `predict`, or pass `context`.")
     with pytest.raises(ValueError, match=err_msg):
         m.predict(steps=5)
+
+
+def test_predict_ValueError_when_the_model_passed_by_the_user_was_not_saved(
+    monkeypatch
+):
+    """
+    Test that predict raises ValueError in a model loaded without the
+    backend object passed by the user in `model`, and in its clones, instead
+    of loading the weights of `model_id`.
+    """
+    load_calls = []
+    monkeypatch.setattr(
+        ChronosAdapter, "_load_pipeline", lambda self: load_calls.append(self)
+    )
+    m = FoundationModel("autogluon/chronos-2-small", model=FakePipeline())
+    m.fit(series=y)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", category=SaveLoadSkforecastWarning)
+        loaded = pickle.loads(pickle.dumps(m))
+
+    backend_type = f"{FakePipeline.__module__}.FakePipeline"
+    err_msg = re.escape(
+        f"The model passed in `model` ({backend_type}) was not saved, so this "
+        f"FoundationModel cannot predict. Pass it again with `set_model(model)` "
+        f"(`forecaster.set_model(model)` in a ForecasterFoundation), or call "
+        f"`set_model(None)` to use the weights of `model_id`."
+    )
+    for model in (loaded, clone(loaded)):
+        with pytest.raises(ValueError, match=err_msg):
+            model.predict(steps=5, context=y)
+
+    assert load_calls == []
 
 
 @pytest.mark.parametrize(
