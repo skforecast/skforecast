@@ -863,3 +863,39 @@ def test_TimesFM25Adapter_load_model_ImportError_when_timesfm_not_installed():
             del sys.modules["timesfm"]
         else:
             sys.modules["timesfm"] = original
+
+
+# Tests TimesFM25Adapter._load_model with the location of the weights in `model`
+# ==============================================================================
+@pytest.mark.parametrize("location", ["folder", "repository"], ids=lambda x: x)
+def test_TimesFM25Adapter_load_model_loads_the_weights_from_the_location_in_model(
+    monkeypatch, tmp_path, location
+):
+    """
+    Test that _load_model loads the weights from the local folder or the
+    Hugging Face repository passed in `model` instead of `model_id`.
+    """
+    if location == "folder":
+        weights = tmp_path / "weights"
+        weights.mkdir()
+        model = str(weights)
+    else:
+        model = "my-user/my-finetuned-model"
+
+    loaded_from = []
+
+    class FakeTimesFMBase(FakeTimesFM25Model):
+        @classmethod
+        def from_pretrained(cls, source):
+            loaded_from.append(source)
+            return cls()
+
+    mock_timesfm = types.ModuleType("timesfm")
+    mock_timesfm.TimesFM_2p5_200M_torch = FakeTimesFMBase
+    monkeypatch.setitem(sys.modules, "timesfm", mock_timesfm)
+
+    adapter = TimesFM25Adapter("google/timesfm-2.5-200m-pytorch", model=model)
+    adapter._load_model()
+
+    assert loaded_from == [model]
+    assert isinstance(adapter._model, FakeTimesFMBase)

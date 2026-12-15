@@ -874,3 +874,41 @@ def test_TimesFM3Adapter_load_model_ImportError_when_timesfm_not_installed_no_Li
             del sys.modules["timesfm"]
         else:
             sys.modules["timesfm"] = original
+
+
+# Tests TimesFM3Adapter._load_model with the location of the weights in `model`
+# ==============================================================================
+@pytest.mark.parametrize("location", ["folder", "repository"], ids=lambda x: x)
+def test_TimesFM3Adapter_load_model_loads_the_weights_from_the_location_passed_in_model(
+    monkeypatch, tmp_path, location
+):
+    """
+    Test that _load_model loads the weights from the local folder or the
+    Hugging Face repository passed in `model` instead of `model_id`, with the
+    LicenseWarning of the base model, `model_id`.
+    """
+    if location == "folder":
+        weights = tmp_path / "weights"
+        weights.mkdir()
+        model = str(weights)
+    else:
+        model = "my-user/my-finetuned-model"
+
+    loaded_from = []
+
+    class RecordingForecaster(FakeTimesFM3Forecaster):
+        @classmethod
+        def from_pretrained(cls, source, device=None, **kwargs):
+            loaded_from.append(source)
+            return cls()
+
+    mock_timesfm = types.ModuleType("timesfm")
+    mock_timesfm.TimesFM3Forecaster = RecordingForecaster
+    monkeypatch.setitem(sys.modules, "timesfm", mock_timesfm)
+
+    adapter = TimesFM3Adapter("google/timesfm-3.0-pytorch", model=model, device="cpu")
+    with pytest.warns(LicenseWarning, match="google/timesfm-3.0-pytorch"):
+        adapter._load_model()
+
+    assert loaded_from == [model]
+    assert isinstance(adapter._model, RecordingForecaster)

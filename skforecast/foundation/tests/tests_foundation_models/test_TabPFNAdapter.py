@@ -915,3 +915,102 @@ def test_TabPFNAdapter_used_by_FoundationModel():
     from skforecast.foundation import FoundationModel
     fm = FoundationModel("priorlabs/tabpfn-ts")
     assert isinstance(fm.adapter, TabPFNAdapter)
+
+
+# Tests TabPFNAdapter with the checkpoint file in `model`
+# ==============================================================================
+def test_TabPFNAdapter_ValueError_when_model_location_cannot_be_used(tmp_path):
+    """
+    Test that TabPFNAdapter raises a ValueError when the checkpoint file
+    passed in `model` is used with `mode='client'` or `tabpfn_model_config`
+    also sets `model_path`, at construction and in set_params.
+    """
+    checkpoint = tmp_path / "tabpfn.ckpt"
+    checkpoint.write_bytes(b"")
+
+    err_msg = re.escape(
+        f"The checkpoint file passed in `model` ('{checkpoint}') can only be "
+        f"used with `mode='local'`: in `mode='client'` the model runs on the "
+        f"Prior Labs servers."
+    )
+    with pytest.raises(ValueError, match=err_msg):
+        TabPFNAdapter("priorlabs/tabpfn-ts", model=str(checkpoint), mode="client")
+    adapter = TabPFNAdapter("priorlabs/tabpfn-ts", model=str(checkpoint))
+    with pytest.raises(ValueError, match=err_msg):
+        adapter.set_params(mode="client")
+    assert adapter.mode == "local"
+
+    err_msg = re.escape(
+        f"The weights are loaded from the location passed in `model` "
+        f"('{checkpoint}'), so `tabpfn_model_config` cannot also set "
+        f"['model_path']. Remove them from `tabpfn_model_config`."
+    )
+    with pytest.raises(ValueError, match=err_msg):
+        TabPFNAdapter(
+            "priorlabs/tabpfn-ts",
+            model=str(checkpoint),
+            tabpfn_model_config={"model_path": "other.ckpt"},
+        )
+    with pytest.raises(ValueError, match=err_msg):
+        adapter.set_params(tabpfn_model_config={"model_path": "other.ckpt"})
+    assert adapter.tabpfn_model_config == {}
+
+
+def test_TabPFNAdapter_load_model_forwards_the_checkpoint_file_passed_in_model(
+    monkeypatch, tmp_path
+):
+    """
+    Test that _load_model forwards the checkpoint file passed in `model` to
+    the TabPFN regressor as `model_path`, keeping the rest of
+    `tabpfn_model_config` and without modifying it.
+    """
+    checkpoint = tmp_path / "tabpfn.ckpt"
+    checkpoint.write_bytes(b"")
+
+    class FakeTabPFNMode:
+        LOCAL = "local"
+        CLIENT = "client"
+
+    fake_module = types.ModuleType("tabpfn_time_series")
+    fake_module.TabPFNMode = FakeTabPFNMode
+    fake_module.TabPFNTSPipeline = FakeTabPFNTSPipeline
+    monkeypatch.setitem(sys.modules, "tabpfn_time_series", fake_module)
+
+    adapter = TabPFNAdapter(
+        "priorlabs/tabpfn-ts",
+        model=str(checkpoint),
+        tabpfn_model_config={"device": "cpu"},
+    )
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", category=LicenseWarning)
+        adapter._load_model()
+
+    assert adapter._model.tabpfn_model_config == {
+        "device": "cpu", "model_path": str(checkpoint)
+    }
+    assert adapter.tabpfn_model_config == {"device": "cpu"}
+
+
+def test_TabPFNAdapter_predict_FileNotFoundError_when_the_checkpoint_file_is_deleted(
+    tmp_path
+):
+    """
+    Test that predict checks that the checkpoint file passed in `model` still
+    exists before every call, also once the pipeline is loaded, since TabPFN
+    reads the file again in every call and would download the default
+    checkpoint to that path.
+    """
+    checkpoint = tmp_path / "tabpfn.ckpt"
+    checkpoint.write_bytes(b"")
+    adapter = TabPFNAdapter("priorlabs/tabpfn-ts", model=str(checkpoint))
+    adapter._model = FakeTabPFNTSPipeline()
+    adapter.fit(*prepare_fit_args(y))
+    checkpoint.unlink()
+
+    err_msg = re.escape(
+        f"The weights of TabPFNAdapter cannot be loaded: the path passed in "
+        f"`model`, '{checkpoint}', does not exist."
+    )
+    ctx, ctx_exog, future_exog = prepare_predict_args(adapter, steps=3)
+    with pytest.raises(FileNotFoundError, match=err_msg):
+        adapter.predict(3, ctx, ctx_exog, future_exog, None)

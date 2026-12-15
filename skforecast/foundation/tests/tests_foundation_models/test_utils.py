@@ -2,6 +2,7 @@
 # ==============================================================================
 import re
 import types
+import pathlib
 import importlib.metadata
 import pytest
 import warnings
@@ -28,8 +29,10 @@ from skforecast.foundation._utils import (
     _get_adapter_columns,
     _check_backend_version,
     _set_eval_mode,
+    _looks_like_local_path,
+    _is_local_path,
 )
-from skforecast.foundation._adapters import _ADAPTER_REGISTRY
+from skforecast.foundation._adapters import _ADAPTER_REGISTRY, TSICLAdapter
 from skforecast.exceptions import (
     IgnoredArgumentWarning,
     InputTypeWarning,
@@ -1496,3 +1499,91 @@ def test_set_eval_mode_leaves_other_objects_unchanged(backend):
     style estimators such as TabICL or Nori).
     """
     _set_eval_mode(backend)
+
+
+# Tests _apply_set_params with the location of the weights in `model`
+# ==============================================================================
+def test_apply_set_params_discards_the_location_of_the_weights_if_model_id_changes():
+    """
+    Test that _apply_set_params keeps the location of the weights passed in
+    `model` when a parameter other than `model_id` changes (the backend is
+    loaded again from it) or `model_id` is set to the same value, and
+    discards it, together with the backend loaded from it, when `model_id`
+    changes. TS-ICL is used because `model_id` is not a reset key of its
+    own: the rule applies to every adapter. A backend object passed in
+    `model` is kept, as before.
+    """
+    adapter = TSICLAdapter("taharnbl/TS-ICL", model="my-user/my-tsicl")
+    backend = object()
+    adapter._model = backend
+
+    adapter.set_params(device="cpu", model_id="taharnbl/TS-ICL")
+    assert adapter._model_path == "my-user/my-tsicl"
+    assert adapter._model is None
+
+    adapter._model = backend
+    adapter.set_params(model_id="taharnbl/TS-ICL-2")
+    assert adapter._model_path is None
+    assert adapter._model is None
+
+    adapter = TSICLAdapter("taharnbl/TS-ICL", model=backend)
+    adapter.set_params(model_id="taharnbl/TS-ICL-2")
+    assert adapter._model is backend
+
+
+# Tests _looks_like_local_path and _is_local_path
+# ==============================================================================
+@pytest.mark.parametrize(
+    "model",
+    [
+        "./weights", "../weights", ".hidden/weights", "/weights", "/owner/name",
+        "C:/weights", "C:\\weights", "\\\\server\\share\\weights", "owner\\name",
+        "~/weights", "~owner/name", "weights", "owner/name/weights",
+        "owner/", "/name", "owner/na me", "s3://bucket/weights",
+        "owner/model.pt", "owner/model.CKPT", "owner/model.safetensors",
+        pathlib.Path("owner/name"), pathlib.PureWindowsPath("owner/name"),
+    ],
+    ids=lambda model: f"model: {model!r}",
+)
+def test_looks_like_local_path_True_when_model_is_not_a_repository_id(model):
+    """
+    Test that _looks_like_local_path returns True for path objects and for
+    strings that do not have the form of a Hugging Face repository id
+    ('owner/name'), start with `.` or end with the extension of a checkpoint
+    file.
+    """
+    assert _looks_like_local_path(model) is True
+
+
+@pytest.mark.parametrize(
+    "model",
+    ["owner/name", "my-user/my_model.v2", "Synthefy/Nori-v2", "owner/.name"],
+    ids=lambda model: f"model: {model!r}",
+)
+def test_looks_like_local_path_False_when_model_is_a_repository_id(model):
+    """
+    Test that _looks_like_local_path returns False for strings with the form
+    of a Hugging Face repository id ('owner/name').
+    """
+    assert _looks_like_local_path(model) is False
+
+
+@pytest.mark.parametrize(
+    "model_path, expected",
+    [
+        ("/home/user/weights", True),
+        ("C:\\Users\\user\\weights", True),
+        ("C:/Users/user/weights", True),
+        ("\\\\server\\share\\weights", True),
+        ("owner/name", False),
+        ("./weights", False),
+    ],
+    ids=lambda value: f"{value!r}",
+)
+def test_is_local_path_recognizes_absolute_paths_of_every_os(model_path, expected):
+    """
+    Test that _is_local_path recognizes POSIX and Windows absolute paths on
+    every operating system, and returns False for a Hugging Face repository
+    id and for a relative path (which `_set_model` never stores).
+    """
+    assert _is_local_path(model_path) is expected

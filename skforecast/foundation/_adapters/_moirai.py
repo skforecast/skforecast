@@ -30,11 +30,15 @@ class MoiraiAdapter(_AdapterBase):
     model_id : str
         HuggingFace model ID, e.g. `"Salesforce/moirai-2.0-R-small"`.
         Must be a `Salesforce/moirai-2.0-R-{small,base,large}` variant.
-    model : Moirai2Module, default None
+    model : Moirai2Module, str, pathlib.Path, default None
         `Moirai2Module` already loaded by the user, for example a fine-tuned
         model. If `None`, the module is loaded lazily on the first call to
         `predict`.
-        **Changed in version 0.28.0:** renamed from `module`.
+        A `str` or `pathlib.Path` is the location of the weights to load
+        lazily instead of those of `model_id`: a local folder or a Hugging
+        Face repository (`'owner/name'`).
+        **Changed in version 0.28.0:** renamed from `module`, and accepts
+        the location of the weights.
     context_length : int, default 2048
         Maximum number of historical observations to use as context. At fit
         time only the last `context_length` observations are stored. At
@@ -112,6 +116,11 @@ class MoiraiAdapter(_AdapterBase):
     default_model_id : str
         Model ID used by default for this adapter (e.g. by skforecast
         documentation and tools that need a concrete checkpoint).
+    model_path_sources : tuple
+        Where the backend can load the weights passed in `model` from:
+        `"directory"` (a local folder), `"file"` (a local checkpoint file)
+        and `"hub"` (a Hugging Face repository).
+        `("directory", "hub")` for Moirai-2.
     is_fitted : bool
         Whether the adapter has been fitted.
 
@@ -159,6 +168,7 @@ class MoiraiAdapter(_AdapterBase):
     weights_in_hf_cache: bool = True
     backend_package: str = "uni2ts"
     default_model_id: str = "Salesforce/moirai-2.0-R-small"
+    model_path_sources: tuple[str, ...] = ("directory", "hub")
 
     def __init__(
         self,
@@ -176,9 +186,11 @@ class MoiraiAdapter(_AdapterBase):
         ----------
         model_id : str
             HuggingFace model ID, e.g. `"Salesforce/moirai-2.0-R-small"`.
-        model : Moirai2Module, default None
+        model : Moirai2Module, str, pathlib.Path, default None
             `Moirai2Module` already loaded by the user. If `None`, the
             module is loaded lazily on the first call to `predict`.
+            A `str` or `pathlib.Path` is the location of the weights to
+            load (see the class docstring).
         context_length : int, default 2048
             Maximum number of historical observations to retain as context.
             At `fit` time only the last `context_length` observations of
@@ -217,7 +229,7 @@ class MoiraiAdapter(_AdapterBase):
         _validate_positive_int("context_length", context_length)
 
         self.model_id       = model_id
-        self._model         = model
+        self._set_model(model)
         self.context_       = None
         self.context_exog_  = None
         self.context_length = context_length
@@ -453,7 +465,7 @@ class MoiraiAdapter(_AdapterBase):
                 f"works with the newer ones."
             ) from exc
         _warn_if_non_commercial(self.model_id)
-        self._model = Moirai2Module.from_pretrained(self.model_id)
+        self._model = Moirai2Module.from_pretrained(self._weights_source())
         self._model.eval()
 
     def _ensure_forecast_obj(self) -> None:

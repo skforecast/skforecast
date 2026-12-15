@@ -65,7 +65,7 @@ template_expressions_not_escaped = {
     "transformer_series",
     # Fragments built in the method from escaped values.
     "params_html", "estimators_html", "series_value_html", "exog_names_html",
-    "context_range_html", "groups_html", "index_freq_info",
+    "context_range_html", "groups_html", "index_freq_info", "weights_html",
     # Parts of a text that is escaped after joining them.
     "series_name", "index_range.astype(str).to_list()",
 }

@@ -27,12 +27,16 @@ class ChronosAdapter(_AdapterBase):
     ----------
     model_id : str
         HuggingFace model ID, e.g. "autogluon/chronos-2-small".
-    model : BaseChronosPipeline, default None
+    model : BaseChronosPipeline, str, pathlib.Path, default None
         Pipeline already loaded by the user, for example a fine-tuned model:
         the whole object returned by `BaseChronosPipeline.from_pretrained`
         or by its `fit` method, not its `model` attribute. If `None`, the
         pipeline is loaded lazily on the first call to `predict`.
-        **Changed in version 0.28.0:** renamed from `pipeline`.
+        A `str` or `pathlib.Path` is the location of the weights to load
+        lazily instead of those of `model_id`: a local folder or a Hugging
+        Face repository (`'owner/name'`).
+        **Changed in version 0.28.0:** renamed from `pipeline`, and accepts
+        the location of the weights.
     context_length : int, default 8192
         Maximum number of historical observations to use as context. At fit
         time only the last `context_length` observations are stored. At
@@ -125,6 +129,11 @@ class ChronosAdapter(_AdapterBase):
     default_model_id : str
         Model ID used by default for this adapter (e.g. by skforecast
         documentation and tools that need a concrete checkpoint).
+    model_path_sources : tuple
+        Where the backend can load the weights passed in `model` from:
+        `"directory"` (a local folder), `"file"` (a local checkpoint file)
+        and `"hub"` (a Hugging Face repository).
+        `("directory", "hub")` for Chronos.
     is_fitted : bool
         Whether the adapter has been fitted.
 
@@ -155,6 +164,7 @@ class ChronosAdapter(_AdapterBase):
     weights_in_hf_cache: bool = True
     backend_package: str = "chronos-forecasting"
     default_model_id: str = "autogluon/chronos-2-small"
+    model_path_sources: tuple[str, ...] = ("directory", "hub")
 
     def __init__(
         self,
@@ -175,10 +185,12 @@ class ChronosAdapter(_AdapterBase):
         ----------
         model_id : str
             HuggingFace model ID, e.g. "autogluon/chronos-2-small".
-        model : BaseChronosPipeline, default None
+        model : BaseChronosPipeline, str, pathlib.Path, default None
             Pipeline already loaded by the user (the whole object, not its
             `model` attribute). If `None`, the pipeline is loaded lazily on
             the first call to `predict`.
+            A `str` or `pathlib.Path` is the location of the weights to
+            load (see the class docstring).
         context_length : int, default 8192
             Maximum number of historical observations to retain as context.
             At `fit` time only the last `context_length` observations of
@@ -228,7 +240,7 @@ class ChronosAdapter(_AdapterBase):
         _validate_positive_int("context_length", context_length)
 
         self.model_id       = model_id
-        self._model         = model
+        self._set_model(model)
         self.context_       = None
         self.context_exog_  = None
         self.context_length = context_length
@@ -456,7 +468,9 @@ class ChronosAdapter(_AdapterBase):
         if self.torch_dtype is not None:
             kwargs["torch_dtype"] = self.torch_dtype
         
-        self._model = BaseChronosPipeline.from_pretrained(self.model_id, **kwargs)
+        self._model = BaseChronosPipeline.from_pretrained(
+            self._weights_source(), **kwargs
+        )
 
     @staticmethod
     def _to_covariate_array(col_data: Any) -> np.ndarray:

@@ -2238,3 +2238,27 @@ def test_save_and_load_forecaster_foundation_keeps_the_model_passed_by_the_user(
     loaded_model = forecaster_loaded.estimator.adapter._model
     assert loaded_model == {"weights": [1.0, 2.0]}
     assert clone(forecaster_loaded.estimator).adapter._model is loaded_model
+
+
+def test_save_and_load_forecaster_foundation_keeps_the_location_of_the_weights(
+    tmp_path
+):
+    """
+    Test that a ForecasterFoundation whose `model` is a local folder saves
+    the absolute path of the folder and not the weights loaded from it, so
+    that, after loading, the weights are loaded again from that folder.
+    """
+    weights = tmp_path / "weights"
+    weights.mkdir()
+    estimator = FoundationModel("autogluon/chronos-2-small", model=str(weights))
+    forecaster = ForecasterFoundation(estimator=estimator)
+    forecaster.estimator.adapter._model = {"weights": [1.0, 2.0]}  # Lazy load
+    file_name = str(tmp_path / "forecaster.joblib")
+
+    save_forecaster(forecaster=forecaster, file_name=file_name)
+    forecaster_loaded = load_forecaster(file_name=file_name, verbose=False)
+
+    adapter = forecaster_loaded.estimator.adapter
+    assert adapter._model is None
+    assert adapter._model_path == str(weights)
+    assert adapter._weights_source() == str(weights)
