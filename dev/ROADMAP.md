@@ -235,7 +235,6 @@ publicada (P1.1 de la sección 11) y hay que pasar `/release-note consolidate`.
 | ISSUE-1506 | Con un estimador que modifica su entrada en `fit` (`StandardScaler(copy=False)`), `ForecasterDirect` y `ForecasterDirectMultiVariate` predicen mal y `ForecasterRecursive` da residuos in-sample erróneos, sin aviso. MultiSeries ya lo detecta (`_check_in_place_fit`) | P2 | | S a M | Abierto. Propuesta, por valorar: cubrir también `predict` de los Direct (detalle de BUG-ms-backtesting-inplace-pipeline) | [#1506](https://github.com/skforecast/skforecast/issues/1506) |
 | ISSUE-1508 | `transformer_exog` que devuelve numpy con una columna de texto: todas las exógenas pasan a `object` y `categorical_features='auto'` codifica también las numéricas, sin aviso | P2 | | S | Abierto. Dato para D-CAT-LIST (2026-11-25): hoy una lista limita qué columnas se codifican; con la opción (a) dejaría de proteger de este bug, así que iría antes de CAT-list-union | [#1508](https://github.com/skforecast/skforecast/issues/1508) |
 | BUG-boot-window-grows | En los intervalos por bootstrapping de `ForecasterRecursive` y `ForecasterRecursiveMultiSeries`, `transform` de las window features recibe en cada paso una ventana una fila más larga. Una window feature propia que no la recorta da otros valores que en `predict`, sin aviso; `RollingFeatures` la recorta | P2 (propuesta, por valorar) |  | S | Reproducido el 2026-12-15. Arreglo comprobado solo en Recursive | [detalle](roadmap_detalle/BUG-boot-window-grows.md) |
-| BUG-set-lags-stale-fit | `set_lags` y `set_window_features` en un forecaster ya entrenado dejan `is_fitted=True` (`set_params` lo pone a `False`): si el número de columnas no cambia, `predict` usa los coeficientes con otros lags, sin aviso; si cambia, el error no dice que falta reentrenar | P2 (propuesta, por valorar) |  | S | Reproducido el 2026-12-15. Sin empezar | [detalle](roadmap_detalle/BUG-set-lags-stale-fit.md) |
 | BUG-dmv-lags-none-window-features | `ForecasterDirectMultiVariate` con un `None` en el dict de `lags` y `window_features`: `fit` funciona y `predict` da `TypeError: bad operand type for unary -`. En las búsquedas, ese candidato se descarta con un aviso | P2 (propuesta, por valorar) |  | S | Reproducido el 2026-12-15. Sin empezar | [detalle](roadmap_detalle/BUG-dmv-lags-none-window-features.md) |
 | BUG-ms-exog-none-bool | Multiserie: si una serie no tiene exog, las columnas `int` pasan a `float64` y una `bool` a `object`; con `categorical_features='auto'` la `bool` se codifica entonces como categórica, y con `None` LightGBM falla en `fit` | P2 | | S | Reproducido el 2026-11-19. Relacionado con ISSUE-1509. Mismo patrón en `predict` con pandas 2, y tiene un caso de aceptación en `predict` | [detalle](roadmap_detalle/BUG-ms-exog-none-bool.md) |
 | BUG-ms-predict-empty-levels-window | `ForecasterRecursiveMultiSeries.predict` con `levels=[]`, `last_window` y `exog` lanza el `ValueError: No objects to concatenate` de pandas en lugar del error propio, que sí sale sin `last_window`. Comprobar `levels=[]` antes de usar la ventana | P4 | | XS | Reproducido el 2026-11-24 en 0.27.0 y 0.28.x. Un test de `test_predict.py` fija el comportamiento actual: cambiarlo al arreglarlo | [detalle](roadmap_detalle/BUG-ms-predict-empty-levels-window.md) |
@@ -489,8 +488,7 @@ que dice su fila.
   ISSUE-1508, BUG-01
   (solo un aviso), QW-01, BUG-ms-exog-none-bool (C2),
   BUG-backtesting-refit-skipfolds (tras D-SKIPFOLDS), BUG-02 (tras
-  D-BUG02, C6), BUG-boot-window-grows y BUG-set-lags-stale-fit (niveles propuestos, por
-  revisar), QW-ets-m-over-24-silent (XS; escrito en el commit de BUG-ets-freeze-params,
+  D-BUG02, C6), BUG-boot-window-grows (nivel propuesto, por revisar), QW-ets-m-over-24-silent (XS; escrito en el commit de BUG-ets-freeze-params,
   va con él) y QW-ets-seasonal-m1 (XS; nivel propuesto, por revisar).
 - **Errores visibles:** BUG-stats-last-window, BUG-11, BUG-07, ISSUE-1509 (C2), QW-06 (C1),
   BUG-skops-tz-dst (C10), BUG-rnn-old-pickle (XS), BUG-rnn-short-exog (XS a S),
@@ -1325,6 +1323,11 @@ Se vacía al publicar la 0.28.0. Todo fusionado en `0.28.x`.
   backends pasa con los 14 (2026-12-14). Lo que queda: QW-05, FOUND-gc-before-load,
   FOUND-context-length-reload (TabICL y TabPFN-TS descartan el modelo del usuario al
   cambiar `context_length`, con aviso) y DOC-foundation-custom-model.
+- BUG-set-lags-stale-fit: #1610. `set_lags` y `set_window_features` dejan el forecaster como
+  no entrenado, igual que `set_params`, en los cinco forecasters que los tienen (también
+  `ForecasterRecursiveClassifier`): `predict` da `NotFittedError` hasta volver a entrenar, en
+  lugar de usar sin aviso los coeficientes de los lags o window features anteriores. Una
+  llamada con argumentos no válidos no cambia el estado.
 
 ---
 
