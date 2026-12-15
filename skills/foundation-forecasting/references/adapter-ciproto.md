@@ -14,7 +14,7 @@ Read this file with `adapters-common.md`, which applies to every adapter: tunabl
 | Parameter        | Type   | Default  | Description                                                         |
 |------------------|--------|----------|---------------------------------------------------------------------|
 | `model_id`       | str    | required | HuggingFace model ID (`ContinuousIntelligence/ci-proto`). Must start with `ContinuousIntelligence/ci-proto`; any other id raises `ValueError`. |
-| `model`          | object | `None`   | Pre-loaded `continuousintelligence.Forecaster`. If `None`, loaded on the first prediction. |
+| `model`          | object, str | `None`   | Pre-loaded `continuousintelligence.Forecaster`. Or the location of the weights: a local folder (with `revision=None`) or a Hugging Face repository `'owner/name'`. If `None`, loaded on the first prediction. |
 | `context_length` | int    | `16384`  | Max historical observations kept as context. The default is the longest history read by the standard checkpoint; with a larger value, series with more than 16384 observations are forecast with the long-context checkpoint. Lower values (e.g. 2048) make long series much faster on CPU. |
 | `device`         | str    | `'auto'` | Device placement: `'auto'` (CUDA when available, otherwise CPU), `'cuda'` or `'cpu'`. The backend takes no device index (`'cuda:1'` raises a `ValueError` when the model is loaded) and does not support MPS: `'mps'` falls back to CPU with a warning. |
 | `revision`       | str    | `None`   | Revision of the Hugging Face repository (a branch, a tag or a commit hash) the weights and the inference settings are downloaded from. `None` uses the latest one; a full commit hash always gives the same weights. |

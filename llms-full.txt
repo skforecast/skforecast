@@ -453,6 +453,7 @@ from skforecast.stats import Arima, Ets, Sarimax, Arar
 from skforecast.stats import acf, pacf, calculate_lag_autocorrelation
 
 # ARIMA model (order=(p,d,q), seasonal_order=(P,D,Q), m=seasonal_period)
+# A non-zero seasonal_order needs m > 1: with m=1 (the default) it raises a ValueError
 forecaster = ForecasterStats(estimator=Arima(order=(1, 1, 1), seasonal_order=(1, 1, 1), m=12))
 forecaster.fit(y=data['target'])
 predictions = forecaster.predict(steps=10)
@@ -546,7 +547,8 @@ Key points:
 - Use `backtesting_foundation` (not `backtesting_forecaster`) to evaluate a `ForecasterFoundation`. It deep-copies `cv` and forces `refit=True`, `fixed_train_size=False`, so the context window expands with each fold up to `context_length`; no weights are ever trained. Passing a `cv` with `refit=True` or `fixed_train_size=False` raises an `IgnoredArgumentWarning` that only says so: when the same `cv` is shared with trained models to compare them, pass `suppress_warnings=True`.
 - Use `bayesian_search_foundation` (not `bayesian_search_forecaster`) to tune inference-time parameters such as `context_length`. Only `TimeSeriesFold` is supported.
 - A model already loaded by the user (for example a fine-tuned one) is passed with `FoundationModel(model_id, model=loaded_model)` on every adapter (`pipeline` on Chronos-2 and `module` on Moirai-2 are deprecated aliases until 0.30.0). `ForecasterFoundation`, `backtesting_foundation` and `bayesian_search_foundation` share the same object, without copying or reloading weights; its PyTorch module (the object or its `model` attribute) is set to evaluation mode before predicting, and a `set_params` that forces a model reload discards it with an `IgnoredArgumentWarning`.
-- A `ForecasterFoundation` is saved (`save_forecaster`) without the weights that its adapter loads; they are loaded again on the first `predict` after loading, so the target machine needs the backend and the weights in its cache, or a connection to download them. A model passed in `model` is saved with the forecaster.
+- `model` also accepts the location of the weights, loaded lazily: a local folder or checkpoint file, or a Hugging Face repository `'owner/name'` (which locations depend on the adapter), e.g. `FoundationModel("autogluon/chronos-2-small", model="./chronos2-ft")`. `model_id` still names the base model (adapter, license, `get_model_info`) and the weights must have its architecture. A local path is stored as an absolute path and must exist (`FileNotFoundError`); clones, searches and a `set_params` that forces a reload load again from it, and a change of `model_id` discards it with an `IgnoredArgumentWarning`.
+- A `ForecasterFoundation` is saved (`save_forecaster`) without the weights that its adapter loads; they are loaded again on the first `predict` after loading, so the target machine needs the backend and the weights in its cache, or a connection to download them. A model passed in `model` is saved with the forecaster; when `model` is the location of the weights, the location is saved instead (the target machine needs the weights at the same absolute path, or access to the repository).
 - Loading a model whose weights are released under a license that restricts commercial use (TimesFM 3.0, Moirai-2, TabPFN-TS, TS-ICL, Timestral, TimeH2O, ChakraTS) raises a `LicenseWarning` naming the license and a link to the model card; review the link, since terms vary (e.g. TabPFN-TS permits commercial use under an enterprise license; Timestral grants no rights to companies above USD 20 million of monthly revenue; the TimeH2O license excludes commercial use and also production use, even when it is not commercial). Absence of the warning does not guarantee a model's license is unrestricted. Suppress it like any other skforecast warning (`suppress_warnings=True` or `warnings.simplefilter`).
 - At predict time, the columns of the future `exog` are validated per series against the historical exog (the one passed to `fit`, or `context_exog`). A future column with no historical values raises a `ValueError`, and so does a column that is numeric (or boolean) in the historical exog and text in the future `exog` of the same series, or the other way round (a `category` column counts as the type of its categories). A historical column with no future values is a past-only covariate: used as such when `forecaster.supports_past_only_covariates` is `True` (Chronos-2, TS-ICL, TimesFM 3.0, Timestral, TiRex-2, ChakraTS, ci-proto), ignored otherwise (TabICL, TabPFN-TS, TFC-T0, Nori, TimeH2O): the forecast is then the same as without that column. If the column is not declared in `past_only_exog`, a `MissingExogWarning` is issued, since its future values may have been forgotten.
 - Exog timestamps missing from the context or from the forecast horizon are filled with NaN, with a `MissingValuesWarning`. A boolean exog column with missing timestamps (or an `object` column with only booleans and missing values) is passed to the model as numbers (1.0, 0.0 and NaN), not as a categorical column.
@@ -580,7 +582,7 @@ selected_lags, selected_window_features, selected_exog, selected_calendar_featur
     random_state=123,
     verbose=True
 )
-forecaster.set_lags(selected_lags)
+forecaster.set_lags(selected_lags)  # Leaves the forecaster not fitted: fit it again
 ```
 
 ## Drift Detection
@@ -1372,7 +1374,7 @@ The forecaster's `window_features` argument accepts **any object (or list of obj
 
 ```python
 def transform_batch(y: pd.Series) -> pd.DataFrame:
-    # Returns one row per training sample, indexed to align with y[max_window_size:]
+    # Returns one row per training sample, indexed to align with y[window_sizes:]
     ...
 ```
 
@@ -1384,7 +1386,7 @@ def transform_batch(y: pd.Series) -> pd.DataFrame:
 
 **Multiple `RollingFeatures` instances.** When passing a list, each instance is processed independently and their feature names are concatenated. Names must be unique across instances; collisions silently overwrite columns. Use the `features_names=` argument of `RollingFeatures` to disambiguate when reusing the same `stat`/`window_size` combination.
 
-**Runtime mutation.** After construction, use `forecaster.set_window_features(new_window_features)` to swap the configuration (analogous to `set_lags`). This recomputes `window_size`, `max_size_window_features`, `window_features_names`, and the differentiator's window. Useful inside manual hyperparameter loops.
+**Runtime mutation.** After construction, use `forecaster.set_window_features(new_window_features)` to swap the configuration (analogous to `set_lags`). This recomputes `window_size`, `max_size_window_features`, `window_features_names`, and the differentiator's window. Like `set_lags` and `set_params`, it leaves a fitted forecaster as not fitted: call `fit` again before predicting. Useful inside manual hyperparameter loops.
 
 **Interaction with `differentiation`.** Window features are computed on the **differenced** series, not the original one. With `differentiation=1`, `roll_mean_7` is the mean of seven consecutive *changes*, not seven raw values. Take this into account when interpreting feature importances.
 
@@ -1421,7 +1423,7 @@ def transform_batch(y: pd.Series) -> pd.DataFrame:
 **Window sizes:**
 - Tie them to actual seasonality: hourly → 24, 168; daily → 7, 30; weekly → 4, 13, 52; monthly → 12.
 - Multi-scale usually wins: combine one short (reactive) and one long (trend) window — e.g. `stats=['mean', 'std', 'mean', 'std'], window_sizes=[7, 7, 30, 30]`.
-- Keep `max_window_size < ~25-30% of len(y_train)` to preserve enough training rows.
+- Keep the largest window `< ~25-30% of len(y_train)` to preserve enough training rows.
 
 **Practical recipe:**
 1. **Baseline**: lags only (from ACF/PACF) + calendar features if applicable. Measure via backtesting.
@@ -2072,7 +2074,7 @@ Used only in `transform_batch()` method (not in recursive prediction):
 
 ## How the forecaster uses `window_features`
 
-When the forecaster builds the training matrix, it calls `wf.transform_batch(y)` on each instance once. The returned DataFrame is appended to the lag matrix as additional predictors. At prediction time, the forecaster slices the last `max_size_window_features` values of the running history and calls `wf.transform(...)` (numpy fast path) for each step.
+When the forecaster builds the training matrix, it calls `wf.transform_batch(y)` on each instance once. The returned DataFrame is appended to the lag matrix as additional predictors. At prediction time, the forecaster calls `wf.transform(...)` (numpy fast path) for each step with the last `window_size` values of the running history (see below), which can be more than the window the instance needs.
 
 **Effective `window_size`:**
 
@@ -2091,7 +2093,7 @@ Consequences:
 
 **Lags-free mode:** `lags=None, window_features=...` is supported. `window_size` falls back to `max_size_window_features`. At least one of the two must be non-`None` — passing both as `None` raises `ValueError` from `set_lags` / `set_window_features`.
 
-**Runtime mutation:** `forecaster.set_window_features(new_wf)` (analogous to `set_lags`) replaces the configuration after init and recomputes `window_size`, `window_features_names`, `window_features_class_names`, and the differentiator's window size. Useful in manual hyperparameter loops where the forecaster instance is reused across configurations.
+**Runtime mutation:** `forecaster.set_window_features(new_wf)` (analogous to `set_lags`) replaces the configuration after init and recomputes `window_size`, `window_features_names`, `window_features_class_names`, and the differentiator's window size. The forecaster is left as not fitted (`is_fitted=False`, as with `set_params`), so call `fit` again before predicting. Useful in manual hyperparameter loops where the forecaster instance is reused across configurations.
 
 ## Custom window feature classes (protocol)
 
@@ -2108,13 +2110,16 @@ Consequences:
 
 | Attribute | Type | Purpose |
 |-----------|------|---------|
-| `max_window_size` | `int` | Largest window the class needs — drives the forecaster's `window_size`. |
+| `window_sizes` | `int \| list[int]` | Window(s) the class needs (each ≥ 1); the largest one drives the forecaster's `window_size`. |
 | `features_names` | `list[str]` | Output column / feature names (must match `transform_batch` columns and the order produced by `transform`). |
 
-**Validation enforced by the forecaster** (see `_create_window_features`):
+**Validation enforced by the forecaster** (at init and in `_create_window_features`):
+- `window_sizes` must be an int ≥ 1 or a non-empty list of them, and `features_names` a list of str (`TypeError`/`ValueError` otherwise).
 - `transform_batch` must return a `pd.DataFrame` (`TypeError` otherwise).
-- The DataFrame length must equal `len(y) - max_window_size` (`ValueError` otherwise).
-- The DataFrame index must equal the forecaster's `train_index` (`ValueError` otherwise).
+- The forecaster keeps its last `len(y) - window_size` rows (`window_size` of the forecaster, see above); fewer rows raise `ValueError`. Rows aligned with `y.index[window_sizes:]` are enough.
+- The index of those rows must equal the forecaster's `train_index` (`ValueError` otherwise).
+
+**Input of `transform`:** the forecaster passes `window_size` rows (the maximum of the lags and all window features, plus the differentiation in recursive forecasters), so `transform` must first keep the last `window_sizes` rows. `transform` must accept two input shapes: 1D `(window_size,)`, one window, with output `(n_features,)`; and 2D `(window_size, n_samples)`, one window per column, with output `(n_samples, n_features)`. `ForecasterRecursiveMultiSeries` passes 2D input also in `predict` (one column per series), and `ForecasterRecursive` in its bootstrapping (one column per sample).
 
 **Minimal custom example:**
 
@@ -2126,18 +2131,20 @@ class LastDeltaFeature:
     """Feature: difference between the last and the first value of the window."""
 
     def __init__(self, window_size: int):
-        self.max_window_size = window_size
+        self.window_sizes = window_size
         self.features_names = [f'last_minus_first_{window_size}']
 
     def transform_batch(self, y: pd.Series) -> pd.DataFrame:
         # closed='left' to avoid leakage — last point excluded
-        last = y.shift(1).rolling(self.max_window_size).apply(lambda w: w[-1], raw=True)
-        first = y.shift(1).rolling(self.max_window_size).apply(lambda w: w[0], raw=True)
-        out = (last - first).iloc[self.max_window_size:]
+        last = y.shift(1).rolling(self.window_sizes).apply(lambda w: w[-1], raw=True)
+        first = y.shift(1).rolling(self.window_sizes).apply(lambda w: w[0], raw=True)
+        out = (last - first).iloc[self.window_sizes:]
         return out.to_frame(name=self.features_names[0])
 
     def transform(self, X: np.ndarray) -> np.ndarray:
-        # X shape: (window_length,) or (window_length, n_samples)
+        # The forecaster passes `window_size` rows: keep the last `window_sizes`
+        X = X[-self.window_sizes:]
+        # X shape: (window_sizes,) or (window_sizes, n_samples)
         if X.ndim == 1:
             return np.array([X[-1] - X[0]])
         return (X[-1, :] - X[0, :]).reshape(-1, 1)
@@ -2822,7 +2829,7 @@ Read this file with `adapters-common.md`, which applies to every adapter: tunabl
 | Parameter        | Type   | Default  | Description                                                         |
 |------------------|--------|----------|---------------------------------------------------------------------|
 | `model_id`       | str    | required | HuggingFace model ID (e.g. `yhatlabs/ChakraTS-OS-10M`). Must start with `yhatlabs/ChakraTS-OS`; any other id raises `ValueError`. |
-| `model`          | object | `None`   | Pre-loaded `yhatmodels.ChakraTS`. If `None`, loaded on the first prediction. |
+| `model`          | object, str | `None`   | Pre-loaded `yhatmodels.ChakraTS`. Or the location of the weights: a local folder or a Hugging Face repository `'owner/name'`. If `None`, loaded on the first prediction. |
 | `context_length` | int    | `32768`  | Max historical observations kept as context (the longest history the model reads); lower values (e.g. 8192) make long series faster on CPU. |
 | `device`         | str    | `'auto'` | Device placement: `'auto'` lets `yhatmodels` choose (CUDA, then MPS when the installed torch can run the model on it, then CPU), or an explicit `'cuda'`, `'cuda:1'`, `'mps'`, `'cpu'`. |
 | `predict_kwargs` | dict   | `None`   | Extra arguments passed to `ChakraTS.forecast`: `preset` (`'pro'`, the default of the model, or `'fast'`), `max_context`, `cross_series`. `data`, `h`, `quantiles`, `level`, `past`, `known`, `future`, `id_col`, `time_col`, `target_col` and `freq` are set by the adapter and rejected. |
@@ -2845,7 +2852,7 @@ Read this file with `adapters-common.md`, which applies to every adapter: tunabl
 | Parameter        | Type   | Default  | Description                                                                    |
 |------------------|--------|----------|--------------------------------------------------------------------------------|
 | `model_id`       | str    | required | HuggingFace model ID (e.g. `autogluon/chronos-2-small`).                       |
-| `model`          | object | `None`   | Pre-loaded `BaseChronosPipeline` (e.g. fine-tuned). If `None`, loaded on the first prediction. Before 0.28.0 `pipeline`, deprecated. |
+| `model`          | object, str | `None`   | Pre-loaded `BaseChronosPipeline` (e.g. fine-tuned). Or the location of the weights: a local folder or a Hugging Face repository `'owner/name'`. If `None`, loaded on the first prediction. Before 0.28.0 `pipeline`, deprecated. |
 | `context_length` | int    | `8192`   | Max historical observations kept as context.                                   |
 | `predict_kwargs` | dict   | `None`   | Extra arguments passed to the pipeline's `predict_quantiles`.                  |
 | `device_map`     | str    | `'auto'` | Device placement: `'auto'` (CUDA > MPS > CPU), `'cuda'`, `'mps'`, `'cpu'`.     |
@@ -2869,6 +2876,10 @@ finetuned = pipeline.fit(
 )
 
 estimator = FoundationModel("autogluon/chronos-2-small", model=finetuned)
+
+# Or save it and pass its folder: loaded lazily, and saved as a path
+finetuned.save_pretrained("./chronos2-ft")
+estimator = FoundationModel("autogluon/chronos-2-small", model="./chronos2-ft")
 forecaster = ForecasterFoundation(estimator=estimator)
 forecaster.fit(series=y_train)
 predictions = forecaster.predict(steps=12)
@@ -2893,7 +2904,7 @@ Read this file with `adapters-common.md`, which applies to every adapter: tunabl
 | Parameter        | Type   | Default  | Description                                                         |
 |------------------|--------|----------|---------------------------------------------------------------------|
 | `model_id`       | str    | required | HuggingFace model ID (`ContinuousIntelligence/ci-proto`). Must start with `ContinuousIntelligence/ci-proto`; any other id raises `ValueError`. |
-| `model`          | object | `None`   | Pre-loaded `continuousintelligence.Forecaster`. If `None`, loaded on the first prediction. |
+| `model`          | object, str | `None`   | Pre-loaded `continuousintelligence.Forecaster`. Or the location of the weights: a local folder (with `revision=None`) or a Hugging Face repository `'owner/name'`. If `None`, loaded on the first prediction. |
 | `context_length` | int    | `16384`  | Max historical observations kept as context. The default is the longest history read by the standard checkpoint; with a larger value, series with more than 16384 observations are forecast with the long-context checkpoint. Lower values (e.g. 2048) make long series much faster on CPU. |
 | `device`         | str    | `'auto'` | Device placement: `'auto'` (CUDA when available, otherwise CPU), `'cuda'` or `'cpu'`. The backend takes no device index (`'cuda:1'` raises a `ValueError` when the model is loaded) and does not support MPS: `'mps'` falls back to CPU with a warning. |
 | `revision`       | str    | `None`   | Revision of the Hugging Face repository (a branch, a tag or a commit hash) the weights and the inference settings are downloaded from. `None` uses the latest one; a full commit hash always gives the same weights. |
@@ -2921,7 +2932,7 @@ Read this file with `adapters-common.md`, which applies to every adapter: tunabl
 | Parameter        | Type   | Default  | Description                                                              |
 |------------------|--------|----------|--------------------------------------------------------------------------|
 | `model_id`       | str    | required | HuggingFace model ID (e.g. `Salesforce/moirai-2.0-R-small`).             |
-| `model`          | object | `None`   | Pre-loaded `Moirai2Module`. If `None`, loaded on the first prediction. Before 0.28.0 `module`, deprecated. |
+| `model`          | object, str | `None`   | Pre-loaded `Moirai2Module`. Or the location of the weights: a local folder or a Hugging Face repository `'owner/name'`. If `None`, loaded on the first prediction. Before 0.28.0 `module`, deprecated. |
 | `context_length` | int    | `2048`   | Max historical observations kept as context.                             |
 | `device`         | str    | `'auto'` | Device placement: `'auto'` (CUDA, otherwise CPU), `'cuda'`, `'cpu'`. MPS is not supported by uni2ts: `'mps'` (or `'auto'` on Apple Silicon without CUDA) falls back to CPU with a warning. |
 
@@ -2940,8 +2951,8 @@ Read this file with `adapters-common.md`, which applies to every adapter: tunabl
 
 | Parameter               | Type   | Default  | Description                                                                                       |
 |-------------------------|--------|----------|-----------------------------------------------------------------------------------------------------|
-| `model_id`              | str    | required | Model ID (e.g. `Synthefy/Nori`). It tells skforecast which model to use and is passed to `NoriRegressor` as the weights to load (its `model` argument), unless `nori_config` sets `model` or `model_path`. |
-| `model`                 | object | `None`   | Pre-instantiated `NoriRegressor`. If `None`, created on the first prediction.                    |
+| `model_id`              | str    | required | Model ID (e.g. `Synthefy/Nori`). It tells skforecast which model to use and is passed to `NoriRegressor` as the weights to load (its `model` argument), unless `model` is the location of the weights or `nori_config` sets `model` or `model_path`. |
+| `model`                 | object, str | `None`   | Pre-instantiated `NoriRegressor`. Or the location of the weights: a `.pt` checkpoint file or a Hugging Face repository `'owner/name'` with a `nori.pt` file (not with `model` or `model_path` in `nori_config`). If `None`, created on the first prediction.                    |
 | `context_length`        | int    | `4096`   | Max historical observations kept as context.                                                        |
 | `point_estimate`        | str    | `'mean'` | Point forecast method: `'mean'`, `'median'` or `'mode'`. Also `pred` of `predict_interval` and `backtesting_foundation`, which call the backend twice (point forecast and quantiles). With the quantile head checkpoints, `'mode'` gives the same as `'median'`, and neither is exactly the 0.5 quantile. |
 | `add_calendar_features` | bool   | `True`   | Add calendar features (month, day, day-of-week, day-of-year, quarter, hour) for `DatetimeIndex` series. Ignored for `RangeIndex`. |
@@ -2966,7 +2977,7 @@ Read this file with `adapters-common.md`, which applies to every adapter: tunabl
 | Parameter        | Type   | Default  | Description                                                                |
 |------------------|--------|----------|------------------------------------------------------------------------------|
 | `model_id`       | str    | required | HuggingFace model ID (e.g. `theforecastingcompany/t0-alpha`).             |
-| `model`          | object | `None`   | Pre-loaded `T0Forecaster`. If `None`, loaded on the first prediction.    |
+| `model`          | object, str | `None`   | Pre-loaded `T0Forecaster`. Or the location of the weights: a local folder or a Hugging Face repository `'owner/name'`. If `None`, loaded on the first prediction.    |
 | `context_length` | int    | `8192`   | Max historical observations kept as context.                               |
 | `device_map`     | str    | `'auto'` | Device placement: `'auto'` (CUDA > MPS > CPU), `'cuda'`, `'mps'`, `'cpu'`. |
 | `torch_dtype`    | object | `None`   | Mixed-precision inference: `torch.bfloat16` or `torch.float16` (weights stay in `float32`). |
@@ -2987,7 +2998,7 @@ Read this file with `adapters-common.md`, which applies to every adapter: tunabl
 | Parameter           | Type   | Default  | Description                                                                      |
 |---------------------|--------|----------|----------------------------------------------------------------------------------|
 | `model_id`          | str    | required | Model ID (e.g. `soda-inria/tabicl`). It only tells skforecast which model to use; the weights are downloaded from the `jingang/TabICL` Hugging Face repository. |
-| `model`             | object | `None`   | Pre-instantiated `TabICLForecaster`. If `None`, created on the first prediction. |
+| `model`             | object, str | `None`   | Pre-instantiated `TabICLForecaster`. Or a local `.ckpt` checkpoint file, passed as `model_path` with `allow_auto_download=False` (not with `model_path` in `tabicl_config`). If `None`, created on the first prediction. |
 | `context_length`    | int    | `4096`   | Max historical observations kept as context.                                     |
 | `point_estimate`    | str    | `'mean'` | Point forecast method: `'mean'` or `'median'`. Also `pred` of `predict_interval` and `backtesting_foundation`. |
 | `tabicl_config`     | dict   | `None`   | Extra arguments passed to `TabICLRegressor` at inference time.                   |
@@ -3009,7 +3020,7 @@ Read this file with `adapters-common.md`, which applies to every adapter: tunabl
 | Parameter             | Type   | Default    | Description                                                                      |
 |-----------------------|--------|------------|----------------------------------------------------------------------------------|
 | `model_id`            | str    | required   | Model ID (e.g. `priorlabs/tabpfn-ts`). It only tells skforecast which model to use; the weights are those of the TabPFN version pinned by `tabpfn-time-series` (`Prior-Labs/tabpfn_3_5` with 1.3, the minimum supported version), stored in the TabPFN cache directory. Prior Labs requires an account token and accepting the license in a browser before the first download. |
-| `model`               | object | `None`     | Pre-instantiated `TabPFNTSPipeline`. If `None`, created on the first prediction. |
+| `model`               | object, str | `None`     | Pre-instantiated `TabPFNTSPipeline`. Or a local checkpoint file, passed as `model_path`, only with `mode='local'` (not with `model_path` in `tabpfn_model_config`). If `None`, created on the first prediction. |
 | `context_length`      | int    | `32768`    | Max historical observations kept as context. Lower (e.g. 4096) for faster inference. |
 | `mode`                | str    | `'local'`  | `'local'` (on-device inference, CUDA > MPS > CPU) or `'client'` (Prior Labs cloud API, no GPU needed). |
 | `point_estimate`      | str    | `'median'` | Ensemble aggregation for the point forecast: `'mean'`, `'median'` or `'mode'`. Also `pred` of `predict_interval` and `backtesting_foundation`. |
@@ -3037,7 +3048,7 @@ Read this file with `adapters-common.md`, which applies to every adapter: tunabl
 | Parameter        | Type   | Default  | Description                                                         |
 |------------------|--------|----------|---------------------------------------------------------------------|
 | `model_id`       | str    | required | HuggingFace model ID (e.g. `h2oai/timeh2o-v1`). Must start with `h2oai/timeh2o`; any other id raises `ValueError`. |
-| `model`          | object | `None`   | Pre-loaded `h2ofm.TimeH2O`. If `None`, loaded on the first prediction. |
+| `model`          | object, str | `None`   | Pre-loaded `h2ofm.TimeH2O`. Or the location of the weights: a local folder or a Hugging Face repository `'owner/name'`. If `None`, loaded on the first prediction. |
 | `context_length` | int    | `16384`  | Max historical observations kept as context (16384 is the maximum of the model). |
 | `device`         | str    | `'auto'` | Device placement: `'auto'` (CUDA > CPU), `'cuda'`, `'cuda:1'`, `'cpu'`. MPS is not supported by h2ofm: `'mps'` (or `'auto'` on Apple Silicon without CUDA) falls back to CPU with a warning. |
 | `batch_size`     | int    | `64`     | Approximate number of rows (targets and covariates) the backend runs at once. It changes speed and memory use, not the forecasts. Lower it if the GPU runs out of memory; the default of h2ofm (256) does not fit in 8 GB with series of thousands of observations. |
@@ -3066,7 +3077,7 @@ Read this file with `adapters-common.md`, which applies to every adapter: tunabl
 | Parameter                | Type   | Default  | Description                                                         |
 |--------------------------|--------|----------|---------------------------------------------------------------------|
 | `model_id`               | str    | required | HuggingFace model ID (e.g. `google/timesfm-2.5-200m-pytorch`). Must start with `google/timesfm-2.5`; any other id raises `ValueError`. |
-| `model`                  | object | `None`   | Pre-loaded model, compiled or not; it is not modified. If `None`, loaded on the first prediction. |
+| `model`                  | object, str | `None`   | Pre-loaded model, compiled or not; it is not modified. Or the location of the weights: a local folder or a Hugging Face repository `'owner/name'`. If `None`, loaded on the first prediction. |
 | `context_length`         | int    | `512`    | Max historical observations kept as context. |
 | `max_horizon`            | int    | `512`    | Max forecast horizon. `predict(steps=...)` must be ≤ this. |
 | `forecast_config_kwargs` | dict   | `None`   | Extra arguments passed to `timesfm.ForecastConfig` at compile time. |
@@ -3089,7 +3100,7 @@ Read this file with `adapters-common.md`, which applies to every adapter: tunabl
 | Parameter        | Type   | Default  | Description                                                         |
 |------------------|--------|----------|---------------------------------------------------------------------|
 | `model_id`       | str    | required | HuggingFace model ID (e.g. `google/timesfm-3.0-pytorch`). Must start with `google/timesfm-3.0`; any other id raises `ValueError`. |
-| `model`          | object | `None`   | Pre-loaded `TimesFM3Forecaster`. If `None`, loaded on the first prediction. |
+| `model`          | object, str | `None`   | Pre-loaded `TimesFM3Forecaster`. Or the location of the weights: a local folder, a checkpoint file (`.safetensors`, `.pth`, `.pt`) or a Hugging Face repository `'owner/name'`. If `None`, loaded on the first prediction. |
 | `context_length` | int    | `2048`   | Max historical observations kept as context (TimesFM 3.0 supports up to roughly 15,360). |
 | `device`         | str    | `'auto'` | Device placement: `'auto'` (CUDA > MPS > CPU), `'cuda'`, `'mps'`, `'cpu'`. |
 | `predict_kwargs` | dict   | `None`   | Extra arguments passed to `predict_batch` (e.g. `use_znorm`, `make_positive`). |
@@ -3115,7 +3126,7 @@ Read this file with `adapters-common.md`, which applies to every adapter: tunabl
 | Parameter        | Type   | Default  | Description                                                         |
 |------------------|--------|----------|---------------------------------------------------------------------|
 | `model_id`       | str    | required | HuggingFace model ID (e.g. `mistralai/Timestral-28M`). Must start with `mistralai/Timestral`; any other id raises `ValueError`. |
-| `model`          | object | `None`   | Pre-loaded `TimestralForecaster`. If `None`, loaded on the first prediction. |
+| `model`          | object, str | `None`   | Pre-loaded `TimestralForecaster`. Or the location of the weights: a local folder or a Hugging Face repository `'owner/name'`. If `None`, loaded on the first prediction. |
 | `context_length` | int    | `4096`   | Max historical observations kept as context (the model accepts up to 32,768). |
 | `device`         | str    | `'auto'` | Device placement: `'auto'` (CUDA > MPS > CPU), `'cuda'`, `'cpu'`. MPS is not supported by timestral: `'mps'` (or `'auto'` on Apple Silicon without CUDA) falls back to CPU with a warning. |
 | `predict_kwargs` | dict   | `None`   | Extra arguments passed to `forecast` (`symmetric_averaging`, default `True`, and `clip_nonnegative`, default `True`). |
@@ -3144,7 +3155,7 @@ Read this file with `adapters-common.md`, which applies to every adapter: tunabl
 | Parameter        | Type   | Default  | Description                                                         |
 |------------------|--------|----------|---------------------------------------------------------------------|
 | `model_id`       | str    | required | HuggingFace model ID (e.g. `NX-AI/TiRex-2`). Must start with `NX-AI/TiRex-2`; any other id raises `ValueError`. |
-| `model`          | object | `None`   | Pre-loaded model returned by `tirex2.load_model`. If `None`, loaded on the first prediction. |
+| `model`          | object, str | `None`   | Pre-loaded model returned by `tirex2.load_model`. Or the location of the weights: a local folder or a Hugging Face repository `'owner/name'`. If `None`, loaded on the first prediction. |
 | `context_length` | int    | `2048`   | Max historical observations kept as context (the maximum of `NX-AI/TiRex-2`; the gifteval checkpoints accept up to 8192). |
 | `device`         | str    | `'auto'` | Device placement: `'auto'` (CUDA > MPS > CPU), or exactly `'cuda'`, `'mps'` or `'cpu'` (the backend does not accept a device index such as `'cuda:1'`). |
 | `predict_kwargs` | dict   | `None`   | Extra arguments passed to `forecast` (e.g. `tta_sign_flip=True` for sign-flip test-time augmentation, which roughly doubles the inference cost). `timeseries`, `prediction_length`, `output_type`, `yield_per_batch` and `return_inference_time` are set by the adapter and rejected. |
@@ -3160,7 +3171,7 @@ For each series, columns present in its future `exog` become future covariates s
 
 Read this file with `adapters-common.md`, which applies to every adapter: tunable parameters and model reload cost, handling of exog, NaN and batches of series.
 
-- **`model_id`**: starts with `taharnbl/TS-ICL`. It only tells skforecast which model to use; the weights file is chosen with `checkpoint_version` and always downloaded from the `taharnbl/TS-ICL` Hugging Face repository.
+- **`model_id`**: starts with `taharnbl/TS-ICL`. It only tells skforecast which model to use; the weights file is chosen with `checkpoint_version` and downloaded from the `taharnbl/TS-ICL` Hugging Face repository, unless `model` passes another location.
 - **Backend**: `tsicl>=0.3.0` (Python >= 3.12, torch < 2.10). An older `tsicl` raises an `ImportError` with the upgrade command when the model is loaded. Installing it can downgrade numpy, pandas and numba, so a separate environment is recommended.
 - **Covariates**: past and future, mirroring `ChronosAdapter`'s `past_covariates`/`future_covariates` format (`allow_exog=True`)
 - **Past-only covariates**: supported by the default checkpoint (`supports_past_only_covariates=True`). `'tsicl-v1.ckpt'` ignores the historical columns without future values, also when they are declared in `past_only_exog`, without a warning: the forecast is the same as without them.
@@ -3170,8 +3181,8 @@ Read this file with `adapters-common.md`, which applies to every adapter: tunabl
 | Parameter             | Type   | Default           | Description                                                                |
 |-----------------------|--------|-------------------|------------------------------------------------------------------------------|
 | `model_id`            | str    | required          | Model ID (e.g. `taharnbl/TS-ICL`). It only tells skforecast which model to use.        |
-| `model`               | object | `None`            | Pre-instantiated `TSICL` model. If `None`, created on the first prediction.|
-| `checkpoint_version`  | str    | `'tsicl-v2.ckpt'` | Checkpoint filename downloaded from the `taharnbl/TS-ICL` Hugging Face repo. `'tsicl-v2.ckpt'` (about 354 MB) reads up to 8192 observations of context; `'tsicl-v1.ckpt'` reads up to 4096 and ignores past-only covariates. |
+| `model`               | object, str | `None`            | Pre-instantiated `TSICL` model (the adapter does not set its precision). Or the location of the weights: a `.ckpt` checkpoint file (`checkpoint_version` is ignored, no download) or a Hugging Face repository `'owner/name'` (`checkpoint_version` names its file). If `None`, created on the first prediction.|
+| `checkpoint_version`  | str    | `'tsicl-v2.ckpt'` | Checkpoint filename downloaded from the `taharnbl/TS-ICL` Hugging Face repo, or from the repository passed in `model`. `'tsicl-v2.ckpt'` (about 354 MB) reads up to 8192 observations of context; `'tsicl-v1.ckpt'` reads up to 4096 and ignores past-only covariates. |
 | `context_length`      | int    | `4096`            | Max historical observations kept as context. The backend reads at most the maximum context of the checkpoint: a larger value is trimmed to it without a warning. |
 | `device`              | str    | `'auto'`          | Device placement: `'auto'` (CUDA if available, otherwise CPU), `'cuda'`, `'mps'`, `'cpu'`. MPS is experimental in `tsicl`, so it is used only when requested explicitly. |
 | `allow_auto_download` | bool   | `True`            | Whether to allow automatic download of the checkpoint from Hugging Face Hub. If `False` and the checkpoint is not cached, loading the model raises a `ValueError`. If `True`, `tsicl` also requests a small file of the repository on every load (a failed request is ignored). |
@@ -3223,7 +3234,9 @@ The parameters that can be changed after construction (via `set_params`, and the
 
 **A model loaded by the user** (for example a fine-tuned model) is passed in `model` on every adapter: `FoundationModel(model_id, model=finetuned_model)`. Chronos-2 and Moirai-2 took it in `pipeline` and `module`, deprecated since 0.28.0 (`FutureWarning`, removed in 0.30.0). The object is shared, not copied, with the clone made by `ForecasterFoundation` and with the copies of `bayesian_search_foundation`, so every trial predicts with it without loading weights. A `set_params` call (or a searched parameter) that forces a model reload (last column of the table) discards it with an `IgnoredArgumentWarning`, and the adapter loads its own weights. `FoundationModel` sets its PyTorch module (the object itself or its `model` attribute, as in Chronos-2 and TimesFM) to evaluation mode before predicting (it stays so in your own code), and `save_forecaster` saves it with the forecaster.
 
-**Saving.** The weights that the adapter loads itself are not saved: `save_forecaster` (and `copy.deepcopy`) leave them out, and they are loaded again on the first `predict` after loading. The machine where the forecaster is loaded needs the backend installed and the weights in its cache, or a connection to download them (with the credentials, for the models that require them).
+**Weights from a path or a repository.** `model` also accepts the location of the weights, loaded lazily on the first `predict`: a local folder or checkpoint file (for example one written with `save_pretrained` after fine-tuning) or a Hugging Face repository `'owner/name'` (a private one needs credentials): `FoundationModel("autogluon/chronos-2-small", model="./chronos2-ft")`. The reference of each adapter says which locations it accepts; `s3://` and `hf://` URLs are not. `model_id` still names the base model (adapter, license warning, `get_model_info`), and the weights must have its architecture: a checkpoint of another family loads but fails when predicting. A local path is stored as an absolute path, resolved from the working directory, and a path that does not exist raises `FileNotFoundError` when the estimator is created; a string of the form `'owner/name'` that is not a local path is read as a repository, which raises `ValueError` if it belongs to another adapter or is not supported. Clones, the copies of `bayesian_search_foundation`, and a `set_params` that forces a reload load again from the same location; a change of `model_id` discards it with an `IgnoredArgumentWarning`, so the trials of a search over `model_id` use the base weights from the first change on. Load only checkpoints you trust: some backends read them with `torch.load(weights_only=False)` (TS-ICL).
+
+**Saving.** The weights that the adapter loads itself are not saved: `save_forecaster` (and `copy.deepcopy`) leave them out, and they are loaded again on the first `predict` after loading. The machine where the forecaster is loaded needs the backend installed and the weights in its cache, or a connection to download them (with the credentials, for the models that require them). When `model` is the location of the weights, the location is saved instead: the target machine needs the weights at the same absolute path, or access to the repository.
 
 Being accepted is not the same as being worth searching. Most adapters expose runtime settings that cannot improve accuracy: `device`, `device_map`, `torch_dtype`, `batch_size`, `mode` (local vs cloud inference), `show_progress`, `allow_auto_download`, and `max_horizon` (a ceiling only, the TimesFM model is recompiled for the requested `steps` regardless). Keep these fixed. `model_id` (and `checkpoint_version` on TS-ICL) does change accuracy, but it selects a different pre-trained model, so compare those with separate searches instead of mixing them into one search space.
 
@@ -5052,7 +5065,8 @@ selected_lags, selected_window_features, selected_exog, selected_calendar_featur
     verbose=True,
 )
 
-# Apply selected lags to the same forecaster (simplest approach)
+# Apply selected lags to the same forecaster (simplest approach). `set_lags`
+# leaves the forecaster not fitted: call `fit` again before predicting.
 forecaster.set_lags(selected_lags)
 
 # selected_window_features is a list of names (strings), not the RollingFeatures
@@ -5142,7 +5156,7 @@ selected_lags, selected_wf, selected_exog, selected_cal = select_features(
 
 1. **Using the wrong selector**: RFECV works best for recursive feature elimination. For faster selection, use `SelectFromModel`.
 2. **Too small subsample**: If `subsample` is too small, selection may be unreliable. Use at least 0.3.
-3. **Not updating forecaster**: After selection, update the forecaster with `forecaster.set_lags(selected_lags)` — the original is not modified in place by `select_features`.
+3. **Not updating forecaster**: After selection, update the forecaster with `forecaster.set_lags(selected_lags)` — the original is not modified in place by `select_features`. Then fit it again: `set_lags` leaves it not fitted.
 4. **Running on full dataset**: Always run on training data only (`y_train`, `exog_train`).
 5. **Confusing `selected_window_features` with `RollingFeatures`**: The returned `selected_window_features` is a list of **feature name strings** (e.g. `['roll_mean_7', 'roll_std_14']`), not the `RollingFeatures` object itself. Create a new `RollingFeatures` with only the selected statistics and window sizes (e.g. `RollingFeatures(stats=['mean', 'std'], window_sizes=[7, 14])`). If none was selected, set `window_features=None`: `RollingFeatures(stats=[])` raises a `ValueError`.
 6. **Using `TimeSeriesSplit` as the `cv` of the selector**: The records are sampled without replacement and passed to the selector in random order, so its folds are random (an integer `cv` gives the same folds as `KFold(shuffle=True)`, with the records of every series spread over the folds in multi-series). A `TimeSeriesSplit` gives no temporal validation and raises a warning. Validate the selection with backtesting.
@@ -5692,7 +5706,7 @@ Scan before writing code. Each row lists a rule, the symptom when it is broken, 
 | Backtest and tune with `backtesting_stats` and `grid_search_stats`, not the ML variants | `backtesting_forecaster` / `grid_search_forecaster` raises on `ForecasterStats` | Call `backtesting_stats` / `grid_search_stats` |
 | `Arima` takes a 3-tuple `seasonal_order=(P, D, Q)` plus `m`; `Sarimax` takes a 4-tuple `(P, D, Q, m)` | Wrong model order or `TypeError` | Use `Arima(order=(p,d,q), seasonal_order=(P,D,Q), m=12)` |
 | `Ets` uses `model='AAA'` + `m`, not `error=` / `trend=` / `seasonal=` | Deprecated-argument error | Use `Ets(model='AAA', m=12)` (A/M/N/Z per position) |
-| Seasonal models require `m` | Seasonality silently ignored | Pass `m=<seasonal period>` to `Arima` / `Ets` |
+| Seasonal models require `m` | `Ets` and the automatic selection of `Arima` silently fit a non-seasonal model; `Arima` with a given `order` and a `seasonal_order` other than `(0, 0, 0)` raises a `ValueError` | Pass `m=<seasonal period>` to `Arima` / `Ets`; for automatic selection, `Arima(order=None, seasonal_order=None, m=12)` |
 | `Ets` only fits seasonal models with `m <= 24` | With `m=52` (weekly data), the automatic selection fits a non-seasonal model without any warning; a seasonal `model` raises a `ValueError` | Use `Arima` or `Arar` for long seasonal periods |
 
 ## Available Models
@@ -5944,7 +5958,7 @@ Arima(
 
 | Mode | How to activate | Description |
 |------|----------------|-------------|
-| **Manual** | `order=(p,d,q)` | User specifies exact order |
+| **Manual** | `order=(p,d,q)` | User specifies exact order. A `seasonal_order` other than `(0, 0, 0)` needs `m > 1` (the seasonal period): with `m=1` it raises a `ValueError` |
 | **Auto** | `order=None` (non-seasonal, with the default `seasonal_order` and `m=1`) or `order=None, seasonal_order=None, m=...` (seasonal) | Automatic order selection via stepwise algorithm. The selection chooses both orders: any other mix of `None` and a tuple raises a `ValueError` |
 
 After fitting (auto mode), the selected model is available in
@@ -7503,9 +7517,11 @@ ForecasterRnn(
 ```python
 FoundationModel(
     model_id,                  # str (required), e.g. 'autogluon/chronos-2-small'
-    model=None,                # object, keyword-only: backend already loaded by the
-                               #   user (e.g. fine-tuned), used instead of the weights
-                               #   of model_id; shared with clones, not in get_params
+    model=None,                # object | str | Path, keyword-only: backend already
+                               #   loaded by the user (e.g. fine-tuned) or location of
+                               #   its weights (local path or 'owner/name' repository),
+                               #   used instead of the weights of model_id; shared
+                               #   with clones, not in get_params
     past_only_exog=None,       # str | list[str], keyword-only: exog columns whose
                                #   future values are not known in advance
     **kwargs,                  # Forwarded to the resolved adapter. Common keys:
@@ -7981,6 +7997,8 @@ forecaster.set_params(
 # ForecasterStats also accepts dict[str, dict] for multiple models
 # ForecasterFoundation: sets the parameters of the adapter
 # ForecasterEquivalentDate: sets `offset`, `n_offsets` and `agg_func`
+# set_params, set_lags and set_window_features leave the forecaster not fitted:
+# call fit() again before predicting
 
 # set_lags: available in all forecasters except ForecasterFoundation,
 # ForecasterStats and ForecasterEquivalentDate

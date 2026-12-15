@@ -12,7 +12,7 @@ Read this file with `adapters-common.md`, which applies to every adapter: tunabl
 | Parameter        | Type   | Default  | Description                                                         |
 |------------------|--------|----------|---------------------------------------------------------------------|
 | `model_id`       | str    | required | HuggingFace model ID (e.g. `mistralai/Timestral-28M`). Must start with `mistralai/Timestral`; any other id raises `ValueError`. |
-| `model`          | object | `None`   | Pre-loaded `TimestralForecaster`. If `None`, loaded on the first prediction. |
+| `model`          | object, str | `None`   | Pre-loaded `TimestralForecaster`. Or the location of the weights: a local folder or a Hugging Face repository `'owner/name'`. If `None`, loaded on the first prediction. |
 | `context_length` | int    | `4096`   | Max historical observations kept as context (the model accepts up to 32,768). |
 | `device`         | str    | `'auto'` | Device placement: `'auto'` (CUDA > MPS > CPU), `'cuda'`, `'cpu'`. MPS is not supported by timestral: `'mps'` (or `'auto'` on Apple Silicon without CUDA) falls back to CPU with a warning. |
 | `predict_kwargs` | dict   | `None`   | Extra arguments passed to `forecast` (`symmetric_averaging`, default `True`, and `clip_nonnegative`, default `True`). |

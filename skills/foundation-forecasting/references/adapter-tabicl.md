@@ -9,7 +9,7 @@ Read this file with `adapters-common.md`, which applies to every adapter: tunabl
 | Parameter           | Type   | Default  | Description                                                                      |
 |---------------------|--------|----------|----------------------------------------------------------------------------------|
 | `model_id`          | str    | required | Model ID (e.g. `soda-inria/tabicl`). It only tells skforecast which model to use; the weights are downloaded from the `jingang/TabICL` Hugging Face repository. |
-| `model`             | object | `None`   | Pre-instantiated `TabICLForecaster`. If `None`, created on the first prediction. |
+| `model`             | object, str | `None`   | Pre-instantiated `TabICLForecaster`. Or a local `.ckpt` checkpoint file, passed as `model_path` with `allow_auto_download=False` (not with `model_path` in `tabicl_config`). If `None`, created on the first prediction. |
 | `context_length`    | int    | `4096`   | Max historical observations kept as context.                                     |
 | `point_estimate`    | str    | `'mean'` | Point forecast method: `'mean'` or `'median'`. Also `pred` of `predict_interval` and `backtesting_foundation`. |
 | `tabicl_config`     | dict   | `None`   | Extra arguments passed to `TabICLRegressor` at inference time.                   |

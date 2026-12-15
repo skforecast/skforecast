@@ -10,7 +10,7 @@ Read this file with `adapters-common.md`, which applies to every adapter: tunabl
 | Parameter                | Type   | Default  | Description                                                         |
 |--------------------------|--------|----------|---------------------------------------------------------------------|
 | `model_id`               | str    | required | HuggingFace model ID (e.g. `google/timesfm-2.5-200m-pytorch`). Must start with `google/timesfm-2.5`; any other id raises `ValueError`. |
-| `model`                  | object | `None`   | Pre-loaded model, compiled or not; it is not modified. If `None`, loaded on the first prediction. |
+| `model`                  | object, str | `None`   | Pre-loaded model, compiled or not; it is not modified. Or the location of the weights: a local folder or a Hugging Face repository `'owner/name'`. If `None`, loaded on the first prediction. |
 | `context_length`         | int    | `512`    | Max historical observations kept as context. |
 | `max_horizon`            | int    | `512`    | Max forecast horizon. `predict(steps=...)` must be ≤ this. |
 | `forecast_config_kwargs` | dict   | `None`   | Extra arguments passed to `timesfm.ForecastConfig` at compile time. |

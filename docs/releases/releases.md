@@ -70,6 +70,8 @@ The main changes in this release are:
 
     + Categorical features: a `Pipeline` ending in XGBoost or `HistGradientBoosting` no longer gets native categorical features (pass the estimator without the `Pipeline` to keep them); in <code>[ForecasterRecursiveMultiSeries]</code> with `categorical_features=None`, an exogenous variable of dtype `category` reaches the estimator as a numeric column (use `categorical_features='auto'` to keep it categorical); and with CatBoost, backtesting and searches with refit change. Forecasters saved with a previous version keep their old configuration: create them again, and fit again those that gave wrong predictions (see **Changed** and **Fixed**). ([#1544](https://github.com/skforecast/skforecast/pull/1544), [#1546](https://github.com/skforecast/skforecast/pull/1546), [#1548](https://github.com/skforecast/skforecast/pull/1548))
 
+    + `set_lags` and `set_window_features` reset a fitted forecaster, as `set_params` does: call `fit` again before predicting. ([#1610](https://github.com/skforecast/skforecast/pull/1610))
+
     + <code>[backtesting_forecaster]</code>, <code>[backtesting_stats]</code> and their searches with a timezone-aware index: predicted dates that are not in the series are left out of the metrics with a `MissingValuesWarning`, so the metrics and the best candidate of a search can change. ([#1556](https://github.com/skforecast/skforecast/pull/1556))
 
     + <code>[reshape_series_wide_to_long]</code> infers the frequency when the index has none, so business-day data no longer gets rows of NaN on weekends; data with missing dates (for example, business days with a holiday) or fewer than 3 dates raises a `ValueError`. Set the frequency first, with `data.asfreq('D')`, or `'B'` for business days.
@@ -79,6 +81,8 @@ The main changes in this release are:
     + <code>[ForecasterRecursiveMultiSeries]</code> with series of `RangeIndex`: the prediction methods raise a `ValueError` when the index of `exog` starts before the first step predicted. Select the values from the first step: `exog.loc[first_step:]`.
 
     + <code>[Arima]</code> with automatic selection: mixing `None` with a tuple raises a `ValueError`. Replace `Arima(order=None, m=12)` with `Arima(order=None, seasonal_order=None, m=12)`, which also selects the seasonal differencing. With a given `order`, replace `seasonal_order=None` with `(0, 0, 0)` (the default) for a model without a seasonal component, or set `order=None` too to select both.
+
+    + <code>[Arima]</code> with a given `order`: a `seasonal_order` other than `(0, 0, 0)` with `m=1` (the default) raises a `ValueError`. Set `m` to the seasonal period of the data, for example `Arima(order=(1, 0, 0), seasonal_order=(1, 0, 0), m=12)`, or use `seasonal_order=(0, 0, 0)` for a non-seasonal model. <code>[grid_search_stats]</code> and <code>[random_search_stats]</code> skip those candidates with a warning.
 
 
 **Added**
@@ -94,6 +98,8 @@ The main changes in this release are:
 + New <code>[CIprotoAdapter]</code> in the `foundation` module for **Continuous Intelligence ci-proto** (`'ContinuousIntelligence/ci-proto'`). It accepts past-only, known-future and categorical exogenous variables and returns the nine deciles, with no horizon limit. The default `context_length` is 16384; with a larger value, longer series are forecast with the long-context checkpoint of the model. The backend is installed with `pip install "continuousintelligence>=0.3.0"`. Thanks to [Benjamin-Walker](https://github.com/Benjamin-Walker) for contributing this adapter. [User guide](../user_guides/foundation-models-catalog.md#ciproto) ([#1532](https://github.com/skforecast/skforecast/pull/1532), [#1582](https://github.com/skforecast/skforecast/pull/1582))
 
 + New argument `past_only_exog` in <code>[FoundationModel]</code> to declare the exogenous variables whose future values are not known in advance. Only their history is used, also in <code>[backtesting_foundation]</code> and <code>[bayesian_search_foundation]</code>, where every fold gives the model the future values of the columns that are not declared. [User guide](../user_guides/foundation-forecasting-models.ipynb#exogenous-variables-not-known-in-advance) ([#1591](https://github.com/skforecast/skforecast/pull/1591))
+
++ The `model` argument of <code>[FoundationModel]</code> also accepts the location of the weights: a local folder or checkpoint file, or a Hugging Face repository `'owner/name'`, loaded on the first `predict` (for example, `FoundationModel("autogluon/chronos-2-small", model="./chronos2-ft")`). A saved forecaster keeps the location, not the weights. ([#1606](https://github.com/skforecast/skforecast/pull/1606))
 
 + New datasets in <code>[fetch_dataset]</code>: `europe_electricity_load`, hourly electricity load (MW) of Spain, Portugal, France, Italy and Germany from 2019 to 2025, with one column per country that flags its national public holidays; and `demo_multi_series` and `demo_multi_series_exog`, daily energy consumption of five buildings of the ASHRAE competition, of different lengths, and their exogenous variables, in long format. ([#1583](https://github.com/skforecast/skforecast/pull/1583))
 
@@ -180,6 +186,8 @@ The main changes in this release are:
 
 + <code>[Arima]</code> with automatic selection accepts only its two forms: `order=None` alone (non-seasonal, `m=1`) and `order=None, seasonal_order=None` (seasonal, with `m`). Mixing `None` with a tuple raises a `ValueError`: the tuple was not respected (`Arima(order=(3, 0, 2), seasonal_order=None)` selected `p` and `q` anyway, and `Arima(order=None, m=12)` selected seasonal terms without seasonal differencing). ([#1550](https://github.com/skforecast/skforecast/pull/1550))
 
++ <code>[Arima]</code> with a given `order` raises a `ValueError` when `seasonal_order` is not `(0, 0, 0)` and `m=1` (the default), as statsmodels does: a seasonal term of period 1 is not seasonal (`seasonal_order=(0, 1, 0)` fitted one more non-seasonal difference, and with `p` and `P` the two AR coefficients were not identified). ([#1605](https://github.com/skforecast/skforecast/pull/1605))
+
 *Documentation*
 
 + New page [Supported foundation models](../user_guides/foundation-models-catalog.md) in the user guides: a table of every foundation model that can be filtered by license, covariates and access requirements, and, for each model, its installation command, a script that forecasts with it and its details. It replaces the table and the section per model of [Forecasting with foundation models](../user_guides/foundation-forecasting-models.ipynb), which keeps the common workflow.
@@ -211,6 +219,8 @@ The main changes in this release are:
 
 + Transformers that modify their input, such as `StandardScaler(copy=False)` (also inside a `Pipeline` or `ColumnTransformer`) or a `FunctionTransformer` with an in-place function, modified the user's `y`, `series` and `exog`, and `y_true`/`y_pred` in `set_out_sample_residuals`: two `predict` calls with the same `exog` differed, and backtesting with refit and one-step-ahead searches returned wrong metrics. An identity `FunctionTransformer` as `transformer_exog` with `categorical_features` made the second `predict` fail. ([#1504](https://github.com/skforecast/skforecast/pull/1504))
 
++ `set_lags` and `set_window_features` of <code>[ForecasterRecursive]</code>, <code>[ForecasterRecursiveMultiSeries]</code>, <code>[ForecasterRecursiveClassifier]</code>, <code>[ForecasterDirect]</code> and <code>[ForecasterDirectMultiVariate]</code> left a fitted forecaster as fitted: when the number of predictors did not change, `predict` could apply the model trained with the previous lags or window features, without a warning. The forecaster is now reset, as with `set_params`, and `predict` raises a `NotFittedError` until `fit` is called again. ([#1610](https://github.com/skforecast/skforecast/pull/1610))
+
 + `predict` of <code>[ForecasterRecursive]</code>, <code>[ForecasterRecursiveClassifier]</code>, <code>[ForecasterDirect]</code> and <code>[ForecasterDirectMultiVariate]</code> raised `TypeError: ufunc 'isnan' not supported` when `exog` had a `bool`, nullable (`boolean`, `Int64`...) or pyarrow column next to other columns, with a `HistGradientBoostingRegressor` and a categorical column, or with a `HistGradientBoostingClassifier`. Forecasters fitted with a previous version must be fitted again. ([#1542](https://github.com/skforecast/skforecast/pull/1542))
 
 + Fixed two issues with missing values in `exog` in <code>[ForecasterRecursive]</code>, <code>[ForecasterRecursiveClassifier]</code>, <code>[ForecasterDirect]</code>, <code>[ForecasterDirectMultiVariate]</code> and the prediction methods of <code>[ForecasterRecursiveMultiSeries]</code>. A `pd.NA` in a nullable or pyarrow column next to other columns raised a `TypeError` in `fit` and `predict`. A missing value in an integer `category` column not included in `categorical_features`, next to integer columns, reached the estimator as a very large negative number. Both are now NaN, as in a float column. ([#1542](https://github.com/skforecast/skforecast/pull/1542))
@@ -218,6 +228,8 @@ The main changes in this release are:
 + The prediction methods of <code>[ForecasterRecursiveMultiSeries]</code> with series of `RangeIndex` accepted an `exog` whose index had been reset (it starts at 0 instead of at the first step predicted) and, when it had enough rows, used the values of other steps without any warning. An `exog` with a `RangeIndex` that starts before the first step predicted now raises a `ValueError` that explains how to select its values or set its index. ([#1540](https://github.com/skforecast/skforecast/pull/1540))
 
 + <code>[ForecasterRecursiveMultiSeries]</code> raised a `TypeError` when a text exogenous variable had different text dtypes in different series, such as `string` and `object`, or, with pandas 3, `str` and `object` (a column with all values missing is `object`). ([#1497](https://github.com/skforecast/skforecast/pull/1497))
+
++ The prediction methods of <code>[ForecasterDirectMultiVariate]</code> raised `TypeError: bad operand type for unary -: 'NoneType'` when `lags` was a dict with `None` for a series and `window_features` were used, and the hyperparameter searches discarded those candidates with a warning. ([#1608](https://github.com/skforecast/skforecast/pull/1608))
 
 *Categorical features*
 
@@ -270,6 +282,8 @@ The main changes in this release are:
 *Probabilistic forecasting*
 
 + Fixed two issues in <code>[ConformalIntervalCalibrator]</code>. `fit` learned NaN correction factors, without a warning, for a series with a missing true value or bound (for example, a gap in the backtesting predictions), so `transform` returned all its intervals as NaN, and `fit_coverage_` counted those rows as outside the interval: they are now left out, and series without any complete row raise a `ValueError`. And `transform` truncated the calibrated bounds to integers when the bounds had an integer dtype. ([#1571](https://github.com/skforecast/skforecast/pull/1571))
+
++ The bootstrapping methods (`predict_bootstrapping`, `predict_interval`...) of <code>[ForecasterRecursive]</code> and <code>[ForecasterRecursiveMultiSeries]</code> passed the `transform` method of the window features a window that grew with each step. Custom classes that do not keep only the last values of their input gave wrong predictions without a warning; <code>[RollingFeatures]</code> was not affected. [User guide](../user_guides/window-features-and-custom-features.ipynb#create-your-custom-window-features) ([#1609](https://github.com/skforecast/skforecast/pull/1609))
 
 *Save and load*
 

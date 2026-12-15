@@ -358,3 +358,35 @@ def test_set_params_IgnoredArgumentWarning_only_when_past_only_exog_changes(
             "TabICLAdapter does not use past-only covariates. The columns "
             "declared in `past_only_exog`, ['feat_b'], are not used."
         ) in messages[0]
+
+
+
+# Tests set_params with the location of the weights in `model`
+# ==============================================================================
+def test_set_params_keeps_the_location_of_the_weights_unless_model_id_changes():
+    """
+    Test that a parameter that resets the backend keeps the location of the
+    weights passed in `model`, without a warning (the weights are loaded
+    again from it), and that a change of `model_id` discards it with an
+    IgnoredArgumentWarning, so that the copies made afterwards do not
+    receive it.
+    """
+    m = FoundationModel("autogluon/chronos-2-small", model="my-user/my-chronos")
+    m.adapter._model = FakePipeline()  # As the lazy load in `predict` does
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        m.set_params(device_map="cpu", model_id="autogluon/chronos-2-small")
+    assert m.adapter._model is None
+    assert m.adapter._model_path == "my-user/my-chronos"
+    assert clone(m).adapter._model_path == "my-user/my-chronos"
+
+    warn_msg = re.escape(
+        "Setting ['model_id'] resets the backend of ChronosAdapter: the model "
+        "passed in `model` has been discarded, and the adapter will load its "
+        "own weights on the next call to `predict`."
+    )
+    with pytest.warns(IgnoredArgumentWarning, match=warn_msg):
+        m.set_params(model_id="amazon/chronos-2")
+    assert m.adapter._model_path is None
+    assert clone(m).adapter._model_path is None

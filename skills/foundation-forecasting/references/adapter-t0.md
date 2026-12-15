@@ -11,7 +11,7 @@ Read this file with `adapters-common.md`, which applies to every adapter: tunabl
 | Parameter        | Type   | Default  | Description                                                                |
 |------------------|--------|----------|------------------------------------------------------------------------------|
 | `model_id`       | str    | required | HuggingFace model ID (e.g. `theforecastingcompany/t0-alpha`).             |
-| `model`          | object | `None`   | Pre-loaded `T0Forecaster`. If `None`, loaded on the first prediction.    |
+| `model`          | object, str | `None`   | Pre-loaded `T0Forecaster`. Or the location of the weights: a local folder or a Hugging Face repository `'owner/name'`. If `None`, loaded on the first prediction.    |
 | `context_length` | int    | `8192`   | Max historical observations kept as context.                               |
 | `device_map`     | str    | `'auto'` | Device placement: `'auto'` (CUDA > MPS > CPU), `'cuda'`, `'mps'`, `'cpu'`. |
 | `torch_dtype`    | object | `None`   | Mixed-precision inference: `torch.bfloat16` or `torch.float16` (weights stay in `float32`). |

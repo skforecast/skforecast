@@ -94,3 +94,27 @@ def test_getstate_drops_model_passed_by_the_user_once_discarded():
 
     assert loaded.adapter._model is None
     assert loaded._user_model is None
+
+
+def test_getstate_keeps_the_location_of_the_weights_and_drops_the_backend(
+    tmp_path
+):
+    """
+    Test that a model whose `model` is the location of the weights is pickled
+    with the location and without the backend loaded from it, and that an
+    adapter pickled with a version without `_model_path` (class-level
+    default) is loaded without a location.
+    """
+    model = FoundationModel("autogluon/chronos-2-small", model=str(tmp_path))
+    model.adapter._model = UnpicklableBackend()  # As the lazy load does
+
+    loaded = pickle.loads(pickle.dumps(model))
+
+    assert loaded.adapter._model_path == str(tmp_path)
+    assert loaded.adapter._model is None
+    assert loaded._user_model is None
+
+    del loaded.adapter._model_path
+    reloaded = pickle.loads(pickle.dumps(loaded))
+    assert reloaded.adapter._model_path is None
+    assert reloaded.adapter._weights_source() == "autogluon/chronos-2-small"

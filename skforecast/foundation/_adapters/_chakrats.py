@@ -43,9 +43,13 @@ class ChakraTSAdapter(_AdapterBase):
         HuggingFace model ID, e.g. `"yhatlabs/ChakraTS-OS-10M"`. Must start with
         `"yhatlabs/ChakraTS-OS"`. It is the Hugging Face repository the weights
         are downloaded from.
-    model : object, default None
+    model : object, str, pathlib.Path, default None
         Pre-loaded `yhatmodels.ChakraTS` instance. If `None`, the model is loaded
         lazily on the first call to `predict`.
+        A `str` or `pathlib.Path` is the location of the weights to load
+        lazily instead of those of `model_id`: a local folder or a Hugging
+        Face repository (`'owner/name'`).
+        **Changed in version 0.28.0:** accepts the location of the weights.
     context_length : int, default 32768
         Maximum number of historical observations to use as context. At fit
         time only the last `context_length` observations are stored. At
@@ -131,6 +135,11 @@ class ChakraTSAdapter(_AdapterBase):
     default_model_id : str
         Model ID used by default for this adapter (e.g. by skforecast
         documentation and tools that need a concrete checkpoint).
+    model_path_sources : tuple
+        Where the backend can load the weights passed in `model` from:
+        `"directory"` (a local folder), `"file"` (a local checkpoint file)
+        and `"hub"` (a Hugging Face repository).
+        `("directory", "hub")` for ChakraTS.
     is_fitted : bool
         Whether the adapter has been fitted.
 
@@ -204,6 +213,7 @@ class ChakraTSAdapter(_AdapterBase):
     weights_in_hf_cache: bool = True
     backend_package: str = "yhatmodels>=0.1.3"
     default_model_id: str = "yhatlabs/ChakraTS-OS-10M"
+    model_path_sources: tuple[str, ...] = ("directory", "hub")
 
     _model_id_prefix: str = "yhatlabs/ChakraTS-OS"
     _reserved_predict_kwargs: frozenset[str] = frozenset({
@@ -228,9 +238,11 @@ class ChakraTSAdapter(_AdapterBase):
         model_id : str
             HuggingFace model ID, e.g. `"yhatlabs/ChakraTS-OS-10M"`. Must
             start with `"yhatlabs/ChakraTS-OS"`.
-        model : object, default None
+        model : object, str, pathlib.Path, default None
             Pre-loaded `yhatmodels.ChakraTS` instance. If `None`, the model
             is loaded lazily on the first call to `predict`.
+            A `str` or `pathlib.Path` is the location of the weights to
+            load (see the class docstring).
         context_length : int, default 32768
             Maximum number of historical observations to retain as context.
             At `fit` time only the last `context_length` observations of
@@ -253,7 +265,7 @@ class ChakraTSAdapter(_AdapterBase):
         self._validate_predict_kwargs(predict_kwargs)
 
         self.model_id       = model_id
-        self._model         = model
+        self._set_model(model)
         self.context_       = None
         self.context_exog_  = None
         self.context_length = context_length
@@ -633,6 +645,6 @@ class ChakraTSAdapter(_AdapterBase):
         _warn_if_non_commercial(self.model_id)
 
         self._model = ChakraTS.from_pretrained(
-            self.model_id,
+            self._weights_source(),
             device = None if self.device == "auto" else self.device,
         )

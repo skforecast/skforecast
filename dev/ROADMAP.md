@@ -146,8 +146,7 @@ publicada (P1.1 de la sección 11) y hay que pasar `/release-note consolidate`.
 
 | ID | Qué | Prioridad | Requiere | Esfuerzo | Estado | Detalle |
 |---|---|---|---|---|---|---|
-| FOUND-adapter-arg | Argumento `adapter` en `FoundationModel` (nombre o clase) para cargar checkpoints locales o de repositorios propios; `model_id` describe los pesos | P2 (P3 propuesto, por valorar) | | M | No empezado. El diseño del anexo A tiene cuatro defectos que resolver antes, y debe aplicar `_check_model_id_supported` (#1600). Con BUG-04 hecho (#1601), sirve para cargar un checkpoint desde disco (C3) | [FOUND-adapter-arg](roadmap_detalle/FOUND-adapter-arg.md); anexo A |
-| FOUND-finetune-small | Cargar Chronos-2 con `Chronos2Pipeline.from_pretrained` (LoRA, probar con `peft`); comprobar que `model_path` existe en TabICL y TS-ICL; exponer `model_path` en TS-ICL solo si se pide | P3 | | S | No empezado | Anexo A |
+| FOUND-finetune-small | Cargar Chronos-2 con `Chronos2Pipeline.from_pretrained` (LoRA, probar con `peft`); comprobar que existe el `model_path` de `tabicl_config` y de `tabpfn_model_config` (el de `model` ya se comprueba, #1606) | P3 | | S | No empezado | Anexo A |
 | FOUND-gc-before-load | Llamar a `gc.collect()` antes de cargar pesos, en un único punto de carga de los adaptadores, para liberar las copias que un ciclo de referencias del backend retiene (TimesFM 2.5) al crear forecasters en bucle o al terminar una búsqueda | P3 | | S | No empezado. BUG-04 (#1601) unificó el atributo (`_model`), pero no creó un punto de carga común: siguen 13 cargadores. Unos 100 ms por carga; sin medir en GPU | [FOUND-gc-before-load](roadmap_detalle/FOUND-gc-before-load.md) |
 | FOUND-context-length-reload | Comprobar si TabICL y TabPFN-TS recargan pesos al cambiar `context_length` (hoy descartan el modelo) y, si es caro, no recargarlos, como FOUND-timesfm25-recompile (#1597, sección 13) | P3 | | S | No empezado. Sin medir. Prioridad propuesta, por valorar | |
 | FOUND-plan-04 | TimesFM 2.5 y 3: helper de import, `timesfm>=3.0`, quitar `_TimesFMCompat`, "media" por "mediana", `padding_mode`, kwargs reservados | P3 | | S a M | No empezado. #1598 corrigió "media" por "mediana" salvo un comentario (T25-P2), y los dos adaptadores devuelven el punto junto a los cuantiles. Los kwargs reservados (T25-P4) solapan con FOUND-adapter-helpers | FAR `04_timesfm.md`; `TRIAJE.md` §4 |
@@ -160,8 +159,8 @@ publicada (P1.1 de la sección 11) y hay que pasar `/release-note consolidate`.
 | FOUND-plan-09 | Nori: conservar las filas de contexto con covariables NaN (D23), `synthefy-nori>=0.22`, quitar workarounds, docs de Nori-1-5 | P3 | | S a M | No empezado. El mínimo hay que replantearlo: Nori-1-5 exige `synthefy-nori` 0.24.0 desde el 2026-11-24. BUG-06 (#1598) no cambió `NoriAdapter.predict` (el punto sale de otra llamada) | FAR `09_nori.md`; `TRIAJE.md` §9 |
 | FOUND-plan-10-ci | Caché de los pesos de TabPFN en `foundation-backends.yml` (3.5), entrada `nori15` (3.6), README de `tools/foundation_compat` (3.7) | P3 | | S | No empezado. La issue #1578 ("no result" en el run programado) se cerró a mano el 2026-12-11; su causa probable sigue (el run programado toma la matriz de `main` y el código de `0.28.x`). La caché de TabPFN necesita antes decidir si su licencia lo permite | FAR `10_docs_ci.md`; `TRIAJE.md` §10 |
 | FOUND-plan-10-rerun | Repetir las comprobaciones 3.2 y 3.3 del plan 10 y reejecutar la guía de foundation cuando se fusionen los planes 04 a 09 (la reejecución de #1480 solo incluía el 01) | P3 | FOUND-plan-04 a 09 | S | Después de 04 a 09. La guía es hoy un compuesto de cuatro ejecuciones: el plan hay que replantearlo para 14 adaptadores. Al reejecutar, el repr guardado de las dos guías de foundation mostrará la línea `Past-only exogenous` (#1591) | FAR `10_docs_ci.md`; `TRIAJE.md` §10 |
-| DOC-foundation-custom-model | Ejemplo en las guías de usuario de un modelo cargado por el usuario (afinado o pesos locales) con `FoundationModel(model_id, model=...)`, en una sección de la guía de foundation o en una guía nueva. Hoy solo hay una frase en los skills | P3 | | S | No empezado; formato por decidir (Joaquín, 2026-12-13). Una guía nueva se ejecuta solo con Chronos-2; una sección de la guía actual iría con FOUND-plan-10-rerun | |
-| QW-05 | Guardar o copiar un `ForecasterFoundation` (`save_forecaster`, `pickle`, `copy.deepcopy`) sin los pesos del backend: los que carga el adaptador (parte 1) y el modelo que pasa el usuario en `model` (parte 2) | P3 (P2 propuesto, por valorar) | FOUND-adapter-arg (parte 2) | S | En curso: la parte 1 está hecha (#1603; el workflow de backends pasa con los 14 adaptadores). La parte 2 va después de FOUND-adapter-arg | [QW-05](roadmap_detalle/QW-05.md); R27 §2 |
+| DOC-foundation-custom-model | Explicar en una guía de usuario cómo usar pesos propios en `FoundationModel(model_id, model=...)`: un objeto ya cargado (#1601) o su ubicación (#1606), con `save_pretrained` y la ruta. Hoy solo están en docstrings, skills y release note | P3 | | S | No empezado; formato por decidir (Joaquín, 2026-12-13): una sección de la guía de foundation, con FOUND-plan-10-rerun, o una nueva, solo con Chronos-2 | |
+| QW-05 | Guardar o copiar un `ForecasterFoundation` (`save_forecaster`, `pickle`, `copy.deepcopy`) sin los pesos del backend: los que carga el adaptador (parte 1) y el modelo que pasa el usuario en `model` (parte 2) | P3 (P2 propuesto, por valorar) | | S | En curso: la parte 1 está hecha (#1603; el workflow de backends pasa con los 14 adaptadores). La parte 2 puede empezar: FOUND-adapter-arg está hecho (#1606) | [QW-05](roadmap_detalle/QW-05.md); R27 §2 |
 | GAP-foundation-backtesting-interval | `interval` en `backtesting_foundation` (hoy solo `quantiles`) | P3 | | S | No empezado, sin bloqueo desde BUG-06 (#1598). Llamaría a `predict_interval` y devolvería `pred, lower_bound, upper_bound`, como en ML. Falta decidir si excluye `quantiles`. Un float como `0.8` da el nivel `0.09999999999999998` | R27 §6 |
 | PERF-01 | `backtesting_foundation` llama al modelo una vez por fold aunque es zero-shot (3,4 veces más rápido con una serie, nada con 50) | P3 | | M | No empezado | R27 §4; R27-repro/PERF-01.py |
 | FOUND-adapter-helpers | Unificar código repetido y nombres internos en los adaptadores, sin cambiar la API pública: el aviso de covariables constantes (Timestral y TimeH2O), `_validate_predict_kwargs` (cinco copias), las ramas para un exog `pd.Series`, que nunca llega, y los nombres de los helpers de covariables | P3 (propuesta, por valorar) | | S | No empezado. Propuesta, por valorar (2026-12-01). Solapa con FOUND-plan-04 y 05 (C4) | [detalle](roadmap_detalle/FOUND-adapter-helpers.md) |
@@ -184,6 +183,7 @@ publicada (P1.1 de la sección 11) y hay que pasar `/release-note consolidate`.
 | BUG-search-all-trials-nan | Las búsquedas bayesianas (`bayesian_search_forecaster`, `bayesian_search_forecaster_multiseries` y `bayesian_search_foundation`) devuelven un DataFrame vacío, sin error, cuando ningún trial termina. Si el objetivo devuelve NaN, optuna marca el trial como fallido ("The value nan is not acceptable"); no pasa por `_skip_trial`, así que no aparece en el aviso de candidatos descartados, y lo único que se ve es el log de optuna (que `_FailedTrialsLogFilter` deja pasar). Además, `pd.concat([results, results['params'].apply(pd.Series)], axis=1)` sobre el resultado vacío añade una segunda columna `params`, y `to_json(orient='records')` falla después con `ValueError: DataFrame columns must be unique`. Arreglo propuesto: (1) tratar un objetivo NaN como un trial descartado (`_skip_trial` con un error que diga qué métrica salió NaN), para que entre en el aviso; (2) error claro cuando ningún trial termina, con la causa del primero, si se acuerda (hoy un resultado vacío es lo previsto, también cuando todos los trials se descartan por una excepción: es la misma decisión que BUG-05 para rejilla y aleatoria); (3) no duplicar `params` en el resultado vacío (XS, independiente) | P2 | | S | Reproducido el 2026-11-27 con el caso de BUG-ms-weighted-average-nan: 3 de 3 trials fallan con NaN, 0 filas, columnas `[..., 'params', ..., 'params']` y `to_json` falla. El informe externo (20 trials, 22 minutos con `suppress_warnings=True`) solo lo vio al guardar los resultados. Las tres funciones montan el resultado igual (buscar `TrialState.COMPLETE`) | Informe externo del 2026-11-27; reproducción en la fila anterior |
 | QW-shared-cv-refit-warnings | No hay un `TimeSeriesFold` que se pueda compartir entre las tres familias sin avisos: con `refit=False`, `backtesting_stats` avisa de que lo cambia a `True` (todo lo que no es `Sarimax`); con `refit=True`, `backtesting_foundation` avisa de que lo ignora. La documentación recomienda comparar familias con el mismo `cv`. Propuesta: que `backtesting_foundation` no avise de `refit` (su comportamiento equivale a reentrenar: usa todo lo anterior a cada bloque), o un valor de `refit` que signifique "lo natural de cada familia" | P3 | | S | Encontrado el 2026-11-27 al quitar los avisos de los fragmentos del selector, que hoy usan `suppress_warnings=True` en la llamada de Chronos-2 | FINDER-REV H21 |
 | QW-arima-partial-auto | En `Arima`, si solo uno de `order` y `seasonal_order` es `None`, la tupla del otro no se respeta: sus órdenes AR y MA se buscan igualmente, y `Arima(order=None, m=12)` busca términos estacionales con `D=0` fijo | P3 | | S | Hecho en la rama `docs/forecaster-finder` (#1550): fuera de las dos formas de la selección automática, `ValueError`. Evaluado el 2026-12-10; falta que lo revise Joaquín | [detalle](roadmap_detalle/QW-arima-partial-auto.md) |
+| QW-arima-seasonal-m1 | En `Arima` con `order` dado, un `seasonal_order` distinto de `(0, 0, 0)` con `m=1` (el valor por defecto) se ajusta sin aviso: un término estacional de periodo 1 repite el no estacional, y con `p` y `P` los dos AR no están identificados | P3 | | XS | Hecho en la rama `fix/arima-seasonal-order-m1` (#1605): `ValueError` en `__init__` y `set_params`, como statsmodels. Falta revisar y fusionar la PR | Descripción de la PR #1605 |
 | FE-05 | Comparar varios forecasters de cualquier familia en un solo backtesting, sobre los mismos puntos y con la misma escala | P3 | D-FE05 | M | Diseño analizado y prototipado; decisión pendiente D-FE05. El punto 3 del diseño ya se cumple: foundation da `pred` y los límites coherentes con `predict()` (BUG-06, #1598) | R27 §3 ("FE-05: análisis de diseño"); R27-repro/FE-05-prototype.py |
 | PERF-03 | Métricas pedidas por nombre en numpy (búsqueda `OneStepAheadFold` con 1000 series: 2,6 veces más rápida con Ridge); incluir RMSE. Segunda parte (M1): en el backtesting multiserie, pasar a las métricas cortes de arrays por nivel en lugar de un grupo de pandas (1000 series y MAE: el bucle por nivel baja de unos 715 a 203 ms con la misma función de scikit-learn, y a 7 ms con la primera parte) | P3 | D-PERF03 | S | No empezado (`_get_metric`). M1: plan escrito y prototipado en memoria, idéntico con las nueve métricas de regresión. M1 medido otra vez el 2026-11-19 (600 series, 50 folds): de 480 a 680 ms a 36 a 40 ms por backtesting, y por cada candidato de una búsqueda. La primera parte vale por sí sola (búsquedas one-step-ahead) y va antes del camino rápido; M1 sola es un 5 % de la llamada y su peso aparece con PERF-backtesting-ms-fast-path (las métricas pasan a ser del 30 al 40 % de lo que queda): va dentro de su paso 2. La fórmula directa no siempre es idéntica bit a bit (4e-16 en un caso) Con LightGBM y datos reales (búsqueda de py59), las métricas son parte de un 3 % de la búsqueda: el 2,6 veces es con Ridge (NPREV §10.6). | R27 §4; R27-repro/PERF-03.py; BTSPEED §2; NPREV §9.3 |
 | FE-04 | `ForecasterEquivalentDate` en `backtesting_forecaster_multiseries`, con los mismos folds que el modelo global | P3 | | M | No empezado | R27 §3; R27-verify/FE-04-risk.md, FE-04-value.md |
@@ -266,10 +266,12 @@ publicada (P1.1 de la sección 11) y hay que pasar `/release-note consolidate`.
 | BUG-ms-missing-categorical-exog (antes N-03) | Multiserie: si falta una columna categórica en la exog de `predict` (ancha o dict), `TypeError: ufunc 'isnan' not supported` del `OrdinalEncoder`; con una numérica el error es claro | P3 | | S | Reproducido el 2026-11-19 (N-03) | Revisión de utils §5.5 (`2377adb24`) |
 | BUG-xgbclassifier-lag-only-class | `XGBClassifier` falla en `fit` si una clase solo está en los lags y no es el último código (#1514 arregló el resto del caso) | P3 | | M | Sin issue. Arreglo: renumerar el objetivo | NJOBS "Fallos previos", punto 2 |
 | DOC-classifier-predict-vs-proba | `ForecasterRecursiveClassifier`: `predict` usa `estimator.predict` en la recursión y `predict_proba` el `argmax` de las probabilidades; con `SVC(probability=True)` las clases divergen. Nota en los docstrings de `predict`, `predict_proba` y el backtesting | P4 | | XS | Reproducido el 2026-11-24 (igual en 0.27 y 0.28). Con LR, árboles, boosting y `CalibratedClassifierCV` coinciden | [detalle](roadmap_detalle/DOC-classifier-predict-vs-proba.md) |
-| BUG-pandas2-shared-memory | Tres bugs previos que solo pasan con pandas 2: alias entre `X_train` e `y_train` (también los `y_train` de cada paso de `ForecasterDirect`); `X_train` comparte memoria con la salida de una window feature propia; `filter_train_X_y_for_step` sin exógenas cambia el índice del `X_train` del usuario | P3 | | S | Sin issue | P3 §10 "PR 3a", Pendiente, punto 4 |
+| BUG-pandas2-shared-memory | Tres bugs previos. Solo con pandas 2: alias entre `X_train` e `y_train` (y entre los `y_train` de cada paso de `ForecasterDirect`), y `X_train` comparte memoria con la salida de una window feature propia. Con pandas 2 y 3: `filter_train_X_y_for_step` (Direct y DMV) sin exógenas ni calendario cambia el índice del `X_train` del usuario | P3 |  | S | Sin issue. El tercero, reproducido con pandas 3.1.2 | [detalle](roadmap_detalle/BUG-pandas2-shared-memory.md); P3 §10 "PR 3a", Pendiente, punto 4 |
 | MAINT-exog-shallow-copy-note | Los 9 comentarios de la copia superficial de `exog` antes de codificar las categóricas (`exog.copy(deep=False)`, de #1502) no avisan de que la garantía depende de la forma `exog[cols] = ...`: con `exog.loc[:, cols] = ...`, pandas 2 escribe en los arrays del usuario | P3 | | XS | Sin empezar. Solo comentarios, sin efecto hoy. Va en la próxima PR que toque esos ficheros | [detalle](roadmap_detalle/MAINT-exog-shallow-copy-note.md) |
 | MAINT-train-exog-helper | La preparación de la exog de entrenamiento está copiada casi igual, unas 90 líneas, en el `_create_train_X_y` de Recursive, Classifier, Direct y DMV, y las copias ya divergen. Sacar un helper para la exog y otro para las window features | P3 | | M | Lectura de código del 2026-11-28; la divergencia (1) está sin reproducir. Convierte un caso de Direct y DMV en error. Orden en la cadena C13 | [detalle](roadmap_detalle/MAINT-train-exog-helper.md) |
 | REVIEW-dmv-categorical | Revisar `ForecasterDirectMultiVariate` (lags dict, intervalos, NaN al inicio, `differentiation`) y las exógenas categóricas, que el análisis de la 0.27.0 no cubrió | P3 | | M | | R27 §0 "Huecos del análisis", §7 "Cobertura" |
+| STUDY-direct-residuals-by-step | `ForecasterDirect` mezcla los residuos de todos los pasos, así que sus intervalos no se ensanchan con el horizonte. Estudiar residuos por paso (y `ForecasterDirectMultiVariate`, que los agrupa igual) | P3 (propuesta, por valorar) |  | M | Medido el 2026-12-15 en una serie simulada: con un 90 % nominal, la cobertura baja del 93,5 % (paso 1) al 73,5 % (paso 24) | [detalle](roadmap_detalle/STUDY-direct-residuals-by-step.md) |
+| QW-binner-kwargs-partial | Un `binner_kwargs` parcial (`{'method': 'hazen'}`) sustituye a los valores por defecto en lugar de completarlos: `TypeError` por falta de `n_bins`, al crear Recursive y Direct y en el `fit` de multiserie y DMV | P3 (propuesta, por valorar) |  | XS | Reproducido el 2026-12-15. `ForecasterEquivalentDate` y `ForecasterRnn` tienen el mismo código (sin ejecutar) |  |
 | PERF-one-step-ahead-inverse | Inversa del escalador con `transform_numpy` en la validación one-step-ahead multiserie: la rama de `ForecasterRecursiveMultiSeries` llama a `transformer.inverse_transform` con un DataFrame, y no a `transform_numpy` como la de DMV desde #1504 | P3 | | S | Sin empezar. Medido el 2026-11-23: una búsqueda con `StandardScaler` pasa de 3,7-3,9 a 1,4-1,6 s con pandas 3. Falta lo de PREP (T4) y un test in situ | [detalle](roadmap_detalle/PERF-one-step-ahead-inverse.md) |
 | FE-html-repr | Llevar a la vista HTML (`_repr_html_`) de los forecasters lo que ha añadido scikit-learn de la 1.7 a la 1.10: el estimador con su diagrama (parámetros cambiados resaltados, atributos ajustados), las features de entrenamiento, el estado ajustado como texto y valores largos resumidos, con un renderizador común | P3 (propuesta, por valorar) | | M | Revisado y prototipado (2026-12-10) con `ForecasterRecursive`; sin implementar | [detalle](roadmap_detalle/FE-html-repr.md); `dev/html_repr_review/` |
 | PERF-classifier-fast-predict | `ForecasterRecursiveClassifier`: `predict_proba` del estimador en cada paso sin camino rápido, y `predict` sin `check_inputs`. Cada rama de clasificador es código nuevo. Unificar `(a == b).all()` a `.equals` cambia un caso en pandas 2.3 (`datetime64[s]` frente a `[ns]`) | P4 | | M | Lectura de código; ganancia sin medir | NPREV §4 (P15) y §5 (I4, I5) |
@@ -282,6 +284,7 @@ publicada (P1.1 de la sección 11) y hay que pasar `/release-note consolidate`.
 | BUG-ms-exog-negative-step | `ForecasterRecursiveMultiSeries` con series de `RangeIndex` de paso negativo y exog: con pandas 2.3.3, `fit` da un `TypeError`; con pandas 3.1.1 entrena sin la exog y `predict(exog=...)` falla después. Decidir si el paso negativo se admite | P4 | | S | Reproducido el 2026-11-24 con los dos pandas. Uso improbable; nadie lo ha reportado. Sin exog no se ha comprobado aquí | [detalle](roadmap_detalle/BUG-ms-exog-negative-step.md) |
 | BUG-ms-backtesting-inplace-pipeline | `ForecasterRecursiveMultiSeries` con un `Pipeline` cuyo transformador escribe en su entrada (`StandardScaler(copy=False)`) predice mal sin aviso: la codificación de la serie se reescala en cada paso. Pasa en el backtesting sin intervalos y, con tipos mezclados en la matriz, también con `fit` y `predict` | P4 | | S | Sin empezar; fuera de la 0.28.0 (Joaquín, 2026-11-30). Arreglo propuesto y coste, en el detalle | [detalle](roadmap_detalle/BUG-ms-backtesting-inplace-pipeline.md) |
 | BUG-ms-xgb-gblinear-predict | `ForecasterRecursiveMultiSeries` con `XGBRegressor(booster='gblinear')`: `predict` y los demás métodos de predicción dan `ValueError: data did not contain feature names...`; con `'ordinal_category'` falla antes, en `fit` | P4 (propuesta, por revisar) | | XS a S | Sin empezar. Reproducido el 2026-11-28 con XGBoost 3.4.1, igual en la 0.27.0: no es una regresión. Uso improbable; nadie lo ha reportado | [detalle](roadmap_detalle/BUG-ms-xgb-gblinear-predict.md) |
+| QW-insample-residuals-replacement | Los residuos in-sample que pasan del tope (10.000) se muestrean con reemplazo (`rng.integers`) y los out-of-sample, sin él. Sin sesgo en el ancho del intervalo, solo más ruido. Cambiarlo altera los intervalos de las series largas | P4 (propuesta, por valorar) |  | XS | Medido el 2026-12-15. Sin empezar | [detalle](roadmap_detalle/QW-insample-residuals-replacement.md) |
 
 ## 6. Preprocessing
 
@@ -305,6 +308,7 @@ publicada (P1.1 de la sección 11) y hay que pasar `/release-note consolidate`.
 | BUG-ets-freeze-params | Con error o estacionalidad multiplicativos, `Ets` acepta niveles y predicciones no positivos: `backtesting_stats` con un `Ets` automático y `freeze_params=True` (por defecto) puede predecir -1e10. Desde la 0.27.0 | P1 | | S | El arreglo escrito en #1550 (`5f020a070`) empeora o rechaza 9 ajustes válidos: retirado de esa PR (2026-12-10). Propuesta en dos fases, por valorar. Remedio: `freeze_params=False` | [detalle](roadmap_detalle/BUG-ets-freeze-params.md); scripts en `dev/ets_freeze_params/` |
 | BUG-stats-last-window (antes HANDOFF-STATS-LW) | `ForecasterStats.fit(store_last_window=False)` y después `predict(last_window=...)`: `AttributeError: 'NoneType' object has no attribute 'name'` (el `rename` que añadió T6). Pasa con Arima y Sarimax | P2 | | S | Reproducido el 2026-11-19 | UTILS §5; R27 §5 (HANDOFF-STATS-LW) |
 | QW-ets-m-over-24-silent | `Ets(m=52)` (cualquier `m > 24`) ajusta sin avisar un modelo sin estacionalidad: en una serie semanal con estacionalidad anual selecciona `Ets(AAdN)` | P2 | | XS | Sin hacer. Escrito en `5f020a070` (`IgnoredArgumentWarning` en la selección automática, no con `seasonal=False`; docstring y skill) y retirado de #1550 el 2026-12-10 con BUG-ets-freeze-params, del mismo commit: va con él | Hallazgo H4 de la revisión del selector (`58e09f9:dev/forecaster_finder/REVISION.md`); ningún notebook de `docs/` usa `m > 24` (2026-12-01) |
+| QW-ets-seasonal-m1 | `Ets` con un modelo estacional (`'AAA'`, `'ANA'`...) y `m=1` (por defecto) ajusta sin avisar un modelo sin estacionalidad: el nombre dice `Ets(AAA)`, pero no hay estados estacionales y `'ANA'` predice igual que `'ANN'`. Es el caso de `Arima` que corrige #1605 | P2 | | XS | Visto el 2026-12-15 en una serie mensual. Falta ver la selección automática y elegir entre `ValueError` y aviso (propuesta, por valorar) | Reproducir: `Ets(model='ANA')` frente a `Ets(model='ANN')` con el `m` por defecto; conviene hacerlo con QW-ets-m-over-24-silent |
 | PERF-02 | Ajuste de Ets y Sarimax de 3 a 70 veces más lento con carga en la máquina | P3 | | S | Volver a medir: BUG-08 (#1425) cambió el escenario | R27 §4; R27-repro/PERF-02.py |
 | DEP-arima-dictstyle | `FutureWarning` sin versión desde la 0.22 (`_arima_base.py`) | P3 | D-ARIMA | S | Decisión pendiente D-ARIMA | R27 §6 |
 | PERF-arima-seasonal-kalman | Kalman de Arima estacional más rápido (14 ms por evaluación, 729 evaluaciones con n=5000 y m=24) | P4 | | L | | R27 §5; `402be62d6:dev/roadmap_0.27.0/work/lens_stats.md` |
@@ -480,8 +484,8 @@ que dice su fila.
   ISSUE-1508, BUG-01
   (solo un aviso), QW-01, BUG-ms-exog-none-bool (C2),
   BUG-backtesting-refit-skipfolds (tras D-SKIPFOLDS), BUG-02 (tras
-  D-BUG02, C6) y QW-ets-m-over-24-silent (XS; escrito en el commit de BUG-ets-freeze-params,
-  va con él).
+  D-BUG02, C6), QW-ets-m-over-24-silent (XS; escrito en el commit de BUG-ets-freeze-params,
+  va con él) y QW-ets-seasonal-m1 (XS; nivel propuesto, por revisar).
 - **Errores visibles:** BUG-stats-last-window, BUG-11, BUG-07, ISSUE-1509 (C2), QW-06 (C1),
   BUG-skops-tz-dst (C10), BUG-rnn-old-pickle (XS), BUG-rnn-short-exog (XS a S),
   MAINT-tensorflow (partes 1 y 2, en una PR; nivel propuesto, por revisar),
@@ -489,7 +493,6 @@ que dice su fila.
   tras decidir BUG-splitter-positional-cuts),
   CAT-list-incomplete y CAT-list-union (tras D-CAT-LIST, C2), CAT-T4 (C2),
   BUG-ms-weighted-average-nan (XS a S) y BUG-search-all-trials-nan (C11).
-- **Foundation:** FOUND-adapter-arg (C3).
 - **Rendimiento:** PERF-expand-index-utc.
 
 ### P3 y P4
@@ -518,15 +521,9 @@ orden de la subsección "Rendimiento y numpy interno".
   de STUDY-fit-insample-binning, si se hace, cambia la predicción in-sample de `fit`, así
   que va antes o después de MAINT-ms-fit-numpy-estimator, que toca ese `fit`, no a la vez
   (la parte ya fusionada, #1520, solo cambia `_validation.py` y no interfiere).
-- **C3. Foundation afinados:** BUG-04 (#1601) y la parte 1 de QW-05 (#1603) están
-  hechos. Quedan FOUND-adapter-arg, la parte 2 de QW-05, que va después (y tras ella,
-  FOUND-skops), y FOUND-finetune-small. FOUND-adapter-arg aplica
-  también, con el adaptador elegido a mano, la tabla de ids no soportados de
-  FOUND-plan-02 (`_check_model_id_supported`, #1600). Solo ayuda a quien guarda el modelo
-  en disco, no sirve en TabICL, TabPFN-TS, Nori ni TS-ICL (leen los pesos de su
-  configuración, no de `model_id`) y su diseño tiene defectos que resolver (detalle de su
-  fila). Con `adapter` en `get_params`, la línea de `__sklearn_clone__` que pasa `model`
-  al clon (#1601) no cambia.
+- **C3. Foundation afinados:** BUG-04 (#1601), la parte 1 de QW-05 (#1603) y
+  FOUND-adapter-arg (#1606) están hechos. Quedan la parte 2 de QW-05 (y tras ella,
+  FOUND-skops) y FOUND-finetune-small.
 - **C4. Planes de foundation:** FOUND-plan-02 (#1588, #1595 y #1600) y FOUND-plan-03
   (#1589) están hechos. Quedan, cada uno tras sus decisiones de D-FAR, 04, 05, 06 y 09
   en cualquier orden, y 07 antes de 08 (MAINT-numpy-timedelta-warning
@@ -1313,20 +1310,59 @@ Se vacía al publicar la 0.28.0. Todo fusionado en `0.28.x`.
   backends pasa con los 14 (2026-12-14). Lo que queda: QW-05, FOUND-gc-before-load,
   FOUND-context-length-reload (TabICL y TabPFN-TS descartan el modelo del usuario al
   cambiar `context_length`, con aviso) y DOC-foundation-custom-model.
+- FOUND-adapter-arg: #1606. Con otro diseño que el del anexo A: sin argumento `adapter`,
+  `model` acepta también la ubicación de los pesos (carpeta o fichero local, o un
+  repositorio `'owner/name'`) y `model_id` sigue siendo el modelo base (adaptador,
+  licencia, `get_model_info` e ids no soportados de #1600). Cada adaptador declara qué
+  ubicaciones acepta su backend; una ruta local que no existe da `FileNotFoundError` antes
+  de llamar al backend (TabICL y TS-ICL reciben `allow_auto_download=False`), así que
+  nunca se cargan en silencio los pesos base. La ubicación pasa a los clones y se guarda
+  con el forecaster, no los pesos. Incluye dos puntos de FOUND-finetune-small (comprobar
+  la ruta en TabICL y TS-ICL, y exponer `model_path` de TS-ICL). Smoke test nuevo con los
+  pesos de la caché local; el workflow de backends pasa con los 14 (2026-12-15). Lo que
+  queda: la parte 2 de QW-05, DOC-foundation-custom-model y FOUND-finetune-small.
+- BUG-dmv-lags-none-window-features: #1608. `ForecasterDirectMultiVariate` predice con `None`
+  para una serie en el dict de `lags` y `window_features`, también si esa serie es `level`;
+  antes daba `TypeError` y las búsquedas descartaban el candidato. Las predicciones de las
+  demás configuraciones de `lags` no cambian. Previo (ya estaba en la 0.27.0).
+- BUG-boot-window-grows y DOC-custom-window-feature-examples: #1609. En el bootstrapping de
+  `ForecasterRecursive` y `ForecasterRecursiveMultiSeries`, `transform` de las window
+  features recibe siempre `window_size` filas (antes, una más en cada paso): con residuos a
+  cero, el bootstrapping da lo mismo que `predict` también con una clase propia que no
+  recorta la ventana. `RollingFeatures` no cambia. El ejemplo de la skill
+  `feature-engineering` y `RollingSkewness`, de la guía, funcionan ya con bootstrapping, y los
+  dos textos explican las entradas 1D y 2D de `transform`.
+- BUG-set-lags-stale-fit: #1610. `set_lags` y `set_window_features` dejan el forecaster como
+  no entrenado, igual que `set_params`, en los cinco forecasters que los tienen (también
+  `ForecasterRecursiveClassifier`): `predict` da `NotFittedError` hasta volver a entrenar, en
+  lugar de usar sin aviso los coeficientes de los lags o window features anteriores. Una
+  llamada con argumentos no válidos no cambia el estado.
+- TEST-sklearn-110: #1611. Los 22 tests que fallaban con scikit-learn 1.10 pasan con la 1.6, la
+  1.9 y la 1.10, y con pandas 2 y 3; el código no cambia. Los de modificación in situ usan
+  estimadores propios que escriben en `X`, porque con pandas 3 `copy=False` ya no modifica un
+  DataFrame. `_check_in_place_fit` sigue haciendo falta: con pandas 2, con arrays de numpy y
+  con estimadores de terceros. Con la 1.10, las métricas de scikit-learn se calculan con el
+  dtype de las predicciones (float32 con XGBoost; diferencia medida, 1,4e-7). Windows y
+  Python 3.13, sin comprobar.
 
 ---
 
 ## Anexo A: modelos afinados
 
 Copiado de la sección 3.1 de R28 (2026-11-11); la parte de BUG-04, resumida el
-2026-12-14 al cerrarlo.
+2026-12-14 al cerrarlo, y la propuesta de FOUND-adapter-arg, el 2026-12-15.
 
 **BUG-04 está hecho** (#1601, sección 13), con otro diseño que el de la rama descartada del
 2026-11-11: un solo argumento, `model`, en todos los adaptadores y en `FoundationModel`, sin
 atributos nuevos en el contrato. Cubre los dos puntos que la revisión de esa rama dejó
 pendientes (el modo evaluación antes de predecir y `context_length` en Moirai-2). El diseño
-de la rama y esa revisión se leen con `git show 48a8d782a:dev/ROADMAP.md` (anexo A). Lo que
-sigue vale para FOUND-adapter-arg y FOUND-finetune-small.
+de la rama y esa revisión se leen con `git show 48a8d782a:dev/ROADMAP.md` (anexo A).
+
+**FOUND-adapter-arg está hecho** (#1606, sección 13), con otro diseño que el de la
+propuesta de abajo: sin argumento `adapter`, `model` acepta la ubicación de los pesos y
+`model_id` sigue eligiendo el adaptador. La revisión de los backends y la lista "En
+skforecast" describen el estado anterior a #1606; lo que sigue vale para
+FOUND-finetune-small.
 
 **Revisión de los backends (2026-11-11).** Fuentes: código de chronos-forecasting 2.3.2,
 timesfm 3.0.1, uni2ts 2.0.0, tabicl 2.2.0, tabpfn-time-series 1.4.0 con tabpfn 9.2.0, tfc-t0
@@ -1367,16 +1403,11 @@ hoy solo bloquea el prefijo de `model_id`.
 
 **Propuesta:**
 
-- FOUND-adapter-arg: argumento `adapter` en `FoundationModel` (nombre o clase) que sustituye
-  a la resolución por prefijo: `FoundationModel("./chronos2-ft", adapter="chronos")`.
-  `model_id` describe los pesos y llega tal cual a la carga del backend (sirve sin más en
-  Chronos-2, TimesFM 2.5 y 3, Moirai-2, T0, Timestral y TiRex-2), y el forecaster guardado
-  lleva la ruta, no los pesos (encaja con QW-05). S a M: `_resolve_adapter`, `get_params`,
-  repr, `get_model_info`, el aviso de licencia por adaptador y origen de los pesos, y
-  convivencia con la tabla de ids no soportados de FOUND-plan-02.
+- FOUND-adapter-arg: hecho en #1606, con el diseño descrito arriba. La propuesta original
+  (argumento `adapter`) se lee con `git show 7d19b8d84:dev/ROADMAP.md` (anexo A).
 - FOUND-finetune-small: Chronos-2 con `Chronos2Pipeline.from_pretrained` para aceptar LoRA
-  (probar con `peft`); comprobar que `model_path` existe antes de pasárselo a TabICL y TS-ICL;
-  exponer `model_path` en TS-ICL solo si se pide.
+  (probar con `peft`); comprobar que existe el `model_path` de la configuración de TabICL y
+  TabPFN-TS (el de `model` se comprueba desde #1606).
 - Descartados y fuera de alcance: sección 12.
 
 ## Anexo B: PERF-predict-numpy, lo que queda

@@ -3,9 +3,14 @@
 import re
 import pytest
 import numpy as np
+import pandas as pd
+from sklearn.exceptions import NotFittedError
 from sklearn.linear_model import LinearRegression
 from skforecast.preprocessing import RollingFeatures
 from ....recursive import ForecasterRecursiveMultiSeries
+
+# Fixtures
+from .fixtures_forecaster_recursive_multiseries import series_wide_range
 
 
 def test_set_lags_ValueError_when_lags_set_to_None_and_window_features_is_None():
@@ -124,3 +129,50 @@ def test_set_lags_to_None(lags):
     assert forecaster.max_lag is None
     assert forecaster.max_size_window_features == 3
     assert forecaster.window_size == 3
+
+
+def test_set_lags_resets_is_fitted_and_predictions_after_refit():
+    """
+    Test that `set_lags` leaves a fitted forecaster as not fitted, so `predict`
+    raises a NotFittedError instead of applying the coefficients of the old lags
+    (the number of predictors does not change). A call that raises an error keeps
+    the forecaster fitted. After fitting again, the predictions are equal to
+    those of a forecaster created with the new lags.
+    """
+    forecaster = ForecasterRecursiveMultiSeries(LinearRegression(), lags=[1, 2, 7])
+    forecaster.fit(series=series_wide_range)
+
+    err_msg = re.escape(
+        "At least one of the arguments `lags` or `window_features` "
+        "must be different from None. This is required to create the "
+        "predictors used in training the forecaster."
+    )
+    with pytest.raises(ValueError, match = err_msg):
+        forecaster.set_lags(lags=None)
+    assert forecaster.is_fitted
+
+    forecaster.set_lags(lags=[1, 2, 3])
+    assert not forecaster.is_fitted
+    err_msg = re.escape(
+        "This Forecaster instance is not fitted yet. Call `fit` with "
+        "appropriate arguments before using predict."
+    )
+    with pytest.raises(NotFittedError, match = err_msg):
+        forecaster.predict(steps=3)
+
+    forecaster.fit(series=series_wide_range)
+    results = forecaster.predict(steps=3)
+
+    # Expected values: ForecasterRecursiveMultiSeries(
+    # LinearRegression(), lags=[1, 2, 3])
+    expected = pd.DataFrame(
+                   data = {
+                       'level': ['1', '2', '1', '2', '1', '2'],
+                       'pred': np.array([0.4868126323074294, 0.5024650068615650,
+                                         0.5038157647694669, 0.5174295272142598,
+                                         0.5018148258854199, 0.5099601037013929])
+                   },
+                   index = pd.Index([50, 50, 51, 51, 52, 52])
+               )
+
+    pd.testing.assert_frame_equal(results, expected)

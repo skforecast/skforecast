@@ -1700,8 +1700,11 @@ def test_bayesian_search_forecaster_OneStepAheadFold_when_Pipeline_and_categoric
         assert last_step_params[categorical_param] == expected_param
 
     assert results['categorical']['lags'].map(len).to_list() == [3, 3, 3, 3, 3, 5]
+    # NOTE: The predictions of XGBoost are float32. Since scikit-learn 1.10,
+    # the regression metrics are calculated with the dtype of `y_pred` instead
+    # of float64, so the metric is only exact up to the float32 precision.
     np.testing.assert_allclose(
-        results['categorical']['mean_absolute_error'], expected_metric
+        results['categorical']['mean_absolute_error'], expected_metric, rtol=1e-6
     )
     pd.testing.assert_frame_equal(results['categorical'], results['encoded'])
 

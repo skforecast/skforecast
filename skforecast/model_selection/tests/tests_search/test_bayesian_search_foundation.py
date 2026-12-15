@@ -1069,10 +1069,14 @@ def test_bayesian_search_foundation_point_estimate_metric_equals_backtesting_wit
     fake backend returns the mean or the median of the context, neither of
     them the 0.5 quantile) is the one of `backtesting_foundation` with the
     same `point_estimate` and `quantiles`, since both use the point forecast
-    of `predict`.
+    of `predict`. The series is `y ** 2`: `y` is a straight line, so the mean
+    and the median of the context are equal and both values give the same
+    metric, which would not detect that `point_estimate` is ignored.
     """
-    forecaster = ForecasterFoundation(estimator=FoundationModel("Synthefy/Nori"))
-    forecaster.estimator.adapter._model = FakeNoriRegressor()
+    series = y ** 2
+    forecaster = ForecasterFoundation(
+        estimator=FoundationModel("Synthefy/Nori", model=FakeNoriRegressor())
+    )
     cv = TimeSeriesFold(steps=5, initial_train_size=40)
 
     def search_space(trial):
@@ -1085,7 +1089,7 @@ def test_bayesian_search_foundation_point_estimate_metric_equals_backtesting_wit
     with patch(PATCH_DEEPCOPY, side_effect=deepcopy):
         results, _ = bayesian_search_foundation(
             forecaster=forecaster,
-            series=y,
+            series=series,
             cv=cv,
             search_space=search_space,
             metric="mean_absolute_error",
@@ -1094,6 +1098,14 @@ def test_bayesian_search_foundation_point_estimate_metric_equals_backtesting_wit
             show_progress=False,
         )
 
+    metric_per_point_estimate = dict(
+        zip(results["point_estimate"], results["mean_absolute_error"])
+    )
+    assert set(metric_per_point_estimate) == {"mean", "median"}
+    assert metric_per_point_estimate["mean"] != pytest.approx(
+        metric_per_point_estimate["median"]
+    )
+
     for point_estimate, metric_value in zip(
         results["point_estimate"], results["mean_absolute_error"]
     ):
@@ -1101,7 +1113,7 @@ def test_bayesian_search_foundation_point_estimate_metric_equals_backtesting_wit
         forecaster_trial.set_params({"point_estimate": point_estimate})
         metric_quantiles, _ = backtesting_foundation(
             forecaster=forecaster_trial,
-            series=y,
+            series=series,
             cv=cv,
             metric="mean_absolute_error",
             quantiles=[0.1, 0.9],
@@ -1110,3 +1122,50 @@ def test_bayesian_search_foundation_point_estimate_metric_equals_backtesting_wit
         assert metric_value == pytest.approx(
             metric_quantiles.loc[0, "mean_absolute_error"]
         )
+
+
+def test_bayesian_search_foundation_loads_the_weights_from_the_location_in_model(
+    monkeypatch
+):
+    """
+    Test that every trial of the search, run on copies of the forecaster
+    made by `deepcopy_forecaster` (not patched here), loads the weights from
+    the location passed in `model`, not from `model_id`, and that the best
+    parameters keep that location.
+    """
+
+    loaded_from = []
+
+    def load_pipeline(self):
+        if self._model is None:
+            loaded_from.append(self._weights_source())
+            self._model = FakePipeline()
+
+    monkeypatch.setattr(ChronosAdapter, "_load_pipeline", load_pipeline)
+
+    forecaster = ForecasterFoundation(
+        estimator=FoundationModel(
+            "autogluon/chronos-2-small", model="my-user/my-chronos"
+        )
+    )
+    cv = TimeSeriesFold(steps=5, initial_train_size=40)
+
+    def search_space(trial):
+        return {
+            "context_length": trial.suggest_categorical("context_length", [24, 48])
+        }
+
+    bayesian_search_foundation(
+        forecaster=forecaster,
+        series=y,
+        cv=cv,
+        search_space=search_space,
+        metric="mean_absolute_error",
+        n_trials=2,
+        return_best=True,
+        show_progress=False,
+    )
+
+    assert len(loaded_from) > 0
+    assert set(loaded_from) == {"my-user/my-chronos"}
+    assert forecaster.estimator.adapter._model_path == "my-user/my-chronos"

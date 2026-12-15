@@ -13,7 +13,7 @@ Read this file with `adapters-common.md`, which applies to every adapter: tunabl
 | Parameter        | Type   | Default  | Description                                                         |
 |------------------|--------|----------|---------------------------------------------------------------------|
 | `model_id`       | str    | required | HuggingFace model ID (e.g. `NX-AI/TiRex-2`). Must start with `NX-AI/TiRex-2`; any other id raises `ValueError`. |
-| `model`          | object | `None`   | Pre-loaded model returned by `tirex2.load_model`. If `None`, loaded on the first prediction. |
+| `model`          | object, str | `None`   | Pre-loaded model returned by `tirex2.load_model`. Or the location of the weights: a local folder or a Hugging Face repository `'owner/name'`. If `None`, loaded on the first prediction. |
 | `context_length` | int    | `2048`   | Max historical observations kept as context (the maximum of `NX-AI/TiRex-2`; the gifteval checkpoints accept up to 8192). |
 | `device`         | str    | `'auto'` | Device placement: `'auto'` (CUDA > MPS > CPU), or exactly `'cuda'`, `'mps'` or `'cpu'` (the backend does not accept a device index such as `'cuda:1'`). |
 | `predict_kwargs` | dict   | `None`   | Extra arguments passed to `forecast` (e.g. `tta_sign_flip=True` for sign-flip test-time augmentation, which roughly doubles the inference cost). `timeseries`, `prediction_length`, `output_type`, `yield_per_batch` and `return_inference_time` are set by the adapter and rejected. |

@@ -538,6 +538,7 @@ from skforecast.stats import Arima, Ets, Sarimax, Arar
 from skforecast.stats import acf, pacf, calculate_lag_autocorrelation
 
 # ARIMA model (order=(p,d,q), seasonal_order=(P,D,Q), m=seasonal_period)
+# A non-zero seasonal_order needs m > 1: with m=1 (the default) it raises a ValueError
 forecaster = ForecasterStats(estimator=Arima(order=(1, 1, 1), seasonal_order=(1, 1, 1), m=12))
 forecaster.fit(y=data['target'])
 predictions = forecaster.predict(steps=10)
@@ -631,7 +632,8 @@ Key points:
 - Use `backtesting_foundation` (not `backtesting_forecaster`) to evaluate a `ForecasterFoundation`. It deep-copies `cv` and forces `refit=True`, `fixed_train_size=False`, so the context window expands with each fold up to `context_length`; no weights are ever trained. Passing a `cv` with `refit=True` or `fixed_train_size=False` raises an `IgnoredArgumentWarning` that only says so: when the same `cv` is shared with trained models to compare them, pass `suppress_warnings=True`.
 - Use `bayesian_search_foundation` (not `bayesian_search_forecaster`) to tune inference-time parameters such as `context_length`. Only `TimeSeriesFold` is supported.
 - A model already loaded by the user (for example a fine-tuned one) is passed with `FoundationModel(model_id, model=loaded_model)` on every adapter (`pipeline` on Chronos-2 and `module` on Moirai-2 are deprecated aliases until 0.30.0). `ForecasterFoundation`, `backtesting_foundation` and `bayesian_search_foundation` share the same object, without copying or reloading weights; its PyTorch module (the object or its `model` attribute) is set to evaluation mode before predicting, and a `set_params` that forces a model reload discards it with an `IgnoredArgumentWarning`.
-- A `ForecasterFoundation` is saved (`save_forecaster`) without the weights that its adapter loads; they are loaded again on the first `predict` after loading, so the target machine needs the backend and the weights in its cache, or a connection to download them. A model passed in `model` is saved with the forecaster.
+- `model` also accepts the location of the weights, loaded lazily: a local folder or checkpoint file, or a Hugging Face repository `'owner/name'` (which locations depend on the adapter), e.g. `FoundationModel("autogluon/chronos-2-small", model="./chronos2-ft")`. `model_id` still names the base model (adapter, license, `get_model_info`) and the weights must have its architecture. A local path is stored as an absolute path and must exist (`FileNotFoundError`); clones, searches and a `set_params` that forces a reload load again from it, and a change of `model_id` discards it with an `IgnoredArgumentWarning`.
+- A `ForecasterFoundation` is saved (`save_forecaster`) without the weights that its adapter loads; they are loaded again on the first `predict` after loading, so the target machine needs the backend and the weights in its cache, or a connection to download them. A model passed in `model` is saved with the forecaster; when `model` is the location of the weights, the location is saved instead (the target machine needs the weights at the same absolute path, or access to the repository).
 - Loading a model whose weights are released under a license that restricts commercial use (TimesFM 3.0, Moirai-2, TabPFN-TS, TS-ICL, Timestral, TimeH2O, ChakraTS) raises a `LicenseWarning` naming the license and a link to the model card; review the link, since terms vary (e.g. TabPFN-TS permits commercial use under an enterprise license; Timestral grants no rights to companies above USD 20 million of monthly revenue; the TimeH2O license excludes commercial use and also production use, even when it is not commercial). Absence of the warning does not guarantee a model's license is unrestricted. Suppress it like any other skforecast warning (`suppress_warnings=True` or `warnings.simplefilter`).
 - At predict time, the columns of the future `exog` are validated per series against the historical exog (the one passed to `fit`, or `context_exog`). A future column with no historical values raises a `ValueError`, and so does a column that is numeric (or boolean) in the historical exog and text in the future `exog` of the same series, or the other way round (a `category` column counts as the type of its categories). A historical column with no future values is a past-only covariate: used as such when `forecaster.supports_past_only_covariates` is `True` (Chronos-2, TS-ICL, TimesFM 3.0, Timestral, TiRex-2, ChakraTS, ci-proto), ignored otherwise (TabICL, TabPFN-TS, TFC-T0, Nori, TimeH2O): the forecast is then the same as without that column. If the column is not declared in `past_only_exog`, a `MissingExogWarning` is issued, since its future values may have been forgotten.
 - Exog timestamps missing from the context or from the forecast horizon are filled with NaN, with a `MissingValuesWarning`. A boolean exog column with missing timestamps (or an `object` column with only booleans and missing values) is passed to the model as numbers (1.0, 0.0 and NaN), not as a categorical column.
@@ -665,7 +667,7 @@ selected_lags, selected_window_features, selected_exog, selected_calendar_featur
     random_state=123,
     verbose=True
 )
-forecaster.set_lags(selected_lags)
+forecaster.set_lags(selected_lags)  # Leaves the forecaster not fitted: fit it again
 ```
 
 ## Drift Detection

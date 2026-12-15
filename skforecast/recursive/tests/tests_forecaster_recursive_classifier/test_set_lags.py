@@ -3,9 +3,14 @@
 import re
 import pytest
 import numpy as np
+import pandas as pd
+from sklearn.exceptions import NotFittedError
 from sklearn.linear_model import LogisticRegression 
 from skforecast.preprocessing import RollingFeaturesClassification
 from skforecast.recursive import ForecasterRecursiveClassifier
+
+# Fixtures
+from .fixtures_forecaster_recursive_classifier import y
 
 
 def test_set_lags_ValueError_when_lags_set_to_None_and_window_features_is_None():
@@ -83,3 +88,48 @@ def test_set_lags_to_None(lags):
     assert forecaster.max_lag is None
     assert forecaster.max_size_window_features == 3
     assert forecaster.window_size == 3
+
+
+def test_set_lags_resets_is_fitted_and_predictions_after_refit():
+    """
+    Test that `set_lags` leaves a fitted forecaster as not fitted, so `predict`
+    raises a NotFittedError instead of applying the coefficients of the old lags
+    (the number of predictors does not change). A call that raises an error keeps
+    the forecaster fitted. After fitting again, the predictions are equal to
+    those of a forecaster created with the new lags.
+    """
+    forecaster = ForecasterRecursiveClassifier(LogisticRegression(), lags=[1, 2, 7])
+    forecaster.fit(y=y)
+
+    err_msg = re.escape(
+        "At least one of the arguments `lags` or `window_features` "
+        "must be different from None. This is required to create the "
+        "predictors used in training the forecaster."
+    )
+    with pytest.raises(ValueError, match = err_msg):
+        forecaster.set_lags(lags=None)
+    assert forecaster.is_fitted
+
+    forecaster.set_lags(lags=[1, 2, 3])
+    assert not forecaster.is_fitted
+    err_msg = re.escape(
+        "This Forecaster instance is not fitted yet. Call `fit` with "
+        "appropriate arguments before using predict."
+    )
+    with pytest.raises(NotFittedError, match = err_msg):
+        forecaster.predict_proba(steps=3)
+
+    forecaster.fit(y=y)
+    results = forecaster.predict_proba(steps=3)
+
+    # Expected values: ForecasterRecursiveClassifier(
+    # LogisticRegression(), lags=[1, 2, 3])
+    expected = pd.DataFrame(
+                   data    = np.array([[0.2955067354363604, 0.5250702814802938, 0.1794229830833458],
+                                       [0.1770318337621398, 0.4170032364567469, 0.4059649297811132],
+                                       [0.2279967092704247, 0.4870725876083226, 0.2849307031212527]]),
+                   columns = ['1_proba', '2_proba', '3_proba'],
+                   index   = pd.RangeIndex(start=50, stop=53, step=1)
+               )
+
+    pd.testing.assert_frame_equal(results, expected)

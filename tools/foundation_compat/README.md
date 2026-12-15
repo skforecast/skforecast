@@ -6,7 +6,7 @@ Those libraries release often and change their API without notice, and the unit 
 
 | Path | Purpose |
 |:-----|:--------|
-| `adapters.toml` | Single source: one entry per environment, with the adapter, the backend package, the model and the secrets. |
+| `adapters.toml` | Single source: one entry per environment, with the adapter, the backend package, the model, the secrets and the cached weights that the smoke tests pass in `model` as a local path. |
 | `run.py` | Creates the environment of one adapter with uv, runs the tests and writes `results/<adapter>.json`. |
 | `summarize.py` | Turns the JSON results into a Markdown table. |
 | `tests/contracts.py` | Symbols and arguments of the backend that each adapter uses. |
