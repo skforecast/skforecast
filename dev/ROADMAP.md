@@ -122,7 +122,6 @@ publicada (P1.1 de la sección 11) y hay que pasar `/release-note consolidate`.
 
 | ID | Qué | Prioridad | Requiere | Esfuerzo | Estado | Detalle |
 |---|---|---|---|---|---|---|
-| TEST-sklearn-110 | Adaptar 15 tests que fallan con scikit-learn 1.10: `copy=False` ya no modifica un DataFrame (11), `CalibratedClassifierCV` da otras probabilidades (2), `LogisticRegression` sin `penalty` (1) y un redondeo con XGBoost (1) | P1 (propuesta, por valorar) | | S | Sin empezar. El código no falla, solo los tests. Haría fallar la PR de la 0.28.0 a `main`: `scikit-learn` no tiene límite superior. Faltan paquetes por probar | [detalle](roadmap_detalle/TEST-sklearn-110.md) |
 | MAINT-tensorflow | Adaptar skforecast a que TensorFlow solo reciba correcciones desde la 2.22, mientras Keras lo sigue usando por defecto: (1) el `ImportError` sin backend recomienda torch; (2) documentación y contexto de IA del backend; (3) quitar `tensorflow` del extra `all`; (4) prueba de humo de `ForecasterRnn` por backend | P2 (propuesta, por valorar) | D-TF (parte 3) | S a M | Sin empezar. Partes 1 y 2 en una PR (P2); 3 y 4 después (P3) | [detalle](roadmap_detalle/MAINT-tensorflow.md) |
 | MAINT-docs-deps | Subir `mkdocs-material`, `mkdocstrings`, `mkdocstrings-python` y `pymdown-extensions` (`black` ya se subió en `a1a837b4a`); no subir `mkdocs-jupyter` 0.27.0 (carga MathJax desde un CDN, choca con KaTeX y con el plugin `privacy`). Añadir `pymdown-extensions` al `ignore` de `.github/dependabot.yml` (#1517 está abierta contra `main`) | P3 | | S | Opcional: medido, sin efecto visible | R28 "MAINT-docs-deps" |
 | MAINT-zensical | `mkdocs-material` llega a fin de vida el 2027-05-05; sucesor: Zensical (https://zensical.org/docs/compatibility/mkdocs/migration/) | P3 | | M a L | Sin analizar | R28 "MAINT-docs-deps" |
@@ -451,9 +450,6 @@ MAINT-bench-pandas3 ya no espera por ellos.
 publicar y después de fusionar la rama `docs/foundation-user-guides-restructure`, que toca
 las mismas páginas.
 
-**Propuesto el 2026-12-15 (por valorar):** TEST-sklearn-110 (sección 2) entra en esta versión,
-porque sus 15 tests harían fallar la PR de la versión a `main` con scikit-learn 1.10.
-
 **Aplazado el 2026-12-01 (Joaquín):** MAINT-pandas3-final-crossenv, el A/B de las
 búsquedas, no se mide para la 0.28.0 (sección 2).
 
@@ -472,8 +468,6 @@ que dice su fila.
 2. BUG-ets-freeze-params (S; sección 7): previo (desde la 0.27.0), así que no bloquea.
    Su arreglo se retiró de #1550 (2026-12-10); queda por decidir con Javier entre ese
    arreglo y la propuesta en dos fases.
-3. TEST-sklearn-110 (S; sección 2; nivel propuesto, por valorar): solo tests, pero haría
-   fallar la PR de la versión a `main`.
 
 ### P2, por grupos
 
@@ -1337,6 +1331,13 @@ Se vacía al publicar la 0.28.0. Todo fusionado en `0.28.x`.
   `ForecasterRecursiveClassifier`): `predict` da `NotFittedError` hasta volver a entrenar, en
   lugar de usar sin aviso los coeficientes de los lags o window features anteriores. Una
   llamada con argumentos no válidos no cambia el estado.
+- TEST-sklearn-110: #1611. Los 22 tests que fallaban con scikit-learn 1.10 pasan con la 1.6, la
+  1.9 y la 1.10, y con pandas 2 y 3; el código no cambia. Los de modificación in situ usan
+  estimadores propios que escriben en `X`, porque con pandas 3 `copy=False` ya no modifica un
+  DataFrame. `_check_in_place_fit` sigue haciendo falta: con pandas 2, con arrays de numpy y
+  con estimadores de terceros. Con la 1.10, las métricas de scikit-learn se calculan con el
+  dtype de las predicciones (float32 con XGBoost; diferencia medida, 1,4e-7). Windows y
+  Python 3.13, sin comprobar.
 
 ---
 
