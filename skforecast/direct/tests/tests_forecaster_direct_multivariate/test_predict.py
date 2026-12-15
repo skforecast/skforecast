@@ -276,6 +276,122 @@ def test_predict_output_when_with_lags_dict_with_None_but_no_in_level():
     pd.testing.assert_frame_equal(results, expected)
 
 
+@pytest.mark.parametrize(
+    'level, expected_pred',
+    [('l1', [0.5361020955937803, 0.4189347723917283, 0.484907134726177]),
+     ('l2', [0.6287462495766253, 0.562411296266466, 0.8079448047448731])],
+    ids=['level: l1', 'level: l2']
+)
+def test_predict_output_when_lags_dict_with_None_window_features_and_exog(
+    level, expected_pred
+):
+    """
+    Test predict output when `lags` is a dict with None for one series and
+    `window_features` are used, so the series without lags only contributes its
+    window features. The series without lags is another series ('l1' as level)
+    or the level ('l2'). The prediction of each step is also computed by hand
+    with the coefficients of its estimator and the predictors ordered as in
+    `X_train_features_names_out_`.
+    """
+    forecaster = ForecasterDirectMultiVariate(
+                     estimator          = LinearRegression(),
+                     level              = level,
+                     steps              = 3,
+                     lags               = {'l1': 3, 'l2': None},
+                     window_features    = RollingFeatures(stats=['mean'], window_sizes=4),
+                     transformer_series = None
+                 )
+    forecaster.fit(series=series, exog=exog['exog_1'])
+    results = forecaster.predict(exog=exog_predict['exog_1'])
+
+    expected = pd.DataFrame(
+                   data    = np.array(expected_pred),
+                   index   = pd.RangeIndex(start=50, stop=53, step=1),
+                   columns = [level]
+               )
+    expected = expected_df_to_long_format(expected)
+
+    pd.testing.assert_frame_equal(results, expected)
+
+    # Last values of the training series: l1 = [..., 0.48303426, 0.98555979,
+    # 0.51948512, 0.61289453] and l2 = [..., 0.15112745, 0.39887629,
+    # 0.2408559, 0.34345601].
+    assert forecaster.X_train_features_names_out_ == [
+        'l1_lag_1', 'l1_lag_2', 'l1_lag_3', 'l1_roll_mean_4', 'l2_roll_mean_4', 'exog_1'
+    ]
+    X_autoreg = np.array([
+        0.61289453, 0.51948512, 0.98555979,
+        (0.48303426 + 0.98555979 + 0.51948512 + 0.61289453) / 4,
+        (0.15112745 + 0.39887629 + 0.2408559 + 0.34345601) / 4
+    ])
+    exog_values = [0.51312815, 0.66662455, 0.10590849]
+    for i, step in enumerate(forecaster.steps):
+        estimator = forecaster.estimators_[step]
+        x = np.append(X_autoreg, exog_values[i])
+        pred_by_hand = estimator.intercept_ + x @ estimator.coef_
+        np.testing.assert_array_almost_equal(results['pred'].iloc[i], pred_by_hand)
+
+
+@pytest.mark.parametrize(
+    'level, expected_pred',
+    [('l1', [0.6619298745614666, 0.5352906993674771, 0.7166367368923373]),
+     ('l2', [0.47151815496115, 0.3812936011299843, 0.5587480721132464])],
+    ids=['level: l1', 'level: l2']
+)
+def test_predict_output_when_lags_dict_with_None_window_features_and_differentiation(
+    level, expected_pred
+):
+    """
+    Test predict output when `lags` is a dict with None for one series,
+    `window_features` are used and `differentiation=1`. The series without lags
+    is another series ('l1' as level) or the level ('l2'). The predictions are
+    also computed by hand: the predictors are created from the differenced last
+    window, ordered as in `X_train_features_names_out_`, and the differentiation
+    is reverted with the cumulative sum of the predictions of each step.
+    """
+    forecaster = ForecasterDirectMultiVariate(
+                     estimator          = LinearRegression(),
+                     level              = level,
+                     steps              = 3,
+                     lags               = {'l1': 3, 'l2': None},
+                     window_features    = RollingFeatures(stats=['mean'], window_sizes=4),
+                     transformer_series = None,
+                     differentiation    = 1
+                 )
+    forecaster.fit(series=series, exog=exog['exog_1'])
+    results = forecaster.predict(exog=exog_predict['exog_1'])
+
+    expected = pd.DataFrame(
+                   data    = np.array(expected_pred),
+                   index   = pd.RangeIndex(start=50, stop=53, step=1),
+                   columns = [level]
+               )
+    expected = expected_df_to_long_format(expected)
+
+    pd.testing.assert_frame_equal(results, expected)
+
+    # Last 5 values (window_size) of the training series.
+    l1 = np.array([0.25045537, 0.48303426, 0.98555979, 0.51948512, 0.61289453])
+    l2 = np.array([0.6917018, 0.15112745, 0.39887629, 0.2408559, 0.34345601])
+    l1_diff = np.diff(l1)
+    l2_diff = np.diff(l2)
+    assert forecaster.X_train_features_names_out_ == [
+        'l1_lag_1', 'l1_lag_2', 'l1_lag_3', 'l1_roll_mean_4', 'l2_roll_mean_4', 'exog_1'
+    ]
+    X_autoreg = np.array([
+        l1_diff[-1], l1_diff[-2], l1_diff[-3], l1_diff.mean(), l2_diff.mean()
+    ])
+    exog_values = [0.51312815, 0.66662455, 0.10590849]
+    pred_diff_by_hand = []
+    for i, step in enumerate(forecaster.steps):
+        estimator = forecaster.estimators_[step]
+        x = np.append(X_autoreg, exog_values[i])
+        pred_diff_by_hand.append(estimator.intercept_ + x @ estimator.coef_)
+    last_value = l1[-1] if level == 'l1' else l2[-1]
+    pred_by_hand = last_value + np.cumsum(pred_diff_by_hand)
+    np.testing.assert_array_almost_equal(results['pred'].to_numpy(), pred_by_hand)
+
+
 def test_predict_output_when_using_last_window():
     """
     Test predict output when using LinearRegression as estimator and last_window.

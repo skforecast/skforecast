@@ -1,13 +1,17 @@
 # Unit test _predict_interval_conformal ForecasterDirectMultiVariate
 # ==============================================================================
+import pytest
 import numpy as np
 import pandas as pd
 from sklearn.preprocessing import StandardScaler
 from sklearn.linear_model import LinearRegression
+from skforecast.preprocessing import RollingFeatures
 from skforecast.direct import ForecasterDirectMultiVariate
 
 # Fixtures
 from .fixtures_forecaster_direct_multivariate import series
+from .fixtures_forecaster_direct_multivariate import exog
+from .fixtures_forecaster_direct_multivariate import exog_predict
 series_2 = pd.DataFrame({'l1': np.arange(10), 'l2': np.arange(10, 20)})
 
 
@@ -296,4 +300,45 @@ def test_predict_interval_conformal_output_with_differentiation():
                )
     expected.insert(0, 'level', np.tile(['l1'], forecaster.max_step))
     
+    pd.testing.assert_frame_equal(results, expected)
+
+
+@pytest.mark.parametrize(
+    'level, expected_interval',
+    [('l1', [[0.5361020955937803, 0.187361392117911, 0.8848427990696497],
+             [0.4189347723917283, 0.1125708348155581, 0.7252987099678985],
+             [0.484907134726177, 0.2365580284175985, 0.7332562410347555]]),
+     ('l2', [[0.6287462495766253, 0.358614938938828, 0.8988775602144226],
+             [0.562411296266466, 0.2839162285796637, 0.8409063639532683],
+             [0.8079448047448731, 0.5667428626086826, 1.0491467468810636]])],
+    ids=['level: l1', 'level: l2']
+)
+def test_predict_interval_conformal_output_when_lags_dict_with_None_window_features_and_exog(
+    level, expected_interval
+):
+    """
+    Test output of _predict_interval_conformal when `lags` is a dict with None
+    for one series and `window_features` are used. The series without lags is
+    another series ('l1' as level) or the level ('l2').
+    """
+    forecaster = ForecasterDirectMultiVariate(
+                     estimator          = LinearRegression(),
+                     level              = level,
+                     steps              = 3,
+                     lags               = {'l1': 3, 'l2': None},
+                     window_features    = RollingFeatures(stats=['mean'], window_sizes=4),
+                     transformer_series = None
+                 )
+    forecaster.fit(series=series, exog=exog['exog_1'], store_in_sample_residuals=True)
+    results = forecaster._predict_interval_conformal(
+        exog=exog_predict['exog_1'], nominal_coverage=0.8
+    )
+
+    expected = pd.DataFrame(
+                   data    = np.array(expected_interval),
+                   index   = pd.RangeIndex(start=50, stop=53, step=1),
+                   columns = ['pred', 'lower_bound', 'upper_bound']
+               )
+    expected.insert(0, 'level', np.tile([level], 3))
+
     pd.testing.assert_frame_equal(results, expected)

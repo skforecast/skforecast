@@ -2365,7 +2365,7 @@ class ForecasterDirectMultiVariate(ForecasterBase):
                     differentiator_level = differentiator
                 last_window_series = differentiator.fit_transform(last_window_series)
 
-            if self.lags is not None:
+            if self.lags_[series] is not None:
                 X_lags = last_window_series[-self.lags_[series]]
                 X_autoreg.append(X_lags)
                 Xs_col_names.extend(self.lags_names[series])
