@@ -1069,8 +1069,11 @@ def test_bayesian_search_foundation_point_estimate_metric_equals_backtesting_wit
     fake backend returns the mean or the median of the context, neither of
     them the 0.5 quantile) is the one of `backtesting_foundation` with the
     same `point_estimate` and `quantiles`, since both use the point forecast
-    of `predict`.
+    of `predict`. The series is `y ** 2`: `y` is a straight line, so the mean
+    and the median of the context are equal and both values give the same
+    metric, which would not detect that `point_estimate` is ignored.
     """
+    series = y ** 2
     forecaster = ForecasterFoundation(
         estimator=FoundationModel("Synthefy/Nori", model=FakeNoriRegressor())
     )
@@ -1086,7 +1089,7 @@ def test_bayesian_search_foundation_point_estimate_metric_equals_backtesting_wit
     with patch(PATCH_DEEPCOPY, side_effect=deepcopy):
         results, _ = bayesian_search_foundation(
             forecaster=forecaster,
-            series=y,
+            series=series,
             cv=cv,
             search_space=search_space,
             metric="mean_absolute_error",
@@ -1095,6 +1098,14 @@ def test_bayesian_search_foundation_point_estimate_metric_equals_backtesting_wit
             show_progress=False,
         )
 
+    metric_per_point_estimate = dict(
+        zip(results["point_estimate"], results["mean_absolute_error"])
+    )
+    assert set(metric_per_point_estimate) == {"mean", "median"}
+    assert metric_per_point_estimate["mean"] != pytest.approx(
+        metric_per_point_estimate["median"]
+    )
+
     for point_estimate, metric_value in zip(
         results["point_estimate"], results["mean_absolute_error"]
     ):
@@ -1102,7 +1113,7 @@ def test_bayesian_search_foundation_point_estimate_metric_equals_backtesting_wit
         forecaster_trial.set_params({"point_estimate": point_estimate})
         metric_quantiles, _ = backtesting_foundation(
             forecaster=forecaster_trial,
-            series=y,
+            series=series,
             cv=cv,
             metric="mean_absolute_error",
             quantiles=[0.1, 0.9],
