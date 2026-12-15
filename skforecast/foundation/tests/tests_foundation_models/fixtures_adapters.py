@@ -200,3 +200,14 @@ class FakeTrainableModule:
         self.training = False
         self.eval_calls += 1
         return self
+
+
+# Backend that cannot be pickled (as the model of T0)
+# ==============================================================================
+class UnpicklableBackend:
+    """
+    Backend object that cannot be pickled or deep-copied.
+    """
+
+    def __reduce_ex__(self, protocol):
+        raise TypeError("cannot pickle 'UnpicklableBackend' object")

@@ -1,11 +1,13 @@
 # Unit test clone FoundationModel
 # ==============================================================================
+import pickle
 import warnings
 import pytest
 from sklearn.base import clone
-from skforecast.exceptions import IgnoredArgumentWarning
+from skforecast.exceptions import IgnoredArgumentWarning, SaveLoadSkforecastWarning
 from skforecast.foundation._foundation_model import FoundationModel
 from .fixtures_adapters import MODEL_IDS
+from .fixtures_chronos import FakePipeline
 
 
 # Tests sklearn.base.clone compatibility
@@ -181,3 +183,26 @@ def test_clone_FileNotFoundError_when_the_local_path_in_model_is_deleted(tmp_pat
 
     with pytest.raises(FileNotFoundError, match="does not exist"):
         clone(model)
+
+
+def test_clone_keeps_the_type_of_a_model_not_restored():
+    """
+    Test that the clone of a model loaded without the backend object passed
+    by the user in `model` keeps the type of that object, also when it is
+    cloned again, so that it does not load the weights of `model_id`.
+    """
+    model = FoundationModel("autogluon/chronos-2-small", model=FakePipeline())
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", category=SaveLoadSkforecastWarning)
+        loaded = pickle.loads(pickle.dumps(model))
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        cloned = clone(loaded)
+        cloned_twice = clone(cloned)
+
+    backend_type = f"{FakePipeline.__module__}.FakePipeline"
+    assert cloned._user_model_type == backend_type
+    assert cloned_twice._user_model_type == backend_type
+    assert cloned.adapter._model is None
+    assert clone(model)._user_model_type is None

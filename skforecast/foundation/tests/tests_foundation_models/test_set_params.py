@@ -1,10 +1,11 @@
 # Unit test set_params FoundationModel
 # ==============================================================================
 import re
+import pickle
 import warnings
 import pytest
 from sklearn.base import clone
-from skforecast.exceptions import IgnoredArgumentWarning
+from skforecast.exceptions import IgnoredArgumentWarning, SaveLoadSkforecastWarning
 from skforecast.foundation._foundation_model import FoundationModel
 from .fixtures_adapters import y, exog
 from .fixtures_chronos import FakePipeline
@@ -390,3 +391,31 @@ def test_set_params_keeps_the_location_of_the_weights_unless_model_id_changes():
         m.set_params(model_id="amazon/chronos-2")
     assert m.adapter._model_path is None
     assert clone(m).adapter._model_path is None
+
+
+# Tests set_params in a model loaded without the model passed by the user
+# ==============================================================================
+@pytest.mark.parametrize(
+    "params",
+    [{"context_length": 64}, {"device_map": "cpu"}, {"model_id": "amazon/chronos-2"}],
+    ids=lambda params: f"params: {params}",
+)
+def test_set_params_keeps_the_type_of_a_model_not_restored(params):
+    """
+    Test that set_params, in a model loaded without the backend object
+    passed by the user in `model`, keeps the type of that object whatever
+    the parameter, without warnings, so that predict still raises until the
+    model is passed again with set_model.
+    """
+    m = FoundationModel("autogluon/chronos-2-small", model=FakePipeline())
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", category=SaveLoadSkforecastWarning)
+        loaded = pickle.loads(pickle.dumps(m))
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        loaded.set_params(**params)
+
+    assert loaded._user_model_type == f"{FakePipeline.__module__}.FakePipeline"
+    with pytest.raises(ValueError, match="was not saved"):
+        loaded.predict(steps=3, context=y)

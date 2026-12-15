@@ -2835,6 +2835,7 @@ def bayesian_search_foundation(
     # NOTE: Checked before the search: inside it, the error of the
     # backtesting would only skip every trial. `exog` is checked as passed;
     # the backtesting checks it again once it is restricted to the series.
+    forecaster.estimator._check_model_restored()
     if forecaster.allow_exog:
         check_past_only_exog_names(forecaster.past_only_exog, exog)
 
