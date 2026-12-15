@@ -180,6 +180,32 @@ pytestmark = [
 #         )
 
 
+# NOTE: The estimators and transformers of these tests write in `X` themselves.
+# Whether a scikit-learn estimator with `copy=False` modifies a DataFrame
+# depends on the versions: since scikit-learn 1.10 it does not when pandas uses
+# Copy-on-Write (pandas 3), so `LinearRegression(copy_X=False)`,
+# `StandardScaler(copy=False)` or `SimpleImputer(copy=False)` cannot be used to
+# test the check in every environment.
+class LinearRegressionInPlace(LinearRegression):
+    """
+    LinearRegression that modifies the values of the training matrix in place
+    after training.
+    """
+
+    def fit(self, X, y, sample_weight=None):
+        super().fit(X, y, sample_weight=sample_weight)
+        X.iloc[:, 0] = X.iloc[:, 0] + 1.0
+        return self
+
+
+def _add_one_in_place(X):
+    """
+    Add 1 to the first column of the input DataFrame in place and return it.
+    """
+    X.iloc[:, 0] = X.iloc[:, 0] + 1.0
+    return X
+
+
 @pytest.mark.parametrize(
     "encoding",
     ['ordinal', 'onehot', None],
@@ -187,18 +213,18 @@ pytestmark = [
 )
 @pytest.mark.parametrize(
     "estimator",
-    [LinearRegression(copy_X=False),
-     make_pipeline(StandardScaler(copy=False), Ridge())],
-    ids=['LinearRegression(copy_X=False)', 'pipeline StandardScaler(copy=False)']
+    [LinearRegressionInPlace(),
+     make_pipeline(FunctionTransformer(func=_add_one_in_place), Ridge())],
+    ids=['estimator modifies values', 'pipeline transformer modifies values']
 )
 def test_predict_and_calculate_metrics_one_step_ahead_multiseries_ValueError_when_estimator_modifies_X_train_in_place(
     estimator, encoding
 ):
     """
     Test ValueError is raised with ForecasterRecursiveMultiSeries when the
-    estimator modifies the training matrix in place. A search with
-    `OneStepAheadFold` reuses the matrix for every candidate, so the metrics
-    of the next candidates would be wrong.
+    estimator, or a step of a pipeline, modifies the training matrix in place.
+    A search with `OneStepAheadFold` reuses the matrix for every candidate, so
+    the metrics of the next candidates would be wrong.
     """
     index = pd.date_range(start='2020-01-01', periods=30, freq='D')
     series = {

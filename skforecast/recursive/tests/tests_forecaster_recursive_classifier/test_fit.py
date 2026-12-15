@@ -12,6 +12,7 @@ import pytest
 import numpy as np
 import pandas as pd
 import lightgbm
+import sklearn
 from packaging import version
 from catboost import CatBoostClassifier
 from lightgbm import LGBMClassifier
@@ -495,7 +496,7 @@ def test_fit_does_not_configure_categorical_features_when_estimator_is_Pipeline(
 
 
 @pytest.mark.parametrize(
-    "estimator, get_model, expected_data",
+    "estimator, get_model, expected_decision_function",
     [
         (
             CalibratedClassifierCV(
@@ -529,7 +530,7 @@ def test_fit_does_not_configure_categorical_features_when_estimator_is_Pipeline(
     ids=['CalibratedClassifierCV(Pipeline)', 'Pipeline(CalibratedClassifierCV)']
 )
 def test_fit_and_predict_when_Pipeline_nested_with_CalibratedClassifierCV(
-    estimator, get_model, expected_data
+    estimator, get_model, expected_decision_function
 ):
     """
     Test that fit and predict work when a Pipeline and a
@@ -539,7 +540,8 @@ def test_fit_and_predict_when_Pipeline_nested_with_CalibratedClassifierCV(
     `fit` of the Pipeline, and the lags and the categorical feature are passed
     with their ordinal encoding: predictions and probabilities are the same as
     when the categorical feature is passed already encoded as a numeric
-    column. The expected predictions are those of LightGBM 4.7 or later.
+    column. The expected predictions depend on the versions of scikit-learn
+    and LightGBM.
     """
     y_cat = pd.Series(
         np.array(
@@ -591,10 +593,19 @@ def test_fit_and_predict_when_Pipeline_nested_with_CalibratedClassifierCV(
         forecaster_encoded.predict_proba(steps=3, exog=exog_predict_encoded)
     )
 
-    # NOTE: LGBMClassifier has `decision_function` since LightGBM 4.7 and
-    # CalibratedClassifierCV calibrates with it instead of `predict_proba`,
-    # so the predictions of previous versions are different.
-    if version.parse(lightgbm.__version__) >= version.parse("4.7"):
+    # NOTE: The expected predictions depend on the output CalibratedClassifierCV
+    # calibrates with. Since scikit-learn 1.10 it is `predict_proba`, converted
+    # to logits, whatever the version of LightGBM. In previous versions it is
+    # `decision_function` when the estimator has it, as LGBMClassifier does
+    # since LightGBM 4.7; with an older LightGBM no value is checked.
+    if version.parse(sklearn.__version__) >= version.parse("1.10"):
+        expected_data = np.array([2, 3, 1])
+    elif version.parse(lightgbm.__version__) >= version.parse("4.7"):
+        expected_data = expected_decision_function
+    else:
+        expected_data = None
+
+    if expected_data is not None:
         expected = pd.Series(
                        data  = expected_data,
                        index = pd.RangeIndex(start=40, stop=43, step=1),

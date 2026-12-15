@@ -46,6 +46,44 @@ from .fixtures_forecaster_recursive_multiseries import (
 STR_DTYPE = pd.Series(['a']).dtype
 
 
+# NOTE: The estimators and transformers of these tests write in `X` themselves.
+# Whether a scikit-learn estimator with `copy=False` modifies a DataFrame
+# depends on the versions: since scikit-learn 1.10 it does not when pandas uses
+# Copy-on-Write (pandas 3), so `LinearRegression(copy_X=False)`,
+# `StandardScaler(copy=False)` or `SimpleImputer(copy=False)` cannot be used to
+# test the check in every environment.
+class LinearRegressionInPlace(LinearRegression):
+    """
+    LinearRegression that modifies the values of the training matrix in place
+    after training.
+    """
+
+    def fit(self, X, y, sample_weight=None):
+        super().fit(X, y, sample_weight=sample_weight)
+        X.iloc[:, 0] = X.iloc[:, 0] + 1.0
+        return self
+
+
+def _add_one_in_place(X):
+    """
+    Add 1 to the first column of the input DataFrame in place and return it.
+    """
+    X.iloc[:, 0] = X.iloc[:, 0] + 1.0
+    return X
+
+
+class SimpleImputerInPlace(SimpleImputer):
+    """
+    SimpleImputer that also fills in place the NaN cells of a DataFrame.
+    """
+
+    def transform(self, X):
+        X_imputed = super().transform(X)
+        if isinstance(X, pd.DataFrame):
+            X.iloc[:, :] = X_imputed
+        return X_imputed
+
+
 class LinearRegressionAddingColumn(LinearRegression):
     """
     LinearRegression that adds a column to the training matrix in place.
@@ -66,10 +104,10 @@ transformer_exog = ColumnTransformer(
 
 @pytest.mark.parametrize(
     "estimator",
-    [LinearRegression(copy_X=False),
-     make_pipeline(StandardScaler(copy=False), LinearRegression()),
+    [LinearRegressionInPlace(),
+     make_pipeline(FunctionTransformer(func=_add_one_in_place), LinearRegression()),
      LinearRegressionAddingColumn()],
-    ids=['LinearRegression(copy_X=False)', 'pipeline StandardScaler(copy=False)',
+    ids=['estimator modifies values', 'pipeline transformer modifies values',
          'estimator adds a column']
 )
 @pytest.mark.parametrize(
@@ -79,9 +117,9 @@ transformer_exog = ColumnTransformer(
 )
 def test_fit_ValueError_when_estimator_modifies_X_train_in_place(estimator, encoding):
     """
-    Test ValueError is raised when the estimator modifies the training matrix
-    in place, because the in-sample residuals are calculated afterwards with
-    the same matrix.
+    Test ValueError is raised when the estimator, or a step of a pipeline,
+    modifies the training matrix in place, because the in-sample residuals are
+    calculated afterwards with the same matrix.
     """
     forecaster = ForecasterRecursiveMultiSeries(
         estimator=estimator, lags=3, encoding=encoding
@@ -135,7 +173,7 @@ def test_fit_when_estimator_modifies_X_train_in_place_and_probabilistic_mode_Fal
     the same as with the default copy behavior of the estimator.
     """
     forecaster = ForecasterRecursiveMultiSeries(
-        estimator=LinearRegression(copy_X=False), lags=3, encoding=encoding
+        estimator=LinearRegressionInPlace(), lags=3, encoding=encoding
     )
     forecaster._probabilistic_mode = False
     forecaster.fit(series=series_wide_range)
@@ -156,11 +194,12 @@ def test_fit_when_estimator_modifies_X_train_in_place_and_probabilistic_mode_Fal
     ['ordinal', 'onehot', None],
     ids=lambda encoding: f'encoding: {encoding}'
 )
-def test_fit_when_pipeline_with_SimpleImputer_copy_False_fills_NaN_in_place(encoding):
+def test_fit_when_pipeline_with_imputer_that_fills_NaN_in_place(encoding):
     """
-    Test that a pipeline with `SimpleImputer(copy=False)` can be fitted when
-    `exog` has NaN. The imputer fills the NaN cells of the training matrix in
-    place, which does not change the in-sample residuals because `predict`
+    Test that a pipeline with an imputer that fills the NaN cells of the
+    training matrix in place, as `SimpleImputer(copy=False)` does when
+    scikit-learn does not copy its input, can be fitted when `exog` has NaN.
+    Filling them does not change the in-sample residuals because `predict`
     fills them again, so the check against in-place modifications ignores
     the cells that were NaN before training. Residuals and predictions are
     the same as with `SimpleImputer(copy=True)`.
@@ -173,7 +212,7 @@ def test_fit_when_pipeline_with_SimpleImputer_copy_False_fills_NaN_in_place(enco
     )
 
     forecaster = ForecasterRecursiveMultiSeries(
-        estimator=make_pipeline(SimpleImputer(copy=False), LinearRegression()),
+        estimator=make_pipeline(SimpleImputerInPlace(), LinearRegression()),
         lags=3, encoding=encoding
     )
     forecaster.fit(

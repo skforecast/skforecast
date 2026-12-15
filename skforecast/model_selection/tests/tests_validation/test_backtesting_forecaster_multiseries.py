@@ -8,6 +8,8 @@ import pytest
 from unittest.mock import patch
 import numpy as np
 import pandas as pd
+import sklearn
+from packaging import version
 from lightgbm import LGBMRegressor
 from xgboost import XGBRegressor
 from catboost import CatBoostRegressor
@@ -7464,9 +7466,23 @@ def test_output_backtesting_forecaster_multiseries_ForecasterDirectMultiVariate_
                                                        show_progress = False
                                                    )
 
+        # NOTE: The training matrices of this test have few rows and NaN in
+        # the lags of 'l2', and some of the trees have splits with the same
+        # gain. Since scikit-learn 1.10, HistGradientBoostingRegressor selects
+        # another of them in two of the 18 models (fold 7, step 2 and fold 8,
+        # step 3), which changes their predictions and the metric.
+        if version.parse(sklearn.__version__) >= version.parse("1.10"):
+            expected_mae = 0.2923754393122421
+            pred_fold_7_step_2 = 0.598257361963155
+            pred_fold_8_step_3 = 0.6180324958721934
+        else:
+            expected_mae = 0.2939265579010415
+            pred_fold_7_step_2 = 0.572392384573581
+            pred_fold_8_step_3 = 0.6718176078601567
+
         expected_metric = pd.DataFrame({
             'levels': ['l2'],
-            'mean_absolute_error': [0.2939265579010415]
+            'mean_absolute_error': [expected_mae]
         })
         expected_predictions = pd.DataFrame(
             data = {
@@ -7476,8 +7492,8 @@ def test_output_backtesting_forecaster_multiseries_ForecasterDirectMultiVariate_
                     0.2379793185778571, 0.2797075235212401, 0.5986018309168295,
                     0.37131399045569347, 0.454442686269131, 0.357411354951168,
                     0.7313360089117927, 0.6042077538124078, 0.4419539208783518,
-                    0.6856350399270728, 0.572392384573581, 0.5742304707452792,
-                    0.28940499550219034, 0.42042478770545644, 0.6718176078601567,
+                    0.6856350399270728, pred_fold_7_step_2, 0.5742304707452792,
+                    0.28940499550219034, 0.42042478770545644, pred_fold_8_step_3,
                     0.7595718286300486, 0.684142229994857, 0.4909012154455743
                 ]
             },
