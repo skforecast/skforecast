@@ -1,7 +1,9 @@
 # Unit test ChronosAdapter
 # ==============================================================================
 import re
+import sys
 import copy
+import types
 import pickle
 import pytest
 import numpy as np
@@ -90,6 +92,24 @@ def test_ChronosAdapter_init_FutureWarning_when_deprecated_pipeline_argument(
     )
     with pytest.raises(ValueError, match=err_msg):
         estimator_cls("autogluon/chronos-2-small", model=pipeline, pipeline=pipeline)
+
+
+def test_ChronosAdapter_init_deprecated_pipeline_argument_with_a_location():
+    """
+    Test that the deprecated `pipeline` argument also accepts the location of
+    the weights, which is stored in _model_path as with `model`.
+    """
+    warn_msg = re.escape(
+        "`pipeline` is deprecated since version 0.28.0 and will be removed in "
+        "version 0.30.0. Use `model` instead."
+    )
+    with pytest.warns(FutureWarning, match=warn_msg):
+        adapter = ChronosAdapter(
+            "autogluon/chronos-2-small", pipeline="my-user/my-chronos"
+        )
+
+    assert adapter._model_path == "my-user/my-chronos"
+    assert adapter._model is None
 
 
 def test_ChronosAdapter_pickle_moves_pipeline_saved_with_previous_versions_to_model():
@@ -753,3 +773,39 @@ def test_ChronosAdapter_predict_series_without_exog_key_has_no_covariates():
     )
     assert "past_covariates" not in pipeline.last_inputs[0]
     assert "future_covariates" not in pipeline.last_inputs[0]
+
+
+# Tests ChronosAdapter._load_model with the location of the weights in `model`
+# ==============================================================================
+@pytest.mark.parametrize("location", ["folder", "repository"], ids=lambda x: x)
+def test_ChronosAdapter_load_model_loads_the_weights_from_the_location_passed_in_model(
+    monkeypatch, tmp_path, location
+):
+    """
+    Test that _load_model loads the weights from the local folder or the
+    Hugging Face repository passed in `model` instead of `model_id`.
+    """
+    if location == "folder":
+        weights = tmp_path / "weights"
+        weights.mkdir()
+        model = str(weights)
+    else:
+        model = "my-user/my-finetuned-model"
+
+    loaded_from = []
+
+    class FakeBaseChronosPipeline:
+        @classmethod
+        def from_pretrained(cls, source, **kwargs):
+            loaded_from.append(source)
+            return FakePipeline()
+
+    fake_chronos = types.ModuleType("chronos")
+    fake_chronos.BaseChronosPipeline = FakeBaseChronosPipeline
+    monkeypatch.setitem(sys.modules, "chronos", fake_chronos)
+
+    adapter = ChronosAdapter("autogluon/chronos-2-small", model=model)
+    adapter._load_pipeline()
+
+    assert loaded_from == [model]
+    assert isinstance(adapter._model, FakePipeline)

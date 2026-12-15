@@ -825,3 +825,31 @@ def test_ChakraTSAdapter_predict_same_forecast_alone_and_with_other_series():
     np.testing.assert_allclose(
         together["short"], short_alone["short"], rtol=1e-5, atol=1e-5
     )
+
+
+# Tests ChakraTSAdapter._load_model with the location of the weights in `model`
+# ==============================================================================
+@pytest.mark.parametrize("location", ["folder", "repository"], ids=lambda x: x)
+def test_ChakraTSAdapter_load_model_loads_the_weights_from_the_location_passed_in_model(
+    monkeypatch, tmp_path, location
+):
+    """
+    Test that _load_model loads the weights from the local folder or the
+    Hugging Face repository passed in `model` instead of `model_id`.
+    """
+    if location == "folder":
+        weights = tmp_path / "weights"
+        weights.mkdir()
+        model = str(weights)
+    else:
+        model = "my-user/my-finetuned-model"
+
+    fake_yhatmodels_module(monkeypatch)
+
+    adapter = ChakraTSAdapter("yhatlabs/ChakraTS-OS-10M", model=model)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", category=LicenseWarning)
+        adapter._load_model()
+
+    assert FakeChakraTS.loaded_with["model"] == model
+    assert isinstance(adapter._model, FakeChakraTS)

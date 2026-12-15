@@ -100,6 +100,70 @@ def _check_model_id_supported(model_id: str) -> None:
             raise ValueError(f"Model '{model_id}' is not supported: {reason}.")
 
 
+def _find_adapter(model_id: str) -> type | None:
+    """
+    Return the adapter class whose registered prefix matches *model_id*.
+
+    Parameters
+    ----------
+    model_id : str
+        The model ID (or Hugging Face repository id) to match.
+
+    Returns
+    -------
+    adapter_cls : type, None
+        The adapter class of the first registered prefix that matches the
+        start of `model_id`, or `None` if none matches. No prefix is the
+        prefix of another, so at most one matches.
+
+    """
+
+    for prefix, cls in _ADAPTER_REGISTRY.items():
+        if model_id.startswith(prefix):
+            return cls
+
+    return None
+
+
+def _check_model_repo(repo_id: str, adapter_cls: type) -> None:
+    """
+    Raise an error if the Hugging Face repository passed in `model` cannot be
+    loaded by the adapter selected by `model_id`.
+
+    A repository that matches no registered prefix (for example, a
+    fine-tuned model in the user's own account) is accepted: its existence
+    is checked by the backend when it loads the weights.
+
+    Parameters
+    ----------
+    repo_id : str
+        Hugging Face repository id passed in `model`.
+    adapter_cls : type
+        Adapter class selected by `model_id`.
+
+    Returns
+    -------
+    None
+
+    Raises
+    ------
+    ValueError
+        If `repo_id` is a known repository that cannot be loaded, or if it
+        is served by another adapter.
+
+    """
+
+    _check_model_id_supported(repo_id)
+
+    cls = _find_adapter(repo_id)
+    if cls is not None and cls is not adapter_cls:
+        raise ValueError(
+            f"The repository passed in `model`, '{repo_id}', is served by "
+            f"{cls.__name__}, but `model_id` selects {adapter_cls.__name__}. "
+            f"Pass the weights of a model of the same family as `model_id`."
+        )
+
+
 def _resolve_adapter(model_id: str) -> type:
     """
     Return the adapter class for *model_id* based on prefix matching.
@@ -127,10 +191,10 @@ def _resolve_adapter(model_id: str) -> type:
 
     _check_model_id_supported(model_id)
 
-    for prefix, cls in _ADAPTER_REGISTRY.items():
-        if model_id.startswith(prefix):
-            return cls
-    
+    adapter_cls = _find_adapter(model_id)
+    if adapter_cls is not None:
+        return adapter_cls
+
     raise ValueError(
         f"No adapter found for model '{model_id}'. "
         f"Registered prefixes: {list(_ADAPTER_REGISTRY)}."

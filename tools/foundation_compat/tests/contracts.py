@@ -110,6 +110,12 @@ BACKEND_CONTRACTS = {
             "target": "tabicl.forecast:TabICLForecaster.predict_df",
             "kwargs": ["context_df", "future_df", "quantiles"],
         },
+        # `TabICLForecaster` forwards `tabicl_config` to `TabICLRegressor`, where
+        # the adapter puts the checkpoint file passed in `model`.
+        {
+            "target": "tabicl:TabICLRegressor",
+            "kwargs": ["model_path", "allow_auto_download"],
+        },
     ],
     "tabpfn": [
         {"target": "tabpfn_time_series:TabPFNMode.LOCAL"},
@@ -128,6 +134,9 @@ BACKEND_CONTRACTS = {
             "target": "tabpfn_time_series:TabPFNTSPipeline.predict_df",
             "kwargs": ["context_df", "future_df", "quantiles"],
         },
+        # `TabPFNTSPipeline` forwards `tabpfn_model_config` to `TabPFNRegressor`,
+        # where the adapter puts the checkpoint file passed in `model`.
+        {"target": "tabpfn:TabPFNRegressor", "kwargs": ["model_path"]},
     ],
     "t0": [
         {"target": "t0:T0Forecaster.from_pretrained"},
@@ -145,7 +154,10 @@ BACKEND_CONTRACTS = {
         },
     ],
     "nori": [
-        {"target": "synthefy_nori:NoriRegressor", "kwargs": ["model"]},
+        {
+            "target": "synthefy_nori:NoriRegressor",
+            "kwargs": ["model", "model_path"],
+        },
         {"target": "synthefy_nori:NoriRegressor.fit", "n_positional": 2},
         {
             "target": "synthefy_nori:NoriRegressor.predict",
@@ -156,7 +168,13 @@ BACKEND_CONTRACTS = {
     "tsicl": [
         {
             "target": "tsicl:TSICL",
-            "kwargs": ["checkpoint_version", "allow_auto_download", "precision"],
+            "kwargs": [
+                "checkpoint_version",
+                "allow_auto_download",
+                "precision",
+                "model_path",
+                "hf_repo_id",
+            ],
         },
         {
             "target": "tsicl:TSICL.forecast",

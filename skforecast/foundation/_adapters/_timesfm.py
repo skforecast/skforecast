@@ -60,11 +60,15 @@ class TimesFM25Adapter(_AdapterBase):
     model_id : str
         HuggingFace model ID, e.g. `"google/timesfm-2.5-200m-pytorch"`. Must
         start with `"google/timesfm-2.5"`.
-    model : object, default None
+    model : object, str, pathlib.Path, default None
         Model already loaded by the user (`TimesFM_2p5_200M_torch`),
         compiled or not. It is not modified: when the adapter needs to
         compile it, it compiles a copy that shares the weights. If `None`,
         the model is loaded lazily on the first `predict` call.
+        A `str` or `pathlib.Path` is the location of the weights to load
+        lazily instead of those of `model_id`: a local folder or a Hugging
+        Face repository (`'owner/name'`).
+        **Changed in version 0.28.0:** accepts the location of the weights.
     context_length : int, default 512
         Maximum number of historical observations to use as context. At fit
         time only the last `context_length` observations are stored. At
@@ -152,6 +156,11 @@ class TimesFM25Adapter(_AdapterBase):
     default_model_id : str
         Model ID used by default for this adapter (e.g. by skforecast
         documentation and tools that need a concrete checkpoint).
+    model_path_sources : tuple
+        Where the backend can load the weights passed in `model` from:
+        `"directory"` (a local folder), `"file"` (a local checkpoint file)
+        and `"hub"` (a Hugging Face repository).
+        `("directory", "hub")` for TimesFM 2.5.
     is_fitted : bool
         Whether the adapter has been fitted.
 
@@ -202,6 +211,7 @@ class TimesFM25Adapter(_AdapterBase):
     weights_in_hf_cache: bool = True
     backend_package: str = "timesfm[torch]"
     default_model_id: str = "google/timesfm-2.5-200m-pytorch"
+    model_path_sources: tuple[str, ...] = ("directory", "hub")
 
     _model_id_prefix: str = "google/timesfm-2.5"
 
@@ -227,11 +237,13 @@ class TimesFM25Adapter(_AdapterBase):
         model_id : str
             HuggingFace model ID, e.g. `"google/timesfm-2.5-200m-pytorch"`.
             Must start with `"google/timesfm-2.5"`.
-        model : object, default None
+        model : object, str, pathlib.Path, default None
             Model already loaded by the user (`TimesFM_2p5_200M_torch`),
             compiled or not. It is not modified: when the adapter needs to
             compile it, it compiles a copy that shares the weights. If
             `None`, the model is loaded lazily on the first `predict` call.
+            A `str` or `pathlib.Path` is the location of the weights to
+            load (see the class docstring).
         context_length : int, default 512
             Maximum number of historical observations to retain as context.
             At `fit` time only the last `context_length` observations of
@@ -256,7 +268,7 @@ class TimesFM25Adapter(_AdapterBase):
         _validate_positive_int("max_horizon", max_horizon)
 
         self.model_id               = model_id
-        self._model                 = model
+        self._set_model(model)
         self.context_               = None
         self.context_exog_          = None
         self.context_length         = context_length
@@ -533,7 +545,7 @@ class TimesFM25Adapter(_AdapterBase):
             def _from_pretrained(cls, *, proxies=None, resume_download=None, **kwargs):  # type: ignore[override]
                 return super()._from_pretrained(**kwargs)
 
-        self._model = _TimesFMCompat.from_pretrained(self.model_id)
+        self._model = _TimesFMCompat.from_pretrained(self._weights_source())
 
     def _ensure_compiled(self, steps: int) -> Any:
         """
@@ -613,9 +625,15 @@ class TimesFM3Adapter(_AdapterBase):
     model_id : str
         HuggingFace model ID, e.g. `"google/timesfm-3.0-pytorch"`. Must
         start with `"google/timesfm-3.0"`.
-    model : object, default None
+    model : object, str, pathlib.Path, default None
         Pre-loaded `TimesFM3Forecaster` instance. If `None`, the model is
         loaded lazily on the first `predict` call.
+        A `str` or `pathlib.Path` is the location of the weights to load
+        lazily instead of those of `model_id`: a local folder, a local
+        checkpoint file (`.safetensors`, `.pth` or `.pt`, loaded into the
+        default architecture) or a Hugging Face repository
+        (`'owner/name'`).
+        **Changed in version 0.28.0:** accepts the location of the weights.
     context_length : int, default 2048
         Maximum number of historical observations to use as context. At fit
         time only the last `context_length` observations are stored. At
@@ -704,6 +722,11 @@ class TimesFM3Adapter(_AdapterBase):
     default_model_id : str
         Model ID used by default for this adapter (e.g. by skforecast
         documentation and tools that need a concrete checkpoint).
+    model_path_sources : tuple
+        Where the backend can load the weights passed in `model` from:
+        `"directory"` (a local folder), `"file"` (a local checkpoint file)
+        and `"hub"` (a Hugging Face repository).
+        `("directory", "file", "hub")` for TimesFM 3.0.
     is_fitted : bool
         Whether the adapter has been fitted.
 
@@ -757,6 +780,7 @@ class TimesFM3Adapter(_AdapterBase):
     weights_in_hf_cache: bool = True
     backend_package: str = "timesfm[torch]"
     default_model_id: str = "google/timesfm-3.0-pytorch"
+    model_path_sources: tuple[str, ...] = ("directory", "file", "hub")
 
     _model_id_prefix: str = "google/timesfm-3.0"
     _reserved_predict_kwargs: frozenset[str] = frozenset({
@@ -781,9 +805,11 @@ class TimesFM3Adapter(_AdapterBase):
         model_id : str
             HuggingFace model ID, e.g. `"google/timesfm-3.0-pytorch"`. Must
             start with `"google/timesfm-3.0"`.
-        model : object, default None
+        model : object, str, pathlib.Path, default None
             Pre-loaded `TimesFM3Forecaster` instance. If `None`, the model
             is loaded lazily on the first `predict` call.
+            A `str` or `pathlib.Path` is the location of the weights to
+            load (see the class docstring).
         context_length : int, default 2048
             Maximum number of historical observations to retain as context.
             At `fit` time only the last `context_length` observations of
@@ -806,7 +832,7 @@ class TimesFM3Adapter(_AdapterBase):
         self._validate_predict_kwargs(predict_kwargs)
 
         self.model_id       = model_id
-        self._model         = model
+        self._set_model(model)
         self.context_       = None
         self.context_exog_  = None
         self.context_length = context_length
@@ -1267,6 +1293,6 @@ class TimesFM3Adapter(_AdapterBase):
         _warn_if_non_commercial(self.model_id)
 
         self._model = timesfm.TimesFM3Forecaster.from_pretrained(
-            self.model_id,
+            self._weights_source(),
             device=_resolve_torch_device(self.device),
         )

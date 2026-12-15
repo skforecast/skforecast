@@ -8,6 +8,8 @@
 from __future__ import annotations
 from typing import Any, Callable
 import importlib.metadata
+import pathlib
+import re
 import warnings
 import numpy as np
 import pandas as pd
@@ -218,6 +220,77 @@ def _match_quantile_indices(
     return indices
 
 
+# Extensions of checkpoint files: a `model` string that ends with one of them
+# is a local path, never a Hugging Face repository id.
+_WEIGHTS_FILE_EXTENSIONS = (".bin", ".ckpt", ".pt", ".pth", ".safetensors")
+
+
+def _looks_like_local_path(model: str | pathlib.PurePath) -> bool:
+    """
+    Check if a location of the weights passed in `model` that does not exist
+    locally was meant as a local path, as opposed to a Hugging Face
+    repository id.
+
+    Parameters
+    ----------
+    model : str, pathlib.PurePath
+        Location of the weights passed in `model`, as given by the user. It
+        does not exist locally.
+
+    Returns
+    -------
+    looks_local : bool
+        `False` only for a string of the form `'owner/name'` (letters,
+        digits, `-`, `_` and `.` on each side) that does not start with `.`
+        and does not end with the extension of a checkpoint file.
+
+    """
+
+    if isinstance(model, pathlib.PurePath):
+        return True
+
+    return (
+        # './name' and '../name' have the form of a repository id.
+        model.startswith(".")
+        # Not 'owner/name': absolute paths, drive letters, backslashes, '~',
+        # nested folders and bare names.
+        or re.fullmatch(r"[\w.-]+/[\w.-]+", model) is None
+        # 'owner/model.pt' has the form of a repository id.
+        or model.lower().endswith(_WEIGHTS_FILE_EXTENSIONS)
+    )
+
+
+def _is_local_path(model_path: str) -> bool:
+    """
+    Check if the location of the weights stored by an adapter is a local
+    path, as opposed to a Hugging Face repository id.
+
+    Local paths are stored as absolute paths. Both POSIX and Windows absolute
+    paths are recognized on every operating system, so that a forecaster
+    saved on another operating system still reports a missing local path
+    instead of passing it to the backend as a repository. It is only valid
+    for the location already stored by `_AdapterBase._set_model` (a relative
+    path such as `'./weights'` is not recognized): use
+    `_looks_like_local_path` for the location given by the user.
+
+    Parameters
+    ----------
+    model_path : str
+        Location of the weights passed in `model`.
+
+    Returns
+    -------
+    is_local : bool
+        `True` if `model_path` is an absolute local path.
+
+    """
+
+    return (
+        pathlib.PurePosixPath(model_path).is_absolute()
+        or pathlib.PureWindowsPath(model_path).is_absolute()
+    )
+
+
 def _apply_set_params(
     instance: Any,
     params: dict[str, Any],
@@ -233,11 +306,14 @@ def _apply_set_params(
     applies only the values that actually change, and invalidates the cached
     artifacts whose trigger keys changed. Value validation is left to each
     adapter (via `validate`) because it is model specific; only the mechanical
-    key check, compare-and-reset, and assignment are shared here.
+    key check, compare-and-reset, and assignment are shared here. Before
+    anything is set, the changed parameters are passed to
+    `instance._update_model_path`, which applies them to the location of the
+    weights passed in `model` (see `_AdapterBase`).
 
     Parameters
     ----------
-    instance : object
+    instance : _AdapterBase
         The adapter whose parameters are being set. Its `get_params` keys
         define the set of valid parameters.
     params : dict
@@ -275,6 +351,7 @@ def _apply_set_params(
         if getattr(instance, key) != value
     }
     if changed:
+        instance._update_model_path(changed)
         for trigger_keys, reset in resets:
             if changed.keys() & trigger_keys:
                 reset()
