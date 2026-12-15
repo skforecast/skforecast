@@ -14,7 +14,7 @@ propuesta, por valorar.
 
 **Estado (2026-12-15).** Fases 1 y 2 hechas, en la rama y subidas, sin PR. Nueva fase 3: la
 guía de series heterogéneas (sección 7.4), analizada y con sus decisiones abiertas (D10 a
-D14). La fase 3 original (una página por modelo) se descartó con D8.
+D15). La fase 3 original (una página por modelo) se descartó con D8.
 
 Objetivo que fijó Javier: que quien busque modelos foundation de series temporales acabe
 usando skforecast. La guía principal ha crecido con cada adaptador y preocupa que el lector
@@ -413,7 +413,7 @@ desde su ficha de Hugging Face o su README; una sección dentro de una guía de 
 |---|---|---|---|
 | 1 | Catálogo generado (`tools/docs/foundation_models/build.py`, con `--check` en la CI) y guía adelgazada: fuera las 13 secciones, la tabla HTML y la tabla comparativa. No hace falta ejecutar nada: las celdas que quedan conservan sus salidas | M | D1, D2 |
 | 2 | Benchmark: un ejecutor por adaptador sobre los entornos de `tools/foundation_compat`, los casos de `benchmarks/forecaster_finder` más los datos recientes, y la página generada desde los CSV | L | D3 a D7 |
-| 3 | Guía de series heterogéneas: revisión y recorte (sección 7.4). Sustituye a la fase 3 original, una página por modelo, descartada con D8 | S a M | D10 a D14 |
+| 3 | Guía de series heterogéneas: reestructurar por situación y recortar (sección 7.4). Sustituye a la fase 3 original, una página por modelo, descartada con D8 | M | D10 a D15 |
 | 4 | Mantenimiento: repetir el benchmark en cada versión menor y cuando cambie un backend; añadir un adaptador pasa a ser su entrada en la fuente y una ejecución | XS por adaptador | 1 y 2 |
 
 La fase 1 se puede hacer sola y ya resuelve el problema de tamaño. La fase 2 es la que más
@@ -726,28 +726,51 @@ sobre las exógenas (para eso está el benchmark).
 longitudes distintas, covariables por serie y NaN. Es poca evidencia, pero apunta a que el
 tema merece página propia. Qué busca la gente sigue sin comprobar (sección 9).
 
-**Propuesta.** La guía contesta a una pregunta de usuario, "mis series son irregulares,
-¿funciona y qué tengo que hacer?", y deja lo interno a su fuente. De unas 4.470 palabras a
-unas 1.800 (estimación):
+**Segunda vuelta a la estructura (2026-12-15).** La primera propuesta era un recorte que
+conservaba el orden. Al releer la guía entera, el problema de fondo es el orden: cada regla
+se cuenta donde toca por tema interno, no por situación, y se repite. La agrupación por
+columnas exógenas aparece en seis sitios (sin contar las notas por modelo), la ventana toda
+NaN en cinco, y las reglas del backtesting en dos listas seguidas, una general y otra
+aplicada al ejemplo.
 
-1. Introducción de un párrafo e "In short" con respuestas de una línea. La fila de si el lote
-   cambia la predicción pasa de 110 palabras a una frase y el enlace al catálogo.
-2. Datos, con `fetch_dataset`, la gráfica y la tabla de los cinco casos.
-3. Predicción, con el tiempo en `past_only_exog`, y una sola tabla "situación de la serie,
-   qué hace skforecast, qué hacer tú", que junta lo útil de "How it works" y de la alineación.
-4. Backtesting, con sus reglas en menos texto.
-5. Cierre corto: qué cambia con otro modelo (admite covariables, solo pasadas, categóricas,
-   qué hace con los NaN), con enlace al catálogo y al benchmark.
+| Estructura | A favor | En contra |
+|---|---|---|
+| A. Recortar y mantener el orden | Poco trabajo | Las repeticiones vuelven a crecer |
+| **B. Por situación de la serie (propuesta)** | Cada regla una vez, junto a la serie del ejemplo que la muestra; es como busca el lector y como está hecha la guía equivalente de los modelos globales | Reescribir casi todo el texto |
+| C. Unirla a la guía principal | Una página menos | Alarga la guía que se acaba de adelgazar, y se pierde la URL propia |
+| D. Por modelo | Útil si el modelo ya está elegido | Es el catálogo |
 
-Los datos de cada modelo van a su `adapter-<nombre>.md`, en un punto "Missing values" y otro
-"Series in a batch", y salen solos en el catálogo. La alineación y la agrupación ya están en
-`adapters-common.md`: antes de borrar, comprobar frase a frase que no se pierde nada.
+**Propuesta: estructura B.** El código del ejemplo se conserva, con los cambios de H1 y H7.
+De unas 4.470 palabras a unas 2.000 (estimación, sin borrador):
 
-**Trabajo.** S a M. Hay que volver a ejecutar el notebook (unos 30 segundos en el Mac, solo
+1. Introducción de un párrafo e "In short": una línea por situación, con enlace a su apartado.
+2. "Libraries and data": el código, la gráfica y la tabla de las cinco series, más lo que sí
+   se exige a todas (mismo tipo de índice y misma frecuencia).
+3. "Fit and predict": una sola llamada para las cinco series.
+4. "What happens with each series", con tres apartados: longitudes y fechas de fin distintas
+   (`id_1001`, `id_1002`, `id_1004`); valores faltantes (`id_1003`); exógenas distintas en
+   cada serie (`id_1000`, `id_1003`). Cada uno: qué hace skforecast y qué hacer tú.
+5. "Backtesting": el código y una sola lista de reglas, ya aplicadas a las cinco series.
+6. "Using another model": qué cambia de un modelo a otro (covariables, categóricas y las tres
+   formas de tratar los NaN: como faltante, interpolar o quitar la fila), sin lista de
+   modelos, con enlace al catálogo y al benchmark.
+7. Anexo "How skforecast prepares the data": pasos de alineación y agrupación, y tabla de
+   errores y avisos. Corto y sin nombres de modelos, así que un adaptador nuevo no lo toca.
+
+**Por qué un anexo de reglas y no de modelos.** La primera propuesta dejaba la alineación solo
+en `adapters-common.md`, pero ese fichero es de la skill y no una página de la documentación:
+el lector de la web perdía esas reglas. Los datos por modelo son el caso contrario: casi todos
+están ya en el catálogo, y un anexo aquí sería otra lista a mantener. Los que faltan (NaN y
+efecto del lote) van a su `adapter-<nombre>.md`, en un punto "Missing values" y otro "Series
+in a batch", y salen solos en el catálogo.
+
+Antes de borrar, comprobar frase a frase que no se pierde nada.
+
+**Trabajo.** M. Hay que volver a ejecutar el notebook (unos 30 segundos en el Mac, solo
 necesita Chronos-2) y regenerar los ficheros de contexto de IA. Nota de versión: la entrada
 de las guías de foundation ya existe; solo se amplía.
 
-Orden: H1 y H7 (código y ejecución), referencias de los adaptadores, recorte del texto,
+Orden: H1 y H7 (código y ejecución), referencias de los adaptadores, texto con la estructura nueva,
 títulos, y una lectura final como lector medio, como en el benchmark.
 
 
@@ -764,11 +787,12 @@ títulos, y una lectura final como lector medio, como en el benchmark.
 | D7 | ¿Entran los modelos clásicos (naive estacional, LightGBM, AutoARIMA, AutoETS)? | **Decidida (2026-12-11): sí**, en el bloque de datasets de referencia, con los resultados del estudio del selector, sin volver a ejecutarlos |
 | D8 | ¿Una página por modelo? | **Decidida (2026-12-11): no se hace.** Cada modelo tiene ya su bloque en el catálogo y su página de la API, con el nombre del modelo en el título; una tercera página repetiría el catálogo. El resultado del benchmark de cada modelo va a su bloque del catálogo. Se puede retomar si las páginas de la API no aparecen en las búsquedas por nombre de modelo |
 | D9 | ¿Se fusiona esta rama con la fase 1 y T1, o espera a la fase 2? | **Decidida (2026-12-11): todo en esta rama y en una sola PR**, también T2, y todo sale con la 0.28.0. Orden en la sección 7.3 |
-| D10 | ¿Qué se hace con la tabla y las notas por modelo de la guía de series heterogéneas? | **Abierta.** Propuesta: quitarlas y llevar a cada referencia (y así al catálogo) lo que solo está ahí. Alternativas: generar la tabla con un hook, o dejarla y solo enlazar el catálogo. Se pierde comparar de un vistazo qué hace cada modelo con los NaN |
+| D10 | ¿Qué se hace con la tabla y las notas por modelo de la guía de series heterogéneas? | **Abierta.** Propuesta: quitarlas y llevar a cada referencia (y así al catálogo) lo que solo está ahí. Alternativas: un anexo por modelo en la guía, escrito a mano o generado con un hook. Se pierde comparar de un vistazo qué hace cada modelo con los NaN |
 | D11 | ¿El ejemplo trata el tiempo como no conocido a futuro? | **Abierta.** Propuesta: sí, con `past_only_exog`. La métrica empeora (de 295,0 a 305,8) y el texto dice por qué es la correcta |
-| D12 | ¿Cuánto se cuenta de cómo funciona por dentro? | **Abierta.** Propuesta: solo lo que cambia lo que hace el usuario, en una tabla. El detalle se queda en `adapters-common.md`. Alternativa: conservarlo en una nota plegada |
+| D12 | ¿Cuánto se cuenta de cómo funciona por dentro? | **Abierta.** Propuesta: en el cuerpo, solo lo que cambia lo que hace el usuario; las reglas completas, en un anexo corto sin nombres de modelos. Corrige la primera propuesta, que las dejaba solo en `adapters-common.md`, que no es una página de la documentación |
 | D13 | ¿Título y menú? La URL no cambia | **Abierta.** Propuesta: menú "Series with different lengths, exogenous variables and missing values", en paralelo a la guía de los modelos globales, y H1 "Foundation models with series of different lengths, exogenous variables and missing values" |
 | D14 | ¿Entra en esta PR o va después? | **Abierta.** Propuesta: en esta PR, como el resto (D9). H1 es un error de método en una página publicada, y la rama ya toca las 14 referencias |
+| D15 | ¿Qué estructura? | **Abierta.** Propuesta: por situación de la serie (B), reescribiendo casi todo el texto y conservando el código. Alternativa: recortar y mantener el orden (A) |
 
 
 ## 9. Sin comprobar y límites
