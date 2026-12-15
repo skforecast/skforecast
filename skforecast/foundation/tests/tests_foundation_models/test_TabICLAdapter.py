@@ -1,6 +1,8 @@
 # Unit test TabICLAdapter
 # ==============================================================================
 import re
+import sys
+import types
 import pytest
 import numpy as np
 import pandas as pd
@@ -828,3 +830,78 @@ def test_TabICLAdapter_used_by_FoundationModel():
     from skforecast.foundation import FoundationModel
     fm = FoundationModel("soda-inria/tabicl")
     assert isinstance(fm.adapter, TabICLAdapter)
+
+
+# Tests TabICLAdapter with the checkpoint file in `model`
+# ==============================================================================
+def test_TabICLAdapter_ValueError_when_model_location_cannot_be_used(tmp_path):
+    """
+    Test that TabICLAdapter raises a ValueError when `model` is a folder or a
+    Hugging Face repository (TabICL only loads a checkpoint file), and when
+    `tabicl_config` also sets `model_path`, at construction and in
+    set_params.
+    """
+    checkpoint = tmp_path / "tabicl.ckpt"
+    checkpoint.write_bytes(b"")
+
+    err_msg = re.escape(
+        f"TabICLAdapter cannot load the weights from a local folder "
+        f"('{tmp_path}'). Pass a local checkpoint file."
+    )
+    with pytest.raises(ValueError, match=err_msg):
+        TabICLAdapter("soda-inria/tabicl", model=str(tmp_path))
+
+    err_msg = re.escape(
+        "TabICLAdapter cannot load the weights from a Hugging Face repository "
+        "('my-user/my-tabicl'). Pass a local checkpoint file."
+    )
+    with pytest.raises(ValueError, match=err_msg):
+        TabICLAdapter("soda-inria/tabicl", model="my-user/my-tabicl")
+
+    err_msg = re.escape(
+        f"The weights are loaded from the location passed in `model` "
+        f"('{checkpoint}'), so `tabicl_config` cannot also set ['model_path']. "
+        f"Remove them from `tabicl_config`."
+    )
+    with pytest.raises(ValueError, match=err_msg):
+        TabICLAdapter(
+            "soda-inria/tabicl",
+            model=str(checkpoint),
+            tabicl_config={"model_path": "other.ckpt"},
+        )
+    adapter = TabICLAdapter("soda-inria/tabicl", model=str(checkpoint))
+    with pytest.raises(ValueError, match=err_msg):
+        adapter.set_params(tabicl_config={"model_path": "other.ckpt"})
+    assert adapter.tabicl_config == {}
+
+
+def test_TabICLAdapter_load_model_forwards_the_checkpoint_file_passed_in_model(
+    monkeypatch, tmp_path
+):
+    """
+    Test that _load_model forwards the checkpoint file passed in `model` to
+    TabICLRegressor as `model_path`, with `allow_auto_download=False` (so a
+    missing file is never replaced by the default checkpoint), keeping the
+    rest of `tabicl_config` and without modifying it.
+    """
+    checkpoint = tmp_path / "tabicl.ckpt"
+    checkpoint.write_bytes(b"")
+    fake_forecast = types.ModuleType("tabicl.forecast")
+    fake_forecast.TabICLForecaster = FakeTabICLForecaster
+    fake_tabicl = types.ModuleType("tabicl")
+    fake_tabicl.forecast = fake_forecast
+    monkeypatch.setitem(sys.modules, "tabicl", fake_tabicl)
+    monkeypatch.setitem(sys.modules, "tabicl.forecast", fake_forecast)
+
+    adapter = TabICLAdapter(
+        "soda-inria/tabicl", model=str(checkpoint), tabicl_config={"device": "cpu"}
+    )
+    adapter._load_model()
+
+    assert adapter._model.tabicl_config == {
+        "device": "cpu",
+        "model_path": str(checkpoint),
+        "allow_auto_download": False,
+    }
+    assert adapter.tabicl_config == {"device": "cpu"}
+    assert adapter.get_params()["tabicl_config"] == {"device": "cpu"}

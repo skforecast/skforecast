@@ -14,7 +14,7 @@ import pandas as pd
 from sklearn.base import clone
 
 from .. import __version__
-from ._adapters import _resolve_adapter
+from ._adapters import _resolve_adapter, _check_model_repo
 from ..exceptions import (
     IgnoredArgumentWarning,
     InputTypeWarning,
@@ -22,6 +22,7 @@ from ..exceptions import (
     MissingValuesWarning,
 )
 from ._utils import (
+    _is_local_path,
     check_preprocess_series_foundation,
     group_series_by_exog_signature,
     align_context_exog,
@@ -130,7 +131,7 @@ class FoundationModel:
         - `'ContinuousIntelligence/ci-proto'`
 
         See References for links to model documentation and model cards.
-    model : object, default None
+    model : object, str, pathlib.Path, default None
         Backend object already loaded by the user (for example a fine-tuned
         model), used instead of loading the weights of `model_id`. Its type
         depends on the adapter (for example `BaseChronosPipeline` for
@@ -146,11 +147,24 @@ class FoundationModel:
         `model` attribute) is set to evaluation mode before predicting. A
         `set_params` call that resets the backend discards it with a
         warning. Keyword-only argument.
-        **Changed in version 0.28.0:** the copies share the object (before,
-        they loaded the weights of `model_id`), and Chronos-2 and Moirai-2
-        take it in `model` instead of `pipeline` and `module`, which are
-        deprecated. The weights loaded by the adapter are no longer saved
-        with the forecaster.
+
+        A `str` or `pathlib.Path` is the location of the weights to load
+        instead of those of `model_id`: a local folder or checkpoint file,
+        or a Hugging Face repository (`'owner/name'`). The adapter loads them
+        on the first `predict`, and the locations it accepts are listed in
+        the documentation of the adapter class. `model_id` still selects the
+        adapter and the license, so the weights must have its architecture
+        (for example, a fine-tuned copy of `model_id`). A local path must
+        exist and is stored as an absolute path; remote URLs (`s3://`,
+        `hf://`) are not supported. The location, not the weights, is saved
+        with the forecaster and passed to its copies; `set_params` discards
+        it, with a warning, only when `model_id` changes.
+        **Changed in version 0.28.0:** the copies share the backend object
+        passed in `model` (before, they loaded the weights of `model_id`),
+        and Chronos-2 and Moirai-2 take that object in `model` instead of
+        `pipeline` and `module`, which are deprecated. The weights loaded by
+        the adapter are no longer saved with the forecaster. `model` also
+        accepts the location of the weights.
     past_only_exog : str, list, default None
         Names of the exogenous variables whose future values are not known
         in advance (past-only covariates), for example a sensor reading or
@@ -420,6 +434,9 @@ class FoundationModel:
 
         adapter_cls                    = _resolve_adapter(model_id)
         self.adapter                   = adapter_cls(model_id=model_id, model=model, **kwargs)
+        if self._model_path is not None and not _is_local_path(self._model_path):
+            _check_model_repo(self._model_path, adapter_cls)
+
         self._user_model               = self.adapter._model
         self.past_only_exog            = past_only_exog
         self.index_type_               = None
@@ -483,6 +500,41 @@ class FoundationModel:
             self._user_model = None
 
         return self._user_model
+
+    def _get_model_arg(self) -> Any:
+        """
+        Value of `model` that reproduces the backend of this object: the
+        object passed by the user, if the adapter still uses it, or the
+        location of the weights passed in `model`.
+
+        Returns
+        -------
+        model : object, str, None
+            The object passed in `model`, the location of the weights (an
+            absolute local path or a Hugging Face repository id), or `None`
+            if nothing was passed or `set_params` discarded it.
+
+        """
+
+        user_model = self._get_user_model()
+        if user_model is not None:
+            return user_model
+
+        return self._model_path
+
+    @property
+    def _model_path(self) -> str | None:
+        """
+        Location of the weights passed in `model`.
+
+        Returns
+        -------
+        model_path : str, None
+            Absolute local path or Hugging Face repository id passed in
+            `model`, or `None` if `model` was not a location or `set_params`
+            discarded it. Mirrors `adapter._model_path`.
+        """
+        return self.adapter._model_path
 
     @property
     def model_id(self) -> str:
@@ -630,12 +682,17 @@ class FoundationModel:
             for param_name, param_value in self.get_params().items()
             if param_name != "model_id"
         }
+        model_path = self._model_path
+        weights_info = (
+            f"Model weights: {model_path} \n" if model_path is not None else ""
+        )
 
         info = (
             f"{'=' * len(type(self).__name__)} \n"
             f"{type(self).__name__} \n"
             f"{'=' * len(type(self).__name__)} \n"
             f"Model ID: {self.model_id} \n"
+            f"{weights_info}"
             f"Context length: {self.context_length} \n"
             f"Model parameters: {params} \n"
             f"Creation date: {self.creation_date} \n"
@@ -660,6 +717,11 @@ class FoundationModel:
             for param_name, param_value in self.get_params().items()
             if param_name != "model_id"
         )
+        model_path = self._model_path
+        weights_html = (
+            f"<li><strong>Model weights:</strong> {_escape_html(model_path)}</li>"
+            if model_path is not None else ""
+        )
 
         content = f"""
         <div class="container-{unique_id}">
@@ -668,6 +730,7 @@ class FoundationModel:
                 <summary>General Information</summary>
                 <ul>
                     <li><strong>Model ID:</strong> {_escape_html(self.model_id)}</li>
+                    {weights_html}
                     <li><strong>Context length:</strong> {_escape_html(self.context_length)}</li>
                     <li><strong>Creation date:</strong> {_escape_html(self.creation_date)}</li>
                     <li><strong>Last fit date:</strong> {_escape_html(self.fit_date)}</li>
@@ -1830,7 +1893,8 @@ class FoundationModel:
         constructed (in its `__init__`) and by `deepcopy_forecaster` during
         model selection and hyperparameter search. The backend object passed
         in `model` is not a parameter: `clone` passes the same object to the
-        copy (see `__sklearn_clone__`), so the weights are not copied.
+        copy (see `__sklearn_clone__`), so the weights are not copied. The
+        same applies to the location of the weights passed in `model`.
 
         """
 
@@ -1855,7 +1919,8 @@ class FoundationModel:
         The backend object passed by the user in `model` (for example, a
         fine-tuned model) is shared with the copy, not copied, as long as the
         adapter still uses it. A backend loaded lazily by the adapter is not
-        passed: the copy loads its own weights on its first `predict`.
+        passed: the copy loads its own weights on its first `predict`, from
+        the location passed in `model` if there is one.
 
         """
 
@@ -1863,7 +1928,7 @@ class FoundationModel:
             param_name: clone(param_value, safe=False)
             for param_name, param_value in self.adapter.get_params().items()
         }
-        model = type(self)(**adapter_params, model=self._get_user_model())
+        model = type(self)(**adapter_params, model=self._get_model_arg())
         model.past_only_exog = clone(self.past_only_exog, safe=False)
 
         return model
@@ -1883,7 +1948,10 @@ class FoundationModel:
         Notes
         -----
         The object keeps its backend and predicts without loading the weights
-        again. The backend object passed by the user in `model` is kept.
+        again. The backend object passed by the user in `model` is kept. If
+        `model` is the location of the weights, the location is kept and the
+        weights loaded from it are not: they are loaded again from that
+        location.
         `copy.deepcopy` also uses this state, so a deep copy loads the weights
         of the adapter on its first `predict`.
 
@@ -1925,7 +1993,10 @@ class FoundationModel:
         `model_id`, the device or the dtype, depending on the adapter) resets
         it. If the backend is the object passed by the user in `model`, it
         is discarded with an `IgnoredArgumentWarning`, and the adapter loads
-        its own weights on the next call to `predict`.
+        the weights of `model_id` on the next call to `predict`. If `model`
+        is the location of the weights, the adapter loads them again from
+        it, except when `model_id` changes: the location is then discarded
+        with the same warning.
 
         """
 
@@ -1956,9 +2027,9 @@ class FoundationModel:
         if "past_only_exog" in params:
             _check_past_only_exog_type(params["past_only_exog"])
 
-        user_model = self._get_user_model()
+        model_arg = self._get_model_arg()
         self.adapter.set_params(**adapter_params)
-        if user_model is not None and self._get_user_model() is None:
+        if model_arg is not None and self._get_model_arg() is None:
             warnings.warn(
                 f"Setting {sorted(adapter_params)} resets the backend of "
                 f"{type(self.adapter).__name__}: the model passed in `model` "

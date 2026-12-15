@@ -193,3 +193,53 @@ def test_init_no_warning_when_past_only_exog_is_supported_or_empty(
     with warnings.catch_warnings():
         warnings.simplefilter("error")
         FoundationModel(model_id, past_only_exog=past_only_exog)
+
+
+@pytest.mark.parametrize(
+    "model, err_msg",
+    [
+        (
+            "Synthefy/Nori-Causal",
+            "Model 'Synthefy/Nori-Causal' is not supported: it is a causal "
+            "discovery model, not a forecasting model.",
+        ),
+        (
+            "google/timesfm-3.0-pytorch",
+            "The repository passed in `model`, 'google/timesfm-3.0-pytorch', is "
+            "served by TimesFM3Adapter, but `model_id` selects NoriAdapter. "
+            "Pass the weights of a model of the same family as `model_id`.",
+        ),
+    ],
+    ids=["unsupported_repository", "repository_of_another_adapter"],
+)
+def test_init_ValueError_when_the_repository_in_model_cannot_be_loaded(
+    model, err_msg
+):
+    """
+    Test that FoundationModel raises a ValueError when the Hugging Face
+    repository passed in `model` is a known repository that cannot be loaded
+    or is served by another adapter than the one selected by `model_id`.
+    """
+    with pytest.raises(ValueError, match=re.escape(err_msg)):
+        FoundationModel("Synthefy/Nori", model=model)
+
+
+@pytest.mark.parametrize(
+    "model",
+    ["my-user/my-chronos", "amazon/chronos-2"],
+    ids=lambda model: f"model: {model}",
+)
+def test_init_location_of_the_weights_in_model(model):
+    """
+    Test that a Hugging Face repository passed in `model` (a fine-tuned model
+    of the user, or another checkpoint of the same family) is stored in the
+    adapter as the location of the weights, that `model_id` still selects the
+    adapter, and that it is not a model passed by the user (`_user_model`).
+    """
+    m = FoundationModel("autogluon/chronos-2-small", model=model)
+    assert isinstance(m.adapter, ChronosAdapter)
+    assert m.model_id == "autogluon/chronos-2-small"
+    assert m.adapter._model_path == model
+    assert m.adapter._model is None
+    assert m._user_model is None
+    assert "model" not in m.get_params()

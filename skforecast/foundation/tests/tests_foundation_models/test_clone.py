@@ -139,3 +139,45 @@ def test_clone_does_not_pass_a_backend_loaded_by_the_adapter_every_adapter(model
     cloned = clone(model)
 
     assert cloned.adapter._model is None
+
+
+@pytest.mark.parametrize(
+    "model_id", list(MODEL_IDS.values()), ids=list(MODEL_IDS)
+)
+def test_clone_passes_the_location_of_the_weights_every_adapter(model_id, tmp_path):
+    """
+    Test that sklearn.base.clone passes the location of the weights given in
+    `model` to the copy, also when a copy is cloned again, without exposing
+    it in `get_params`, and that the backend loaded from it is not passed.
+    """
+    adapter_cls = FoundationModel(model_id).adapter.__class__
+    if "directory" in adapter_cls.model_path_sources:
+        location = str(tmp_path)
+    else:
+        location = str(tmp_path / "model.ckpt")
+        (tmp_path / "model.ckpt").write_bytes(b"")
+    model = FoundationModel(model_id, model=location)
+    model.adapter._model = object()  # As the lazy load in `predict` does
+    cloned = clone(model)
+    cloned_twice = clone(cloned)
+
+    assert cloned.adapter._model_path == location
+    assert cloned_twice.adapter._model_path == location
+    assert cloned.adapter._model is None
+    assert "model" not in cloned.get_params()
+    assert cloned.get_params() == model.get_params()
+
+
+def test_clone_FileNotFoundError_when_the_local_path_in_model_is_deleted(tmp_path):
+    """
+    Test that cloning a model whose local folder passed in `model` no longer
+    exists raises a FileNotFoundError, as its first `predict` would, instead
+    of creating a copy that loads other weights.
+    """
+    weights = tmp_path / "weights"
+    weights.mkdir()
+    model = FoundationModel("autogluon/chronos-2-small", model=str(weights))
+    weights.rmdir()
+
+    with pytest.raises(FileNotFoundError, match="does not exist"):
+        clone(model)
