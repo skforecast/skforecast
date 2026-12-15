@@ -2831,6 +2831,8 @@ class ForecasterRecursive(ForecasterBase):
         """
         Set new value to the attribute `lags`. Attributes `lags_names`, 
         `max_lag` and `window_size` are also updated.
+        After calling this method, the forecaster is reset to an unfitted
+        state. The `fit` method must be called before prediction.
         
         Parameters
         ----------
@@ -2868,6 +2870,8 @@ class ForecasterRecursive(ForecasterBase):
             self.window_size += self.differentiation
             self.differentiator.set_params(window_size=self.window_size)
 
+        self.is_fitted = False
+
     def set_window_features(
         self, 
         window_features: object | list[object] | None = None
@@ -2876,6 +2880,8 @@ class ForecasterRecursive(ForecasterBase):
         Set new value to the attribute `window_features`. Attributes 
         `max_size_window_features`, `window_features_names`, 
         `window_features_class_names` and `window_size` are also updated.
+        After calling this method, the forecaster is reset to an unfitted
+        state. The `fit` method must be called before prediction.
         
         Parameters
         ----------
@@ -2911,6 +2917,8 @@ class ForecasterRecursive(ForecasterBase):
         if self.differentiation is not None:
             self.window_size += self.differentiation
             self.differentiator.set_params(window_size=self.window_size)
+
+        self.is_fitted = False
 
     def set_fit_kwargs(
         self, 

@@ -3,9 +3,14 @@
 import re
 import pytest
 import numpy as np
+import pandas as pd
+from sklearn.exceptions import NotFittedError
 from sklearn.linear_model import LinearRegression
 from skforecast.preprocessing import RollingFeatures
 from skforecast.direct import ForecasterDirectMultiVariate
+
+# Fixtures
+from .fixtures_forecaster_direct_multivariate import series
 
 
 @pytest.mark.parametrize("lags", 
@@ -193,3 +198,50 @@ def test_set_lags_to_None_dict(lags):
     assert forecaster.max_lag is None
     assert forecaster.max_size_window_features == 3
     assert forecaster.window_size == 3
+
+
+def test_set_lags_resets_is_fitted_and_predictions_after_refit():
+    """
+    Test that `set_lags` leaves a fitted forecaster as not fitted, so `predict`
+    raises a NotFittedError instead of applying the coefficients of the old lags
+    (the number of predictors does not change). A call that raises an error keeps
+    the forecaster fitted. After fitting again, the predictions are equal to
+    those of a forecaster created with the new lags.
+    """
+    forecaster = ForecasterDirectMultiVariate(
+                     LinearRegression(), level='l1', steps=3, lags=[1, 2, 7]
+                 )
+    forecaster.fit(series=series)
+
+    err_msg = re.escape(
+        "At least one of the arguments `lags` or `window_features` "
+        "must be different from None. This is required to create the "
+        "predictors used in training the forecaster."
+    )
+    with pytest.raises(ValueError, match = err_msg):
+        forecaster.set_lags(lags=None)
+    assert forecaster.is_fitted
+
+    forecaster.set_lags(lags=[1, 2, 3])
+    assert not forecaster.is_fitted
+    err_msg = re.escape(
+        "This Forecaster instance is not fitted yet. Call `fit` with "
+        "appropriate arguments before using predict."
+    )
+    with pytest.raises(NotFittedError, match = err_msg):
+        forecaster.predict(steps=3)
+
+    forecaster.fit(series=series)
+    results = forecaster.predict(steps=3)
+
+    # Expected values: ForecasterDirectMultiVariate(LinearRegression(), level='l1',
+    # steps=3, lags=[1, 2, 3])
+    expected = pd.DataFrame(
+                   data = {
+                       'level': ['l1', 'l1', 'l1'],
+                       'pred': np.array([0.6311425943928456, 0.3800416999785501, 0.3325597673623052])
+                   },
+                   index = pd.RangeIndex(start=50, stop=53, step=1)
+               )
+
+    pd.testing.assert_frame_equal(results, expected)

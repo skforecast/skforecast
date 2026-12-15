@@ -443,6 +443,8 @@ forecaster.set_params(
 # ForecasterStats also accepts dict[str, dict] for multiple models
 # ForecasterFoundation: sets the parameters of the adapter
 # ForecasterEquivalentDate: sets `offset`, `n_offsets` and `agg_func`
+# set_params, set_lags and set_window_features leave the forecaster not fitted:
+# call fit() again before predicting
 
 # set_lags: available in all forecasters except ForecasterFoundation,
 # ForecasterStats and ForecasterEquivalentDate
