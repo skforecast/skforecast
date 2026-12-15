@@ -11,6 +11,7 @@ from sklearn.linear_model import Ridge
 
 from skforecast.recursive import ForecasterRecursive
 from skforecast.foundation import ForecasterFoundation, FoundationModel
+from skforecast.foundation._adapters import ChronosAdapter
 from skforecast.foundation._adapters._timesfm import TimesFM3Adapter
 from skforecast.model_selection._split import TimeSeriesFold
 from skforecast.model_selection import backtesting_foundation
@@ -19,6 +20,7 @@ from skforecast.exceptions import IgnoredArgumentWarning, MissingValuesWarning
 # Fixtures — reuse the FakePipeline-backed forecaster and series fixtures
 # from foundation tests
 from ....foundation.tests.tests_forecaster_foundation.fixtures_forecaster_foundation import (
+    FakePipeline,
     record_pipeline_inputs,
     make_forecaster,
     y,
@@ -2314,3 +2316,38 @@ def test_output_backtesting_foundation_quantiles_when_first_fold_skipped():
     assert metric.loc[0, "mean_absolute_error"] == pytest.approx(
         np.mean(np.abs(values[41:50] - 0.5))
     )
+
+
+def test_backtesting_foundation_loads_the_weights_from_the_location_in_model(
+    monkeypatch
+):
+    """
+    Test that backtesting_foundation predicts with the weights loaded from
+    the location passed in `model`, not from `model_id`.
+    """
+
+    loaded_from = []
+
+    def load_pipeline(self):
+        if self._model is None:
+            loaded_from.append(self._weights_source())
+            self._model = FakePipeline()
+
+    monkeypatch.setattr(ChronosAdapter, "_load_pipeline", load_pipeline)
+
+    forecaster = ForecasterFoundation(
+        estimator=FoundationModel(
+            "autogluon/chronos-2-small", model="my-user/my-chronos"
+        )
+    )
+    cv = TimeSeriesFold(steps=5, initial_train_size=40)
+    backtesting_foundation(
+        forecaster=forecaster,
+        series=y,
+        cv=cv,
+        metric="mean_absolute_error",
+        show_progress=False,
+    )
+
+    assert len(loaded_from) > 0
+    assert set(loaded_from) == {"my-user/my-chronos"}

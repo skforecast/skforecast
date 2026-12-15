@@ -19,6 +19,7 @@ from skforecast.foundation._adapters import (
     ChakraTSAdapter,
     CIprotoAdapter,
     _resolve_adapter,
+    _find_adapter,
     _ADAPTER_REGISTRY,
 )
 
@@ -231,3 +232,32 @@ def test_TimesFM_adapters_get_params_share_only_common_keys():
     keys_25 = set(TimesFM25Adapter("google/timesfm-2.5-200m-pytorch").get_params())
     keys_3 = set(TimesFM3Adapter("google/timesfm-3.0-pytorch").get_params())
     assert keys_25 & keys_3 == {"model_id", "context_length"}
+
+
+# Tests _find_adapter
+# ==============================================================================
+def test_find_adapter_returns_the_class_or_None():
+    """
+    Test that _find_adapter returns the adapter class of the registered
+    prefix that matches the id, and None for an id that matches no prefix
+    (for example, a fine-tuned model in the user's own account).
+    """
+    assert _find_adapter("autogluon/chronos-2-small") is ChronosAdapter
+    assert _find_adapter("google/timesfm-3.0-pytorch") is TimesFM3Adapter
+    assert _find_adapter("my-user/my-chronos") is None
+
+
+def test_find_adapter_registered_prefixes_do_not_overlap():
+    """
+    Test that no registered prefix is the prefix of another, so that at most
+    one adapter matches an id and the order of `_ADAPTER_REGISTRY` does not
+    decide which one is returned.
+    """
+    prefixes = list(_ADAPTER_REGISTRY)
+    overlapping = [
+        (prefix, other)
+        for prefix in prefixes
+        for other in prefixes
+        if prefix != other and other.startswith(prefix)
+    ]
+    assert overlapping == []

@@ -14,7 +14,7 @@ Read this file with `adapters-common.md`, which applies to every adapter: tunabl
 | Parameter        | Type | Default  | Description                                                         |
 |------------------|------|----------|---------------------------------------------------------------------|
 | `model_id`       | str  | required | HuggingFace model ID (e.g. `h2oai/timeh2o-v1`). Must start with `h2oai/timeh2o`; any other id raises `ValueError`. |
-| `model`          | obj  | `None`   | Pre-loaded `h2ofm.TimeH2O`. If `None`, loaded lazily on first `predict`. |
+| `model`          | obj, str  | `None`   | Pre-loaded `h2ofm.TimeH2O`. Or the location of the weights: a local folder or a Hugging Face repository `'owner/name'`. If `None`, loaded lazily on first `predict`. |
 | `context_length` | int  | `16384`  | Max historical observations kept as context (16384 is the maximum of the model). |
 | `device`         | str  | `'auto'` | Device placement: `'auto'` (CUDA > CPU), `'cuda'`, `'cuda:1'`, `'cpu'`. MPS is not supported by h2ofm: `'mps'` (or `'auto'` on Apple Silicon without CUDA) falls back to CPU with a warning. |
 | `batch_size`     | int  | `64`     | Approximate number of rows (targets and covariates) the backend runs at once. It changes speed and memory use, not the forecasts. Lower it if the GPU runs out of memory; the default of h2ofm (256) does not fit in 8 GB with series of thousands of observations. |

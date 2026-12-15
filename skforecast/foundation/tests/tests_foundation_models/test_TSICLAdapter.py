@@ -967,3 +967,37 @@ def test_TSICLAdapter_predict_series_without_exog_key_has_no_covariates():
     )
     assert "past_covariates" not in model.last_inputs[0]
     assert "future_covariates" not in model.last_inputs[0]
+
+
+# Tests TSICLAdapter with the location of the weights in `model`
+# ==============================================================================
+@pytest.mark.parametrize("location", ["file", "repository"], ids=lambda x: x)
+def test_TSICLAdapter_load_model_loads_the_weights_from_the_location_passed_in_model(
+    monkeypatch, tmp_path, location
+):
+    """
+    Test that _load_model forwards a checkpoint file passed in `model` as
+    `model_path`, with `allow_auto_download=False` (so a missing file is
+    never replaced by the default checkpoint), and a Hugging Face repository
+    as `hf_repo_id`, with `checkpoint_version` as the name of the file.
+    """
+    fake_tsicl_module(monkeypatch)
+    if location == "file":
+        checkpoint = tmp_path / "tsicl.ckpt"
+        checkpoint.write_bytes(b"")
+        model = str(checkpoint)
+        expected = {"model_path": model, "allow_auto_download": False}
+    else:
+        model = "my-user/my-tsicl"
+        expected = {"hf_repo_id": model, "allow_auto_download": True}
+
+    adapter = TSICLAdapter("taharnbl/TS-ICL", model=model, device="cpu")
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", category=LicenseWarning)
+        adapter._load_model()
+
+    init_kwargs = adapter._model.init_kwargs
+    assert init_kwargs["checkpoint_version"] == "tsicl-v2.ckpt"
+    assert {key: init_kwargs[key] for key in expected} == expected
+    assert "hf_repo_id" not in init_kwargs or location == "repository"
+    assert "model_path" not in init_kwargs or location == "file"

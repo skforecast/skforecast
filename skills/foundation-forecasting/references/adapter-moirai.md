@@ -10,7 +10,7 @@ Read this file with `adapters-common.md`, which applies to every adapter: tunabl
 | Parameter        | Type | Default  | Description                                                              |
 |------------------|------|----------|--------------------------------------------------------------------------|
 | `model_id`       | str  | —        | HuggingFace model ID (e.g. `Salesforce/moirai-2.0-R-small`).             |
-| `model`          | obj  | `None`   | Pre-loaded `Moirai2Module`. If `None`, loaded lazily. Before 0.28.0 `module`, deprecated. |
+| `model`          | obj, str  | `None`   | Pre-loaded `Moirai2Module`. Or the location of the weights: a local folder or a Hugging Face repository `'owner/name'`. If `None`, loaded lazily. Before 0.28.0 `module`, deprecated. |
 | `context_length` | int  | `2048`   | Max historical observations kept as context.                             |
 | `device`         | str  | `'auto'` | Device placement: `'auto'` (CUDA, otherwise CPU), `'cuda'`, `'cpu'`. MPS is not supported by uni2ts: `'mps'` (or `'auto'` on Apple Silicon without CUDA) falls back to CPU with a warning. |
 

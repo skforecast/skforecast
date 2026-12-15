@@ -14,7 +14,7 @@ Read this file with `adapters-common.md`, which applies to every adapter: tunabl
 | Parameter        | Type | Default  | Description                                                         |
 |------------------|------|----------|---------------------------------------------------------------------|
 | `model_id`       | str  | -        | HuggingFace model ID (e.g. `yhatlabs/ChakraTS-OS-10M`). Must start with `yhatlabs/ChakraTS-OS`; any other id raises `ValueError`. |
-| `model`          | obj  | `None`   | Pre-loaded `yhatmodels.ChakraTS`. If `None`, loaded lazily on first `predict`. |
+| `model`          | obj, str  | `None`   | Pre-loaded `yhatmodels.ChakraTS`. Or the location of the weights: a local folder or a Hugging Face repository `'owner/name'`. If `None`, loaded lazily on first `predict`. |
 | `context_length` | int  | `32768`  | Max historical observations kept as context (the longest history the model reads); lower values (e.g. 8192) make long series faster on CPU. |
 | `device`         | str  | `'auto'` | Device placement: `'auto'` lets `yhatmodels` choose (CUDA, then MPS when the installed torch can run the model on it, then CPU), or an explicit `'cuda'`, `'cuda:1'`, `'mps'`, `'cpu'`. |
 | `predict_kwargs` | dict | `None`   | Extra kwargs forwarded to `ChakraTS.forecast`: `preset` (`'pro'`, the default of the model, or `'fast'`), `max_context`, `cross_series`. `data`, `h`, `quantiles`, `level`, `past`, `known`, `future`, `id_col`, `time_col`, `target_col` and `freq` are set by the adapter and rejected. |

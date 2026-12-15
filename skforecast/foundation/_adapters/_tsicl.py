@@ -11,6 +11,7 @@ import pandas as pd
 
 from .._adapter_base import _AdapterBase
 from .._utils import (
+    _is_local_path,
     _validate_positive_int,
     _tensor_to_numpy,
     _resolve_torch_device,
@@ -28,20 +29,29 @@ class TSICLAdapter(_AdapterBase):
     ----------
     model_id : str
         Model ID, e.g. `"taharnbl/TS-ICL"`. Used only to resolve this
-        adapter; the underlying checkpoint is always downloaded from the
+        adapter; the underlying checkpoint is downloaded from the
         `taharnbl/TS-ICL` Hugging Face repository, controlled by
-        `checkpoint_version`.
-    model : object, default None
-        Pre-instantiated `TSICL` model instance. If `None`, a new instance
-        is created lazily on the first call to `predict`. Intended for
-        testing only.
+        `checkpoint_version`, unless `model` passes another location.
+    model : object, str, pathlib.Path, default None
+        Pre-instantiated `TSICL` model instance (the adapter does not set its
+        precision, see Notes), or the location of the weights to use instead
+        of those of `taharnbl/TS-ICL`: the path of a local checkpoint file,
+        forwarded to `TSICL` as `model_path` (`checkpoint_version` is then
+        not used), or a Hugging Face repository, forwarded as `hf_repo_id`
+        (`checkpoint_version` is the name of the file in it). Load only
+        checkpoint files you trust: tsicl unpickles them. If `None` or a
+        location, a new instance is created lazily on the first call to
+        `predict`.
+        **Changed in version 0.28.0:** accepts the location of the weights.
     checkpoint_version : str, default 'tsicl-v2.ckpt'
         Checkpoint filename to download from the `taharnbl/TS-ICL`
-        Hugging Face repository. `'tsicl-v2.ckpt'` reads up to 8192
-        observations of context and forecasts up to 720 steps in one pass.
-        `'tsicl-v1.ckpt'` reads up to 4096 observations, forecasts up to 672
-        steps in one pass and ignores the covariates without future values
-        (see Notes). Longer horizons are forecast by chaining several passes.
+        Hugging Face repository, or from the repository passed in `model`.
+        Not used when `model` is a local checkpoint file. `'tsicl-v2.ckpt'`
+        reads up to 8192 observations of context and forecasts up to 720
+        steps in one pass. `'tsicl-v1.ckpt'` reads up to 4096 observations,
+        forecasts up to 672 steps in one pass and ignores the covariates
+        without future values (see Notes). Longer horizons are forecast by
+        chaining several passes.
     context_length : int, default 4096
         Maximum number of historical observations to use as context. At fit
         time only the last `context_length` observations are stored. At
@@ -71,7 +81,8 @@ class TSICLAdapter(_AdapterBase):
     context_exog_ : dict
         Stored historical exogenous variables after fitting.
     checkpoint_version : str
-        Checkpoint filename downloaded from Hugging Face Hub.
+        Checkpoint filename downloaded from Hugging Face Hub (not used when
+        `model` is a local checkpoint file).
     context_length : int
         Maximum number of historical observations used as context.
     device : str
@@ -131,6 +142,11 @@ class TSICLAdapter(_AdapterBase):
     default_model_id : str
         Model ID used by default for this adapter (e.g. by skforecast
         documentation and tools that need a concrete checkpoint).
+    model_path_sources : tuple
+        Where the backend can load the weights passed in `model` from:
+        `"directory"` (a local folder), `"file"` (a local checkpoint file)
+        and `"hub"` (a Hugging Face repository).
+        `("file", "hub")` for TS-ICL.
     is_fitted : bool
         Whether the adapter has been fitted.
 
@@ -194,6 +210,7 @@ class TSICLAdapter(_AdapterBase):
     weights_in_hf_cache: bool = True
     backend_package: str = "tsicl>=0.3.0"
     default_model_id: str = "taharnbl/TS-ICL"
+    model_path_sources: tuple[str, ...] = ("file", "hub")
 
     def __init__(
         self,
@@ -213,14 +230,17 @@ class TSICLAdapter(_AdapterBase):
         model_id : str
             Model ID, e.g. `"taharnbl/TS-ICL"`. Used only to resolve this
             adapter.
-        model : object, default None
-            Pre-instantiated `TSICL` model instance. If `None`, a new
-            instance is created lazily on the first call to `predict`.
+        model : object, str, pathlib.Path, default None
+            Pre-instantiated `TSICL` model instance (the adapter does not
+            set its precision). If `None`, a new instance is created lazily
+            on the first call to `predict`. A `str` or `pathlib.Path` is the
+            location of the weights to load (see the class docstring).
         checkpoint_version : str, default 'tsicl-v2.ckpt'
             Checkpoint filename to download from the `taharnbl/TS-ICL`
-            Hugging Face repository. `'tsicl-v1.ckpt'` reads less context
-            and ignores the covariates without future values (see the
-            class docstring).
+            Hugging Face repository, or from the repository passed in
+            `model`. Not used when `model` is a local checkpoint file.
+            `'tsicl-v1.ckpt'` reads less context and ignores the covariates
+            without future values (see the class docstring).
         context_length : int, default 4096
             Maximum number of historical observations to retain as context.
             At `fit` time only the last `context_length` observations of
@@ -246,7 +266,7 @@ class TSICLAdapter(_AdapterBase):
         _validate_positive_int("context_length", context_length)
 
         self.model_id             = model_id
-        self._model               = model
+        self._set_model(model)
         self._resolved_device     = None
         self.context_             = None
         self.context_exog_        = None
@@ -452,8 +472,9 @@ class TSICLAdapter(_AdapterBase):
         The model is imported lazily from `tsicl` and instantiated via
         `TSICL(checkpoint_version=..., allow_auto_download=...)`, which
         downloads (or loads from cache) the checkpoint from the
-        `taharnbl/TS-ICL` Hugging Face repository. This method is a no-op
-        when `self._model` is already populated. A `LicenseWarning` is
+        `taharnbl/TS-ICL` Hugging Face repository, or from the location
+        passed in `model` (as `model_path` or `hf_repo_id`). This method is a
+        no-op when `self._model` is already populated. A `LicenseWarning` is
         issued after the import and the version check succeed, immediately
         before the checkpoint is loaded. An `ImportError` with the install
         instruction is raised if `tsicl` is not installed or is older than
@@ -485,9 +506,23 @@ class TSICLAdapter(_AdapterBase):
         if not self._resolve_device().startswith("cuda"):
             model_kwargs["precision"] = "fp32"
 
+        # A local checkpoint file passed in `model` goes to `model_path`, with
+        # `allow_auto_download=False`: when the file is missing, tsicl would
+        # otherwise download the default checkpoint to that path. A
+        # repository passed in `model` replaces `taharnbl/TS-ICL`, and
+        # `checkpoint_version` is the name of the file in it.
+        allow_auto_download = self.allow_auto_download
+        if self._model_path is not None:
+            source = self._weights_source()
+            if _is_local_path(source):
+                model_kwargs["model_path"] = source
+                allow_auto_download = False
+            else:
+                model_kwargs["hf_repo_id"] = source
+
         self._model = TSICL(
             checkpoint_version   = self.checkpoint_version,
-            allow_auto_download  = self.allow_auto_download,
+            allow_auto_download  = allow_auto_download,
             **model_kwargs,
         )
 

@@ -8,8 +8,8 @@ Read this file with `adapters-common.md`, which applies to every adapter: tunabl
 
 | Parameter                | Type | Default  | Description                                                                                       |
 |--------------------------|------|----------|-----------------------------------------------------------------------------------------------------|
-| `model_id`               | str  | —        | Model ID (e.g. `Synthefy/Nori`). Selects the adapter and is forwarded to `NoriRegressor` as the checkpoint to load (its `model` argument), unless `nori_config` sets `model` or `model_path`. |
-| `model`                  | obj  | `None`   | Pre-instantiated `NoriRegressor`. If `None`, created lazily on first `predict`.                    |
+| `model_id`               | str  | —        | Model ID (e.g. `Synthefy/Nori`). Selects the adapter and is forwarded to `NoriRegressor` as the checkpoint to load (its `model` argument), unless `model` is the location of the weights or `nori_config` sets `model` or `model_path`. |
+| `model`                  | obj, str  | `None`   | Pre-instantiated `NoriRegressor`. Or the location of the weights: a `.pt` checkpoint file or a Hugging Face repository `'owner/name'` with a `nori.pt` file (not with `model` or `model_path` in `nori_config`). If `None`, created lazily on first `predict`.                    |
 | `context_length`         | int  | `4096`   | Max historical observations kept as context.                                                        |
 | `point_estimate`         | str  | `'mean'` | Point forecast method: `'mean'`, `'median'` or `'mode'`. Also `pred` of `predict_interval` and `backtesting_foundation`, which call the backend twice (point forecast and quantiles). With the quantile head checkpoints, `'mode'` gives the same as `'median'`, and neither is exactly the 0.5 quantile. |
 | `add_calendar_features`  | bool | `True`   | Add calendar features (month, day, day-of-week, day-of-year, quarter, hour) for `DatetimeIndex` series. Ignored for `RangeIndex`. |

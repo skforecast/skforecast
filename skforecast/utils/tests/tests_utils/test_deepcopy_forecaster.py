@@ -542,3 +542,20 @@ def test_deepcopy_forecaster_foundation_shares_the_model_passed_by_the_user():
     forecaster_copy = deepcopy_forecaster(forecaster)
 
     assert forecaster_copy.estimator.adapter._model is None
+
+
+def test_deepcopy_forecaster_foundation_keeps_the_location_of_the_weights():
+    """
+    Test that the copy of a ForecasterFoundation keeps the location of the
+    weights passed in `model`, without the backend loaded from it.
+    """
+    forecaster = ForecasterFoundation(
+        estimator=FoundationModel(
+            "autogluon/chronos-2-small", model="my-user/my-chronos"
+        )
+    )
+    forecaster.estimator.adapter._model = object()  # As the lazy load does
+    forecaster_copy = deepcopy_forecaster(forecaster)
+
+    assert forecaster_copy.estimator.adapter._model_path == "my-user/my-chronos"
+    assert forecaster_copy.estimator.adapter._model is None
