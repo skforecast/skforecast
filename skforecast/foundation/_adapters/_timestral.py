@@ -34,9 +34,13 @@ class TimestralAdapter(_AdapterBase):
     model_id : str
         HuggingFace model ID, e.g. `"mistralai/Timestral-28M"`. Must start
         with `"mistralai/Timestral"`.
-    model : object, default None
+    model : object, str, pathlib.Path, default None
         Pre-loaded `TimestralForecaster` instance. If `None`, the model is
         loaded lazily on the first `predict` call.
+        A `str` or `pathlib.Path` is the location of the weights to load
+        lazily instead of those of `model_id`: a local folder or a Hugging
+        Face repository (`'owner/name'`).
+        **Changed in version 0.28.0:** accepts the location of the weights.
     context_length : int, default 4096
         Maximum number of historical observations to use as context. At fit
         time only the last `context_length` observations are stored. At
@@ -129,6 +133,11 @@ class TimestralAdapter(_AdapterBase):
     default_model_id : str
         Model ID used by default for this adapter (e.g. by skforecast
         documentation and tools that need a concrete checkpoint).
+    model_path_sources : tuple
+        Where the backend can load the weights passed in `model` from:
+        `"directory"` (a local folder), `"file"` (a local checkpoint file)
+        and `"hub"` (a Hugging Face repository).
+        `("directory", "hub")` for Timestral.
     is_fitted : bool
         Whether the adapter has been fitted.
 
@@ -190,6 +199,7 @@ class TimestralAdapter(_AdapterBase):
     weights_in_hf_cache: bool = True
     backend_package: str = "timestral @ git+https://github.com/mistralai/timestral.git"
     default_model_id: str = "mistralai/Timestral-28M"
+    model_path_sources: tuple[str, ...] = ("directory", "hub")
 
     _model_id_prefix: str = "mistralai/Timestral"
     _reserved_predict_kwargs: frozenset[str] = frozenset({
@@ -215,9 +225,11 @@ class TimestralAdapter(_AdapterBase):
         model_id : str
             HuggingFace model ID, e.g. `"mistralai/Timestral-28M"`. Must
             start with `"mistralai/Timestral"`.
-        model : object, default None
+        model : object, str, pathlib.Path, default None
             Pre-loaded `TimestralForecaster` instance. If `None`, the model
             is loaded lazily on the first `predict` call.
+            A `str` or `pathlib.Path` is the location of the weights to
+            load (see the class docstring).
         context_length : int, default 4096
             Maximum number of historical observations to retain as context.
             At `fit` time only the last `context_length` observations of
@@ -240,7 +252,7 @@ class TimestralAdapter(_AdapterBase):
         self._validate_predict_kwargs(predict_kwargs)
 
         self.model_id       = model_id
-        self._model         = model
+        self._set_model(model)
         self.context_       = None
         self.context_exog_  = None
         self.context_length = context_length
@@ -799,7 +811,7 @@ class TimestralAdapter(_AdapterBase):
         _warn_if_non_commercial(self.model_id)
 
         self._model = TimestralForecaster.from_pretrained(
-            self.model_id,
+            self._weights_source(),
             device=_resolve_torch_device(
                 self.device,
                 mps_fallback_message=(

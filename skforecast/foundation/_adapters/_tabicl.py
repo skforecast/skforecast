@@ -28,10 +28,13 @@ class TabICLAdapter(_AdapterBase):
     ----------
     model_id : str
         HuggingFace model ID, e.g. `"soda-inria/tabicl"`.
-    model : object, default None
-        Pre-instantiated `TabICLForecaster` instance. If `None`, a new
-        instance is created lazily on the first call to `predict`. Intended
-        for testing only.
+    model : object, str, pathlib.Path, default None
+        Pre-instantiated `TabICLForecaster` instance (intended for testing
+        only), or the path of a local checkpoint file (`.ckpt`), forwarded to
+        `TabICLRegressor` as `model_path` instead of the default checkpoint.
+        If `None` or a path, a new instance is created lazily on the first
+        call to `predict`.
+        **Changed in version 0.28.0:** accepts the path of a checkpoint file.
     context_length : int, default 4096
         Maximum number of historical observations to use as context. At fit
         time only the last `context_length` observations are stored. At
@@ -124,6 +127,11 @@ class TabICLAdapter(_AdapterBase):
     default_model_id : str
         Model ID used by default for this adapter (e.g. by skforecast
         documentation and tools that need a concrete checkpoint).
+    model_path_sources : tuple
+        Where the backend can load the weights passed in `model` from:
+        `"directory"` (a local folder), `"file"` (a local checkpoint file)
+        and `"hub"` (a Hugging Face repository).
+        `("file",)` for TabICL.
     is_fitted : bool
         Whether the adapter has been fitted.
     _model : object
@@ -172,6 +180,8 @@ class TabICLAdapter(_AdapterBase):
     weights_in_hf_cache: bool = True
     backend_package: str = "tabicl[forecast]"
     default_model_id: str = "soda-inria/tabicl"
+    model_path_sources: tuple[str, ...] = ("file",)
+    _model_path_config_keys = ("tabicl_config", ("model_path",))
 
     def __init__(
         self,
@@ -191,10 +201,12 @@ class TabICLAdapter(_AdapterBase):
         ----------
         model_id : str
             HuggingFace model ID, e.g. `"soda-inria/tabicl"`.
-        model : object, default None
+        model : object, str, pathlib.Path, default None
             Pre-instantiated `TabICLForecaster` instance. If `None`, a new
             instance is created lazily on the first call to `predict`.
             Intended for testing only.
+            A `str` or `pathlib.Path` is the location of the weights to
+            load (see the class docstring).
         context_length : int, default 4096
             Maximum number of historical observations to retain as context.
             At `fit` time only the last `context_length` observations of
@@ -226,7 +238,7 @@ class TabICLAdapter(_AdapterBase):
             )
 
         self.model_id          = model_id
-        self._model            = model
+        self._set_model(model)
         self.context_          = None
         self.context_exog_     = None
         self.context_length    = context_length
@@ -235,6 +247,8 @@ class TabICLAdapter(_AdapterBase):
         self.temporal_features = temporal_features
         self.show_progress     = show_progress
         self.is_fitted         = False
+
+        self._check_model_path_config()
 
     def get_params(self) -> dict:
         """
@@ -465,6 +479,11 @@ class TabICLAdapter(_AdapterBase):
         `self._model` is already populated (either by a prior call or by
         the `model` test-injection parameter). `tabicl[forecast]` must be
         installed; an `ImportError` is raised otherwise.
+
+        The checkpoint file passed in `model` is forwarded to
+        `TabICLRegressor` as `model_path`, with `allow_auto_download=False`:
+        when the file is missing, TabICL would otherwise download the default
+        checkpoint to that path.
         """
 
         if self._model is not None:
@@ -477,11 +496,16 @@ class TabICLAdapter(_AdapterBase):
                 f'Install it with `pip install "{self.backend_package}"`.'
             ) from exc
         
+        tabicl_config = dict(self.tabicl_config or {})
+        if self._model_path is not None:
+            tabicl_config["model_path"] = self._weights_source()
+            tabicl_config["allow_auto_download"] = False
+
         self._model = TabICLForecaster(
                           max_context_length = self.context_length,
                           temporal_features  = self.temporal_features,
                           point_estimate     = self.point_estimate,
-                          tabicl_config      = self.tabicl_config or {},
+                          tabicl_config      = tabicl_config,
                       )
 
     def _get_timestamps(

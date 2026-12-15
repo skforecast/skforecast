@@ -128,6 +128,24 @@ def test_MoiraiAdapter_init_FutureWarning_when_deprecated_module_argument(
         )
 
 
+def test_MoiraiAdapter_init_deprecated_module_argument_with_a_location():
+    """
+    Test that the deprecated `module` argument also accepts the location of
+    the weights, which is stored in _model_path as with `model`.
+    """
+    warn_msg = re.escape(
+        "`module` is deprecated since version 0.28.0 and will be removed in "
+        "version 0.30.0. Use `model` instead."
+    )
+    with pytest.warns(FutureWarning, match=warn_msg):
+        adapter = MoiraiAdapter(
+            model_id="Salesforce/moirai-2.0-R-small", module="my-user/my-moirai"
+        )
+
+    assert adapter._model_path == "my-user/my-moirai"
+    assert adapter._model is None
+
+
 def test_MoiraiAdapter_pickle_moves_module_saved_with_previous_versions_to_model():
     """
     Test that an adapter saved with a version before 0.28.0, which stores
@@ -657,3 +675,50 @@ def test_MoiraiAdapter_load_module_LicenseWarning_on_successful_load():
                 sys.modules.pop(name, None)
             else:
                 sys.modules[name] = mod
+
+
+# Tests MoiraiAdapter._load_model with the location of the weights in `model`
+# ==============================================================================
+@pytest.mark.parametrize("location", ["folder", "repository"], ids=lambda x: x)
+def test_MoiraiAdapter_load_model_loads_the_weights_from_the_location_passed_in_model(
+    monkeypatch, tmp_path, location
+):
+    """
+    Test that _load_model loads the weights from the local folder or the
+    Hugging Face repository passed in `model` instead of `model_id`.
+    """
+    if location == "folder":
+        weights = tmp_path / "weights"
+        weights.mkdir()
+        model = str(weights)
+    else:
+        model = "my-user/my-finetuned-model"
+
+    loaded_from = []
+
+    class FakeMoirai2Module:
+        @classmethod
+        def from_pretrained(cls, source):
+            loaded_from.append(source)
+            return cls()
+
+        def eval(self):
+            pass
+
+    mock_moirai2 = types.ModuleType("uni2ts.model.moirai2")
+    mock_moirai2.Moirai2Module = FakeMoirai2Module
+    mock_model = types.ModuleType("uni2ts.model")
+    mock_model.moirai2 = mock_moirai2
+    mock_uni2ts = types.ModuleType("uni2ts")
+    mock_uni2ts.model = mock_model
+    monkeypatch.setitem(sys.modules, "uni2ts", mock_uni2ts)
+    monkeypatch.setitem(sys.modules, "uni2ts.model", mock_model)
+    monkeypatch.setitem(sys.modules, "uni2ts.model.moirai2", mock_moirai2)
+
+    adapter = MoiraiAdapter("Salesforce/moirai-2.0-R-small", model=model)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", category=LicenseWarning)
+        adapter._load_module()
+
+    assert loaded_from == [model]
+    assert isinstance(adapter._model, FakeMoirai2Module)

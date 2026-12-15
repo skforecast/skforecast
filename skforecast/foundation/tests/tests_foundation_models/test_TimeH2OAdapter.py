@@ -1319,3 +1319,31 @@ def test_TimeH2OAdapter_warn_if_constant_known_covariates_no_warning(context_exo
     caught = flat_covariate_warnings(context_exog, exog)
 
     assert caught == []
+
+
+# Tests TimeH2OAdapter._load_model with the location of the weights in `model`
+# ==============================================================================
+@pytest.mark.parametrize("location", ["folder", "repository"], ids=lambda x: x)
+def test_TimeH2OAdapter_load_model_loads_the_weights_from_the_location_passed_in_model(
+    monkeypatch, tmp_path, location
+):
+    """
+    Test that _load_model loads the weights from the local folder or the
+    Hugging Face repository passed in `model` instead of `model_id`.
+    """
+    if location == "folder":
+        weights = tmp_path / "weights"
+        weights.mkdir()
+        model = str(weights)
+    else:
+        model = "my-user/my-finetuned-model"
+
+    _mock_h2ofm_module(monkeypatch)
+
+    adapter = TimeH2OAdapter("h2oai/timeh2o-v1", model=model, device="cpu")
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", category=LicenseWarning)
+        adapter._load_model()
+
+    assert _RecordingTimeH2O.last_args[0] == model
+    assert isinstance(adapter._model, _RecordingTimeH2O)
