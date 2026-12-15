@@ -1071,8 +1071,9 @@ def test_bayesian_search_foundation_point_estimate_metric_equals_backtesting_wit
     same `point_estimate` and `quantiles`, since both use the point forecast
     of `predict`.
     """
-    forecaster = ForecasterFoundation(estimator=FoundationModel("Synthefy/Nori"))
-    forecaster.estimator.adapter._model = FakeNoriRegressor()
+    forecaster = ForecasterFoundation(
+        estimator=FoundationModel("Synthefy/Nori", model=FakeNoriRegressor())
+    )
     cv = TimeSeriesFold(steps=5, initial_train_size=40)
 
     def search_space(trial):
