@@ -449,6 +449,7 @@ from skforecast.stats import Arima, Ets, Sarimax, Arar
 from skforecast.stats import acf, pacf, calculate_lag_autocorrelation
 
 # ARIMA model (order=(p,d,q), seasonal_order=(P,D,Q), m=seasonal_period)
+# A non-zero seasonal_order needs m > 1: with m=1 (the default) it raises a ValueError
 forecaster = ForecasterStats(estimator=Arima(order=(1, 1, 1), seasonal_order=(1, 1, 1), m=12))
 forecaster.fit(y=data['target'])
 predictions = forecaster.predict(steps=10)

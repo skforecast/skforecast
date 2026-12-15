@@ -33,7 +33,7 @@ Scan before writing code. Each row lists a rule, the symptom when it is broken, 
 | Backtest and tune with `backtesting_stats` and `grid_search_stats`, not the ML variants | `backtesting_forecaster` / `grid_search_forecaster` raises on `ForecasterStats` | Call `backtesting_stats` / `grid_search_stats` |
 | `Arima` takes a 3-tuple `seasonal_order=(P, D, Q)` plus `m`; `Sarimax` takes a 4-tuple `(P, D, Q, m)` | Wrong model order or `TypeError` | Use `Arima(order=(p,d,q), seasonal_order=(P,D,Q), m=12)` |
 | `Ets` uses `model='AAA'` + `m`, not `error=` / `trend=` / `seasonal=` | Deprecated-argument error | Use `Ets(model='AAA', m=12)` (A/M/N/Z per position) |
-| Seasonal models require `m` | Seasonality silently ignored | Pass `m=<seasonal period>` to `Arima` / `Ets` |
+| Seasonal models require `m` | `Ets` and the automatic selection of `Arima` silently fit a non-seasonal model; `Arima` with a given `order` and a `seasonal_order` other than `(0, 0, 0)` raises a `ValueError` | Pass `m=<seasonal period>` to `Arima` / `Ets`; for automatic selection, `Arima(order=None, seasonal_order=None, m=12)` |
 | `Ets` only fits seasonal models with `m <= 24` | With `m=52` (weekly data), the automatic selection fits a non-seasonal model without any warning; a seasonal `model` raises a `ValueError` | Use `Arima` or `Arar` for long seasonal periods |
 
 ## Available Models
