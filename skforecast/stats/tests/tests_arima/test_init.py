@@ -101,12 +101,40 @@ def test_arima_init_ValueError_when_order_is_None_m_greater_than_1_and_no_season
 
 
 @pytest.mark.parametrize(
+    "order, seasonal_order, kwargs_m",
+    [((1, 0, 0), (1, 0, 0), {}),
+     ((1, 0, 0), (0, 1, 0), {"m": 1}),
+     ((2, 1, 1), (1, 1, 1), {}),
+     ((0, 0, 0), (0, 0, 2), {"m": 1})],
+    ids=lambda v: f"{v}"
+)
+def test_arima_init_ValueError_when_seasonal_order_is_not_zero_and_m_is_1(
+    order, seasonal_order, kwargs_m
+):
+    """
+    Test that a given model with a `seasonal_order` other than (0, 0, 0) and
+    `m=1`, given or the default, raises an error: a seasonal term of period
+    1 duplicates the non-seasonal one.
+    """
+    msg = re.escape(
+        f"`seasonal_order` = {seasonal_order} needs a seasonal period, but "
+        f"`m` = 1. Set `m` to the seasonal period of the data (e.g. 12 for "
+        f"monthly data), or use `seasonal_order=(0, 0, 0)` (the default) for "
+        f"a model without a seasonal component."
+    )
+    with pytest.raises(ValueError, match=msg):
+        Arima(order=order, seasonal_order=seasonal_order, **kwargs_m)
+
+
+@pytest.mark.parametrize(
     "order, seasonal_order, m, is_auto",
     [(None, (0, 0, 0), 1, True),
      (None, None, 1, True),
      (None, None, 12, True),
      ((2, 1, 1), (1, 1, 1), 12, False),
-     ((2, 1, 1), (0, 0, 0), 12, False)],
+     ((2, 1, 1), (0, 0, 0), 12, False),
+     ((1, 0, 0), (0, 0, 0), 1, False),
+     ((1, 0, 0), (1, 0, 0), 12, False)],
     ids=lambda v: f"{v}"
 )
 def test_arima_init_accepted_combinations_of_order_seasonal_order_and_m(
@@ -114,7 +142,8 @@ def test_arima_init_accepted_combinations_of_order_seasonal_order_and_m(
 ):
     """
     Test the combinations that are accepted: the two forms of the automatic
-    selection (non-seasonal and with the seasonal order) and a given model.
+    selection (non-seasonal and with the seasonal order) and a given model,
+    non-seasonal with `m=1` or seasonal with `m > 1`.
     """
     model = Arima(order=order, seasonal_order=seasonal_order, m=m)
 

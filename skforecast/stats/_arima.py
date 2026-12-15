@@ -19,14 +19,19 @@ from ._utils import check_is_fitted, check_memory_reduced, check_level
 from ..exceptions import IgnoredArgumentWarning
 
 
-def _check_auto_orders(
+def _check_orders(
     order: tuple | None,
     seasonal_order: tuple | None,
     m: int
 ) -> None:
     """
-    Check that `order`, `seasonal_order` and `m` ask for a model that the
-    automatic selection can fit.
+    Check that `order`, `seasonal_order` and `m` ask for a model that can be
+    fitted as requested.
+
+    A given model (`order` and `seasonal_order` as tuples) with a seasonal
+    component needs a seasonal period: a non-zero `seasonal_order` with `m=1`
+    raises an error, since a seasonal term of period 1 duplicates the
+    non-seasonal one.
 
     The automatic selection chooses the orders of the whole model: it cannot
     keep a given order while it selects the other. It has two forms:
@@ -49,6 +54,19 @@ def _check_auto_orders(
     None
 
     """
+
+    if (
+        order is not None
+        and seasonal_order is not None
+        and m == 1
+        and tuple(seasonal_order) != (0, 0, 0)
+    ):
+        raise ValueError(
+            f"`seasonal_order` = {tuple(seasonal_order)} needs a seasonal "
+            f"period, but `m` = 1. Set `m` to the seasonal period of the data "
+            f"(e.g. 12 for monthly data), or use `seasonal_order=(0, 0, 0)` "
+            f"(the default) for a model without a seasonal component."
+        )
 
     if (order is None) == (seasonal_order is None):
         return
@@ -103,17 +121,20 @@ class Arima(BaseEstimator, RegressorMixin):
         (the defaults), a non-seasonal model; with `seasonal_order=None` and `m`
         set to the seasonal period, a seasonal model. Any other combination of
         None and a tuple raises a `ValueError`, since the selection cannot keep
-        a given order.
+        a given order. With `order` as a tuple, a seasonal model needs `m > 1`.
     seasonal_order : tuple of int or None, default (0, 0, 0)
         The (P, D, Q) order of the seasonal component:
         - P: Seasonal AR order
         - D: Seasonal differencing order
         - Q: Seasonal MA order
         If None, the seasonal order is selected automatically, together with
-        `order`: it requires `order=None`.
+        `order`: it requires `order=None`. A value other than `(0, 0, 0)`
+        requires `m > 1`; with `m=1` it raises a `ValueError`.
     m : int, default 1
         Seasonal period (e.g., 12 for monthly data with yearly seasonality, 
-        4 for quarterly data). Set to 1 for non-seasonal models.
+        4 for quarterly data). Set to 1 for non-seasonal models, which
+        requires `seasonal_order=(0, 0, 0)` or, with automatic selection,
+        `seasonal_order=None`.
     fit_intercept : bool, default True
         Whether to include a mean/intercept term in the model. Only applies 
         when there is no differencing (d=0 and D=0).
@@ -443,7 +464,7 @@ class Arima(BaseEstimator, RegressorMixin):
             )
         if not isinstance(m, int) or m < 1:
             raise ValueError("`m` must be a positive integer (seasonal period).")
-        _check_auto_orders(order=order, seasonal_order=seasonal_order, m=m)
+        _check_orders(order=order, seasonal_order=seasonal_order, m=m)
         
         self.order                = order
         self.seasonal_order       = seasonal_order
@@ -1150,7 +1171,9 @@ class Arima(BaseEstimator, RegressorMixin):
         Raises
         ------
         ValueError
-            If any parameter key is invalid.
+            If any parameter key is invalid, or if the resulting `order`,
+            `seasonal_order` and `m` do not ask for a model that can be fitted
+            (see the class parameters).
         
         """
 
@@ -1161,7 +1184,7 @@ class Arima(BaseEstimator, RegressorMixin):
                     f"Invalid parameter '{key}'. Valid parameters are: {valid_params}"
                 )
 
-        _check_auto_orders(
+        _check_orders(
             order          = params.get('order', self.order),
             seasonal_order = params.get('seasonal_order', self.seasonal_order),
             m              = params.get('m', self.m)

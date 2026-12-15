@@ -80,6 +80,8 @@ The main changes in this release are:
 
     + <code>[Arima]</code> with automatic selection: mixing `None` with a tuple raises a `ValueError`. Replace `Arima(order=None, m=12)` with `Arima(order=None, seasonal_order=None, m=12)`, which also selects the seasonal differencing. With a given `order`, replace `seasonal_order=None` with `(0, 0, 0)` (the default) for a model without a seasonal component, or set `order=None` too to select both.
 
+    + <code>[Arima]</code> with a given `order`: a `seasonal_order` other than `(0, 0, 0)` with `m=1` (the default) raises a `ValueError`. Set `m` to the seasonal period of the data, for example `Arima(order=(1, 0, 0), seasonal_order=(1, 0, 0), m=12)`, or use `seasonal_order=(0, 0, 0)` for a non-seasonal model. <code>[grid_search_stats]</code> and <code>[random_search_stats]</code> skip those candidates with a warning.
+
 
 **Added**
 
@@ -179,6 +181,8 @@ The main changes in this release are:
 *Statistical models*
 
 + <code>[Arima]</code> with automatic selection accepts only its two forms: `order=None` alone (non-seasonal, `m=1`) and `order=None, seasonal_order=None` (seasonal, with `m`). Mixing `None` with a tuple raises a `ValueError`: the tuple was not respected (`Arima(order=(3, 0, 2), seasonal_order=None)` selected `p` and `q` anyway, and `Arima(order=None, m=12)` selected seasonal terms without seasonal differencing). ([#1550](https://github.com/skforecast/skforecast/pull/1550))
+
++ <code>[Arima]</code> with a given `order` raises a `ValueError` when `seasonal_order` is not `(0, 0, 0)` and `m=1` (the default), as statsmodels does: a seasonal term of period 1 is not seasonal (`seasonal_order=(0, 1, 0)` fitted one more non-seasonal difference, and with `p` and `P` the two AR coefficients were not identified).
 
 *Documentation*
 
