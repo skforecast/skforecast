@@ -1349,10 +1349,9 @@ Se vacía al publicar la 0.28.0. Todo fusionado en `0.28.x`.
   puede guardar y copiar. `save_forecaster` escribe en un fichero temporal, así que un
   fallo no deja un fichero a medias ni borra el anterior (#1603). Un pickle de la 0.27
   con un modelo propio en `pipeline` o `module` se trata como cargado por el adaptador:
-  al volver a guardarlo pierde el modelo sin aviso. Sin comprobar en #1612: Moirai-2 con
-  pesos reales y el workflow de backends (el smoke test nuevo pasa en local con
-  Chronos-2, T0 y TimesFM 2.5). Lo que queda: FOUND-skops, FOUND-timesfm25-user-compile
-  y DOC-foundation-custom-model.
+  al volver a guardarlo pierde el modelo sin aviso. El workflow de backends pasa con los
+  14 adaptadores sobre la rama de #1612, con el smoke test nuevo (2026-12-15). Lo que
+  queda: FOUND-skops, FOUND-timesfm25-user-compile y DOC-foundation-custom-model.
 
 ---
 
