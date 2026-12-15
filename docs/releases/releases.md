@@ -101,7 +101,7 @@ The main changes in this release are:
 
 + The `model` argument of <code>[FoundationModel]</code> also accepts the location of the weights: a local folder or checkpoint file, or a Hugging Face repository `'owner/name'`, loaded on the first `predict` (for example, `FoundationModel("autogluon/chronos-2-small", model="./chronos2-ft")`). A saved forecaster keeps the location, not the weights. ([#1606](https://github.com/skforecast/skforecast/pull/1606))
 
-+ New method `set_model` in <code>[ForecasterFoundation]</code> and <code>[FoundationModel]</code> to replace the model passed in `model` (a loaded model, the location of the weights or `None`) keeping the parameters and the fit. A forecaster created with a loaded model is saved without it, with a <code>[SaveLoadSkforecastWarning]</code>: after loading, pass the model again with `set_model` before predicting.
++ New method `set_model` in <code>[ForecasterFoundation]</code> and <code>[FoundationModel]</code> to replace the model passed in `model` (a loaded model, the location of the weights or `None`) keeping the parameters and the fit. A forecaster created with a loaded model is saved without it, with a <code>[SaveLoadSkforecastWarning]</code>: after loading, pass the model again with `set_model` before predicting. ([#1612](https://github.com/skforecast/skforecast/pull/1612))
 
 + New datasets in <code>[fetch_dataset]</code>: `europe_electricity_load`, hourly electricity load (MW) of Spain, Portugal, France, Italy and Germany from 2019 to 2025, with one column per country that flags its national public holidays; and `demo_multi_series` and `demo_multi_series_exog`, daily energy consumption of five buildings of the ASHRAE competition, of different lengths, and their exogenous variables, in long format. ([#1583](https://github.com/skforecast/skforecast/pull/1583))
 
@@ -303,7 +303,7 @@ The main changes in this release are:
 
 + <code>[ForecasterFoundation]</code> and <code>[bayesian_search_foundation]</code> discarded, without a warning, the model passed already loaded to <code>[FoundationModel]</code> (for example a fine-tuned model) and predicted with the weights of `model_id`. Their copies now share that model, without copying its weights, and two estimators sharing a TimesFM 2.5 model no longer use each other's compilation. ([#1601](https://github.com/skforecast/skforecast/pull/1601))
 
-+ <code>[ForecasterFoundation]</code> saved after `predict` stored the weights that the adapter had loaded (hundreds of MB, up to 1.3 GB), and saving failed with TimesFM 2.5 and T0, as did `copy.deepcopy` with T0. These weights are no longer saved nor copied: they are loaded again on the first `predict` after loading. A model passed in `model` is not saved either, and `copy.deepcopy` shares it: after loading, pass it again with `set_model`. ([#1603](https://github.com/skforecast/skforecast/pull/1603))
++ <code>[ForecasterFoundation]</code> saved after `predict` stored the weights that the adapter had loaded (hundreds of MB, up to 1.3 GB), and saving failed with TimesFM 2.5 and T0, as did `copy.deepcopy` with T0. These weights are no longer saved nor copied: they are loaded again on the first `predict` after loading. A model passed in `model` is not saved either, and `copy.deepcopy` shares it: after loading, pass it again with `set_model`. ([#1603](https://github.com/skforecast/skforecast/pull/1603), [#1612](https://github.com/skforecast/skforecast/pull/1612))
 
 *Display in notebooks and console*
 
