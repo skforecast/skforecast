@@ -12,7 +12,7 @@ Read this file with `adapters-common.md`, which applies to every adapter: tunabl
 | Parameter                | Type | Default | Description                                                         |
 |--------------------------|------|---------|---------------------------------------------------------------------|
 | `model_id`               | str  | —       | HuggingFace model ID (e.g. `google/timesfm-3.0-pytorch`). Must start with `google/timesfm-3.0`; any other id raises `ValueError`. |
-| `model`                  | obj  | `None`  | Pre-loaded `TimesFM3Forecaster`. If `None`, loaded lazily. |
+| `model`                  | obj, str  | `None`  | Pre-loaded `TimesFM3Forecaster`. Or the location of the weights: a local folder, a checkpoint file (`.safetensors`, `.pth`, `.pt`) or a Hugging Face repository `'owner/name'`. If `None`, loaded lazily. |
 | `context_length`         | int  | `2048`  | Max historical observations kept as context (TimesFM 3.0 supports up to roughly 15,360). |
 | `device`                 | str  | `'auto'` | Device placement: `'auto'` (CUDA > MPS > CPU), `'cuda'`, `'mps'`, `'cpu'`. |
 | `predict_kwargs`         | dict | `None`  | Extra kwargs forwarded to `predict_batch` (e.g. `use_znorm`, `make_positive`). |

@@ -1042,3 +1042,29 @@ def test_ForecasterFoundation_CIproto_predict_with_past_and_known_exog(monkeypat
         predictions.index, future_exog.index, check_names=False
     )
     np.testing.assert_array_almost_equal(predictions["pred"], [4.5, 5.5])
+
+
+# Tests CIprotoAdapter._load_model with the location of the weights in `model`
+# ==============================================================================
+@pytest.mark.parametrize("location", ["folder", "repository"], ids=lambda x: x)
+def test_CIprotoAdapter_load_model_loads_the_weights_from_the_location_passed_in_model(
+    monkeypatch, tmp_path, location
+):
+    """
+    Test that _load_model loads the weights from the local folder or the
+    Hugging Face repository passed in `model` instead of `model_id`.
+    """
+    if location == "folder":
+        weights = tmp_path / "weights"
+        weights.mkdir()
+        model = str(weights)
+    else:
+        model = "my-user/my-finetuned-model"
+
+    fake_continuousintelligence_module(monkeypatch)
+
+    adapter = CIprotoAdapter(MODEL_ID, model=model, device="cpu")
+    adapter._load_model()
+
+    assert FakeCIprotoForecaster.loaded_with["checkpoint"] == model
+    assert isinstance(adapter._model, FakeCIprotoForecaster)

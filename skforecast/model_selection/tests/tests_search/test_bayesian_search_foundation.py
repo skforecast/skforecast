@@ -1122,3 +1122,50 @@ def test_bayesian_search_foundation_point_estimate_metric_equals_backtesting_wit
         assert metric_value == pytest.approx(
             metric_quantiles.loc[0, "mean_absolute_error"]
         )
+
+
+def test_bayesian_search_foundation_loads_the_weights_from_the_location_in_model(
+    monkeypatch
+):
+    """
+    Test that every trial of the search, run on copies of the forecaster
+    made by `deepcopy_forecaster` (not patched here), loads the weights from
+    the location passed in `model`, not from `model_id`, and that the best
+    parameters keep that location.
+    """
+
+    loaded_from = []
+
+    def load_pipeline(self):
+        if self._model is None:
+            loaded_from.append(self._weights_source())
+            self._model = FakePipeline()
+
+    monkeypatch.setattr(ChronosAdapter, "_load_pipeline", load_pipeline)
+
+    forecaster = ForecasterFoundation(
+        estimator=FoundationModel(
+            "autogluon/chronos-2-small", model="my-user/my-chronos"
+        )
+    )
+    cv = TimeSeriesFold(steps=5, initial_train_size=40)
+
+    def search_space(trial):
+        return {
+            "context_length": trial.suggest_categorical("context_length", [24, 48])
+        }
+
+    bayesian_search_foundation(
+        forecaster=forecaster,
+        series=y,
+        cv=cv,
+        search_space=search_space,
+        metric="mean_absolute_error",
+        n_trials=2,
+        return_best=True,
+        show_progress=False,
+    )
+
+    assert len(loaded_from) > 0
+    assert set(loaded_from) == {"my-user/my-chronos"}
+    assert forecaster.estimator.adapter._model_path == "my-user/my-chronos"

@@ -114,3 +114,21 @@ def test_repr_and_repr_html_show_past_only_exog():
     assert "<strong>past_only_exog:</strong>" in html
     assert "comp" in html and "price" in html
     assert "'past_only_exog': None" in repr(_make_model())
+
+
+def test_repr_and_repr_html_show_the_location_of_the_weights():
+    """
+    Test that __repr__ and _repr_html_ show the location of the weights
+    passed in `model`, and that the line is not shown without it or with a
+    backend object.
+    """
+    model = FoundationModel("autogluon/chronos-2-small", model="my-user/my-chronos")
+    assert "Model weights: my-user/my-chronos \n" in repr(model)
+    assert (
+        "<li><strong>Model weights:</strong> my-user/my-chronos</li>"
+        in model._repr_html_()
+    )
+
+    for model in [FoundationModel("autogluon/chronos-2-small"), _make_model()]:
+        assert "Model weights" not in repr(model)
+        assert "Model weights" not in model._repr_html_()

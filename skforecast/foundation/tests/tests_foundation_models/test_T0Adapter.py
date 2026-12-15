@@ -547,7 +547,9 @@ def test_T0Adapter_load_model_passes_torch_dtype_to_from_pretrained(
     assert adapter._model.is_eval is True
 
 
-def test_T0Adapter_load_model_OSError_when_from_pretrained_raises_TypeError(monkeypatch):
+def test_T0Adapter_load_model_OSError_when_from_pretrained_raises_TypeError(
+    monkeypatch, tmp_path
+):
     """
     Test that _load_model converts a TypeError raised by
     T0Forecaster.from_pretrained into a clear OSError. This mirrors the real
@@ -556,7 +558,8 @@ def test_T0Adapter_load_model_OSError_when_from_pretrained_raises_TypeError(monk
     instantiating the model with no constructor arguments, raising a
     confusing TypeError about missing hyperparameters. The `t0` package and
     its version are faked so the test does not depend on `tfc-t0` being
-    installed.
+    installed. With a local folder passed in `model`, the message points to
+    its missing configuration instead of the Hugging Face Hub.
     """
 
     class FakeFailingT0Forecaster:
@@ -583,3 +586,55 @@ def test_T0Adapter_load_model_OSError_when_from_pretrained_raises_TypeError(monk
     with pytest.raises(OSError, match=err_msg):
         adapter._load_model()
     assert adapter._model is None
+
+    adapter = T0Adapter(model_id="theforecastingcompany/t0-alpha", model=str(tmp_path))
+    err_msg = re.escape(
+        f"Could not load model from '{tmp_path}': the folder passed in `model` "
+        f"has no valid configuration (`config.json`)."
+    )
+    with pytest.raises(OSError, match=err_msg):
+        adapter._load_model()
+    assert adapter._model is None
+
+
+# Tests T0Adapter._load_model with the location of the weights in `model`
+# ==============================================================================
+@pytest.mark.parametrize("location", ["folder", "repository"], ids=lambda x: x)
+def test_T0Adapter_load_model_loads_the_weights_from_the_location_passed_in_model(
+    monkeypatch, tmp_path, location
+):
+    """
+    Test that _load_model loads the weights from the local folder or the
+    Hugging Face repository passed in `model` instead of `model_id`.
+    """
+    if location == "folder":
+        weights = tmp_path / "weights"
+        weights.mkdir()
+        model = str(weights)
+    else:
+        model = "my-user/my-finetuned-model"
+
+    loaded_from = []
+
+    class FakeLoadedT0Forecaster:
+        @classmethod
+        def from_pretrained(cls, source, **model_kwargs):
+            loaded_from.append(source)
+            return cls()
+
+        def to(self, target):
+            return self
+
+        def eval(self):
+            return self
+
+    fake_t0_module = types.ModuleType("t0")
+    fake_t0_module.T0Forecaster = FakeLoadedT0Forecaster
+    monkeypatch.setitem(sys.modules, "t0", fake_t0_module)
+    monkeypatch.setattr(importlib.metadata, "version", lambda name: "0.6.1")
+
+    adapter = T0Adapter("theforecastingcompany/t0-alpha", model=model, device_map="cpu")
+    adapter._load_model()
+
+    assert loaded_from == [model]
+    assert isinstance(adapter._model, FakeLoadedT0Forecaster)

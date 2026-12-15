@@ -56,7 +56,8 @@ class ForecasterFoundation:
     estimator : FoundationModel
         A clone of the `FoundationModel` instance provided by the user. It
         shares the model passed in `model` (for example a fine-tuned model),
-        if any, without copying its weights.
+        if any, without copying its weights, or keeps the location of the
+        weights passed in `model`.
     model_id : str
         HuggingFace model ID. Delegates to `estimator.model_id`.
     context_ : dict
@@ -590,11 +591,17 @@ class ForecasterFoundation:
         else:
             context_range_repr = None
 
+        model_path = self.estimator._model_path
+        weights_info = (
+            f"Model weights: {model_path} \n" if model_path is not None else ""
+        )
+
         info = (
             f"{'=' * len(type(self).__name__)} \n"
             f"{type(self).__name__} \n"
             f"{'=' * len(type(self).__name__)} \n"
             f"Model ID: {self.model_id} \n"
+            f"{weights_info}"
             f"Context length: {self.context_length} \n"
             f"Series names: {series_names_in_} \n"
             f"Exogenous included: {self.exog_in_} \n"
@@ -657,6 +664,11 @@ class ForecasterFoundation:
             for param_name, param_value in self.estimator.get_params().items()
             if param_name != "model_id"
         )
+        model_path = self.estimator._model_path
+        weights_html = (
+            f"<li><strong>Model weights:</strong> {_escape_html(model_path)}</li>"
+            if model_path is not None else ""
+        )
 
         content = f"""
         <div class="container-{unique_id}">
@@ -665,6 +677,7 @@ class ForecasterFoundation:
                 <summary>General Information</summary>
                 <ul>
                     <li><strong>Model ID:</strong> {_escape_html(self.model_id)}</li>
+                    {weights_html}
                     <li><strong>Context length:</strong> {_escape_html(self.context_length)}</li>
                     <li><strong>Window size:</strong> {_escape_html(self.window_size)}</li>
                     <li><strong>Series names:</strong> {series_value_html}</li>
