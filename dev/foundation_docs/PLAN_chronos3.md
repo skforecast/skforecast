@@ -126,10 +126,19 @@ previstos:
 - Columna nueva "Parameters" en la tabla de modelos y en los puntos de la gráfica: "small" no
   significa lo mismo en Chronos-2 (28M) y en Chronos-3 (156M). Los cuenta
   `count_parameters.py` en el modelo que hace la predicción.
+- **Los nombres van sin tamaño** (Javier, 2026-12-16): "Chronos-3", como en el catálogo. La
+  variante es siempre el `model_id`, debajo del nombre en la tabla y las tarjetas, y al pasar el
+  ratón en la gráfica. Excepciones: "ChakraTS-OS-10M" (lo pide su licencia) y "Chronos-2 synth".
+  Una tabla con todos los tamaños queda propuesta en DOC-foundation-benchmark-sizes.
 - Datos recientes: 8 de los 12 modelos de la tabla cambiaron sus pesos después de que
   empezara la ventana de 2026. La página decía que esos datos eran posteriores a la mayoría de
   los pesos; ahora da la cuenta y dice que para ellos la prueba aclara menos. Solo el
   intervalo de T0 queda por encima de cero, por poco.
+
+- **Repaso de coherencia en el resto de la documentación** (Javier, 2026-12-16): el catálogo
+  va en orden alfabético, también en el menú de la API; da el error como el benchmark ("39.6%
+  less error") y los parámetros de cada tamaño. Un solo nombre por modelo, el del catálogo:
+  "Moirai 2.0" y "T0", no "Moirai-2" ni "TFC-T0".
 
 ### Fase 3. Selector "Which forecaster should I use?" (hecha)
 
@@ -192,6 +201,13 @@ No hay empates. Las variables conocidas solo hasta hoy siguen sin dar una gananc
 - [ ] `foundation-forecasting-models.ipynb`: modelo, textos y sección "Chronos"; reejecutar. El
       ejemplo de pesos propios pasa a ser neutro (`model="./my-weights"`), y el ajuste fino se
       queda donde ya está explicado: la sección de Chronos-2 del catálogo. Así no hay aviso.
+- [ ] En esa misma guía (revisión del 2026-12-16): el diagrama lleva a mano 13 recuadros de
+      modelos, con otros nombres ("TabPFN"): dejar unos pocos y "and more". La introducción
+      dice que Chronos usa "quantized discrete tokens": eso es del Chronos original; Chronos-2
+      y Chronos-3 trabajan con *patches*.
+- [ ] `comparing-forecasting-models.ipynb`: quitar que `chronos-2-small` es "the default in
+      skforecast" (no hay modelo por defecto) y que la versión base es `autogluon/chronos-2`
+      (en el catálogo, `amazon/chronos-2`).
 - [ ] `comparing-forecasting-models.ipynb`: reejecutar y **revisar las conclusiones** (celdas 1,
       16, 26 y 35): hoy dice que LightGBM es el mejor en el dataset con variables exógenas.
 - [ ] `foundation-forecasting-with-heterogeneous-series.ipynb` (celda 12): reejecutar.

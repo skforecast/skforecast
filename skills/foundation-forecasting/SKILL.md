@@ -2,7 +2,7 @@
 name: foundation-forecasting
 description: >
   Forecasts time series zero-shot with pre-trained foundation models
-  (Amazon Chronos-2 and Chronos-3, Google TimesFM 2.5/3.0, Salesforce Moirai-2, Soda-INRIA TabICL,
+  (Amazon Chronos-2 and Chronos-3, Google TimesFM 2.5/3.0, Salesforce Moirai 2.0, Soda-INRIA TabICL,
   Prior Labs TabPFN-TS, The Forecasting Company T0, EDF Lab TS-ICL, Synthefy Nori,
   Mistral AI Timestral, NX-AI TiRex-2, H2O.ai TimeH2O, YHat Labs ChakraTS,
   Continuous Intelligence ci-proto) via ForecasterFoundation and
@@ -60,7 +60,7 @@ Foundation model backends are **not** bundled with skforecast. Install only the 
 pip install chronos-forecasting    # For Chronos-2
 pip install "chronos-forecasting>=3.0"  # For Chronos-3 (also valid for Chronos-2)
 pip install "timesfm[torch]"       # For TimesFM 2.5 and 3.0
-pip install uni2ts "pandas>=2.3"  # For Moirai-2
+pip install uni2ts "pandas>=2.3"  # For Moirai 2.0
 pip install "numpy>=2" "scipy>=1.13"  # After uni2ts, which downgrades them (ignore the pip conflict message)
 pip install "tabicl[forecast]"     # For TabICL
 pip install "tabpfn-time-series>=1.3"  # For TabPFN-TS
@@ -76,7 +76,7 @@ pip install "continuousintelligence>=0.3.0"  # For ci-proto
 
 Models are downloaded from HuggingFace on first use.
 
-The backends of Moirai-2 and TabPFN-TS depend on `gluonts`, which requires pandas 2: installing them in an environment with pandas 3 downgrades it to pandas 2.3.
+The backends of Moirai 2.0 and TabPFN-TS depend on `gluonts`, which requires pandas 2: installing them in an environment with pandas 3 downgrades it to pandas 2.3.
 
 ## Quick Start (single series)
 
@@ -318,11 +318,11 @@ automatically to the last `context_length` observations.
 
 1. **Expecting `fit()` to train the model**: it only stores context. The weights come from HuggingFace.
 2. **Index without frequency**: call `series.asfreq('h')` (or similar) before `fit` — skforecast requires a frequency.
-3. **Passing `exog` to an adapter that ignores it** (TimesFM 2.5, Moirai-2): ignored with an `IgnoredArgumentWarning`. Check the column "Exog" in [Choosing a Model](#choosing-a-model).
+3. **Passing `exog` to an adapter that ignores it** (TimesFM 2.5, Moirai 2.0): ignored with an `IgnoredArgumentWarning`. Check the column "Exog" in [Choosing a Model](#choosing-a-model).
 4. **Requesting unsupported quantiles**: only the adapters with `any` in the column "Quantiles" accept arbitrary levels; the others raise a `ValueError` outside their fixed levels.
 5. **Large model downloads**: first call can be slow; consider using smaller variants (`*-small`) for experimentation.
 6. **Forgetting to install the backend**: each foundation model requires its own library (see [Installation](#installation)). Install only the one(s) you need.
-7. **Tuning a parameter that forces a model reload**: `model_id` and device/dtype arguments reload the model on every trial, and `context_length` does the same on TabICL and TabPFN-TS (TimesFM 2.5 and Moirai-2 keep the loaded weights; TimesFM 3.0 is unaffected). Full matrix: [references/adapters-common.md](references/adapters-common.md).
+7. **Tuning a parameter that forces a model reload**: `model_id` and device/dtype arguments reload the model on every trial, and `context_length` does the same on TabICL and TabPFN-TS (TimesFM 2.5 and Moirai 2.0 keep the loaded weights; TimesFM 3.0 is unaffected). Full matrix: [references/adapters-common.md](references/adapters-common.md).
 8. **Passing categorical covariates to an adapter that does not accept them**: only the adapters with `categorical` in the column "Exog" take non-numeric columns natively; the others need numeric covariates (most raise a `ValueError` otherwise). `ForecasterFoundation` has no `transformer_exog`, so encode categoricals as numbers in `exog` before passing it to `fit` and `predict`.
 9. **Passing a future `exog` column that was not in the historical exog** (`fit` without that column, or `context` without `context_exog`): `ValueError` on every adapter. Pass the same columns to `fit` (or `context_exog`) and to `predict`.
 10. **Not declaring the exog columns that are not known in advance**: predicting without their future values issues a `MissingExogWarning`, and a backtest gives their future values to the model, so its metric is too optimistic. Declare them in `past_only_exog` of `FoundationModel`. Only the adapters with `past` in the column "Exog" use them; the others ignore them (`IgnoredArgumentWarning` when they are declared) and the forecast is the same as without those columns.

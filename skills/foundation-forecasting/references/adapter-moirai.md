@@ -1,4 +1,4 @@
-# MoiraiAdapter: Salesforce Moirai-2
+# MoiraiAdapter: Salesforce Moirai 2.0
 
 Read this file with `adapters-common.md`, which applies to every adapter: tunable parameters and model reload cost, handling of exog, NaN and batches of series.
 

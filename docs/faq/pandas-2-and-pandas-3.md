@@ -4,7 +4,7 @@ Since version 0.28.0, skforecast supports pandas 2.3 and pandas 3. With the same
 
 What does change are the defaults that pandas 3 changes for every library: the dtype of text, the resolution of dates, the frequency of indexes converted between time zones and copy-on-write. This page lists how they show up in skforecast and how to write code that works with both versions.
 
-The backends of `MoiraiAdapter` and `TabPFNAdapter` depend on `gluonts`, which requires pandas 2: installing them in an environment with pandas 3 downgrades it to pandas 2.3. For Moirai, use the command of the [foundation models guide](../user_guides/foundation-forecasting-models.ipynb) (`pip install uni2ts "pandas>=2.3"`): `pip install uni2ts` alone installs pandas 2.1, which skforecast does not support.
+The backends of `MoiraiAdapter` and `TabPFNAdapter` depend on `gluonts`, which requires pandas 2: installing them in an environment with pandas 3 downgrades it to pandas 2.3. For Moirai, use the command of [its section](../user_guides/foundation-models-catalog.md#moirai) in Supported foundation models (`pip install uni2ts "pandas>=2.3"`): `pip install uni2ts` alone installs pandas 2.1, which skforecast does not support.
 
 
 ## Text columns: `str` instead of `object`

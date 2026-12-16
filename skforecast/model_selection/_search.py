@@ -2715,7 +2715,7 @@ def bayesian_search_foundation(
         Note: changing `model_id`, device arguments, or `torch_dtype` forces a
         full model reload and is expensive. Changing `context_length` also
         forces a reload on TabICL and TabPFN-TS (on TimesFM 2.5 it only
-        recompiles the loaded model, on Moirai-2 it only rebuilds the inference
+        recompiles the loaded model, on Moirai 2.0 it only rebuilds the inference
         wrapper, and TimesFM 3.0 is unaffected, since `context_length` does not
         affect its loaded model).
     metric : str, Callable, list

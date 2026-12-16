@@ -2,7 +2,7 @@
 
 Read this file with `adapters-common.md`, which applies to every adapter: tunable parameters and model reload cost, handling of exog, NaN and batches of series.
 
-- **`model_id`**: starts with `mistralai/Timestral` (`Timestral-5M`, `Timestral-28M`, `Timestral-123M`, `Timestral-209M`)
+- **`model_id`**: starts with `mistralai/Timestral` (`Timestral-5M`, `Timestral-28M`, `Timestral-123M` and `Timestral-209M`, named by their number of parameters)
 - **Covariates**: past-only, known-future and categorical (`allow_exog=True`, `supports_past_only_covariates=True`)
 - **Series with different covariates**: forecast in separate calls (`supports_heterogeneous_covariates=False`; `forecast` takes the covariates of the batch as one array, so `FoundationModel` calls it once per group of series with the same exog columns, in calls of at most `max_series_per_call=50` series)
 - **Missing values**: NaN in the series and in the numeric covariates are missing values

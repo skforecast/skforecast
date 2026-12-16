@@ -121,7 +121,7 @@ class MoiraiAdapter(_AdapterBase):
         Where the backend can load the weights passed in `model` from:
         `"directory"` (a local folder), `"file"` (a local checkpoint file)
         and `"hub"` (a Hugging Face repository).
-        `("directory", "hub")` for Moirai-2.
+        `("directory", "hub")` for Moirai 2.0.
     is_fitted : bool
         Whether the adapter has been fitted.
 

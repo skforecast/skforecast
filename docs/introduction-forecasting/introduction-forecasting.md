@@ -131,7 +131,7 @@ Using the `ForecasterDirectMultiVariate` class, it is possible to easily build m
 
 ### Forecasting with foundation models
 
-**Foundation models**, such as Chronos-2, TimesFM or Moirai-2, are pre-trained on large collections of time series from many domains. They forecast any number of series in a single call **without training** (zero-shot), which makes them a strong option even for short or new series. In exchange, they need more computing resources to predict, usually a GPU.
+**Foundation models**, such as Chronos-2, TimesFM or Moirai 2.0, are pre-trained on large collections of time series from many domains. They forecast any number of series in a single call **without training** (zero-shot), which makes them a strong option even for short or new series. In exchange, they need more computing resources to predict, usually a GPU.
 
 The `ForecasterFoundation` class integrates them with the rest of skforecast, so they can be backtested and compared with any other forecaster.
 

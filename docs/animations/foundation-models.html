@@ -141,7 +141,7 @@ function model(t, o){
   const rd = P(t, T.read[0], T.read[0] + .3)*(1 - P(t, T.read[1] - .3, T.read[1]));
   o.push(rect(MX0, MY0, MX1 - MX0, MY1 - MY0, {rx:14, fill:V('lag'), fo:.08, stroke:V('lag'), sw:2, op:a*rd}));
   o.push(text(MX0 + 24, MY0 + 38, 'Foundation model', {size:20, weight:700, op:a}));
-  o.push(text(MX0 + 24, MY0 + 62, 'Chronos-2 · TimesFM · Moirai-2 · TabICL · TabPFN-TS · …', {size:13, fill:V('muted'), op:a}));
+  o.push(text(MX0 + 24, MY0 + 62, 'Chronos-2 · TimesFM · Moirai 2.0 · TabICL · TabPFN-TS · …', {size:13, fill:V('muted'), op:a}));
   const pb = P(t, ...T.pretrained)*a, bw = mw('pre-trained', 12, 700, 'm') + 16;
   o.push(rect(MX0 + 24, MY0 + 76, bw, 22, {rx:6, fill:V('lag'), fo:.15, op:pb}));
   o.push(text(MX0 + 24 + bw/2, MY0 + 91, 'pre-trained', {size:12, cls:'m', weight:700, anchor:'middle', fill:V('lag'), op:pb}));

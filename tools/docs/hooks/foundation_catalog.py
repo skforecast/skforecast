@@ -149,7 +149,7 @@ def _adapters():
 
 
 def _load():
-    """Read and validate the sources. Returns one dict per model, in the order of the YAML."""
+    """Read and validate the sources. Returns one dict per model, sorted by name."""
     data = yaml.safe_load(DATA_FILE.read_text(encoding="utf-8"))
     _require(isinstance(data, dict), f"{DATA_FILE.name}: file is empty or not a mapping")
     infos = {info.adapter: info for info in _adapters()}
@@ -180,6 +180,8 @@ def _load():
         _require(reference.is_file(), f"{where}: {reference.relative_to(ROOT)} not found")
         models.append({"key": key, "info": info, "model_ids": model_ids,
                        "notes": _notes(reference), **entry})
+    # Alphabetical, so that the order says nothing about the models
+    models.sort(key=lambda m: m["name"].lower())
     _check_api_pages(models)
     return models
 
@@ -199,6 +201,10 @@ def _check_api_pages(models):
                  f"docs/{uri} does not document {adapter}: the line '{directive}' "
                  f"is missing")
         _require(f": {uri}\n" in nav, f"mkdocs.yml: docs/{uri} is not in the `nav`")
+    listed = re.findall(rf": {API_PAGES}/(\w+)\.md\n", nav)
+    expected = [m["key"] for m in models]
+    _require(sorted(listed) != sorted(expected) or listed == expected,
+             f"mkdocs.yml: the adapters go in the order of the catalog, {expected}")
     extra = sorted({p.stem for p in folder.glob("*.md")} - {m["key"] for m in models})
     _require(not extra,
              f"docs/{API_PAGES}: {extra} are not registered adapters; remove their "
@@ -356,8 +362,8 @@ def _section(m, benchmark):
         error, cases, run = benchmark[info.default_model_id]
         not_run = "" if run == cases else f" ({cases - run} of them could not be run)"
         result = [
-            f"**Benchmark**: {error:.2f} times the error of the seasonal naive forecast "
-            f"over {cases} cases{not_run}, with its default arguments. "
+            f"**Benchmark**: {(1 - error) * 100:.1f}% less error than the seasonal naive "
+            f"forecast over {cases} cases{not_run}, with its default arguments. "
             f"[Compare it with the other models]({BENCHMARK_PAGE}#results)"
         ]
     return "\n\n".join([

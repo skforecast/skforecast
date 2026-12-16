@@ -146,7 +146,7 @@ The main changes in this release are:
 
 + The arguments `pipeline` of <code>[ChronosAdapter]</code> and `module` of <code>[MoiraiAdapter]</code> are deprecated and will be removed in 0.30.0: pass the loaded model in `model`, as with the other adapters. ([#1601](https://github.com/skforecast/skforecast/pull/1601))
 
-+ A search over `context_length` with <code>[bayesian_search_foundation]</code> is faster with TimesFM 2.5 and Moirai-2, which no longer load the weights again in each trial. ([#1597](https://github.com/skforecast/skforecast/pull/1597), [#1601](https://github.com/skforecast/skforecast/pull/1601))
++ A search over `context_length` with <code>[bayesian_search_foundation]</code> is faster with TimesFM 2.5 and Moirai 2.0, which no longer load the weights again in each trial. ([#1597](https://github.com/skforecast/skforecast/pull/1597), [#1601](https://github.com/skforecast/skforecast/pull/1601))
 
 + The class attribute `SUPPORTED_QUANTILES` of the adapters is renamed to `supported_quantiles`, which is also available in the output of <code>[get_model_info]</code>. ([#1563](https://github.com/skforecast/skforecast/pull/1563))
 

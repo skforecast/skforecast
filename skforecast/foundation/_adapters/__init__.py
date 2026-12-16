@@ -44,7 +44,7 @@ _ADAPTER_REGISTRY: dict[str, type] = {
     "google/timesfm-2.5": TimesFM25Adapter,
     "google/timesfm-3.0": TimesFM3Adapter,
     "NX-AI/TiRex-2":      TiRex2Adapter,
-    # Only Moirai-2 checkpoints: the configs of Moirai 1.x and Moirai-MoE lack
+    # Only Moirai 2.0 checkpoints: the configs of Moirai 1.x and Moirai-MoE lack
     # arguments required by `Moirai2Module` (`patch_size`, `d_ff`).
     "Salesforce/moirai-2": MoiraiAdapter,
     "soda-inria/tabicl":  TabICLAdapter,

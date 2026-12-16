@@ -51,14 +51,12 @@ NOT_MEASURED = {}
 # Machine of the published run, shown under the chart of the times. Update it
 # when the benchmark is run on another one.
 MACHINE = "Apple M5 laptop, 10 cores, 16 GB of memory, no NVIDIA GPU"
-# Names other than that of the catalog, by model_id: with its size when the
-# model has several, or the one its license asks for in a published benchmark
-# (ChakraTS: section 5.2 of its license).
+# Every model has the name of the catalog, without its size: the checkpoint is
+# its model_id. The exceptions, by model_id: the reference of the recent data,
+# which is another model of an adapter already there, and the name a license asks
+# for in a published benchmark (ChakraTS: section 5.2 of its license).
 NAMES = {
-    "amazon/chronos-3-small": "Chronos-3 small",
-    "autogluon/chronos-2-small": "Chronos-2 small",
     SYNTHETIC: "Chronos-2 synth",
-    "Salesforce/moirai-2.0-R-small": "Moirai 2.0 small",
     "yhatlabs/ChakraTS-OS-10M": "ChakraTS-OS-10M",
 }
 # Citation of the model card, when the license asks for it
@@ -480,6 +478,7 @@ def _scatter(view, baseline, adapters, catalog, limits):
         complete = r["cases_run"] == r["cases"]
         tip = [
             labels[model_id],
+            model_id,
             f"{_less(r['rel']):.1f}% less error than {baseline}",
             f"{_time(r['seconds'])} in total, on {_device(r['device'])}"
             + ("" if complete else f" ({int(r['cases_run'])} of {n_cases} cases)"),
@@ -529,7 +528,9 @@ def _scatter(view, baseline, adapters, catalog, limits):
         legend + '<div class="skf-fb-plot">' + "".join(parts) + "</div>"
         '<p class="skf-fb-swipe">Scroll sideways to see the whole chart</p>',
         f"Times on one machine ({MACHINE}): take them as an order of magnitude. "
-        "On an NVIDIA GPU the times, and the order of the models, can change.",
+        "On an NVIDIA GPU the times, and the order of the models, can change.<br>"
+        "One size per model: its checkpoint and number of parameters are in "
+        '<a href="#models">All the models</a>.',
     )
 
 

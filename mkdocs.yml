@@ -127,21 +127,21 @@ nav:
       - ForecasterFoundation: api/ForecasterFoundation.md
       - FoundationModel: api/FoundationModel.md
       - adapters:
-        - Chronos3Adapter: api/adapters/chronos3.md
+        - ChakraTSAdapter: api/adapters/chakrats.md
         - ChronosAdapter: api/adapters/chronos.md
-        - TimesFM25Adapter: api/adapters/timesfm25.md
-        - TimesFM3Adapter: api/adapters/timesfm3.md
-        - TiRex2Adapter: api/adapters/tirex2.md
+        - Chronos3Adapter: api/adapters/chronos3.md
+        - CIprotoAdapter: api/adapters/ciproto.md
         - MoiraiAdapter: api/adapters/moirai.md
+        - NoriAdapter: api/adapters/nori.md
+        - T0Adapter: api/adapters/t0.md
         - TabICLAdapter: api/adapters/tabicl.md
         - TabPFNAdapter: api/adapters/tabpfn.md
-        - T0Adapter: api/adapters/t0.md
-        - NoriAdapter: api/adapters/nori.md
-        - TSICLAdapter: api/adapters/tsicl.md
-        - TimestralAdapter: api/adapters/timestral.md
         - TimeH2OAdapter: api/adapters/timeh2o.md
-        - ChakraTSAdapter: api/adapters/chakrats.md
-        - CIprotoAdapter: api/adapters/ciproto.md
+        - TimesFM25Adapter: api/adapters/timesfm25.md
+        - TimesFM3Adapter: api/adapters/timesfm3.md
+        - TimestralAdapter: api/adapters/timestral.md
+        - TiRex2Adapter: api/adapters/tirex2.md
+        - TSICLAdapter: api/adapters/tsicl.md
     - deep_learning:
       - ForecasterRnn: api/ForecasterRnn.md
     - stats: api/stats.md

@@ -3,9 +3,9 @@
 # which explains where the rest of the page comes from. Check it with
 # `python tools/docs/hooks/foundation_catalog.py`.
 #
-# One entry per adapter class registered in skforecast.foundation, in the order
-# they are shown. The build fails if an adapter has no entry or an entry has no
-# adapter.
+# One entry per adapter class registered in skforecast.foundation. The page shows
+# them sorted by name. The build fails if an adapter has no entry or an entry has
+# no adapter.
 #
 # - name:      name of the model, as its provider writes it.
 # - provider:  company or laboratory that publishes it.
