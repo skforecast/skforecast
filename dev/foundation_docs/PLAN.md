@@ -12,9 +12,8 @@ trabajo está en la sección 7.3. La rama incluye `origin/0.28.x` hasta la #1594
 tal como se escribió antes de la fase 1, y lo que propone más allá de ella sigue siendo una
 propuesta, por valorar.
 
-**Estado (2026-12-15).** Fases 1 y 2 hechas, en la rama y subidas, sin PR. Nueva fase 3: la
-guía de series heterogéneas (sección 7.4), analizada y con sus decisiones abiertas (D10 a
-D15). La fase 3 original (una página por modelo) se descartó con D8.
+**Estado (2026-12-16).** Fases 1, 2 y 3 hechas en la rama, sin PR; la 3 (la guía de series
+heterogéneas, sección 7.4) está sin subir. La fase 3 original (una página por modelo) se descartó con D8.
 
 Objetivo que fijó Javier: que quien busque modelos foundation de series temporales acabe
 usando skforecast. La guía principal ha crecido con cada adaptador y preocupa que el lector
@@ -673,7 +672,7 @@ al paso 3, que es de tamaño L. La fase 4 (repetir el benchmark en cada versión
 para después de publicar.
 
 
-### 7.4 Fase 3: la guía de series heterogéneas (análisis del 2026-12-15, sin empezar)
+### 7.4 Fase 3: la guía de series heterogéneas (hecha el 2026-12-16, en la rama)
 
 Guía: `docs/user_guides/foundation-forecasting-with-heterogeneous-series.ipynb`. Pedida por
 Javier: el mismo análisis que se hizo con la guía principal, con lo aprendido desde entonces.
@@ -707,6 +706,8 @@ la sexta cifra). La tabla de capacidades coincide con los atributos de los 14 ad
 | H5 | Enlaces | Ninguno al catálogo ni al benchmark |
 | H6 | Nombres | "TFC-T0", "Synthefy Nori" y "Moirai-2"; en el catálogo, "T0", "Nori" y "Moirai 2.0". Tres títulos distintos para la página (H1, menú y buscador), y el del menú ocupa tres líneas |
 | H7 | Código | Datos con `read_csv` a una URL de `main` en vez de `fetch_dataset` (`demo_multi_series` y `demo_multi_series_exog` existen). `context_length=500` no hace nada: la serie más larga tiene 366 observaciones (mismo resultado sin él). El repr guardado es anterior a la línea `Past-only exogenous` |
+| H8 | Predicción | Dice que las exógenas futuras de `id_1002` están vacías porque la serie terminó. Es falso: llegan hasta diciembre. Se pierden al partir todas las series por la misma fecha, y sus predicciones cambian hasta un 3,4 % |
+| H9 | Backtesting | Dice que un fold en el que no se puede predecir ninguna serie avisa siempre. Solo avisa si la serie tiene valores en el test y ninguno en su contexto. Tampoco explica `n_evaluated` |
 
 **Cuánto pesa H1.** Mismo backtesting de la guía, con `autogluon/chronos-2-small` en CPU
 (Python 3.14.3, pandas 3.1.2). MAE agregado (`pooling`), más bajo es mejor:
@@ -773,6 +774,13 @@ de las guías de foundation ya existe; solo se amplía.
 Orden: H1 y H7 (código y ejecución), referencias de los adaptadores, texto con la estructura nueva,
 títulos, y una lectura final como lector medio, como en el benchmark.
 
+**Hecha (2026-12-16, en la rama, sin subir).** Con la estructura B y la misma URL: de 4.470 a
+1.776 palabras. H8 y H9 se encontraron al escribirla. Los datos por modelo (NaN y series en un
+lote) están en las 14 referencias, y de ahí salen en el catálogo; vienen de la guía anterior y
+de mediciones previas, no se han vuelto a ejecutar los 14 modelos. En `adapter-timesfm3.md` se
+quitó una frase que contradecía lo medido. El título del buscador no cambia: ya ocupa los 42
+caracteres que caben. El fallo del formato largo está en el roadmap (BUG-07).
+
 
 ## 8. Decisiones abiertas
 
@@ -787,12 +795,12 @@ títulos, y una lectura final como lector medio, como en el benchmark.
 | D7 | ¿Entran los modelos clásicos (naive estacional, LightGBM, AutoARIMA, AutoETS)? | **Decidida (2026-12-11): sí**, en el bloque de datasets de referencia, con los resultados del estudio del selector, sin volver a ejecutarlos |
 | D8 | ¿Una página por modelo? | **Decidida (2026-12-11): no se hace.** Cada modelo tiene ya su bloque en el catálogo y su página de la API, con el nombre del modelo en el título; una tercera página repetiría el catálogo. El resultado del benchmark de cada modelo va a su bloque del catálogo. Se puede retomar si las páginas de la API no aparecen en las búsquedas por nombre de modelo |
 | D9 | ¿Se fusiona esta rama con la fase 1 y T1, o espera a la fase 2? | **Decidida (2026-12-11): todo en esta rama y en una sola PR**, también T2, y todo sale con la 0.28.0. Orden en la sección 7.3 |
-| D10 | ¿Qué se hace con la tabla y las notas por modelo de la guía de series heterogéneas? | **Abierta.** Propuesta: quitarlas y llevar a cada referencia (y así al catálogo) lo que solo está ahí. Alternativas: un anexo por modelo en la guía, escrito a mano o generado con un hook. Se pierde comparar de un vistazo qué hace cada modelo con los NaN |
-| D11 | ¿El ejemplo trata el tiempo como no conocido a futuro? | **Abierta.** Propuesta: sí, con `past_only_exog`. La métrica empeora (de 295,0 a 305,8) y el texto dice por qué es la correcta |
-| D12 | ¿Cuánto se cuenta de cómo funciona por dentro? | **Abierta.** Propuesta: en el cuerpo, solo lo que cambia lo que hace el usuario; las reglas completas, en un anexo corto sin nombres de modelos. Corrige la primera propuesta, que las dejaba solo en `adapters-common.md`, que no es una página de la documentación |
-| D13 | ¿Título y menú? La URL no cambia | **Abierta.** Propuesta: menú "Series with different lengths, exogenous variables and missing values", en paralelo a la guía de los modelos globales, y H1 "Foundation models with series of different lengths, exogenous variables and missing values" |
-| D14 | ¿Entra en esta PR o va después? | **Abierta.** Propuesta: en esta PR, como el resto (D9). H1 es un error de método en una página publicada, y la rama ya toca las 14 referencias |
-| D15 | ¿Qué estructura? | **Abierta.** Propuesta: por situación de la serie (B), reescribiendo casi todo el texto y conservando el código. Alternativa: recortar y mantener el orden (A) |
+| D10 | ¿Qué se hace con la tabla y las notas por modelo de la guía de series heterogéneas? | **Decidida (2026-12-16).** quitarlas y llevar a cada referencia (y así al catálogo) lo que solo está ahí. Alternativas: un anexo por modelo en la guía, escrito a mano o generado con un hook. Se pierde comparar de un vistazo qué hace cada modelo con los NaN |
+| D11 | ¿El ejemplo trata el tiempo como no conocido a futuro? | **Decidida (2026-12-16).** sí, con `past_only_exog`. La métrica empeora (de 295,0 a 305,8) y el texto dice por qué es la correcta |
+| D12 | ¿Cuánto se cuenta de cómo funciona por dentro? | **Decidida (2026-12-16).** en el cuerpo, solo lo que cambia lo que hace el usuario; las reglas completas, en un anexo corto sin nombres de modelos. Corrige la primera propuesta, que las dejaba solo en `adapters-common.md`, que no es una página de la documentación |
+| D13 | ¿Título y menú? La URL no cambia | **Decidida (2026-12-16):** menú "Series with different lengths, exogenous variables and missing values", en paralelo a la guía de los modelos globales, y H1 "Foundation models with series of different lengths, exogenous variables and missing values" |
+| D14 | ¿Entra en esta PR o va después? | **Decidida (2026-12-16):** en esta PR, como el resto (D9). H1 es un error de método en una página publicada, y la rama ya toca las 14 referencias |
+| D15 | ¿Qué estructura? | **Decidida (2026-12-16).** por situación de la serie (B), reescribiendo casi todo el texto y conservando el código. Alternativa: recortar y mantener el orden (A) |
 
 
 ## 9. Sin comprobar y límites

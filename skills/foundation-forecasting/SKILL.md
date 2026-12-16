@@ -112,8 +112,9 @@ The series do not need to be aligned: they can have different lengths and
 time spans, a different subset of exog columns each, and NaN values. Each series
 is forecast from its own context and horizon, so no padding or imputation is
 required before `fit`. See the user guide
-[Foundation models with heterogeneous series](https://skforecast.org/latest/user_guides/foundation-forecasting-with-heterogeneous-series.html)
-for the per-backend rules.
+[Foundation models with series of different lengths, exogenous variables and missing values](https://skforecast.org/latest/user_guides/foundation-forecasting-with-heterogeneous-series.html)
+for a worked example, and "Missing values" and "Series in a batch" in the reference
+of each adapter for what depends on the model.
 
 ```python
 # series: wide DataFrame — each column is one series
@@ -333,4 +334,4 @@ automatically to the last `context_length` observations.
 - One file per adapter, linked in the column "Reference" of the table in [Choosing a Model](#choosing-a-model): `references/adapter-<name>.md`, where `<name>` is the adapter class name without the `Adapter` suffix, in lowercase (`ChronosAdapter`: `adapter-chronos.md`). It holds the `model_id` prefix, capabilities, quantiles, backend, constructor parameters, known issues, cost and license terms of that adapter. Read only the file of the adapter in use.
 - [references/adapters-common.md](references/adapters-common.md): what applies to every adapter (tunable parameters and model reload cost, how exog, NaN and batches of series are handled, and how exog columns are validated at predict time). Read it together with the adapter file.
 
-See the user guide [Foundation models with heterogeneous series](https://skforecast.org/latest/user_guides/foundation-forecasting-with-heterogeneous-series.html) for a worked example with series of different lengths, different exog columns and NaN, and for the table of what each backend requires and tolerates.
+See the user guide [Foundation models with series of different lengths, exogenous variables and missing values](https://skforecast.org/latest/user_guides/foundation-forecasting-with-heterogeneous-series.html) for a worked example in `predict` and backtesting, and for the errors and warnings related to this kind of data.

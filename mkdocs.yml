@@ -58,7 +58,7 @@ nav:
       - Forecasting with foundation models: user_guides/foundation-forecasting-models.ipynb
       - Supported foundation models: user_guides/foundation-models-catalog.md
       - Benchmark of foundation models: user_guides/foundation-models-benchmark.md
-      - Heterogeneous series with different lengths, exogenous variables and missing values: user_guides/foundation-forecasting-with-heterogeneous-series.ipynb
+      - Series with different lengths, exogenous variables and missing values: user_guides/foundation-forecasting-with-heterogeneous-series.ipynb
     - Statistical Models:
       - ForecasterStats: user_guides/forecasting-statistical-models.ipynb
       - ARIMA, SARIMAX, AutoARIMA: user_guides/forecasting-sarimax-arima.ipynb

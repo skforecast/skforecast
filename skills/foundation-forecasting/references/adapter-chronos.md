@@ -4,6 +4,9 @@ Read this file with `adapters-common.md`, which applies to every adapter: tunabl
 
 - **`model_id`**: starts with `autogluon/chronos-2` or `amazon/chronos-2` (Chronos and Chronos-Bolt checkpoints are not supported)
 - **Covariates**: past and future (`allow_exog=True`)
+- **Missing values**: NaN in the series and in the covariates are treated as missing values
+- **Series with different covariates**: forecast in separate calls (`supports_heterogeneous_covariates=False`; the backend needs the same covariates in every series of a call, so `FoundationModel` calls it once per group of series with the same exog columns). Adding the missing columns filled with NaN is not equivalent: in tests with `chronos-2-small`, two all-NaN columns moved the forecast of a series by 3 to 30 percent of its scale
+- **Series in a batch**: the forecast of a series does not depend on the others (differences of float32 rounding), except with `cross_learning=True`, which shares information between the series of a call
 - **Quantiles**: any value in `(0, 1)`
 
 | Parameter        | Type   | Default  | Description                                                                    |

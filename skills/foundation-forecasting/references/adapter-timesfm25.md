@@ -4,6 +4,7 @@ Read this file with `adapters-common.md`, which applies to every adapter: tunabl
 
 - **`model_id`**: starts with `google/timesfm-2.5` (only `google/timesfm-2.5-200m-pytorch` loads; the `-flax` and `-transformers` repositories raise a `ValueError`)
 - **Covariates**: none, `exog` is ignored (`allow_exog=False`, `supports_past_only_covariates=False`; `supports_heterogeneous_covariates=True` because, without covariates, all the series go in the same call)
+- **Missing values**: NaN in the series are linearly interpolated by the backend, and NaN at the start are trimmed
 - **Quantiles**: `[0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]`
 - **Point forecast**: median (quantile `0.5`)
 

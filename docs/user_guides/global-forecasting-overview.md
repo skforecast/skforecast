@@ -77,7 +77,7 @@ Real collections of series are rarely clean: products launched at different date
 Discover how in:
 
 + [Series with different lengths and different exogenous variables](multi-series-with-different-length-and-different_exog.ipynb)
-+ [Foundation models with heterogeneous series](foundation-forecasting-with-heterogeneous-series.ipynb)
++ [Foundation models with series of different lengths, exogenous variables and missing values](foundation-forecasting-with-heterogeneous-series.ipynb)
 + [Handling missing values](handling-missing-values.ipynb)
 
 

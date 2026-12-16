@@ -4,6 +4,8 @@ Read this file with `adapters-common.md`, which applies to every adapter: tunabl
 
 - **`model_id`**: starts with `priorlabs/tabpfn`
 - **Covariates**: known-future (`allow_exog=True`; covariates without future values are ignored, see `adapters-common.md`)
+- **Missing values**: the backend drops the dates with NaN in the series and imputes the NaN of the covariates
+- **Series with different covariates**: forecast together (`supports_heterogeneous_covariates=True`); the backend imputes the columns that a series does not have
 - **Quantiles**: any value in `(0, 1)`
 - **Backend**: `pip install "tabpfn-time-series>=1.3"`. It depends on `gluonts`, which requires pandas 2: installing it in an environment with pandas 3 downgrades pandas to 2.3
 

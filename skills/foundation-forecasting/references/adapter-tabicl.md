@@ -4,6 +4,9 @@ Read this file with `adapters-common.md`, which applies to every adapter: tunabl
 
 - **`model_id`**: starts with `soda-inria/tabicl`
 - **Covariates**: known-future (`allow_exog=True`; covariates without future values are ignored, see `adapters-common.md`)
+- **Missing values**: the backend drops the dates with NaN in the series, and accepts NaN in the covariates with a warning
+- **Series with different covariates**: forecast in separate calls (`supports_heterogeneous_covariates=False`; the backend needs the same covariates in every series of a call, so `FoundationModel` calls it once per group of series with the same exog columns)
+- **Series in a batch**: the forecast of a series is identical to forecasting it alone
 - **Quantiles**: any value in `(0, 1)`
 
 | Parameter           | Type   | Default  | Description                                                                      |

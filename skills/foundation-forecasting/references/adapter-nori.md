@@ -4,6 +4,8 @@ Read this file with `adapters-common.md`, which applies to every adapter: tunabl
 
 - **`model_id`**: starts with `Synthefy/Nori` (`Synthefy/Nori-Causal`, a causal discovery model, raises a `ValueError`)
 - **Covariates**: known-future (`allow_exog=True`; columns present in both the historical context and the forecast horizon are used as features, covariates without future values are ignored)
+- **Missing values**: the adapter drops from the context the dates with NaN in the series or in its covariates, because the backend rejects them. A series without any complete date raises a `ValueError`, and NaN in the future covariates may be rejected by the backend
+- **Series in a batch**: each series is fitted in context and predicted on its own, with its own covariates, so its forecast does not depend on the others
 - **Quantiles**: any value in `(0, 1)`
 
 | Parameter               | Type   | Default  | Description                                                                                       |

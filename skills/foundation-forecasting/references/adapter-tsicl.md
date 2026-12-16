@@ -6,6 +6,9 @@ Read this file with `adapters-common.md`, which applies to every adapter: tunabl
 - **Backend**: `tsicl>=0.3.0` (Python >= 3.12, torch < 2.10). An older `tsicl` raises an `ImportError` with the upgrade command when the model is loaded. Installing it can downgrade numpy, pandas and numba, so a separate environment is recommended.
 - **Covariates**: past and future, mirroring `ChronosAdapter`'s `past_covariates`/`future_covariates` format (`allow_exog=True`)
 - **Past-only covariates**: supported by the default checkpoint (`supports_past_only_covariates=True`). `'tsicl-v1.ckpt'` ignores the historical columns without future values, also when they are declared in `past_only_exog`, without a warning: the forecast is the same as without them.
+- **Missing values**: NaN in the series and in the covariates are accepted by the backend
+- **Series with different covariates**: forecast in separate calls (`supports_heterogeneous_covariates=False`; the backend needs the same covariates in every series of a call, so `FoundationModel` calls it once per group of series with the same exog columns)
+- **Series in a batch**: the forecast of a series does not depend on the others (differences of float32 rounding)
 - **Quantiles**: subset of a 0.01 grid in `[0.01, 0.99]` (e.g. `0.05`, `0.5`, `0.37`); other levels raise a `ValueError`
 - **Horizon**: no limit. Above 720 steps (672 with `'tsicl-v1.ckpt'`) the backend chains several passes.
 

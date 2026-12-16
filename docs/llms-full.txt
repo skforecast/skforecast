@@ -2588,8 +2588,9 @@ The series do not need to be aligned: they can have different lengths and
 time spans, a different subset of exog columns each, and NaN values. Each series
 is forecast from its own context and horizon, so no padding or imputation is
 required before `fit`. See the user guide
-[Foundation models with heterogeneous series](https://skforecast.org/latest/user_guides/foundation-forecasting-with-heterogeneous-series.html)
-for the per-backend rules.
+[Foundation models with series of different lengths, exogenous variables and missing values](https://skforecast.org/latest/user_guides/foundation-forecasting-with-heterogeneous-series.html)
+for a worked example, and "Missing values" and "Series in a batch" in the reference
+of each adapter for what depends on the model.
 
 ```python
 # series: wide DataFrame — each column is one series
@@ -2809,7 +2810,7 @@ automatically to the last `context_length` observations.
 - One file per adapter, linked in the column "Reference" of the table in [Choosing a Model](#choosing-a-model): `references/adapter-<name>.md`, where `<name>` is the adapter class name without the `Adapter` suffix, in lowercase (`ChronosAdapter`: `adapter-chronos.md`). It holds the `model_id` prefix, capabilities, quantiles, backend, constructor parameters, known issues, cost and license terms of that adapter. Read only the file of the adapter in use.
 - [references/adapters-common.md](references/adapters-common.md): what applies to every adapter (tunable parameters and model reload cost, how exog, NaN and batches of series are handled, and how exog columns are validated at predict time). Read it together with the adapter file.
 
-See the user guide [Foundation models with heterogeneous series](https://skforecast.org/latest/user_guides/foundation-forecasting-with-heterogeneous-series.html) for a worked example with series of different lengths, different exog columns and NaN, and for the table of what each backend requires and tolerates.
+See the user guide [Foundation models with series of different lengths, exogenous variables and missing values](https://skforecast.org/latest/user_guides/foundation-forecasting-with-heterogeneous-series.html) for a worked example in `predict` and backtesting, and for the errors and warnings related to this kind of data.
 
 ---
 ### Reference: adapter-chakrats
@@ -2821,6 +2822,8 @@ Read this file with `adapters-common.md`, which applies to every adapter: tunabl
 - **`model_id`**: starts with `yhatlabs/ChakraTS-OS` (`yhatlabs/ChakraTS-OS-10M`, run locally with `yhatmodels`)
 - **Covariates**: past-only, known-future and categorical (`allow_exog=True`, `supports_past_only_covariates=True`)
 - **Series with different covariates**: forecast together (`supports_heterogeneous_covariates=True`; each series is passed with its own length and its own covariates, so `FoundationModel` sends every series in the same call; `yhatmodels` splits large calls into smaller passes)
+- **Missing values**: NaN in the series and in the numeric covariates are missing values; a missing label of a categorical covariate is a category of its own
+- **Series in a batch**: the forecast of a series does not depend on the others, except for numerical precision (relative differences of about 1e-7 on a CPU and up to about 1e-3 on a GPU) or with `cross_series` (see below)
 - **Quantiles**: the 21 levels the model forecasts (`0.01`, `0.05`, every multiple of `0.05` up to `0.95`, `0.99`); any other level raises a `ValueError`
 - **Point forecast**: median (quantile `0.5`)
 - **Horizon**: no limit (horizons longer than 768 steps are forecast in blocks, each continuing from the median of the previous one)
@@ -2834,7 +2837,7 @@ Read this file with `adapters-common.md`, which applies to every adapter: tunabl
 | `device`         | str    | `'auto'` | Device placement: `'auto'` lets `yhatmodels` choose (CUDA, then MPS when the installed torch can run the model on it, then CPU), or an explicit `'cuda'`, `'cuda:1'`, `'mps'`, `'cpu'`. |
 | `predict_kwargs` | dict   | `None`   | Extra arguments passed to `ChakraTS.forecast`: `preset` (`'pro'`, the default of the model, or `'fast'`), `max_context`, `cross_series`. `data`, `h`, `quantiles`, `level`, `past`, `known`, `future`, `id_col`, `time_col`, `target_col` and `freq` are set by the adapter and rejected. |
 
-For each series, columns present in its future `exog` become known covariates spanning `context + horizon`, and columns present only in its `context_exog` become past covariates. Numeric and boolean columns are passed as numbers; any other column is passed as a categorical covariate (its labels as text), which `yhatmodels` encodes per series. NaN in the series and in the numeric covariates are missing values; a missing label of a categorical covariate is a category of its own. `predict_kwargs={'cross_series': True}` forecasts the series without covariates in groups of 16, so their forecasts depend on the other series of the call. Without it, every series is forecast from its own data only, but its forecast can still change slightly with the batch because of numerical precision (around 1e-07 in relative terms on a CPU, up to about 1e-03 on a GPU).
+For each series, columns present in its future `exog` become known covariates spanning `context + horizon`, and columns present only in its `context_exog` become past covariates. Numeric and boolean columns are passed as numbers; any other column is passed as a categorical covariate (its labels as text), which `yhatmodels` encodes per series. `predict_kwargs={'cross_series': True}` forecasts the series without covariates in groups of 16, so their forecasts depend on the other series of the call.
 
 **License**: the weights are licensed under the [Chakra Non-Commercial Model License v1.0](https://huggingface.co/yhatlabs/ChakraTS-OS-10M/blob/main/LICENSE.md) for non-commercial purposes only (such as research, evaluation and benchmarking); loading them raises a `LicenseWarning` with a link to the license. Built with ChakraTS-OS by YHat Labs. Before the first download, `yhatmodels` asks once to accept the license with a yhatlabs.com account (browser, a token in `YHAT_MODELS_TOKEN`, or `yhatmodels accept-license`); the adapter never accepts it on the user's behalf, and weights already in the Hugging Face cache are not checked. In unattended runs (CI, executed notebooks), set `YHATMODELS_NONINTERACTIVE=1` so that a missing acceptance raises a `LicenseNotAcceptedError` at once instead of waiting for the browser.
 
@@ -2847,6 +2850,9 @@ Read this file with `adapters-common.md`, which applies to every adapter: tunabl
 
 - **`model_id`**: starts with `autogluon/chronos-2` or `amazon/chronos-2` (Chronos and Chronos-Bolt checkpoints are not supported)
 - **Covariates**: past and future (`allow_exog=True`)
+- **Missing values**: NaN in the series and in the covariates are treated as missing values
+- **Series with different covariates**: forecast in separate calls (`supports_heterogeneous_covariates=False`; the backend needs the same covariates in every series of a call, so `FoundationModel` calls it once per group of series with the same exog columns). Adding the missing columns filled with NaN is not equivalent: in tests with `chronos-2-small`, two all-NaN columns moved the forecast of a series by 3 to 30 percent of its scale
+- **Series in a batch**: the forecast of a series does not depend on the others (differences of float32 rounding), except with `cross_learning=True`, which shares information between the series of a call
 - **Quantiles**: any value in `(0, 1)`
 
 | Parameter        | Type   | Default  | Description                                                                    |
@@ -2896,6 +2902,7 @@ Read this file with `adapters-common.md`, which applies to every adapter: tunabl
 - **Covariates**: past-only, known-future and categorical (`allow_exog=True`, `supports_past_only_covariates=True`)
 - **Series with different covariates**: each series is forecast with its own covariates (`supports_heterogeneous_covariates=True`)
 - **Series per call**: one (`max_series_per_call=1`; a backend call with several series makes ci-proto forecast them jointly, so `FoundationModel` calls the backend once per series, each with its own length, dates and covariates; the time grows in proportion to the number of series)
+- **Missing values**: NaN in the series and in the numeric covariates are missing values; a missing label of a categorical covariate is a category of its own; infinite values raise a `ValueError` in the backend
 - **Quantiles**: `[0.1, 0.2, ..., 0.9]`; any other level raises a `ValueError`
 - **Point forecast**: median (quantile `0.5`)
 - **Horizon**: no limit
@@ -2909,7 +2916,7 @@ Read this file with `adapters-common.md`, which applies to every adapter: tunabl
 | `device`         | str    | `'auto'` | Device placement: `'auto'` (CUDA when available, otherwise CPU), `'cuda'` or `'cpu'`. The backend takes no device index (`'cuda:1'` raises a `ValueError` when the model is loaded) and does not support MPS: `'mps'` falls back to CPU with a warning. |
 | `revision`       | str    | `None`   | Revision of the Hugging Face repository (a branch, a tag or a commit hash) the weights and the inference settings are downloaded from. `None` uses the latest one; a full commit hash always gives the same weights. |
 
-For each series, columns present in its future `exog` become known covariates spanning `context + horizon`, and columns present only in its `context_exog` become past covariates. Numeric and boolean columns are passed as numbers; any other column is passed as a categorical covariate (its labels as integer codes), which the backend encodes per series. NaN in the series and in the numeric covariates are missing values; a missing label of a categorical covariate is a category of its own; infinite values raise a `ValueError` in the backend. With a `DatetimeIndex`, the backend adds calendar features derived from the dates (such as the hour of the day, the day of the week and a fixed set of holidays); for an index with a time zone they are those of UTC, not of the local time. With the settings published with the weights, the forecasts are not negative when the history has no negative values, and they are rounded to integers, quantiles included, when every observed value is an integer.
+For each series, columns present in its future `exog` become known covariates spanning `context + horizon`, and columns present only in its `context_exog` become past covariates. Numeric and boolean columns are passed as numbers; any other column is passed as a categorical covariate (its labels as integer codes), which the backend encodes per series. With a `DatetimeIndex`, the backend adds calendar features derived from the dates (such as the hour of the day, the day of the week and a fixed set of holidays); for an index with a time zone they are those of UTC, not of the local time. With the settings published with the weights, the forecasts are not negative when the history has no negative values, and they are rounded to integers, quantiles included, when every observed value is an integer.
 
 **Context length and cost**: the repository holds two checkpoints, and the backend chooses between them by the length of the history it receives: the standard one up to 16384 observations and the long-context one above. With the default `context_length` only the standard checkpoint is used. With a larger value, a series with more than 16384 observations is forecast with the long-context checkpoint, which has other weights and is kept in memory together with the standard one. In a backtesting whose series grow past 16384 observations, the first folds use one checkpoint and the last ones the other, so compare models with a `context_length` that keeps every fold on the same side. The time and the memory of a forecast grow with the length of the context: on a laptop with an 8 GB GPU, a forecast of 24 steps of one series takes about 0.4 s with 512 observations, 7 s with 16384 and 15 s with 32768 (about 5 GB of GPU memory; 65536 observations do not fit). ci-proto is meant for a GPU: on the CPU of the same laptop it takes about 3 s with 512 observations and about 85 s with 16384, so lower `context_length` or use a GPU.
 
@@ -2926,6 +2933,7 @@ Read this file with `adapters-common.md`, which applies to every adapter: tunabl
 
 - **`model_id`**: starts with `Salesforce/moirai-2` (Moirai 1.x and Moirai-MoE checkpoints are not supported)
 - **Covariates**: none (`allow_exog=False`)
+- **Missing values**: NaN in the series are accepted by the backend
 - **Quantiles**: `[0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]`
 - **Backend**: `pip install uni2ts "pandas>=2.3"`, then `pip install "numpy>=2" "scipy>=1.13"`: `uni2ts` declares `numpy~=1.26.0` and `scipy~=1.11.3` but works with numpy 2 (ignore the pip conflict message). With uv, one command is enough: `uv pip install skforecast uni2ts --override overrides.txt`, with `numpy>=2` and `scipy>=1.13` in `overrides.txt`. `uni2ts` depends on `gluonts`, which requires pandas 2: installing it in an environment with pandas 3 downgrades pandas to 2.3
 
@@ -2947,6 +2955,8 @@ Read this file with `adapters-common.md`, which applies to every adapter: tunabl
 
 - **`model_id`**: starts with `Synthefy/Nori` (`Synthefy/Nori-Causal`, a causal discovery model, raises a `ValueError`)
 - **Covariates**: known-future (`allow_exog=True`; columns present in both the historical context and the forecast horizon are used as features, covariates without future values are ignored)
+- **Missing values**: the adapter drops from the context the dates with NaN in the series or in its covariates, because the backend rejects them. A series without any complete date raises a `ValueError`, and NaN in the future covariates may be rejected by the backend
+- **Series in a batch**: each series is fitted in context and predicted on its own, with its own covariates, so its forecast does not depend on the others
 - **Quantiles**: any value in `(0, 1)`
 
 | Parameter               | Type   | Default  | Description                                                                                       |
@@ -2971,6 +2981,8 @@ Read this file with `adapters-common.md`, which applies to every adapter: tunabl
 - **`model_id`**: starts with `theforecastingcompany/t0` (the ONNX exports, `t0-*-onnx-*`, raise a `ValueError`; use the PyTorch checkpoint of the same model)
 - **Covariates**: known-future (`allow_exog=True`; historical and known-future values are concatenated into the `[context + horizon]` covariate stream)
 - **Series with different covariates**: forecast in separate calls (`supports_heterogeneous_covariates=False`; `predict` takes the covariates of the batch as one array, so `FoundationModel` calls it once per group of series with the same exog columns)
+- **Missing values**: NaN in the series and in the covariates are treated as missing values, and NaN before the first observation of a series as padding
+- **Series in a batch**: the forecast of a series does not depend on the others, whatever their length (differences of float32 rounding)
 - **Quantiles**: any value in `(0, 1)` (levels between the trained ones are interpolated, levels beyond them are extrapolated; `t0-alpha` is trained on `0.1, 0.25, 0.5, 0.75, 0.9`)
 - **Backend**: `pip install "tfc-t0[torch]>=0.6"` (the PyTorch runtime is the `torch` extra; older versions raise an `ImportError`)
 
@@ -2982,7 +2994,7 @@ Read this file with `adapters-common.md`, which applies to every adapter: tunabl
 | `device_map`     | str    | `'auto'` | Device placement: `'auto'` (CUDA > MPS > CPU), `'cuda'`, `'mps'`, `'cpu'`. |
 | `torch_dtype`    | object | `None`   | Mixed-precision inference: `torch.bfloat16` or `torch.float16` (weights stay in `float32`). |
 
-Point forecasts use the median (quantile `0.5`). Covariates must be numeric; encode categoricals as numbers before passing them. A series with no future exog is forecast without covariates. Series of different lengths are batched together: the NaN before the first observation of a series is read as padding, so its forecast does not depend on the length of the others. Since `tfc-t0` 0.6.1 a covariate whose values are all equal over the context of a series (e.g. a holiday flag with a short `context_length`) is ignored for that series.
+Point forecasts use the median (quantile `0.5`). Covariates must be numeric; encode categoricals as numbers before passing them. A series with no future exog is forecast without covariates. Since `tfc-t0` 0.6.1 a covariate whose values are all equal over the context of a series (e.g. a holiday flag with a short `context_length`) is ignored for that series.
 
 ---
 ### Reference: adapter-tabicl
@@ -2993,6 +3005,9 @@ Read this file with `adapters-common.md`, which applies to every adapter: tunabl
 
 - **`model_id`**: starts with `soda-inria/tabicl`
 - **Covariates**: known-future (`allow_exog=True`; covariates without future values are ignored, see `adapters-common.md`)
+- **Missing values**: the backend drops the dates with NaN in the series, and accepts NaN in the covariates with a warning
+- **Series with different covariates**: forecast in separate calls (`supports_heterogeneous_covariates=False`; the backend needs the same covariates in every series of a call, so `FoundationModel` calls it once per group of series with the same exog columns)
+- **Series in a batch**: the forecast of a series is identical to forecasting it alone
 - **Quantiles**: any value in `(0, 1)`
 
 | Parameter           | Type   | Default  | Description                                                                      |
@@ -3014,6 +3029,8 @@ Read this file with `adapters-common.md`, which applies to every adapter: tunabl
 
 - **`model_id`**: starts with `priorlabs/tabpfn`
 - **Covariates**: known-future (`allow_exog=True`; covariates without future values are ignored, see `adapters-common.md`)
+- **Missing values**: the backend drops the dates with NaN in the series and imputes the NaN of the covariates
+- **Series with different covariates**: forecast together (`supports_heterogeneous_covariates=True`); the backend imputes the columns that a series does not have
 - **Quantiles**: any value in `(0, 1)`
 - **Backend**: `pip install "tabpfn-time-series>=1.3"`. It depends on `gluonts`, which requires pandas 2: installing it in an environment with pandas 3 downgrades pandas to 2.3
 
@@ -3040,6 +3057,8 @@ Read this file with `adapters-common.md`, which applies to every adapter: tunabl
 - **`model_id`**: starts with `h2oai/timeh2o` (`h2oai/timeh2o-v1`, 109M parameters, and `h2oai/timeh2o-v1-tiny`, 6M parameters, which does not use covariates: the backend ignores them with a warning)
 - **Covariates**: known-future, numeric and categorical (`allow_exog=True`, `supports_past_only_covariates=False`)
 - **Series with different covariates**: forecast together (`supports_heterogeneous_covariates=True`; `forecast_many` takes the covariates of each series separately, so `FoundationModel` sends every series in the same call, each with its own length and exog columns; the backend splits them into batches of about `batch_size` rows)
+- **Missing values**: NaN in the series and in the numeric covariates are missing values; infinite values raise a `ValueError`. A numeric covariate that is NaN over the whole context of a series is dropped by the backend
+- **Series in a batch**: the forecast of a series does not depend on the others (differences of float32 rounding)
 - **Quantiles**: any level in `(0, 1)`. The model predicts nine quantiles (`0.1` to `0.9`): levels between them are interpolated, and levels outside `[0.1, 0.9]` are extrapolated with a Gaussian tail
 - **Point forecast**: median (quantile `0.5`)
 - **Backend**: `pip install "h2ofm>=0.43"` (requires Python >= 3.12; versions of `h2ofm` older than 0.43 raise an `ImportError`)
@@ -3054,7 +3073,7 @@ Read this file with `adapters-common.md`, which applies to every adapter: tunabl
 | `batch_size`     | int    | `64`     | Approximate number of rows (targets and covariates) the backend runs at once. It changes speed and memory use, not the forecasts. Lower it if the GPU runs out of memory; the default of h2ofm (256) does not fit in 8 GB with series of thousands of observations. |
 | `predict_kwargs` | dict   | `None`   | Extra arguments passed to `forecast_many` (e.g. `patch_ensemble`, default `True`, `clip_nonnegative` and `snap_integer`, default `False`). `contexts`, `horizon`, `past_covariates`, `future_covariates`, `quantile_levels` and `context_length` are set by the adapter and rejected. |
 
-For each series, columns present in its future `exog` become future covariates spanning `context + horizon`; columns present only in its `context_exog` are ignored (see `adapters-common.md`). Numeric and boolean columns are passed as numbers (booleans as 0 and 1). String and categorical columns are passed as labels, which h2ofm encodes against the history of each series; to get that encoding for a boolean column, convert it to text (`.astype(str)`). NaN in the series and in numeric covariates is a missing value; infinite values raise a `ValueError`. Series of different lengths are forecast in the same call without padding. With future covariates, the first steps of the forecast also depend on `steps`, so do not compare backtests with a different `steps` step by step.
+For each series, columns present in its future `exog` become future covariates spanning `context + horizon`; columns present only in its `context_exog` are ignored (see `adapters-common.md`). Numeric and boolean columns are passed as numbers (booleans as 0 and 1). String and categorical columns are passed as labels, which h2ofm encodes against the history of each series; to get that encoding for a boolean column, convert it to text (`.astype(str)`). Series of different lengths are forecast in the same call without padding. With future covariates, the first steps of the forecast also depend on `steps`, so do not compare backtests with a different `steps` step by step.
 
 A known covariate that is constant over the context and changes over the horizon (a price, or a 0/1 indicator that is 0 over the whole context) can make the prediction intervals very wide. The adapter issues a `FeatureOutOfRangeWarning` naming the series and columns (not with the tiny checkpoint); use a `context_length` that includes earlier changes of the column, or remove the column. Future values outside what the context contains, without the context being constant, raise no warning: check them with a `RangeDriftDetector` fitted on the context window.
 
@@ -3071,6 +3090,7 @@ Read this file with `adapters-common.md`, which applies to every adapter: tunabl
 
 - **`model_id`**: starts with `google/timesfm-2.5` (only `google/timesfm-2.5-200m-pytorch` loads; the `-flax` and `-transformers` repositories raise a `ValueError`)
 - **Covariates**: none, `exog` is ignored (`allow_exog=False`, `supports_past_only_covariates=False`; `supports_heterogeneous_covariates=True` because, without covariates, all the series go in the same call)
+- **Missing values**: NaN in the series are linearly interpolated by the backend, and NaN at the start are trimmed
 - **Quantiles**: `[0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]`
 - **Point forecast**: median (quantile `0.5`)
 
@@ -3094,6 +3114,8 @@ Read this file with `adapters-common.md`, which applies to every adapter: tunabl
 - **`model_id`**: starts with `google/timesfm-3.0`
 - **Covariates**: past-only and known-future; they must be numeric, encode categoricals as numbers (`allow_exog=True`, `supports_past_only_covariates=True`)
 - **Series with different covariates**: forecast in separate calls (`supports_heterogeneous_covariates=False`; `predict_batch` stacks the covariate arrays of the batch, so `FoundationModel` calls it once per group of series with the same exog columns)
+- **Missing values**: NaN in the series and in the covariates are linearly interpolated by the backend; NaN at the start of a series are trimmed, with the covariates of those dates
+- **Series in a batch**: with covariates, the forecast of a short series changes slightly when it shares a call with longer ones, because the backend pads it (about 2 percent of its scale in a test with series of 30 and 91 observations); without covariates the effect is negligible
 - **Quantiles**: `[0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]`
 - **Point forecast**: median (quantile `0.5`)
 
@@ -3105,7 +3127,7 @@ Read this file with `adapters-common.md`, which applies to every adapter: tunabl
 | `device`         | str    | `'auto'` | Device placement: `'auto'` (CUDA > MPS > CPU), `'cuda'`, `'mps'`, `'cpu'`. |
 | `predict_kwargs` | dict   | `None`   | Extra arguments passed to `predict_batch` (e.g. `use_znorm`, `make_positive`). |
 
-There is no compile step and no horizon ceiling. For each series, columns present in its future `exog` become known-future covariates spanning `context + horizon`; columns present only in its `context_exog` become past-only covariates. Each series is sent to the model with its own columns: series with the same set of past-only and known-future columns share one `predict_batch` call, series with different columns are forecast in separate calls, so a series' forecast never depends on the exog of the other series in the batch (`predict(levels=[x])` equals `predict()` filtered to `x`). Covariates must be numeric; encode categoricals as numbers before passing them.
+There is no compile step and no horizon ceiling. For each series, columns present in its future `exog` become known-future covariates spanning `context + horizon`; columns present only in its `context_exog` become past-only covariates. Each series is sent to the model with its own columns: series with the same set of past-only and known-future columns share one `predict_batch` call, series with different columns are forecast in separate calls. Covariates must be numeric; encode categoricals as numbers before passing them.
 
 **Non-commercial license**: TimesFM 3.0 weights are released under a non-commercial license; loading them raises a `LicenseWarning` naming the license and a link to the model card.
 
@@ -3119,6 +3141,8 @@ Read this file with `adapters-common.md`, which applies to every adapter: tunabl
 - **`model_id`**: starts with `mistralai/Timestral` (`Timestral-5M`, `Timestral-28M`, `Timestral-123M`, `Timestral-209M`)
 - **Covariates**: past-only, known-future and categorical (`allow_exog=True`, `supports_past_only_covariates=True`)
 - **Series with different covariates**: forecast in separate calls (`supports_heterogeneous_covariates=False`; `forecast` takes the covariates of the batch as one array, so `FoundationModel` calls it once per group of series with the same exog columns, in calls of at most `max_series_per_call=50` series)
+- **Missing values**: NaN in the series and in the numeric covariates are missing values
+- **Series in a batch**: the forecast of a series does not depend on the others (relative differences below 1e-4 in tests with `Timestral-28M`)
 - **Quantiles**: `[0.01, 0.05, 0.1, 0.15, ..., 0.9, 0.95, 0.99]` (21 levels); other levels raise a `ValueError`
 - **Point forecast**: median (quantile `0.5`)
 - **Backend**: `pip install "timestral @ git+https://github.com/mistralai/timestral.git"` (not on PyPI yet)
@@ -3131,7 +3155,7 @@ Read this file with `adapters-common.md`, which applies to every adapter: tunabl
 | `device`         | str    | `'auto'` | Device placement: `'auto'` (CUDA > MPS > CPU), `'cuda'`, `'cpu'`. MPS is not supported by timestral: `'mps'` (or `'auto'` on Apple Silicon without CUDA) falls back to CPU with a warning. |
 | `predict_kwargs` | dict   | `None`   | Extra arguments passed to `forecast` (`symmetric_averaging`, default `True`, and `clip_nonnegative`, default `True`). |
 
-For each series, columns present in its future `exog` become known covariates spanning `context + horizon`, and columns present only in its `context_exog` become past covariates. Numeric and boolean columns are passed as numeric covariates; any other column is passed as a categorical covariate (the adapter maps its labels to integer codes per series). Series of different lengths are left-padded with NaN by `FoundationModel`, which Timestral treats as missing values.
+For each series, columns present in its future `exog` become known covariates spanning `context + horizon`, and columns present only in its `context_exog` become past covariates. Numeric and boolean columns are passed as numeric covariates; any other column is passed as a categorical covariate (the adapter maps its labels to integer codes per series).
 
 Known issue ([mistralai/timestral#7](https://github.com/mistralai/timestral/issues/7)): a known covariate that is constant over the context and changes over the horizon (a price, or a 0/1 indicator that is 0 over the whole context) can make the upper quantiles, and sometimes the median, very large. The adapter issues a `FeatureOutOfRangeWarning` naming the series and columns; setting the historical values of those columns to NaN avoids it. `predict_kwargs={'symmetric_averaging': False}` is not a general fix. With known covariates, the first steps of the forecast also depend on `steps`, so do not compare backtests with a different `steps` step by step. Future values outside what the context contains, without the context being constant, raise no warning: check them with a `RangeDriftDetector` fitted on the context window.
 
@@ -3147,6 +3171,8 @@ Read this file with `adapters-common.md`, which applies to every adapter: tunabl
 - **`model_id`**: starts with `NX-AI/TiRex-2` (it also covers `NX-AI/TiRex-2-gifteval-zs`, `NX-AI/TiRex-2-gifteval-pretrain` and `NX-AI/TiRex-2-fevbench`, checkpoints released to evaluate on benchmarks without overlap with their pretraining data; the two gifteval checkpoints accept `context_length` up to 8192 and forecast up to 928 steps)
 - **Covariates**: past-only and known-future, numeric (`allow_exog=True`, `supports_past_only_covariates=True`)
 - **Series with different covariates**: forecast together (`supports_heterogeneous_covariates=True`; each series is passed as its own `TimeseriesType` with its own covariates, so `FoundationModel` sends every series in the same call, in calls of at most `max_series_per_call=64` series: the backend mixes the variates of all the series of a call in one attention, so its memory grows faster than linearly with the size of the call)
+- **Missing values**: NaN in the series and in the numeric covariates are missing values, which the backend masks
+- **Series in a batch**: the forecast of a series does not depend on the others (relative differences of about 1e-5, from numerical precision)
 - **Quantiles**: `[0.1, 0.2, ..., 0.9]`; other levels raise a `ValueError`
 - **Point forecast**: median (quantile `0.5`)
 - **Horizon**: at most `future_len` steps, read from the loaded checkpoint (320 for `NX-AI/TiRex-2` and `NX-AI/TiRex-2-fevbench`, 928 for the gifteval checkpoints). A longer `steps` raises a `ValueError`, because the backend would return a shorter forecast with only a log warning.
@@ -3160,7 +3186,7 @@ Read this file with `adapters-common.md`, which applies to every adapter: tunabl
 | `device`         | str    | `'auto'` | Device placement: `'auto'` (CUDA > MPS > CPU), or exactly `'cuda'`, `'mps'` or `'cpu'` (the backend does not accept a device index such as `'cuda:1'`). |
 | `predict_kwargs` | dict   | `None`   | Extra arguments passed to `forecast` (e.g. `tta_sign_flip=True` for sign-flip test-time augmentation, which roughly doubles the inference cost). `timeseries`, `prediction_length`, `output_type`, `yield_per_batch` and `return_inference_time` are set by the adapter and rejected. |
 
-For each series, columns present in its future `exog` become future covariates spanning `context + horizon`, and columns present only in its `context_exog` become past covariates. Covariates must be numeric; encode categoricals as numbers before passing them. The backend left-pads series of different lengths and masks NaN in the context itself.
+For each series, columns present in its future `exog` become future covariates spanning `context + horizon`, and columns present only in its `context_exog` become past covariates. Covariates must be numeric; encode categoricals as numbers before passing them.
 
 **License**: Apache-2.0, so loading the weights raises no `LicenseWarning`.
 
@@ -3175,6 +3201,9 @@ Read this file with `adapters-common.md`, which applies to every adapter: tunabl
 - **Backend**: `tsicl>=0.3.0` (Python >= 3.12, torch < 2.10). An older `tsicl` raises an `ImportError` with the upgrade command when the model is loaded. Installing it can downgrade numpy, pandas and numba, so a separate environment is recommended.
 - **Covariates**: past and future, mirroring `ChronosAdapter`'s `past_covariates`/`future_covariates` format (`allow_exog=True`)
 - **Past-only covariates**: supported by the default checkpoint (`supports_past_only_covariates=True`). `'tsicl-v1.ckpt'` ignores the historical columns without future values, also when they are declared in `past_only_exog`, without a warning: the forecast is the same as without them.
+- **Missing values**: NaN in the series and in the covariates are accepted by the backend
+- **Series with different covariates**: forecast in separate calls (`supports_heterogeneous_covariates=False`; the backend needs the same covariates in every series of a call, so `FoundationModel` calls it once per group of series with the same exog columns)
+- **Series in a batch**: the forecast of a series does not depend on the others (differences of float32 rounding)
 - **Quantiles**: subset of a 0.01 grid in `[0.01, 0.99]` (e.g. `0.05`, `0.5`, `0.37`); other levels raise a `ValueError`
 - **Horizon**: no limit. Above 720 steps (672 with `'tsicl-v1.ckpt'`) the backend chains several passes.
 

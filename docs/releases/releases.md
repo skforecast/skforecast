@@ -194,6 +194,8 @@ The main changes in this release are:
 
 + New page [Benchmark of foundation models](../user_guides/foundation-models-benchmark.md) in the user guides: every supported foundation model measured with the same code on 32 cases of public datasets and on series published after the models, with its error relative to the seasonal naive forecast, its time, and LightGBM, AutoARIMA and AutoETS on the same cases. It replaces the comparison of the models on one dataset of the user guide.
 
++ The user guide [Foundation models with series of different lengths, exogenous variables and missing values](../user_guides/foundation-forecasting-with-heterogeneous-series.ipynb) has been rewritten around what happens with each kind of series. What depends on the model, such as how it treats missing values, is now in [Supported foundation models](../user_guides/foundation-models-catalog.md).
+
 + In the API reference, the adapter of each foundation model (<code>[ChronosAdapter]</code>, <code>[TimesFM3Adapter]</code>, <code>[TiRex2Adapter]</code>...) has its own page, and the page of <code>[FoundationModel]</code> lists them with the `model_id` each one handles.
 
 + New page [pandas 2 and pandas 3](../faq/pandas-2-and-pandas-3.md) in the FAQ with the differences that pandas 3 brings to skforecast (text dtype, dates in microseconds, time zones, read-only arrays, saving forecasters) and how to write code that works with both versions. ([#1510](https://github.com/skforecast/skforecast/pull/1510))
