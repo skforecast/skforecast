@@ -664,6 +664,69 @@ def test_output_grid_search_forecaster_multiseries_one_step_ahead_ForecasterDire
     pd.testing.assert_frame_equal(results, expected_results)
 
 
+def test_output_grid_search_forecaster_multiseries_one_step_ahead_categorical_params_of_estimator_in_param_grid():
+    """
+    Test output of grid_search_forecaster_multiseries with OneStepAheadFold
+    when the forecaster has `categorical_features=None` and `param_grid`
+    includes the categorical parameter of the estimator (`categorical_features`
+    of HistGradientBoosting). The forecaster configures nothing, so each
+    candidate must be evaluated with its own value. The expected metrics are
+    the ones of `backtesting_forecaster_multiseries` with `steps=1` and
+    `refit=False`.
+    """
+    series = pd.DataFrame(
+        {'l1': y_cat_effect.to_numpy(), 'l2': y_cat_effect.to_numpy()[::-1]},
+        index=y_cat_effect.index
+    )
+    exog_codes = (
+        exog_cat_effect['exog_cat'].cat.codes.astype(float).to_frame('exog_codes')
+    )
+    forecaster = ForecasterDirectMultiVariate(
+        estimator            = HistGradientBoostingRegressor(
+                                   max_iter=10, max_depth=2, min_samples_leaf=3,
+                                   learning_rate=0.3, random_state=123
+                               ),
+        level                = 'l1',
+        lags                 = 3,
+        steps                = 1,
+        categorical_features = None
+    )
+    cv = OneStepAheadFold(initial_train_size=40)
+
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore')
+        results = grid_search_forecaster_multiseries(
+            forecaster    = forecaster,
+            series        = series,
+            exog          = exog_codes,
+            cv            = cv,
+            param_grid    = {'categorical_features': [None, [6]]},
+            metric        = 'mean_absolute_error',
+            return_best   = False,
+            verbose       = False,
+            show_progress = False
+        )
+
+    expected_results = pd.DataFrame(
+        {
+            "levels": [['l1'], ['l1']],
+            "lags": [[1, 2, 3], [1, 2, 3]],
+            "lags_label": [[1, 2, 3], [1, 2, 3]],
+            "params": [
+                {'categorical_features': [6]}, {'categorical_features': None}
+            ],
+            "mean_absolute_error": np.array(
+                [1.7525082708447246, 2.104037750474501]
+            ),
+            "n_evaluated": [20, 20],
+            "categorical_features": [[6], None],
+        },
+        index=pd.RangeIndex(start=0, stop=2, step=1),
+    )
+
+    pd.testing.assert_frame_equal(results, expected_results)
+
+
 def test_output_grid_search_forecaster_multiseries_ForecasterRecursiveMultiSeries_one_step_ahead_input_is_dict():
     """
     Test output of grid_search_forecaster_multiseries when series and exog are dictionaries,

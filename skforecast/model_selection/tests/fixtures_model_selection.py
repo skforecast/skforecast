@@ -735,7 +735,8 @@ y_intermittent = pd.Series(
 
 
 # Series driven by a categorical exog whose effect is not ordered by its
-# categories, so a tree estimator that reads it as numeric fits worse.
+# categories, so a tree estimator gives other predictions when it reads it
+# as numeric.
 # rng = np.random.default_rng(123)
 # codes = rng.permutation(np.arange(60) % 4)
 # y_cat_effect = np.array([5., -3., 9., 0.])[codes] + rng.normal(0, 0.3, 60)

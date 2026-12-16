@@ -594,12 +594,17 @@ def _evaluate_grid_hyperparameters(
                     continue
                 try:
                     forecaster_search.set_params(params)
-                    if cv_name == 'OneStepAheadFold':
+                    if (
+                        cv_name == 'OneStepAheadFold'
+                        and forecaster_search.categorical_features is not None
+                    ):
                         # NOTE: The split configures the categorical features of
                         # the estimator through `set_params`, and the `set_params`
                         # of the forecaster replaces the estimators of
                         # `ForecasterDirect` and `ForecasterDirectMultiVariate`
-                        # with clones without that configuration.
+                        # with clones without that configuration. With
+                        # `categorical_features=None` the split configures
+                        # nothing, and the candidates can set those parameters.
                         _restore_estimator_categorical_set_params(
                             forecaster_search, estimator_cat_params
                         )
@@ -1843,7 +1848,10 @@ def _evaluate_grid_hyperparameters_multiseries(
                     continue
                 try:
                     forecaster_search.set_params(params)
-                    if cv_name == 'OneStepAheadFold':
+                    if (
+                        cv_name == 'OneStepAheadFold'
+                        and forecaster_search.categorical_features is not None
+                    ):
                         # NOTE: Same restore of the categorical configuration
                         # as in grid search.
                         _restore_estimator_categorical_set_params(
