@@ -305,7 +305,7 @@ tags `v2.3.2` y `v3.0.0` en GitHub):
 - Exige `torch>=2.7` (antes 2.2) y `transformers>=5.0` (antes `>=4.41`).
 - Las notas solo anuncian Chronos-3 (`amazon/chronos-3-*`, con `Chronos3Pipeline`).
   `ChronosAdapter` solo sirve `amazon/chronos-2` y `autogluon/chronos-2`: Chronos-3 tiene
-  adaptador y fila propios (`Chronos3Adapter`, FOUND-chronos3) y el plan no lo trata.
+  adaptador y fila propios (`Chronos3Adapter`, FOUND-chronos3, hecho en #1613) y el plan no lo trata.
 - En Chronos-2 no cambian las firmas de `predict` ni de `predict_quantiles`, ni
   `_stack_covariate`, ni la formación de lotes.
 - `BaseChronosPipeline.from_pretrained` ya no traduce `torch_dtype` a `dtype`. El
@@ -327,7 +327,7 @@ tags `v2.3.2` y `v3.0.0` en GitHub):
 | CHR-P7 (con CHR-V3) | Textos de Chronos-2 en la guía, docstrings, skills y `llms-base.txt` | vigente | #1480 no tocó ninguno. El comando de instalación depende de D12 | |
 | CHR-P8 | Tests nuevos y `ValueError` para los `predict_kwargs` que gestiona el adaptador | vigente con cambios | Sigue sin validación (`_chronos.py:195`, `:246`, `:351`). El patrón (`_reserved_predict_kwargs` y `_validate_predict_kwargs`) lo usan ya 5 adaptadores | Solapa con FOUND-adapter-helpers (candidato 2): sería otra copia de `_validate_predict_kwargs` |
 | (nuevo, sin id) | `torch_dtype` con `chronos-forecasting` 3.0.0 | probado el 2026-12-15, no falla | Ver arriba. CHR-F15 ("acepta los dos nombres, sin impacto") sigue valiendo mientras transformers acepte `torch_dtype` | No necesita fila propia |
-| (nuevo, sin id) | Chronos-3 | fila propia | Es una funcionalidad, no una alineación: adaptador propio, `Chronos3Adapter` | FOUND-chronos3 |
+| (nuevo, sin id) | Chronos-3 | fila propia | Es una funcionalidad, no una alineación: adaptador propio, `Chronos3Adapter` | FOUND-chronos3 (hecho, #1613) |
 
 Otras referencias desfasadas del plan 05: la sección 1 y "Antes de empezar" solo prevén
 "2.3.x o 2.4", no una versión mayor; los "2 commits sin publicar" ya están en 3.0.0; el
@@ -489,7 +489,7 @@ Propuestas, por valorar. El triaje no crea ninguna fila.
 | Qué | De dónde sale | Por qué |
 |---|---|---|
 | Error cuando la ventana de contexto no tiene ningún valor observado | 3.1 del plan 02 (D11) | Es la única propuesta de prioridad alta del plan 02 (valores sin sentido o ceros en seis backends, medido el 2026-12-09), se publica sola y solo espera a D11. El plan revisado ya le da rama propia (`fix/foundation-all-nan-context`); falta decidir si también fila propia |
-| Soporte de Chronos-3 | Hallazgo nuevo del plan 05 | Funcionalidad nueva (otro pipeline y otros ids), no una alineación. Ya tiene fila: FOUND-chronos3 |
+| Soporte de Chronos-3 | Hallazgo nuevo del plan 05 | Funcionalidad nueva (otro pipeline y otros ids), no una alineación. Hecho en #1613 (FOUND-chronos3) |
 | El run programado del CI de compatibilidad informa "no result" (#1578) | Sección 3.6 del plan 10 | Ya ocurre, no depende de ningún plan y mantiene abierta la issue automática. Hoy solo lo roza FOUND-ci-ideas, de prioridad P4 |
 | `stacklevel` dinámico en `_warn_if_non_commercial` y `_resolve_torch_device` | 3.5 del plan 02 | No hace falta fila nueva: es candidata a pasar a MAINT-warnings-stacklevel, con otra prioridad que el plan 02 |
 

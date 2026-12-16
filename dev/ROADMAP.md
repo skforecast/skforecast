@@ -150,8 +150,7 @@ publicada (P1.1 de la sección 11) y hay que pasar `/release-note consolidate`.
 | FOUND-context-length-reload | Comprobar si TabICL y TabPFN-TS recargan pesos al cambiar `context_length` (hoy descartan el modelo) y, si es caro, no recargarlos, como FOUND-timesfm25-recompile (#1597, sección 13) | P3 | | S | No empezado. Sin medir. Prioridad propuesta, por valorar | |
 | FOUND-timesfm25-user-compile | TimesFM 2.5 con un modelo que el usuario pasa ya compilado: recompilar cuando su `forecast_config` no coincide con `context_length` y `forecast_config_kwargs`. Hoy un adaptador nuevo (un clon, o `set_model` tras cargar) usa la compilación del usuario si cubre `steps` | P3 (propuesta, por valorar) | | S | No empezado. Propuesta, por valorar: Joaquín lo dejó fuera de #1612 (2026-12-15). Hoy está documentado y fijado por un test | [detalle](roadmap_detalle/FOUND-timesfm25-user-compile.md) |
 | FOUND-plan-04 | TimesFM 2.5 y 3: helper de import, `timesfm>=3.0`, quitar `_TimesFMCompat`, "media" por "mediana", `padding_mode`, kwargs reservados | P3 | | S a M | No empezado. #1598 corrigió "media" por "mediana" salvo un comentario (T25-P2), y los dos adaptadores devuelven el punto junto a los cuantiles. Los kwargs reservados (T25-P4) solapan con FOUND-adapter-helpers | FAR `04_timesfm.md`; `TRIAJE.md` §4 |
-| FOUND-plan-05 | Chronos-2: mínimo `>=2.2`, contrato `cross_learning`, `pd.Categorical` numérica, `device_map` | P3 | | S a M | No empezado. Falta decidir el mínimo (D12). El mensaje del `ImportError` (CHR-P2) va en FOUND-chronos3. Los kwargs reservados (CHR-P8) solapan con FOUND-adapter-helpers | FAR `05_chronos.md`; `TRIAJE.md` §5 |
-| FOUND-chronos3 | Soporte de Chronos-3 (`amazon/chronos-3-*`, cinco tamaños, Apache-2.0) con `Chronos3Adapter`, subclase de `ChronosAdapter` que exige `chronos-forecasting>=3.0` | P3 | | S | En revisión en #1613 (2026-12-16); `foundation-backends.yml` pasa en la rama (15 de 15). Faltan, en la rama de guías, la página de API, el catálogo y el benchmark | [detalle](roadmap_detalle/FOUND-chronos3.md) |
+| FOUND-plan-05 | Chronos-2: mínimo `>=2.2`, contrato `cross_learning`, `pd.Categorical` numérica, `device_map` | P3 | | S a M | No empezado. Falta decidir el mínimo (D12). El mensaje del `ImportError` (CHR-P2) está hecho en #1613. Los kwargs reservados (CHR-P8) solapan con FOUND-adapter-helpers | FAR `05_chronos.md`; `TRIAJE.md` §5 |
 | FOUND-model-family-check | `FoundationModel` acepta en `model`, sin avisar, un objeto o una carpeta local de otra familia del mismo backend (Chronos-3 con `model_id` de Chronos-2 y al revés) y predice con la etiqueta y el `context_length` de `model_id`. `_check_model_repo` solo mira repositorios del Hub | P3 (propuesta, por valorar) | | S | No empezado. Propuesta, por valorar: Joaquín lo dejó fuera de FOUND-chronos3 (2026-12-15) | |
 | FOUND-representative-model-id | Renombrar `default_model_id` a `representative_model_id` (atributo de los adaptadores, campo de `FoundationModelInfo` y columna de `list_adapters`): el nombre sugiere que `FoundationModel` carga ese modelo por defecto, y `model_id` siempre es obligatorio | P3 (propuesta, por valorar) | | S | No empezado. Nombre decidido por Joaquín (2026-12-16); falta decidir si el nombre viejo queda como alias deprecado | [detalle](roadmap_detalle/FOUND-representative-model-id.md) |
 | FOUND-plan-06 | Moirai-2: `uni2ts>=2.0`, guarda de cuantiles, `stacklevel` de MPS | P3 | | S a M | No empezado. La documentación de instalación se hizo en #1500, y la parte de `context_length` de MOI-P2 en #1601; `device` sigue descartando el módulo, que puede estar compartido. El `stacklevel` solapa con MAINT-warnings-stacklevel | FAR `06_moirai.md`; `TRIAJE.md` §6 |
@@ -334,7 +333,7 @@ publicada (P1.1 de la sección 11) y hay que pasar `/release-note consolidate`.
 | DOC-analytics-review | Sesión de revisión, con Fable (modelo de Claude), de los datos de Google Analytics y Search Console de skforecast.org, para ver qué conclusiones se sacan para la documentación: qué páginas y consultas traen el tráfico y qué conviene proteger o mejorar | P3 | | S | Pendiente, pedida por Javier el 2026-12-04; prioridad propuesta, por valorar. El detalle tiene un primer análisis (2026-12-05) y los datos que faltan | [detalle](roadmap_detalle/DOC-analytics-review.md) |
 | DOC-old-versions-followup | Lo que queda tras DOC-old-versions-canonical (#1575) y el `_redirects` de Netlify: comparar Search Console el 2027-01-03 y el 2027-01-31 con la exportación previa; valorar con Analytics reglas para la documentación sin versión de la raíz (`/api/`, `/guides/`) y más entradas en `RENAMED`; el banner de las versiones antiguas dice "unstable development version" | P3 | | S | Propuesta del 2026-12-06, por valorar | [#1575](https://github.com/skforecast/skforecast/pull/1575); [#1576](https://github.com/skforecast/skforecast/pull/1576) |
 | DOC-notebook-img-redo | Rehacer las imágenes que DOC-notebook-img-alt dejó anotadas: los dos diagramas de bootstrapping (3,4 y 3,2 MB, y una fórmula sin el acento circunflejo), el GIF de backtesting de la guía de foundation, la gráfica de tiempos por longitud de contexto y la leyenda del GIF de CRPS | P3 | | S | Propuesta del 2026-12-09, por valorar (Javier pidió apuntarla). Sin empezar | [detalle](roadmap_detalle/DOC-notebook-img-redo.md) |
-| DOC-foundation-api-split | Dividir `api/FoundationModel` en una página por adaptador: con 14 pesa 1,82 MB, cada adaptador suma unos 100 KB y Googlebot solo lee los primeros 2 MB de una página. `FoundationModel` conserva su URL, con una tabla de enlaces a los adaptadores | P3 | | S | Sin empezar. Entra antes de publicar la 0.28.0 (Javier, 2026-12-11), después de fusionar `docs/foundation-user-guides-restructure` | [detalle](roadmap_detalle/DOC-foundation-api-split.md) |
+| DOC-foundation-api-split | Dividir `api/FoundationModel` en una página por adaptador: con 15 adaptadores pasa de 2 MiB y Googlebot solo lee los primeros 2 MB de una página. `FoundationModel` conserva su URL, con una tabla de enlaces a los adaptadores | P3 | | S | Hecho en la rama `docs/foundation-user-guides-restructure`, sin PR; falta la página de `Chronos3Adapter` (#1613). Entra antes de publicar la 0.28.0 (Javier, 2026-12-11) | [detalle](roadmap_detalle/DOC-foundation-api-split.md) |
 | ISSUE-1131 | Exógenas as-of. FOUND-past-only-exog (#1591) cubre la parte foundation; #1476 (guía de exógenas pronosticadas, Refs #1131) está abierta | P3 | D-1131 | L | Decisión pendiente D-1131 (alcance del resto) | [#1131](https://github.com/skforecast/skforecast/issues/1131); #1476 |
 | FE-splitter-export | Exportar `TimeSeriesSplitter` en `skforecast.experimental`: hoy `skforecast/experimental/__init__.py` está vacío y la clase solo se importa del módulo privado (`from skforecast.experimental._splitter import TimeSeriesSplitter`), que es lo que muestran el ejemplo de su docstring (desde DOC-028-review) y `docs/api/experimental.md` | P3 | | XS | Propuesta, por decidir: exportarla la hace API pública con bugs abiertos (BUG-splitter-positional-cuts, BUG-splitter-pandas2-dst-union); mejor después de ellos. Al hacerlo: el import en `tools/ai/llms-base.txt` (`--check` lo compara con el `__init__.py`), el ejemplo del docstring, `docs/api/experimental.md` y la nota de versión | REV28 §7 (punto 18); plan de DOC-028-review |
 | MAINT-save-versions | Guardar en `save_forecaster` las versiones de pandas, numpy, scikit-learn y Python y avisar en `load_forecaster` solo si cambia una versión mayor | P3 | | S | Propuesta. Sin atributos nuevos obligatorios | P3 §12 |
@@ -452,9 +451,9 @@ MAINT-bench-pandas3 ya no espera por ellos.
 publicar y después de fusionar la rama `docs/foundation-user-guides-restructure`, que toca
 las mismas páginas.
 
-**Añadido el 2026-12-15 (Joaquín):** FOUND-chronos3 entra en esta versión, con una PR de
-código contra `0.28.x`; la página de API, el catálogo y el benchmark del adaptador van en
-la rama `docs/foundation-user-guides-restructure`. Que del resto de lo pendiente de
+**Añadido el 2026-12-15 (Joaquín):** FOUND-chronos3 entra en esta versión y está hecho
+(#1613); la página de API, el catálogo y el benchmark del adaptador van en la rama
+`docs/foundation-user-guides-restructure` (DOC-foundation-api-split). Que del resto de lo pendiente de
 foundation no entre nada más en la 0.28.0 es una propuesta, por valorar.
 
 **Aplazado el 2026-12-01 (Joaquín):** MAINT-pandas3-final-crossenv, el A/B de las
@@ -529,9 +528,8 @@ orden de la subsección "Rendimiento y numpy interno".
   (#1589) están hechos. Quedan, cada uno tras sus decisiones de D-FAR, 04, 05, 06 y 09
   en cualquier orden, y 07 antes de 08 (MAINT-numpy-timedelta-warning
   puede ir antes, por separado, y 07 lo da por hecho); al final, FOUND-plan-10-rerun. FOUND-plan-10-ci es independiente.
-  FOUND-chronos3 no depende de FOUND-plan-05: Chronos-3 exige `chronos-forecasting>=3.0`
-  y Chronos-2 no. De ese plan se lleva solo el mensaje del `ImportError` y la llamada al
-  helper de versión (parte de CHR-P2).
+  FOUND-chronos3 está hecho (#1613) y se llevó de FOUND-plan-05 el mensaje del
+  `ImportError` y la llamada al helper de versión (parte de CHR-P2).
   Cada adaptador tiene su módulo en `foundation/_adapters/` (FOUND-adapters-split, #1585),
   así que cada plan toca solo el suyo. Tres scripts de
   `dev/foundation_adapters_review/evidence/` sustituyen un nombre en
@@ -1360,6 +1358,21 @@ Se vacía al publicar la 0.28.0. Todo fusionado en `0.28.x`.
   al volver a guardarlo pierde el modelo sin aviso. El workflow de backends pasa con los
   14 adaptadores sobre la rama de #1612, con el smoke test nuevo (2026-12-15). Lo que
   queda: FOUND-skops, FOUND-timesfm25-user-compile y DOC-foundation-custom-model.
+- FOUND-chronos3: #1613. `Chronos3Adapter`, subclase de `ChronosAdapter` registrada para
+  `amazon/chronos-3` (los cinco tamaños y el alias `amazon/chronos-3`, que es `-base`),
+  exige `chronos-forecasting>=3.0` (con la 2.x, el primer `predict` da un `ImportError` que
+  pide actualizar), usa `context_length=32768` y `cross_learning=False` por defecto y no
+  cambia ningún valor por defecto del backend: los posprocesos de Chronos-3
+  (`snap_integers`, `clip_nonnegative`, `symmetric_averaging`, `context_upsampling`) se
+  documentan y se desactivan con `predict_kwargs`. `ChronosAdapter` llama al helper de
+  versión y su `ImportError` entrecomilla el comando (parte de CHR-P2); Chronos-2 sigue sin
+  mínimo y predice igual, bit a bit en CPU. La predicción coincide con la llamada directa al
+  backend (diferencia 0,0 con `tiny`, `mini`, `small` y el alias), y en CUDA, sin
+  `torch_dtype`, la mayoría de los pesos quedan en float16 (en torno a 5e-5 relativo frente
+  a CPU). El workflow de backends pasa con las 15 entradas sobre la rama de #1613
+  (2026-12-16). Sin comprobar: MPS, `large` y Chronos-2 con `chronos-forecasting` 2.2.x. Lo
+  que queda: la página de API, el catálogo y el benchmark del adaptador
+  (DOC-foundation-api-split), FOUND-model-family-check y FOUND-representative-model-id.
 
 ---
 

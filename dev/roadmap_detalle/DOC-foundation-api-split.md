@@ -4,7 +4,7 @@ Detalle de la fila DOC-foundation-api-split de [`dev/ROADMAP.md`](../ROADMAP.md)
 La prioridad, lo que requiere y el orden están en la fila. Este fichero se borra con la PR
 que cierre la fila.
 
-## Estado vigente (2026-12-11)
+## Estado vigente (2026-12-16)
 
 - **Qué es**: la página `docs/api/FoundationModel.md` documenta `FoundationModel`, los 14
   adaptadores, `get_model_info`, `list_adapters` y `FoundationModelInfo`. Se divide en una
@@ -30,6 +30,19 @@ que cierre la fila.
   Con dos adaptadores más la página pasa de 2 MB. Sin el código fuente
   (`show_source: false`) quedaría en unos 1,2 MB y volvería a pasar con unos once
   adaptadores más: aplaza el problema, no lo resuelve.
+- **Chronos-3** (#1613): `Chronos3Adapter` no tiene entrada en `api/FoundationModel.md`.
+  Medido el 2026-12-15 con `mkdocs build` (mkdocs 1.6.1, mkdocstrings 1.0.7,
+  mkdocstrings-python 2.0.9), la página pesa 2.057.015 bytes (1,96 MiB) con 14 adaptadores,
+  2.117.918 (2,02 MiB) con la entrada de `Chronos3Adapter` y 2.169.356 (2,07 MiB) si además
+  muestra los métodos heredados; el límite son 2.097.152 bytes. En la rama
+  `docs/foundation-user-guides-restructure`, al fusionar `0.28.x`, faltan
+  `docs/api/adapters/chronos3.md` y su entrada en `mkdocs.yml`, la entrada del catálogo de
+  modelos (`model_ids` con los cinco tamaños), su título en `page_meta.yml`, un resultado o
+  una línea de no medido en el benchmark de foundation, y decidir si la página muestra los
+  métodos heredados (`inherited_members`): `Chronos3Adapter` hereda `fit`, `predict`,
+  `get_params` y `set_params` de `ChronosAdapter`. Hasta entonces el enlace
+  `[Chronos3Adapter]` de `docs/releases/releases.md` apunta a `api/FoundationModel.md` sin
+  ancla.
 - **Propuesta, por valorar**:
   - `api/FoundationModel.md` conserva su URL, con `FoundationModel`, las dos funciones,
     `FoundationModelInfo` y una tabla con el enlace a la página de cada adaptador. La URL no
