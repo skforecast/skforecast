@@ -734,6 +734,42 @@ y_intermittent = pd.Series(
 )
 
 
+# Series driven by a categorical exog whose effect is not ordered by its
+# categories, so a tree estimator gives other predictions when it reads it
+# as numeric.
+# rng = np.random.default_rng(123)
+# codes = rng.permutation(np.arange(60) % 4)
+# y_cat_effect = np.array([5., -3., 9., 0.])[codes] + rng.normal(0, 0.3, 60)
+# exog_cat_effect = np.array(['f', 'g', 'h', 'i'])[codes]
+y_cat_effect = pd.Series(
+    data = np.array([
+                4.98159160, -0.11783548,  9.68697298,  4.78454566,  0.00978232,
+                0.00841497,  9.00848164,  5.01660376, -3.14446886, -0.17502225,
+               -3.25864815,  4.55354762,  5.06489205,  9.29531291, -0.16292524,
+                4.83241549, -0.09494485,  8.86180808,  8.56911908,  5.40953241,
+                0.13169997, -3.21350851,  9.08915153,  4.86846282,  8.93650877,
+                0.10918915,  9.28588935,  9.45585724,  9.51117283,  8.92534239,
+                4.85007542, -2.97012075, -2.96149704, -0.22026657, -3.18614259,
+               -2.75601788,  5.49254030, -3.06795025, -0.19438956,  4.91498864,
+               -0.29853941,  8.91813847,  5.12673324, -3.02440289,  5.37037328,
+                9.04526641,  0.14433586, -3.04462726,  5.39469971, -3.36670368,
+                4.90892260, -0.35210660, -2.75211795, -2.74490331,  8.84526972,
+                9.49743400, -0.08917878, -0.41501314, -3.08436135, -2.89199385
+           ]),
+    name = 'y',
+    index = pd.date_range(start='2020-01-01', periods=60, freq='D')
+)
+exog_cat_effect = pd.DataFrame(
+    {'exog_cat': pd.Categorical(
+        ['f', 'i', 'h', 'f', 'i', 'i', 'h', 'f', 'g', 'i', 'g', 'f', 'f', 'h', 'i',
+         'f', 'i', 'h', 'h', 'f', 'i', 'g', 'h', 'f', 'h', 'i', 'h', 'h', 'h', 'h',
+         'f', 'g', 'g', 'i', 'g', 'g', 'f', 'g', 'i', 'f', 'i', 'h', 'f', 'g', 'f',
+         'h', 'i', 'g', 'f', 'g', 'f', 'i', 'g', 'g', 'h', 'h', 'i', 'i', 'g', 'g']
+    )},
+    index = y_cat_effect.index
+)
+
+
 def raise_joblib_temp_folder_error(tasks):
     """
     Raise the error of joblib when it cannot write the large arrays of the

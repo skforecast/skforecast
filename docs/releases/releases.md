@@ -40,7 +40,7 @@ The main changes in this release are:
 
     + <code>[ForecasterRnn]</code>: each `fit` starts from the initial weights instead of continuing from the previous fit. Use `warm_start=True` to keep chaining the fits.
 
-    + Categorical features: results change with a `Pipeline` ending in XGBoost or `HistGradientBoosting`, with CatBoost in backtesting and searches with refit, and in <code>[ForecasterRecursiveMultiSeries]</code> with an exogenous variable of dtype `category` not included in `categorical_features`. In these cases, create and fit again the forecasters saved with a previous version.
+    + Categorical features: results change with a `Pipeline` ending in XGBoost or `HistGradientBoosting`, with CatBoost in backtesting and searches with refit, with XGBoost or `HistGradientBoosting` in the grid and random searches with <code>[OneStepAheadFold]</code> of the direct forecasters, and in <code>[ForecasterRecursiveMultiSeries]</code> with an exogenous variable of dtype `category` not included in `categorical_features`. In these cases, create and fit again the forecasters saved with a previous version.
 
     + Backtesting and hyperparameter searches with a timezone-aware index: the predicted dates that are not in the series are left out of the metrics.
 
@@ -198,6 +198,8 @@ The main changes in this release are:
 *Categorical features*
 
 + <code>[ForecasterRecursiveMultiSeries]</code> gave wrong predictions, without a warning, with LightGBM, XGBoost or CatBoost when an exogenous variable of dtype `category` was not included in `categorical_features` and its values were not its codes (for example, 10, 20, 30). It is now passed with its values, with a `DataTypeWarning`. [User guide](../user_guides/categorical-features.ipynb) ([#1548](https://github.com/skforecast/skforecast/pull/1548))
+
++ <code>[grid_search_forecaster]</code>, <code>[random_search_forecaster]</code> and their multiseries versions with <code>[OneStepAheadFold]</code> evaluated <code>[ForecasterDirect]</code> and <code>[ForecasterDirectMultiVariate]</code> with XGBoost or `HistGradientBoosting` as if the categorical exogenous variables were numeric, so the metrics and the best candidate could be wrong. ([#1614](https://github.com/skforecast/skforecast/pull/1614))
 
 + With a CatBoost estimator and categorical features, refitting a fitted forecaster gave a model different from that of a new forecaster, and a parallel backtesting or search with refit could run forever. ([#1546](https://github.com/skforecast/skforecast/pull/1546))
 
