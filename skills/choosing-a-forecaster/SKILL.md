@@ -37,8 +37,8 @@ compare two forecasters against a seasonal baseline.
   `ForecasterDirectMultiVariate` for one series with other series as
   predictors, with LightGBM): the model you train on your data. You shape it with your own variables and knowledge of
   the problem, explain it and tune it.
-- **A foundation model** (`ForecasterFoundation` with Chronos-2,
-  `autogluon/chronos-2-small`, Apache-2.0): no training. It is usually the more
+- **A foundation model** (`ForecasterFoundation` with Chronos-3,
+  `amazon/chronos-3-small`, Apache-2.0): no training. It is usually the more
   accurate of the two before any tuning.
 - **A seasonal baseline** (`ForecasterEquivalentDate`): keep a model only if it
   beats it. For one monthly or quarterly series, add a statistical model
@@ -57,17 +57,17 @@ Pass the same `TimeSeriesFold(refit=True, fixed_train_size=False)` to every back
 
 | Your data | Forecasters to compare | Baseline |
 |:--|:--|:--|
-| A number, one series | `ForecasterRecursive` with LightGBM and `ForecasterFoundation` with Chronos-2 | `ForecasterEquivalentDate`: the value one season before |
+| A number, one series | `ForecasterRecursive` with LightGBM and `ForecasterFoundation` with Chronos-3 | `ForecasterEquivalentDate`: the value one season before |
 | A number, one monthly or quarterly series | The same two, and `ForecasterStats` with ARIMA as a reference | `ForecasterEquivalentDate`: the value one season before |
-| A number, several series, all of them | `ForecasterRecursiveMultiSeries` with LightGBM and `ForecasterFoundation` with Chronos-2 | `ForecasterEquivalentDate`, one per series |
-| A number, one series using other series as predictors | `ForecasterDirectMultiVariate` with LightGBM, and `ForecasterFoundation` with Chronos-2 on the target series alone | `ForecasterEquivalentDate` on the target series |
+| A number, several series, all of them | `ForecasterRecursiveMultiSeries` with LightGBM and `ForecasterFoundation` with Chronos-3 | `ForecasterEquivalentDate`, one per series |
+| A number, one series using other series as predictors | `ForecasterDirectMultiVariate` with LightGBM, and `ForecasterFoundation` with Chronos-3 on the target series alone | `ForecasterEquivalentDate` on the target series |
 | A category | `ForecasterRecursiveClassifier` with a LightGBM classifier | The category one season before (`y.shift(season)`) |
 
 If you know variables in advance (holidays, promotions, prices), pass them as `exog` to the forecasters you compare. The baseline does not use them.
 
-If you cannot use a pre-trained model (no PyTorch, no downloads), leave Chronos-2 out: compare LightGBM with the baseline, and with ARIMA for one monthly or quarterly series.
+If you cannot use a pre-trained model (no PyTorch, no downloads), leave Chronos-3 out: compare LightGBM with the baseline, and with ARIMA for one monthly or quarterly series.
 
-Chronos-2 is `FoundationModel("autogluon/chronos-2-small")` (Apache-2.0, no training). LightGBM is the model the user trains and shapes with their own variables.
+Chronos-3 is `FoundationModel("amazon/chronos-3-small")` (Apache-2.0, no training). LightGBM is the model the user trains and shapes with their own variables.
 
 Example settings per frequency so that a first script runs (they are not tuned):
 
@@ -81,13 +81,13 @@ Example settings per frequency so that a first script runs (they are not tuned):
 
 Evidence (26 public datasets, MASE, every model using all the data before each test period, one vote per dataset, LightGBM not tuned):
 
-| Data | Chronos-2 had the lower error | LightGBM did worse than the baseline |
+| Data | Chronos-3 had the lower error | LightGBM did worse than the baseline |
 |:--|--:|--:|
-| One series, nothing known in advance | 14 of 16 | 7 of 16 |
-| One series, variables known in advance | 5 of 7 | 1 of 7 |
+| One series, nothing known in advance | 15 of 16 | 7 of 16 |
+| One series, variables known in advance | 7 of 7 | 1 of 7 |
 | Several series | 8 of 10 | 2 of 10 |
 
-Chronos-2 did not do worse than the baseline in any dataset. With an automatic search of 20 trials, LightGBM had a lower error than Chronos-2 in 7 of 33 cases. In the 8 monthly and quarterly datasets with one series, ARIMA had a lower error than LightGBM in 7. Domain features and knowledge of the problem are not measured: on a given dataset a trained model can still win.
+Chronos-3 did worse than the baseline in 1 of the 33 cases. With an automatic search of 20 trials, LightGBM had a lower error than Chronos-3 in 2 of 33 cases. In the 8 monthly and quarterly datasets with one series, ARIMA had a lower error than LightGBM in 7. Domain features and knowledge of the problem are not measured: on a given dataset a trained model can still win.
 <!-- FORECASTER-FINDER:END -->
 
 The rest of this skill says which forecaster class fits each shape of data and
@@ -106,7 +106,7 @@ which capabilities each one has.
 | Scenario | Forecaster | Why |
 |----------|------------|-----|
 | **A model trained on your data** | `ForecasterRecursive` | One model, recursive multi-step. Works with any sklearn-compatible estimator (LightGBM, XGBoost, CatBoost, RandomForest, etc.). Supports lags, window features, calendar features, exog, differentiation, transformers, weight functions, and all probabilistic prediction methods (bootstrapping, conformal, quantiles, distributions) |
-| **A pre-trained model, no training** | `ForecasterFoundation` | Wraps pre-trained foundation models. `fit()` only stores the recent history as context. Strong accuracy without any tuning, also with a short history; needs its own backend (PyTorch for Chronos-2) and more compute to predict. Use `autogluon/chronos-2-small` (Apache-2.0) unless there is a reason not to: the weights of TimesFM 3.0, Moirai-2, TabPFN-TS, TS-ICL, Timestral, TimeH2O and ChakraTS have licenses that restrict commercial use. See the `foundation-forecasting` skill |
+| **A pre-trained model, no training** | `ForecasterFoundation` | Wraps pre-trained foundation models. `fit()` only stores the recent history as context. Strong accuracy without any tuning, also with a short history; needs its own backend (PyTorch for Chronos-3) and more compute to predict. Use `amazon/chronos-3-small` (Apache-2.0) unless there is a reason not to: the weights of TimesFM 3.0, Moirai-2, TabPFN-TS, TS-ICL, Timestral, TimeH2O and ChakraTS have licenses that restrict commercial use. See the `foundation-forecasting` skill |
 | **Horizon-dependent patterns** (e.g., predicting at 1h vs 24h requires different relationships) | `ForecasterDirect` | Trains one independent model per step: no error propagation. Better when the predictive relationship changes significantly across the forecast horizon. Requires `steps` at init; parallelizable with `n_jobs` |
 | **Statistical reference** | `ForecasterStats` | Wraps ARIMA, SARIMAX, ETS, ARAR. For a monthly or quarterly series it is a strong reference: it often beats an untuned ML model. On daily data it added nothing in our tests |
 | **Naive baseline** | `ForecasterEquivalentDate` | Predicts using equivalent past dates (e.g., same weekday last week). Every comparison needs it. See the `baseline-forecasting` skill |
@@ -136,7 +136,7 @@ What is the target?
     ├─► 1 series ──► compare, with the same TimeSeriesFold:
     │   ├─► ForecasterRecursive (LightGBM): the model you train
     │   │   └─► Step-specific patterns across the horizon? ──► ForecasterDirect
-    │   ├─► ForecasterFoundation (Chronos-2): no training
+    │   ├─► ForecasterFoundation (Chronos-3): no training
     │   ├─► ForecasterEquivalentDate: seasonal baseline
     │   └─► Monthly or quarterly data? ──► add ForecasterStats (ARIMA, ETS)
     │
@@ -144,7 +144,7 @@ What is the target?
         │
         ├─► Forecast ALL series ──► compare, with the same TimeSeriesFold:
         │   ├─► ForecasterRecursiveMultiSeries (LightGBM): the model you train
-        │   ├─► ForecasterFoundation (Chronos-2): no training
+        │   ├─► ForecasterFoundation (Chronos-3): no training
         │   └─► ForecasterEquivalentDate, one per series: seasonal baseline
         │
         └─► Use other series AS FEATURES for one target
@@ -239,7 +239,7 @@ Once the first comparison runs, work on the model you train:
 1. **Define your problem**: 1 series: `ForecasterRecursive`; several series: `ForecasterRecursiveMultiSeries`; in both cases next to `ForecasterFoundation` and a baseline
 2. **Choose an estimator**: LightGBM (`LGBMRegressor`) is the usual ML candidate: fast, handles categoricals and missing values. Untuned, it does not always beat the seasonal naive, so check it against the baseline
 3. **Add features**: `RollingFeatures` (rolling mean, std, min, max) in `window_features` and `CalendarFeatures` in `calendar_features` (no manual exog needed for the calendar)
-4. **Exogenous variables**: ML forecasters need the future values of `exog` at predict time, so use only variables known in advance (holidays, prices, weather forecasts). Chronos-2 also accepts variables known only up to today; in our tests they gave no consistent gain
+4. **Exogenous variables**: ML forecasters need the future values of `exog` at predict time, so use only variables known in advance (holidays, prices, weather forecasts). Chronos-3 also accepts variables known only up to today; in our tests they gave no consistent gain
 5. **Handle non-stationarity**: Use the `differentiation` parameter instead of manual differencing
 6. **Evaluate with backtesting**: `backtesting_forecaster` + `TimeSeriesFold` for realistic multi-step evaluation
 7. **Tune hyperparameters**: `bayesian_search_forecaster` (Optuna-based), which can include `lags` in the search space

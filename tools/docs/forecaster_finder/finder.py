@@ -17,6 +17,19 @@ from __future__ import annotations
 
 import itertools
 
+# Foundation model of the page, its scripts and the skill. To change it, or its
+# version: edit this, measure it (`benchmarks/forecaster_finder/study.py
+# --foundation` and `rules.py`) and run build.py, which says which sentences the
+# new results do not support.
+MODEL = {
+    "name": "Chronos-3",
+    "id": "amazon/chronos-3-small",
+    "variable": "chronos",  # its name in the scripts
+    "package": '"chronos-forecasting>=3.0"',
+    "download": "311 MB",
+    "license": "Apache-2.0",
+}
+
 # Each option is (value, label, example). The page shows one small line under the
 # options of a question: the example of the option under the pointer or of the
 # chosen one, or the `hint` of the question when there is none. A row is asked
@@ -77,7 +90,7 @@ ROWS = [
     {
         "id": "pretrained",
         "text": "Pre-trained model allowed?",
-        "hint": "Not sure? Yes: Chronos-2 runs on a laptop",
+        "hint": f"Not sure? Yes: {MODEL['name']} runs on a laptop",
         "options": [
             ("yes", "Yes", "A laptop is enough: no GPU needed"),
             ("no", "No", "No PyTorch or no downloads allowed"),
@@ -140,7 +153,7 @@ ALIAS_NOTE = {
 ML = "ml"
 FM = "foundation"
 
-HEADLINE = "Compare two forecasters: LightGBM and Chronos-2"
+HEADLINE = f"Compare two forecasters: LightGBM and {MODEL['name']}"
 HEADLINE_STATS = ", with ARIMA as a reference"
 # Without a pre-trained model
 HEADLINE_NO_FM = "Start with LightGBM and check that it beats the baseline"
@@ -151,11 +164,12 @@ HEADLINE_CATEGORY = "Start with a machine learning classifier and compare it wit
 # "How we tested"; build.py fails if the results of the study stop
 # supporting a sentence (CHECKS in build.py).
 REASON = {
-    "one-none": "In our tests Chronos-2 was usually the most accurate without any setup, and "
-                "LightGBM often needed work on its features to beat the baseline.",
-    "one-known": "In our tests Chronos-2 was ahead more often, but with known variables "
-                 "LightGBM came closest and sometimes won.",
-    "several": "In our tests with several series Chronos-2 was ahead more often, and "
+    "one-none": f"In our tests {MODEL['name']} was usually the most accurate without any setup, "
+                "and LightGBM often needed work on its features to beat the baseline.",
+    "one-known": f"In our tests with known variables, {MODEL['name']} was usually ahead without any "
+                 "setup, and LightGBM almost always beat the baseline: it is the one you can "
+                 "improve with your own variables.",
+    "several": f"In our tests with several series {MODEL['name']} was ahead more often, and "
                "LightGBM won in some datasets.",
     "stats": "ARIMA is the classic reference for monthly and quarterly data: in our tests it "
              "often beat LightGBM out of the box.",
@@ -179,24 +193,24 @@ NOTES = {
     "explain-no-fm": "Need to explain the forecast? LightGBM gives feature importances "
                      "(`forecaster.get_feature_importances()`).",
     "fm": [
-        "The first run downloads the weights of Chronos-2 (about 110 MB) from Hugging Face and "
-        "takes a little longer. If your network blocks Hugging Face, that last block of the "
+        f"The first run downloads the weights of {MODEL['name']} (about {MODEL['download']}) from "
+        "Hugging Face and takes a little longer. If your network blocks Hugging Face, that last block of the "
         "script fails: the results of the other models are already printed.",
-        "Forecasting many series often? Chronos-2 needs PyTorch and, at scale, a GPU.",
-        "Chronos-2 is Apache-2.0. Other foundation models in skforecast have licenses that "
+        f"Forecasting many series often? {MODEL['name']} needs PyTorch and, at scale, a GPU.",
+        f"{MODEL['name']} is {MODEL['license']}. Other foundation models in skforecast have licenses that "
         "restrict commercial use.",
     ],
     "no-fm": [
         "The script needs only skforecast and LightGBM{stats}: no PyTorch and no downloads.",
         "If you can use a pre-trained model later, answer `Yes` to the last question: in our "
-        "tests Chronos-2 usually had a lower error than LightGBM without any setup.",
+        f"tests {MODEL['name']} usually had a lower error than LightGBM without any setup.",
     ],
     "multivariate": [
         "`ForecasterDirectMultiVariate` trains one model per step of the horizon, so `steps` "
         "is fixed when you create it: to forecast further ahead, create it again.",
     ],
     "multivariate-fm": [
-        "The script tests Chronos-2 on the target series alone. `backtesting_foundation` "
+        f"The script tests {MODEL['name']} on the target series alone. `backtesting_foundation` "
         "takes `exog` as known in advance, so passing the other series there would give "
         "the model their future values.",
     ],
@@ -246,7 +260,7 @@ FORECASTERS = [
      "One series forecast with other series as predictors, one model per step.",
      "Several series, only one to forecast"),
     ("ForecasterFoundation",
-     "Pre-trained models (Chronos-2, TimesFM, Moirai and others) that forecast one or "
+     f"Pre-trained models ({MODEL['name']}, TimesFM, Moirai and others) that forecast one or "
      "several series without training.",
      "When you can use a pre-trained model"),
     ("ForecasterStats",
@@ -349,7 +363,7 @@ def blocks(a: dict) -> dict:
               "One model you train on all your series." if series == "several" and goal else
               "You train it on your data.")
         if fm:
-            block([("ForecasterFoundation", "")], "with Chronos-2",
+            block([("ForecasterFoundation", "")], f"with {MODEL['name']}",
                   "Pre-trained: it forecasts the target series alone." if multivariate else
                   "Pre-trained: it needs no training.")
         if stats:
@@ -378,8 +392,8 @@ def outline(a: dict, shown: list) -> list:
              f"LightGBM ({by_model['with LightGBM']})"]
     if "with ARIMA" in by_model:
         steps.append("ARIMA (ForecasterStats)")
-    if "with Chronos-2" in by_model:
-        steps.append("Chronos-2 (ForecasterFoundation)")
+    if f"with {MODEL['name']}" in by_model:
+        steps.append(f"{MODEL['name']} (ForecasterFoundation)")
     return steps
 
 
@@ -594,7 +608,7 @@ def decide(a: dict) -> dict:
     RULES (evidence in benchmarks/forecaster_finder/):
     - A category: classifier and the seasonal rule, by capability.
     - A number: two candidates with different roles and a seasonal baseline.
-      LightGBM is the model the user trains and shapes; Chronos-2 needs no
+      LightGBM is the model the user trains and shapes; the foundation model needs no
       training and had the lower error in most datasets of the three types of
       data (one series with and without variables known in advance, several
       series), so the answers change the sentence and the code, not the
@@ -602,13 +616,13 @@ def decide(a: dict) -> dict:
     - One monthly or quarterly series: ARIMA as a statistical reference.
     - Several series, one of them forecast with the others as predictors: by
       capability, `ForecasterDirectMultiVariate` with LightGBM. The baseline,
-      ARIMA and Chronos-2 forecast the target alone (the backtesting of the
+      ARIMA and the foundation model forecast the target alone (the backtesting of the
       foundation models takes `exog` as known in advance, so the other series
       cannot be passed there). The study does not cover this case.
     - No pre-trained model (no PyTorch, no downloads): the same without
-      Chronos-2.
-    - Order of the script: baseline, LightGBM, ARIMA and Chronos-2 last, with
-      each result printed as soon as it is computed. Chronos-2 downloads its
+      the foundation model.
+    - Order of the script: baseline, LightGBM, ARIMA and the foundation model last, with
+      each result printed as soon as it is computed. That model downloads its
       weights on the first run: if that fails, the rest is already printed.
     """
     if a["target"] == "category":
@@ -872,20 +886,20 @@ def render(a: dict, leaf: dict, n: int | None = None) -> str:
             what = " with the same exog" if use_exog else ""
             alone = "on the target series alone; " if multivariate else ""
             blocks.append(
-                f"# {k}. Foundation model: Chronos-2{what}, no training\n"
+                f"# {k}. Foundation model: {MODEL['name']}{what}, no training\n"
                 f"# ({alone}the first run downloads its weights)\n"
-                f'chronos = ForecasterFoundation(estimator=FoundationModel("autogluon/chronos-2-small"))\n'
+                f'{MODEL["variable"]} = ForecasterFoundation(estimator=FoundationModel("{MODEL["id"]}"))\n'
                 f"error, _ = backtesting_foundation(\n"
-                f"    chronos, series={y if multivariate else data}{exog_arg}, cv=cv, metric=metric,\n"
-                f"    suppress_warnings=True,  # Chronos-2 is not trained: `refit` has no effect on it\n"
+                f"    {MODEL['variable']}, series={y if multivariate else data}{exog_arg}, cv=cv, metric=metric,\n"
+                f"    suppress_warnings=True,  # {MODEL['name']} is not trained: `refit` has no effect on it\n"
                 f")\n"
-                + show("Chronos-2")
+                + show(MODEL["name"])
             )
 
     # ARIMA needs statsmodels, an optional dependency of skforecast (extra `stats`)
     install = (INSTALL_TORCH if leaf["fm"] else INSTALL).format(
         skforecast='"skforecast[stats]"' if leaf["stats"] else "skforecast",
-        packages="lightgbm chronos-forecasting" if leaf["fm"] else "lightgbm",
+        packages=f"lightgbm {MODEL['package']}" if leaf["fm"] else "lightgbm",
     )
     return (install + "\nimport numpy as np\nimport pandas as pd\n"
             + _imports(imp) + "\n\n" + "\n\n".join(blocks) + "\n")
@@ -972,8 +986,8 @@ def forecast_snippet(a: dict, leaf: dict) -> str:
                       f"print(arima.predict(steps=steps{pred_exog}))"]
         if leaf["fm"]:
             lines += [
-                f"chronos.fit(series={'series' if several else y}{fit_exog})  # Chronos-2",
-                f"print(chronos.predict(steps=steps{pred_exog}))",
+                f"{MODEL['variable']}.fit(series={'series' if several else y}{fit_exog})  # {MODEL['name']}",
+                f"print({MODEL['variable']}.predict(steps=steps{pred_exog}))",
             ]
     return "\n".join(lines) + "\n"
 

@@ -4,8 +4,8 @@ Escrito el 2026-12-16, en la rama `docs/foundation-user-guides-restructure`, des
 traer `origin/0.28.x` con `Chronos3Adapter` (#1613). Continúa
 [`PLAN.md`](PLAN.md): misma rama, misma PR, versión 0.28.0.
 
-**Estado (2026-12-16).** Javier aprobó D1 a D5. Las fases 1 y 2 están hechas en la
-rama; la siguiente es la 3. D6 está por confirmar y no bloquea nada.
+**Estado (2026-12-16).** Javier aprobó D1 a D5. Las fases 1, 2 y 3 están hechas en
+la rama; la siguiente es la 4. D6 está por confirmar y no bloquea nada.
 
 **Qué pidió Javier.** Que Chronos-3 sustituya a Chronos-2 como modelo de ejemplo en toda la
 documentación, aunque la mejora fuese pequeña: es el más moderno y el que la gente busca.
@@ -131,7 +131,7 @@ previstos:
   los pesos; ahora da la cuenta y dice que para ellos la prueba aclara menos. Solo el
   intervalo de T0 queda por encima de cero, por poco.
 
-### Fase 3. Selector "Which forecaster should I use?"
+### Fase 3. Selector "Which forecaster should I use?" (hecha)
 
 **Sin repetir el estudio de 2 h 15 min.** `rules_runs.csv` guarda el error de LightGBM, ARIMA y
 ETS en las 61 pruebas, y solo cambia la columna de Chronos. He comparado los errores de
@@ -139,23 +139,43 @@ Chronos-2 del estudio (Linux) con los de este Mac: coinciden hasta el tercer dec
 pruebas con la historia completa. Las otras 25 comparables recortan la historia, que el
 benchmark no hace, y tres más no están en él: se ejecutarán con `study.py`.
 
-- [ ] `study.py` y `cases.py`: ejecutar solo el modelo foundation en las 61 pruebas, y
+- [x] `study.py` y `cases.py`: ejecutar solo el modelo foundation en las 61 pruebas, y
       `rules.py`: combinarlo con lo ya guardado. Validación: primero con Chronos-2, que debe
       reproducir la columna publicada.
-- [ ] Vigilar los empates: lo guardado está redondeado a tres decimales, y con Chronos-2 eso ya
+- [x] Vigilar los empates: lo guardado está redondeado a tres decimales, y con Chronos-2 eso ya
       cambia un dataset de ganador (7 de 10 en vez de 8 de 10 en "varias series").
-- [ ] Nombre, `model_id`, tamaño de descarga y licencia en **una sola constante** de
+- [x] Nombre, `model_id`, tamaño de descarga y licencia en **una sola constante** de
       `finder.py`, y columnas neutras en los CSV (`foundation` en vez de `Chronos-2`). El
       próximo cambio de modelo será una línea. Incluye la expresión regular de `finder.js`.
-- [ ] Reescribir las frases según el resultado. Según el piloto (aproximado), LightGBM dejaría
+- [x] Reescribir las frases según el resultado. Según el piloto (aproximado), LightGBM dejaría
       de ganar con variables conocidas (Chronos por delante en 7 de 7, hoy 5 de 7), ARIMA
       ganaría en 1 de 8 (hoy 4 de 8) y ya no sería cierto que Chronos nunca queda por debajo del
       naive. `build.py` falla si una frase no se sostiene, pero la del naive está escrita a
       mano: hay que calcularla.
-- [ ] Conservar el tono: LightGBM sigue siendo la opción que el usuario entrena y explica.
-- [ ] Regenerar página, `finder-data.json`, skill `choosing-a-forecaster` y
+- [x] Conservar el tono: LightGBM sigue siendo la opción que el usuario entrena y explica.
+- [x] Regenerar página, `finder-data.json`, skill `choosing-a-forecaster` y
       `first_comparison.ipynb`; ejecutar los scripts generados. Revisar el workflow
       `forecaster-finder.yml` y que el notebook instale bien en Colab.
+
+Resultado (2026-12-16, en CPU, 7 minutos). La validación con Chronos-2 reproduce las 61 cifras
+publicadas, sin diferencias al tercer decimal.
+
+| Tipo de datos | Chronos-2 por delante | Chronos-3 small por delante |
+|:--|--:|--:|
+| Una serie, nada conocido | 14 de 16 | 15 de 16 |
+| Una serie, variables conocidas | 5 de 7 | 7 de 7 |
+| Varias series | 8 de 10 | 8 de 10 |
+
+ARIMA le gana en 1 de 8 (antes 4). LightGBM con búsqueda, en 2 de 33 (antes 7). Queda por
+debajo del baseline en un caso, `m4_daily` (1,05), y la página lo dice con la cuenta calculada.
+No hay empates. Las variables conocidas solo hasta hoy siguen sin dar una ganancia clara.
+
+- Cambiar de modelo es ahora editar `MODEL` en `finder.py` y ejecutar `study.py --foundation`,
+  `rules.py` y `build.py`.
+- Los scripts instalan `"chronos-forecasting>=3.0"`: con una versión 2 ya instalada, `pip` no
+  la actualizaba.
+- Pendiente de la fase 5: la frase de la página "as two of the three in Comparing forecasting
+  models do" depende de ese notebook.
 
 ### Fase 4. Portada, README e imágenes para compartir
 

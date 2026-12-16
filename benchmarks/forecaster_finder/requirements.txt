@@ -1,5 +1,7 @@
 # Versions the results of results/ were obtained with (Python 3.12.3, CPU).
 # skforecast is the repository itself (0.28.0 in development): pip install -e .
+# The foundation model was measured later, with `study.py --foundation`
+# (Python 3.14.3, the same version of torch and chronos-forecasting 3.0.0).
 numpy==2.5.5
 pandas==3.1.1
 scikit-learn==1.9.1
@@ -9,4 +11,4 @@ lightgbm==4.7.0
 statsmodels==0.15.0
 optuna==5.1.0
 torch==2.15.0
-chronos-forecasting==2.3.2
+chronos-forecasting==3.0.0
