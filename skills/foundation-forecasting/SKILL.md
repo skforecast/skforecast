@@ -90,7 +90,7 @@ data = pd.read_csv('data.csv', index_col='date', parse_dates=True).asfreq('h')
 model = FoundationModel(
     model_id='amazon/chronos-3-small',
     context_length=2048,      # Adapter-specific default: see Choosing a Model
-    device_map='auto',        # 'auto' picks CUDA > MPS > CPU
+    device_map='auto',        # 'auto' picks the best device it supports
 )
 
 # 2. Wrap it in ForecasterFoundation for the skforecast API
@@ -184,8 +184,8 @@ outside the interval of a skewed distribution.
 
 | Model (`model_id` prefix) | Exog | Quantiles | Commercial use | Default context | Best for | Reference |
 |---|---|---|---|---:|---|---|
-| `autogluon/chronos-2-*` (Amazon) | past, future, categorical | any | - | 8192 | General-purpose, cross-series info | [chronos](references/adapter-chronos.md) |
-| `amazon/chronos-3-*` (Amazon) | past, future, categorical | any | - | 32768 | Long context, five sizes from 25M to 1.5B parameters, integer and non-negative forecasts for count series | [chronos3](references/adapter-chronos3.md) |
+| `autogluon/chronos-2-*` (Amazon) | past, future, categorical | any | - | 8192 | Small checkpoint (28M parameters), fine-tuning | [chronos](references/adapter-chronos.md) |
+| `amazon/chronos-3-*` (Amazon) | past, future, categorical | any | - | 32768 | General-purpose, long context, five sizes from 25M to 1.5B parameters, integer and non-negative forecasts for count series | [chronos3](references/adapter-chronos3.md) |
 | `google/timesfm-2.5-*` (Google) | No | deciles | - | 512 | Long-horizon point/quantile forecasts | [timesfm25](references/adapter-timesfm25.md) |
 | `google/timesfm-3.0-*` (Google) | past, future | deciles | Restricted | 2048 | Long-horizon point/quantile forecasts | [timesfm3](references/adapter-timesfm3.md) |
 | `Salesforce/moirai-2.0-*` (Salesforce) | No | deciles | Restricted | 2048 | Multivariate pretraining, probabilistic forecasts | [moirai](references/adapter-moirai.md) |

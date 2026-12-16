@@ -3,7 +3,7 @@
 Read this file with `adapters-common.md`, which applies to every adapter: tunable parameters and model reload cost, handling of exog, NaN and batches of series.
 
 - **`model_id`**: starts with `autogluon/chronos-2` or `amazon/chronos-2`: `autogluon/chronos-2-small` (28M parameters), `autogluon/chronos-2-synth` (119M, trained only on synthetic data) and `amazon/chronos-2` (119M). Chronos and Chronos-Bolt checkpoints are not supported, and Chronos-3 has its own adapter (`Chronos3Adapter`)
-- **Covariates**: past and future (`allow_exog=True`)
+- **Covariates**: past and future, numeric and categorical (`allow_exog=True`, `supports_past_only_covariates=True`)
 - **Missing values**: NaN in the series and in the covariates are treated as missing values
 - **Series with different covariates**: forecast in separate calls (`supports_heterogeneous_covariates=False`; the backend needs the same covariates in every series of a call, so `FoundationModel` calls it once per group of series with the same exog columns). Adding the missing columns filled with NaN is not equivalent: in tests with `chronos-2-small`, two all-NaN columns moved the forecast of a series by 3 to 30 percent of its scale
 - **Series in a batch**: the forecast of a series does not depend on the others (differences of float32 rounding), except with `cross_learning=True`, which shares information between the series of a call

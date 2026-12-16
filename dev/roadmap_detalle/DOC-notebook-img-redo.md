@@ -11,7 +11,9 @@ que cierre la fila.
   rehacerlas. Javier pidió el 2026-12-09 apuntarlas para valorarlas. Todo lo de este
   fichero es una propuesta, por valorar: qué se rehace, y con qué prioridad, lo decide una
   persona.
-- **Sin empezar.** Ninguna imagen se ha cambiado.
+- **Sin empezar**, salvo las dos gráficas de longitud de contexto de la guía de foundation,
+  que son ahora una sola (`error_and_time_vs_context_length.png`) con script
+  (`tools/docs/figures/context_length.py`), en la rama de DOC-foundation-guides.
 - **De dónde sale el texto**: la lista "Imágenes" se ha movido desde el detalle de
   DOC-notebook-img-alt, fila cerrada en #1590 (su detalle, borrado, se lee con
   `git show 9dd8bd062:dev/roadmap_detalle/DOC-notebook-img-alt.md`). Se le han añadido
@@ -25,7 +27,6 @@ que cierre la fila.
   |---|---|---|---|
   | `diagram-bootstrapping-prediction-intervals.png` y `diagram-bootstrapping-prediction-intervals-2.png` | `user_guides/probabilistic-forecasting-bootstrapped-residuals.ipynb` | Pesan 3,4 y 3,2 MB (unos 2400x1600 píxeles para mostrarse a 500 px de ancho): son las imágenes más pesadas de las revisadas. En la primera, la fórmula dice `y_t = y_t\|t-1 + e_t`, sin el acento circunflejo de la predicción que sí lleva el texto de la guía | No hay script en el repositorio. El peso se arregla sin redibujar (ver "Peso de los diagramas de bootstrapping"); la fórmula exige editar la imagen |
   | `time-series-backtesting-forecasting-foundation.gif` | `user_guides/foundation-forecasting-models.ipynb` | La leyenda llama "Train" al contexto y la animación solo enseña la fase en la que el contexto crece. El texto de la guía dice que el modelo no se entrena y describe una segunda fase en la que el contexto deja de crecer y se desliza | `tools/docs/figures/gif_backtesting_user_guide.py` (variante `foundation`), que usa `skforecast.plot.backtesting_gif_creator`: la etiqueta "Train" viene de esa función. Sin mirar si admite otra etiqueta |
-  | `elapsed_time_vs_context_length.png` | `user_guides/foundation-forecasting-models.ipynb` | El eje "Elapsed time" no tiene unidades y la línea de Chronos queda tapada por la de Moirai. Las dos gráficas de longitud de contexto (esta y `prediction_error_vs_context_length.png`) comparan 4 modelos; la guía documenta 14 | No hay script en el repositorio: hay que volver a medir |
   | `crps.gif` | `faq/probabilistic-forecasting-crps-score.ipynb` | La leyenda dice "Area between step functions". El CRPS es la integral del cuadrado de la diferencia entre las dos curvas, no el área entre ellas; el texto de la página ya lo dice así (corregido en la rama `docs/search-landing-links`) | No hay script en el repositorio |
 
 - **Vistas y sin propuesta de cambio**:

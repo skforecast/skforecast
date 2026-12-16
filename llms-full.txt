@@ -2570,7 +2570,7 @@ data = pd.read_csv('data.csv', index_col='date', parse_dates=True).asfreq('h')
 model = FoundationModel(
     model_id='amazon/chronos-3-small',
     context_length=2048,      # Adapter-specific default: see Choosing a Model
-    device_map='auto',        # 'auto' picks CUDA > MPS > CPU
+    device_map='auto',        # 'auto' picks the best device it supports
 )
 
 # 2. Wrap it in ForecasterFoundation for the skforecast API
@@ -2664,8 +2664,8 @@ outside the interval of a skewed distribution.
 
 | Model (`model_id` prefix) | Exog | Quantiles | Commercial use | Default context | Best for | Reference |
 |---|---|---|---|---:|---|---|
-| `autogluon/chronos-2-*` (Amazon) | past, future, categorical | any | - | 8192 | General-purpose, cross-series info | [chronos](references/adapter-chronos.md) |
-| `amazon/chronos-3-*` (Amazon) | past, future, categorical | any | - | 32768 | Long context, five sizes from 25M to 1.5B parameters, integer and non-negative forecasts for count series | [chronos3](references/adapter-chronos3.md) |
+| `autogluon/chronos-2-*` (Amazon) | past, future, categorical | any | - | 8192 | Small checkpoint (28M parameters), fine-tuning | [chronos](references/adapter-chronos.md) |
+| `amazon/chronos-3-*` (Amazon) | past, future, categorical | any | - | 32768 | General-purpose, long context, five sizes from 25M to 1.5B parameters, integer and non-negative forecasts for count series | [chronos3](references/adapter-chronos3.md) |
 | `google/timesfm-2.5-*` (Google) | No | deciles | - | 512 | Long-horizon point/quantile forecasts | [timesfm25](references/adapter-timesfm25.md) |
 | `google/timesfm-3.0-*` (Google) | past, future | deciles | Restricted | 2048 | Long-horizon point/quantile forecasts | [timesfm3](references/adapter-timesfm3.md) |
 | `Salesforce/moirai-2.0-*` (Salesforce) | No | deciles | Restricted | 2048 | Multivariate pretraining, probabilistic forecasts | [moirai](references/adapter-moirai.md) |
@@ -2854,7 +2854,7 @@ For each series, columns present in its future `exog` become known covariates sp
 Read this file with `adapters-common.md`, which applies to every adapter: tunable parameters and model reload cost, handling of exog, NaN and batches of series.
 
 - **`model_id`**: starts with `autogluon/chronos-2` or `amazon/chronos-2`: `autogluon/chronos-2-small` (28M parameters), `autogluon/chronos-2-synth` (119M, trained only on synthetic data) and `amazon/chronos-2` (119M). Chronos and Chronos-Bolt checkpoints are not supported, and Chronos-3 has its own adapter (`Chronos3Adapter`)
-- **Covariates**: past and future (`allow_exog=True`)
+- **Covariates**: past and future, numeric and categorical (`allow_exog=True`, `supports_past_only_covariates=True`)
 - **Missing values**: NaN in the series and in the covariates are treated as missing values
 - **Series with different covariates**: forecast in separate calls (`supports_heterogeneous_covariates=False`; the backend needs the same covariates in every series of a call, so `FoundationModel` calls it once per group of series with the same exog columns). Adding the missing columns filled with NaN is not equivalent: in tests with `chronos-2-small`, two all-NaN columns moved the forecast of a series by 3 to 30 percent of its scale
 - **Series in a batch**: the forecast of a series does not depend on the others (differences of float32 rounding), except with `cross_learning=True`, which shares information between the series of a call

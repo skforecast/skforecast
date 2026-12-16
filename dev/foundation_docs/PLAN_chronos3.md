@@ -4,8 +4,7 @@ Escrito el 2026-12-16, en la rama `docs/foundation-user-guides-restructure`, des
 traer `origin/0.28.x` con `Chronos3Adapter` (#1613). Continúa
 [`PLAN.md`](PLAN.md): misma rama, misma PR, versión 0.28.0.
 
-**Estado (2026-12-16).** Javier aprobó D1 a D5. Las fases 1, 2 y 3 están hechas en
-la rama; la siguiente es la 4. D6 está por confirmar y no bloquea nada.
+**Estado (2026-12-16).** Las siete fases están hechas en la rama. Falta abrir la PR.
 
 **Qué pidió Javier.** Que Chronos-3 sustituya a Chronos-2 como modelo de ejemplo en toda la
 documentación, aunque la mejora fuese pequeña: es el más moderno y el que la gente busca.
@@ -259,14 +258,22 @@ con `amazon/chronos-3-small`.
 
 ### Fase 7. Cierre
 
-- [ ] Notas de la 0.28.0: ajustar la entrada de `Chronos3Adapter` y decir que las guías y el
+- [x] Notas de la 0.28.0: ajustar la entrada de `Chronos3Adapter` y decir que las guías y el
       selector usan ahora Chronos-3. Las versiones publicadas no se tocan.
-- [ ] Buscar `chronos-2` en todo el repositorio: cada resto debe estar en la lista de la
+- [x] Buscar `chronos-2` en todo el repositorio: cada resto debe estar en la lista de la
       sección 5.
-- [ ] `verify`, construir el sitio completo, comprobar enlaces y anclas, y una revisión final.
-- [ ] Roadmap: `FOUND-plan-05`, `FOUND-representative-model-id`, `DOC-foundation-guides`,
+- [x] `verify`, construir el sitio completo, comprobar enlaces y anclas, y una revisión final.
+- [x] Roadmap: `FOUND-plan-05`, `FOUND-representative-model-id`, `DOC-foundation-guides`,
       `DOC-foundation-api-split`, `DOC-notebook-img-redo`.
 
+Resultado (2026-12-16): los restos de `chronos-2` son los de la sección 5, más
+`benchmarks/forecaster_finder/cases.py` (los casos originales del estudio). Al abrir la PR:
+enlaces en las notas de versión y filas del roadmap a la sección 13.
+
+Revisión final: no se recomienda una versión de Chronos frente a la otra (Javier); la skill
+marca Chronos-3 como el de uso general. La página de API de Chronos-3 muestra los métodos
+heredados y el ejemplo de pesos propios de la guía ya no habla de ajuste fino, que en Chronos-3
+no existe.
 
 ## 5. Dónde se queda Chronos-2
 
@@ -277,7 +284,7 @@ documentos históricos de `dev/`.
 
 ## 6. Decisiones
 
-D1 a D5, aceptadas por Javier el 2026-12-16 tal como se recomendaban. D6, por confirmar.
+D1 a D6, aceptadas por Javier el 2026-12-16 tal como se recomendaban.
 
 | # | Decisión | Recomendación |
 |:--|:--|:--|

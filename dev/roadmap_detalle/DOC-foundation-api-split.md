@@ -51,9 +51,8 @@ que cierre la fila.
   modelos (`model_ids` con los cinco tamaños), su título en `page_meta.yml`, un resultado o
   una línea de no medido en el benchmark de foundation, y decidir si la página muestra los
   métodos heredados (`inherited_members`): `Chronos3Adapter` hereda `fit`, `predict`,
-  `get_params` y `set_params` de `ChronosAdapter`. Hasta entonces el enlace
-  `[Chronos3Adapter]` de `docs/releases/releases.md` apunta a `api/FoundationModel.md` sin
-  ancla.
+  `get_params` y `set_params` de `ChronosAdapter`.
+  **Hecho** el 2026-12-16 en esa rama; la página muestra los métodos heredados.
 - **Propuesta, por valorar**:
   - `api/FoundationModel.md` conserva su URL, con `FoundationModel`, las dos funciones,
     `FoundationModelInfo` y una tabla con el enlace a la página de cada adaptador. La URL no

@@ -7,3 +7,4 @@
 ::: skforecast.foundation._adapters.Chronos3Adapter
     options:
       show_bases: false
+      inherited_members: true

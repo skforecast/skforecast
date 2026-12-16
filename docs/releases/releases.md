@@ -77,7 +77,7 @@ The main changes in this release are:
 
 + Added pandas 3 compatibility (`pandas>=2.3, <4.0`). Outputs use the default dtypes of the installed version. The backends of <code>[MoiraiAdapter]</code> and <code>[TabPFNAdapter]</code> still require pandas 2: installing them in an environment with pandas 3 downgrades it to pandas 2.3. [User guide](../faq/pandas-2-and-pandas-3.md) ([#1501](https://github.com/skforecast/skforecast/pull/1501))
 
-+ New <code>[Chronos3Adapter]</code> for **Amazon Chronos-3** (`'amazon/chronos-3-*'` ids, from 25M to 1.5B parameters), with past-only, known-future and categorical exogenous variables, any quantile level and up to 32768 observations of context. By default, the model rounds the forecasts of integer series and clips at 0 those of non-negative series. It requires `pip install "chronos-forecasting>=3.0"`. ([#1613](https://github.com/skforecast/skforecast/pull/1613))
++ New <code>[Chronos3Adapter]</code> for **Amazon Chronos-3** (`'amazon/chronos-3-*'` ids, from 25M to 1.5B parameters), with past-only, known-future and categorical exogenous variables, any quantile level and up to 32768 observations of context. By default, the model rounds the forecasts of integer series and clips at 0 those of non-negative series. It requires `pip install "chronos-forecasting>=3.0"`. [User guide](../user_guides/foundation-models-catalog.md#chronos3) ([#1613](https://github.com/skforecast/skforecast/pull/1613))
 
 + New <code>[TimeH2OAdapter]</code> for **H2O.ai TimeH2O** (`'h2oai/timeh2o-*'` ids), with known-future numeric and categorical exogenous variables and any quantile level. The weights are gated on the Hugging Face Hub and their license excludes commercial and production use. It requires Python 3.12. [User guide](../user_guides/foundation-models-catalog.md#timeh2o) ([#1563](https://github.com/skforecast/skforecast/pull/1563))
 
@@ -165,6 +165,8 @@ The main changes in this release are:
 + New page [Benchmark of foundation models](../user_guides/foundation-models-benchmark.md): every supported model measured with the same code on public datasets and on recent series, next to LightGBM, AutoARIMA and AutoETS.
 
 + The user guide [Foundation models with series of different lengths, exogenous variables and missing values](../user_guides/foundation-forecasting-with-heterogeneous-series.ipynb) has been rewritten around what happens with each kind of series.
+
++ The user guides [Forecasting with foundation models](../user_guides/foundation-forecasting-models.ipynb) and [Comparing forecasting models](../user_guides/comparing-forecasting-models.ipynb) use Chronos-3 as the example of foundation model, instead of Chronos-2. The code is the same for any other model: only the `model_id` changes.
 
 + New page [Which forecaster should I use?](../quick-start/choose-a-forecaster.md) in the Quick start: from a few questions about the data, it gives the forecasters to compare first, the baseline and a script that runs as it is. Its rules come from a study on 26 public datasets. ([#1550](https://github.com/skforecast/skforecast/pull/1550))
 
