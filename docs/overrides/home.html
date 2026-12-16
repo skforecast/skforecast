@@ -39,7 +39,7 @@
   <meta property="og:image" content="{{ home_url }}img/social-card-home.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="skforecast backtesting of LightGBM, Chronos-2 and ARIMA on daily electricity demand">
+  <meta property="og:image:alt" content="skforecast backtesting of LightGBM, Chronos-3 and ARIMA on daily electricity demand">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="{{ share_title }}">
   <meta name="twitter:description" content="{{ share_text }}">
@@ -89,7 +89,7 @@
         <div class="stage-body">
           <div class="chart-box">
             <svg id="chart" viewBox="0 0 900 400" role="img" aria-labelledby="chart-title">
-              <title id="chart-title">Daily electricity demand in Victoria, Australia, with 56-day forecasts from LightGBM, Chronos-2 and ARIMA, their backtesting predictions, and daily maximum temperature</title>
+              <title id="chart-title">Daily electricity demand in Victoria, Australia, with 56-day forecasts from LightGBM, Chronos-3 and ARIMA, their backtesting predictions, and daily maximum temperature</title>
               <g id="g-grid"></g>
               <rect id="g-hz" class="g-hz"/>
               <g id="g-folds"></g>
@@ -119,7 +119,7 @@
             <div class="pane" id="pane-1">
               <h3>Same data, same workflow, three kinds of model</h3>
               <div class="chip" data-m="lightgbm"><i style="background: var(--m-lgbm)"></i><b>LightGBM</b><span>Machine learning. Lags, calendar, temperature and holidays.</span></div>
-              <div class="chip" data-m="chronos"><i style="background: var(--m-chronos)"></i><b>Chronos-2</b><span>Foundation model. Zero-shot, temperature and holidays as covariates.</span></div>
+              <div class="chip" data-m="chronos"><i style="background: var(--m-chronos)"></i><b>Chronos-3</b><span>Foundation model. Zero-shot, temperature and holidays as covariates.</span></div>
               <div class="chip" data-m="arima"><i style="background: var(--m-arima)"></i><b>ARIMA</b><span>Statistical. Automatic order selection, temperature and holidays.</span></div>
               <p class="small">Shaded band: 80% prediction interval.</p>
             </div>
@@ -134,7 +134,7 @@
       </div>
       <details class="stage-foot">
         <summary>Every forecast in this animation is a real skforecast output, not a drawing. <span class="how">How this animation was made</span></summary>
-        <p>Daily electricity demand in Victoria, Australia (the half-hourly <code>vic_electricity</code> dataset, aggregated to daily totals). Models are fitted on data up to 5 November 2014 and evaluated on the last 56 days of the dataset. Temperature is treated as known in advance, as it would be with a weather forecast. The three models use the same exogenous variables, and the settings of LightGBM and ARIMA were chosen on an earlier validation period. The code is simplified for display; see the <a href="{{ 'quick-start/quick-start-skforecast.html' | url }}">Quick start</a> for complete examples.</p>
+        <p>Daily electricity demand in Victoria, Australia (the half-hourly <code>vic_electricity</code> dataset, aggregated to daily totals). Models are fitted on data up to 5 November 2014 and evaluated on the last 56 days of the dataset. Temperature is treated as known in advance, as it would be with a weather forecast. The three models use the same exogenous variables. The settings of LightGBM were chosen on an earlier validation period, and the order of ARIMA is selected automatically. The code is simplified for display; see the <a href="{{ 'quick-start/quick-start-skforecast.html' | url }}">Quick start</a> for complete examples.</p>
       </details>
     </div>
   </div>
@@ -170,7 +170,7 @@
           <span class="tagline">Foundation models</span>
           <h3>Zero-shot forecasting</h3>
           <p>Forecast with pre-trained models without training them, and evaluate them with the same backtesting as any other model.</p>
-          <div><div class="models"><span>Chronos-2</span><span>TimesFM</span><span>Moirai 2.0</span><span>TabPFN-TS</span><span>+11</span></div>
+          <div><div class="models"><span>Chronos-3</span><span>TimesFM</span><span>Moirai 2.0</span><span>TabPFN-TS</span><span>+11</span></div>
           <div style="display:flex;flex-wrap:wrap;gap:0 20px"><a class="more" href="{{ 'user_guides/foundation-forecasting-models.html' | url }}">Foundation models →</a><a class="more" href="{{ 'user_guides/foundation-models-benchmark.html' | url }}">See the benchmark →</a></div></div>
         </article>
         <article class="fam">

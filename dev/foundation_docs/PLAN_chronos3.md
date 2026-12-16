@@ -190,13 +190,25 @@ No hay empates. Las variables conocidas solo hasta hoy siguen sin dar una gananc
 
 ### Fase 4. Portada, README e imágenes para compartir
 
-- [ ] `generate_home_data.py` y `select_model_configs.py` con `small`; regenerar
+- [x] `generate_home_data.py` y `select_model_configs.py` con `small`; regenerar
       `home-data.json`. LightGBM y ARIMA no deben cambiar: si cambian, parar y mirar por qué.
-- [ ] `home.js` (97, 208, 433), `home.html` (42, 92, 122, 173) y
+- [x] `home.js` (97, 208, 433), `home.html` (42, 92, 122, 173) y
       `docs/animations/foundation-models.html` (144, 162).
-- [ ] Regenerar con `make_social_card.mjs` la imagen del README y la de redes; cambiar en
+- [x] Regenerar con `make_social_card.mjs` la imagen del README y la de redes; cambiar en
       `README.md` el texto alternativo, el pie, el ejemplo y la lista de modelos.
-- [ ] Capturas en claro, oscuro y móvil.
+- [x] Capturas en claro, oscuro y móvil.
+
+Resultado (2026-12-16): MAE Chronos-3 4,0, LightGBM 5,3, ARIMA 11,5. Lo que salió al regenerar:
+
+- Los scripts leían el MAE como "la última columna" y ahora la última es `n_evaluated`: se lee
+  por nombre.
+- El MAE de LightGBM cambiaba de 5,3 a 5,5 entre pandas 2 y 3 por el último decimal de la media
+  de la temperatura: los datos se redondean a 6 decimales y vuelve a salir el 5,3 publicado.
+- ARIMA pasa de 11,46 a 11,50 y sus intervalos son más estrechos: es el cambio de la selección
+  automática del orden de la 0.26.0.
+- Con el código actual, la validación elegiría para ARIMA solo `temp_max` (13,9 en el test). Se
+  dejan las mismas tres variables para los tres modelos, se quita esa selección de
+  `select_model_configs.py` y la nota de la portada lo dice así.
 
 ### Fase 5. Guías
 

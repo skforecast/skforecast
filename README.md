@@ -19,10 +19,10 @@
 **Time series forecasting, from prototype to production.** Skforecast is a Python library for time series forecasting using scikit-learn compatible models, statistical methods, and foundation models. It works with any estimator compatible with the scikit-learn API, such as LightGBM, XGBoost, CatBoost or Keras.
 
 <p align="center">
-  <img src="https://github.com/skforecast/skforecast/blob/main/images/skforecast-backtesting-comparison.png?raw=true" alt="Backtesting of LightGBM, Chronos-2 and ARIMA with skforecast on daily electricity demand" width="100%">
+  <img src="https://github.com/skforecast/skforecast/blob/main/images/skforecast-backtesting-comparison.png?raw=true" alt="Backtesting of LightGBM, Chronos-3 and ARIMA with skforecast on daily electricity demand" width="100%">
 </p>
 
-<sub>Backtesting of LightGBM, Chronos-2 and ARIMA on daily electricity demand, with temperature and holidays as exogenous variables. Real skforecast outputs, from the animation on [skforecast.org](https://skforecast.org).</sub>
+<sub>Backtesting of LightGBM, Chronos-3 and ARIMA on daily electricity demand, with temperature and holidays as exogenous variables. Real skforecast outputs, from the animation on [skforecast.org](https://skforecast.org).</sub>
 
 
 ## Installation
@@ -63,10 +63,10 @@ predictions.head()
 ```
 
 <details>
-<summary><b>Same workflow with a foundation model (Chronos-2, zero-shot)</b></summary>
+<summary><b>Same workflow with a foundation model (Chronos-3, zero-shot)</b></summary>
 
 ```python
-# pip install chronos-forecasting
+# pip install "chronos-forecasting>=3.0"
 from skforecast.foundation import FoundationModel, ForecasterFoundation
 from skforecast.datasets import load_demo_dataset
 
@@ -75,7 +75,7 @@ y = load_demo_dataset()
 
 # Create the forecaster: fit only stores the context, there is no training
 forecaster = ForecasterFoundation(
-                 estimator = FoundationModel("autogluon/chronos-2-small")
+                 estimator = FoundationModel("amazon/chronos-3-small")
              )
 forecaster.fit(series=y)
 
@@ -83,11 +83,11 @@ forecaster.fit(series=y)
 predictions = forecaster.predict(steps=12)
 predictions.head()
 #            level      pred
-# 2008-07-01     y  1.002536
-# 2008-08-01     y  1.030961
-# 2008-09-01     y  1.083664
-# 2008-10-01     y  1.184066
-# 2008-11-01     y  1.170530
+# 2008-07-01     y  1.001091
+# 2008-08-01     y  1.039645
+# 2008-09-01     y  1.106649
+# 2008-10-01     y  1.155976
+# 2008-11-01     y  1.167695
 ```
 
 </details>
@@ -98,7 +98,7 @@ predictions.head()
 ### One API for every kind of model
 
 - **[Machine learning](https://skforecast.org/latest/user_guides/autoregressive-forecaster.html)**: any scikit-learn compatible regressor, such as LightGBM, XGBoost or CatBoost, with lags, rolling and calendar features. Recursive or direct strategies, for one series or thousands.
-- **[Foundation models](https://skforecast.org/latest/user_guides/foundation-forecasting-models.html)**: zero-shot forecasting with pre-trained models such as Chronos-2, TimesFM, Moirai 2.0 or TabPFN-TS, without training them. See [every supported model](https://skforecast.org/latest/user_guides/foundation-models-catalog.html) and the [benchmark](https://skforecast.org/latest/user_guides/foundation-models-benchmark.html) that compares their error and time.
+- **[Foundation models](https://skforecast.org/latest/user_guides/foundation-forecasting-models.html)**: zero-shot forecasting with pre-trained models such as Chronos-3, TimesFM, Moirai 2.0 or TabPFN-TS, without training them. See [every supported model](https://skforecast.org/latest/user_guides/foundation-models-catalog.html) and the [benchmark](https://skforecast.org/latest/user_guides/foundation-models-benchmark.html) that compares their error and time.
 - **[Statistical models](https://skforecast.org/latest/user_guides/forecasting-statistical-models.html)**: ARIMA, SARIMAX, ETS and ARAR, with automatic model selection.
 - **[Deep learning](https://skforecast.org/latest/user_guides/forecasting-with-deep-learning-rnn-lstm.html)**: recurrent neural networks (RNN, LSTM) built with Keras.
 
