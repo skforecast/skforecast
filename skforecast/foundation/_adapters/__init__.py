@@ -18,6 +18,7 @@ from __future__ import annotations
 import re
 
 from ._chronos import ChronosAdapter
+from ._chronos3 import Chronos3Adapter
 from ._timesfm import TimesFM25Adapter, TimesFM3Adapter
 from ._moirai import MoiraiAdapter
 from ._tabicl import TabICLAdapter
@@ -33,10 +34,13 @@ from ._ciproto import CIprotoAdapter
 
 
 _ADAPTER_REGISTRY: dict[str, type] = {
-    # Only Chronos-2 checkpoints: Chronos and Chronos-Bolt pipelines take a
-    # different input format and do not accept `cross_learning`.
+    # Only Chronos-2 and Chronos-3 checkpoints: Chronos and Chronos-Bolt
+    # pipelines take a different input format and do not accept
+    # `cross_learning`. Chronos-3 has its own adapter because it needs
+    # `chronos-forecasting` 3.0 or later.
     "amazon/chronos-2":    ChronosAdapter,
     "autogluon/chronos-2": ChronosAdapter,
+    "amazon/chronos-3":    Chronos3Adapter,
     "google/timesfm-2.5": TimesFM25Adapter,
     "google/timesfm-3.0": TimesFM3Adapter,
     "NX-AI/TiRex-2":      TiRex2Adapter,

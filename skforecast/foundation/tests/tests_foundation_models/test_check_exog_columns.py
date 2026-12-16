@@ -8,6 +8,7 @@ from skforecast.exceptions import IgnoredArgumentWarning, MissingExogWarning
 from skforecast.foundation._foundation_model import FoundationModel
 from skforecast.foundation._adapters import (
     ChronosAdapter,
+    Chronos3Adapter,
     TimesFM25Adapter,
     TimesFM3Adapter,
     MoiraiAdapter,
@@ -33,6 +34,7 @@ from .fixtures_chronos import FakePipeline
 # loaded (adapters load lazily).
 _EXOG_ADAPTERS = [
     "autogluon/chronos-2-small",
+    "amazon/chronos-3-tiny",
     "soda-inria/tabicl",
     "priorlabs/tabpfn-ts",
     "theforecastingcompany/t0-alpha",
@@ -74,6 +76,7 @@ def _make_model(model_id="autogluon/chronos-2-small", past_only_exog=None):
     "adapter_cls, expected",
     [
         (ChronosAdapter, True),
+        (Chronos3Adapter, True),
         (TSICLAdapter, True),
         (TabICLAdapter, False),
         (TabPFNAdapter, False),

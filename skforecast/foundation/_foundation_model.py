@@ -52,10 +52,10 @@ class FoundationModel:
     """
     Scikit-learn compatible interface for foundation time-series models.
 
-    Currently supports Amazon Chronos-2, Google TimesFM 2.5 and 3.0, Salesforce
-    Moirai-2, TabICLv2, TabPFN-TS, TFC-T0, Synthefy Nori, EDF Lab TS-ICL,
-    Mistral AI Timestral, NX-AI TiRex-2, H2O.ai TimeH2O, YHat Labs ChakraTS
-    and Continuous Intelligence ci-proto.
+    Currently supports Amazon Chronos-2 and Chronos-3, Google TimesFM 2.5 and
+    3.0, Salesforce Moirai-2, TabICLv2, TabPFN-TS, TFC-T0, Synthefy Nori, EDF
+    Lab TS-ICL, Mistral AI Timestral, NX-AI TiRex-2, H2O.ai TimeH2O, YHat Labs
+    ChakraTS and Continuous Intelligence ci-proto.
     For full skforecast ecosystem integration (backtesting, model selection, etc.)
     use `ForecasterFoundation` instead.
 
@@ -72,6 +72,14 @@ class FoundationModel:
         - `'amazon/chronos-2'`
         - `'autogluon/chronos-2-small'`
         - `'autogluon/chronos-2-synth'`
+
+        Amazon Chronos-3 (supports `exog`):
+
+        - `'amazon/chronos-3-tiny'`
+        - `'amazon/chronos-3-mini'`
+        - `'amazon/chronos-3-small'`
+        - `'amazon/chronos-3-base'`
+        - `'amazon/chronos-3-large'`
 
         Google TimesFM 2.5 (does not support `exog`):
 
@@ -198,6 +206,10 @@ class FoundationModel:
 
         - **Amazon Chronos-2** (`ChronosAdapter`): `context_length` (int,
           default 8192), `device_map` (str, default `'auto'`),
+          `torch_dtype` (object, default None), `predict_kwargs` (dict,
+          default None), `cross_learning` (bool, default False).
+        - **Amazon Chronos-3** (`Chronos3Adapter`): `context_length` (int,
+          default 32768), `device_map` (str, default `'auto'`),
           `torch_dtype` (object, default None), `predict_kwargs` (dict,
           default None), `cross_learning` (bool, default False).
         - **Google TimesFM 2.5** (`TimesFM25Adapter`): `context_length` (int,
@@ -645,10 +657,10 @@ class FoundationModel:
         supports_past_only_covariates : bool
             `True` if a column present in the historical exog but absent
             from the future `exog` is used as a past-only covariate
-            (Chronos-2, TS-ICL, TimesFM 3.0, Timestral, TiRex-2, ChakraTS,
-            ci-proto). `False` if the adapter only uses covariates that also
-            have future values, in which case such columns are ignored
-            (TabICL, TabPFN-TS, TFC-T0, Nori, TimeH2O). In both cases, a
+            (Chronos-2, Chronos-3, TS-ICL, TimesFM 3.0, Timestral, TiRex-2,
+            ChakraTS, ci-proto). `False` if the adapter only uses covariates
+            that also have future values, in which case such columns are
+            ignored (TabICL, TabPFN-TS, TFC-T0, Nori, TimeH2O). In both cases, a
             historical column that is neither in the future `exog` nor
             declared in `past_only_exog` issues a `MissingExogWarning` at
             predict time.
@@ -667,10 +679,10 @@ class FoundationModel:
             `True` if the backend accepts, in one call, series whose exog
             columns differ (TabPFN-TS, Nori, TiRex-2, TimeH2O, ChakraTS,
             ci-proto, and the adapters that ignore exog). `False` if every
-            series in a call must have the same columns (Chronos-2, TS-ICL,
-            TabICL, TimesFM 3.0, TFC-T0, Timestral); in that case `predict`
-            groups the series by their exog columns and calls the adapter
-            once per group.
+            series in a call must have the same columns (Chronos-2,
+            Chronos-3, TS-ICL, TabICL, TimesFM 3.0, TFC-T0, Timestral); in
+            that case `predict` groups the series by their exog columns and
+            calls the adapter once per group.
         """
         return self.adapter.supports_heterogeneous_covariates
 

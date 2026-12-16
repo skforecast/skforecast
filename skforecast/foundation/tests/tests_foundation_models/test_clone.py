@@ -34,6 +34,7 @@ def test_clone_round_trip_every_adapter_default_params(model_id):
     "model_id, config_kwargs",
     [
         ("autogluon/chronos-2-small",       {"predict_kwargs": {"num_samples": 20}}),
+        ("amazon/chronos-3-tiny",           {"predict_kwargs": {"snap_integers": False}}),
         ("google/timesfm-2.5-200m-pytorch", {"forecast_config_kwargs": {"normalize_inputs": True}}),
         ("google/timesfm-3.0-pytorch",      {"predict_kwargs": {"use_znorm": True}}),
         ("soda-inria/tabicl",               {"tabicl_config": {"n_estimators": 4}}),
@@ -43,8 +44,8 @@ def test_clone_round_trip_every_adapter_default_params(model_id):
         ("h2oai/timeh2o-v1",                {"predict_kwargs": {"patch_ensemble": False}}),
     ],
     ids=[
-        "chronos", "timesfm", "timesfm3", "tabicl", "tabpfn", "nori", "timestral",
-        "timeh2o",
+        "chronos", "chronos3", "timesfm", "timesfm3", "tabicl", "tabpfn", "nori",
+        "timestral", "timeh2o",
     ],
 )
 def test_clone_round_trip_with_non_empty_config_dict(model_id, config_kwargs):

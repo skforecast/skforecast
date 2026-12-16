@@ -416,6 +416,12 @@ _MODEL_LICENSES: dict[str, tuple[str, str | None, bool, str | None]] = {
         False,
         None,
     ),
+    "amazon/chronos-3": (
+        "Apache-2.0",
+        None,
+        False,
+        None,
+    ),
     "google/timesfm-2.5": (
         "Apache-2.0",
         None,
