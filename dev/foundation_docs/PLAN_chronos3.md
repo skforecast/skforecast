@@ -212,20 +212,34 @@ Resultado (2026-12-16): MAE Chronos-3 4,0, LightGBM 5,3, ARIMA 11,5. Lo que sali
 
 ### Fase 5. Guías
 
-- [ ] `foundation-forecasting-models.ipynb`: modelo, textos y sección "Chronos"; reejecutar. El
+- [x] `foundation-forecasting-models.ipynb`: modelo, textos y sección "Chronos"; reejecutar. El
       ejemplo de pesos propios pasa a ser neutro (`model="./my-weights"`), y el ajuste fino se
       queda donde ya está explicado: la sección de Chronos-2 del catálogo. Así no hay aviso.
-- [ ] En esa misma guía (revisión del 2026-12-16): el diagrama lleva a mano 13 recuadros de
+- [x] En esa misma guía (revisión del 2026-12-16): el diagrama lleva a mano 13 recuadros de
       modelos, con otros nombres ("TabPFN"): dejar unos pocos y "and more". La introducción
       dice que Chronos usa "quantized discrete tokens": eso es del Chronos original; Chronos-2
       y Chronos-3 trabajan con *patches*.
-- [ ] `comparing-forecasting-models.ipynb`: quitar que `chronos-2-small` es "the default in
+- [x] `comparing-forecasting-models.ipynb`: quitar que `chronos-2-small` es "the default in
       skforecast" (no hay modelo por defecto) y que la versión base es `autogluon/chronos-2`
       (en el catálogo, `amazon/chronos-2`).
-- [ ] `comparing-forecasting-models.ipynb`: reejecutar y **revisar las conclusiones** (celdas 1,
+- [x] `comparing-forecasting-models.ipynb`: reejecutar y **revisar las conclusiones** (celdas 1,
       16, 26 y 35): hoy dice que LightGBM es el mejor en el dataset con variables exógenas.
-- [ ] `foundation-forecasting-with-heterogeneous-series.ipynb` (celda 12): reejecutar.
-- [ ] Las dos gráficas de error y tiempo según el contexto (D5).
+- [x] `foundation-forecasting-with-heterogeneous-series.ipynb` (celda 12): reejecutar.
+- [x] Las dos gráficas de error y tiempo según el contexto (D5).
+
+Resultado (2026-12-16), todo ejecutado en local:
+
+- Comparativa: Chronos-3 es el más preciso en los tres datasets (MASE 0,26, 0,54 y 0,61);
+  LightGBM, el mejor de los que se entrenan. El resto de modelos da los errores de antes.
+- Guía principal: el ejemplo de varias series redefinía `end_train` y la sección de longitud de
+  contexto evaluaba otro periodo. Corregido: las dos secciones dan ahora el mismo error.
+- Las dos gráficas de contexto son una sola figura con dos paneles (error y tiempo), con script:
+  `tools/docs/figures/context_length.py`. Lleva Chronos-3, TimesFM 3.0 y TimeH2O, los tres con
+  las mismas variables exógenas (TimesFM 2.5 y Moirai 2.0 no las usan, y TabICL es mucho más
+  lento en CPU), con contextos de 250, 1.000 y 4.000 y la media de cuatro meses: con uno solo
+  (diciembre), Chronos-3 parecía dejar de mejorar en 500.
+- `choose-a-forecaster.md`: la frase de la comparativa ya no era cierta; el ejemplo es ahora
+  que LightGBM gana a ARIMA en su serie mensual.
 
 ### Fase 6. Textos, skills y contexto de IA
 
