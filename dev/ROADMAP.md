@@ -100,7 +100,6 @@ Los documentos borrados se leen con `git show <commit>:<ruta>`.
 | `train_matrices_review/` | Scripts de la revisión de la creación de las matrices de entrenamiento (2026-11-28): la reproducción de BUG-rnn-short-exog, las medidas de PERF-ms-window-features-batch y de la línea del backlog sobre las máscaras de NaN de Direct, y el prototipo de PERF-ms-binner-batch, con sus resultados en `README.md` | Se cierren BUG-rnn-short-exog, PERF-ms-window-features-batch y PERF-ms-binner-batch |
 | `ets_freeze_params/` | Scripts de la batería de Ets del 2026-12-01 (`0.28.x` frente al arreglo de Javier, `5f020a070`) y cómo repetirla; los resultados, en el detalle de BUG-ets-freeze-params | Se cierre BUG-ets-freeze-params |
 | `html_repr_review/` | Scripts de la revisión de la vista HTML de los forecasters frente a la de scikit-learn (2026-12-10): los HTML comparados, el prototipo con el diagrama de scikit-learn y las capturas; cómo repetirla, en su `README.md` | Se cierre FE-html-repr |
-| `foundation_docs/` | Análisis de las guías de foundation y propuesta de reorganización (`PLAN.md`, 2026-12-11). El piloto del benchmark que cita vive en `benchmarks/foundation_models/` | Se cierre DOC-foundation-guides |
 
 ---
 
@@ -161,7 +160,7 @@ publicada (P1.1 de la sección 11) y hay que pasar `/release-note consolidate`.
 | FOUND-plan-09 | Nori: conservar las filas de contexto con covariables NaN (D23), `synthefy-nori>=0.22`, quitar workarounds, docs de Nori-1-5 | P3 | | S a M | No empezado. El mínimo hay que replantearlo: Nori-1-5 exige `synthefy-nori` 0.24.0 desde el 2026-11-24. BUG-06 (#1598) no cambió `NoriAdapter.predict` (el punto sale de otra llamada) | FAR `09_nori.md`; `TRIAJE.md` §9 |
 | FOUND-plan-10-ci | Caché de los pesos de TabPFN en `foundation-backends.yml` (3.5), entrada `nori15` (3.6), README de `tools/foundation_compat` (3.7) | P3 | | S | No empezado. La issue #1578 ("no result" en el run programado) se cerró a mano el 2026-12-11; su causa probable sigue (el run programado toma la matriz de `main` y el código de `0.28.x`). La caché de TabPFN necesita antes decidir si su licencia lo permite | FAR `10_docs_ci.md`; `TRIAJE.md` §10 |
 | FOUND-plan-10-rerun | Repetir las comprobaciones 3.2 y 3.3 del plan 10 y reejecutar la guía de foundation cuando se fusionen los planes 04 a 09 (la reejecución de #1480 solo incluía el 01) | P3 | FOUND-plan-04 a 09 | S | Después de 04 a 09. La guía es hoy un compuesto de cuatro ejecuciones: el plan hay que replantearlo para 14 adaptadores. Al reejecutar, el repr guardado de las dos guías de foundation mostrará la línea `Past-only exogenous` (#1591) | FAR `10_docs_ci.md`; `TRIAJE.md` §10 |
-| DOC-foundation-custom-model | Explicar en una guía de usuario cómo usar pesos propios en `FoundationModel(model_id, model=...)`: un objeto ya cargado (#1601) o su ubicación (#1606) | P3 | | S | Propuesta, por revisar (Joaquín): párrafo con ejemplo en "Other foundation models" de la guía de foundation (rama `docs/foundation-user-guides-restructure`), con enlace al ejemplo de ajuste del catálogo. Si basta, cerrar; si no, sección o guía propia | |
+| DOC-foundation-custom-model | Explicar en una guía de usuario cómo usar pesos propios en `FoundationModel(model_id, model=...)`: un objeto ya cargado (#1601) o su ubicación (#1606) | P3 | | S | Propuesta, por revisar (Joaquín): párrafo con ejemplo en "Other foundation models" de la guía de foundation (#1618), con enlace al ejemplo de ajuste del catálogo. Si basta, cerrar; si no, sección o guía propia | |
 | GAP-foundation-backtesting-interval | `interval` en `backtesting_foundation` (hoy solo `quantiles`) | P3 | | S | No empezado, sin bloqueo desde BUG-06 (#1598). Llamaría a `predict_interval` y devolvería `pred, lower_bound, upper_bound`, como en ML. Falta decidir si excluye `quantiles`. Un float como `0.8` da el nivel `0.09999999999999998` | R27 §6 |
 | PERF-01 | `backtesting_foundation` llama al modelo una vez por fold aunque es zero-shot (3,4 veces más rápido con una serie, nada con 50) | P3 | | M | No empezado | R27 §4; R27-repro/PERF-01.py |
 | FOUND-adapter-helpers | Unificar código repetido y nombres internos en los adaptadores, sin cambiar la API pública: el aviso de covariables constantes (Timestral y TimeH2O), `_validate_predict_kwargs` (cinco copias), las ramas para un exog `pd.Series`, que nunca llega, y los nombres de los helpers de covariables | P3 (propuesta, por valorar) | | S | No empezado. Propuesta, por valorar (2026-12-01). Solapa con FOUND-plan-04 y 05 (C4) | [detalle](roadmap_detalle/FOUND-adapter-helpers.md) |
@@ -330,15 +329,13 @@ publicada (P1.1 de la sección 11) y hay que pasar `/release-note consolidate`.
 | DOC-intro-forecasting-review | Seguimiento de la revisión de la página de introducción y de la guía de backtesting: comparar impresiones y vistas a los tres meses de publicarse | P3 | | S | Lo demás está hecho en la rama `docs/intro-forecasting-review`; las imágenes de lags y estrategias y los tres diagramas PNG de backtesting, en DOC-forecasting-animations. Prioridad propuesta, por valorar | [detalle](roadmap_detalle/DOC-intro-forecasting-review.md) |
 | QW-07 | Mensajes de error accionables en cuatro puntos | P3 | | S | (a) y (b) reproducidos con los mensajes antiguos. El prototipo no se guardó | R27 §2; R27-verify/QW-07-qw.md |
 | DOC-foundation-install-notes | Quitar las notas "tirex-2 requires Python >= 3.11", redundantes desde que la 0.28 exige Python 3.11: los docstrings y el mensaje del `ImportError` de `TiRex2Adapter`, su test, los skills de foundation, `tools/ai/llms-base.txt` y una celda de la guía de foundation | P3 | | XS | No empezado. Sin bloqueo: #1532, que cambiaba las mismas líneas, está fusionada (#1582) | [detalle](roadmap_detalle/DOC-foundation-install-notes.md) |
-| DOC-foundation-guides | Reorganizar las guías de foundation: guía con un solo modelo de ejemplo, catálogo de modelos generado desde `list_adapters()` (con licencia y filtros) y página de benchmark con varios datasets y datos posteriores a los pesos | P3 | D-FDOC | L | Catálogo, guía, benchmark, guía de series heterogéneas y cambio de Chronos-2 a Chronos-3 (`PLAN_chronos3.md`) hechos en la rama. Falta la PR y el cierre: plan, sección 7.3 | [plan](foundation_docs/PLAN.md) |
 | DOC-feature-engineering-skill-size | Adelgazar `skills/feature-engineering/SKILL.md` (6.244 tokens de un límite de 6.500): mover el detalle de "Rolling Features" (1.918 tokens) a `references/rolling-stats-reference.md`, que ya existe. Su próxima edición puede hacer fallar `--check` en una PR ajena | P3 | | XS a S | No empezado. En una PR propia; los límites entran con #1586. Fila, prioridad y alcance propuestos, por valorar (Javier, 2026-12-09) | [detalle](roadmap_detalle/DOC-feature-engineering-skill-size.md) |
 | DOC-lightgbm-reproducibility | Con `n_jobs=None` (su valor por defecto), LightGBM 4.7 entrena con todos los núcleos físicos, ignora `OMP_NUM_THREADS` y sus resultados cambian de una ejecución a otra: dos backtestings idénticos del código actual difieren; con 600 árboles y submuestreo el MAE de algunas series cambia hasta 0,4 entre dos ejecuciones, y hasta un 8 % frente a los valores publicados en el artículo. Nota en la documentación (FAQ de reproducibilidad o guías con LightGBM): fijar `n_jobs` (comprobado con `n_jobs=1`) o `deterministic=True` (documentado por LightGBM, sin comprobar aquí). En los tests, 211 creaciones de `LGBMRegressor` no fijan `n_jobs`; con sus datos pequeños no se han visto fallos, pero es lo primero que mirar ante uno intermitente | P3 | | XS | Visto el 2026-11-19 con el artículo py59. Visto otra vez el 2026-11-20 (informe externo, Linux, 7 ejecuciones de la búsqueda de py59 con `OneStepAheadFold`, igual en la 0.27.0 y en `0.28.x`): el mejor trial y el tercero no cambian, pero los puestos 5, 6 y 10 cambian en el primer o segundo decimal, así que el orden de una búsqueda con trials igualados puede cambiar. Al escribir la nota: LightGBM recomienda `force_row_wise=True` o `force_col_wise=True` junto a `deterministic=True` (sin comprobar aquí) | NPREV §10.2 |
 | DOC-analytics-review | Sesión de revisión, con Fable (modelo de Claude), de los datos de Google Analytics y Search Console de skforecast.org, para ver qué conclusiones se sacan para la documentación: qué páginas y consultas traen el tráfico y qué conviene proteger o mejorar | P3 | | S | Pendiente, pedida por Javier el 2026-12-04; prioridad propuesta, por valorar. El detalle tiene un primer análisis (2026-12-05) y los datos que faltan | [detalle](roadmap_detalle/DOC-analytics-review.md) |
 | DOC-old-versions-followup | Lo que queda tras DOC-old-versions-canonical (#1575) y el `_redirects` de Netlify: comparar Search Console el 2027-01-03 y el 2027-01-31 con la exportación previa; valorar con Analytics reglas para la documentación sin versión de la raíz (`/api/`, `/guides/`) y más entradas en `RENAMED`; el banner de las versiones antiguas dice "unstable development version" | P3 | | S | Propuesta del 2026-12-06, por valorar | [#1575](https://github.com/skforecast/skforecast/pull/1575); [#1576](https://github.com/skforecast/skforecast/pull/1576) |
-| DOC-notebook-img-redo | Rehacer las imágenes que DOC-notebook-img-alt dejó anotadas: los dos diagramas de bootstrapping (3,4 y 3,2 MB, y una fórmula sin el acento circunflejo), el GIF de backtesting de la guía de foundation y la leyenda del GIF de CRPS | P3 | | S | Propuesta del 2026-12-09, por valorar (Javier pidió apuntarla). Sin empezar. La gráfica de longitud de contexto ya está rehecha (rama de DOC-foundation-guides) | [detalle](roadmap_detalle/DOC-notebook-img-redo.md) |
-| DOC-foundation-api-split | Dividir `api/FoundationModel` en una página por adaptador: con 15 adaptadores pasa de 2 MiB y Googlebot solo lee los primeros 2 MB de una página. `FoundationModel` conserva su URL, con una tabla de enlaces a los adaptadores | P3 | | S | Hecho en la rama `docs/foundation-user-guides-restructure`, sin PR, también la página de `Chronos3Adapter`. Entra antes de publicar la 0.28.0 (Javier, 2026-12-11) | [detalle](roadmap_detalle/DOC-foundation-api-split.md) |
-| DOC-foundation-benchmark-data | Ampliar los datos del benchmark de modelos foundation: más dominios y frecuencias en las series posteriores a los pesos (hoy tres fuentes, diarias y horarias) y más casos con variables conocidas de antemano (hoy 10 de 32) | P3 | DOC-foundation-guides | M | Propuesta, por valorar (2026-12-11), también su prioridad. No entra en la 0.28.0; encaja al repetir el benchmark en una versión menor | [detalle](roadmap_detalle/DOC-foundation-benchmark-data.md) |
-| DOC-foundation-benchmark-sizes | Tabla plegada en "Details" del benchmark de modelos foundation con todos los tamaños de los modelos que tienen varios (Chronos-3, Chronos-2, Timestral y TimeH2O): si compensa uno mayor | P3 | DOC-foundation-guides | S | Propuesta, por valorar (2026-12-16), también su prioridad. No entra en la 0.28.0. Faltan por medir tres de Timestral, uno de TimeH2O y `chronos-3-large` | [detalle](roadmap_detalle/DOC-foundation-benchmark-sizes.md) |
+| DOC-notebook-img-redo | Rehacer las imágenes que DOC-notebook-img-alt dejó anotadas: los dos diagramas de bootstrapping (3,4 y 3,2 MB, y una fórmula sin el acento circunflejo), el GIF de backtesting de la guía de foundation y la leyenda del GIF de CRPS | P3 | | S | Propuesta del 2026-12-09, por valorar (Javier pidió apuntarla). Sin empezar. La gráfica de longitud de contexto ya está rehecha (#1618) | [detalle](roadmap_detalle/DOC-notebook-img-redo.md) |
+| DOC-foundation-benchmark-data | Ampliar los datos del benchmark de modelos foundation: más dominios y frecuencias en las series posteriores a los pesos (hoy tres fuentes, diarias y horarias) y más casos con variables conocidas de antemano (hoy 10 de 31) | P3 | | M | Propuesta, por valorar (2026-12-11), también su prioridad. No entra en la 0.28.0; encaja al repetir el benchmark en una versión menor | [detalle](roadmap_detalle/DOC-foundation-benchmark-data.md) |
+| DOC-foundation-benchmark-sizes | Tabla plegada en "Details" del benchmark de modelos foundation con todos los tamaños de los modelos que tienen varios (Chronos-3, Chronos-2, Timestral y TimeH2O): si compensa uno mayor | P3 | | S | Propuesta, por valorar (2026-12-16), también su prioridad. No entra en la 0.28.0. Faltan por medir tres de Timestral, uno de TimeH2O y `chronos-3-large` | [detalle](roadmap_detalle/DOC-foundation-benchmark-sizes.md) |
 | ISSUE-1131 | Exógenas as-of. FOUND-past-only-exog (#1591) cubre la parte foundation; #1476 (guía de exógenas pronosticadas, Refs #1131) está abierta | P3 | D-1131 | L | Decisión pendiente D-1131 (alcance del resto) | [#1131](https://github.com/skforecast/skforecast/issues/1131); #1476 |
 | FE-splitter-export | Exportar `TimeSeriesSplitter` en `skforecast.experimental`: hoy `skforecast/experimental/__init__.py` está vacío y la clase solo se importa del módulo privado (`from skforecast.experimental._splitter import TimeSeriesSplitter`), que es lo que muestran el ejemplo de su docstring (desde DOC-028-review) y `docs/api/experimental.md` | P3 | | XS | Propuesta, por decidir: exportarla la hace API pública con bugs abiertos (BUG-splitter-positional-cuts, BUG-splitter-pandas2-dst-union); mejor después de ellos. Al hacerlo: el import en `tools/ai/llms-base.txt` (`--check` lo compara con el `__init__.py`), el ejemplo del docstring, `docs/api/experimental.md` y la nota de versión | REV28 §7 (punto 18); plan de DOC-028-review |
 | MAINT-save-versions | Guardar en `save_forecaster` las versiones de pandas, numpy, scikit-learn y Python y avisar en `load_forecaster` solo si cambia una versión mayor | P3 | | S | Propuesta. Sin atributos nuevos obligatorios | P3 §12 |
@@ -376,7 +373,6 @@ Cerradas el 2026-11-20, cada una en la fila de su elemento: D-NP2 = (a') (BUG-ms
 | D-BUG02 | BUG-02 | Quedarse con la última predicción de cada fecha es deliberado. Propuesta: parámetro nuevo en `TimeSeriesFold` con el comportamiento actual por defecto y aviso cuando `fold_stride < steps`; cambiar el defecto, solo anunciado y en otra versión |
 | D-FE05 | FE-05 | Nombre (propuesta: `compare_forecasters` en `model_selection`); métricas sobre los puntos comunes por defecto (propuesta: sí, con aviso y `common_points=False`); alcance de la v1 (propuesta: una serie con todas las familias, y multiserie con modelos globales y foundation; modelos locales por serie en la v2). Entrada como dict `{nombre: forecaster}` |
 | D-QW11 | QW-11 | Qué features entran. Las nuevas no entran en la lista por defecto (`features=None`). Los indicadores `month_start`, `month_end`, etc., solo por paridad con feature-engine y mlforecast: medido, no aportan en las 8 series diarias |
-| D-FDOC | DOC-foundation-guides | Las seis abiertas de la sección 8 de `foundation_docs/PLAN.md` (D3 a D8; D1 y D2 decididas el 2026-12-11), cada una con su propuesta: contexto y métricas del benchmark, máquina y frecuencia, qué números se publican según la licencia, modelos clásicos en la tabla y una página por modelo |
 | D-FE06 | FE-06 | Decisiones de diseño D1 a D8 de HOL §3, cada una con su propuesta: cómo se activa (`'holiday'` en `features` más el parámetro `holidays`), forma de los parámetros (`holidays` y `holidays_kwargs`), extra `holidays` y versión mínima (`>=0.63`), avisos de años sin cobertura, de versión distinta del paquete y de frecuencias más gruesas que la diaria, nombre de la columna y categoría de los avisos. La pregunta anterior (si se hace con solo 2 series medidas) quedó sustituida el 2026-11-24 por el criterio de la fila de FE-06 |
 | D-ARIMA | DEP-arima-dictstyle | Retirar el `FutureWarning` o fijar la versión en que se cumple |
 | D-1131 | ISSUE-1131 | Alcance de lo que no cubren #1591 (FOUND-past-only-exog) y #1476 |
@@ -453,14 +449,11 @@ decidido de forma expresa. Hecho el 2026-12-11: el helper de versión (#1588),
 FOUND-plan-03 (#1589) y FOUND-past-only-exog (#1591), en la sección 13.
 MAINT-bench-pandas3 ya no espera por ellos.
 
-**Añadido el 2026-12-11 (Javier):** DOC-foundation-api-split entra en esta versión, antes de
-publicar. DOC-foundation-guides entra también, entera, y las dos van en la misma rama
-(`docs/foundation-user-guides-restructure`) y en una sola PR, porque tocan las mismas
-páginas.
+**Añadido el 2026-12-11 (Javier):** DOC-foundation-guides y DOC-foundation-api-split entran
+en esta versión, en una sola PR (#1618, sección 13).
 
 **Añadido el 2026-12-15 (Joaquín):** FOUND-chronos3 entra en esta versión y está hecho
-(#1613); la página de API, el catálogo y el benchmark del adaptador van en la rama
-`docs/foundation-user-guides-restructure` (DOC-foundation-api-split). Que del resto de lo pendiente de
+(#1613); la página de API, el catálogo y el benchmark del adaptador van en #1618. Que del resto de lo pendiente de
 foundation no entre nada más en la 0.28.0 es una propuesta, por valorar.
 
 **Aplazado el 2026-12-01 (Joaquín):** MAINT-pandas3-final-crossenv, el A/B de las
@@ -1235,7 +1228,7 @@ Se vacía al publicar la 0.28.0. Todo fusionado en `0.28.x`.
   el `www`, que respondía con un 301. Comprobado con dos `mkdocs build` y en Chrome, también
   con la navegación instantánea del tema; sin comprobar: el despliegue con `mike` y la
   impresión. Descartada la redirección de `faq/profiling-skforecast`, borrada en #1557: nada
-  la enlaza. Lo que queda, en DOC-foundation-api-split.
+  la enlaza. La división de `api/FoundationModel`, que quedaba, va en #1618.
 - DOC-faq-mase-rmsse (sin fila previa; pedido por Javier el 2026-12-11): #1594. Página nueva
   de la FAQ, `faq/mase-rmsse-scaled-error-metrics`, sobre las dos métricas escaladas:
   fórmulas, cálculo paso a paso con una figura, lectura de sus valores en backtesting frente
@@ -1379,7 +1372,7 @@ Se vacía al publicar la 0.28.0. Todo fusionado en `0.28.x`.
   a CPU). El workflow de backends pasa con las 15 entradas sobre la rama de #1613
   (2026-12-16). Sin comprobar: `large` y Chronos-2 con `chronos-forecasting` 2.2.x. En
   Apple Silicon se carga en CPU hasta `chronos-forecasting` 3.0.1; ese cambio, la página de
-  API, el catálogo y el benchmark del adaptador van en la rama de DOC-foundation-guides.
+  API, el catálogo y el benchmark del adaptador van en #1618.
   Quedan FOUND-model-family-check y FOUND-representative-model-id.
 - BUG-search-osa-direct-categorical: #1614. `grid_search_forecaster`,
   `random_search_forecaster` y sus versiones multiserie con `OneStepAheadFold` evaluaban
@@ -1395,6 +1388,19 @@ Se vacía al publicar la 0.28.0. Todo fusionado en `0.28.x`.
   ("Before upgrading"). Tests de `model_selection` con pandas 3.1.1: 1656 pasan. Sin
   comprobar: suite completa, pandas 2.3 y versiones mínimas. Lo que queda, en
   BUG-bayes-osa-categorical-param y BUG-categorical-config-spurious-warning.
+- DOC-foundation-guides (decisiones D-FDOC) y DOC-foundation-api-split: #1618. La guía de
+  foundation usa un solo modelo de ejemplo, Chronos-3 en lugar de Chronos-2, como el resto
+  de la documentación, la portada, el README y los skills. Dos páginas nuevas, generadas por
+  hooks: el catálogo (`foundation-models-catalog`, desde `list_adapters()` y las referencias
+  del skill) y el benchmark (`foundation-models-benchmark`, datos en
+  `benchmarks/foundation_models/`). La guía de series heterogéneas se reescribe por situación
+  de la serie. Cada adaptador tiene su página en `api/adapters/`, y `api/FoundationModel`
+  conserva su URL y baja de 1.862 a 344 KB. En el paquete, `Chronos3Adapter` se carga en CPU
+  en Apple Silicon hasta `chronos-forecasting` 3.0.1. Sin comprobar: suite completa, pandas
+  2.3, versiones mínimas y `chronos-3-large`. Los planes (borrados) se leen con
+  `git show d5d1f06e2:dev/foundation_docs/PLAN.md` y `PLAN_chronos3.md`. Quedan
+  DOC-foundation-custom-model, DOC-foundation-benchmark-data, DOC-foundation-benchmark-sizes
+  y, de FOUND-plan-05, quitar esa carga en CPU.
 
 ---
 

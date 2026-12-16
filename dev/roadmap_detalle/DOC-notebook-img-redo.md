@@ -13,7 +13,7 @@ que cierre la fila.
   persona.
 - **Sin empezar**, salvo las dos gráficas de longitud de contexto de la guía de foundation,
   que son ahora una sola (`error_and_time_vs_context_length.png`) con script
-  (`tools/docs/figures/context_length.py`), en la rama de DOC-foundation-guides.
+  (`tools/docs/figures/context_length.py`), en #1618.
 - **De dónde sale el texto**: la lista "Imágenes" se ha movido desde el detalle de
   DOC-notebook-img-alt, fila cerrada en #1590 (su detalle, borrado, se lee con
   `git show 9dd8bd062:dev/roadmap_detalle/DOC-notebook-img-alt.md`). Se le han añadido

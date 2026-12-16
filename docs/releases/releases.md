@@ -30,7 +30,7 @@ The main changes in this release are:
 
 + <span class="badge text-bg-fix">Fix</span> <code>[backtesting_forecaster]</code>, <code>[backtesting_stats]</code> and their hyperparameter searches gave wrong metrics, without a warning, when a fold of a timezone-aware series crossed a daylight saving time change and a predicted date was not in the series. ([#1556](https://github.com/skforecast/skforecast/pull/1556))
 
-+ <span class="badge text-bg-docs">Docs</span> Two new pages to choose a foundation model: [Supported foundation models](../user_guides/foundation-models-catalog.md), with the license, the covariates, the installation command and a script for each one, and [Benchmark of foundation models](../user_guides/foundation-models-benchmark.md), which compares the error and the time of all of them, next to LightGBM, AutoARIMA and AutoETS.
++ <span class="badge text-bg-docs">Docs</span> Two new pages to choose a foundation model: [Supported foundation models](../user_guides/foundation-models-catalog.md), with the license, the covariates, the installation command and a script for each one, and [Benchmark of foundation models](../user_guides/foundation-models-benchmark.md), which compares the error and the time of all of them, next to LightGBM, AutoARIMA and AutoETS. ([#1618](https://github.com/skforecast/skforecast/pull/1618))
 
 + <span class="badge text-bg-docs">Docs</span> New page [Which forecaster should I use?](../quick-start/choose-a-forecaster.md): a few questions about your data give the script of your first comparison, with the forecasters to try first and the baseline to beat. ([#1550](https://github.com/skforecast/skforecast/pull/1550))
 
@@ -160,13 +160,13 @@ The main changes in this release are:
 
 *Documentation*
 
-+ New page [Supported foundation models](../user_guides/foundation-models-catalog.md): a table that can be filtered by license, covariates and access requirements and, for each model, its installation command, a script that forecasts with it and its details. Each adapter also has its own page in the API reference, and the [installation guide](../quick-start/how-to-install.md#foundation-models) explains how to install their libraries.
++ New page [Supported foundation models](../user_guides/foundation-models-catalog.md): a table that can be filtered by license, covariates and access requirements and, for each model, its installation command, a script that forecasts with it and its details. Each adapter also has its own page in the API reference, and the [installation guide](../quick-start/how-to-install.md#foundation-models) explains how to install their libraries. ([#1618](https://github.com/skforecast/skforecast/pull/1618))
 
-+ New page [Benchmark of foundation models](../user_guides/foundation-models-benchmark.md): every supported model measured with the same code on public datasets and on recent series, next to LightGBM, AutoARIMA and AutoETS.
++ New page [Benchmark of foundation models](../user_guides/foundation-models-benchmark.md): every supported model measured with the same code on public datasets and on recent series, next to LightGBM, AutoARIMA and AutoETS. ([#1618](https://github.com/skforecast/skforecast/pull/1618))
 
-+ The user guide [Foundation models with series of different lengths, exogenous variables and missing values](../user_guides/foundation-forecasting-with-heterogeneous-series.ipynb) has been rewritten around what happens with each kind of series.
++ The user guide [Foundation models with series of different lengths, exogenous variables and missing values](../user_guides/foundation-forecasting-with-heterogeneous-series.ipynb) has been rewritten around what happens with each kind of series. ([#1618](https://github.com/skforecast/skforecast/pull/1618))
 
-+ The user guides [Forecasting with foundation models](../user_guides/foundation-forecasting-models.ipynb) and [Comparing forecasting models](../user_guides/comparing-forecasting-models.ipynb) use Chronos-3 as the example of foundation model, instead of Chronos-2. The code is the same for any other model: only the `model_id` changes.
++ The user guides [Forecasting with foundation models](../user_guides/foundation-forecasting-models.ipynb) and [Comparing forecasting models](../user_guides/comparing-forecasting-models.ipynb) use Chronos-3 as the example of foundation model, instead of Chronos-2. The code is the same for any other model: only the `model_id` changes. ([#1618](https://github.com/skforecast/skforecast/pull/1618))
 
 + New page [Which forecaster should I use?](../quick-start/choose-a-forecaster.md) in the Quick start: from a few questions about the data, it gives the forecasters to compare first, the baseline and a script that runs as it is. Its rules come from a study on 26 public datasets. ([#1550](https://github.com/skforecast/skforecast/pull/1550))
 
