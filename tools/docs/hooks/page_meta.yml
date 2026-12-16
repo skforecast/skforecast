@@ -54,7 +54,7 @@ quick-start/how-to-install.md:
   title: How to install skforecast
   description: >-
     How to install skforecast in Python with pip or conda: basic installation
-    and optional dependencies for statistical models, plotting and deep learning.
+    and extras for statistical models, plotting, deep learning and foundation models.
 
 quick-start/ai-assisted-forecasting.md:
   title: AI-assisted forecasting with LLMs

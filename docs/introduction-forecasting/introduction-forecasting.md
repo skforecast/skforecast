@@ -135,7 +135,7 @@ Using the `ForecasterDirectMultiVariate` class, it is possible to easily build m
 
 The `ForecasterFoundation` class integrates them with the rest of skforecast, so they can be backtested and compared with any other forecaster.
 
-**User guide:** [Forecasting with foundation models](../user_guides/foundation-forecasting-models.ipynb)
+**User guides:** [Forecasting with foundation models](../user_guides/foundation-forecasting-models.ipynb), [Supported foundation models](../user_guides/foundation-models-catalog.md) and [Benchmark of foundation models](../user_guides/foundation-models-benchmark.md)
 
 ### Forecasting with deep learning
 

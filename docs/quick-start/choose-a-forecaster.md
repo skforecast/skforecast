@@ -23,7 +23,7 @@ The script is a starting point. What to try next depends on what it prints:
 |:--|:--|:--|
 | LightGBM does not beat the baseline or Chronos-2 | A search of its lags and hyperparameters, and your own variables | [Hyperparameter tuning and lags selection](../user_guides/hyperparameter-tuning-and-lags-selection.ipynb), [Exogenous variables](../user_guides/exogenous-variables.ipynb) |
 | The horizon is short, or the error grows with each step | `ForecasterDirect`: one model per step instead of one recursive model | [Direct multi-step forecasting](../user_guides/direct-multi-step-forecasting.ipynb) |
-| Chronos-2 wins and you want to know if another pre-trained model does better | Other foundation models with the same `ForecasterFoundation` | [Foundation models](../user_guides/foundation-forecasting-models.ipynb) |
+| Chronos-2 wins and you want to know if another pre-trained model does better | Other foundation models with the same `ForecasterFoundation` | [Benchmark of foundation models](../user_guides/foundation-models-benchmark.md), [Supported foundation models](../user_guides/foundation-models-catalog.md) |
 | Your data is monthly, quarterly or yearly | ETS and ARAR next to ARIMA | [ETS](../user_guides/forecasting-ets.ipynb), [ARAR](../user_guides/forecasting-arar.ipynb) |
 | You need a range, not only a number | Prediction intervals of the model you keep | [Probabilistic forecasting](../user_guides/probabilistic-forecasting-overview.md) |
 | You want to compare more model families the same way | The same backtesting with more models | [Comparing forecasting models](../user_guides/comparing-forecasting-models.ipynb) |
