@@ -254,6 +254,7 @@ def test_warn_if_non_commercial_warns_for_registered_prefixes(model_id):
     [
         "autogluon/chronos-2-small",
         "amazon/chronos-2",
+        "amazon/chronos-3-tiny",
         "google/timesfm-2.5-200m-pytorch",
         "soda-inria/tabicl",
         "theforecastingcompany/t0-alpha",
@@ -262,7 +263,7 @@ def test_warn_if_non_commercial_warns_for_registered_prefixes(model_id):
         "ContinuousIntelligence/ci-proto",
         "unknown/some-model",
     ],
-    ids=["chronos-autogluon", "chronos-amazon", "timesfm-2.5", "tabicl", "t0", "nori", "tirex2", "ciproto", "unknown"],
+    ids=["chronos-autogluon", "chronos-amazon", "chronos3", "timesfm-2.5", "tabicl", "t0", "nori", "tirex2", "ciproto", "unknown"],
 )
 def test_warn_if_non_commercial_no_warning_for_unmatched_prefixes(model_id):
     """

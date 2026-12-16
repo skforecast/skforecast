@@ -5,6 +5,7 @@ import sys
 import copy
 import types
 import pickle
+import importlib.metadata
 import pytest
 import numpy as np
 import pandas as pd
@@ -808,4 +809,55 @@ def test_ChronosAdapter_load_model_loads_the_weights_from_the_location_passed_in
     adapter._load_pipeline()
 
     assert loaded_from == [model]
+    assert isinstance(adapter._model, FakePipeline)
+
+
+# Tests ChronosAdapter._load_pipeline with the backend missing or outdated
+# ==============================================================================
+def test_ChronosAdapter_load_pipeline_ImportError_when_chronos_not_installed(
+    monkeypatch
+):
+    """
+    Test that _load_pipeline raises an ImportError with the quoted install
+    command when `chronos` cannot be imported.
+    """
+    monkeypatch.setitem(sys.modules, "chronos", None)  # `import chronos` fails
+
+    adapter = ChronosAdapter(model_id="autogluon/chronos-2-small")
+    err_msg = re.escape(
+        "chronos-forecasting is required for ChronosAdapter. Install it with "
+        '`pip install "chronos-forecasting"`.'
+    )
+    with pytest.raises(ImportError, match=err_msg):
+        adapter._load_pipeline()
+    assert adapter._model is None
+
+
+@pytest.mark.parametrize(
+    "installed",
+    ["2.0.0", "2.3.2", "3.0.0"],
+    ids=lambda installed: f"chronos-forecasting: {installed}"
+)
+def test_ChronosAdapter_load_pipeline_does_not_require_a_minimum_version(
+    monkeypatch, installed
+):
+    """
+    Test that _load_pipeline loads the pipeline with any installed version of
+    `chronos-forecasting`: ChronosAdapter declares no minimum version, unlike
+    Chronos3Adapter, which shares its `_load_pipeline`.
+    """
+
+    class FakeBaseChronosPipeline:
+        @classmethod
+        def from_pretrained(cls, source, **kwargs):
+            return FakePipeline()
+
+    fake_chronos = types.ModuleType("chronos")
+    fake_chronos.BaseChronosPipeline = FakeBaseChronosPipeline
+    monkeypatch.setitem(sys.modules, "chronos", fake_chronos)
+    monkeypatch.setattr(importlib.metadata, "version", lambda name: installed)
+
+    adapter = ChronosAdapter("autogluon/chronos-2-small")
+    adapter._load_pipeline()
+
     assert isinstance(adapter._model, FakePipeline)

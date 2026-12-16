@@ -122,7 +122,7 @@ Being accepted is not the same as being worth searching:
 | Model | Worth searching |
 |-------|-----------------|
 | All models | `context_length` |
-| Amazon Chronos-2 | `cross_learning` |
+| Amazon Chronos-2, Chronos-3 | `cross_learning` |
 | TabICL, Prior Labs TabPFN-TS | `point_estimate`, `temporal_features` |
 | Synthefy Nori | `point_estimate`, `add_calendar_features`, `n_fourier_terms` |
 | Moirai-2, T0 | `context_length` only |

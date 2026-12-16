@@ -17,6 +17,18 @@
 #              `pip install <backend_package>` is not enough. Without it, the
 #              command is built from the `backend_package` of the adapter.
 
+Chronos3Adapter:
+  name: Chronos-3
+  provider: Amazon
+  model_ids:
+    - amazon/chronos-3-tiny
+    - amazon/chronos-3-mini
+    - amazon/chronos-3-small
+    - amazon/chronos-3-base
+    - amazon/chronos-3-large
+  links:
+    GitHub: https://github.com/amazon-science/chronos-forecasting
+
 ChronosAdapter:
   name: Chronos-2
   provider: Amazon

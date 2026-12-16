@@ -18,7 +18,7 @@ The main changes in this release are:
 
 + <span class="badge text-bg-feature">Feature</span> Support for pandas 3: the same code works with pandas 2.3 and 3, and gives the same predictions and metrics except in the cases described in the user guide. [User guide](../faq/pandas-2-and-pandas-3.md) ([#1501](https://github.com/skforecast/skforecast/pull/1501))
 
-+ <span class="badge text-bg-feature">Feature</span> Three new foundation models: **H2O.ai TimeH2O** (<code>[TimeH2OAdapter]</code>), **YHat Labs ChakraTS** (<code>[ChakraTSAdapter]</code>) and **Continuous Intelligence ci-proto** (<code>[CIprotoAdapter]</code>). The weights of TimeH2O and ChakraTS are licensed for non-commercial use only. [User guide](../user_guides/foundation-models-catalog.md) ([#1563](https://github.com/skforecast/skforecast/pull/1563), [#1561](https://github.com/skforecast/skforecast/pull/1561), [#1532](https://github.com/skforecast/skforecast/pull/1532))
++ <span class="badge text-bg-feature">Feature</span> Four new foundation models: **Amazon Chronos-3** (<code>[Chronos3Adapter]</code>), **H2O.ai TimeH2O** (<code>[TimeH2OAdapter]</code>), **YHat Labs ChakraTS** (<code>[ChakraTSAdapter]</code>) and **Continuous Intelligence ci-proto** (<code>[CIprotoAdapter]</code>). The weights of TimeH2O and ChakraTS are licensed for non-commercial use only. [User guide](../user_guides/foundation-models-catalog.md) ([#1613](https://github.com/skforecast/skforecast/pull/1613), [#1563](https://github.com/skforecast/skforecast/pull/1563), [#1561](https://github.com/skforecast/skforecast/pull/1561), [#1532](https://github.com/skforecast/skforecast/pull/1532))
 
 + <span class="badge text-bg-feature">Feature</span> <code>[FoundationModel]</code> can load your own weights, for example those of a fine-tuned model, from a local folder or a Hugging Face repository (argument `model`), and its new argument `past_only_exog` declares the exogenous variables that are not known in advance. [User guide](../user_guides/foundation-forecasting-models.ipynb#other-foundation-models) ([#1591](https://github.com/skforecast/skforecast/pull/1591), [#1601](https://github.com/skforecast/skforecast/pull/1601), [#1606](https://github.com/skforecast/skforecast/pull/1606))
 
@@ -76,6 +76,8 @@ The main changes in this release are:
 **Added**
 
 + Added pandas 3 compatibility (`pandas>=2.3, <4.0`). Outputs use the default dtypes of the installed version. The backends of <code>[MoiraiAdapter]</code> and <code>[TabPFNAdapter]</code> still require pandas 2: installing them in an environment with pandas 3 downgrades it to pandas 2.3. [User guide](../faq/pandas-2-and-pandas-3.md) ([#1501](https://github.com/skforecast/skforecast/pull/1501))
+
++ New <code>[Chronos3Adapter]</code> for **Amazon Chronos-3** (`'amazon/chronos-3-*'` ids, from 25M to 1.5B parameters), with past-only, known-future and categorical exogenous variables, any quantile level and up to 32768 observations of context. By default, the model rounds the forecasts of integer series and clips at 0 those of non-negative series. It requires `pip install "chronos-forecasting>=3.0"`. ([#1613](https://github.com/skforecast/skforecast/pull/1613))
 
 + New <code>[TimeH2OAdapter]</code> for **H2O.ai TimeH2O** (`'h2oai/timeh2o-*'` ids), with known-future numeric and categorical exogenous variables and any quantile level. The weights are gated on the Hugging Face Hub and their license excludes commercial and production use. It requires Python 3.12. [User guide](../user_guides/foundation-models-catalog.md#timeh2o) ([#1563](https://github.com/skforecast/skforecast/pull/1563))
 
@@ -2411,6 +2413,7 @@ Version 0.4 has undergone a huge code refactoring. Main changes are related to i
 [get_model_info]: ../api/FoundationModel.md#skforecast.foundation._model_info.get_model_info
 [list_adapters]: ../api/FoundationModel.md#skforecast.foundation._model_info.list_adapters
 [ChronosAdapter]: ../api/adapters/chronos.md#skforecast.foundation._adapters.ChronosAdapter
+[Chronos3Adapter]: ../api/adapters/chronos3.md#skforecast.foundation._adapters.Chronos3Adapter
 [TimesFM25Adapter]: ../api/adapters/timesfm25.md#skforecast.foundation._adapters.TimesFM25Adapter
 [TimesFM3Adapter]: ../api/adapters/timesfm3.md#skforecast.foundation._adapters.TimesFM3Adapter
 [MoiraiAdapter]: ../api/adapters/moirai.md#skforecast.foundation._adapters.MoiraiAdapter

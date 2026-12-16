@@ -23,6 +23,7 @@ from .fixtures_forecaster_foundation import (
 from ..tests_foundation_models.fixtures_adapters import FakeTorch
 from ..tests_foundation_models.fixtures_chakrats import FakeChakraTS
 from ..tests_foundation_models.fixtures_chronos import FakePipeline
+from ..tests_foundation_models.fixtures_chronos3 import FakeChronos3Pipeline
 from ..tests_foundation_models.fixtures_ciproto import FakeCIprotoForecaster
 from ..tests_foundation_models.fixtures_moirai import FakeMoirai2Forecast
 from ..tests_foundation_models.fixtures_nori import FakeNoriRegressor
@@ -268,6 +269,7 @@ def _set_torch(monkeypatch, fake):
 # (model_id, adapter kwargs, attribute that holds the backend, fake factory)
 ADAPTER_CASES = [
     ("autogluon/chronos-2-small", {}, "_model", lambda mp: FakePipeline()),
+    ("amazon/chronos-3-tiny", {}, "_model", lambda mp: FakeChronos3Pipeline()),
     ("google/timesfm-2.5-200m-pytorch", {}, "_model", lambda mp: FakeTimesFM25Model()),
     ("google/timesfm-3.0-pytorch", {}, "_model", lambda mp: FakeTimesFM3Forecaster()),
     ("NX-AI/TiRex-2", {}, "_model", lambda mp: fake_tirex2_modules(mp)),

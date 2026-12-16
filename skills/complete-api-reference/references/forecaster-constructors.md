@@ -168,10 +168,10 @@ FoundationModel(
     **kwargs,                  # Forwarded to the resolved adapter. Common keys:
                                #   context_length : int
                                #   device_map / device : 'auto' | 'cuda' | 'mps' | 'cpu'
-                               #   torch_dtype : object (Chronos-2, T0)
-                               #   cross_learning : bool (Chronos-2 only)
+                               #   torch_dtype : object (Chronos-2, Chronos-3, T0)
+                               #   cross_learning : bool (Chronos-2 and Chronos-3 only)
                                #   max_horizon, forecast_config_kwargs (TimesFM 2.5 only)
-                               #   predict_kwargs (Chronos-2, TimesFM 3.0, Timestral, TiRex-2, TimeH2O, ChakraTS)
+                               #   predict_kwargs (Chronos-2, Chronos-3, TimesFM 3.0, Timestral, TiRex-2, TimeH2O, ChakraTS)
                                #   point_estimate, tabicl_config, temporal_features, show_progress (TabICL)
                                #   mode, point_estimate, tabpfn_model_config, temporal_features, show_progress (TabPFN-TS)
                                #   (T0 uses only context_length, device_map, torch_dtype)

@@ -27,6 +27,14 @@ backend_package = "chronos-forecasting"
 model_id = "autogluon/chronos-2-small"
 local_weights = { file = "config.json" }
 
+# Same package as `chronos`, with the minimum version that has the Chronos-3
+# pipeline.
+[chronos3]
+adapter = "Chronos3Adapter"
+backend_package = "chronos-forecasting>=3.0"
+model_id = "amazon/chronos-3-tiny"
+local_weights = { file = "config.json" }
+
 [timesfm25]
 adapter = "TimesFM25Adapter"
 backend_package = "timesfm[torch]"

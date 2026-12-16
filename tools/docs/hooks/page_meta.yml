@@ -540,6 +540,12 @@ api/FoundationModel.md:
     FoundationModel API reference: adapters for Chronos, TimesFM, Moirai, TabPFN
     and other foundation models, and helpers to list and inspect them.
 
+api/adapters/chronos3.md:
+  title: Chronos-3 forecasting in Python
+  description: >-
+    Chronos-3 forecasting in Python with skforecast: API reference of Chronos3Adapter,
+    with past and future covariates, any quantile and long contexts.
+
 api/adapters/chronos.md:
   title: Chronos-2 forecasting in Python
   description: >-

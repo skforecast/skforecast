@@ -44,7 +44,7 @@ MARKER = "<!-- FOUNDATION-BENCHMARK -->"
 CATALOG = "foundation-models-catalog.md"
 SYNTHETIC = "autogluon/chronos-2-synth"
 # Adapters without results, and why. Shown on the page.
-NOT_MEASURED = {}
+NOT_MEASURED = {"Chronos3Adapter": "Added after the run of the benchmark: not measured yet."}
 # Machine of the published run, shown under the chart of the times. Update it
 # when the benchmark is run on another one.
 MACHINE = "Apple M5 laptop, 10 cores, 16 GB of memory, no NVIDIA GPU"

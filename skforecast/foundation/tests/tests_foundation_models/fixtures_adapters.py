@@ -21,6 +21,7 @@ def normalize_exog_to_dict(exog, series_names):
 # One model ID of every registered adapter
 MODEL_IDS = {
     "chronos":   "autogluon/chronos-2-small",
+    "chronos3":  "amazon/chronos-3-tiny",
     "timesfm":   "google/timesfm-2.5-200m-pytorch",
     "timesfm3":  "google/timesfm-3.0-pytorch",
     "moirai":    "Salesforce/moirai-2.0-R-small",

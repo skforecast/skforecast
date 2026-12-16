@@ -127,6 +127,7 @@ nav:
       - ForecasterFoundation: api/ForecasterFoundation.md
       - FoundationModel: api/FoundationModel.md
       - adapters:
+        - Chronos3Adapter: api/adapters/chronos3.md
         - ChronosAdapter: api/adapters/chronos.md
         - TimesFM25Adapter: api/adapters/timesfm25.md
         - TimesFM3Adapter: api/adapters/timesfm3.md
