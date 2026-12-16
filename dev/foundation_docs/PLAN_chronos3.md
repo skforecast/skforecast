@@ -136,7 +136,9 @@ previstos:
   intervalo de T0 queda por encima de cero, por poco.
 
 - **Repaso de coherencia en el resto de la documentación** (Javier, 2026-12-16): el catálogo
-  va en orden alfabético, también en el menú de la API; da el error como el benchmark ("39.6%
+  va por descargas en Hugging Face, con las familias juntas (el criterio y las cifras, en la
+  cabecera de `foundation_catalog.yml`; la página no lo menciona), y el menú de la API, en orden
+  alfabético; el catálogo da el error como el benchmark ("39.6%
   less error") y los parámetros de cada tamaño. Un solo nombre por modelo, el del catálogo:
   "Moirai 2.0" y "T0", no "Moirai-2" ni "TFC-T0".
 

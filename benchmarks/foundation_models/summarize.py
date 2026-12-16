@@ -13,6 +13,9 @@ different cases.
 
 Usage:
     python summarize.py            # prints the tables and writes results/summary_*.csv
+
+After running the benchmark again, review the order of the models in the docs:
+see ORDER in `tools/docs/hooks/foundation_catalog.yml`.
 """
 
 from __future__ import annotations
