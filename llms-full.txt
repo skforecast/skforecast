@@ -548,7 +548,7 @@ Key points:
 - Use `bayesian_search_foundation` (not `bayesian_search_forecaster`) to tune inference-time parameters such as `context_length`. Only `TimeSeriesFold` is supported.
 - A model already loaded by the user (for example a fine-tuned one) is passed with `FoundationModel(model_id, model=loaded_model)` on every adapter (`pipeline` on Chronos-2 and `module` on Moirai-2 are deprecated aliases until 0.30.0). `ForecasterFoundation`, `backtesting_foundation` and `bayesian_search_foundation` share the same object, without copying or reloading weights; its PyTorch module (the object or its `model` attribute) is set to evaluation mode before predicting, and a `set_params` that forces a model reload discards it with an `IgnoredArgumentWarning`.
 - `model` also accepts the location of the weights, loaded lazily: a local folder or checkpoint file, or a Hugging Face repository `'owner/name'` (which locations depend on the adapter), e.g. `FoundationModel("autogluon/chronos-2-small", model="./chronos2-ft")`. `model_id` still names the base model (adapter, license, `get_model_info`) and the weights must have its architecture. A local path is stored as an absolute path and must exist (`FileNotFoundError`); clones, searches and a `set_params` that forces a reload load again from it, and a change of `model_id` discards it with an `IgnoredArgumentWarning`.
-- A `ForecasterFoundation` is saved (`save_forecaster`) without the weights that its adapter loads; they are loaded again on the first `predict` after loading, so the target machine needs the backend and the weights in its cache, or a connection to download them. A model passed in `model` is saved with the forecaster; when `model` is the location of the weights, the location is saved instead (the target machine needs the weights at the same absolute path, or access to the repository).
+- A `ForecasterFoundation` is saved (`save_forecaster`) without the weights that its adapter loads; they are loaded again on the first `predict` after loading, so the target machine needs the backend and the weights in its cache, or a connection to download them. When `model` is the location of the weights, the location is saved instead (the target machine needs the weights at the same absolute path, or access to the repository). A model object passed in `model` is not saved either (`SaveLoadSkforecastWarning` when saving and when loading): after loading, `predict` raises a `ValueError` until the object is passed again with `forecaster.set_model(model)` (also in `FoundationModel`), which keeps the parameters and the fit; `set_model(None)` uses the weights of `model_id`. `copy.deepcopy` shares the object instead of copying it. To keep a fine-tuned model across saves, write it to disk and pass that location in `model`: the location is saved and the weights are loaded from it.
 - Loading a model whose weights are released under a license that restricts commercial use (TimesFM 3.0, Moirai-2, TabPFN-TS, TS-ICL, Timestral, TimeH2O, ChakraTS) raises a `LicenseWarning` naming the license and a link to the model card; review the link, since terms vary (e.g. TabPFN-TS permits commercial use under an enterprise license; Timestral grants no rights to companies above USD 20 million of monthly revenue; the TimeH2O license excludes commercial use and also production use, even when it is not commercial). Absence of the warning does not guarantee a model's license is unrestricted. Suppress it like any other skforecast warning (`suppress_warnings=True` or `warnings.simplefilter`).
 - At predict time, the columns of the future `exog` are validated per series against the historical exog (the one passed to `fit`, or `context_exog`). A future column with no historical values raises a `ValueError`, and so does a column that is numeric (or boolean) in the historical exog and text in the future `exog` of the same series, or the other way round (a `category` column counts as the type of its categories). A historical column with no future values is a past-only covariate: used as such when `forecaster.supports_past_only_covariates` is `True` (Chronos-2, TS-ICL, TimesFM 3.0, Timestral, TiRex-2, ChakraTS, ci-proto), ignored otherwise (TabICL, TabPFN-TS, TFC-T0, Nori, TimeH2O): the forecast is then the same as without that column. If the column is not declared in `past_only_exog`, a `MissingExogWarning` is issued, since its future values may have been forgotten.
 - Exog timestamps missing from the context or from the forecast horizon are filled with NaN, with a `MissingValuesWarning`. A boolean exog column with missing timestamps (or an `object` column with only booleans and missing values) is passed to the model as numbers (1.0, 0.0 and NaN), not as a categorical column.
@@ -3102,7 +3102,7 @@ Read this file with `adapters-common.md`, which applies to every adapter: tunabl
 | `max_horizon`            | int    | `512`    | Max forecast horizon. `predict(steps=...)` must be ≤ this. |
 | `forecast_config_kwargs` | dict   | `None`   | Extra arguments passed to `timesfm.ForecastConfig` at compile time. |
 
-The model is compiled when it predicts, for the requested `steps` (up to `max_horizon`), so that it does not compute more steps than needed. Changing `context_length`, `max_horizon` or `forecast_config_kwargs` with `set_params` recompiles the loaded model on the next `predict` without loading the weights again. A model passed in `model` and already compiled for enough steps is used as is; otherwise the adapter compiles its own copy, which shares the weights, so estimators sharing the model do not change each other's compilation. A clone of the estimator starts again from the model as passed, so a model compiled by the user keeps its own compilation in the clones (and in the trials of a search) unless a compilation parameter changes on them: to search `context_length`, `max_horizon` or `forecast_config_kwargs`, pass the model uncompiled. TimesFM 2.5 weights have no non-commercial restriction, so no `LicenseWarning` is raised.
+The model is compiled when it predicts, for the requested `steps` (up to `max_horizon`), so that it does not compute more steps than needed. Changing `context_length`, `max_horizon` or `forecast_config_kwargs` with `set_params` recompiles the loaded model on the next `predict` without loading the weights again. A model passed in `model` and already compiled for enough steps is used as is; otherwise the adapter compiles its own copy, which shares the weights, so estimators sharing the model do not change each other's compilation. A clone of the estimator starts again from the model as passed, and so does `set_model` (for example after loading a saved forecaster), so a model compiled by the user keeps its own compilation in the clones (and in the trials of a search) and after `set_model`, unless a compilation parameter changes on them afterwards: to search or set `context_length`, `max_horizon` or `forecast_config_kwargs`, pass the model uncompiled. TimesFM 2.5 weights have no non-commercial restriction, so no `LicenseWarning` is raised.
 
 ---
 ### Reference: adapter-timesfm3
@@ -3259,13 +3259,13 @@ in use.
 
 ## Tunable Parameters and Model Reload Cost
 
-The parameters that can be changed after construction (via `set_params`, and therefore searched with `bayesian_search_foundation`) are exactly the keys returned by each adapter's `get_params()`. Any other key raises `ValueError`. `FoundationModel.set_params` (and `ForecasterFoundation.set_params`) also accepts `past_only_exog`, which is not searchable: `bayesian_search_foundation` takes it from the forecaster and applies it to every trial. Note that `model` is constructor-only and is **not** settable.
+The parameters that can be changed after construction (via `set_params`, and therefore searched with `bayesian_search_foundation`) are exactly the keys returned by each adapter's `get_params()`. Any other key raises `ValueError`. `FoundationModel.set_params` (and `ForecasterFoundation.set_params`) also accepts `past_only_exog`, which is not searchable: `bayesian_search_foundation` takes it from the forecaster and applies it to every trial. Note that `model` is **not** a parameter of `set_params`: replace it with `set_model(model)` (on `FoundationModel` and `ForecasterFoundation`), which keeps the parameters and the fit.
 
-**A model loaded by the user** (for example a fine-tuned model) is passed in `model` on every adapter: `FoundationModel(model_id, model=finetuned_model)`. Chronos-2 and Moirai-2 took it in `pipeline` and `module`, deprecated since 0.28.0 (`FutureWarning`, removed in 0.30.0). The object is shared, not copied, with the clone made by `ForecasterFoundation` and with the copies of `bayesian_search_foundation`, so every trial predicts with it without loading weights. A `set_params` call (or a searched parameter) that forces a model reload (last column of the table) discards it with an `IgnoredArgumentWarning`, and the adapter loads its own weights. `FoundationModel` sets its PyTorch module (the object itself or its `model` attribute, as in Chronos-2 and TimesFM) to evaluation mode before predicting (it stays so in your own code), and `save_forecaster` saves it with the forecaster.
+**A model loaded by the user** (for example a fine-tuned model) is passed in `model` on every adapter: `FoundationModel(model_id, model=finetuned_model)`. Chronos-2 and Moirai-2 took it in `pipeline` and `module`, deprecated since 0.28.0 (`FutureWarning`, removed in 0.30.0). The object is shared, not copied, with the clone made by `ForecasterFoundation` and with the copies of `bayesian_search_foundation`, so every trial predicts with it without loading weights. A `set_params` call (or a searched parameter) that forces a model reload (last column of the table) discards it with an `IgnoredArgumentWarning`, and the adapter loads its own weights. `FoundationModel` sets its PyTorch module (the object itself or its `model` attribute, as in Chronos-2 and TimesFM) to evaluation mode before predicting (it stays so in your own code). `copy.deepcopy` shares the object too, and `save_forecaster` does not save it (see **Saving**).
 
 **Weights from a path or a repository.** `model` also accepts the location of the weights, loaded lazily on the first `predict`: a local folder or checkpoint file (for example one written with `save_pretrained` after fine-tuning) or a Hugging Face repository `'owner/name'` (a private one needs credentials): `FoundationModel("autogluon/chronos-2-small", model="./chronos2-ft")`. The reference of each adapter says which locations it accepts; `s3://` and `hf://` URLs are not. `model_id` still names the base model (adapter, license warning, `get_model_info`), and the weights must have its architecture: a checkpoint of another family loads but fails when predicting. A local path is stored as an absolute path, resolved from the working directory, and a path that does not exist raises `FileNotFoundError` when the estimator is created; a string of the form `'owner/name'` that is not a local path is read as a repository, which raises `ValueError` if it belongs to another adapter or is not supported. Clones, the copies of `bayesian_search_foundation`, and a `set_params` that forces a reload load again from the same location; a change of `model_id` discards it with an `IgnoredArgumentWarning`, so the trials of a search over `model_id` use the base weights from the first change on. Load only checkpoints you trust: some backends read them with `torch.load(weights_only=False)` (TS-ICL).
 
-**Saving.** The weights that the adapter loads itself are not saved: `save_forecaster` (and `copy.deepcopy`) leave them out, and they are loaded again on the first `predict` after loading. The machine where the forecaster is loaded needs the backend installed and the weights in its cache, or a connection to download them (with the credentials, for the models that require them). When `model` is the location of the weights, the location is saved instead: the target machine needs the weights at the same absolute path, or access to the repository.
+**Saving.** The weights that the adapter loads itself are not saved: `save_forecaster` (and `copy.deepcopy`) leave them out, and they are loaded again on the first `predict` after loading. The machine where the forecaster is loaded needs the backend installed and the weights in its cache, or a connection to download them (with the credentials, for the models that require them). When `model` is the location of the weights, the location is saved instead: the target machine needs the weights at the same absolute path, or access to the repository. A model object passed in `model` is not saved either (`save_forecaster` and pickle issue a `SaveLoadSkforecastWarning`, also when loading): the loaded forecaster raises a `ValueError` in `predict` until the object is passed again with `forecaster.set_model(model)`, without fitting again (`set_model(None)` uses the weights of `model_id` instead). To keep a fine-tuned model across saves, write it to disk and pass that location in `model`: the location is saved and the weights are loaded from it.
 
 Being accepted is not the same as being worth searching. Most adapters expose runtime settings that cannot improve accuracy: `device`, `device_map`, `torch_dtype`, `batch_size`, `mode` (local vs cloud inference), `show_progress`, `allow_auto_download`, and `max_horizon` (a ceiling only, the TimesFM model is recompiled for the requested `steps` regardless). Keep these fixed. `model_id` (and `checkpoint_version` on TS-ICL) does change accuracy, but it selects a different pre-trained model, so compare those with separate searches instead of mixing them into one search space.
 
@@ -7379,7 +7379,7 @@ Full constructor and method signatures for all public skforecast classes and
 functions, split by domain:
 
 - **Forecaster constructors**: See [references/forecaster-constructors.md](references/forecaster-constructors.md)
-- **Forecaster methods** (`fit()`, `predict()`, `predict_interval()`, `predict_quantiles()`, `predict_dist()`, `set_params()`, `set_lags()`, `set_out_sample_residuals()`, availability matrix): See [references/forecaster-methods.md](references/forecaster-methods.md)
+- **Forecaster methods** (`fit()`, `predict()`, `predict_interval()`, `predict_quantiles()`, `predict_dist()`, `set_params()`, `set_lags()`, `set_model()`, `set_out_sample_residuals()`, availability matrix): See [references/forecaster-methods.md](references/forecaster-methods.md)
 - **Backtesting, search, cross-validation, feature selection**: See [references/model-selection-signatures.md](references/model-selection-signatures.md)
 - **Drift detection and preprocessing**: See [references/preprocessing-signatures.md](references/preprocessing-signatures.md)
 
@@ -7593,7 +7593,7 @@ Method signatures for every skforecast forecaster, plus the availability matrix.
 - predict_quantiles()
 - predict_dist()
 - set_out_sample_residuals()
-- set_params() and set_lags()
+- set_params(), set_lags() and set_model()
 - Method availability matrix
 
 ## Forecaster Methods: fit()
@@ -8016,7 +8016,7 @@ forecaster.set_out_sample_residuals(
 #                    ForecasterStats
 ```
 
-## Forecaster Methods: set_params() and set_lags()
+## Forecaster Methods: set_params(), set_lags() and set_model()
 
 ```python
 # set_params: available in all forecasters
@@ -8036,6 +8036,13 @@ forecaster.set_lags(
 ) -> None
 # ForecasterDirectMultiVariate also accepts dict[str, int | list]
 # ForecasterRnn: set_lags() exists but is a no-op for API consistency
+
+# set_model: ForecasterFoundation only. Replaces the `model` of its
+# FoundationModel and keeps the parameters and the fit. Needed after loading
+# a forecaster saved with a model object in `model`, which is not saved
+forecaster.set_model(
+    model                    # object | str | pathlib.Path | None (required)
+) -> None
 ```
 
 ## Method Availability Matrix
@@ -8049,6 +8056,7 @@ forecaster.set_lags(
 | `predict_proba()` | — | — | — | — | — | — | — | — | ✓ |
 | `set_params()` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `set_lags()` | ✓ | ✓ | ✓ | ✓ | — | ✓* | — | — | ✓ |
+| `set_model()` | — | — | — | — | ✓ | — | — | — | — |
 | `set_out_sample_residuals()` | ✓ | ✓ | ✓ | ✓ | — | ✓ | — | ✓ | — |
 
 > ✓ = supported, — = not available, ✓* = exists but is a no-op

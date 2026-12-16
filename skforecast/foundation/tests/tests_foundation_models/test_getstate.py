@@ -1,22 +1,59 @@
 # Unit test __getstate__ FoundationModel
 # ==============================================================================
-import copy
+import re
 import pickle
+import warnings
 import pytest
 import pandas as pd
+from skforecast.exceptions import SaveLoadSkforecastWarning
 from skforecast.foundation._adapters import ChronosAdapter
 from skforecast.foundation._foundation_model import FoundationModel
-from .fixtures_adapters import y, MODEL_IDS
+from .fixtures_adapters import y, MODEL_IDS, UnpicklableBackend
 from .fixtures_chronos import FakePipeline
 
 
-class UnpicklableBackend:
+@pytest.mark.parametrize(
+    "model_id", list(MODEL_IDS.values()), ids=list(MODEL_IDS)
+)
+def test_getstate_SaveLoadSkforecastWarning_when_model_passed_by_the_user(model_id):
     """
-    Backend object that cannot be pickled or deep-copied.
+    Test that the backend object passed by the user in `model` is not pickled
+    with every registered adapter, also when it cannot be pickled: a warning
+    is issued once, its type is stored in `_user_model_type` and the original
+    object keeps it. Pickling the loaded object warns again and keeps the
+    type.
     """
+    backend = UnpicklableBackend()
+    backend_type = f"{UnpicklableBackend.__module__}.UnpicklableBackend"
+    model = FoundationModel(model_id, model=backend)
 
-    def __reduce_ex__(self, protocol):
-        raise TypeError("cannot pickle 'UnpicklableBackend' object")
+    warn_msg = re.escape(
+        f"The model passed in `model` of FoundationModel ({backend_type}) is "
+        f"not saved with it. After loading, pass the model again with "
+        f"`set_model` before predicting."
+    )
+    with pytest.warns(SaveLoadSkforecastWarning, match=warn_msg) as record:
+        pickled = pickle.dumps(model)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", category=SaveLoadSkforecastWarning)
+        loaded = pickle.loads(pickled)
+
+    assert len(record) == 1
+    assert loaded.adapter._model is None
+    assert loaded._user_model is None
+    assert loaded._user_model_type == backend_type
+    assert loaded.adapter.get_params() == model.adapter.get_params()
+    assert model.adapter._model is backend
+    assert model._get_user_model() is backend
+    assert model._user_model_type is None
+
+    with pytest.warns(SaveLoadSkforecastWarning, match=warn_msg):
+        pickled = pickle.dumps(loaded)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", category=SaveLoadSkforecastWarning)
+        loaded_again = pickle.loads(pickled)
+
+    assert loaded_again._user_model_type == backend_type
 
 
 @pytest.mark.parametrize(
@@ -24,18 +61,20 @@ class UnpicklableBackend:
 )
 def test_getstate_drops_backend_loaded_by_the_adapter(model_id):
     """
-    Test that the backend loaded by the adapter is not pickled nor deep-copied
-    with every registered adapter, and that the original object keeps it.
+    Test that the backend loaded by the adapter is not pickled with every
+    registered adapter, without any warning, and that the original object
+    keeps it.
     """
     model = FoundationModel(model_id)
     backend = UnpicklableBackend()
     model.adapter._model = backend
 
-    loaded = pickle.loads(pickle.dumps(model))
-    copied = copy.deepcopy(model)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        loaded = pickle.loads(pickle.dumps(model))
 
     assert loaded.adapter._model is None
-    assert copied.adapter._model is None
+    assert loaded._user_model_type is None
     assert type(loaded.adapter) is type(model.adapter)
     assert loaded.adapter.get_params() == model.adapter.get_params()
     assert model.adapter._model is backend
@@ -68,32 +107,23 @@ def test_getstate_backend_loaded_again_and_same_predictions_after_loading(
     pd.testing.assert_frame_equal(predictions_loaded, predictions)
 
 
-def test_getstate_keeps_model_passed_by_the_user():
-    """
-    Test that the backend object passed by the user in `model` is pickled and
-    deep-copied, and that it is the same object in the adapter and in
-    `_user_model` after loading.
-    """
-    model = FoundationModel("autogluon/chronos-2-small", model=FakePipeline())
-
-    for loaded in (pickle.loads(pickle.dumps(model)), copy.deepcopy(model)):
-        assert isinstance(loaded.adapter._model, FakePipeline)
-        assert loaded._get_user_model() is loaded.adapter._model
-
-
 def test_getstate_drops_model_passed_by_the_user_once_discarded():
     """
     Test that the backend object passed by the user is not pickled once the
     adapter has discarded it (here, `set_params` of the adapter called
-    directly, which does not update `_user_model`).
+    directly, which does not update `_user_model`), and that its type is not
+    stored, since the adapter loads its own weights.
     """
     model = FoundationModel("autogluon/chronos-2-small", model=FakePipeline())
     model.adapter.set_params(device_map="cpu")
 
-    loaded = pickle.loads(pickle.dumps(model))
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        loaded = pickle.loads(pickle.dumps(model))
 
     assert loaded.adapter._model is None
     assert loaded._user_model is None
+    assert loaded._user_model_type is None
 
 
 def test_getstate_keeps_the_location_of_the_weights_and_drops_the_backend(

@@ -293,9 +293,12 @@ class TimesFM25Adapter(_AdapterBase):
         Notes
         -----
         The compiled copy holds a decode function defined inside `compile`,
-        which cannot be pickled. `_recompile_pending` is set so that a model
-        passed by the user, compiled with other settings, is not used as it
-        is after loading.
+        which cannot be pickled. `_recompile_pending` is set so that, in a
+        copy made with `copy.deepcopy` or after loading an adapter pickled on
+        its own, a model passed by the user and compiled with other settings
+        is not used as it is. A `FoundationModel` is saved without the model
+        passed by the user: `set_model` creates the adapter again, which
+        starts from the model as it is passed.
 
         """
 

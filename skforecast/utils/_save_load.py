@@ -1095,8 +1095,10 @@ def save_forecaster(
     forecaster, so the machine where it is loaded needs the backend installed
     and the weights in its cache, or a connection to download them (with the
     credentials, for the models that require them). A model passed by the
-    user in the `model` argument of `FoundationModel` is saved with the
-    forecaster.
+    user in the `model` argument of `FoundationModel` is not saved either
+    (a `SaveLoadSkforecastWarning` is issued): after loading the forecaster,
+    pass it again with its `set_model` method before predicting. To save
+    it, write the model to disk and pass that location in `model`.
 
     """
 

@@ -9,6 +9,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import pytest
+from skforecast.exceptions import SaveLoadSkforecastWarning
 from skforecast.foundation import (
     ForecasterFoundation,
     FoundationModel,
@@ -152,6 +153,44 @@ def test_save_and_load_forecaster_after_predict(model, tmp_path):
     predictions = forecaster_loaded.predict(steps=STEPS)
 
     assert file_name.stat().st_size < 1_000_000
+    pd.testing.assert_frame_equal(predictions, expected)
+
+
+def test_save_and_load_forecaster_when_the_model_is_passed_by_the_user(
+    model, backend_config, tmp_path
+):
+    """
+    Test that a forecaster whose backend object is passed by the user in
+    `model` is saved without it (a small file, with a warning), that, once
+    loaded, it raises ValueError in predict, and that it predicts the same
+    values after the object is passed again with `set_model`.
+    """
+    original = ForecasterFoundation(estimator=model)
+    original.fit(series=series["series_1"])
+    original.predict(steps=STEPS)  # Loads the weights
+    backend = original.estimator.adapter._model
+    estimator = FoundationModel(
+        model_id=backend_config["model_id"],
+        context_length=CONTEXT_LENGTH,
+        model=backend,
+    )
+    forecaster = ForecasterFoundation(estimator=estimator)
+    forecaster.fit(series=series["series_1"])
+    expected = forecaster.predict(steps=STEPS)
+    file_name = tmp_path / "forecaster.joblib"
+    with pytest.warns(SaveLoadSkforecastWarning, match="is not saved with it"):
+        save_forecaster(forecaster=forecaster, file_name=str(file_name))
+    with pytest.warns(SaveLoadSkforecastWarning, match="was saved without the model"):
+        forecaster_loaded = load_forecaster(file_name=str(file_name), verbose=False)
+
+    assert file_name.stat().st_size < 1_000_000
+    with pytest.raises(ValueError, match="was not saved"):
+        forecaster_loaded.predict(steps=STEPS)
+
+    forecaster_loaded.set_model(backend)
+    predictions = forecaster_loaded.predict(steps=STEPS)
+
+    assert forecaster_loaded.estimator.adapter._model is backend
     pd.testing.assert_frame_equal(predictions, expected)
 
 

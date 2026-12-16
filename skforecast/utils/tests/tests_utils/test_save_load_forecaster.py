@@ -15,7 +15,6 @@ import inspect
 import numpy as np
 import pandas as pd
 import warnings
-from sklearn.base import clone
 from sklearn.compose import make_column_transformer
 from sklearn.ensemble import HistGradientBoostingRegressor
 from sklearn.ensemble import RandomForestRegressor
@@ -44,6 +43,9 @@ from ....recursive import ForecasterEquivalentDate
 from ....direct import ForecasterDirect
 from ....direct import ForecasterDirectMultiVariate
 from ....foundation import ForecasterFoundation, FoundationModel
+from ....foundation.tests.tests_forecaster_foundation.fixtures_forecaster_foundation import (
+    FakePipeline,
+)
 from ....stats import Arima
 from ....preprocessing import RollingFeatures
 from ....preprocessing import RollingFeaturesClassification
@@ -2218,26 +2220,67 @@ def test_load_forecaster_adds_note_when_pytz_is_not_installed(
         assert notes == []
 
 
-def test_save_and_load_forecaster_foundation_keeps_the_model_passed_by_the_user(
+def test_save_and_load_forecaster_foundation_without_the_model_passed_by_the_user(
     tmp_path
 ):
     """
     Test that a ForecasterFoundation created with a model passed in `model`
-    saves it, and that, after loading, the estimator still knows the loaded
-    copy as the model of the user, so its clones share it.
+    is saved without it, also when the model cannot be pickled, with a
+    warning when saving and another when loading (none of them with
+    `suppress_warnings=True`). The loaded forecaster raises ValueError in
+    predict until the model is passed again with `set_model`, and then it
+    predicts the same values without being fitted again.
     """
-    estimator = FoundationModel(
-        "autogluon/chronos-2-small", model={"weights": [1.0, 2.0]}
+    class UnpicklablePipeline(FakePipeline):
+
+        def __reduce_ex__(self, protocol):
+            raise TypeError("cannot pickle 'UnpicklablePipeline' object")
+
+    pipeline = UnpicklablePipeline()
+    forecaster = ForecasterFoundation(
+        estimator=FoundationModel("autogluon/chronos-2-small", model=pipeline)
     )
-    forecaster = ForecasterFoundation(estimator=estimator)
+    forecaster.fit(
+        series=pd.Series(
+            np.arange(30, dtype=float),
+            index=pd.date_range("2020-01-01", periods=30, freq="D"),
+            name="y",
+        )
+    )
+    predictions = forecaster.predict(steps=3)
     file_name = str(tmp_path / "forecaster.joblib")
 
-    save_forecaster(forecaster=forecaster, file_name=file_name)
-    forecaster_loaded = load_forecaster(file_name=file_name, verbose=False)
+    warn_msg = re.escape("is not saved with it. After loading, pass the model again")
+    with pytest.warns(SaveLoadSkforecastWarning, match=warn_msg) as record_save:
+        save_forecaster(forecaster=forecaster, file_name=file_name)
+    warn_msg = re.escape("This FoundationModel was saved without the model passed")
+    with pytest.warns(SaveLoadSkforecastWarning, match=warn_msg) as record_load:
+        forecaster_loaded = load_forecaster(file_name=file_name, verbose=False)
 
-    loaded_model = forecaster_loaded.estimator.adapter._model
-    assert loaded_model == {"weights": [1.0, 2.0]}
-    assert clone(forecaster_loaded.estimator).adapter._model is loaded_model
+    assert len(record_save) == 1
+    assert len(record_load) == 1
+    assert forecaster.estimator.adapter._model is pipeline
+    assert forecaster_loaded.estimator.adapter._model is None
+    assert forecaster_loaded.is_fitted is True
+
+    err_msg = re.escape(
+        "was not saved, so this FoundationModel cannot predict. Pass it again "
+        "with `set_model(model)` (`forecaster.set_model(model)` in a "
+        "ForecasterFoundation)"
+    )
+    with pytest.raises(ValueError, match=err_msg):
+        forecaster_loaded.predict(steps=3)
+
+    forecaster_loaded.set_model(pipeline)
+
+    pd.testing.assert_frame_equal(forecaster_loaded.predict(steps=3), predictions)
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        save_forecaster(
+            forecaster=forecaster, file_name=file_name, suppress_warnings=True
+        )
+        load_forecaster(file_name=file_name, verbose=False, suppress_warnings=True)
 
 
 def test_save_and_load_forecaster_foundation_keeps_the_location_of_the_weights(
