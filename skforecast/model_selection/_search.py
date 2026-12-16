@@ -2703,7 +2703,7 @@ def bayesian_search_foundation(
         Tunable parameters per model:
 
         - All models: `context_length` (int or categorical list).
-        - Amazon Chronos-2: `cross_learning` (bool).
+        - Amazon Chronos-2 and Chronos-3: `cross_learning` (bool).
         - Soda-INRIA TabICL, Prior Labs TabPFN-TS: `point_estimate` (str),
         `temporal_features` (list).
         - Synthefy Nori: `point_estimate` (str), `add_calendar_features`

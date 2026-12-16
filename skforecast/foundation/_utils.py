@@ -66,6 +66,32 @@ def _validate_model_id_prefix(model_id: str, prefix: str, adapter_name: str) -> 
         )
 
 
+def _get_backend_version(package: str) -> Version | None:
+    """
+    Return the installed version of a backend package.
+
+    Parameters
+    ----------
+    package : str
+        Name of the distribution, e.g. `"chronos-forecasting"`.
+
+    Returns
+    -------
+    version : Version, None
+        Installed version. `None` if it cannot be read or parsed: no package
+        metadata, or a version that does not follow PEP 440.
+
+    """
+
+    try:
+        # Called through the module, so that tests can replace it with
+        # monkeypatch. Metadata without a `Version` field gives `None` (a
+        # `KeyError` in future versions of Python).
+        return Version(importlib.metadata.version(package) or "")
+    except (importlib.metadata.PackageNotFoundError, KeyError, InvalidVersion):
+        return None
+
+
 def _check_backend_version(adapter_cls: type) -> None:
     """
     Check that the installed backend of an adapter satisfies the version
@@ -104,16 +130,11 @@ def _check_backend_version(adapter_cls: type) -> None:
     if not requirement.specifier:
         return
 
-    try:
-        # Called through the module, so that tests can replace it with
-        # monkeypatch. Metadata without a `Version` field gives `None` (a
-        # `KeyError` in future versions of Python).
-        installed = importlib.metadata.version(requirement.name)
-        release = Version(installed or "").base_version
-    except (importlib.metadata.PackageNotFoundError, KeyError, InvalidVersion):
+    installed = _get_backend_version(requirement.name)
+    if installed is None:
         return
 
-    if not requirement.specifier.contains(release):
+    if not requirement.specifier.contains(installed.base_version):
         raise ImportError(
             f"{adapter_cls.__name__} requires "
             f"`{requirement.name}{requirement.specifier}`, but "

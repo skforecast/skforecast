@@ -201,7 +201,7 @@ def get_model_info(model_id: str) -> FoundationModelInfo:
     Parameters
     ----------
     model_id : str
-        HuggingFace model ID, e.g. `'autogluon/chronos-2-small'`.
+        HuggingFace model ID, e.g. `'amazon/chronos-3-small'`.
 
     Returns
     -------

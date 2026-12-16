@@ -57,7 +57,7 @@ def test_Chronos3Adapter_class_attributes():
         "weights_repo_id": None,
         "weights_in_hf_cache": True,
         "backend_package": "chronos-forecasting>=3.0",
-        "default_model_id": "amazon/chronos-3-tiny",
+        "default_model_id": "amazon/chronos-3-small",
         "model_path_sources": ("directory", "hub"),
     }
 
@@ -381,6 +381,48 @@ def test_Chronos3Adapter_load_pipeline_loads_the_weights_when_version_is_valid(
 
     assert loaded == [expected]
     assert isinstance(adapter._model, FakeChronos3Pipeline)
+
+
+@pytest.mark.parametrize(
+    "installed, device_map, cuda, mps, expected",
+    [
+        ("3.0.0", "auto", False, True, "cpu"),
+        ("3.0.0rc1", "auto", False, True, "cpu"),
+        ("3.0.0", "auto", True, False, "auto"),
+        ("3.0.0", "auto", False, False, "auto"),
+        ("3.0.0", "mps", False, True, "mps"),
+        ("3.0.1", "auto", False, True, "auto"),
+        ("3.0.1.dev7", "auto", False, True, "auto"),
+        ("3.1.0", "auto", False, True, "auto"),
+        (None, "auto", False, True, "auto"),
+    ],
+)
+def test_Chronos3Adapter_load_pipeline_device_map_on_mps(
+    monkeypatch, installed, device_map, cuda, mps, expected
+):
+    """
+    Test that the pipeline is loaded on CPU when `device_map='auto'` would
+    select MPS and the installed `chronos-forecasting` is older than 3.0.1,
+    which cannot predict on MPS. In any other case (newer or unknown version,
+    other devices, explicit device) `device_map` is forwarded unchanged.
+    """
+    loaded = []
+    _fake_chronos_module(monkeypatch, loaded)
+    monkeypatch.setattr(importlib.metadata, "version", lambda name: installed)
+    fake_torch = types.SimpleNamespace(
+        cuda=types.SimpleNamespace(is_available=lambda: cuda),
+        backends=types.SimpleNamespace(
+            mps=types.SimpleNamespace(is_available=lambda: mps)
+        ),
+    )
+    monkeypatch.setitem(sys.modules, "torch", fake_torch)
+
+    adapter = Chronos3Adapter("amazon/chronos-3-small", device_map=device_map)
+    adapter._load_pipeline()
+
+    assert loaded == [("amazon/chronos-3-small", {"device_map": expected})]
+    assert adapter.device_map == device_map
+    assert adapter.get_params()["device_map"] == device_map
 
 
 # ==============================================================================

@@ -21,9 +21,9 @@ Chronos3Adapter:
   name: Chronos-3
   provider: Amazon
   model_ids:
+    - amazon/chronos-3-small
     - amazon/chronos-3-tiny
     - amazon/chronos-3-mini
-    - amazon/chronos-3-small
     - amazon/chronos-3-base
     - amazon/chronos-3-large
   links:

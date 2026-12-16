@@ -14,6 +14,8 @@ propuesta, por valorar.
 
 **Estado (2026-12-16).** Fases 1, 2 y 3 hechas en la rama, sin PR; la 3 (la guía de series
 heterogéneas, sección 7.4) está sin subir. La fase 3 original (una página por modelo) se descartó con D8.
+El paso de Chronos-2 a Chronos-3 como modelo de ejemplo tiene su propio plan:
+[`PLAN_chronos3.md`](PLAN_chronos3.md), en marcha.
 
 Objetivo que fijó Javier: que quien busque modelos foundation de series temporales acabe
 usando skforecast. La guía principal ha crecido con cada adaptador y preocupa que el lector

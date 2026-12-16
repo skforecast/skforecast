@@ -43,7 +43,7 @@ class ForecasterFoundation:
     ----------
     estimator : FoundationModel
         A configured `FoundationModel` instance, e.g.
-        `FoundationModel("autogluon/chronos-2-small", context_length=512)`.
+        `FoundationModel("amazon/chronos-3-small", context_length=512)`.
         See `FoundationModel` for the list of supported `model_id` values
         and adapter-specific parameters. The exogenous variables whose
         future values are not known in advance are declared in its
