@@ -26,7 +26,7 @@ justified.
 
 ### Related skills
 
-- **Prerequisite**: `choosing-a-forecaster` (the first comparison: LightGBM, Chronos-2 and this baseline)
+- **Prerequisite**: `choosing-a-forecaster` (the first comparison: LightGBM, Chronos-3 and this baseline)
 - **Alongside**: `forecasting-single-series` (train the ML model you are benchmarking against)
 - **Next**: `metric-selection` (use MASE to compare the model against the naive baseline)
 - **Next**: `hyperparameter-optimization` (route: baselines are tuned with `grid_search_equivalent_date`, not the generic search)

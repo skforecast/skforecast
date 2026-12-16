@@ -243,14 +243,19 @@ Resultado (2026-12-16), todo ejecutado en local:
 
 ### Fase 6. Textos, skills y contexto de IA
 
-- [ ] `introduction-forecasting.md:134`, `global-forecasting-overview.md:55`,
+- [x] `introduction-forecasting.md:134`, `global-forecasting-overview.md:55`,
       `how-to-install.md:84`, `funding.json`. `ai-assisted-forecasting.md` ya nombra los dos.
-- [ ] `page_meta.yml`: Chronos-3 en la guía, el catálogo, el benchmark y la comparativa. La
+- [x] `page_meta.yml`: Chronos-3 en la guía, el catálogo, el benchmark y la comparativa. La
       página de API de Chronos-2 conserva ese nombre para quien lo busque.
-- [ ] `llms-base.txt` y skills: `foundation-forecasting` (y `adapters-common.md`),
+- [x] `llms-base.txt` y skills: `foundation-forecasting` (y `adapters-common.md`),
       `baseline-forecasting`, `forecasting-single-series`, `forecasting-multiple-series`,
       `hyperparameter-optimization`, `prediction-intervals`, `complete-api-reference`. En las
       listas de modelos se quedan los dos; en los ejemplos, Chronos-3. Regenerar.
+
+Resultado (2026-12-16): los ejemplos y las recomendaciones usan Chronos-3 y las listas de
+modelos conservan los dos. Se queda en Chronos-2 el ejemplo de pesos de un *fine-tuning*
+(`model="./chronos2-ft"`), que es de ese modelo. Los ejemplos de las skills se han ejecutado
+con `amazon/chronos-3-small`.
 
 ### Fase 7. Cierre
 

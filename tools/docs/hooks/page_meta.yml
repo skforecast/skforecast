@@ -85,7 +85,7 @@ user_guides/comparing-forecasting-models.ipynb:
   title: ML vs statistical vs foundation models
   description: >-
     Machine learning vs statistical vs foundation models for time series:
-    LightGBM, Ridge, ARIMA, ETS, Chronos-2 and LSTM compared with the same backtesting.
+    LightGBM, Ridge, ARIMA, ETS, Chronos-3 and LSTM compared with the same backtesting.
 
 user_guides/autoregressive-forecaster.ipynb:
   title: Recursive multi-step forecasting in Python
@@ -144,13 +144,13 @@ user_guides/foundation-forecasting-models.ipynb:
 user_guides/foundation-models-catalog.md:
   title: Foundation models supported by skforecast
   description: >-
-    Time series foundation models supported by skforecast: Chronos-2, TimesFM,
+    Time series foundation models supported by skforecast: Chronos-3, TimesFM,
     TiRex-2, Moirai and more, with license, covariates, install and a script.
 
 user_guides/foundation-models-benchmark.md:
   title: Time series foundation models benchmark
   description: >-
-    Benchmark of time series foundation models in Python: Chronos-2, TimesFM,
+    Benchmark of time series foundation models in Python: Chronos-3, TimesFM,
     TiRex-2, Moirai and others on the same datasets, with error, time and license.
 
 user_guides/foundation-forecasting-with-heterogeneous-series.ipynb:

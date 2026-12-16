@@ -13,7 +13,7 @@
 from skforecast.foundation import FoundationModel
 
 model = FoundationModel(
-    model_id='autogluon/chronos-2-small',
+    model_id='amazon/chronos-3-small',
     context_length=2048,
     device_map='auto',
 )
@@ -98,7 +98,7 @@ A past-only covariate is an exog column whose values are known up to the forecas
 from skforecast.foundation import FoundationModel, ForecasterFoundation
 
 model = FoundationModel(
-    model_id='autogluon/chronos-2-small',
+    model_id='amazon/chronos-3-small',
     past_only_exog=['competitor_sales'],   # str, list of str or None
 )
 forecaster = ForecasterFoundation(estimator=model)

@@ -57,8 +57,7 @@ Scan before writing code. Each row lists a rule, the symptom when it is broken, 
 Foundation model backends are **not** bundled with skforecast. Install only the backend(s) you need:
 
 ```bash
-pip install chronos-forecasting    # For Chronos-2
-pip install "chronos-forecasting>=3.0"  # For Chronos-3 (also valid for Chronos-2)
+pip install "chronos-forecasting>=3.0"  # For Chronos-2 and Chronos-3
 pip install "timesfm[torch]"       # For TimesFM 2.5 and 3.0
 pip install uni2ts "pandas>=2.3"  # For Moirai 2.0
 pip install "numpy>=2" "scipy>=1.13"  # After uni2ts, which downgrades them (ignore the pip conflict message)
@@ -89,7 +88,7 @@ data = pd.read_csv('data.csv', index_col='date', parse_dates=True).asfreq('h')
 
 # 1. Configure a foundation model (adapter is resolved from model_id)
 model = FoundationModel(
-    model_id='autogluon/chronos-2-small',
+    model_id='amazon/chronos-3-small',
     context_length=2048,      # Adapter-specific default: see Choosing a Model
     device_map='auto',        # 'auto' picks CUDA > MPS > CPU
 )
@@ -144,7 +143,7 @@ Declare the columns whose future values are not known in advance in `past_only_e
 ```python
 # 'promo' is known in advance, 'competitor_sales' only up to today
 model = FoundationModel(
-    model_id='autogluon/chronos-2-small',
+    model_id='amazon/chronos-3-small',
     past_only_exog=['competitor_sales'],
 )
 forecaster = ForecasterFoundation(estimator=model)
@@ -205,7 +204,7 @@ The adapter is resolved automatically from the `model_id` prefix, so there is no
 
 Each model has its own reference file (last column). Read the one of the model in use together with [references/adapters-common.md](references/adapters-common.md), which applies to every adapter.
 
-For a first comparison, use `autogluon/chronos-2-small`: Apache-2.0, small enough for a CPU and the model measured against LightGBM in the `choosing-a-forecaster` skill. The other models are not part of that measurement: the [benchmark of foundation models](https://skforecast.org/latest/user_guides/foundation-models-benchmark.html) compares the error and the time of all of them.
+For a first comparison, use `amazon/chronos-3-small`: Apache-2.0, small enough for a CPU and the model measured against LightGBM in the `choosing-a-forecaster` skill. The other models are not part of that measurement: the [benchmark of foundation models](https://skforecast.org/latest/user_guides/foundation-models-benchmark.html) compares the error and the time of all of them.
 
 To check what a model supports before installing its backend or loading its weights, use `get_model_info` (one `model_id`) or `list_adapters` (one entry per adapter, or a DataFrame with `as_frame=True`). Both return a frozen `FoundationModelInfo` read from the adapter classes, so it always matches the installed skforecast version; prefer it over hard-coding the table above.
 

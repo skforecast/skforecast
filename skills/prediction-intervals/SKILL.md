@@ -140,7 +140,7 @@ predictions = forecaster.predict_interval(
 from skforecast.foundation import FoundationModel, ForecasterFoundation
 
 forecaster = ForecasterFoundation(
-    estimator=FoundationModel(model_id='autogluon/chronos-2-small')
+    estimator=FoundationModel(model_id='amazon/chronos-3-small')
 )
 forecaster.fit(series=y_train)
 

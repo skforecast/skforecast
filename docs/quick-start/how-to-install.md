@@ -81,10 +81,10 @@ pip install skforecast[deeplearning]
 
 ### Foundation models
 
-Each foundation model runs with the library of its provider, which is installed separately. For example, to use Amazon Chronos-2, the model of the guide [Forecasting with foundation models](../user_guides/foundation-forecasting-models.ipynb):
+Each foundation model runs with the library of its provider, which is installed separately. For example, to use Amazon Chronos-3, the model of the guide [Forecasting with foundation models](../user_guides/foundation-forecasting-models.ipynb):
 
 ```bash
-pip install skforecast chronos-forecasting
+pip install skforecast "chronos-forecasting>=3.0"
 ```
 
 [Supported foundation models](../user_guides/foundation-models-catalog.md) has the installation command of every model. Some of these libraries require a specific version of Python, pandas, numpy or PyTorch, so it is safer to install each one in its own virtual environment.

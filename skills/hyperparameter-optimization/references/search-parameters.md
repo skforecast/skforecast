@@ -146,7 +146,7 @@ from skforecast.foundation import FoundationModel, ForecasterFoundation
 from skforecast.model_selection import bayesian_search_foundation, TimeSeriesFold
 
 forecaster = ForecasterFoundation(
-    estimator=FoundationModel(model_id='autogluon/chronos-2-small', device_map='auto')
+    estimator=FoundationModel(model_id='amazon/chronos-3-small', device_map='auto')
 )
 cv = TimeSeriesFold(steps=24, initial_train_size=len(series) - 200, refit=False)
 

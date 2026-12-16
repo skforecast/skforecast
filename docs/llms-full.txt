@@ -82,7 +82,7 @@ skforecast/
 | ForecasterRecursiveClassifier | Classification-based forecasting |
 | ForecasterEquivalentDate | Baseline forecaster using equivalent past dates |
 
-For a new problem, compare two forecasters against a seasonal baseline (`ForecasterEquivalentDate`): a gradient boosting forecaster (`ForecasterRecursive`, or `ForecasterRecursiveMultiSeries` for several series, with LightGBM), which you train and shape with your own variables, and a foundation model (`ForecasterFoundation` with Chronos-2), which needs no training and is usually the more accurate of the two before any tuning. To choose between model families, compare them on the same folds: each family has its own backtesting function (`backtesting_forecaster`, `backtesting_forecaster_multiseries`, `backtesting_stats`, `backtesting_foundation`), and passing the same `TimeSeriesFold(refit=True, fixed_train_size=False)` to all of them makes the results comparable: every model then uses all the data before each fold (`backtesting_stats` refits every estimator except `Sarimax` in each fold and `backtesting_foundation` always forecasts from the history up to the fold, so with `refit=False` only the machine learning model would forecast from old data). `backtesting_foundation` warns that `refit` does not apply to it: pass `suppress_warnings=True`. The scaled metrics (`mean_absolute_scaled_error`, `root_mean_squared_scaled_error`) scale each error with the one-step naive forecast over the observations before its forecast origin, the same for every forecaster. The user guide [Comparing forecasting models](https://skforecast.org/latest/user_guides/comparing-forecasting-models.html) does this for the seasonal naive, Ridge, LightGBM, Chronos-2, AutoARIMA, AutoETS and an LSTM on three datasets, reporting MASE, interval coverage and computation time.
+For a new problem, compare two forecasters against a seasonal baseline (`ForecasterEquivalentDate`): a gradient boosting forecaster (`ForecasterRecursive`, or `ForecasterRecursiveMultiSeries` for several series, with LightGBM), which you train and shape with your own variables, and a foundation model (`ForecasterFoundation` with Chronos-3), which needs no training and is usually the more accurate of the two before any tuning. To choose between model families, compare them on the same folds: each family has its own backtesting function (`backtesting_forecaster`, `backtesting_forecaster_multiseries`, `backtesting_stats`, `backtesting_foundation`), and passing the same `TimeSeriesFold(refit=True, fixed_train_size=False)` to all of them makes the results comparable: every model then uses all the data before each fold (`backtesting_stats` refits every estimator except `Sarimax` in each fold and `backtesting_foundation` always forecasts from the history up to the fold, so with `refit=False` only the machine learning model would forecast from old data). `backtesting_foundation` warns that `refit` does not apply to it: pass `suppress_warnings=True`. The scaled metrics (`mean_absolute_scaled_error`, `root_mean_squared_scaled_error`) scale each error with the one-step naive forecast over the observations before its forecast origin, the same for every forecaster. The user guide [Comparing forecasting models](https://skforecast.org/latest/user_guides/comparing-forecasting-models.html) does this for the seasonal naive, Ridge, LightGBM, Chronos-3, AutoARIMA, AutoETS and an LSTM on three datasets, reporting MASE, interval coverage and computation time.
 
 ## Basic Usage Example
 
@@ -474,9 +474,9 @@ Pre-trained time series foundation models that forecast without task-specific tr
 ```python
 from skforecast.foundation import FoundationModel, ForecasterFoundation
 
-# Zero-shot single-series forecasting with Chronos-2
+# Zero-shot single-series forecasting with Chronos-3
 model = FoundationModel(
-    model_id='autogluon/chronos-2-small',
+    model_id='amazon/chronos-3-small',
     context_length=2048,
     device_map='auto',
 )
@@ -765,7 +765,7 @@ show_datasets_info()
 3. **Scale data**: Use `transformer_y` for better model performance
 4. **Use backtesting**: Always validate with realistic train/test splits
 5. **Consider differentiation**: For non-stationary series, use `differentiation` parameter
-6. **Start with a comparison**: a seasonal baseline (`ForecasterEquivalentDate`), LightGBM (`ForecasterRecursive`) and Chronos-2 (`ForecasterFoundation`), with the same `TimeSeriesFold(refit=True, fixed_train_size=False)`. [Which forecaster should I use?](https://skforecast.org/latest/quick-start/choose-a-forecaster.html) gives a script that runs as it is
+6. **Start with a comparison**: a seasonal baseline (`ForecasterEquivalentDate`), LightGBM (`ForecasterRecursive`) and Chronos-3 (`ForecasterFoundation`), with the same `TimeSeriesFold(refit=True, fixed_train_size=False)`. [Which forecaster should I use?](https://skforecast.org/latest/quick-start/choose-a-forecaster.html) gives a script that runs as it is
 
 ## Documentation
 
@@ -1008,7 +1008,7 @@ model with features built from knowledge of the problem can still win on a
 given dataset, and accuracy is not the only criterion (explainability, cost at
 scale, dependencies).
 
-The user guide [Comparing forecasting models](https://skforecast.org/latest/user_guides/comparing-forecasting-models.html) evaluates the seasonal naive, Ridge, LightGBM, Chronos-2, AutoARIMA, AutoETS and an LSTM with the same backtesting on three datasets: one series with exogenous variables, a short monthly series and 50 daily series that share the same patterns. Use it to show users how each family behaves (accuracy, interval coverage and computation time) and as a template to compare candidates on their own data with the same `TimeSeriesFold`.
+The user guide [Comparing forecasting models](https://skforecast.org/latest/user_guides/comparing-forecasting-models.html) evaluates the seasonal naive, Ridge, LightGBM, Chronos-3, AutoARIMA, AutoETS and an LSTM with the same backtesting on three datasets: one series with exogenous variables, a short monthly series and 50 daily series that share the same patterns. Use it to show users how each family behaves (accuracy, interval coverage and computation time) and as a template to compare candidates on their own data with the same `TimeSeriesFold`.
 
 ## Next Steps
 
@@ -2204,7 +2204,7 @@ Use this workflow when you have **one time series** and want to predict its futu
 - **ForecasterRecursive**: Default choice of the two. Uses its own predictions as inputs for multi-step forecasting. Works with any sklearn-compatible regressor.
 - **ForecasterDirect**: Trains one model per forecast step. Better when the relationship between lags and target changes across the horizon.
 
-These are the models you train on your data. On a new problem, do not evaluate one alone: compare it with a foundation model (`ForecasterFoundation` with Chronos-2, no training) and a seasonal baseline (`ForecasterEquivalentDate`) on the same folds. See the `choosing-a-forecaster` skill.
+These are the models you train on your data. On a new problem, do not evaluate one alone: compare it with a foundation model (`ForecasterFoundation` with Chronos-3, no training) and a seasonal baseline (`ForecasterEquivalentDate`) on the same folds. See the `choosing-a-forecaster` skill.
 
 ### Related skills
 
@@ -2341,7 +2341,7 @@ predictions = forecaster.predict(exog=exog_test)
 - **ForecasterRecursiveMultiSeries**: A single global model learns patterns across many series. Each series is predicted independently but the model shares parameters. Best default of the two.
 - **ForecasterDirectMultiVariate**: Uses values from multiple series as input features to predict one target series. Use when series are strongly correlated and influence each other.
 
-These are the models you train on your data. On a new problem, do not evaluate one alone: compare it with a foundation model (`ForecasterFoundation` with Chronos-2, no training) and a seasonal baseline per series (`ForecasterEquivalentDate`) on the same folds. See the `choosing-a-forecaster` skill.
+These are the models you train on your data. On a new problem, do not evaluate one alone: compare it with a foundation model (`ForecasterFoundation` with Chronos-3, no training) and a seasonal baseline per series (`ForecasterEquivalentDate`) on the same folds. See the `choosing-a-forecaster` skill.
 
 ### Related skills
 
@@ -2537,8 +2537,7 @@ Scan before writing code. Each row lists a rule, the symptom when it is broken, 
 Foundation model backends are **not** bundled with skforecast. Install only the backend(s) you need:
 
 ```bash
-pip install chronos-forecasting    # For Chronos-2
-pip install "chronos-forecasting>=3.0"  # For Chronos-3 (also valid for Chronos-2)
+pip install "chronos-forecasting>=3.0"  # For Chronos-2 and Chronos-3
 pip install "timesfm[torch]"       # For TimesFM 2.5 and 3.0
 pip install uni2ts "pandas>=2.3"  # For Moirai 2.0
 pip install "numpy>=2" "scipy>=1.13"  # After uni2ts, which downgrades them (ignore the pip conflict message)
@@ -2569,7 +2568,7 @@ data = pd.read_csv('data.csv', index_col='date', parse_dates=True).asfreq('h')
 
 # 1. Configure a foundation model (adapter is resolved from model_id)
 model = FoundationModel(
-    model_id='autogluon/chronos-2-small',
+    model_id='amazon/chronos-3-small',
     context_length=2048,      # Adapter-specific default: see Choosing a Model
     device_map='auto',        # 'auto' picks CUDA > MPS > CPU
 )
@@ -2624,7 +2623,7 @@ Declare the columns whose future values are not known in advance in `past_only_e
 ```python
 # 'promo' is known in advance, 'competitor_sales' only up to today
 model = FoundationModel(
-    model_id='autogluon/chronos-2-small',
+    model_id='amazon/chronos-3-small',
     past_only_exog=['competitor_sales'],
 )
 forecaster = ForecasterFoundation(estimator=model)
@@ -2685,7 +2684,7 @@ The adapter is resolved automatically from the `model_id` prefix, so there is no
 
 Each model has its own reference file (last column). Read the one of the model in use together with [references/adapters-common.md](references/adapters-common.md), which applies to every adapter.
 
-For a first comparison, use `autogluon/chronos-2-small`: Apache-2.0, small enough for a CPU and the model measured against LightGBM in the `choosing-a-forecaster` skill. The other models are not part of that measurement: the [benchmark of foundation models](https://skforecast.org/latest/user_guides/foundation-models-benchmark.html) compares the error and the time of all of them.
+For a first comparison, use `amazon/chronos-3-small`: Apache-2.0, small enough for a CPU and the model measured against LightGBM in the `choosing-a-forecaster` skill. The other models are not part of that measurement: the [benchmark of foundation models](https://skforecast.org/latest/user_guides/foundation-models-benchmark.html) compares the error and the time of all of them.
 
 To check what a model supports before installing its backend or loading its weights, use `get_model_info` (one `model_id`) or `list_adapters` (one entry per adapter, or a DataFrame with `as_frame=True`). Both return a frozen `FoundationModelInfo` read from the adapter classes, so it always matches the installed skforecast version; prefer it over hard-coding the table above.
 
@@ -3319,7 +3318,7 @@ Covariates must be numeric; encode categoricals as numbers before passing them.
 from skforecast.foundation import FoundationModel
 
 model = FoundationModel(
-    model_id='autogluon/chronos-2-small',
+    model_id='amazon/chronos-3-small',
     context_length=2048,
     device_map='auto',
 )
@@ -3404,7 +3403,7 @@ A past-only covariate is an exog column whose values are known up to the forecas
 from skforecast.foundation import FoundationModel, ForecasterFoundation
 
 model = FoundationModel(
-    model_id='autogluon/chronos-2-small',
+    model_id='amazon/chronos-3-small',
     past_only_exog=['competitor_sales'],   # str, list of str or None
 )
 forecaster = ForecasterFoundation(estimator=model)
@@ -3438,7 +3437,7 @@ justified.
 
 ### Related skills
 
-- **Prerequisite**: `choosing-a-forecaster` (the first comparison: LightGBM, Chronos-2 and this baseline)
+- **Prerequisite**: `choosing-a-forecaster` (the first comparison: LightGBM, Chronos-3 and this baseline)
 - **Alongside**: `forecasting-single-series` (train the ML model you are benchmarking against)
 - **Next**: `metric-selection` (use MASE to compare the model against the naive baseline)
 - **Next**: `hyperparameter-optimization` (route: baselines are tuned with `grid_search_equivalent_date`, not the generic search)
@@ -4657,7 +4656,7 @@ from skforecast.foundation import FoundationModel, ForecasterFoundation
 from skforecast.model_selection import bayesian_search_foundation, TimeSeriesFold
 
 forecaster = ForecasterFoundation(
-    estimator=FoundationModel(model_id='autogluon/chronos-2-small', device_map='auto')
+    estimator=FoundationModel(model_id='amazon/chronos-3-small', device_map='auto')
 )
 
 # TimeSeriesFold only: OneStepAheadFold raises TypeError
@@ -4880,7 +4879,7 @@ from skforecast.foundation import FoundationModel, ForecasterFoundation
 from skforecast.model_selection import bayesian_search_foundation, TimeSeriesFold
 
 forecaster = ForecasterFoundation(
-    estimator=FoundationModel(model_id='autogluon/chronos-2-small', device_map='auto')
+    estimator=FoundationModel(model_id='amazon/chronos-3-small', device_map='auto')
 )
 cv = TimeSeriesFold(steps=24, initial_train_size=len(series) - 200, refit=False)
 
@@ -5405,7 +5404,7 @@ predictions = forecaster.predict_interval(
 from skforecast.foundation import FoundationModel, ForecasterFoundation
 
 forecaster = ForecasterFoundation(
-    estimator=FoundationModel(model_id='autogluon/chronos-2-small')
+    estimator=FoundationModel(model_id='amazon/chronos-3-small')
 )
 forecaster.fit(series=y_train)
 
@@ -7623,7 +7622,7 @@ ForecasterRnn(
 
 ```python
 FoundationModel(
-    model_id,                  # str (required), e.g. 'autogluon/chronos-2-small'
+    model_id,                  # str (required), e.g. 'amazon/chronos-3-small'
     model=None,                # object | str | Path, keyword-only: backend already
                                #   loaded by the user (e.g. fine-tuned) or location of
                                #   its weights (local path or 'owner/name' repository),

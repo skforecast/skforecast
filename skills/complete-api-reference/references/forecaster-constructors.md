@@ -157,7 +157,7 @@ ForecasterRnn(
 
 ```python
 FoundationModel(
-    model_id,                  # str (required), e.g. 'autogluon/chronos-2-small'
+    model_id,                  # str (required), e.g. 'amazon/chronos-3-small'
     model=None,                # object | str | Path, keyword-only: backend already
                                #   loaded by the user (e.g. fine-tuned) or location of
                                #   its weights (local path or 'owner/name' repository),
