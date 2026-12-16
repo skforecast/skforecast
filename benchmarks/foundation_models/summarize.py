@@ -35,6 +35,10 @@ SYNTHETIC = "autogluon/chronos-2-synth"
 # Models of the forecaster finder study shown next to the foundation models
 CLASSICAL = {"lgbm": "LightGBM", "arima": "AutoARIMA", "ets": "AutoETS"}
 COMMON_CONTEXT = "2048"
+# Cases of the forecaster finder study left out: `h2o_monthly` is the series of
+# `h2o_exog_monthly`, with the same test window, and would count twice. The
+# results measured with it are still in `results/static/`
+DUPLICATED_CASES = ("h2o_monthly",)
 # One checkpoint per model, the first of its environment in models.tsv. The
 # other ones are not in the summaries: a model with several sizes would have
 # several chances of being the best one, and more weight in every median
@@ -55,6 +59,7 @@ def load(suite: str, detail: bool = False) -> pd.DataFrame:
         frames.append(frame)
     data = pd.concat(frames, ignore_index=True)
     data["window"] = data["window"].fillna("").astype(str)
+    data = data.loc[~data["case"].isin(DUPLICATED_CASES)].reset_index(drop=True)
     if detail:
         # The files of detail do not carry the model: it is that of the run
         runs = load(suite)[["run", "model", "context", "exog"]].drop_duplicates()

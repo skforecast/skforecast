@@ -3,7 +3,6 @@ australia_tourism_quarterly,False,0.8237,amazon/chronos-3-small,0.8553,0.925,0.8
 tourism_total_quarterly,False,0.4174,soda-inria/tabicl,0.7922,1.375,0.352,0.759
 air_passengers_monthly,False,0.3601,autogluon/chronos-2-small,0.6056,0.981,0.775,0.698
 h2o_exog_monthly,True,0.4838,amazon/chronos-3-small,0.7426,0.823,1.009,0.969
-h2o_monthly,False,0.7083,Synthefy/Nori,0.8233,0.97,1.064,0.967
 macro_realcons_quarterly,False,0.2629,mistralai/Timestral-28M,0.3198,1.111,0.291,0.294
 macro_unemp_quarterly,False,0.462,Salesforce/moirai-2.0-R-small,0.5572,0.54,0.529,0.451
 website_visits,False,0.5679,ContinuousIntelligence/ci-proto,0.7281,1.347,0.719,0.825

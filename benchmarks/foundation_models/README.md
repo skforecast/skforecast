@@ -30,8 +30,10 @@ It is not part of the performance benchmarks of `benchmarks/run_benchmarks.py`.
   or that fails, is written to `*.skipped.csv` and counts as the seasonal naive
   forecast. For the memory and the failures, only after trying it again in a
   new process.
-- **Suite `static`**: the 32 distinct cases of the forecaster finder study
-  (`benchmarks/forecaster_finder`), 25 public datasets of `skforecast.datasets`.
+- **Suite `static`**: 31 cases of the forecaster finder study
+  (`benchmarks/forecaster_finder`), public datasets of `skforecast.datasets`.
+  `h2o_monthly` is left out because it is the series of `h2o_exog_monthly`, with
+  the same test window (`DUPLICATED_CASES` in `summarize.py`).
   The results of LightGBM, AutoARIMA and AutoETS on the same cases are taken
   from that study.
 - **Suite `fresh`**: 71 public series downloaded up to 2026-11-30 without an

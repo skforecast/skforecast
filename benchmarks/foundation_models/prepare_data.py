@@ -7,7 +7,8 @@ statsmodels and pyarrow, which those environments do not have.
 - Suite `static`: the cases of the forecaster finder study
   (`benchmarks/forecaster_finder`), public datasets of `skforecast.datasets`.
   Every case once with the target series only, and the cases with variables
-  known in advance a second time with them.
+  known in advance a second time with them. A case that repeats the series of
+  another one is left out (`DUPLICATED_CASES` in `summarize.py`).
 - Suite `fresh`: the series of `fresh_data.py`, each with a test window in
   2022 and one in 2026, both with the same length of history.
 
@@ -56,12 +57,13 @@ def write(suite: str, name: str, series: pd.DataFrame, exog: pd.DataFrame | None
 def static_cases() -> list[dict]:
     from cases import CASES
     from cases_d4 import D4_CASES
+    from summarize import DUPLICATED_CASES
 
     out, seen = [], set()
     for case in CASES + [c[0] for c in D4_CASES]:
         target_only = case.loader not in seen and case.exog_mode != "past"
         with_exog = case.exog_mode == "future"
-        if not (target_only or with_exog):
+        if not (target_only or with_exog) or case.name in DUPLICATED_CASES:
             continue
         seen.add(case.loader)
         series, exog = case.loader()

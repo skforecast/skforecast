@@ -1,2 +1,2 @@
 cases,models,cases_won_by_best_overall,models_that_win_a_case,spearman_median,spearman_negative_share
-32,15,4,12,0.55,0.0
+31,15,4,12,0.56,0.0
