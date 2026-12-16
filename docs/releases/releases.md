@@ -56,7 +56,7 @@ The main changes in this release are:
 
     + pandas 3: text columns have dtype `str`, `tz_convert` drops frequencies such as `'D'` or `'MS'` (set `freq='24h'` in daily data), and <code>[ForecasterEquivalentDate]</code> needs an integer `offset` instead of `pd.offsets.Day` when the index has a time zone. See [pandas 2 and pandas 3](../faq/pandas-2-and-pandas-3.md).
 
-    + Saved forecasters: use `backend='skops'` to share them between pandas 2.3 and pandas 3. A <code>[ForecasterRnn]</code> saved with a previous version still predicts, but must be created again to fit it.
+    + Saved forecasters: those saved with pandas 3 do not load with pandas 2 unless they are saved with `backend='skops'`, which is not available for <code>[ForecasterStats]</code>, <code>[ForecasterFoundation]</code> and <code>[ForecasterRnn]</code>. A <code>[ForecasterRnn]</code> saved with a previous version still predicts, but must be created again to fit it.
 
     + <code>[load_forecaster]</code> with `backend='skops'`: `trusted=True` only trusts the types of a skforecast forecaster. Pass your own functions, or estimators of other libraries, in a list: `trusted=[...]`. It requires skops 0.14.
 
