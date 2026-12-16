@@ -4,8 +4,8 @@ Escrito el 2026-12-16, en la rama `docs/foundation-user-guides-restructure`, des
 traer `origin/0.28.x` con `Chronos3Adapter` (#1613). Continúa
 [`PLAN.md`](PLAN.md): misma rama, misma PR, versión 0.28.0.
 
-**Estado (2026-12-16).** Javier aprobó D1 a D5. La fase 1 está hecha en la rama, sin commit; la
-siguiente es la 2. D6 está por confirmar y no bloquea nada.
+**Estado (2026-12-16).** Javier aprobó D1 a D5. Las fases 1 y 2 están hechas en la
+rama; la siguiente es la 3. D6 está por confirmar y no bloquea nada.
 
 **Qué pidió Javier.** Que Chronos-3 sustituya a Chronos-2 como modelo de ejemplo en toda la
 documentación, aunque la mejora fuese pequeña: es el más moderno y el que la gente busca.
@@ -98,19 +98,38 @@ no dependen entre sí, pero la 5 y la 6 citan sus resultados.
 - [x] Ejemplos de docstrings: `_forecaster_foundation.py:46`, `_model_info.py:204`,
       `_chronos3.py`, `_search.py:2706` (añadir Chronos-3).
 
-### Fase 2. Benchmark
+### Fase 2. Benchmark (hecha)
 
-- [ ] `models.tsv`: `tiny`, `mini`, `small` y `base` (D3), en un entorno `chronos3`. Los tres
+- [x] `models.tsv`: `tiny`, `mini`, `small` y `base` (D3), en un entorno `chronos3`. Los tres
       Chronos-2 se quedan como están, sin repetir: el piloto, ya con la 3.0.0, dio el mismo
       resultado publicado para `chronos-2-small`.
-- [ ] Las cuatro ejecuciones de siempre: `static`, `static --context 2048`, `static --exog` y
+- [x] Las cuatro ejecuciones de siempre: `static`, `static --context 2048`, `static --exog` y
       `fresh`; después `summarize.py`.
-- [ ] Quitar `NOT_MEASURED` de `foundation_benchmark.py` y revisar lo que el hook y la página
+- [x] Quitar `NOT_MEASURED` de `foundation_benchmark.py` y revisar lo que el hook y la página
       dan por hecho: "plus two more checkpoints of Chronos-2", cómo etiqueta un modelo con
       varios tamaños, y si las gráficas aguantan cuatro filas más.
-- [ ] Fuga de datos: comparar 2022 y 2026 en `fresh` también para Chronos-3. No conocemos su
+- [x] Fuga de datos: comparar 2022 y 2026 en `fresh` también para Chronos-3. No conocemos su
       fecha de corte; si no se puede afirmar nada, no se afirma.
-- [ ] Script del final de la página: `amazon/chronos-3-small`. README del benchmark.
+- [x] Script del final de la página: `amazon/chronos-3-small`. README del benchmark.
+
+Resultado (2026-12-16, en CPU). Error relativo al naive, 32 casos y 10 con covariables:
+`small` 0,604 y 0,563; `base` 0,606 y 0,541; `mini` 0,627 y 0,595; `tiny` 0,650 y 0,631.
+`small` es el primero con la serie sola y `base` con covariables; entre los dos, y con TimeH2O,
+el intervalo incluye el cero. Ningún tamaño dejó casos sin ejecutar. Cambios que no estaban
+previstos:
+
+- **La página muestra un tamaño por modelo** (Javier, 2026-12-16): con cuatro de Chronos-3
+  parecía que lo patrocinábamos, y tenía cuatro oportunidades de quedar primero. Se ven
+  `chronos-3-small` y `chronos-2-small`; `chronos-2-synth`, solo como referencia en la prueba
+  de datos recientes. Las mediciones de los otros tamaños se quedan en `results/`: justifican
+  la elección de `small`.
+- Columna nueva "Parameters" en la tabla de modelos y en los puntos de la gráfica: "small" no
+  significa lo mismo en Chronos-2 (28M) y en Chronos-3 (156M). Los cuenta
+  `count_parameters.py` en el modelo que hace la predicción.
+- Datos recientes: 8 de los 12 modelos de la tabla cambiaron sus pesos después de que
+  empezara la ventana de 2026. La página decía que esos datos eran posteriores a la mayoría de
+  los pesos; ahora da la cuenta y dice que para ellos la prueba aclara menos. Solo el
+  intervalo de T0 queda por encima de cero, por poco.
 
 ### Fase 3. Selector "Which forecaster should I use?"
 

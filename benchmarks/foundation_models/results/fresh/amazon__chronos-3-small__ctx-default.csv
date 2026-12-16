@@ -1,0 +1,9 @@
+case,window,model,context,exog,n_series,n_test,steps,mase,sql,seconds,memory_gb
+wiki_daily,pre,amazon/chronos-3-small,default,False,40,168,14,0.7151911865155147,0.5851325554854088,18.79,1.98
+wiki_daily,post,amazon/chronos-3-small,default,False,40,168,14,0.7288003159324399,0.601048822558941,19.05,2.88
+temperature_daily,pre,amazon/chronos-3-small,default,False,20,168,14,1.1936299004195579,0.9232373288885819,9.74,2.28
+temperature_daily,post,amazon/chronos-3-small,default,False,20,168,14,1.3078952200960086,1.022796946875735,9.7,2.52
+demand_spain_daily,pre,amazon/chronos-3-small,default,False,1,168,14,0.5935220216690386,0.4589890776555992,1.53,1.65
+demand_spain_daily,post,amazon/chronos-3-small,default,False,1,168,14,0.6012742215968366,0.46229290591551825,1.46,1.66
+temperature_hourly,pre,amazon/chronos-3-small,default,False,10,672,24,1.563217269997972,1.2298250933892079,13.12,2.28
+temperature_hourly,post,amazon/chronos-3-small,default,False,10,672,24,1.6397512815755317,1.2865321334038975,13.82,2.23

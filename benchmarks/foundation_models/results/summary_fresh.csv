@@ -1,8 +1,8 @@
 model,rel_mase_2022,rel_mase_2026,cases_run,cases,weights_last_modified,extra_loss,extra_loss_low_95,extra_loss_high_95,change,series,groups
 mistralai/Timestral-28M,0.6847,0.6965,4,4,2026-10-19,0.8133,-1.5273,2.9474,0.9455,70,3
+amazon/chronos-3-small,0.6808,0.6967,4,4,2026-12-04,1.181,-0.8267,3.1342,1.3136,70,3
 h2oai/timeh2o-v1,0.6517,0.6981,4,4,2026-10-27,1.909,-0.2152,3.9812,2.0426,70,3
 theforecastingcompany/t0-alpha,0.6865,0.6998,4,4,2026-10-15,2.2732,0.0771,4.595,2.4072,70,3
-amazon/chronos-2,0.6937,0.7167,4,4,2026-06-05,0.1635,-1.7367,2.1143,0.2948,70,3
 google/timesfm-3.0-pytorch,0.6889,0.7205,4,4,2026-11-27,1.207,-1.2402,3.7368,1.3397,70,3
 yhatlabs/ChakraTS-OS-10M,0.6826,0.7211,4,4,2026-12-02,1.07,-1.8335,3.6371,1.2024,70,3
 Salesforce/moirai-2.0-R-small,0.6942,0.7253,4,4,2026-01-29,-0.0896,-2.4441,2.2647,0.0413,70,3

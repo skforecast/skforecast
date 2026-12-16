@@ -11,10 +11,13 @@ It is not part of the performance benchmarks of `benchmarks/run_benchmarks.py`.
 
 ## What it measures
 
-- **Models**: the default checkpoint of every adapter of `skforecast.foundation`,
-  plus two more of Chronos-2: `amazon/chronos-2` and `autogluon/chronos-2-synth`,
-  pretrained on synthetic data only, which is the reference of the leakage
-  test. The list is `models.tsv`.
+- **Models**: the checkpoint that represents every adapter of
+  `skforecast.foundation` (`default_model_id`): the first of each environment in
+  `models.tsv`, and the only ones in the summaries and in the page. The results
+  also have other sizes of Chronos-3 (`tiny`, `mini` and `base`) and of Chronos-2
+  (`amazon/chronos-2`), measured to choose the one to show, and
+  `autogluon/chronos-2-synth`, pretrained on synthetic data only, which is the
+  reference of the leakage test.
 - **Configuration**: `FoundationModel(model_id)` with its default arguments, as
   a user gets it, target series only. Two more runs of the suite `static`: one
   with `context_length=2048` for every model, and one with the variables known
@@ -66,6 +69,7 @@ The leakage test compares two periods four years apart.
 | `benchmark.py` | Runs one model on one suite and writes one row per case |
 | `run.sh` | Calls `benchmark.py` until every case is written or skipped (it stops itself above its memory and time limits and continues in a new process) |
 | `run_all.sh` | Calls `run.sh` for every model of `models.tsv` |
+| `count_parameters.py` | Counts the parameters of each model in memory and writes `results/parameters.csv` |
 | `summarize.py` | Prints the tables and writes `results/summary_*.csv` |
 | `results/` | One CSV per run, the cases it could not run (`*.skipped.csv`), the versions of each run and the summaries |
 
@@ -91,6 +95,7 @@ python benchmark.py --model naive --suite fresh
 ./run_all.sh static --context 2048
 ./run_all.sh static --exog
 ./run_all.sh fresh
+python count_parameters.py
 python summarize.py
 ```
 

@@ -3,7 +3,7 @@ ContinuousIntelligence/ci-proto,demand_spain_daily,0.6838,0.6977,0.0204
 NX-AI/TiRex-2,demand_spain_daily,0.6399,0.782,0.2221
 Salesforce/moirai-2.0-R-small,demand_spain_daily,0.6077,0.7231,0.1898
 Synthefy/Nori,demand_spain_daily,0.5574,0.7335,0.316
-amazon/chronos-2,demand_spain_daily,0.6338,0.7157,0.1292
+amazon/chronos-3-small,demand_spain_daily,0.6423,0.6777,0.0551
 autogluon/chronos-2-small,demand_spain_daily,0.6004,0.774,0.289
 autogluon/chronos-2-synth,demand_spain_daily,0.6999,0.756,0.0801
 google/timesfm-2.5-200m-pytorch,demand_spain_daily,0.7094,0.7274,0.0254
@@ -18,7 +18,7 @@ yhatlabs/ChakraTS-OS-10M,demand_spain_daily,0.6103,0.7332,0.2014
 ContinuousIntelligence/ci-proto,temperature_daily,0.7438,0.7824,0.0518
 NX-AI/TiRex-2,temperature_daily,0.7445,0.7685,0.0322
 Salesforce/moirai-2.0-R-small,temperature_daily,0.77,0.7744,0.0057
-amazon/chronos-2,temperature_daily,0.7443,0.7783,0.0456
+amazon/chronos-3-small,temperature_daily,0.7411,0.7705,0.0396
 autogluon/chronos-2-small,temperature_daily,0.7565,0.7775,0.0278
 autogluon/chronos-2-synth,temperature_daily,0.759,0.7837,0.0325
 google/timesfm-2.5-200m-pytorch,temperature_daily,0.7692,0.8013,0.0417
@@ -32,7 +32,7 @@ theforecastingcompany/t0-alpha,temperature_daily,0.7532,0.7755,0.0296
 yhatlabs/ChakraTS-OS-10M,temperature_daily,0.7463,0.7775,0.0419
 NX-AI/TiRex-2,temperature_hourly,0.7556,0.6942,-0.0812
 Salesforce/moirai-2.0-R-small,temperature_hourly,0.741,0.7013,-0.0536
-amazon/chronos-2,temperature_hourly,0.7436,0.676,-0.0909
+amazon/chronos-3-small,temperature_hourly,0.7178,0.6555,-0.0867
 autogluon/chronos-2-small,temperature_hourly,0.7678,0.6946,-0.0954
 autogluon/chronos-2-synth,temperature_hourly,0.7761,0.7174,-0.0756
 google/timesfm-2.5-200m-pytorch,temperature_hourly,0.7779,0.7504,-0.0354
@@ -46,7 +46,7 @@ theforecastingcompany/t0-alpha,temperature_hourly,0.749,0.7101,-0.0519
 yhatlabs/ChakraTS-OS-10M,temperature_hourly,0.7217,0.6694,-0.0725
 NX-AI/TiRex-2,wiki_daily,0.6563,0.715,0.0894
 Salesforce/moirai-2.0-R-small,wiki_daily,0.6699,0.7047,0.0519
-amazon/chronos-2,wiki_daily,0.6603,0.7008,0.0614
+amazon/chronos-3-small,wiki_daily,0.6286,0.6885,0.0953
 autogluon/chronos-2-small,wiki_daily,0.6612,0.7101,0.074
 autogluon/chronos-2-synth,wiki_daily,0.6565,0.6906,0.0519
 google/timesfm-2.5-200m-pytorch,wiki_daily,0.716,0.7267,0.015

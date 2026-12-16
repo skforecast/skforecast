@@ -43,15 +43,25 @@ PAGE = "user_guides/foundation-models-benchmark.md"
 MARKER = "<!-- FOUNDATION-BENCHMARK -->"
 CATALOG = "foundation-models-catalog.md"
 SYNTHETIC = "autogluon/chronos-2-synth"
+# Start of the first 2026 window of the suite `fresh` (`DAILY_WINDOWS` of
+# benchmarks/foundation_models/fresh_data.py)
+FRESH_START = "2026-06-01"
 # Adapters without results, and why. Shown on the page.
-NOT_MEASURED = {"Chronos3Adapter": "Added after the run of the benchmark: not measured yet."}
+NOT_MEASURED = {}
 # Machine of the published run, shown under the chart of the times. Update it
 # when the benchmark is run on another one.
 MACHINE = "Apple M5 laptop, 10 cores, 16 GB of memory, no NVIDIA GPU"
-# What the license of a model asks for in a published benchmark, by model_id:
-# the name to give it and the citation of its model card (ChakraTS: section 5.2
-# of its license).
-NAMES = {"yhatlabs/ChakraTS-OS-10M": "ChakraTS-OS-10M"}
+# Names other than that of the catalog, by model_id: with its size when the
+# model has several, or the one its license asks for in a published benchmark
+# (ChakraTS: section 5.2 of its license).
+NAMES = {
+    "amazon/chronos-3-small": "Chronos-3 small",
+    "autogluon/chronos-2-small": "Chronos-2 small",
+    SYNTHETIC: "Chronos-2 synth",
+    "Salesforce/moirai-2.0-R-small": "Moirai 2.0 small",
+    "yhatlabs/ChakraTS-OS-10M": "ChakraTS-OS-10M",
+}
+# Citation of the model card, when the license asks for it
 CITATIONS = {
     "yhatlabs/ChakraTS-OS-10M": (
         "@misc{yhatlabs2026chakratsos,\n"
@@ -121,6 +131,11 @@ def _device(device):
     return "CPU" if device == "cpu" else device
 
 
+def _listed(names):
+    """Names in a sentence: "A", "A and B", "A, B and C"."""
+    return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
+
+
 def _run(r):
     """Note of a model that did not run every case."""
     if r["cases_run"] == r["cases"]:
@@ -151,25 +166,20 @@ def _time(seconds):
     return f"{hours} h {minutes} min" if minutes else f"{hours} h"
 
 
+def _parameters(n):
+    """Number of parameters: 5.9M, 28M, 331M."""
+    millions = float(n) / 1e6
+    return f"{millions:.1f}M" if millions < 10 else f"{millions:.0f}M"
+
+
 def _less(rel):
     """Error below that of the seasonal naive, in %."""
     return (1 - rel) * 100
 
 
 def _labels(adapters, catalog):
-    """
-    Short name of each model_id: that of its model, plus what its id adds when
-    several checkpoints of the model are measured (Chronos-2 small), or the
-    name its license asks for (`NAMES`).
-    """
-    names = [catalog[a]["name"] for a in adapters.values()]
-    labels = {}
-    for model_id, a in adapters.items():
-        name, tail = catalog[a]["name"], model_id.split("/")[1]
-        if names.count(name) > 1 and tail.lower().startswith(name.lower() + "-"):
-            name += " " + tail[len(name) + 1:]
-        labels[model_id] = NAMES.get(model_id, name)
-    return labels
+    """Short name of each model_id: that of `NAMES` or that of the catalog."""
+    return {m: NAMES.get(m, catalog[a]["name"]) for m, a in adapters.items()}
 
 
 def _restricted(model_id, adapters, catalog):
@@ -270,20 +280,6 @@ class _Interval:
 # docs/stylesheets/foundation-benchmark.css.
 # ---------------------------------------------------------------------------
 
-def _checkpoints(view, adapters, catalog):
-    """Sentence about the models measured with several checkpoints."""
-    text = ""
-    for adapter in dict.fromkeys(adapters[m] for m in view.index):
-        ids = [m for m in view.index if adapters[m] == adapter]
-        default = catalog[adapter]["info"].default_model_id
-        if len(ids) < 2 or default not in ids:
-            continue
-        others = " and ".join(f"`{m}`" for m in ids if m != default)
-        text += (f' {catalog[adapter]["name"]} is measured with {len(ids)} '
-                 f"checkpoints: `{default}`, its default in skforecast, and {others}.")
-    return text
-
-
 def _tiles(static):
     less = _less(static["rel_mase"])
     tiles = [
@@ -325,18 +321,16 @@ VIEW_TEXT = {
 def _views(static, with_exog):
     """
     Results of each view, best model first: `rel` is the error relative to the
-    baseline of the view. The checkpoint pretrained on synthetic data is the
-    reference of the leakage test, not a model to choose: it stays in the
-    tables of the details.
+    baseline of the view.
     """
-    shared = static[["memory_gb", "device"]]
+    shared = static[["memory_gb", "device", "parameters"]]
     plain = static[["rel_mase", "seconds", "cases_run", "cases", "tied_with_best"]]
     exog = with_exog[["rel_mase", "seconds", "cases_run", "cases", "tied_with_best"]]
     lightgbm = exog.assign(rel_mase=with_exog["rel_lightgbm"])
     views = {}
     for key, frame in (("naive", plain), ("naive-exog", exog), ("lightgbm", lightgbm)):
         frame = frame.rename(columns={"rel_mase": "rel"}).join(shared)
-        views[key] = frame.loc[frame.index != SYNTHETIC].sort_values("rel")
+        views[key] = frame.sort_values("rel")
     return views
 
 
@@ -489,7 +483,8 @@ def _scatter(view, baseline, adapters, catalog, limits):
             f"{_less(r['rel']):.1f}% less error than {baseline}",
             f"{_time(r['seconds'])} in total, on {_device(r['device'])}"
             + ("" if complete else f" ({int(r['cases_run'])} of {n_cases} cases)"),
-            f"Up to {r['memory_gb']:.1f} GB of memory",
+            f"{_parameters(r['parameters'])} parameters, up to "
+            f"{r['memory_gb']:.1f} GB of memory",
             "Commercial use restricted"
             if _restricted(model_id, adapters, catalog) else "Commercial use allowed",
         ]
@@ -556,8 +551,9 @@ def _picks(view, baseline, adapters, catalog):
         if not mask.any():
             continue
         model_id = view.loc[mask, "rel"].idxmin()
-        # The last card only adds something when it is another model
-        if title == rules[-1][0] and model_id in chosen:
+        # A card only adds something when it is another model: the license is in
+        # every card
+        if model_id in chosen:
             continue
         chosen.append(model_id)
         r, m = view.loc[model_id], catalog[adapters[model_id]]
@@ -582,7 +578,7 @@ def _picks(view, baseline, adapters, catalog):
 
 
 def _board(view, baseline, adapters, catalog):
-    """Every model in one table: error as a bar, time, memory, license and account."""
+    """Every model in one table: error as a bar, size, time, memory, license, account."""
     labels = _labels(adapters, catalog)
     top = _less(view["rel"]).max()
     rows = []
@@ -607,12 +603,14 @@ def _board(view, baseline, adapters, catalog):
             + f'<td class="skf-fb-error"><span class="skf-fb-bar" aria-hidden="true">'
             f'<span style="width:{less / top * 100:.1f}%"></span></span>'
             f'<span class="skf-fb-value">{less:.1f}%</span>' + medal + note + "</td>"
+            f'<td class="skf-fb-num">{_parameters(r["parameters"])}</td>'
             f'<td class="skf-fb-num">{_time(r["seconds"])}'
             f'<span class="skf-fb-sub">{_device(r["device"])}</span></td>'
             f'<td class="skf-fb-num">{r["memory_gb"]:.1f} GB</td>'
             f"<td>{license}</td><td>{account}</td></tr>"
         )
     head = (f"<tr><th>Model</th><th>Error reduction vs. {baseline}</th>"
+            '<th class="skf-fb-num">Parameters</th>'
             '<th class="skf-fb-num">Total time</th>'
             '<th class="skf-fb-num">Peak memory</th>'
             "<th>Commercial use</th><th>Account</th></tr>")
@@ -764,8 +762,7 @@ def _shorter_context(skipped, adapters, catalog):
              if model_id.replace("/", "__") in default - common]
     if not names:
         return ""
-    names = names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
-    return (f" {names} only run every case with a context of 2048: a shorter "
+    return (f" {_listed(names)} only run every case with a context of 2048: a shorter "
             f"history is the way to fit a model in the time and the memory available.")
 
 
@@ -784,7 +781,7 @@ def _not_measured(static_skipped, fresh_skipped, adapters, catalog):
         model_id = model_id.replace("__", "/")
         context, _, exog = options.partition("__")
         if suite == "fresh":
-            label, position = "Data published after the weights", 3
+            label, position = "Recent data (2022 and 2026)", 3
         elif exog:
             label, position = "With exogenous variables", 2
         elif context == "default":
@@ -868,7 +865,7 @@ def _fresh(fresh, adapters, catalog):
     ]
     head = [
         "<th>Model</th>",
-        chart.head("Extra error on unseen data (2026 vs. 2022)",
+        chart.head("Extra error on recent data (2026 vs. 2022)",
                    "Beyond that of the reference. "),
         "<th>Last change of its weights</th>",
     ]
@@ -933,6 +930,8 @@ def render():
              f"no result of the adapter(s) {missing} in summary_static.csv: run the "
              f"benchmark for them (benchmarks/foundation_models/README.md) or add them "
              f"to NOT_MEASURED of tools/docs/hooks/foundation_benchmark.py")
+    _require(static["parameters"].notna().all(),
+             "summary_static.csv: a model has no parameters, run count_parameters.py")
     unknown = sorted(set(adapters.values()) - set(catalog))
     _require(not unknown, f"summary_static.csv: {unknown} are not registered adapters")
 
@@ -969,8 +968,7 @@ def render():
         each(lambda *args: _scatter(*args, limits=_limits(views))),
         "LightGBM is the model of the study behind [Which forecaster should I use?]"
         "(../quick-start/choose-a-forecaster.md): one configuration, no tuning, with "
-        "the exogenous variables of the cases that have them."
-        + _checkpoints(main, adapters, catalog),
+        "the exogenous variables of the cases that have them.",
         "## Where to start { #start }",
         "A model to try first for each need, taken from the results above.",
         each(_picks),
@@ -990,16 +988,14 @@ def render():
 
     # A model without covariates ignores them: its two runs are the same
     exog = exog.loc[[catalog[adapters[m]]["info"].allow_exog for m in exog.index]]
-    exog = exog.loc[exog.index != SYNTHETIC]
     gain = (1 - exog["rel_mase_exog"] / exog["rel_mase_plain"]) * 100
     without = sorted({catalog[a]["name"] for a in adapters.values()
                       if not catalog[a]["info"].allow_exog})
-    without = " and ".join(without) if len(without) < 3 else (
-        ", ".join(without[:-1]) + " and " + without[-1])
+    without = _listed(without)
     parts += [
         "## If you have variables known in advance, use them { #exog }",
         f"{n_exog} of the cases have exogenous variables known over the forecast "
-        f"horizon (weather, calendar). In them, the {len(exog)} models that accept "
+        f"horizon (weather, calendar). In them, the models that accept "
         f"exogenous variables reduce their error by {gain.min():.0f}% to "
         f"{gain.max():.0f}% when they get them. {without} do not accept them.",
         _dumbbell(exog, adapters, catalog),
@@ -1039,22 +1035,26 @@ def render():
              f"summary_fresh.csv: no result of {SYNTHETIC}, the reference of the test")
     fresh_table, left_out = _fresh(fresh, adapters, catalog)
     compared = int(fresh["extra_loss"].notna().sum())
-    including = int((fresh["extra_loss_low_95"] <= 0).sum())
+    labels = {**_labels(adapters, catalog), SYNTHETIC: NAMES[SYNTHETIC]}
+    above = [labels[m] for m in adapters
+             if m in fresh.index and fresh.loc[m, "extra_loss_low_95"] > 0]
+    later = int((fresh.loc[fresh["extra_loss"].notna(), "weights_last_modified"]
+                 >= FRESH_START).sum())
     largest = _signed(fresh["extra_loss"].max()).replace("&minus;", "-")
     verdict = (
-        f"**No model does clearly worse on the data it cannot have seen**: the "
-        f"largest difference is {largest}, and "
-        + ("every interval includes zero." if including == compared else
-           f"{including} of the {compared} intervals include zero. With {compared} "
-           f"intervals of 95%, one that leaves it out can also be chance.")
+        f"**No model does much worse on the recent data**: the largest difference is "
+        f"{largest}, and "
+        + ("every interval includes zero." if not above else
+           f"{compared - len(above)} of the {compared} intervals include zero "
+           f"({_listed(above)} {'is' if len(above) == 1 else 'are'} above it). With "
+           f"{compared} intervals of 95%, some can leave it out by chance.")
     )
     if left_out:
-        names = left_out[0] if len(left_out) == 1 else (
-            ", ".join(left_out[:-1]) + " and " + left_out[-1])
-        verdict += (f" {names} {'is' if len(left_out) == 1 else 'are'} not in the "
-                    f"table: {'it' if len(left_out) == 1 else 'they'} could not run "
-                    f"every series within the limits.")
-    reference = _labels(adapters, catalog)[SYNTHETIC]
+        one = len(left_out) == 1
+        verdict += (f" {_listed(left_out)} {'is' if one else 'are'} not in the table: "
+                    f"{'it' if one else 'they'} could not run every series within the "
+                    f"limits.")
+    reference = labels[SYNTHETIC]
     harder = _signed(fresh.loc[SYNTHETIC, "change"]).replace("&minus;", "-")
     parts += [
         "## Details { #details }",
@@ -1070,26 +1070,25 @@ def render():
             _numbers(static, adapters, catalog),
         ),
         _details(
-            "Had the models seen these datasets? A test with data published after them",
+            "Had the models seen these datasets? A test with recent data",
             "A public dataset can be among the data a model was pretrained on, and "
             "then its error on it says little. **A model that had seen a series would "
             "forecast it better than it deserves, and its error would rise on data "
-            "published later**, which it cannot have seen. This test looks for that "
-            "rise:",
+            "published after its training**. This test looks for that rise:",
             f"1. Every model forecasts {int(fresh['series'].iloc[0])} public series "
             "over two test windows: the same days of 2022, which it may have seen, "
-            "and of 2026, published after most of the weights.\n"
+            "and of 2026, which is less likely.\n"
             f"2. `{SYNTHETIC}` ({reference}) was pretrained on synthetic data only, "
             "so it cannot have seen any of these series: the rise of its error from "
             f"2022 to 2026 ({harder}) is how much harder 2026 is to forecast.\n"
             "3. The chart is the rise of the error of each model beyond that of the "
-            "reference. Around zero, the model forecasts the data it cannot have "
-            "seen as well as the 2022 ones.",
+            "reference. Around zero, the model forecasts the 2026 data as well "
+            "as the 2022 ones.",
             fresh_table,
             verdict,
-            "The weights of some models changed after the start of the 2026 windows "
-            "(June and October 2026): for them that window is not guaranteed to be "
-            "unseen.",
+            f"The weights of {later} of the {compared} models changed after the start "
+            "of the 2026 windows (June and October 2026): for them the test says less, "
+            "since those data are not guaranteed to be unseen.",
         ),
     ]
     if len(static_skipped) or len(fresh_skipped) or NOT_MEASURED:

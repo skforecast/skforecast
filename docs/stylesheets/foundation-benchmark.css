@@ -682,16 +682,16 @@ Table of every model
 }
 
 .md-typeset .skf-fb-error {
-  min-width: 13rem;
+  min-width: 9.8rem;
 }
 
 .md-typeset .skf-fb-error .skf-fb-sub {
-  margin: 0.15rem 0 0 6.6rem;
+  margin: 0.15rem 0 0 3.8rem;
 }
 
 .md-typeset .skf-fb-bar {
   display: inline-block;
-  width: 6rem;
+  width: 3.2rem;
   height: 8px;
   margin-right: 0.6rem;
   border-radius: 0 4px 4px 0;

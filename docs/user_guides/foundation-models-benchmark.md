@@ -12,7 +12,7 @@ Every model of [Supported foundation models](foundation-models-catalog.md), meas
 
 ## How it was measured { #method }
 
-- **Models**: the default checkpoint of each adapter, created with `FoundationModel(model_id)` and no other argument, as a user gets it, plus two more checkpoints of Chronos-2. No model is tuned or fine-tuned. One exception, which changes the time and not the forecasts: TabICL and TabPFN-TS forecast the series one after another in one process, because without an NVIDIA GPU their packages start up to eight, each with a copy of the model, and they do not fit in the memory of this laptop.
+- **Models**: one checkpoint of each supported model, the one used in its section of [Supported foundation models](foundation-models-catalog.md), created with `FoundationModel(model_id)` and no other argument, as a user gets it. Some models have more sizes, which can give another error and another time. The parameters are counted in the model that makes the forecast. No model is tuned or fine-tuned. One exception, which changes the time and not the forecasts: TabICL and TabPFN-TS forecast the series one after another in one process, because without an NVIDIA GPU their packages start up to eight, each with a copy of the model, and they do not fit in the memory of this laptop.
 - **Cases**: the cases of the study behind [Which forecaster should I use?](../quick-start/choose-a-forecaster.md), on public datasets of `skforecast.datasets`: one series and several, hourly, daily, weekly, monthly and quarterly. Every model forecasts the same folds with [`backtesting_foundation`](../api/model_selection.md#skforecast.model_selection._validation.backtesting_foundation).
 - **Error**: MASE of the median forecast, divided by the MASE of the seasonal naive forecast of the same case, and its geometric mean across cases. The quantile loss scores the quantiles 0.1 to 0.9, which every model can forecast, in the same way.
 - **Interval of the gap**: the cases are resampled 5,000 times to see how much the gap between two models depends on the choice of datasets.
@@ -36,7 +36,7 @@ series = data["Demand"]
 
 cv = TimeSeriesFold(steps=24, initial_train_size=len(series) - 24 * 14, refit=False)
 model_ids = [
-    "autogluon/chronos-2-small",
+    "amazon/chronos-3-small",
     "google/timesfm-2.5-200m-pytorch",
     "NX-AI/TiRex-2",
 ]

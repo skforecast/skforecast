@@ -162,7 +162,7 @@ The main changes in this release are:
 
 + New page [Supported foundation models](../user_guides/foundation-models-catalog.md): a table that can be filtered by license, covariates and access requirements and, for each model, its installation command, a script that forecasts with it and its details. Each adapter also has its own page in the API reference, and the [installation guide](../quick-start/how-to-install.md#foundation-models) explains how to install their libraries.
 
-+ New page [Benchmark of foundation models](../user_guides/foundation-models-benchmark.md): every supported model measured with the same code on public datasets and on series published after the models, next to LightGBM, AutoARIMA and AutoETS.
++ New page [Benchmark of foundation models](../user_guides/foundation-models-benchmark.md): every supported model measured with the same code on public datasets and on recent series, next to LightGBM, AutoARIMA and AutoETS.
 
 + The user guide [Foundation models with series of different lengths, exogenous variables and missing values](../user_guides/foundation-forecasting-with-heterogeneous-series.ipynb) has been rewritten around what happens with each kind of series.
 

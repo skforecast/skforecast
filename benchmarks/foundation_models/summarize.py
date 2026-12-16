@@ -32,6 +32,13 @@ SYNTHETIC = "autogluon/chronos-2-synth"
 # Models of the forecaster finder study shown next to the foundation models
 CLASSICAL = {"lgbm": "LightGBM", "arima": "AutoARIMA", "ets": "AutoETS"}
 COMMON_CONTEXT = "2048"
+# One checkpoint per model, the first of its environment in models.tsv. The
+# other ones are not in the summaries: a model with several sizes would have
+# several chances of being the best one, and more weight in every median
+REPRESENTATIVES = (
+    pd.read_csv(HERE / "models.tsv", sep="\t", names=["env", "model"])
+    .groupby("env", sort=False)["model"].first().tolist()
+)
 N_BOOT, SEED = 5000, 123
 
 
@@ -50,6 +57,9 @@ def load(suite: str, detail: bool = False) -> pd.DataFrame:
         runs = load(suite)[["run", "model", "context", "exog"]].drop_duplicates()
         data = data.merge(runs, on="run")
     else:
+        # The reference of the leakage test is only used in that test
+        keep = [NAIVE, *REPRESENTATIVES, *([SYNTHETIC] if suite == "fresh" else [])]
+        data = data.loc[data["model"].isin(keep)].reset_index(drop=True)
         data["context"] = data["context"].fillna("").astype(str)
     return data
 
@@ -145,6 +155,8 @@ def static_summary() -> None:
     keep = ["adapter", "context_length", "device", "weights_revision",
             "weights_last_modified", "date"]
     summary = summary.join(env.set_index("model")[keep])
+    parameters = pd.read_csv(RESULTS / "parameters.csv", index_col="model")
+    summary = summary.join(parameters["parameters"])
     summary.index.name = "model"
 
     print(f"\n=== Static suite, target only, default context: {len(cases)} cases")
