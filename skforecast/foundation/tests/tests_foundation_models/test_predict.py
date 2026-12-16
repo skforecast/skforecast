@@ -1077,6 +1077,7 @@ def _count_past_only_warnings(record):
     "model_id, expected_columns",
     [
         ("autogluon/chronos-2-small", ["p", "k"]),
+        ("amazon/chronos-3-tiny", ["p", "k"]),
         ("google/timesfm-3.0-pytorch", ["p", "k"]),
         ("taharnbl/TS-ICL", ["p", "k"]),
         ("mistralai/Timestral-28M", ["p", "k"]),
@@ -1255,6 +1256,7 @@ def test_predict_groups_series_after_dropping_past_only_exog(monkeypatch):
     "model_id, expected_columns",
     [
         ("autogluon/chronos-2-small", ["p", "k"]),
+        ("amazon/chronos-3-tiny", ["p", "k"]),
         ("google/timesfm-3.0-pytorch", ["p", "k"]),
         ("taharnbl/TS-ICL", ["p", "k"]),
         ("mistralai/Timestral-28M", ["p", "k"]),

@@ -2,7 +2,7 @@
 name: foundation-forecasting
 description: >
   Forecasts time series zero-shot with pre-trained foundation models
-  (Amazon Chronos-2, Google TimesFM 2.5/3.0, Salesforce Moirai-2, Soda-INRIA TabICL,
+  (Amazon Chronos-2 and Chronos-3, Google TimesFM 2.5/3.0, Salesforce Moirai-2, Soda-INRIA TabICL,
   Prior Labs TabPFN-TS, The Forecasting Company T0, EDF Lab TS-ICL, Synthefy Nori,
   Mistral AI Timestral, NX-AI TiRex-2, H2O.ai TimeH2O, YHat Labs ChakraTS,
   Continuous Intelligence ci-proto) via ForecasterFoundation and
@@ -58,6 +58,7 @@ Foundation model backends are **not** bundled with skforecast. Install only the 
 
 ```bash
 pip install chronos-forecasting    # For Chronos-2
+pip install "chronos-forecasting>=3.0"  # For Chronos-3 (also valid for Chronos-2)
 pip install "timesfm[torch]"       # For TimesFM 2.5 and 3.0
 pip install uni2ts "pandas>=2.3"  # For Moirai-2
 pip install "numpy>=2" "scipy>=1.13"  # After uni2ts, which downgrades them (ignore the pip conflict message)
@@ -128,7 +129,7 @@ predictions = forecaster.predict(steps=24, levels=['series_1', 'series_2'])
 
 ## With Exogenous Variables
 
-The column "Exog" of the table in [Choosing a Model](#choosing-a-model) says what each adapter uses: `future` (covariates whose values are known over the horizon), `past` (past-only covariates) and `categorical` (non-numeric columns, passed natively). An adapter with "No" ignores `exog` with an `IgnoredArgumentWarning`. At predict time the future `exog` columns are validated per series against the historical exog: a future column with no history raises `ValueError`, and so does a column that is numeric in one and text in the other; a historical column with no future values is a past-only covariate, used by the adapters with `past` (`supports_past_only_covariates=True`) and ignored by the others. Series in a multi-series input may differ in length and in their exog columns: each series is forecast with its own columns, and adapters whose backend needs identical columns per batch (`supports_heterogeneous_covariates=False`) are called once per group of series sharing the same columns, so a series is never forecast with the exog columns of another (its forecast can still change slightly with the series that share the call, by floating point rounding or, as in Chronos-2 with `cross_learning=True`, by design).
+The column "Exog" of the table in [Choosing a Model](#choosing-a-model) says what each adapter uses: `future` (covariates whose values are known over the horizon), `past` (past-only covariates) and `categorical` (non-numeric columns, passed natively). An adapter with "No" ignores `exog` with an `IgnoredArgumentWarning`. At predict time the future `exog` columns are validated per series against the historical exog: a future column with no history raises `ValueError`, and so does a column that is numeric in one and text in the other; a historical column with no future values is a past-only covariate, used by the adapters with `past` (`supports_past_only_covariates=True`) and ignored by the others. Series in a multi-series input may differ in length and in their exog columns: each series is forecast with its own columns, and adapters whose backend needs identical columns per batch (`supports_heterogeneous_covariates=False`) are called once per group of series sharing the same columns, so a series is never forecast with the exog columns of another (its forecast can still change slightly with the series that share the call, by floating point rounding or, as in Chronos-2 and Chronos-3 with `cross_learning=True`, by design).
 
 ```python
 # Historical + future exog (must cover the forecast horizon)
@@ -184,6 +185,7 @@ outside the interval of a skewed distribution.
 | Model (`model_id` prefix) | Exog | Quantiles | Commercial use | Default context | Best for | Reference |
 |---|---|---|---|---:|---|---|
 | `autogluon/chronos-2-*` (Amazon) | past, future, categorical | any | - | 8192 | General-purpose, cross-series info | [chronos](references/adapter-chronos.md) |
+| `amazon/chronos-3-*` (Amazon) | past, future, categorical | any | - | 32768 | Long context, five sizes from 25M to 1.5B parameters, integer and non-negative forecasts for count series | [chronos3](references/adapter-chronos3.md) |
 | `google/timesfm-2.5-*` (Google) | No | deciles | - | 512 | Long-horizon point/quantile forecasts | [timesfm25](references/adapter-timesfm25.md) |
 | `google/timesfm-3.0-*` (Google) | past, future | deciles | Restricted | 2048 | Long-horizon point/quantile forecasts | [timesfm3](references/adapter-timesfm3.md) |
 | `Salesforce/moirai-2.0-*` (Salesforce) | No | deciles | Restricted | 2048 | Multivariate pretraining, probabilistic forecasts | [moirai](references/adapter-moirai.md) |

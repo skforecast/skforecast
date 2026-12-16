@@ -16,6 +16,7 @@ from .._utils import (
     _validate_positive_int,
     _tensor_to_numpy,
     _apply_set_params,
+    _check_backend_version,
 )
 
 
@@ -127,8 +128,9 @@ class ChronosAdapter(_AdapterBase):
     backend_package : str
         Package that provides the backend, as passed to `pip install`.
     default_model_id : str
-        Model ID used by default for this adapter (e.g. by skforecast
-        documentation and tools that need a concrete checkpoint).
+        Model ID that represents this adapter in `list_adapters` and in the
+        tools that need a concrete checkpoint. It is not a default value:
+        `FoundationModel` always requires `model_id`.
     model_path_sources : tuple
         Where the backend can load the weights passed in `model` from:
         `"directory"` (a local folder), `"file"` (a local checkpoint file)
@@ -448,8 +450,10 @@ class ChronosAdapter(_AdapterBase):
         correct pipeline class based on the model config. Optional
         `device_map` and `torch_dtype` stored at initialisation are
         forwarded to the constructor. This method is a no-op when
-        `self._model` is already populated. `chronos-forecasting` >=2.0
-        must be installed; an `ImportError` is raised otherwise.
+        `self._model` is already populated. `chronos-forecasting` must be
+        installed, in a version that satisfies the specifier of
+        `backend_package` when the adapter declares one; an `ImportError` is
+        raised otherwise.
 
         """
 
@@ -459,9 +463,11 @@ class ChronosAdapter(_AdapterBase):
             from chronos import BaseChronosPipeline
         except ImportError as exc:
             raise ImportError(
-                f"{self.backend_package} >=2.0 is required. "
-                f"Install it with `pip install {self.backend_package}`."
+                f"chronos-forecasting is required for {type(self).__name__}. "
+                f'Install it with `pip install "{self.backend_package}"`.'
             ) from exc
+
+        _check_backend_version(type(self))
 
         kwargs: dict[str, Any] = {}
         kwargs["device_map"] = self.device_map

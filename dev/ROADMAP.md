@@ -145,13 +145,15 @@ publicada (P1.1 de la sección 11) y hay que pasar `/release-note consolidate`.
 
 | ID | Qué | Prioridad | Requiere | Esfuerzo | Estado | Detalle |
 |---|---|---|---|---|---|---|
-| FOUND-finetune-small | Cargar Chronos-2 con `Chronos2Pipeline.from_pretrained` (LoRA, probar con `peft`); comprobar que existe el `model_path` de `tabicl_config` y de `tabpfn_model_config` (el de `model` ya se comprueba, #1606) | P3 | | S | No empezado | Anexo A |
+| FOUND-finetune-small | Cargar un LoRA de Chronos-2 con `Chronos2Pipeline.from_pretrained` (Chronos-3 no admite ajuste fino); comprobar que existe el `model_path` de `tabicl_config` y de `tabpfn_model_config` (el de `model` ya se comprueba, #1606) | P3 | | S | No empezado | Anexo A |
 | FOUND-gc-before-load | Llamar a `gc.collect()` antes de cargar pesos, en un único punto de carga de los adaptadores, para liberar las copias que un ciclo de referencias del backend retiene (TimesFM 2.5) al crear forecasters en bucle o al terminar una búsqueda | P3 | | S | No empezado. BUG-04 (#1601) unificó el atributo (`_model`), pero no creó un punto de carga común: siguen 13 cargadores. Unos 100 ms por carga; sin medir en GPU | [FOUND-gc-before-load](roadmap_detalle/FOUND-gc-before-load.md) |
 | FOUND-context-length-reload | Comprobar si TabICL y TabPFN-TS recargan pesos al cambiar `context_length` (hoy descartan el modelo) y, si es caro, no recargarlos, como FOUND-timesfm25-recompile (#1597, sección 13) | P3 | | S | No empezado. Sin medir. Prioridad propuesta, por valorar | |
 | FOUND-timesfm25-user-compile | TimesFM 2.5 con un modelo que el usuario pasa ya compilado: recompilar cuando su `forecast_config` no coincide con `context_length` y `forecast_config_kwargs`. Hoy un adaptador nuevo (un clon, o `set_model` tras cargar) usa la compilación del usuario si cubre `steps` | P3 (propuesta, por valorar) | | S | No empezado. Propuesta, por valorar: Joaquín lo dejó fuera de #1612 (2026-12-15). Hoy está documentado y fijado por un test | [detalle](roadmap_detalle/FOUND-timesfm25-user-compile.md) |
 | FOUND-plan-04 | TimesFM 2.5 y 3: helper de import, `timesfm>=3.0`, quitar `_TimesFMCompat`, "media" por "mediana", `padding_mode`, kwargs reservados | P3 | | S a M | No empezado. #1598 corrigió "media" por "mediana" salvo un comentario (T25-P2), y los dos adaptadores devuelven el punto junto a los cuantiles. Los kwargs reservados (T25-P4) solapan con FOUND-adapter-helpers | FAR `04_timesfm.md`; `TRIAJE.md` §4 |
-| FOUND-plan-05 | Chronos-2: mínimo `>=2.2`, contrato `cross_learning`, `pd.Categorical` numérica, `device_map` | P3 | | S a M | No empezado. Hay que volver a probarlo con `chronos-forecasting` 3.0.0 y replantear el mínimo (D12). Los kwargs reservados (CHR-P8) solapan con FOUND-adapter-helpers | FAR `05_chronos.md`; `TRIAJE.md` §5 |
-| FOUND-chronos3 | Soporte de Chronos-3 (`amazon/chronos-3-*`, cinco tamaños en el Hub desde el 2026-11-27; `Chronos3Pipeline` de `chronos-forecasting` 3.0.0). Hoy esos ids dan `ValueError`: el registro solo acepta los de Chronos-2 | P3 (propuesta, por valorar) | | S a M | Propuesta del 2026-12-12, por valorar. Sin estudiar el pipeline ni los pesos. Va seguida de FOUND-plan-05, que fija el mínimo de versión (D12) en el mismo módulo (C4) | FAR `TRIAJE.md` §5 y §12 |
+| FOUND-plan-05 | Chronos-2: mínimo `>=2.2`, contrato `cross_learning`, `pd.Categorical` numérica, `device_map` | P3 | | S a M | No empezado. Falta decidir el mínimo (D12). El mensaje del `ImportError` (CHR-P2) va en FOUND-chronos3. Los kwargs reservados (CHR-P8) solapan con FOUND-adapter-helpers | FAR `05_chronos.md`; `TRIAJE.md` §5 |
+| FOUND-chronos3 | Soporte de Chronos-3 (`amazon/chronos-3-*`, cinco tamaños, Apache-2.0) con `Chronos3Adapter`, subclase de `ChronosAdapter` que exige `chronos-forecasting>=3.0` | P3 | | S | En revisión en #1613 (2026-12-16); `foundation-backends.yml` pasa en la rama (15 de 15). Faltan, en la rama de guías, la página de API, el catálogo y el benchmark | [detalle](roadmap_detalle/FOUND-chronos3.md) |
+| FOUND-model-family-check | `FoundationModel` acepta en `model`, sin avisar, un objeto o una carpeta local de otra familia del mismo backend (Chronos-3 con `model_id` de Chronos-2 y al revés) y predice con la etiqueta y el `context_length` de `model_id`. `_check_model_repo` solo mira repositorios del Hub | P3 (propuesta, por valorar) | | S | No empezado. Propuesta, por valorar: Joaquín lo dejó fuera de FOUND-chronos3 (2026-12-15) | |
+| FOUND-representative-model-id | Renombrar `default_model_id` a `representative_model_id` (atributo de los adaptadores, campo de `FoundationModelInfo` y columna de `list_adapters`): el nombre sugiere que `FoundationModel` carga ese modelo por defecto, y `model_id` siempre es obligatorio | P3 (propuesta, por valorar) | | S | No empezado. Nombre decidido por Joaquín (2026-12-16); falta decidir si el nombre viejo queda como alias deprecado | [detalle](roadmap_detalle/FOUND-representative-model-id.md) |
 | FOUND-plan-06 | Moirai-2: `uni2ts>=2.0`, guarda de cuantiles, `stacklevel` de MPS | P3 | | S a M | No empezado. La documentación de instalación se hizo en #1500, y la parte de `context_length` de MOI-P2 en #1601; `device` sigue descartando el módulo, que puede estar compartido. El `stacklevel` solapa con MAINT-warnings-stacklevel | FAR `06_moirai.md`; `TRIAJE.md` §6 |
 | FOUND-plan-07 | TabICL: helpers comunes (reemitir avisos ocultos por `redirect_stderr`, timestamps sin `Timedelta(days=n)`), mínimo de versión, cuantiles, docs | P3 | | S a M | No empezado. Va antes que 08. Parte de BUG-06 (#1598): `predict` devuelve `target` con los cuantiles y el fake lo hace seguir a `point_estimate`. Solapa con MAINT-numpy-timedelta-warning | FAR `07_tabicl.md`; `TRIAJE.md` §7 |
 | FOUND-plan-08 | TabPFN-TS: helpers de 07, `pipeline_kwargs` (D17), categóricas (D18), mínimo `>=1.4` (D19) | P3 | FOUND-plan-07 | S a M | No empezado (TPF-P4 hecho en #1480). Hay que volver a probarlo con `tabpfn` 10.3.0. Parte de BUG-06 (#1598), igual que 07. Solapa con MAINT-numpy-timedelta-warning | FAR `08_tabpfn.md`; `TRIAJE.md` §8 |
@@ -450,6 +452,11 @@ MAINT-bench-pandas3 ya no espera por ellos.
 publicar y después de fusionar la rama `docs/foundation-user-guides-restructure`, que toca
 las mismas páginas.
 
+**Añadido el 2026-12-15 (Joaquín):** FOUND-chronos3 entra en esta versión, con una PR de
+código contra `0.28.x`; la página de API, el catálogo y el benchmark del adaptador van en
+la rama `docs/foundation-user-guides-restructure`. Que del resto de lo pendiente de
+foundation no entre nada más en la 0.28.0 es una propuesta, por valorar.
+
 **Aplazado el 2026-12-01 (Joaquín):** MAINT-pandas3-final-crossenv, el A/B de las
 búsquedas, no se mide para la 0.28.0 (sección 2).
 
@@ -522,8 +529,9 @@ orden de la subsección "Rendimiento y numpy interno".
   (#1589) están hechos. Quedan, cada uno tras sus decisiones de D-FAR, 04, 05, 06 y 09
   en cualquier orden, y 07 antes de 08 (MAINT-numpy-timedelta-warning
   puede ir antes, por separado, y 07 lo da por hecho); al final, FOUND-plan-10-rerun. FOUND-plan-10-ci es independiente.
-  FOUND-chronos3 (propuesta, por valorar) va justo después de FOUND-plan-05: mismo módulo
-  y mismo mínimo de versión de `chronos-forecasting`.
+  FOUND-chronos3 no depende de FOUND-plan-05: Chronos-3 exige `chronos-forecasting>=3.0`
+  y Chronos-2 no. De ese plan se lleva solo el mensaje del `ImportError` y la llamada al
+  helper de versión (parte de CHR-P2).
   Cada adaptador tiene su módulo en `foundation/_adapters/` (FOUND-adapters-split, #1585),
   así que cada plan toca solo el suyo. Tres scripts de
   `dev/foundation_adapters_review/evidence/` sustituyen un nombre en
@@ -1379,7 +1387,7 @@ fine-tuning real de Chronos-2 small.
 
 | Backend | Afinar | Ruta local o repositorio propio con la carga actual del adaptador | Checkpoint que dice su familia |
 |---|---|---|---|
-| Chronos-2 | Oficial: `pipeline.fit(...)`, completo o LoRA | Sí, el completo (`save_pretrained`, probado). LoRA probablemente no: `BaseChronosPipeline.from_pretrained` no tiene la rama de LoRA de `Chronos2Pipeline.from_pretrained` (sin probar, falta `peft`) | Sí (`architectures`, `chronos_pipeline_class`) |
+| Chronos-2 | Oficial: `pipeline.fit(...)`, completo o LoRA | Sí, el completo (`save_pretrained`, probado). LoRA no: con la carpeta de un LoRA, `BaseChronosPipeline.from_pretrained` da `ValueError` (no tiene la rama de LoRA) y `Chronos2Pipeline.from_pretrained` la carga (probado el 2026-12-15 con `peft` 0.22.0 y `chronos-forecasting` 3.0.0) | Sí (`architectures`, `chronos_pipeline_class`) |
 | TimesFM 2.5 | Ejemplo oficial con LoRA sobre el port de transformers | Sí, pero el resultado del ejemplo tiene otro formato (4 de 232 tensores coinciden): no se carga | No |
 | TimesFM 3 | No (solo inferencia) | Sí (directorio o `.safetensors`/`.pth`) | No |
 | Moirai-2 | No (uni2ts solo afina Moirai 1.x) | Sí | No |
@@ -1414,8 +1422,9 @@ hoy solo bloquea el prefijo de `model_id`.
 - FOUND-adapter-arg: hecho en #1606, con el diseño descrito arriba. La propuesta original
   (argumento `adapter`) se lee con `git show 7d19b8d84:dev/ROADMAP.md` (anexo A).
 - FOUND-finetune-small: Chronos-2 con `Chronos2Pipeline.from_pretrained` para aceptar LoRA
-  (probar con `peft`); comprobar que existe el `model_path` de la configuración de TabICL y
-  TabPFN-TS (el de `model` se comprueba desde #1606).
+  (solo Chronos-2: ese cargador no despacha a `Chronos3Pipeline`, y Chronos-3 no admite
+  ajuste fino en `chronos-forecasting` 3.0); comprobar que existe el `model_path` de la
+  configuración de TabICL y TabPFN-TS (el de `model` se comprueba desde #1606).
 - Descartados y fuera de alcance: sección 12.
 
 ## Anexo B: PERF-predict-numpy, lo que queda

@@ -43,7 +43,8 @@ class FoundationModelInfo:
     model_id_prefixes : tuple
         Model ID prefixes routed to `adapter`.
     default_model_id : str
-        Model ID used by default for `adapter`.
+        Model ID that represents `adapter` in `list_adapters`. It is not a
+        default value: `FoundationModel` always requires `model_id`.
     default_context_length : int
         Default maximum number of historical observations used as context.
     backend_package : str

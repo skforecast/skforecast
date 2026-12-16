@@ -127,7 +127,9 @@ class TiRex2Adapter(_AdapterBase):
     backend_package : str
         Package that provides the backend, as passed to `pip install`.
     default_model_id : str
-        Model ID used by default for this adapter.
+        Model ID that represents this adapter in `list_adapters` and in the
+        tools that need a concrete checkpoint. It is not a default value:
+        `FoundationModel` always requires `model_id`.
     model_path_sources : tuple
         Where the backend can load the weights passed in `model` from:
         `"directory"` (a local folder), `"file"` (a local checkpoint file)
