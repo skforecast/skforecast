@@ -43,7 +43,8 @@ cierre la fila.
     actualizar a `chronos-forecasting>=3.0`.
   - Chronos-2 predice lo mismo con 2.3.2 y con 3.0.0 (idéntico bit a bit en 12 casos).
   - Los tests de contrato y de humo de `tools/foundation_compat` pasan con `chronos3`
-    (3.0.0) y con `chronos` (2.3.2 y 3.0.0).
+    (3.0.0) y con `chronos` (2.3.2 y 3.0.0), en local y en el run manual de
+    `foundation-backends.yml` sobre la rama del 2026-12-16 (las 15 entradas pasan).
   - `mini`, `small` y el alias `amazon/chronos-3` (473M parámetros, los de `base`) cargan
     desde su `model_id` y dan la misma predicción que la llamada directa.
   - En CUDA (RTX 2000 Ada de 8 GB, torch 2.14.1+cu130), con `tiny` y `small`: sin
@@ -53,8 +54,6 @@ cierre la fila.
   - Un repositorio del Hub de la otra familia en `model` y un `set_params(model_id=...)`
     que cambia de familia dan `ValueError`, en los dos sentidos.
 - **Falta**:
-  - Lanzar a mano `foundation-backends.yml` sobre la rama: el run programado toma la
-    matriz de `main`, que no tiene `chronos3`.
   - En la rama `docs/foundation-user-guides-restructure`, cuando fusione `0.28.x`: la
     página de API del adaptador y su entrada en `mkdocs.yml`, la entrada del catálogo de
     modelos, su título en `page_meta.yml`, y un resultado o una línea de no medido en el
