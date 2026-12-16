@@ -17,6 +17,7 @@ from sklearn.preprocessing import StandardScaler
 from sklearn.ensemble import HistGradientBoostingRegressor
 from sklearn.tree import DecisionTreeRegressor
 from lightgbm import LGBMRegressor
+from xgboost import XGBRegressor
 from skforecast.recursive import (
     ForecasterRecursive,
     ForecasterRecursiveClassifier,
@@ -34,6 +35,7 @@ from functools import partial, partialmethod
 
 # Fixtures
 from ..fixtures_model_selection import y, y_clf, exog
+from ..fixtures_model_selection import y_cat_effect, exog_cat_effect
 from ..fixtures_model_selection import raise_joblib_temp_folder_error
 from ..fixtures_model_selection import predict_shifted
 
@@ -705,6 +707,129 @@ def test_output_grid_search_forecaster_OneStepAheadFold_when_Pipeline_and_catego
         index=pd.RangeIndex(start=0, stop=4, step=1),
     )
     expected_results.insert(4, 'n_evaluated', [15] * 4)
+
+    pd.testing.assert_frame_equal(results, expected_results)
+
+
+@pytest.mark.parametrize(
+    "estimator, expected_metric",
+    [
+        (
+            XGBRegressor(n_estimators=10, max_depth=2, random_state=123, verbosity=0),
+            [0.2655740473220606, 1.8144017900228042]
+        ),
+        (
+            HistGradientBoostingRegressor(
+                max_iter=10, max_depth=2, min_samples_leaf=3, random_state=123
+            ),
+            [1.8826631962873115, 3.155474409814542]
+        ),
+    ],
+    ids=['XGBRegressor', 'HistGradientBoostingRegressor']
+)
+def test_output_grid_search_forecaster_OneStepAheadFold_ForecasterDirect_categorical_set_params(
+    estimator, expected_metric
+):
+    """
+    Test output of grid_search_forecaster with OneStepAheadFold and a
+    ForecasterDirect whose estimator configures the categorical features with
+    `set_params` (XGBoost and HistGradientBoosting). The `set_params` of each
+    candidate replaces the estimators of the forecaster with clones, and the
+    categorical configuration of the split must be restored, otherwise the
+    categorical feature is evaluated as numeric. The expected metrics are the
+    ones of `backtesting_forecaster` with `steps=1` and `refit=False`.
+    """
+    forecaster = ForecasterDirect(estimator=estimator, lags=3, steps=1)
+    cv = OneStepAheadFold(initial_train_size=40)
+
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore')
+        results = grid_search_forecaster(
+            forecaster    = forecaster,
+            y             = y_cat_effect,
+            exog          = exog_cat_effect,
+            cv            = cv,
+            param_grid    = {'learning_rate': [0.1, 0.3]},
+            metric        = 'mean_absolute_error',
+            return_best   = False,
+            verbose       = False,
+            show_progress = False
+        )
+
+    expected_results = pd.DataFrame(
+        {
+            "lags": [[1, 2, 3], [1, 2, 3]],
+            "lags_label": [[1, 2, 3], [1, 2, 3]],
+            "params": [{'learning_rate': 0.3}, {'learning_rate': 0.1}],
+            "mean_absolute_error": np.array(expected_metric),
+            "n_evaluated": [20, 20],
+            "learning_rate": np.array([0.3, 0.1]),
+        },
+        index=pd.RangeIndex(start=0, stop=2, step=1),
+    )
+
+    pd.testing.assert_frame_equal(results, expected_results)
+
+
+@pytest.mark.parametrize(
+    "forecaster_class, forecaster_kwargs",
+    [(ForecasterRecursive, {}), (ForecasterDirect, {'steps': 1})],
+    ids=['ForecasterRecursive', 'ForecasterDirect']
+)
+def test_output_grid_search_forecaster_OneStepAheadFold_categorical_params_of_estimator_in_param_grid(
+    forecaster_class, forecaster_kwargs
+):
+    """
+    Test output of grid_search_forecaster with OneStepAheadFold when the
+    forecaster has `categorical_features=None` and `param_grid` includes the
+    categorical parameter of the estimator (`categorical_features` of
+    HistGradientBoosting). The forecaster configures nothing, so each
+    candidate must be evaluated with its own value. The expected metrics are
+    the ones of `backtesting_forecaster` with `steps=1` and `refit=False`.
+    """
+    exog_codes = (
+        exog_cat_effect['exog_cat'].cat.codes.astype(float).to_frame('exog_codes')
+    )
+    forecaster = forecaster_class(
+        estimator            = HistGradientBoostingRegressor(
+                                   max_iter=10, max_depth=2, min_samples_leaf=3,
+                                   learning_rate=0.3, random_state=123
+                               ),
+        lags                 = 3,
+        categorical_features = None,
+        **forecaster_kwargs
+    )
+    cv = OneStepAheadFold(initial_train_size=40)
+
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore')
+        results = grid_search_forecaster(
+            forecaster    = forecaster,
+            y             = y_cat_effect,
+            exog          = exog_codes,
+            cv            = cv,
+            param_grid    = {'categorical_features': [None, [3]]},
+            metric        = 'mean_absolute_error',
+            return_best   = False,
+            verbose       = False,
+            show_progress = False
+        )
+
+    expected_results = pd.DataFrame(
+        {
+            "lags": [[1, 2, 3], [1, 2, 3]],
+            "lags_label": [[1, 2, 3], [1, 2, 3]],
+            "params": [
+                {'categorical_features': None}, {'categorical_features': [3]}
+            ],
+            "mean_absolute_error": np.array(
+                [0.8022491729010663, 1.8826631962873115]
+            ),
+            "n_evaluated": [20, 20],
+            "categorical_features": [None, [3]],
+        },
+        index=pd.RangeIndex(start=0, stop=2, step=1),
+    )
 
     pd.testing.assert_frame_equal(results, expected_results)
 
