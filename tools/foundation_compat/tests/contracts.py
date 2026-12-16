@@ -42,6 +42,21 @@ BACKEND_CONTRACTS = {
             "weak_kwargs": ["cross_learning"],
         },
     ],
+    "chronos3": [
+        {"target": "chronos:BaseChronosPipeline.from_pretrained"},
+        # `BaseChronosPipeline.from_pretrained` returns a `Chronos3Pipeline` for
+        # the registered checkpoints. Its `predict_quantiles` forwards the
+        # keyword arguments it does not declare to `predict`.
+        {
+            "target": "chronos:Chronos3Pipeline.predict_quantiles",
+            "kwargs": ["inputs", "prediction_length", "quantile_levels"],
+            "weak_kwargs": ["cross_learning"],
+        },
+        {
+            "target": "chronos:Chronos3Pipeline.predict",
+            "kwargs": ["cross_learning"],
+        },
+    ],
     "timesfm25": [
         {"target": "timesfm:TimesFM_2p5_200M_torch.from_pretrained"},
         # Overridden by the adapter to absorb arguments of `huggingface_hub`.
