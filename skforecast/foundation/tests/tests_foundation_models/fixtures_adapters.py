@@ -18,6 +18,26 @@ def normalize_exog_to_dict(exog, series_names):
     return {name: exog for name in series_names}
 
 
+# One model ID of every registered adapter
+MODEL_IDS = {
+    "chronos":   "autogluon/chronos-2-small",
+    "chronos3":  "amazon/chronos-3-tiny",
+    "timesfm":   "google/timesfm-2.5-200m-pytorch",
+    "timesfm3":  "google/timesfm-3.0-pytorch",
+    "moirai":    "Salesforce/moirai-2.0-R-small",
+    "tabicl":    "soda-inria/tabicl",
+    "tabpfn":    "priorlabs/tabpfn-ts",
+    "t0":        "theforecastingcompany/t0-alpha",
+    "tsicl":     "taharnbl/TS-ICL",
+    "nori":      "Synthefy/Nori",
+    "timestral": "mistralai/Timestral-28M",
+    "tirex2":    "NX-AI/TiRex-2",
+    "timeh2o":   "h2oai/timeh2o-v1",
+    "chakrats":  "yhatlabs/ChakraTS-OS-10M",
+    "ciproto":   "ContinuousIntelligence/ci-proto",
+}
+
+
 # Shared time-series fixtures
 # ==============================================================================
 _idx_single = pd.date_range("2020-01-01", periods=50, freq="ME")
@@ -165,3 +185,30 @@ class FakeTorch:
     @staticmethod
     def as_tensor(value, dtype=None):
         return np.asarray(value, dtype=dtype).view(FakeTensor)
+
+
+class FakeTrainableModule:
+    """
+    Minimal `torch.nn.Module` stand-in with a training mode: `training` and
+    `eval`, which switches it off and counts its calls in `eval_calls`.
+    """
+
+    def __init__(self, training=True):
+        self.training = training
+        self.eval_calls = 0
+
+    def eval(self):
+        self.training = False
+        self.eval_calls += 1
+        return self
+
+
+# Backend that cannot be pickled (as the model of T0)
+# ==============================================================================
+class UnpicklableBackend:
+    """
+    Backend object that cannot be pickled or deep-copied.
+    """
+
+    def __reduce_ex__(self, protocol):
+        raise TypeError("cannot pickle 'UnpicklableBackend' object")

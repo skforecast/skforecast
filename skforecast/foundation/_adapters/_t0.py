@@ -11,6 +11,7 @@ import pandas as pd
 
 from .._adapter_base import _AdapterBase
 from .._utils import (
+    _is_local_path,
     _validate_positive_int,
     _tensor_to_numpy,
     _resolve_torch_device,
@@ -27,9 +28,13 @@ class T0Adapter(_AdapterBase):
     ----------
     model_id : str
         HuggingFace model ID, e.g. "theforecastingcompany/t0-alpha".
-    model : T0Forecaster, default None
+    model : T0Forecaster, str, pathlib.Path, default None
         Pre-loaded model instance. If `None`, the model is loaded lazily
         on the first call to `predict`.
+        A `str` or `pathlib.Path` is the location of the weights to load
+        lazily instead of those of `model_id`: a local folder or a Hugging
+        Face repository (`'owner/name'`).
+        **Changed in version 0.28.0:** accepts the location of the weights.
     context_length : int, default 8192
         Maximum number of historical observations to use as context. At fit
         time only the last `context_length` observations are stored. At
@@ -114,8 +119,14 @@ class T0Adapter(_AdapterBase):
     backend_package : str
         Package that provides the backend, as passed to `pip install`.
     default_model_id : str
-        Model ID used by default for this adapter (e.g. by skforecast
-        documentation and tools that need a concrete checkpoint).
+        Model ID that represents this adapter in `list_adapters` and in the
+        tools that need a concrete checkpoint. It is not a default value:
+        `FoundationModel` always requires `model_id`.
+    model_path_sources : tuple
+        Where the backend can load the weights passed in `model` from:
+        `"directory"` (a local folder), `"file"` (a local checkpoint file)
+        and `"hub"` (a Hugging Face repository).
+        `("directory", "hub")` for T0.
     is_fitted : bool
         Whether the adapter has been fitted.
 
@@ -163,6 +174,7 @@ class T0Adapter(_AdapterBase):
     weights_in_hf_cache: bool = True
     backend_package: str = "tfc-t0[torch]>=0.6"
     default_model_id: str = "theforecastingcompany/t0-alpha"
+    model_path_sources: tuple[str, ...] = ("directory", "hub")
 
     def __init__(
         self,
@@ -180,9 +192,11 @@ class T0Adapter(_AdapterBase):
         ----------
         model_id : str
             HuggingFace model ID, e.g. "theforecastingcompany/t0-alpha".
-        model : T0Forecaster, default None
+        model : T0Forecaster, str, pathlib.Path, default None
             Pre-loaded model instance. If `None`, the model is loaded
             lazily on the first call to `predict`.
+            A `str` or `pathlib.Path` is the location of the weights to
+            load (see the class docstring).
         context_length : int, default 8192
             Maximum number of historical observations to retain as context.
             At `fit` time only the last `context_length` observations of
@@ -206,7 +220,7 @@ class T0Adapter(_AdapterBase):
         _validate_positive_int("context_length", context_length)
 
         self.model_id       = model_id
-        self._model         = model
+        self._set_model(model)
         self.context_       = None
         self.context_exog_  = None
         self.context_length = context_length
@@ -416,7 +430,8 @@ class T0Adapter(_AdapterBase):
         failure and falls back to instantiating the model with no
         constructor arguments, raising a confusing `TypeError` about missing
         hyperparameters. That `TypeError` is caught here and re-raised as a
-        clearer `OSError` pointing to the likely cause.
+        clearer `OSError` pointing to the likely cause. The same happens with
+        a local folder passed in `model` that has no `config.json`.
 
         """
 
@@ -444,16 +459,22 @@ class T0Adapter(_AdapterBase):
                 f'`pip install "{self.backend_package}"`.'
             ) from exc
 
+        source = self._weights_source()
         model_kwargs = {} if self.torch_dtype is None else {"dtype": self.torch_dtype}
         try:
-            model = T0Forecaster.from_pretrained(self.model_id, **model_kwargs)
+            model = T0Forecaster.from_pretrained(source, **model_kwargs)
         except TypeError as exc:
+            if _is_local_path(source):
+                raise OSError(
+                    f"Could not load model from '{source}': the folder passed "
+                    f"in `model` has no valid configuration (`config.json`)."
+                ) from exc
             raise OSError(
-                f"Could not load model '{self.model_id}' from the Hugging "
+                f"Could not load model '{source}' from the Hugging "
                 f"Face Hub. Its configuration could not be downloaded: "
                 f"check the model ID and the network connection. If the "
                 f"repository is gated, visit "
-                f"https://huggingface.co/{self.model_id} while logged in "
+                f"https://huggingface.co/{source} while logged in "
                 f"to accept its license, then authenticate locally (`hf "
                 f"auth login` or the `HF_TOKEN` environment variable) "
                 f"before retrying."

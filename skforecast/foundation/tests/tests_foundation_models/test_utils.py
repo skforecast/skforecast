@@ -1,6 +1,8 @@
 # Unit test skforecast.foundation._utils
 # ==============================================================================
 import re
+import types
+import pathlib
 import importlib.metadata
 import pytest
 import warnings
@@ -26,14 +28,18 @@ from skforecast.foundation._utils import (
     _left_pad_context,
     _get_adapter_columns,
     _check_backend_version,
+    _set_eval_mode,
+    _looks_like_local_path,
+    _is_local_path,
 )
-from skforecast.foundation._adapters import _ADAPTER_REGISTRY
+from skforecast.foundation._adapters import _ADAPTER_REGISTRY, TSICLAdapter
 from skforecast.exceptions import (
     IgnoredArgumentWarning,
     InputTypeWarning,
     LicenseWarning,
     MissingValuesWarning,
 )
+from .fixtures_adapters import FakeTrainableModule
 
 
 # ---------------------------------------------------------------------------
@@ -248,6 +254,7 @@ def test_warn_if_non_commercial_warns_for_registered_prefixes(model_id):
     [
         "autogluon/chronos-2-small",
         "amazon/chronos-2",
+        "amazon/chronos-3-tiny",
         "google/timesfm-2.5-200m-pytorch",
         "soda-inria/tabicl",
         "theforecastingcompany/t0-alpha",
@@ -256,7 +263,7 @@ def test_warn_if_non_commercial_warns_for_registered_prefixes(model_id):
         "ContinuousIntelligence/ci-proto",
         "unknown/some-model",
     ],
-    ids=["chronos-autogluon", "chronos-amazon", "timesfm-2.5", "tabicl", "t0", "nori", "tirex2", "ciproto", "unknown"],
+    ids=["chronos-autogluon", "chronos-amazon", "chronos3", "timesfm-2.5", "tabicl", "t0", "nori", "tirex2", "ciproto", "unknown"],
 )
 def test_warn_if_non_commercial_no_warning_for_unmatched_prefixes(model_id):
     """
@@ -1300,6 +1307,55 @@ def test_get_adapter_columns_does_not_modify_quantiles():
     assert adapter_quantiles is not quantiles
 
 
+@pytest.mark.parametrize(
+    "quantiles, expected_quantiles",
+    [
+        ([0, 0.5, 1], [0.0, 0.5, 1.0]),
+        ([np.int64(0), np.int64(1)], [0.0, 1.0]),
+        ([np.float64(0.1), np.float64(0.9)], [0.1, 0.9]),
+        ([np.float32(0.1), np.float32(0.9)], [0.1, 0.9]),
+        ([np.float16(0.1), np.float16(0.9)], [0.1, 0.9]),
+    ],
+    ids=["int", "numpy_int64", "numpy_float64", "numpy_float32",
+         "numpy_float16"],
+)
+@pytest.mark.parametrize(
+    "point_forecast_source, include_point",
+    [
+        ("median_quantile", False),
+        ("median_quantile", True),
+        ("same_call", True),
+        ("extra_call", True),
+    ],
+    ids=lambda x: str(x),
+)
+def test_get_adapter_columns_returns_levels_as_python_float(
+    quantiles, expected_quantiles, point_forecast_source, include_point
+):
+    """
+    Test that _get_adapter_columns sends the levels to the adapter as Python
+    `float` (some backends reject any other type), a numpy scalar through its
+    decimal value so that `numpy.float32(0.1)` is sent as `0.1` (adapters with
+    a fixed set of levels reject `0.10000000149011612`), also when 0.5 is
+    inserted.
+    """
+    adapter_quantiles, _, _ = _get_adapter_columns(
+        quantiles             = quantiles,
+        point_forecast_source = point_forecast_source,
+        include_point         = include_point,
+    )
+
+    if (
+        point_forecast_source == "median_quantile"
+        and include_point
+        and 0.5 not in expected_quantiles
+    ):
+        expected_quantiles = sorted(expected_quantiles + [0.5])
+
+    assert adapter_quantiles == expected_quantiles
+    assert all(type(q) is float for q in adapter_quantiles)
+
+
 # Tests _check_past_only_exog_type, _get_past_only_exog_names
 # ==============================================================================
 @pytest.mark.parametrize(
@@ -1405,3 +1461,130 @@ def test_check_past_only_exog_names_ValueError_when_name_not_in_exog(
     )
     with pytest.raises(ValueError, match=err_msg):
         check_past_only_exog_names(past_only_exog, exog)
+
+
+# Tests _set_eval_mode
+# ==============================================================================
+def test_set_eval_mode_calls_eval_on_the_object_and_its_model_in_training_mode():
+    """
+    Test that _set_eval_mode calls `eval` once on an object in training mode
+    and on its `model` attribute (wrappers such as Chronos2Pipeline), and not
+    on those already in evaluation mode.
+    """
+    module = FakeTrainableModule()
+    _set_eval_mode(module)
+    assert (module.training, module.eval_calls) == (False, 1)
+
+    _set_eval_mode(module)
+    assert module.eval_calls == 1
+
+    wrapper = types.SimpleNamespace(model=FakeTrainableModule())
+    _set_eval_mode(wrapper)
+    assert (wrapper.model.training, wrapper.model.eval_calls) == (False, 1)
+
+
+@pytest.mark.parametrize(
+    "backend",
+    [
+        object(),
+        types.SimpleNamespace(training=True),
+        types.SimpleNamespace(training=1, eval=lambda: pytest.fail("eval called")),
+        types.SimpleNamespace(model=None),
+    ],
+    ids=["no_mode", "training_without_eval", "training_not_bool", "model_None"],
+)
+def test_set_eval_mode_leaves_other_objects_unchanged(backend):
+    """
+    Test that _set_eval_mode does nothing, without error, on objects that
+    are not in training mode or have no `eval` method (for example sklearn
+    style estimators such as TabICL or Nori).
+    """
+    _set_eval_mode(backend)
+
+
+# Tests _apply_set_params with the location of the weights in `model`
+# ==============================================================================
+def test_apply_set_params_discards_the_location_of_the_weights_if_model_id_changes():
+    """
+    Test that _apply_set_params keeps the location of the weights passed in
+    `model` when a parameter other than `model_id` changes (the backend is
+    loaded again from it) or `model_id` is set to the same value, and
+    discards it, together with the backend loaded from it, when `model_id`
+    changes. TS-ICL is used because `model_id` is not a reset key of its
+    own: the rule applies to every adapter. A backend object passed in
+    `model` is kept, as before.
+    """
+    adapter = TSICLAdapter("taharnbl/TS-ICL", model="my-user/my-tsicl")
+    backend = object()
+    adapter._model = backend
+
+    adapter.set_params(device="cpu", model_id="taharnbl/TS-ICL")
+    assert adapter._model_path == "my-user/my-tsicl"
+    assert adapter._model is None
+
+    adapter._model = backend
+    adapter.set_params(model_id="taharnbl/TS-ICL-2")
+    assert adapter._model_path is None
+    assert adapter._model is None
+
+    adapter = TSICLAdapter("taharnbl/TS-ICL", model=backend)
+    adapter.set_params(model_id="taharnbl/TS-ICL-2")
+    assert adapter._model is backend
+
+
+# Tests _looks_like_local_path and _is_local_path
+# ==============================================================================
+@pytest.mark.parametrize(
+    "model",
+    [
+        "./weights", "../weights", ".hidden/weights", "/weights", "/owner/name",
+        "C:/weights", "C:\\weights", "\\\\server\\share\\weights", "owner\\name",
+        "~/weights", "~owner/name", "weights", "owner/name/weights",
+        "owner/", "/name", "owner/na me", "s3://bucket/weights",
+        "owner/model.pt", "owner/model.CKPT", "owner/model.safetensors",
+        pathlib.Path("owner/name"), pathlib.PureWindowsPath("owner/name"),
+    ],
+    ids=lambda model: f"model: {model!r}",
+)
+def test_looks_like_local_path_True_when_model_is_not_a_repository_id(model):
+    """
+    Test that _looks_like_local_path returns True for path objects and for
+    strings that do not have the form of a Hugging Face repository id
+    ('owner/name'), start with `.` or end with the extension of a checkpoint
+    file.
+    """
+    assert _looks_like_local_path(model) is True
+
+
+@pytest.mark.parametrize(
+    "model",
+    ["owner/name", "my-user/my_model.v2", "Synthefy/Nori-v2", "owner/.name"],
+    ids=lambda model: f"model: {model!r}",
+)
+def test_looks_like_local_path_False_when_model_is_a_repository_id(model):
+    """
+    Test that _looks_like_local_path returns False for strings with the form
+    of a Hugging Face repository id ('owner/name').
+    """
+    assert _looks_like_local_path(model) is False
+
+
+@pytest.mark.parametrize(
+    "model_path, expected",
+    [
+        ("/home/user/weights", True),
+        ("C:\\Users\\user\\weights", True),
+        ("C:/Users/user/weights", True),
+        ("\\\\server\\share\\weights", True),
+        ("owner/name", False),
+        ("./weights", False),
+    ],
+    ids=lambda value: f"{value!r}",
+)
+def test_is_local_path_recognizes_absolute_paths_of_every_os(model_path, expected):
+    """
+    Test that _is_local_path recognizes POSIX and Windows absolute paths on
+    every operating system, and returns False for a Hugging Face repository
+    id and for a relative path (which `_set_model` never stores).
+    """
+    assert _is_local_path(model_path) is expected

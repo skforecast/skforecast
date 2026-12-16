@@ -1012,6 +1012,51 @@ def test_create_predict_X_when_window_features_and_lags_None_steps_10():
     pd.testing.assert_frame_equal(results, expected)
 
 
+@pytest.mark.parametrize(
+    'level',
+    ['l1', 'l2'],
+    ids=lambda level: f'level: {level}'
+)
+def test_create_predict_X_output_when_lags_dict_with_None_window_features_and_exog(level):
+    """
+    Test the output of create_predict_X when `lags` is a dict with None for one
+    series and `window_features` are used. The series without lags only
+    contributes its window features, being another series ('l1' as level) or
+    the level ('l2'). The columns follow `X_train_features_names_out_` and the
+    values are computed by hand from the last values of the training series:
+    l1 = [..., 0.48303426, 0.98555979, 0.51948512, 0.61289453] and
+    l2 = [..., 0.15112745, 0.39887629, 0.2408559, 0.34345601].
+    """
+    forecaster = ForecasterDirectMultiVariate(
+                     estimator          = LinearRegression(),
+                     level              = level,
+                     steps              = 3,
+                     lags               = {'l1': 3, 'l2': None},
+                     window_features    = RollingFeatures(stats=['mean'], window_sizes=4),
+                     transformer_series = None
+                 )
+    forecaster.fit(series=series, exog=exog['exog_1'])
+    results = forecaster.create_predict_X(exog=exog_predict['exog_1'])
+
+    l1_lags = [0.61289453, 0.51948512, 0.98555979]
+    l1_roll_mean_4 = (0.48303426 + 0.98555979 + 0.51948512 + 0.61289453) / 4
+    l2_roll_mean_4 = (0.15112745 + 0.39887629 + 0.2408559 + 0.34345601) / 4
+    expected = pd.DataFrame(
+        data    = np.array([
+                      [*l1_lags, l1_roll_mean_4, l2_roll_mean_4, 0.51312815],
+                      [*l1_lags, l1_roll_mean_4, l2_roll_mean_4, 0.66662455],
+                      [*l1_lags, l1_roll_mean_4, l2_roll_mean_4, 0.10590849]
+                  ]),
+        index   = pd.RangeIndex(start=50, stop=53, step=1),
+        columns = ['l1_lag_1', 'l1_lag_2', 'l1_lag_3', 'l1_roll_mean_4',
+                   'l2_roll_mean_4', 'exog_1']
+    )
+    expected.insert(0, 'level', np.tile([level], 3))
+
+    pd.testing.assert_frame_equal(results, expected)
+    assert results.columns[1:].tolist() == forecaster.X_train_features_names_out_
+
+
 def test_create_predict_X_same_predictions_as_predict():
     """
     Test create_predict_X matrix returns the same predictions as predict method

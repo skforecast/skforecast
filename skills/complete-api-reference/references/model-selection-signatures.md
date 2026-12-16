@@ -90,7 +90,7 @@ backtesting_foundation(
 
 ```python
 grid_search_forecaster(
-    forecaster,              # ForecasterRecursive | ForecasterDirect
+    forecaster,              # ForecasterRecursive | ForecasterDirect | ForecasterRecursiveClassifier
     y,                       # pd.Series with DatetimeIndex
     cv,                      # TimeSeriesFold | OneStepAheadFold
     param_grid,              # dict, sklearn-style parameter grid
@@ -106,7 +106,7 @@ grid_search_forecaster(
 ) -> pd.DataFrame
 
 random_search_forecaster(
-    forecaster,              # ForecasterRecursive | ForecasterDirect
+    forecaster,              # ForecasterRecursive | ForecasterDirect | ForecasterRecursiveClassifier
     y,                       # pd.Series with DatetimeIndex
     cv,                      # TimeSeriesFold | OneStepAheadFold
     param_distributions,     # dict, parameter distributions for sampling
@@ -124,7 +124,7 @@ random_search_forecaster(
 ) -> pd.DataFrame
 
 bayesian_search_forecaster(
-    forecaster,              # ForecasterRecursive | ForecasterDirect
+    forecaster,              # ForecasterRecursive | ForecasterDirect | ForecasterRecursiveClassifier
     y,                       # pd.Series with DatetimeIndex
     cv,                      # TimeSeriesFold | OneStepAheadFold
     search_space,            # Callable, Optuna trial search space function

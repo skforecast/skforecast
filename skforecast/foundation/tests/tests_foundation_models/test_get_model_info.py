@@ -29,6 +29,19 @@ def test_get_model_info_ValueError_when_no_adapter_matches_model_id():
         get_model_info(model_id="unknown/my-model")
 
 
+def test_get_model_info_ValueError_when_model_id_is_not_supported():
+    """
+    Test that get_model_info raises the same ValueError as FoundationModel
+    when `model_id` matches a registered prefix but cannot be loaded.
+    """
+    err_msg = re.escape(
+        "Model 'Synthefy/Nori-Causal' is not supported: it is a causal "
+        "discovery model"
+    )
+    with pytest.raises(ValueError, match=err_msg):
+        get_model_info(model_id="Synthefy/Nori-Causal")
+
+
 def test_get_model_info_ValueError_when_no_license_is_registered(monkeypatch):
     """
     Test that get_model_info raises a ValueError when the adapter is
@@ -195,6 +208,8 @@ def test_get_model_info_output_TimeH2O():
     [
         ("autogluon/chronos-2-small",
          ("ChronosAdapter", 8192, "chronos-forecasting", True, True, False)),
+        ("amazon/chronos-3-tiny",
+         ("Chronos3Adapter", 32768, "chronos-forecasting>=3.0", True, True, False)),
         ("google/timesfm-2.5-200m-pytorch",
          ("TimesFM25Adapter", 512, "timesfm[torch]", False, False, False)),
         ("google/timesfm-3.0-pytorch",
@@ -248,6 +263,7 @@ def test_get_model_info_output_for_each_adapter(model_id, expected):
     "model_id, expected",
     [
         ("autogluon/chronos-2-small", None),
+        ("amazon/chronos-3-tiny", None),
         ("soda-inria/tabicl", None),
         ("google/timesfm-2.5-200m-pytorch", (0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9)),
         ("Salesforce/moirai-2.0-R-small", (0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9)),
@@ -288,6 +304,7 @@ def test_get_model_info_supported_quantiles(model_id, expected):
         ("yhatlabs/ChakraTS-OS-10M", "yhatlabs/ChakraTS", True),
         ("autogluon/chronos-2-small", "autogluon/chronos-2", False),
         ("amazon/chronos-2", "amazon/chronos-2", False),
+        ("amazon/chronos-3-small", "amazon/chronos-3", False),
         ("google/timesfm-2.5-200m-pytorch", "google/timesfm-2.5", False),
         ("soda-inria/tabicl", "soda-inria/tabicl", False),
         ("theforecastingcompany/t0-alpha", "theforecastingcompany/t0", False),
@@ -355,6 +372,7 @@ def test_get_model_info_license_url(model_id, expected):
     [
         ("autogluon/chronos-2-small", ("autogluon/chronos-2-small", True, False)),
         ("amazon/chronos-2", ("amazon/chronos-2", True, False)),
+        ("amazon/chronos-3-base", ("amazon/chronos-3-base", True, False)),
         ("google/timesfm-2.5-200m-pytorch",
          ("google/timesfm-2.5-200m-pytorch", True, False)),
         ("google/timesfm-3.0-pytorch", ("google/timesfm-3.0-pytorch", True, False)),

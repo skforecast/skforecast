@@ -42,6 +42,10 @@ from ....recursive import ForecasterStats
 from ....recursive import ForecasterEquivalentDate
 from ....direct import ForecasterDirect
 from ....direct import ForecasterDirectMultiVariate
+from ....foundation import ForecasterFoundation, FoundationModel
+from ....foundation.tests.tests_forecaster_foundation.fixtures_forecaster_foundation import (
+    FakePipeline,
+)
 from ....stats import Arima
 from ....preprocessing import RollingFeatures
 from ....preprocessing import RollingFeaturesClassification
@@ -82,6 +86,17 @@ def custom_weights_scale(y, scale):  # pragma: no cover
 class CustomWeights:  # pragma: no cover
     def __call__(self, y):
         return np.ones(len(y))
+
+
+class NotSerializableWeights:  # pragma: no cover
+    """
+    Weight function that cannot be pickled.
+    """
+    def __call__(self, y):
+        return np.ones(len(y))
+
+    def __reduce_ex__(self, protocol):
+        raise TypeError("cannot pickle 'NotSerializableWeights' object")
 
 
 # Function whose source code is not available (as one defined in the Python
@@ -586,6 +601,98 @@ def test_save_forecaster_file_name_extension(
 
     assert os.listdir(tmp_path) == [expected_file]
     np.testing.assert_array_equal(forecaster_loaded.lags, forecaster.lags)
+
+
+def test_save_forecaster_replaces_file_saved_before(tmp_path):
+    """
+    Test that save_forecaster replaces a file saved before with the same name,
+    without leaving the temporary file in the folder.
+    """
+    y = pd.Series(np.arange(20, dtype=float))
+    file_name = str(tmp_path / "forecaster.joblib")
+    for lags in [3, 5]:
+        forecaster = ForecasterRecursive(estimator=LinearRegression(), lags=lags)
+        forecaster.fit(y=y)
+        save_forecaster(forecaster=forecaster, file_name=file_name)
+
+    forecaster_loaded = load_forecaster(file_name=file_name, verbose=False)
+
+    assert os.listdir(tmp_path) == ["forecaster.joblib"]
+    np.testing.assert_array_equal(forecaster_loaded.lags, np.array([1, 2, 3, 4, 5]))
+
+
+@pytest.mark.parametrize(
+    "previous_file",
+    [False, True],
+    ids=lambda previous_file: f"previous_file: {previous_file}"
+)
+@pytest.mark.parametrize(
+    "backend, file_name",
+    [("joblib", "forecaster.joblib"), ("pickle", "forecaster.pkl")],
+    ids=["joblib", "pickle"]
+)
+def test_save_forecaster_leaves_no_partial_file_when_saving_fails(
+    backend, file_name, previous_file, tmp_path
+):
+    """
+    Test that, when the forecaster cannot be serialized, save_forecaster
+    raises the error and leaves neither a partial file nor the temporary file,
+    and that a file saved before with the same name is kept.
+    """
+    y = pd.Series(np.arange(20, dtype=float))
+    file_path = tmp_path / file_name
+    if previous_file:
+        forecaster = ForecasterRecursive(estimator=LinearRegression(), lags=3)
+        forecaster.fit(y=y)
+        save_forecaster(
+            forecaster=forecaster, file_name=str(file_path), backend=backend
+        )
+        previous_content = file_path.read_bytes()
+
+    forecaster = ForecasterRecursive(
+        estimator=LinearRegression(), lags=3, weight_func=NotSerializableWeights()
+    )
+    forecaster.fit(y=y)
+    err_msg = re.escape("cannot pickle 'NotSerializableWeights' object")
+    with pytest.raises(TypeError, match=err_msg):
+        save_forecaster(
+            forecaster=forecaster, file_name=str(file_path), backend=backend
+        )
+
+    if previous_file:
+        assert os.listdir(tmp_path) == [file_name]
+        assert file_path.read_bytes() == previous_content
+    else:
+        assert os.listdir(tmp_path) == []
+
+
+def test_save_forecaster_keeps_file_saved_before_when_replacing_it_fails(
+    monkeypatch, tmp_path
+):
+    """
+    Test that, when the temporary file cannot replace the file saved before
+    (for example, on Windows, while another process has it open),
+    save_forecaster raises the error, removes the temporary file and keeps
+    the file saved before.
+    """
+    y = pd.Series(np.arange(20, dtype=float))
+    file_path = tmp_path / "forecaster.joblib"
+    forecaster = ForecasterRecursive(estimator=LinearRegression(), lags=3)
+    forecaster.fit(y=y)
+    save_forecaster(forecaster=forecaster, file_name=str(file_path))
+    previous_content = file_path.read_bytes()
+
+    def replace(src, dst):
+        raise PermissionError("Access is denied")
+
+    monkeypatch.setattr(save_load_module.os, "replace", replace)
+    forecaster = ForecasterRecursive(estimator=LinearRegression(), lags=5)
+    forecaster.fit(y=y)
+    with pytest.raises(PermissionError, match="Access is denied"):
+        save_forecaster(forecaster=forecaster, file_name=str(file_path))
+
+    assert os.listdir(tmp_path) == ["forecaster.joblib"]
+    assert file_path.read_bytes() == previous_content
 
 
 def test_load_forecaster_ValueError_when_invalid_backend():
@@ -2111,3 +2218,90 @@ def test_load_forecaster_adds_note_when_pytz_is_not_installed(
         ]
     else:
         assert notes == []
+
+
+def test_save_and_load_forecaster_foundation_without_the_model_passed_by_the_user(
+    tmp_path
+):
+    """
+    Test that a ForecasterFoundation created with a model passed in `model`
+    is saved without it, also when the model cannot be pickled, with a
+    warning when saving and another when loading (none of them with
+    `suppress_warnings=True`). The loaded forecaster raises ValueError in
+    predict until the model is passed again with `set_model`, and then it
+    predicts the same values without being fitted again.
+    """
+    class UnpicklablePipeline(FakePipeline):
+
+        def __reduce_ex__(self, protocol):
+            raise TypeError("cannot pickle 'UnpicklablePipeline' object")
+
+    pipeline = UnpicklablePipeline()
+    forecaster = ForecasterFoundation(
+        estimator=FoundationModel("autogluon/chronos-2-small", model=pipeline)
+    )
+    forecaster.fit(
+        series=pd.Series(
+            np.arange(30, dtype=float),
+            index=pd.date_range("2020-01-01", periods=30, freq="D"),
+            name="y",
+        )
+    )
+    predictions = forecaster.predict(steps=3)
+    file_name = str(tmp_path / "forecaster.joblib")
+
+    warn_msg = re.escape("is not saved with it. After loading, pass the model again")
+    with pytest.warns(SaveLoadSkforecastWarning, match=warn_msg) as record_save:
+        save_forecaster(forecaster=forecaster, file_name=file_name)
+    warn_msg = re.escape("This FoundationModel was saved without the model passed")
+    with pytest.warns(SaveLoadSkforecastWarning, match=warn_msg) as record_load:
+        forecaster_loaded = load_forecaster(file_name=file_name, verbose=False)
+
+    assert len(record_save) == 1
+    assert len(record_load) == 1
+    assert forecaster.estimator.adapter._model is pipeline
+    assert forecaster_loaded.estimator.adapter._model is None
+    assert forecaster_loaded.is_fitted is True
+
+    err_msg = re.escape(
+        "was not saved, so this FoundationModel cannot predict. Pass it again "
+        "with `set_model(model)` (`forecaster.set_model(model)` in a "
+        "ForecasterFoundation)"
+    )
+    with pytest.raises(ValueError, match=err_msg):
+        forecaster_loaded.predict(steps=3)
+
+    forecaster_loaded.set_model(pipeline)
+
+    pd.testing.assert_frame_equal(forecaster_loaded.predict(steps=3), predictions)
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        save_forecaster(
+            forecaster=forecaster, file_name=file_name, suppress_warnings=True
+        )
+        load_forecaster(file_name=file_name, verbose=False, suppress_warnings=True)
+
+
+def test_save_and_load_forecaster_foundation_keeps_the_location_of_the_weights(
+    tmp_path
+):
+    """
+    Test that a ForecasterFoundation whose `model` is a local folder saves
+    the absolute path of the folder and not the weights loaded from it, so
+    that, after loading, the weights are loaded again from that folder.
+    """
+    weights = tmp_path / "weights"
+    weights.mkdir()
+    estimator = FoundationModel("autogluon/chronos-2-small", model=str(weights))
+    forecaster = ForecasterFoundation(estimator=estimator)
+    forecaster.estimator.adapter._model = {"weights": [1.0, 2.0]}  # Lazy load
+    file_name = str(tmp_path / "forecaster.joblib")
+
+    save_forecaster(forecaster=forecaster, file_name=file_name)
+    forecaster_loaded = load_forecaster(file_name=file_name, verbose=False)
+
+    adapter = forecaster_loaded.estimator.adapter
+    assert adapter._model is None
+    assert adapter._model_path == str(weights)
+    assert adapter._weights_source() == str(weights)

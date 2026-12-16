@@ -6,14 +6,17 @@
 
 from __future__ import annotations
 from typing import Any
+import warnings
 import numpy as np
 import pandas as pd
 
+from ...utils import _find_stack_level
 from .._adapter_base import _AdapterBase
 from .._utils import (
     _validate_positive_int,
     _tensor_to_numpy,
     _apply_set_params,
+    _check_backend_version,
 )
 
 
@@ -25,9 +28,16 @@ class ChronosAdapter(_AdapterBase):
     ----------
     model_id : str
         HuggingFace model ID, e.g. "autogluon/chronos-2-small".
-    pipeline : BaseChronosPipeline, default None
-        Pre-loaded pipeline instance. If `None`, the pipeline is loaded
-        lazily on the first call to `predict`.
+    model : BaseChronosPipeline, str, pathlib.Path, default None
+        Pipeline already loaded by the user, for example a fine-tuned model:
+        the whole object returned by `BaseChronosPipeline.from_pretrained`
+        or by its `fit` method, not its `model` attribute. If `None`, the
+        pipeline is loaded lazily on the first call to `predict`.
+        A `str` or `pathlib.Path` is the location of the weights to load
+        lazily instead of those of `model_id`: a local folder or a Hugging
+        Face repository (`'owner/name'`).
+        **Changed in version 0.28.0:** renamed from `pipeline`, and accepts
+        the location of the weights.
     context_length : int, default 8192
         Maximum number of historical observations to use as context. At fit
         time only the last `context_length` observations are stored. At
@@ -52,6 +62,9 @@ class ChronosAdapter(_AdapterBase):
         mode. `FoundationModel` batches together only the series that share
         the same covariate columns, so cross-learning applies within each of
         those groups.
+    pipeline : BaseChronosPipeline, default None
+        **Deprecated** since version 0.28.0, alias of `model`. It will be
+        removed in version 0.30.0.
 
     Attributes
     ----------
@@ -115,8 +128,14 @@ class ChronosAdapter(_AdapterBase):
     backend_package : str
         Package that provides the backend, as passed to `pip install`.
     default_model_id : str
-        Model ID used by default for this adapter (e.g. by skforecast
-        documentation and tools that need a concrete checkpoint).
+        Model ID that represents this adapter in `list_adapters` and in the
+        tools that need a concrete checkpoint. It is not a default value:
+        `FoundationModel` always requires `model_id`.
+    model_path_sources : tuple
+        Where the backend can load the weights passed in `model` from:
+        `"directory"` (a local folder), `"file"` (a local checkpoint file)
+        and `"hub"` (a Hugging Face repository).
+        `("directory", "hub")` for Chronos.
     is_fitted : bool
         Whether the adapter has been fitted.
 
@@ -147,17 +166,19 @@ class ChronosAdapter(_AdapterBase):
     weights_in_hf_cache: bool = True
     backend_package: str = "chronos-forecasting"
     default_model_id: str = "autogluon/chronos-2-small"
+    model_path_sources: tuple[str, ...] = ("directory", "hub")
 
     def __init__(
         self,
         model_id: str,
         *,
-        pipeline: Any | None = None,
+        model: Any | None = None,
         context_length: int = 8192,
         predict_kwargs: dict[str, Any] | None = None,
         device_map: str = "auto",
         torch_dtype: Any | None = None,
         cross_learning: bool = False,
+        pipeline: Any | None = None,
     ) -> None:
         """
         Initialise the adapter.
@@ -166,9 +187,12 @@ class ChronosAdapter(_AdapterBase):
         ----------
         model_id : str
             HuggingFace model ID, e.g. "autogluon/chronos-2-small".
-        pipeline : BaseChronosPipeline, default None
-            Pre-loaded pipeline instance. If `None`, the pipeline is
-            loaded lazily on the first call to `predict`.
+        model : BaseChronosPipeline, str, pathlib.Path, default None
+            Pipeline already loaded by the user (the whole object, not its
+            `model` attribute). If `None`, the pipeline is loaded lazily on
+            the first call to `predict`.
+            A `str` or `pathlib.Path` is the location of the weights to
+            load (see the class docstring).
         context_length : int, default 8192
             Maximum number of historical observations to retain as context.
             At `fit` time only the last `context_length` observations of
@@ -194,13 +218,31 @@ class ChronosAdapter(_AdapterBase):
             If `True`, Chronos shares information across all series in
             the batch when predicting in multi-series mode. Forwarded
             directly to `predict_quantiles`. Ignored in single-series mode.
-        
+        pipeline : BaseChronosPipeline, default None
+            **Deprecated** since version 0.28.0, alias of `model`. It will be
+            removed in version 0.30.0.
+
         """
+
+        # TODO: Remove in version 0.30.0 together with the `pipeline` argument.
+        if pipeline is not None:
+            if model is not None:
+                raise ValueError(
+                    "Pass the loaded pipeline in `model` only: `pipeline` is a "
+                    "deprecated alias of `model`."
+                )
+            warnings.warn(
+                "`pipeline` is deprecated since version 0.28.0 and will be "
+                "removed in version 0.30.0. Use `model` instead.",
+                FutureWarning,
+                stacklevel=_find_stack_level(),
+            )
+            model = pipeline
 
         _validate_positive_int("context_length", context_length)
 
         self.model_id       = model_id
-        self._pipeline      = pipeline
+        self._set_model(model)
         self.context_       = None
         self.context_exog_  = None
         self.context_length = context_length
@@ -209,6 +251,31 @@ class ChronosAdapter(_AdapterBase):
         self.torch_dtype    = torch_dtype
         self.cross_learning = cross_learning
         self.is_fitted      = False
+
+    def __setstate__(self, state: dict) -> None:
+        """
+        Restore the adapter from a pickled state.
+
+        Parameters
+        ----------
+        state : dict
+            Attributes of the pickled adapter.
+
+        Returns
+        -------
+        None
+
+        Notes
+        -----
+        Adapters saved with versions before 0.28.0 store the pipeline in
+        `_pipeline`; it is moved to `_model`.
+
+        """
+
+        # TODO: Remove in version 0.30.0.
+        if "_pipeline" in state:
+            state["_model"] = state.pop("_pipeline")
+        self.__dict__.update(state)
 
     def get_params(self) -> dict:
         """
@@ -265,7 +332,7 @@ class ChronosAdapter(_AdapterBase):
             resets=(
                 (
                     {"model_id", "device_map", "torch_dtype"},
-                    lambda: setattr(self, "_pipeline", None),
+                    lambda: setattr(self, "_model", None),
                 ),
             ),
         )
@@ -353,7 +420,7 @@ class ChronosAdapter(_AdapterBase):
             for series_name in series_names_in
         ]
 
-        quantile_preds, _ = self._pipeline.predict_quantiles(
+        quantile_preds, _ = self._model.predict_quantiles(
             inputs            = inputs_list,
             prediction_length = steps,
             quantile_levels   = quantile_levels,
@@ -370,7 +437,7 @@ class ChronosAdapter(_AdapterBase):
 
     def _load_pipeline(self) -> None:
         """
-        Load the Chronos pipeline into `self._pipeline` if not already set.
+        Load the Chronos pipeline into `self._model` if not already set.
 
         Returns
         -------
@@ -383,27 +450,33 @@ class ChronosAdapter(_AdapterBase):
         correct pipeline class based on the model config. Optional
         `device_map` and `torch_dtype` stored at initialisation are
         forwarded to the constructor. This method is a no-op when
-        `self._pipeline` is already populated. `chronos-forecasting` >=2.0
-        must be installed; an `ImportError` is raised otherwise.
+        `self._model` is already populated. `chronos-forecasting` must be
+        installed, in a version that satisfies the specifier of
+        `backend_package` when the adapter declares one; an `ImportError` is
+        raised otherwise.
 
         """
 
-        if self._pipeline is not None:
+        if self._model is not None:
             return
         try:
             from chronos import BaseChronosPipeline
         except ImportError as exc:
             raise ImportError(
-                f"{self.backend_package} >=2.0 is required. "
-                f"Install it with `pip install {self.backend_package}`."
+                f"chronos-forecasting is required for {type(self).__name__}. "
+                f'Install it with `pip install "{self.backend_package}"`.'
             ) from exc
+
+        _check_backend_version(type(self))
 
         kwargs: dict[str, Any] = {}
         kwargs["device_map"] = self.device_map
         if self.torch_dtype is not None:
             kwargs["torch_dtype"] = self.torch_dtype
         
-        self._pipeline = BaseChronosPipeline.from_pretrained(self.model_id, **kwargs)
+        self._model = BaseChronosPipeline.from_pretrained(
+            self._weights_source(), **kwargs
+        )
 
     @staticmethod
     def _to_covariate_array(col_data: Any) -> np.ndarray:

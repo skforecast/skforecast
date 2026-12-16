@@ -13,6 +13,7 @@ import warnings
 from ...utils import expand_index
 from .._adapter_base import _AdapterBase
 from .._utils import (
+    _is_local_path,
     _validate_positive_int,
     _apply_set_params,
 )
@@ -34,12 +35,17 @@ class NoriAdapter(_AdapterBase):
     model_id : str
         Model ID, e.g. `"Synthefy/Nori"` (6M), `"Synthefy/Nori-30M"` or
         `"Synthefy/Nori-100M"`. Used to resolve this adapter and, unless
-        overridden in `nori_config`, to select the checkpoint downloaded from
-        HuggingFace.
-    model : object, default None
-        Pre-instantiated `NoriRegressor` instance. If `None`, a new instance
-        is created lazily on the first call to `predict`. Intended for testing
-        only.
+        overridden by `model` or in `nori_config`, to select the checkpoint
+        downloaded from HuggingFace.
+    model : object, str, pathlib.Path, default None
+        Pre-instantiated `NoriRegressor` instance (intended for testing only),
+        or the location of the weights to use instead of those of `model_id`:
+        the path of a local checkpoint file (`.pt`), forwarded to
+        `NoriRegressor` as `model_path`, or a Hugging Face repository that
+        holds a `nori.pt` file, forwarded as `model`. If `None` or a
+        location, a new instance is created lazily on the first call to
+        `predict`.
+        **Changed in version 0.28.0:** accepts the location of the weights.
     context_length : int, default 4096
         Maximum number of historical observations to use as context rows. At fit
         time only the last `context_length` observations are stored. At predict
@@ -137,8 +143,14 @@ class NoriAdapter(_AdapterBase):
     backend_package : str
         Package that provides the backend, as passed to `pip install`.
     default_model_id : str
-        Model ID used by default for this adapter (e.g. by skforecast
-        documentation and tools that need a concrete checkpoint).
+        Model ID that represents this adapter in `list_adapters` and in the
+        tools that need a concrete checkpoint. It is not a default value:
+        `FoundationModel` always requires `model_id`.
+    model_path_sources : tuple
+        Where the backend can load the weights passed in `model` from:
+        `"directory"` (a local folder), `"file"` (a local checkpoint file)
+        and `"hub"` (a Hugging Face repository).
+        `("file", "hub")` for Nori.
     is_fitted : bool
         Whether the adapter has been fitted.
     _model : object
@@ -185,6 +197,8 @@ class NoriAdapter(_AdapterBase):
     weights_in_hf_cache: bool = True
     backend_package: str = "synthefy-nori"
     default_model_id: str = "Synthefy/Nori"
+    model_path_sources: tuple[str, ...] = ("file", "hub")
+    _model_path_config_keys = ("nori_config", ("model", "model_path"))
 
     def __init__(
         self,
@@ -204,10 +218,12 @@ class NoriAdapter(_AdapterBase):
         ----------
         model_id : str
             Model ID, e.g. `"Synthefy/Nori"`.
-        model : object, default None
+        model : object, str, pathlib.Path, default None
             Pre-instantiated `NoriRegressor` instance. If `None`, a new
             instance is created lazily on the first call to `predict`.
             Intended for testing only.
+            A `str` or `pathlib.Path` is the location of the weights to
+            load (see the class docstring).
         context_length : int, default 4096
             Maximum number of historical observations to retain as context.
             At `fit` time only the last `context_length` observations of
@@ -249,7 +265,7 @@ class NoriAdapter(_AdapterBase):
             )
 
         self.model_id              = model_id
-        self._model                = model
+        self._set_model(model)
         self.context_              = None
         self.context_exog_         = None
         self.context_length        = context_length
@@ -258,6 +274,8 @@ class NoriAdapter(_AdapterBase):
         self.n_fourier_terms       = n_fourier_terms
         self.nori_config           = nori_config or {}
         self.is_fitted             = False
+
+        self._check_model_path_config()
 
     def get_params(self) -> dict:
         """
@@ -525,9 +543,16 @@ class NoriAdapter(_AdapterBase):
 
         # synthefy-nori has no default checkpoint. Its `model` argument accepts
         # either a registry name ('nori-6m') or a raw HuggingFace repo id, so
-        # `model_id` is passed through. It is ignored when `model_path` is set.
+        # `model_id` (or the repository passed in `model`) is passed through.
+        # A local checkpoint file passed in `model` goes to `model_path`, and
+        # `model` is then `model_id`, which selects the default inference
+        # config of the base model.
         config = dict(self.nori_config)
-        config.setdefault("model", self.model_id)
+        source = self._weights_source()
+        if _is_local_path(source):
+            config["model_path"] = source
+            source = self.model_id
+        config.setdefault("model", source)
 
         self._model = NoriRegressor(**config)
 

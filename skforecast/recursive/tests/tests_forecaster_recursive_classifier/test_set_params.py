@@ -44,11 +44,17 @@ def test_set_params_sklearn_less_than_1_8():
     assert results == expected
 
 
-@pytest.mark.skipif(version.parse(sklearn.__version__) < version.parse("1.8"), 
-                    reason="Requires scikit-learn >= 1.8")
-def test_set_params_sklearn_1_8_or_greater():
+@pytest.mark.skipif(
+    not (
+        version.parse("1.8")
+        <= version.parse(sklearn.__version__)
+        < version.parse("1.10")
+    ),
+    reason="Requires scikit-learn >= 1.8 and < 1.10"
+)
+def test_set_params_sklearn_1_8_and_1_9():
     """
-    Test set_params with scikit-learn >= 1.8 (multi_class parameter removed, 
+    Test set_params with scikit-learn 1.8 and 1.9 (multi_class parameter removed, 
     l1_ratio defaults to 0.0 when penalty='elasticnet').
     """
     forecaster = ForecasterRecursiveClassifier(
@@ -78,6 +84,40 @@ def test_set_params_sklearn_1_8_or_greater():
     assert results == expected
 
 
+@pytest.mark.skipif(version.parse(sklearn.__version__) < version.parse("1.10"), 
+                    reason="Requires scikit-learn >= 1.10")
+def test_set_params_sklearn_1_10_or_greater():
+    """
+    Test set_params with scikit-learn >= 1.10 (penalty and n_jobs parameters
+    removed; the regularization is set with l1_ratio and alpha; C, dual and
+    intercept_scaling are deprecated and solver defaults to 'auto').
+    """
+    forecaster = ForecasterRecursiveClassifier(
+        LogisticRegression(l1_ratio=1.0), lags=3
+    )
+    new_params = {'l1_ratio': 0.5, 'alpha': 0.5}
+    forecaster.set_params(new_params)
+    expected = {
+        'C': 'deprecated',
+        'alpha': 0.5,
+        'class_weight': None,
+        'dual': 'deprecated',
+        'fit_intercept': True,
+        'intercept_scaling': 'deprecated',
+        'l1_ratio': 0.5,
+        'max_iter': 100,
+        'random_state': None,
+        'solver': 'auto',
+        'tol': 0.0001,
+        'verbose': 0,
+        'warm_start': False
+    }
+
+    results = forecaster.estimator.get_params()
+    
+    assert results == expected
+
+
 def test_set_params_sets_is_fitted_to_false():
     """
     Test that set_params sets is_fitted to False after a forecaster has been fitted.
@@ -89,7 +129,7 @@ def test_set_params_sets_is_fitted_to_false():
     forecaster.fit(y=y)
     assert forecaster.is_fitted is True
     
-    new_params = {'C': 0.5}
+    new_params = {'max_iter': 200}
     forecaster.set_params(new_params)
     
     assert forecaster.is_fitted is False

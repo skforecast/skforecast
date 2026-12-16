@@ -122,7 +122,7 @@ Being accepted is not the same as being worth searching:
 | Model | Worth searching |
 |-------|-----------------|
 | All models | `context_length` |
-| Amazon Chronos-2 | `cross_learning` |
+| Amazon Chronos-2, Chronos-3 | `cross_learning` |
 | TabICL, Prior Labs TabPFN-TS | `point_estimate`, `temporal_features` |
 | Synthefy Nori | `point_estimate`, `add_calendar_features`, `n_fourier_terms` |
 | Moirai-2, T0 | `context_length` only |
@@ -137,7 +137,7 @@ accuracy. `model_id` and `checkpoint_version` do, but they select a different
 pre-trained model — compare those with separate searches.
 
 Cost warning: `model_id` and device/dtype arguments force a full model reload,
-and `context_length` does too on TimesFM 2.5 (but not TimesFM 3.0), Moirai-2, TabICL and TabPFN-TS.
+and `context_length` does too on TabICL and TabPFN-TS.
 Full matrix: the `foundation-forecasting` skill
 (`references/adapters-common.md`).
 

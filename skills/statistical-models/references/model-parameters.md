@@ -79,7 +79,7 @@ Arima(
 
 | Mode | How to activate | Description |
 |------|----------------|-------------|
-| **Manual** | `order=(p,d,q)` | User specifies exact order |
+| **Manual** | `order=(p,d,q)` | User specifies exact order. A `seasonal_order` other than `(0, 0, 0)` needs `m > 1` (the seasonal period): with `m=1` it raises a `ValueError` |
 | **Auto** | `order=None` (non-seasonal, with the default `seasonal_order` and `m=1`) or `order=None, seasonal_order=None, m=...` (seasonal) | Automatic order selection via stepwise algorithm. The selection chooses both orders: any other mix of `None` and a tuple raises a `ValueError` |
 
 After fitting (auto mode), the selected model is available in

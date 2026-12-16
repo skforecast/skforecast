@@ -1,0 +1,61 @@
+model_id=autogluon/chronos-2-small adapter=ChronosAdapter kwargs={'context_length': 128}
+  no exog: relative_diff=7e-08
+  same columns: relative_diff=0
+  other columns in b: relative_diff=0
+model_id=google/timesfm-2.5-200m-pytorch adapter=TimesFM25Adapter kwargs={'context_length': 128}
+  no exog: relative_diff=0
+  same columns: relative_diff=0
+  other columns in b: relative_diff=0
+model_id=google/timesfm-3.0-pytorch adapter=TimesFM3Adapter kwargs={'context_length': 128}
+  no exog: relative_diff=7e-08
+  same columns: relative_diff=1.4e-07
+  other columns in b: relative_diff=7.1e-08
+model_id=soda-inria/tabicl adapter=TabICLAdapter kwargs={'context_length': 128}
+  no exog: relative_diff=0
+  same columns: relative_diff=0
+  other columns in b: relative_diff=0
+model_id=theforecastingcompany/t0-alpha adapter=T0Adapter kwargs={'context_length': 128}
+  no exog: relative_diff=7.1e-08
+  same columns: relative_diff=7.1e-08
+  other columns in b: relative_diff=7.1e-08
+model_id=Synthefy/Nori adapter=NoriAdapter kwargs={'context_length': 128}
+  no exog: relative_diff=0
+  same columns: relative_diff=0
+  other columns in b: relative_diff=0
+model_id=mistralai/Timestral-5M adapter=TimestralAdapter kwargs={'context_length': 128}
+  no exog: relative_diff=7.1e-08
+  same columns: relative_diff=7.1e-08
+  other columns in b: relative_diff=7.1e-08
+model_id=h2oai/timeh2o-v1 adapter=TimeH2OAdapter kwargs={'context_length': 128}
+  no exog: relative_diff=0
+  same columns: relative_diff=7e-08
+  other columns in b: relative_diff=1.4e-07
+model_id=yhatlabs/ChakraTS-OS-10M adapter=ChakraTSAdapter kwargs={'context_length': 128}
+  no exog: relative_diff=0.00023
+  same columns: relative_diff=0.00022
+  other columns in b: relative_diff=0.00022
+model_id=ContinuousIntelligence/ci-proto adapter=CIprotoAdapter kwargs={'context_length': 128}
+  no exog: relative_diff=0
+  same columns: relative_diff=0
+  other columns in b: relative_diff=0
+W1213 16:21:20.438000 15068 site-packages\torch\utils\flop_counter.py:113] triton not found; flop counting will not work for triton kernels
+model_id=NX-AI/TiRex-2 adapter=TiRex2Adapter kwargs={'context_length': 128}
+  no exog: relative_diff=1.3e-05
+  same columns: relative_diff=8.7e-06
+  other columns in b: relative_diff=1.2e-05
+model_id=autogluon/chronos-2-small adapter=ChronosAdapter kwargs={'context_length': 128, 'cross_learning': True}
+  no exog: relative_diff=0.0026
+  same columns: relative_diff=0.0018
+  other columns in b: relative_diff=0.0025
+model_id=autogluon/chronos-2-small adapter=ChronosAdapter kwargs={'context_length': 128, 'device_map': 'cuda'}
+  no exog: relative_diff=7e-08
+  same columns: relative_diff=0
+  other columns in b: relative_diff=0
+model_id=yhatlabs/ChakraTS-OS-10M adapter=ChakraTSAdapter kwargs={'context_length': 128, 'device': 'cpu'}
+  no exog: relative_diff=7e-08
+  same columns: relative_diff=0
+  other columns in b: relative_diff=1.4e-07
+model_id=yhatlabs/ChakraTS-OS-10M adapter=ChakraTSAdapter kwargs={'context_length': 128, 'device': 'cuda'}
+  no exog: relative_diff=0.00023
+  same columns: relative_diff=0.00022
+  other columns in b: relative_diff=0.00022

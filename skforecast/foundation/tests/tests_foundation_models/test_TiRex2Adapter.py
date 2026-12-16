@@ -725,3 +725,38 @@ def test_FoundationModel_TiRex2_predict_calls_backend_in_chunks_of_64_series(
     assert [len(call[0]) for call in model.calls] == [64, 1]
     assert predictions.shape == (195, 2)
     assert list(predictions["level"].unique()) == list(series)
+
+
+# Tests TiRex2Adapter._load_model with the location of the weights in `model`
+# ==============================================================================
+@pytest.mark.parametrize("location", ["folder", "repository"], ids=lambda x: x)
+def test_TiRex2Adapter_load_model_loads_the_weights_from_the_location_passed_in_model(
+    monkeypatch, tmp_path, location
+):
+    """
+    Test that _load_model loads the weights from the local folder or the
+    Hugging Face repository passed in `model` instead of `model_id`.
+    """
+    if location == "folder":
+        weights = tmp_path / "weights"
+        weights.mkdir()
+        model = str(weights)
+    else:
+        model = "my-user/my-finetuned-model"
+
+    loaded_from = []
+
+    def fake_load_model(source, device=None, **kwargs):
+        loaded_from.append(source)
+        return FakeTirex2Model()
+
+    fake_module = type(sys)("tirex2")
+    fake_module.TimeseriesType = object
+    fake_module.load_model = fake_load_model
+    monkeypatch.setitem(sys.modules, "tirex2", fake_module)
+
+    adapter = TiRex2Adapter("NX-AI/TiRex-2", model=model, device="cpu")
+    adapter._load_model()
+
+    assert loaded_from == [model]
+    assert isinstance(adapter._model, FakeTirex2Model)

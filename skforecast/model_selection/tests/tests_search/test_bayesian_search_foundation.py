@@ -2,6 +2,8 @@
 # ==============================================================================
 import os
 import re
+import pickle
+import warnings
 import pytest
 import numpy as np
 import pandas as pd
@@ -12,8 +14,9 @@ from unittest.mock import patch
 import optuna
 from tqdm import tqdm
 
-from skforecast.exceptions import IgnoredArgumentWarning
+from skforecast.exceptions import IgnoredArgumentWarning, SaveLoadSkforecastWarning
 from skforecast.foundation import ForecasterFoundation, FoundationModel
+from skforecast.foundation._adapters import ChronosAdapter
 from skforecast.model_selection import (
     backtesting_foundation,
     bayesian_search_foundation,
@@ -57,8 +60,8 @@ def test_TypeError_bayesian_search_foundation_wrong_forecaster_type():
         return {"context_length": trial.suggest_categorical("context_length", [24, 48])}
 
     err_msg = re.escape(
-        "`forecaster` must be a `ForecasterFoundation` instance. "
-        "Got ForecasterRecursive."
+        "`bayesian_search_foundation` does not accept a "
+        "`ForecasterRecursive`. Use `bayesian_search_forecaster` instead."
     )
     with pytest.raises(TypeError, match=err_msg):
         bayesian_search_foundation(
@@ -183,6 +186,54 @@ def test_bayesian_search_foundation_single_series():
 
     # levels column contains the resolved level name
     assert all(lv == ["y"] for lv in results["levels"])
+
+
+def test_bayesian_search_foundation_uses_the_model_passed_by_the_user(monkeypatch):
+    """
+    Test that every trial of the search, run on copies of the forecaster
+    made by `deepcopy_forecaster` (not patched here), predicts with the
+    model passed by the user in `model`, without loading the weights of
+    `model_id`, and that the best parameters keep it.
+    """
+
+    def load_pipeline(self):
+        if self._model is None:
+            raise AssertionError("The weights of `model_id` were loaded.")
+
+    class CountingPipeline(FakePipeline):
+        calls = 0
+
+        def predict_quantiles(self, *args, **kwargs):
+            self.calls += 1
+            return super().predict_quantiles(*args, **kwargs)
+
+    monkeypatch.setattr(ChronosAdapter, "_load_pipeline", load_pipeline)
+    pipeline = CountingPipeline()
+    forecaster = ForecasterFoundation(
+        estimator=FoundationModel("autogluon/chronos-2-small", model=pipeline)
+    )
+    cv = TimeSeriesFold(steps=5, initial_train_size=40)
+
+    def search_space(trial):
+        return {
+            "context_length": trial.suggest_categorical("context_length", [24, 48])
+        }
+
+    results, _ = bayesian_search_foundation(
+        forecaster=forecaster,
+        series=y,
+        cv=cv,
+        search_space=search_space,
+        metric="mean_absolute_error",
+        n_trials=2,
+        return_best=True,
+        show_progress=False,
+    )
+
+    # 2 trials of 2 folds
+    assert pipeline.calls == 4
+    assert results["n_evaluated"].tolist() == [10, 10]
+    assert forecaster.estimator.adapter._model is pipeline
 
 
 # ==============================================================================
@@ -977,6 +1028,40 @@ def test_bayesian_search_foundation_ValueError_when_past_only_exog_not_in_exog()
         )
 
 
+def test_bayesian_search_foundation_ValueError_when_the_model_of_the_user_was_not_saved():
+    """
+    Test that a forecaster loaded without the model passed by the user in
+    `model` raises ValueError before the search starts, instead of skipping
+    every trial.
+    """
+    forecaster = make_forecaster()
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", category=SaveLoadSkforecastWarning)
+        forecaster = pickle.loads(pickle.dumps(forecaster))
+    cv = TimeSeriesFold(steps=5, initial_train_size=40)
+
+    def search_space(trial):
+        return {
+            "context_length": trial.suggest_categorical("context_length", [24, 48])
+        }
+
+    err_msg = re.escape(
+        "was not saved, so this FoundationModel cannot predict. Pass it again "
+        "with `set_model(model)`"
+    )
+    with pytest.raises(ValueError, match=err_msg):
+        bayesian_search_foundation(
+            forecaster=forecaster,
+            series=y,
+            cv=cv,
+            search_space=search_space,
+            metric="mean_absolute_error",
+            n_trials=2,
+            return_best=False,
+            show_progress=False,
+        )
+
+
 def test_bayesian_search_foundation_ValueError_when_past_only_exog_in_search_space():
     """
     Test that `past_only_exog` cannot be searched: it is a parameter of
@@ -1020,10 +1105,14 @@ def test_bayesian_search_foundation_point_estimate_metric_equals_backtesting_wit
     fake backend returns the mean or the median of the context, neither of
     them the 0.5 quantile) is the one of `backtesting_foundation` with the
     same `point_estimate` and `quantiles`, since both use the point forecast
-    of `predict`.
+    of `predict`. The series is `y ** 2`: `y` is a straight line, so the mean
+    and the median of the context are equal and both values give the same
+    metric, which would not detect that `point_estimate` is ignored.
     """
-    forecaster = ForecasterFoundation(estimator=FoundationModel("Synthefy/Nori"))
-    forecaster.estimator.adapter._model = FakeNoriRegressor()
+    series = y ** 2
+    forecaster = ForecasterFoundation(
+        estimator=FoundationModel("Synthefy/Nori", model=FakeNoriRegressor())
+    )
     cv = TimeSeriesFold(steps=5, initial_train_size=40)
 
     def search_space(trial):
@@ -1036,7 +1125,7 @@ def test_bayesian_search_foundation_point_estimate_metric_equals_backtesting_wit
     with patch(PATCH_DEEPCOPY, side_effect=deepcopy):
         results, _ = bayesian_search_foundation(
             forecaster=forecaster,
-            series=y,
+            series=series,
             cv=cv,
             search_space=search_space,
             metric="mean_absolute_error",
@@ -1045,6 +1134,14 @@ def test_bayesian_search_foundation_point_estimate_metric_equals_backtesting_wit
             show_progress=False,
         )
 
+    metric_per_point_estimate = dict(
+        zip(results["point_estimate"], results["mean_absolute_error"])
+    )
+    assert set(metric_per_point_estimate) == {"mean", "median"}
+    assert metric_per_point_estimate["mean"] != pytest.approx(
+        metric_per_point_estimate["median"]
+    )
+
     for point_estimate, metric_value in zip(
         results["point_estimate"], results["mean_absolute_error"]
     ):
@@ -1052,7 +1149,7 @@ def test_bayesian_search_foundation_point_estimate_metric_equals_backtesting_wit
         forecaster_trial.set_params({"point_estimate": point_estimate})
         metric_quantiles, _ = backtesting_foundation(
             forecaster=forecaster_trial,
-            series=y,
+            series=series,
             cv=cv,
             metric="mean_absolute_error",
             quantiles=[0.1, 0.9],
@@ -1061,3 +1158,50 @@ def test_bayesian_search_foundation_point_estimate_metric_equals_backtesting_wit
         assert metric_value == pytest.approx(
             metric_quantiles.loc[0, "mean_absolute_error"]
         )
+
+
+def test_bayesian_search_foundation_loads_the_weights_from_the_location_in_model(
+    monkeypatch
+):
+    """
+    Test that every trial of the search, run on copies of the forecaster
+    made by `deepcopy_forecaster` (not patched here), loads the weights from
+    the location passed in `model`, not from `model_id`, and that the best
+    parameters keep that location.
+    """
+
+    loaded_from = []
+
+    def load_pipeline(self):
+        if self._model is None:
+            loaded_from.append(self._weights_source())
+            self._model = FakePipeline()
+
+    monkeypatch.setattr(ChronosAdapter, "_load_pipeline", load_pipeline)
+
+    forecaster = ForecasterFoundation(
+        estimator=FoundationModel(
+            "autogluon/chronos-2-small", model="my-user/my-chronos"
+        )
+    )
+    cv = TimeSeriesFold(steps=5, initial_train_size=40)
+
+    def search_space(trial):
+        return {
+            "context_length": trial.suggest_categorical("context_length", [24, 48])
+        }
+
+    bayesian_search_foundation(
+        forecaster=forecaster,
+        series=y,
+        cv=cv,
+        search_space=search_space,
+        metric="mean_absolute_error",
+        n_trials=2,
+        return_best=True,
+        show_progress=False,
+    )
+
+    assert len(loaded_from) > 0
+    assert set(loaded_from) == {"my-user/my-chronos"}
+    assert forecaster.estimator.adapter._model_path == "my-user/my-chronos"

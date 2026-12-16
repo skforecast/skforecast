@@ -27,6 +27,7 @@ from ..model_selection._validation import (
 )
 from ..metrics import add_y_train_argument, _get_metric
 from ..model_selection._utils import (
+    check_model_selection_forecaster,
     check_one_step_ahead_input,
     initialize_lags_grid,
     _initialize_levels_model_selection_multiseries,
@@ -91,7 +92,7 @@ def grid_search_forecaster(
     
     Parameters
     ----------
-    forecaster : ForecasterRecursive, ForecasterDirect
+    forecaster : ForecasterRecursive, ForecasterDirect, ForecasterRecursiveClassifier
         Forecaster model.
     y : pandas Series
         Training time series.
@@ -178,6 +179,11 @@ def grid_search_forecaster(
     
     """
     
+    check_model_selection_forecaster(
+        forecaster    = forecaster,
+        function_name = 'grid_search_forecaster'
+    )
+
     param_grid = list(ParameterGrid(param_grid))
 
     results = _evaluate_grid_hyperparameters(
@@ -226,7 +232,7 @@ def random_search_forecaster(
     
     Parameters
     ----------
-    forecaster : ForecasterRecursive, ForecasterDirect
+    forecaster : ForecasterRecursive, ForecasterDirect, ForecasterRecursiveClassifier
         Forecaster model.
     y : pandas Series
         Training time series.
@@ -318,6 +324,11 @@ def random_search_forecaster(
     
     """
 
+    check_model_selection_forecaster(
+        forecaster    = forecaster,
+        function_name = 'random_search_forecaster'
+    )
+
     param_grid = _sample_param_grid(
                      param_distributions = param_distributions,
                      n_iter              = n_iter,
@@ -370,7 +381,7 @@ def _evaluate_grid_hyperparameters(
     
     Parameters
     ----------
-    forecaster : ForecasterRecursive, ForecasterDirect
+    forecaster : ForecasterRecursive, ForecasterDirect, ForecasterRecursiveClassifier
         Forecaster model.
     y : pandas Series
         Training time series.
@@ -748,7 +759,7 @@ def bayesian_search_forecaster(
     
     Parameters
     ----------
-    forecaster : ForecasterRecursive, ForecasterDirect
+    forecaster : ForecasterRecursive, ForecasterDirect, ForecasterRecursiveClassifier
         Forecaster model.
     y : pandas Series
         Training time series.
@@ -859,6 +870,11 @@ def bayesian_search_forecaster(
         best trial via `study.best_trial`.
     
     """
+
+    check_model_selection_forecaster(
+        forecaster    = forecaster,
+        function_name = 'bayesian_search_forecaster'
+    )
 
     cv_name = type(cv).__name__
     if cv_name not in ['TimeSeriesFold', 'OneStepAheadFold']:
@@ -1130,10 +1146,7 @@ def bayesian_search_forecaster(
     n_evaluated_list = []
     for trial in study.get_trials(states=[TrialState.COMPLETE]):
         estimator_params = {k: v for k, v in trial.params.items() if k != 'lags'}
-        lags = trial.params.get(
-            'lags',
-            forecaster_search.lags if hasattr(forecaster_search, 'lags') else None
-        )
+        lags = trial.params.get('lags', forecaster_search.lags)
         params_list.append(estimator_params)
         lags_list.append(initialize_lags(forecaster_name=forecaster_name, lags=lags)[0])
         trial_number_list.append(trial.number)
@@ -1231,7 +1244,7 @@ def grid_search_forecaster_multiseries(
     
     Parameters
     ----------
-    forecaster : ForecasterRecursiveMultiSeries, ForecasterDirectMultiVariate
+    forecaster : ForecasterRecursiveMultiSeries, ForecasterDirectMultiVariate, ForecasterRnn
         Forecaster model.
     series : pandas DataFrame, dict
         Training time series.
@@ -1331,6 +1344,11 @@ def grid_search_forecaster_multiseries(
     
     """
 
+    check_model_selection_forecaster(
+        forecaster    = forecaster,
+        function_name = 'grid_search_forecaster_multiseries'
+    )
+
     param_grid = list(ParameterGrid(param_grid))
 
     results = _evaluate_grid_hyperparameters_multiseries(
@@ -1383,7 +1401,7 @@ def random_search_forecaster_multiseries(
     
     Parameters
     ----------
-    forecaster : ForecasterRecursiveMultiSeries, ForecasterDirectMultiVariate
+    forecaster : ForecasterRecursiveMultiSeries, ForecasterDirectMultiVariate, ForecasterRnn
         Forecaster model.
     series : pandas DataFrame, dict
         Training time series.
@@ -1488,6 +1506,11 @@ def random_search_forecaster_multiseries(
     
     """
   
+    check_model_selection_forecaster(
+        forecaster    = forecaster,
+        function_name = 'random_search_forecaster_multiseries'
+    )
+
     param_grid = _sample_param_grid(
                      param_distributions = param_distributions,
                      n_iter              = n_iter,
@@ -1544,7 +1567,7 @@ def _evaluate_grid_hyperparameters_multiseries(
     
     Parameters
     ----------
-    forecaster : ForecasterRecursiveMultiSeries, ForecasterDirectMultiVariate
+    forecaster : ForecasterRecursiveMultiSeries, ForecasterDirectMultiVariate, ForecasterRnn
         Forecaster model.
     series : pandas DataFrame, dict
         Training time series.
@@ -2026,7 +2049,7 @@ def bayesian_search_forecaster_multiseries(
     
     Parameters
     ----------
-    forecaster : ForecasterRecursiveMultiSeries, ForecasterDirectMultiVariate
+    forecaster : ForecasterRecursiveMultiSeries, ForecasterDirectMultiVariate, ForecasterRnn
         Forecaster model.
     series : pandas DataFrame, dict
         Training time series.
@@ -2150,6 +2173,11 @@ def bayesian_search_forecaster_multiseries(
         best trial via `study.best_trial`.
     
     """
+
+    check_model_selection_forecaster(
+        forecaster    = forecaster,
+        function_name = 'bayesian_search_forecaster_multiseries'
+    )
 
     cv_name = type(cv).__name__
     if cv_name not in ['TimeSeriesFold', 'OneStepAheadFold']:
@@ -2707,9 +2735,10 @@ def bayesian_search_foundation(
 
         Note: changing `model_id`, device arguments, or `torch_dtype` forces a
         full model reload and is expensive. Changing `context_length` also
-        forces a reload on Moirai-2, TabICL and TabPFN-TS (on TimesFM 2.5 it
-        only recompiles the loaded model, and TimesFM 3.0 is unaffected, since
-        `context_length` does not affect its loaded model).
+        forces a reload on TabICL and TabPFN-TS (on TimesFM 2.5 it only
+        recompiles the loaded model, on Moirai-2 it only rebuilds the inference
+        wrapper, and TimesFM 3.0 is unaffected, since `context_length` does not
+        affect its loaded model).
     metric : str, Callable, list
         Metric used to quantify the goodness of fit of the model.
 
@@ -2813,11 +2842,10 @@ def bayesian_search_foundation(
 
     """
 
-    if type(forecaster).__name__ != "ForecasterFoundation":
-        raise TypeError(
-            f"`forecaster` must be a `ForecasterFoundation` instance. "
-            f"Got {type(forecaster).__name__}."
-        )
+    check_model_selection_forecaster(
+        forecaster    = forecaster,
+        function_name = 'bayesian_search_foundation'
+    )
 
     if type(cv).__name__ != "TimeSeriesFold":
         raise TypeError(
@@ -2828,6 +2856,7 @@ def bayesian_search_foundation(
     # NOTE: Checked before the search: inside it, the error of the
     # backtesting would only skip every trial. `exog` is checked as passed;
     # the backtesting checks it again once it is restricted to the series.
+    forecaster.estimator._check_model_restored()
     if forecaster.allow_exog:
         check_past_only_exog_names(forecaster.past_only_exog, exog)
 
@@ -3167,6 +3196,11 @@ def grid_search_stats(
     
     """
 
+    check_model_selection_forecaster(
+        forecaster    = forecaster,
+        function_name = 'grid_search_stats'
+    )
+
     param_grid = list(ParameterGrid(param_grid))
 
     results = _evaluate_grid_hyperparameters_stats(
@@ -3287,6 +3321,11 @@ def random_search_stats(
     
     """
 
+    check_model_selection_forecaster(
+        forecaster    = forecaster,
+        function_name = 'random_search_stats'
+    )
+
     param_grid = _sample_param_grid(
                      param_distributions = param_distributions,
                      n_iter              = n_iter,
@@ -3405,13 +3444,6 @@ def _evaluate_grid_hyperparameters_stats(
         - additional n columns with param = value.
 
     """
-    
-    if type(forecaster).__name__  != 'ForecasterStats':
-        raise TypeError(
-            "`forecaster` must be of type `ForecasterStats`, for all other "
-            "types of forecasters use the functions available in the "
-            "`model_selection` module."
-        )
 
     if forecaster.n_estimators != 1:
         raise ValueError(
@@ -3665,12 +3697,10 @@ def grid_search_equivalent_date(
 
     """
 
-    if type(forecaster).__name__ != 'ForecasterEquivalentDate':
-        raise TypeError(
-            "`forecaster` must be of type `ForecasterEquivalentDate`, for all "
-            "other types of forecasters use the functions available in the "
-            "`model_selection` module."
-        )
+    check_model_selection_forecaster(
+        forecaster    = forecaster,
+        function_name = 'grid_search_equivalent_date'
+    )
 
     if type(cv).__name__ != 'TimeSeriesFold':
         raise TypeError(

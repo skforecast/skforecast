@@ -43,7 +43,8 @@ class FoundationModelInfo:
     model_id_prefixes : tuple
         Model ID prefixes routed to `adapter`.
     default_model_id : str
-        Model ID used by default for `adapter`.
+        Model ID that represents `adapter` in `list_adapters`. It is not a
+        default value: `FoundationModel` always requires `model_id`.
     default_context_length : int
         Default maximum number of historical observations used as context.
     backend_package : str
@@ -207,6 +208,13 @@ def get_model_info(model_id: str) -> FoundationModelInfo:
     info : FoundationModelInfo
         Capabilities and requirements of `model_id`. The license fields and
         `weights_repo_id` are resolved for this specific `model_id`.
+
+    Raises
+    ------
+    ValueError
+        If no adapter serves `model_id`, or if `model_id` shares the prefix of
+        an adapter but its weights cannot be loaded by it (for example, an
+        ONNX export).
 
     """
 

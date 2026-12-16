@@ -6,9 +6,11 @@
 
 from __future__ import annotations
 from typing import Any
+import warnings
 import numpy as np
 import pandas as pd
 
+from ...utils import _find_stack_level
 from .._adapter_base import _AdapterBase
 from .._utils import (
     _validate_positive_int,
@@ -28,9 +30,15 @@ class MoiraiAdapter(_AdapterBase):
     model_id : str
         HuggingFace model ID, e.g. `"Salesforce/moirai-2.0-R-small"`.
         Must be a `Salesforce/moirai-2.0-R-{small,base,large}` variant.
-    module : object, default None
-        Pre-loaded `Moirai2Module` instance. If `None`, the module is
-        loaded lazily on the first call to `predict`.
+    model : Moirai2Module, str, pathlib.Path, default None
+        `Moirai2Module` already loaded by the user, for example a fine-tuned
+        model. If `None`, the module is loaded lazily on the first call to
+        `predict`.
+        A `str` or `pathlib.Path` is the location of the weights to load
+        lazily instead of those of `model_id`: a local folder or a Hugging
+        Face repository (`'owner/name'`).
+        **Changed in version 0.28.0:** renamed from `module`, and accepts
+        the location of the weights.
     context_length : int, default 2048
         Maximum number of historical observations to use as context. At fit
         time only the last `context_length` observations are stored. At
@@ -44,6 +52,9 @@ class MoiraiAdapter(_AdapterBase):
         library uses float64 operations internally): `"mps"` (also with an
         index, or selected by `"auto"` on Apple Silicon without CUDA) falls
         back to CPU with a warning.
+    module : Moirai2Module, default None
+        **Deprecated** since version 0.28.0, alias of `model`. It will be
+        removed in version 0.30.0.
 
     Attributes
     ----------
@@ -103,8 +114,14 @@ class MoiraiAdapter(_AdapterBase):
     backend_package : str
         Package that provides the backend, as passed to `pip install`.
     default_model_id : str
-        Model ID used by default for this adapter (e.g. by skforecast
-        documentation and tools that need a concrete checkpoint).
+        Model ID that represents this adapter in `list_adapters` and in the
+        tools that need a concrete checkpoint. It is not a default value:
+        `FoundationModel` always requires `model_id`.
+    model_path_sources : tuple
+        Where the backend can load the weights passed in `model` from:
+        `"directory"` (a local folder), `"file"` (a local checkpoint file)
+        and `"hub"` (a Hugging Face repository).
+        `("directory", "hub")` for Moirai-2.
     is_fitted : bool
         Whether the adapter has been fitted.
 
@@ -152,14 +169,16 @@ class MoiraiAdapter(_AdapterBase):
     weights_in_hf_cache: bool = True
     backend_package: str = "uni2ts"
     default_model_id: str = "Salesforce/moirai-2.0-R-small"
+    model_path_sources: tuple[str, ...] = ("directory", "hub")
 
     def __init__(
         self,
         model_id: str,
         *,
-        module: Any | None = None,
+        model: Any | None = None,
         context_length: int = 2048,
         device: str = "auto",
+        module: Any | None = None,
     ) -> None:
         """
         Initialise the adapter.
@@ -168,9 +187,11 @@ class MoiraiAdapter(_AdapterBase):
         ----------
         model_id : str
             HuggingFace model ID, e.g. `"Salesforce/moirai-2.0-R-small"`.
-        module : object, default None
-            Pre-loaded `Moirai2Module` instance. If `None`, the module
-            is loaded lazily on the first call to `predict`.
+        model : Moirai2Module, str, pathlib.Path, default None
+            `Moirai2Module` already loaded by the user. If `None`, the
+            module is loaded lazily on the first call to `predict`.
+            A `str` or `pathlib.Path` is the location of the weights to
+            load (see the class docstring).
         context_length : int, default 2048
             Maximum number of historical observations to retain as context.
             At `fit` time only the last `context_length` observations of
@@ -185,19 +206,80 @@ class MoiraiAdapter(_AdapterBase):
             uni2ts library uses float64 operations internally): `"mps"`
             (also with an index, or selected by `"auto"` on Apple Silicon
             without CUDA) falls back to CPU with a warning.
+        module : Moirai2Module, default None
+            **Deprecated** since version 0.28.0, alias of `model`. It will be
+            removed in version 0.30.0.
 
         """
+
+        # TODO: Remove in version 0.30.0 together with the `module` argument.
+        if module is not None:
+            if model is not None:
+                raise ValueError(
+                    "Pass the loaded module in `model` only: `module` is a "
+                    "deprecated alias of `model`."
+                )
+            warnings.warn(
+                "`module` is deprecated since version 0.28.0 and will be "
+                "removed in version 0.30.0. Use `model` instead.",
+                FutureWarning,
+                stacklevel=_find_stack_level(),
+            )
+            model = module
 
         _validate_positive_int("context_length", context_length)
 
         self.model_id       = model_id
-        self._module        = module
+        self._set_model(model)
         self.context_       = None
         self.context_exog_  = None
         self.context_length = context_length
         self.device         = device
         self._forecast_obj  = None
         self.is_fitted      = False
+
+    def __getstate__(self) -> dict:
+        """
+        Return the state to pickle, without the inference wrapper.
+
+        Returns
+        -------
+        state : dict
+            Attributes of the adapter, with `_forecast_obj` set to `None`.
+            The wrapper holds the module and is built again on the first
+            `predict` after loading.
+
+        """
+
+        state = self.__dict__.copy()
+        state["_forecast_obj"] = None
+
+        return state
+
+    def __setstate__(self, state: dict) -> None:
+        """
+        Restore the adapter from a pickled state.
+
+        Parameters
+        ----------
+        state : dict
+            Attributes of the pickled adapter.
+
+        Returns
+        -------
+        None
+
+        Notes
+        -----
+        Adapters saved with versions before 0.28.0 store the module in
+        `_module`; it is moved to `_model`.
+
+        """
+
+        # TODO: Remove in version 0.30.0.
+        if "_module" in state:
+            state["_model"] = state.pop("_module")
+        self.__dict__.update(state)
 
     def get_params(self) -> dict:
         """
@@ -217,7 +299,8 @@ class MoiraiAdapter(_AdapterBase):
     def set_params(self, **params) -> MoiraiAdapter:
         """
         Set adapter parameters. Resets the module and forecast object when
-        `model_id`, `context_length`, or `device` changes.
+        `model_id` or `device` changes, and only the forecast object when
+        `context_length` changes, so the weights are not loaded again.
 
         Parameters
         ----------
@@ -238,14 +321,18 @@ class MoiraiAdapter(_AdapterBase):
             return candidate_params
 
         def _reset_module() -> None:
-            self._module = None
+            self._model = None
             self._forecast_obj = None
 
+        # NOTE: `device` also discards the module, since the wrapper moves
+        # it to the device in place and it can be shared with other
+        # estimators (the clones share the module passed by the user).
         return _apply_set_params(
             self, params,
             validate=validate,
             resets=(
-                ({"model_id", "context_length", "device"}, _reset_module),
+                ({"model_id", "device"}, _reset_module),
+                ({"context_length"}, lambda: setattr(self, "_forecast_obj", None)),
             ),
         )
 
@@ -349,7 +436,7 @@ class MoiraiAdapter(_AdapterBase):
 
     def _load_module(self) -> None:
         """
-        Load the `Moirai2Module` into `self._module` if not already set.
+        Load the `Moirai2Module` into `self._model` if not already set.
 
         Returns
         -------
@@ -359,13 +446,13 @@ class MoiraiAdapter(_AdapterBase):
         -----
         The module is imported lazily from `uni2ts` and instantiated via
         `Moirai2Module.from_pretrained`, then set to evaluation mode.
-        This method is a no-op when `self._module` is already populated. A
+        This method is a no-op when `self._model` is already populated. A
         `LicenseWarning` is issued after the import succeeds, immediately
         before the weights are loaded. `uni2ts` must be installed; an
         `ImportError` is raised otherwise.
         """
 
-        if self._module is not None:
+        if self._model is not None:
             return
         try:
             from uni2ts.model.moirai2 import Moirai2Module
@@ -379,8 +466,8 @@ class MoiraiAdapter(_AdapterBase):
                 f"works with the newer ones."
             ) from exc
         _warn_if_non_commercial(self.model_id)
-        self._module = Moirai2Module.from_pretrained(self.model_id)
-        self._module.eval()
+        self._model = Moirai2Module.from_pretrained(self._weights_source())
+        self._model.eval()
 
     def _ensure_forecast_obj(self) -> None:
         """
@@ -392,7 +479,7 @@ class MoiraiAdapter(_AdapterBase):
 
         Notes
         -----
-        Calls `_load_module`, which requires `uni2ts`, then wraps `self._module` in a
+        Calls `_load_module`, which requires `uni2ts`, then wraps `self._model` in a
         `Moirai2Forecast` with `prediction_length=1` (overridden
         per-call via `hparams_context`), sets it to evaluation mode,
         and moves it to the device specified by `self.device`.
@@ -407,7 +494,7 @@ class MoiraiAdapter(_AdapterBase):
         from uni2ts.model.moirai2 import Moirai2Forecast
 
         self._forecast_obj = Moirai2Forecast(
-            module                     = self._module,
+            module                     = self._model,
             prediction_length          = 1,
             context_length             = self.context_length,
             target_dim                 = 1,

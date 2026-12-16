@@ -2365,7 +2365,7 @@ class ForecasterDirectMultiVariate(ForecasterBase):
                     differentiator_level = differentiator
                 last_window_series = differentiator.fit_transform(last_window_series)
 
-            if self.lags is not None:
+            if self.lags_[series] is not None:
                 X_lags = last_window_series[-self.lags_[series]]
                 X_autoreg.append(X_lags)
                 Xs_col_names.extend(self.lags_names[series])
@@ -3420,6 +3420,8 @@ class ForecasterDirectMultiVariate(ForecasterBase):
         """
         Set new value to the attribute `lags`. Attributes `lags_names`, 
         `max_lag` and `window_size` are also updated.
+        After calling this method, the forecaster is reset to an unfitted
+        state. The `fit` method must be called before prediction.
         
         Parameters
         ----------
@@ -3492,6 +3494,8 @@ class ForecasterDirectMultiVariate(ForecasterBase):
         self.filter_train_X_y_index_cache_ = {}
         self.filter_train_X_y_columns_cache_ = {}
 
+        self.is_fitted = False
+
     def set_window_features(
         self, 
         window_features: object | list[object] | None = None
@@ -3500,6 +3504,8 @@ class ForecasterDirectMultiVariate(ForecasterBase):
         Set new value to the attribute `window_features`. Attributes 
         `max_size_window_features`, `window_features_names`, 
         `window_features_class_names` and `window_size` are also updated.
+        After calling this method, the forecaster is reset to an unfitted
+        state. The `fit` method must be called before prediction.
         
         Parameters
         ----------
@@ -3538,6 +3544,8 @@ class ForecasterDirectMultiVariate(ForecasterBase):
 
         self.filter_train_X_y_index_cache_ = {}
         self.filter_train_X_y_columns_cache_ = {}
+
+        self.is_fitted = False
 
     def set_fit_kwargs(
         self, 

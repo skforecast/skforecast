@@ -30,19 +30,23 @@ class TiRex2Adapter(_AdapterBase):
     passed to the backend as its own `TimeseriesType`, with its own covariates,
     so `FoundationModel` sends every series in the same call, whatever its
     covariates, in chunks of at most `max_series_per_call` series. The backend
-    keeps each series apart when it mixes the variates, so the forecast of a
-    series does not depend on the other series of the call (up to float32
-    rounding).
+    keeps each series apart when it mixes the variates, so a series is never
+    forecast with the data of the other series of the call. Its forecast can
+    still change slightly with the call because of numerical precision (about
+    1e-05 in relative terms on CPU, also next to copies of itself).
 
     Parameters
     ----------
     model_id : str
         Model ID, e.g. `"NX-AI/TiRex-2"`. Used to resolve this adapter and as
         the Hugging Face repository the weights are downloaded from.
-    model : object, default None
+    model : object, str, pathlib.Path, default None
         Pre-instantiated model as returned by `tirex2.load_model`. If `None`, a
-        new instance is created lazily on the first call to `predict`. Intended
-        for testing only.
+        new instance is created lazily on the first call to `predict`.
+        A `str` or `pathlib.Path` is the location of the weights to load
+        lazily instead of those of `model_id`: a local folder or a Hugging
+        Face repository (`'owner/name'`).
+        **Changed in version 0.28.0:** accepts the location of the weights.
     context_length : int, default 2048
         Maximum number of historical observations to use as context. At fit
         time only the last `context_length` observations are stored. At predict
@@ -123,7 +127,14 @@ class TiRex2Adapter(_AdapterBase):
     backend_package : str
         Package that provides the backend, as passed to `pip install`.
     default_model_id : str
-        Model ID used by default for this adapter.
+        Model ID that represents this adapter in `list_adapters` and in the
+        tools that need a concrete checkpoint. It is not a default value:
+        `FoundationModel` always requires `model_id`.
+    model_path_sources : tuple
+        Where the backend can load the weights passed in `model` from:
+        `"directory"` (a local folder), `"file"` (a local checkpoint file)
+        and `"hub"` (a Hugging Face repository).
+        `("directory", "hub")` for TiRex-2.
     is_fitted : bool
         Whether the adapter has been fitted.
 
@@ -170,6 +181,7 @@ class TiRex2Adapter(_AdapterBase):
     weights_in_hf_cache: bool = True
     backend_package: str = "tirex-2"
     default_model_id: str = "NX-AI/TiRex-2"
+    model_path_sources: tuple[str, ...] = ("directory", "hub")
     _model_id_prefix: str = "NX-AI/TiRex-2"
     _reserved_predict_kwargs: frozenset[str] = frozenset({
         "timeseries",
@@ -196,10 +208,12 @@ class TiRex2Adapter(_AdapterBase):
         model_id : str
             Model ID, e.g. `"NX-AI/TiRex-2"`. Used to resolve this adapter and
             as the Hugging Face repository the weights are downloaded from.
-        model : object, default None
+        model : object, str, pathlib.Path, default None
             Pre-instantiated model as returned by `tirex2.load_model`. If
             `None`, a new instance is created lazily on the first call to
             `predict`.
+            A `str` or `pathlib.Path` is the location of the weights to
+            load (see the class docstring).
         context_length : int, default 2048
             Maximum number of historical observations to retain as context.
             Must be a positive integer.
@@ -218,7 +232,7 @@ class TiRex2Adapter(_AdapterBase):
         predict_kwargs = predict_kwargs or {}
         self._validate_predict_kwargs(predict_kwargs)
         self.model_id       = model_id
-        self._model         = model
+        self._set_model(model)
         self.context_length = context_length
         self.device         = device
         self.predict_kwargs = predict_kwargs
@@ -594,11 +608,12 @@ class TiRex2Adapter(_AdapterBase):
         Notes
         -----
         The model is imported lazily from `tirex2` and instantiated via
-        `load_model(self.model_id, device=...)`, which downloads (or loads from
-        cache) the checkpoint from the Hugging Face repository given by
-        `model_id`. This method is a no-op when `self._model` is already
-        populated. An `ImportError` with the install instruction is raised if
-        `tirex-2` is not installed.
+        `load_model(source, device=...)`, where `source` is the location
+        passed in `model` or, if there is none, `model_id`. It downloads (or
+        loads from the cache or the local folder) the checkpoint. This
+        method is a no-op when `self._model` is already populated. An
+        `ImportError` with the install instruction is raised if `tirex-2` is
+        not installed.
 
         """
 
@@ -606,5 +621,5 @@ class TiRex2Adapter(_AdapterBase):
             return
         load_model, _ = self._import_backend()
         self._model = load_model(
-            self.model_id, device=_resolve_torch_device(self.device)
+            self._weights_source(), device=_resolve_torch_device(self.device)
         )

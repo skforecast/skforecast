@@ -32,9 +32,13 @@ class TimeH2OAdapter(_AdapterBase):
     model_id : str
         HuggingFace model ID, e.g. `"h2oai/timeh2o-v1"`. Must start with
         `"h2oai/timeh2o"`.
-    model : object, default None
+    model : object, str, pathlib.Path, default None
         Pre-loaded `h2ofm.TimeH2O` instance. If `None`, the model is loaded
         lazily on the first `predict` call.
+        A `str` or `pathlib.Path` is the location of the weights to load
+        lazily instead of those of `model_id`: a local folder or a Hugging
+        Face repository (`'owner/name'`).
+        **Changed in version 0.28.0:** accepts the location of the weights.
     context_length : int, default 16384
         Maximum number of historical observations to use as context. At fit
         time only the last `context_length` observations are stored. At
@@ -136,8 +140,14 @@ class TimeH2OAdapter(_AdapterBase):
     backend_package : str
         Package that provides the backend, as passed to `pip install`.
     default_model_id : str
-        Model ID used by default for this adapter (e.g. by skforecast
-        documentation and tools that need a concrete checkpoint).
+        Model ID that represents this adapter in `list_adapters` and in the
+        tools that need a concrete checkpoint. It is not a default value:
+        `FoundationModel` always requires `model_id`.
+    model_path_sources : tuple
+        Where the backend can load the weights passed in `model` from:
+        `"directory"` (a local folder), `"file"` (a local checkpoint file)
+        and `"hub"` (a Hugging Face repository).
+        `("directory", "hub")` for TimeH2O.
     is_fitted : bool
         Whether the adapter has been fitted.
 
@@ -213,6 +223,7 @@ class TimeH2OAdapter(_AdapterBase):
     weights_in_hf_cache: bool = True
     backend_package: str = "h2ofm>=0.43"
     default_model_id: str = "h2oai/timeh2o-v1"
+    model_path_sources: tuple[str, ...] = ("directory", "hub")
 
     _model_id_prefix: str = "h2oai/timeh2o"
     _reserved_predict_kwargs: frozenset[str] = frozenset({
@@ -238,9 +249,11 @@ class TimeH2OAdapter(_AdapterBase):
         model_id : str
             HuggingFace model ID, e.g. `"h2oai/timeh2o-v1"`. Must start with
             `"h2oai/timeh2o"`.
-        model : object, default None
+        model : object, str, pathlib.Path, default None
             Pre-loaded `h2ofm.TimeH2O` instance. If `None`, the model is
             loaded lazily on the first `predict` call.
+            A `str` or `pathlib.Path` is the location of the weights to
+            load (see the class docstring).
         context_length : int, default 16384
             Maximum number of historical observations to retain as context.
             At `fit` time only the last `context_length` observations of
@@ -268,7 +281,7 @@ class TimeH2OAdapter(_AdapterBase):
         self._validate_predict_kwargs(predict_kwargs)
 
         self.model_id       = model_id
-        self._model         = model
+        self._set_model(model)
         self.context_       = None
         self.context_exog_  = None
         self.context_length = context_length
@@ -745,7 +758,7 @@ class TimeH2OAdapter(_AdapterBase):
         _warn_if_non_commercial(self.model_id)
 
         self._model = TimeH2O.from_pretrained(
-            self.model_id,
+            self._weights_source(),
             device     = _resolve_torch_device(
                              self.device,
                              mps_fallback_message=(

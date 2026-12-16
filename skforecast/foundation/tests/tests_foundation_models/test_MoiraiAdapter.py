@@ -3,12 +3,15 @@
 import re
 import sys
 import types
+import pickle
 import builtins
 import warnings
 import pytest
 import numpy as np
 import pandas as pd
+from sklearn.base import clone
 from skforecast.foundation._adapters import MoiraiAdapter
+from skforecast.foundation._foundation_model import FoundationModel
 from skforecast.exceptions import LicenseWarning
 from .fixtures_adapters import (
     y, y_wide, y_dict,
@@ -43,7 +46,7 @@ def test_MoiraiAdapter_init_default_params():
     assert adapter.model_id == "Salesforce/moirai-2.0-R-small"
     assert adapter.context_length == 2048
     assert adapter.device == "auto"
-    assert adapter._module is None
+    assert adapter._model is None
     assert adapter._forecast_obj is None
     assert adapter.context_ is None
     assert adapter.is_fitted is False
@@ -72,13 +75,105 @@ def test_MoiraiAdapter_init_ValueError_when_context_length_invalid(context_lengt
 
 def test_MoiraiAdapter_init_custom_module_stored():
     """
-    Test that a pre-loaded module is stored in _module.
+    Test that a pre-loaded module is stored in _model.
     """
     fake_module = object()
     adapter = MoiraiAdapter(
-        model_id="Salesforce/moirai-2.0-R-small", module=fake_module
+        model_id="Salesforce/moirai-2.0-R-small", model=fake_module
     )
-    assert adapter._module is fake_module
+    assert adapter._model is fake_module
+
+
+@pytest.mark.parametrize(
+    "estimator_cls",
+    [MoiraiAdapter, FoundationModel],
+    ids=lambda cls: f"estimator: {cls.__name__}",
+)
+def test_MoiraiAdapter_init_FutureWarning_when_deprecated_module_argument(
+    estimator_cls
+):
+    """
+    Test that the deprecated `module` argument stores the module in _model
+    with a FutureWarning that points to the code of the user, also through
+    FoundationModel, which then shares it with its clones, and that passing
+    it together with `model` raises a ValueError.
+    """
+    fake_module = object()
+    warn_msg = re.escape(
+        "`module` is deprecated since version 0.28.0 and will be removed in "
+        "version 0.30.0. Use `model` instead."
+    )
+    with pytest.warns(FutureWarning, match=warn_msg) as record:
+        estimator = estimator_cls(
+            model_id="Salesforce/moirai-2.0-R-small", module=fake_module
+        )
+
+    assert record[0].filename == __file__
+    assert "module" not in estimator.get_params()
+    if estimator_cls is FoundationModel:
+        assert estimator.adapter._model is fake_module
+        assert clone(estimator).adapter._model is fake_module
+    else:
+        assert estimator._model is fake_module
+
+    err_msg = re.escape(
+        "Pass the loaded module in `model` only: `module` is a deprecated "
+        "alias of `model`."
+    )
+    with pytest.raises(ValueError, match=err_msg):
+        estimator_cls(
+            model_id="Salesforce/moirai-2.0-R-small",
+            model=fake_module,
+            module=fake_module,
+        )
+
+
+def test_MoiraiAdapter_init_deprecated_module_argument_with_a_location():
+    """
+    Test that the deprecated `module` argument also accepts the location of
+    the weights, which is stored in _model_path as with `model`.
+    """
+    warn_msg = re.escape(
+        "`module` is deprecated since version 0.28.0 and will be removed in "
+        "version 0.30.0. Use `model` instead."
+    )
+    with pytest.warns(FutureWarning, match=warn_msg):
+        adapter = MoiraiAdapter(
+            model_id="Salesforce/moirai-2.0-R-small", module="my-user/my-moirai"
+        )
+
+    assert adapter._model_path == "my-user/my-moirai"
+    assert adapter._model is None
+
+
+def test_MoiraiAdapter_pickle_moves_module_saved_with_previous_versions_to_model():
+    """
+    Test that an adapter saved with a version before 0.28.0, which stores
+    the module in `_module`, is loaded with the module in `_model`.
+    """
+    adapter = MoiraiAdapter(model_id="Salesforce/moirai-2.0-R-small", model=[1, 2])
+    adapter.__dict__["_module"] = adapter.__dict__.pop("_model")
+
+    loaded = pickle.loads(pickle.dumps(adapter))
+
+    assert loaded._model == [1, 2]
+    assert "_module" not in vars(loaded)
+
+
+def test_MoiraiAdapter_pickle_drops_forecast_obj():
+    """
+    Test that the inference wrapper is not pickled, so that it is built again
+    on the first predict after loading, and that the adapter keeps it.
+    """
+    adapter = MoiraiAdapter(model_id="Salesforce/moirai-2.0-R-small", model=[1, 2])
+    forecast_obj = FakeMoirai2Forecast()
+    adapter._forecast_obj = forecast_obj
+
+    loaded = pickle.loads(pickle.dumps(adapter))
+
+    assert loaded._forecast_obj is None
+    assert loaded._model == [1, 2]
+    assert adapter._forecast_obj is forecast_obj
 
 
 # ==============================================================================
@@ -117,34 +212,41 @@ def test_MoiraiAdapter_set_params_ValueError_when_invalid(params, match):
 
 
 @pytest.mark.parametrize(
-    "param, value",
+    "param, value, module_kept",
     [
-        ("model_id", "Salesforce/moirai-2.0-R-large"),
-        ("context_length", 512),
-        ("device", "cpu"),
+        ("model_id", "Salesforce/moirai-2.0-R-large", False),
+        ("context_length", 512, True),
+        ("device", "cpu", False),
     ],
     ids=lambda x: str(x)
 )
-def test_MoiraiAdapter_set_params_updates_and_resets_module(param, value):
+def test_MoiraiAdapter_set_params_updates_and_resets_module(param, value, module_kept):
     """
-    Test that set_params updates the given parameter, resets _module and
-    _forecast_obj, and returns self.
+    Test that set_params updates the given parameter, resets _forecast_obj
+    and returns self. The module (_model) is reset by `model_id` and
+    `device`, but kept by `context_length`, which is only an argument of the
+    wrapper, so the weights are not loaded again.
     """
     adapter = make_adapter()
-    adapter._module = object()
+    module = object()
+    adapter._model = module
     result = adapter.set_params(**{param: value})
     assert result is adapter
-    assert adapter._module is None
+    assert getattr(adapter, param) == value
     assert adapter._forecast_obj is None
+    if module_kept:
+        assert adapter._model is module
+    else:
+        assert adapter._model is None
 
 
 def test_MoiraiAdapter_set_params_no_reset_when_value_unchanged():
     """
-    Test that set_params does not reset _module or _forecast_obj when reset
+    Test that set_params does not reset _model or _forecast_obj when reset
     keys are set to their current values (no actual change).
     """
     adapter = make_adapter()
-    adapter._module = object()
+    adapter._model = object()
 
     adapter.set_params(
         model_id="Salesforce/moirai-2.0-R-small",
@@ -152,8 +254,72 @@ def test_MoiraiAdapter_set_params_no_reset_when_value_unchanged():
         device="auto",
     )
 
-    assert adapter._module is not None  # not reset because values unchanged
+    assert adapter._model is not None  # not reset because values unchanged
     assert adapter._forecast_obj is not None
+
+
+def test_MoiraiAdapter_set_params_context_length_does_not_reload_weights(monkeypatch):
+    """
+    Test that changing context_length between two predict calls rebuilds the
+    Moirai2Forecast wrapper with the new value around the same module,
+    instead of loading the weights again.
+    """
+    loaded = []
+    wrappers = []
+
+    class _FakeMoirai2Module:
+        @classmethod
+        def from_pretrained(cls, model_id):
+            module = cls()
+            loaded.append(module)
+            return module
+
+        def eval(self):
+            return self
+
+    class _FakeMoirai2ForecastWrapper(FakeMoirai2Forecast):
+        def __init__(self, module, context_length, **kwargs):
+            super().__init__()
+            self.module = module
+            self.context_length = context_length
+            wrappers.append(self)
+
+        def eval(self):
+            return self
+
+        def to(self, device):
+            return self
+
+    mock_moirai2 = types.ModuleType("uni2ts.model.moirai2")
+    mock_moirai2.Moirai2Module = _FakeMoirai2Module
+    mock_moirai2.Moirai2Forecast = _FakeMoirai2ForecastWrapper
+    mock_model = types.ModuleType("uni2ts.model")
+    mock_model.moirai2 = mock_moirai2
+    mock_uni2ts = types.ModuleType("uni2ts")
+    mock_uni2ts.model = mock_model
+    monkeypatch.setitem(sys.modules, "uni2ts", mock_uni2ts)
+    monkeypatch.setitem(sys.modules, "uni2ts.model", mock_model)
+    monkeypatch.setitem(sys.modules, "uni2ts.model.moirai2", mock_moirai2)
+
+    adapter = MoiraiAdapter(
+        model_id="Salesforce/moirai-2.0-R-small", context_length=40, device="cpu"
+    )
+    ctx, ctx_exog = prepare_fit_args(y)
+    adapter.fit(context=ctx, context_exog=ctx_exog)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", category=LicenseWarning)
+        for context_length in (40, 20):
+            adapter.set_params(context_length=context_length)
+            ctx_p, ctx_exog_p, exog_p = prepare_predict_args(adapter, steps=5)
+            adapter.predict(
+                steps=5, context=ctx_p, context_exog=ctx_exog_p,
+                exog=exog_p, quantiles=None
+            )
+
+    assert len(loaded) == 1
+    assert adapter._model is loaded[0]
+    assert [wrapper.context_length for wrapper in wrappers] == [40, 20]
+    assert all(wrapper.module is loaded[0] for wrapper in wrappers)
 
 
 # ==============================================================================
@@ -496,7 +662,7 @@ def test_MoiraiAdapter_load_module_LicenseWarning_on_successful_load():
         adapter = MoiraiAdapter(model_id="Salesforce/moirai-2.0-R-small")
         with pytest.warns(LicenseWarning, match="CC-BY-NC-4.0"):
             adapter._load_module()
-        assert isinstance(adapter._module, _FakeMoirai2Module)
+        assert isinstance(adapter._model, _FakeMoirai2Module)
 
         adapter2 = MoiraiAdapter(model_id="Salesforce/moirai-2.0-R-small")
         with warnings.catch_warnings(record=True) as caught:
@@ -509,3 +675,50 @@ def test_MoiraiAdapter_load_module_LicenseWarning_on_successful_load():
                 sys.modules.pop(name, None)
             else:
                 sys.modules[name] = mod
+
+
+# Tests MoiraiAdapter._load_model with the location of the weights in `model`
+# ==============================================================================
+@pytest.mark.parametrize("location", ["folder", "repository"], ids=lambda x: x)
+def test_MoiraiAdapter_load_model_loads_the_weights_from_the_location_passed_in_model(
+    monkeypatch, tmp_path, location
+):
+    """
+    Test that _load_model loads the weights from the local folder or the
+    Hugging Face repository passed in `model` instead of `model_id`.
+    """
+    if location == "folder":
+        weights = tmp_path / "weights"
+        weights.mkdir()
+        model = str(weights)
+    else:
+        model = "my-user/my-finetuned-model"
+
+    loaded_from = []
+
+    class FakeMoirai2Module:
+        @classmethod
+        def from_pretrained(cls, source):
+            loaded_from.append(source)
+            return cls()
+
+        def eval(self):
+            pass
+
+    mock_moirai2 = types.ModuleType("uni2ts.model.moirai2")
+    mock_moirai2.Moirai2Module = FakeMoirai2Module
+    mock_model = types.ModuleType("uni2ts.model")
+    mock_model.moirai2 = mock_moirai2
+    mock_uni2ts = types.ModuleType("uni2ts")
+    mock_uni2ts.model = mock_model
+    monkeypatch.setitem(sys.modules, "uni2ts", mock_uni2ts)
+    monkeypatch.setitem(sys.modules, "uni2ts.model", mock_model)
+    monkeypatch.setitem(sys.modules, "uni2ts.model.moirai2", mock_moirai2)
+
+    adapter = MoiraiAdapter("Salesforce/moirai-2.0-R-small", model=model)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", category=LicenseWarning)
+        adapter._load_module()
+
+    assert loaded_from == [model]
+    assert isinstance(adapter._model, FakeMoirai2Module)

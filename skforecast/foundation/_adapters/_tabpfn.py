@@ -21,6 +21,32 @@ from .._utils import (
 )
 
 
+def _check_model_path_tabpfn(model_path: str | None, mode: str) -> None:
+    """
+    Raise an error if the checkpoint file passed in `model` is used with
+    `mode='client'`, where the weights are on the Prior Labs servers.
+
+    Parameters
+    ----------
+    model_path : str, None
+        Location of the weights passed in `model`, or `None`.
+    mode : str
+        Inference mode of the adapter.
+
+    Returns
+    -------
+    None
+
+    """
+
+    if model_path is not None and mode == "client":
+        raise ValueError(
+            f"The checkpoint file passed in `model` ('{model_path}') can only "
+            f"be used with `mode='local'`: in `mode='client'` the model runs "
+            f"on the Prior Labs servers."
+        )
+
+
 class TabPFNAdapter(_AdapterBase):
     """
     Adapter for Prior Labs TabPFN-TS zero-shot time-series foundation models.
@@ -34,12 +60,15 @@ class TabPFNAdapter(_AdapterBase):
     ----------
     model_id : str
         Model ID, e.g. `"priorlabs/tabpfn-ts"`. Used only to resolve this
-        adapter; the underlying checkpoint is controlled by
+        adapter; the underlying checkpoint is controlled by `model` or by
         `tabpfn_model_config` (key `model_path`).
-    model : object, default None
-        Pre-instantiated `TabPFNTSPipeline` instance. If `None`, a new
-        instance is created lazily on the first call to `predict`. Intended
-        for testing only.
+    model : object, str, pathlib.Path, default None
+        Pre-instantiated `TabPFNTSPipeline` instance (intended for testing
+        only), or the path of a local checkpoint file, forwarded to the TabPFN
+        regressor as `model_path` instead of the default checkpoint (only
+        with `mode='local'`). If `None` or a path, a new instance is created
+        lazily on the first call to `predict`.
+        **Changed in version 0.28.0:** accepts the path of a checkpoint file.
     context_length : int, default 32768
         Maximum number of historical observations to use as context. At fit
         time only the last `context_length` observations are stored. At
@@ -145,8 +174,14 @@ class TabPFNAdapter(_AdapterBase):
     backend_package : str
         Package that provides the backend, as passed to `pip install`.
     default_model_id : str
-        Model ID used by default for this adapter (e.g. by skforecast
-        documentation and tools that need a concrete checkpoint).
+        Model ID that represents this adapter in `list_adapters` and in the
+        tools that need a concrete checkpoint. It is not a default value:
+        `FoundationModel` always requires `model_id`.
+    model_path_sources : tuple
+        Where the backend can load the weights passed in `model` from:
+        `"directory"` (a local folder), `"file"` (a local checkpoint file)
+        and `"hub"` (a Hugging Face repository).
+        `("file",)` for TabPFN-TS.
     is_fitted : bool
         Whether the adapter has been fitted.
     _model : object
@@ -193,6 +228,8 @@ class TabPFNAdapter(_AdapterBase):
     weights_in_hf_cache: bool = False
     backend_package: str = "tabpfn-time-series>=1.3"
     default_model_id: str = "priorlabs/tabpfn-ts"
+    model_path_sources: tuple[str, ...] = ("file",)
+    _model_path_config_keys = ("tabpfn_model_config", ("model_path",))
 
     def __init__(
         self,
@@ -213,10 +250,12 @@ class TabPFNAdapter(_AdapterBase):
         ----------
         model_id : str
             Model ID, e.g. `"priorlabs/tabpfn-ts"`.
-        model : object, default None
+        model : object, str, pathlib.Path, default None
             Pre-instantiated `TabPFNTSPipeline` instance. If `None`, a new
             instance is created lazily on the first call to `predict`.
             Intended for testing only.
+            A `str` or `pathlib.Path` is the location of the weights to
+            load (see the class docstring).
         context_length : int, default 32768
             Maximum number of historical observations to retain as context.
             At `fit` time only the last `context_length` observations of
@@ -255,7 +294,7 @@ class TabPFNAdapter(_AdapterBase):
             )
 
         self.model_id            = model_id
-        self._model              = model
+        self._set_model(model)
         self.context_            = None
         self.context_exog_       = None
         self.context_length      = context_length
@@ -265,6 +304,9 @@ class TabPFNAdapter(_AdapterBase):
         self.temporal_features   = temporal_features
         self.show_progress       = show_progress
         self.is_fitted           = False
+
+        _check_model_path_tabpfn(self._model_path, mode)
+        self._check_model_path_config()
 
     def get_params(self) -> dict:
         """
@@ -331,6 +373,9 @@ class TabPFNAdapter(_AdapterBase):
                 candidate_params["tabpfn_model_config"] = (
                     candidate_params["tabpfn_model_config"] or {}
                 )
+            _check_model_path_tabpfn(
+                self._model_path, candidate_params.get("mode", self.mode)
+            )
             if "show_progress" in candidate_params and not isinstance(
                 candidate_params["show_progress"], bool
             ):
@@ -422,6 +467,10 @@ class TabPFNAdapter(_AdapterBase):
 
         """
 
+        # TabPFN reads the checkpoint file again in every call, and downloads
+        # the default checkpoint to that path when it is missing: check that
+        # the file passed in `model` still exists before every call.
+        self._weights_source()
         self._load_model()
 
         quantile_list = list(quantiles) if quantiles is not None else None
@@ -526,8 +575,11 @@ class TabPFNAdapter(_AdapterBase):
             ),
             "tabpfn_output_selection": self.point_estimate,
         }
-        if self.tabpfn_model_config:
-            kwargs["tabpfn_model_config"] = self.tabpfn_model_config
+        tabpfn_model_config = dict(self.tabpfn_model_config or {})
+        if self._model_path is not None:
+            tabpfn_model_config["model_path"] = self._weights_source()
+        if tabpfn_model_config:
+            kwargs["tabpfn_model_config"] = tabpfn_model_config
         if self.temporal_features is not None:
             kwargs["temporal_features"] = self.temporal_features
 

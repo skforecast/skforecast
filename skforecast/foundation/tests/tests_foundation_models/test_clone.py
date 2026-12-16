@@ -1,37 +1,19 @@
 # Unit test clone FoundationModel
 # ==============================================================================
+import pickle
 import warnings
 import pytest
 from sklearn.base import clone
-from skforecast.exceptions import IgnoredArgumentWarning
+from skforecast.exceptions import IgnoredArgumentWarning, SaveLoadSkforecastWarning
 from skforecast.foundation._foundation_model import FoundationModel
+from .fixtures_adapters import MODEL_IDS
+from .fixtures_chronos import FakePipeline
 
 
 # Tests sklearn.base.clone compatibility
 # ==============================================================================
 @pytest.mark.parametrize(
-    "model_id",
-    [
-        "autogluon/chronos-2-small",
-        "google/timesfm-2.5-200m-pytorch",
-        "google/timesfm-3.0-pytorch",
-        "Salesforce/moirai-2.0-R-small",
-        "soda-inria/tabicl",
-        "priorlabs/tabpfn-ts",
-        "theforecastingcompany/t0-alpha",
-        "taharnbl/TS-ICL",
-        "Synthefy/Nori",
-        "mistralai/Timestral-28M",
-        "NX-AI/TiRex-2",
-        "h2oai/timeh2o-v1",
-        "yhatlabs/ChakraTS-OS-10M",
-        "ContinuousIntelligence/ci-proto",
-    ],
-    ids=[
-        "chronos", "timesfm", "timesfm3", "moirai", "tabicl", "tabpfn", "t0",
-        "tsicl", "nori", "timestral", "tirex2", "timeh2o", "chakrats",
-        "ciproto",
-    ],
+    "model_id", list(MODEL_IDS.values()), ids=list(MODEL_IDS)
 )
 def test_clone_round_trip_every_adapter_default_params(model_id):
     """
@@ -52,6 +34,7 @@ def test_clone_round_trip_every_adapter_default_params(model_id):
     "model_id, config_kwargs",
     [
         ("autogluon/chronos-2-small",       {"predict_kwargs": {"num_samples": 20}}),
+        ("amazon/chronos-3-tiny",           {"predict_kwargs": {"snap_integers": False}}),
         ("google/timesfm-2.5-200m-pytorch", {"forecast_config_kwargs": {"normalize_inputs": True}}),
         ("google/timesfm-3.0-pytorch",      {"predict_kwargs": {"use_znorm": True}}),
         ("soda-inria/tabicl",               {"tabicl_config": {"n_estimators": 4}}),
@@ -61,8 +44,8 @@ def test_clone_round_trip_every_adapter_default_params(model_id):
         ("h2oai/timeh2o-v1",                {"predict_kwargs": {"patch_ensemble": False}}),
     ],
     ids=[
-        "chronos", "timesfm", "timesfm3", "tabicl", "tabpfn", "nori", "timestral",
-        "timeh2o",
+        "chronos", "chronos3", "timesfm", "timesfm3", "tabicl", "tabpfn", "nori",
+        "timestral", "timeh2o",
     ],
 )
 def test_clone_round_trip_with_non_empty_config_dict(model_id, config_kwargs):
@@ -118,3 +101,109 @@ def test_clone_keeps_past_only_exog_without_repeating_the_warning(
     if isinstance(past_only_exog, list):
         assert cloned.past_only_exog is not model.past_only_exog
     assert cloned.is_fitted is False
+
+
+@pytest.mark.parametrize(
+    "model_id", list(MODEL_IDS.values()), ids=list(MODEL_IDS)
+)
+def test_clone_shares_the_model_passed_by_the_user_every_adapter(model_id):
+    """
+    Test that sklearn.base.clone passes the backend object given in `model`
+    to the copy (the same object, not a copy), also when a copy is cloned
+    again, without exposing it in `get_params`.
+    """
+    backend = object()
+    model = FoundationModel(model_id, model=backend)
+    cloned = clone(model)
+    cloned_twice = clone(cloned)
+
+    assert cloned.adapter._model is backend
+    assert cloned_twice.adapter._model is backend
+    assert "model" not in cloned.get_params()
+    assert cloned.get_params() == model.get_params()
+
+
+@pytest.mark.parametrize(
+    "model_id", list(MODEL_IDS.values()), ids=list(MODEL_IDS)
+)
+def test_clone_does_not_pass_a_backend_loaded_by_the_adapter_every_adapter(model_id):
+    """
+    Test that a backend loaded lazily by the adapter is not passed to the
+    copy, which loads its own weights, and that a model saved with a version
+    without `_user_model` (class-level default) is cloned without error.
+    """
+    model = FoundationModel(model_id)
+    model.adapter._model = object()  # As the lazy load in `predict` does
+    cloned = clone(model)
+
+    assert cloned.adapter._model is None
+
+    model.__dict__.pop("_user_model", None)
+    cloned = clone(model)
+
+    assert cloned.adapter._model is None
+
+
+@pytest.mark.parametrize(
+    "model_id", list(MODEL_IDS.values()), ids=list(MODEL_IDS)
+)
+def test_clone_passes_the_location_of_the_weights_every_adapter(model_id, tmp_path):
+    """
+    Test that sklearn.base.clone passes the location of the weights given in
+    `model` to the copy, also when a copy is cloned again, without exposing
+    it in `get_params`, and that the backend loaded from it is not passed.
+    """
+    adapter_cls = FoundationModel(model_id).adapter.__class__
+    if "directory" in adapter_cls.model_path_sources:
+        location = str(tmp_path)
+    else:
+        location = str(tmp_path / "model.ckpt")
+        (tmp_path / "model.ckpt").write_bytes(b"")
+    model = FoundationModel(model_id, model=location)
+    model.adapter._model = object()  # As the lazy load in `predict` does
+    cloned = clone(model)
+    cloned_twice = clone(cloned)
+
+    assert cloned.adapter._model_path == location
+    assert cloned_twice.adapter._model_path == location
+    assert cloned.adapter._model is None
+    assert "model" not in cloned.get_params()
+    assert cloned.get_params() == model.get_params()
+
+
+def test_clone_FileNotFoundError_when_the_local_path_in_model_is_deleted(tmp_path):
+    """
+    Test that cloning a model whose local folder passed in `model` no longer
+    exists raises a FileNotFoundError, as its first `predict` would, instead
+    of creating a copy that loads other weights.
+    """
+    weights = tmp_path / "weights"
+    weights.mkdir()
+    model = FoundationModel("autogluon/chronos-2-small", model=str(weights))
+    weights.rmdir()
+
+    with pytest.raises(FileNotFoundError, match="does not exist"):
+        clone(model)
+
+
+def test_clone_keeps_the_type_of_a_model_not_restored():
+    """
+    Test that the clone of a model loaded without the backend object passed
+    by the user in `model` keeps the type of that object, also when it is
+    cloned again, so that it does not load the weights of `model_id`.
+    """
+    model = FoundationModel("autogluon/chronos-2-small", model=FakePipeline())
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", category=SaveLoadSkforecastWarning)
+        loaded = pickle.loads(pickle.dumps(model))
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        cloned = clone(loaded)
+        cloned_twice = clone(cloned)
+
+    backend_type = f"{FakePipeline.__module__}.FakePipeline"
+    assert cloned._user_model_type == backend_type
+    assert cloned_twice._user_model_type == backend_type
+    assert cloned.adapter._model is None
+    assert clone(model)._user_model_type is None

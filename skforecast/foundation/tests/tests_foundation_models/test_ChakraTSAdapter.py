@@ -732,8 +732,8 @@ def test_ForecasterFoundation_ChakraTS_predict_interval_and_quantiles_output(
     """
     Test that ForecasterFoundation maps the median and the bounds of an
     interval (also from a float coverage) to the right quantiles of ChakraTS,
-    and keeps the requested order in predict_quantiles. The model is injected after the
-    construction of the forecaster, which clones the estimator without it.
+    and keeps the requested order in predict_quantiles. The model passed in
+    `model` is shared with the clone of the estimator made by the forecaster.
     """
     y = pd.Series(
         [1.0, 2.0, 3.0, 4.0],
@@ -741,9 +741,8 @@ def test_ForecasterFoundation_ChakraTS_predict_interval_and_quantiles_output(
         name="y",
     )
     forecaster = ForecasterFoundation(
-        estimator=FoundationModel("yhatlabs/ChakraTS-OS-10M")
+        estimator=FoundationModel("yhatlabs/ChakraTS-OS-10M", model=FakeChakraTS())
     )
-    forecaster.estimator.adapter._model = FakeChakraTS()
     forecaster.fit(series=y)
 
     intervals = forecaster.predict_interval(steps=2, interval=interval)
@@ -826,3 +825,31 @@ def test_ChakraTSAdapter_predict_same_forecast_alone_and_with_other_series():
     np.testing.assert_allclose(
         together["short"], short_alone["short"], rtol=1e-5, atol=1e-5
     )
+
+
+# Tests ChakraTSAdapter._load_model with the location of the weights in `model`
+# ==============================================================================
+@pytest.mark.parametrize("location", ["folder", "repository"], ids=lambda x: x)
+def test_ChakraTSAdapter_load_model_loads_the_weights_from_the_location_passed_in_model(
+    monkeypatch, tmp_path, location
+):
+    """
+    Test that _load_model loads the weights from the local folder or the
+    Hugging Face repository passed in `model` instead of `model_id`.
+    """
+    if location == "folder":
+        weights = tmp_path / "weights"
+        weights.mkdir()
+        model = str(weights)
+    else:
+        model = "my-user/my-finetuned-model"
+
+    fake_yhatmodels_module(monkeypatch)
+
+    adapter = ChakraTSAdapter("yhatlabs/ChakraTS-OS-10M", model=model)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", category=LicenseWarning)
+        adapter._load_model()
+
+    assert FakeChakraTS.loaded_with["model"] == model
+    assert isinstance(adapter._model, FakeChakraTS)

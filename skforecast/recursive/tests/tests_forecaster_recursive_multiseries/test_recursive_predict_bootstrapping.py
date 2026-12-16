@@ -671,3 +671,74 @@ def test_recursive_predict_bootstrapping_with_exog_window_features_and_calendar_
                          )
 
     np.testing.assert_array_almost_equal(predictions, predictions_no_cal)
+
+
+class _LastMinusFirstNoSlice:
+    """
+    Custom window feature whose `transform` uses the first row of its input
+    without slicing it to `window_sizes`. It records the number of rows that
+    `transform` receives.
+    """
+
+    def __init__(self, window_sizes):
+        self.window_sizes = window_sizes
+        self.features_names = [f'last_minus_first_{window_sizes}']
+        self.n_rows_transform = []
+
+    def transform_batch(self, y):
+        out = y.shift(1) - y.shift(self.window_sizes)
+        return out.iloc[self.window_sizes:].to_frame(name=self.features_names[0])
+
+    def transform(self, X):
+        self.n_rows_transform.append(X.shape[0])
+        if X.ndim == 1:
+            return np.array([X[-1] - X[0]])
+        return (X[-1, :] - X[0, :]).reshape(-1, 1)
+
+
+def test_recursive_predict_bootstrapping_custom_window_features_window_size_rows_and_residuals_zero_equal_predict():
+    """
+    Test that `transform` of a custom window feature receives `window_size`
+    rows in every step, and that _recursive_predict_bootstrapping with all
+    residuals equal to zero returns the same values as `predict` when the
+    window feature does not slice its input.
+    """
+    steps = 10
+    n_boot = 4
+    wf = _LastMinusFirstNoSlice(window_sizes=6)
+    forecaster = ForecasterRecursiveMultiSeries(
+                     estimator          = LinearRegression(),
+                     lags               = 3,
+                     window_features    = wf,
+                     transformer_series = None
+                 )
+    forecaster.fit(series=series_dict_range)
+    predictions_predict = forecaster.predict(steps=steps)
+
+    last_window, exog_values_dict, _, levels, _, _ = (
+        forecaster._create_predict_inputs(steps=steps)
+    )
+    wf.n_rows_transform = []
+    predictions = forecaster._recursive_predict_bootstrapping(
+                      steps                = steps,
+                      levels               = levels,
+                      last_window          = last_window,
+                      n_boot               = n_boot,
+                      sampled_residuals    = np.zeros((steps, len(levels), n_boot)),
+                      use_binned_residuals = False,
+                      exog_values_dict     = exog_values_dict
+                  )
+
+    expected = np.stack(
+        [
+            predictions_predict.loc[predictions_predict['level'] == level, 'pred'].to_numpy()
+            for level in levels
+        ],
+        axis=1
+    )
+    expected = np.repeat(expected[:, :, np.newaxis], n_boot, axis=2)
+
+    assert forecaster.window_size == 6
+    assert wf.n_rows_transform == [forecaster.window_size] * steps
+    assert predictions.shape == (steps, len(levels), n_boot)
+    np.testing.assert_array_almost_equal(predictions, expected)

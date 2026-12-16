@@ -116,7 +116,7 @@ which capabilities each one has.
 | Scenario | Forecaster | Why |
 |----------|------------|-----|
 | **One model trained on all your series** | `ForecasterRecursiveMultiSeries` | One global model learns cross-series patterns. Supports DataFrame or dict input (dict allows series with different date ranges). Encoding options: `'ordinal'` (default), `'ordinal_category'`, `'onehot'`, `None`. Supports per-series transformers, per-series differentiation, series_weights |
-| **A pre-trained model, no training** | `ForecasterFoundation` | Forecasts every series with the same pre-trained model. `fit()` only stores context. Native quantile intervals. Chronos-2, TimesFM 3.0, TabICL, TabPFN-TS, TFC-T0, Nori, TS-ICL, Timestral, TiRex-2, TimeH2O, ChakraTS and ci-proto support exog; TimesFM 2.5 and Moirai-2 do not. Same license note as in Step 2a. See the `foundation-forecasting` skill |
+| **A pre-trained model, no training** | `ForecasterFoundation` | Forecasts every series with the same pre-trained model. `fit()` only stores context. Native quantile intervals. Chronos-2, Chronos-3, TimesFM 3.0, TabICL, TabPFN-TS, TFC-T0, Nori, TS-ICL, Timestral, TiRex-2, TimeH2O, ChakraTS and ci-proto support exog; TimesFM 2.5 and Moirai-2 do not. Same license note as in Step 2a. See the `foundation-forecasting` skill |
 | **Other series are features for one target** | `ForecasterDirectMultiVariate` | All series become input features to predict a single `level`. Per-series lags via dict (`{'sales': [1,7], 'price': [1]}`). One model per step: no error propagation |
 | **Naive baseline** | `ForecasterEquivalentDate` | It takes one series: backtest one per series and average the metric. See the `baseline-forecasting` skill |
 

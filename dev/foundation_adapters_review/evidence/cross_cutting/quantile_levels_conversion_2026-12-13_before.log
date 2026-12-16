@@ -1,0 +1,68 @@
+	Quantiles to be predicted ([0, 0.5, 1]) are not within the range of quantiles that Chronos-2 was trained on ([0.01, 0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.95, 0.99]). Quantile predictions will be set to the minimum/maximum levels at which Chronos-2 was trained on. This may significantly affect the quality of the predictions.
+model_id=autogluon/chronos-2-small adapter=ChronosAdapter backend=chronos-forecasting 2.3.2
+  numpy.float64: OK columns=['q_0.1', 'q_0.5', 'q_0.9'] max_abs_diff_vs_float=0
+  numpy.float32: OK columns=['q_0.10000000149011612', 'q_0.5', 'q_0.8999999761581421'] max_abs_diff_vs_float=0
+  numpy.float32 + include_point: OK columns=['q_0.10000000149011612', 'q_0.5', 'q_0.8999999761581421'] max_abs_diff_vs_float=0
+  float32 array .tolist(): OK columns=['q_0.10000000149011612', 'q_0.5', 'q_0.8999999761581421'] max_abs_diff_vs_float=0
+  int and float [0, 0.5, 1]: OK columns=['q_0', 'q_0.5', 'q_1']
+model_id=google/timesfm-2.5-200m-pytorch adapter=TimesFM25Adapter backend=timesfm 3.0.2
+  numpy.float64: OK columns=['q_0.1', 'q_0.5', 'q_0.9'] max_abs_diff_vs_float=0
+  numpy.float32: OK columns=['q_0.10000000149011612', 'q_0.5', 'q_0.8999999761581421'] max_abs_diff_vs_float=0
+  numpy.float32 + include_point: OK columns=['q_0.10000000149011612', 'q_0.5', 'q_0.8999999761581421'] max_abs_diff_vs_float=0
+  float32 array .tolist(): ValueError: TimesFM only supports quantile levels [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]. Got 0.10000000149011612. Quantile interpolation is not supported.
+  int and float [0, 0.5, 1]: ValueError: TimesFM only supports quantile levels [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]. Got 0. Quantile interpolation is not supported.
+model_id=google/timesfm-3.0-pytorch adapter=TimesFM3Adapter backend=timesfm 3.0.2
+  numpy.float64: OK columns=['q_0.1', 'q_0.5', 'q_0.9'] max_abs_diff_vs_float=0
+  numpy.float32: OK columns=['q_0.10000000149011612', 'q_0.5', 'q_0.8999999761581421'] max_abs_diff_vs_float=0
+  numpy.float32 + include_point: OK columns=['q_0.10000000149011612', 'q_0.5', 'q_0.8999999761581421'] max_abs_diff_vs_float=0
+  float32 array .tolist(): ValueError: TimesFM only supports quantile levels [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]. Got 0.10000000149011612. Quantile interpolation is not supported.
+  int and float [0, 0.5, 1]: ValueError: TimesFM only supports quantile levels [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]. Got 0. Quantile interpolation is not supported.
+model_id=soda-inria/tabicl adapter=TabICLAdapter backend=tabicl 2.2.0
+  numpy.float64: OK columns=['q_0.1', 'q_0.5', 'q_0.9'] max_abs_diff_vs_float=0
+  numpy.float32: ValueError: Quantiles must be a list of floats
+  numpy.float32 + include_point: ValueError: Quantiles must be a list of floats
+  float32 array .tolist(): OK columns=['q_0.10000000149011612', 'q_0.5', 'q_0.8999999761581421'] max_abs_diff_vs_float=0
+  int and float [0, 0.5, 1]: ValueError: Quantiles must be a list of floats
+model_id=theforecastingcompany/t0-alpha adapter=T0Adapter backend=tfc-t0 0.6.1
+  numpy.float64: OK columns=['q_0.1', 'q_0.5', 'q_0.9'] max_abs_diff_vs_float=0
+  numpy.float32: OK columns=['q_0.10000000149011612', 'q_0.5', 'q_0.8999999761581421'] max_abs_diff_vs_float=0
+  numpy.float32 + include_point: OK columns=['q_0.10000000149011612', 'q_0.5', 'q_0.8999999761581421'] max_abs_diff_vs_float=0
+  float32 array .tolist(): OK columns=['q_0.10000000149011612', 'q_0.5', 'q_0.8999999761581421'] max_abs_diff_vs_float=0
+  int and float [0, 0.5, 1]: ValueError: each quantile must be in (0, 1); got 0.0
+model_id=Synthefy/Nori adapter=NoriAdapter backend=synthefy-nori 0.23.0
+  numpy.float64: OK columns=['q_0.1', 'q_0.5', 'q_0.9'] max_abs_diff_vs_float=0
+  numpy.float32: OK columns=['q_0.10000000149011612', 'q_0.5', 'q_0.8999999761581421'] max_abs_diff_vs_float=1.27e-07
+  numpy.float32 + include_point: OK columns=['q_0.10000000149011612', 'q_0.5', 'q_0.8999999761581421'] max_abs_diff_vs_float=1.27e-07
+  float32 array .tolist(): OK columns=['q_0.10000000149011612', 'q_0.5', 'q_0.8999999761581421'] max_abs_diff_vs_float=1.27e-07
+  int and float [0, 0.5, 1]: ValueError: NoriAdapter quantiles must lie strictly in (0, 1). Got [0, 0.5, 1].
+model_id=mistralai/Timestral-5M adapter=TimestralAdapter backend=timestral 1.0.0
+  numpy.float64: OK columns=['q_0.1', 'q_0.5', 'q_0.9'] max_abs_diff_vs_float=0
+  numpy.float32: OK columns=['q_0.10000000149011612', 'q_0.5', 'q_0.8999999761581421'] max_abs_diff_vs_float=0
+  numpy.float32 + include_point: OK columns=['q_0.10000000149011612', 'q_0.5', 'q_0.8999999761581421'] max_abs_diff_vs_float=0
+  float32 array .tolist(): ValueError: Timestral only supports quantile levels [0.01, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95
+  int and float [0, 0.5, 1]: ValueError: Timestral only supports quantile levels [0.01, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95
+model_id=h2oai/timeh2o-v1 adapter=TimeH2OAdapter backend=h2ofm 0.43.1
+  numpy.float64: OK columns=['q_0.1', 'q_0.5', 'q_0.9'] max_abs_diff_vs_float=0
+  numpy.float32: OK columns=['q_0.10000000149011612', 'q_0.5', 'q_0.8999999761581421'] max_abs_diff_vs_float=0
+  numpy.float32 + include_point: OK columns=['q_0.10000000149011612', 'q_0.5', 'q_0.8999999761581421'] max_abs_diff_vs_float=0
+  float32 array .tolist(): OK columns=['q_0.10000000149011612', 'q_0.5', 'q_0.8999999761581421'] max_abs_diff_vs_float=0
+  int and float [0, 0.5, 1]: ValueError: quantile_levels must be non-empty and strictly between 0 and 1, got [0.0, 0.5, 1.0]
+model_id=yhatlabs/ChakraTS-OS-10M adapter=ChakraTSAdapter backend=yhatmodels 0.1.3
+  numpy.float64: OK columns=['q_0.1', 'q_0.5', 'q_0.9'] max_abs_diff_vs_float=0
+  numpy.float32: OK columns=['q_0.10000000149011612', 'q_0.5', 'q_0.8999999761581421'] max_abs_diff_vs_float=0
+  numpy.float32 + include_point: OK columns=['q_0.10000000149011612', 'q_0.5', 'q_0.8999999761581421'] max_abs_diff_vs_float=0
+  float32 array .tolist(): ValueError: ChakraTS only supports quantile levels [0.01, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95,
+  int and float [0, 0.5, 1]: ValueError: ChakraTS only supports quantile levels [0.01, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95,
+model_id=ContinuousIntelligence/ci-proto adapter=CIprotoAdapter backend=continuousintelligence 0.3.0
+  numpy.float64: OK columns=['q_0.1', 'q_0.5', 'q_0.9'] max_abs_diff_vs_float=0
+  numpy.float32: OK columns=['q_0.10000000149011612', 'q_0.5', 'q_0.8999999761581421'] max_abs_diff_vs_float=0
+  numpy.float32 + include_point: OK columns=['q_0.10000000149011612', 'q_0.5', 'q_0.8999999761581421'] max_abs_diff_vs_float=0
+  float32 array .tolist(): ValueError: ci-proto only supports quantile levels [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]. Got 0.10000000149011612. Quantile interpolation is not supported
+  int and float [0, 0.5, 1]: ValueError: ci-proto only supports quantile levels [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]. Got 0. Quantile interpolation is not supported.
+W1213 16:17:30.425000 25580 site-packages\torch\utils\flop_counter.py:113] triton not found; flop counting will not work for triton kernels
+model_id=NX-AI/TiRex-2 adapter=TiRex2Adapter backend=tirex-2 0.5.0
+  numpy.float64: OK columns=['q_0.1', 'q_0.5', 'q_0.9'] max_abs_diff_vs_float=0
+  numpy.float32: OK columns=['q_0.10000000149011612', 'q_0.5', 'q_0.8999999761581421'] max_abs_diff_vs_float=0
+  numpy.float32 + include_point: OK columns=['q_0.10000000149011612', 'q_0.5', 'q_0.8999999761581421'] max_abs_diff_vs_float=0
+  float32 array .tolist(): ValueError: TiRex-2 only supports quantile levels [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]. Got 0.10000000149011612. Quantile interpolation is not supported.
+  int and float [0, 0.5, 1]: ValueError: TiRex-2 only supports quantile levels [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]. Got 0. Quantile interpolation is not supported.

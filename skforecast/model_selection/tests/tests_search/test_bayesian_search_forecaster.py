@@ -23,7 +23,12 @@ from skforecast.exceptions import (
     OneStepAheadValidationWarning
 )
 from skforecast.metrics import mean_absolute_scaled_error, root_mean_squared_scaled_error
-from skforecast.recursive import ForecasterRecursive, ForecasterRecursiveClassifier
+from skforecast.recursive import (
+    ForecasterRecursive,
+    ForecasterRecursiveClassifier,
+    ForecasterRecursiveMultiSeries,
+    ForecasterEquivalentDate
+)
 from skforecast.direct import ForecasterDirect
 from skforecast.model_selection import backtesting_forecaster
 from skforecast.model_selection import bayesian_search_forecaster
@@ -42,6 +47,44 @@ from ..fixtures_model_selection import exog_feature_selection
 
 optuna.logging.set_verbosity(optuna.logging.WARNING)
 tqdm.__init__ = partialmethod(tqdm.__init__, disable=True)  # hide progress bar
+
+
+@pytest.mark.parametrize(
+    "forecaster, err_msg",
+    [
+        (ForecasterRecursiveMultiSeries(estimator=Ridge(), lags=3),
+         "`bayesian_search_forecaster` does not accept a "
+         "`ForecasterRecursiveMultiSeries`. Use "
+         "`bayesian_search_forecaster_multiseries` instead."),
+        (ForecasterEquivalentDate(offset=7),
+         "`bayesian_search_forecaster` does not accept a "
+         "`ForecasterEquivalentDate`, and `ForecasterEquivalentDate` has no "
+         "bayesian search. Use `grid_search_equivalent_date` instead."),
+    ],
+    ids=lambda value: type(value).__name__ if not isinstance(value, str) else ""
+)
+def test_bayesian_search_forecaster_TypeError_when_forecaster_not_accepted(forecaster, err_msg):
+    """
+    Test TypeError is raised before the search when the forecaster is not
+    accepted by bayesian_search_forecaster, naming the function to use.
+    Before, the error of each trial was skipped and the results were empty,
+    and `ForecasterEquivalentDate` was searched although its search function
+    is `grid_search_equivalent_date`.
+    """
+    cv = TimeSeriesFold(steps=3, initial_train_size=len(y) - 12)
+
+    def search_space(trial):
+        return {'alpha': trial.suggest_float('alpha', 0.1, 1)}
+
+    with pytest.raises(TypeError, match=re.escape(err_msg)):
+        bayesian_search_forecaster(
+            forecaster   = forecaster,
+            y            = y,
+            cv           = cv,
+            search_space = search_space,
+            metric       = 'mean_absolute_error',
+            n_trials     = 2
+        )
 
 
 def test_TypeError_bayesian_search_forecaster_when_cv_not_valid():
@@ -1657,8 +1700,11 @@ def test_bayesian_search_forecaster_OneStepAheadFold_when_Pipeline_and_categoric
         assert last_step_params[categorical_param] == expected_param
 
     assert results['categorical']['lags'].map(len).to_list() == [3, 3, 3, 3, 3, 5]
+    # NOTE: The predictions of XGBoost are float32. Since scikit-learn 1.10,
+    # the regression metrics are calculated with the dtype of `y_pred` instead
+    # of float64, so the metric is only exact up to the float32 precision.
     np.testing.assert_allclose(
-        results['categorical']['mean_absolute_error'], expected_metric
+        results['categorical']['mean_absolute_error'], expected_metric, rtol=1e-6
     )
     pd.testing.assert_frame_equal(results['categorical'], results['encoded'])
 

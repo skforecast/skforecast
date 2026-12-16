@@ -2,6 +2,7 @@
 # ==============================================================================
 import re
 import sys
+import pickle
 import types
 import warnings
 import pytest
@@ -207,15 +208,17 @@ def test_TimesFM25Adapter_set_params_ValueError_when_model_id_not_timesfm_2_5():
 
 def test_TimesFM25Adapter_set_params_updates_and_resets_model_when_model_id():
     """
-    Test that set_params updates model_id, resets _model (the weights
-    change) and returns self.
+    Test that set_params updates model_id, resets _model and _compiled_model
+    (the weights change) and returns self.
     """
     adapter = make_adapter()
+    adapter._compiled_model = object()
     assert adapter._model is not None
     result = adapter.set_params(model_id="google/timesfm-2.5-200m-pytorch-v2")
     assert result is adapter
     assert adapter.model_id == "google/timesfm-2.5-200m-pytorch-v2"
     assert adapter._model is None
+    assert adapter._compiled_model is None
 
 
 @pytest.mark.parametrize(
@@ -302,7 +305,8 @@ def test_TimesFM25Adapter_set_params_context_length_does_not_reload_weights(
 
     assert len(loaded) == 1
     assert adapter._model is loaded[0]
-    assert [fc.max_context for fc in adapter._model.compile_calls] == [40, 20]
+    assert [fc.max_context for fc in adapter._compiled_model.compile_calls] == [40, 20]
+    assert adapter._compiled_model.forecast_config.max_context == 20
     assert adapter._recompile_pending is False
 
 
@@ -576,6 +580,46 @@ def test_TimesFM25Adapter_predict_context_length_trims_history():
 
 
 # ==============================================================================
+# Tests TimesFM25Adapter.__getstate__
+# ==============================================================================
+def test_TimesFM25Adapter_pickle_compiles_model_again_after_loading(monkeypatch):
+    """
+    Test that the copy of the model compiled by the adapter is not pickled,
+    and that the adapter compiles the model again on the first predict after
+    loading, with the `context_length` set after the model passed by the user
+    was compiled.
+    """
+    mock_timesfm = types.ModuleType("timesfm")
+    mock_timesfm.ForecastConfig = FakeTimesFM25ForecastConfig
+    monkeypatch.setitem(sys.modules, "timesfm", mock_timesfm)
+
+    adapter = make_adapter(context_length=40)
+    ctx, ctx_exog = prepare_fit_args(y)
+    adapter.fit(context=ctx, context_exog=ctx_exog)
+    adapter.set_params(context_length=20)
+    ctx_p, ctx_exog_p, exog_p = prepare_predict_args(adapter, steps=5)
+    adapter.predict(
+        steps=5, context=ctx_p, context_exog=ctx_exog_p,
+        exog=exog_p, quantiles=None
+    )
+
+    loaded = pickle.loads(pickle.dumps(adapter))
+
+    assert adapter._compiled_model is not None
+    assert loaded._compiled_model is None
+    assert loaded._recompile_pending is True
+
+    ctx_p, ctx_exog_p, exog_p = prepare_predict_args(loaded, steps=5)
+    loaded.predict(
+        steps=5, context=ctx_p, context_exog=ctx_exog_p,
+        exog=exog_p, quantiles=None
+    )
+
+    assert loaded._compiled_model.forecast_config.max_context == 20
+    assert loaded._recompile_pending is False
+
+
+# ==============================================================================
 # Tests TimesFM25Adapter._ensure_compiled
 # ==============================================================================
 def test_TimesFM25Adapter_ensure_compiled_calls_compile_with_actual_steps():
@@ -622,6 +666,8 @@ def test_TimesFM25Adapter_ensure_compiled_calls_compile_with_actual_steps():
 
     assert len(tracking_model.compile_calls) == 1
     assert tracking_model.compile_calls[0].max_horizon == 12
+    assert adapter._compiled_model.forecast_config.max_horizon == 12
+    assert tracking_model.forecast_config is None
 
 
 def test_TimesFM25Adapter_ensure_compiled_noop_when_already_compiled():
@@ -647,48 +693,114 @@ def test_TimesFM25Adapter_ensure_compiled_noop_when_already_compiled():
         model=tracking_model
     )
 
-    adapter._ensure_compiled(steps=12)
-    adapter._ensure_compiled(steps=50)
-    adapter._ensure_compiled(steps=100)
+    assert adapter._ensure_compiled(steps=12) is tracking_model
+    assert adapter._ensure_compiled(steps=50) is tracking_model
+    assert adapter._ensure_compiled(steps=100) is tracking_model
 
     assert tracking_model.compile_calls == 0
+    assert adapter._compiled_model is None
 
 
-def test_TimesFM25Adapter_ensure_compiled_recompiles_preloaded_model_after_set_params(
+def test_TimesFM25Adapter_ensure_compiled_compiles_a_copy_of_preloaded_model_after_set_params(
     monkeypatch
 ):
     """
-    Test that a model passed through the `model` argument and already
-    compiled for a large horizon is kept and recompiled in place once after
-    set_params changes a compilation parameter, with the new values, and
-    that later calls are no-ops again.
+    Test that a model passed through the `model` argument and compiled by
+    the user is used as is, and that, after set_params changes a compilation
+    parameter, the adapter compiles a copy once with the new values (later
+    calls are no-ops again) while the model of the user keeps its own
+    configuration.
     """
     mock_timesfm = types.ModuleType("timesfm")
     mock_timesfm.ForecastConfig = FakeTimesFM25ForecastConfig
     monkeypatch.setitem(sys.modules, "timesfm", mock_timesfm)
 
     user_model = FakeTimesFM25UncompiledModel()
-    user_model.forecast_config = FakeTimesFM25ForecastConfig(
-        max_context=512, max_horizon=100
-    )
+    user_config = FakeTimesFM25ForecastConfig(max_context=512, max_horizon=100)
+    user_model.forecast_config = user_config
     adapter = TimesFM25Adapter(
         model_id="google/timesfm-2.5-200m-pytorch", model=user_model
     )
 
-    adapter._ensure_compiled(steps=12)
+    assert adapter._ensure_compiled(steps=12) is user_model
     assert user_model.compile_calls == []
 
     adapter.set_params(
         context_length=64, forecast_config_kwargs={"normalize_inputs": True}
     )
-    adapter._ensure_compiled(steps=12)
-    adapter._ensure_compiled(steps=12)
+    compiled_model = adapter._ensure_compiled(steps=12)
+    assert adapter._ensure_compiled(steps=12) is compiled_model
 
     assert adapter._model is user_model
-    assert len(user_model.compile_calls) == 1
-    fc = user_model.compile_calls[0]
+    assert compiled_model is adapter._compiled_model
+    assert compiled_model is not user_model
+    assert user_model.forecast_config is user_config
+    assert len(compiled_model.compile_calls) == 1
+    fc = compiled_model.forecast_config
     assert (fc.max_context, fc.max_horizon) == (64, 12)
     assert fc.kwargs == {"normalize_inputs": True}
+
+
+def test_TimesFM25Adapter_predict_adapters_sharing_a_model_do_not_change_each_other(
+    monkeypatch
+):
+    """
+    Test that two adapters that share an uncompiled model and have different
+    `context_length` each compile their own copy once, predict with it when
+    they alternate, and leave the shared model uncompiled.
+    """
+    mock_timesfm = types.ModuleType("timesfm")
+    mock_timesfm.ForecastConfig = FakeTimesFM25ForecastConfig
+    monkeypatch.setitem(sys.modules, "timesfm", mock_timesfm)
+
+    shared_model = FakeTimesFM25UncompiledModel()
+    adapters = [
+        TimesFM25Adapter(
+            model_id="google/timesfm-2.5-200m-pytorch",
+            model=shared_model,
+            context_length=context_length,
+        )
+        for context_length in (64, 32)
+    ]
+    ctx, ctx_exog = prepare_fit_args(y)
+    for _ in range(2):
+        for adapter in adapters:
+            adapter.fit(context=ctx, context_exog=ctx_exog)
+            ctx_p, ctx_exog_p, exog_p = prepare_predict_args(adapter, steps=5)
+            adapter.predict(
+                steps=5, context=ctx_p, context_exog=ctx_exog_p,
+                exog=exog_p, quantiles=None
+            )
+
+    # The shallow copies share the list `compile_calls` of the fake model,
+    # which holds the compilations of both adapters.
+    assert shared_model.forecast_config is None
+    assert shared_model.last_horizon is None
+    assert len(shared_model.compile_calls) == 2
+    for adapter, context_length in zip(adapters, (64, 32)):
+        assert adapter._model is shared_model
+        assert adapter._compiled_model.forecast_config.max_context == context_length
+        assert adapter._compiled_model.last_horizon == 5
+
+
+def test_TimesFM25Adapter_predict_adapter_saved_without_new_attributes():
+    """
+    Test that an adapter saved with a version without `_recompile_pending`
+    and `_compiled_model` (0.27.0) predicts, using the class-level defaults.
+    """
+    adapter = make_adapter()
+    del adapter.__dict__["_recompile_pending"]
+    del adapter.__dict__["_compiled_model"]
+    ctx, ctx_exog = prepare_fit_args(y)
+    adapter.fit(context=ctx, context_exog=ctx_exog)
+    ctx_p, ctx_exog_p, exog_p = prepare_predict_args(adapter, steps=5)
+
+    predictions = adapter.predict(
+        steps=5, context=ctx_p, context_exog=ctx_exog_p,
+        exog=exog_p, quantiles=None
+    )
+
+    assert predictions["sales"].shape == (5, 1)
 
 
 # ==============================================================================
@@ -751,3 +863,39 @@ def test_TimesFM25Adapter_load_model_ImportError_when_timesfm_not_installed():
             del sys.modules["timesfm"]
         else:
             sys.modules["timesfm"] = original
+
+
+# Tests TimesFM25Adapter._load_model with the location of the weights in `model`
+# ==============================================================================
+@pytest.mark.parametrize("location", ["folder", "repository"], ids=lambda x: x)
+def test_TimesFM25Adapter_load_model_loads_the_weights_from_the_location_in_model(
+    monkeypatch, tmp_path, location
+):
+    """
+    Test that _load_model loads the weights from the local folder or the
+    Hugging Face repository passed in `model` instead of `model_id`.
+    """
+    if location == "folder":
+        weights = tmp_path / "weights"
+        weights.mkdir()
+        model = str(weights)
+    else:
+        model = "my-user/my-finetuned-model"
+
+    loaded_from = []
+
+    class FakeTimesFMBase(FakeTimesFM25Model):
+        @classmethod
+        def from_pretrained(cls, source):
+            loaded_from.append(source)
+            return cls()
+
+    mock_timesfm = types.ModuleType("timesfm")
+    mock_timesfm.TimesFM_2p5_200M_torch = FakeTimesFMBase
+    monkeypatch.setitem(sys.modules, "timesfm", mock_timesfm)
+
+    adapter = TimesFM25Adapter("google/timesfm-2.5-200m-pytorch", model=model)
+    adapter._load_model()
+
+    assert loaded_from == [model]
+    assert isinstance(adapter._model, FakeTimesFMBase)

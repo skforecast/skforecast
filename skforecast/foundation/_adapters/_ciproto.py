@@ -45,9 +45,14 @@ class CIprotoAdapter(_AdapterBase):
         HuggingFace model ID, e.g. `"ContinuousIntelligence/ci-proto"`. Must
         start with `"ContinuousIntelligence/ci-proto"`. It is the Hugging Face
         repository the weights are downloaded from.
-    model : object, default None
+    model : object, str, pathlib.Path, default None
         Pre-loaded `continuousintelligence.Forecaster` instance. If `None`,
         the model is loaded lazily on the first call to `predict`.
+        A `str` or `pathlib.Path` is the location of the weights to load
+        lazily instead of those of `model_id`: a local folder (a bundle
+        with `model.ckpt` and `tta.json`) or a Hugging Face repository
+        (`'owner/name'`). `revision` must be `None` with a local folder.
+        **Changed in version 0.28.0:** accepts the location of the weights.
     context_length : int, default 16384
         Maximum number of historical observations to use as context. At fit
         time only the last `context_length` observations are stored. At
@@ -136,8 +141,14 @@ class CIprotoAdapter(_AdapterBase):
     backend_package : str
         Package that provides the backend, as passed to `pip install`.
     default_model_id : str
-        Model ID used by default for this adapter (e.g. by skforecast
-        documentation and tools that need a concrete checkpoint).
+        Model ID that represents this adapter in `list_adapters` and in the
+        tools that need a concrete checkpoint. It is not a default value:
+        `FoundationModel` always requires `model_id`.
+    model_path_sources : tuple
+        Where the backend can load the weights passed in `model` from:
+        `"directory"` (a local folder), `"file"` (a local checkpoint file)
+        and `"hub"` (a Hugging Face repository).
+        `("directory", "hub")` for ci-proto.
     is_fitted : bool
         Whether the adapter has been fitted.
 
@@ -241,6 +252,7 @@ class CIprotoAdapter(_AdapterBase):
     weights_in_hf_cache: bool = True
     backend_package: str = "continuousintelligence>=0.3.0"
     default_model_id: str = "ContinuousIntelligence/ci-proto"
+    model_path_sources: tuple[str, ...] = ("directory", "hub")
 
     _model_id_prefix: str = "ContinuousIntelligence/ci-proto"
 
@@ -261,9 +273,11 @@ class CIprotoAdapter(_AdapterBase):
         model_id : str
             HuggingFace model ID, e.g. `"ContinuousIntelligence/ci-proto"`.
             Must start with `"ContinuousIntelligence/ci-proto"`.
-        model : object, default None
+        model : object, str, pathlib.Path, default None
             Pre-loaded `continuousintelligence.Forecaster` instance. If
             `None`, the model is loaded lazily on the first call to `predict`.
+            A `str` or `pathlib.Path` is the location of the weights to
+            load (see the class docstring).
         context_length : int, default 16384
             Maximum number of historical observations to retain as context.
             At `fit` time only the last `context_length` observations of
@@ -284,7 +298,7 @@ class CIprotoAdapter(_AdapterBase):
         _validate_positive_int("context_length", context_length)
 
         self.model_id       = model_id
-        self._model         = model
+        self._set_model(model)
         self.context_       = None
         self.context_exog_  = None
         self.context_length = context_length
@@ -659,10 +673,11 @@ class CIprotoAdapter(_AdapterBase):
         This method is a no-op when `self._model` is already populated
         (either by a prior call or by the `model` constructor argument). The
         model is imported lazily from `continuousintelligence` and loaded with
-        `load_model(self.model_id, device=..., revision=..., tta_overrides=...)`,
-        which downloads (or loads from the Hugging Face cache) the two
-        checkpoints and the inference settings of the repository given by
-        `model_id`, resolving `self.device` to a concrete device name first.
+        `load_model(source, device=..., revision=..., tta_overrides=...)`,
+        where `source` is the location passed in `model` or, if there is
+        none, `model_id`. It downloads (or loads from the Hugging Face cache
+        or the local folder) the two checkpoints and the inference settings,
+        resolving `self.device` to a concrete device name first.
         continuousintelligence only runs on CPU and CUDA, so MPS falls back to
         CPU with a warning. On CPU, `tta_overrides` turns off the `bfloat16`
         setting published with the weights (see the Notes of the class); on
@@ -698,7 +713,7 @@ class CIprotoAdapter(_AdapterBase):
         # `bfloat16`, which on CPU is about ten times slower than single
         # precision, so on CPU that setting is turned off.
         self._model = load_model(
-            self.model_id,
+            self._weights_source(),
             device        = device,
             revision      = self.revision,
             tta_overrides = {"bfloat16": False} if device == "cpu" else None,

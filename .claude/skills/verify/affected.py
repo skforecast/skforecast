@@ -138,7 +138,11 @@ def worktree_tree(root):
     with tempfile.TemporaryDirectory() as tmp:
         tmp_index = os.path.join(tmp, "index")
         if index and os.path.exists(index):
-            shutil.copyfile(index, tmp_index)  # Reuses the cached file stats.
+            # Reuses the cached file stats. copy2 keeps the modification time
+            # of the index, which git compares with that of each file to tell
+            # when those stats cannot be trusted (a file rewritten with the same
+            # size in the same second as its entry).
+            shutil.copy2(index, tmp_index)
         env = {**os.environ, "GIT_INDEX_FILE": tmp_index}
         if git(["add", "-A"], root, env) is None:
             return None

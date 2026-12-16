@@ -1011,3 +1011,30 @@ def test_ForecasterFoundation_Timestral_predict_interval_supported_levels(
     np.testing.assert_array_almost_equal(result["pred"].to_numpy(), [0.5] * 3)
     np.testing.assert_array_almost_equal(result["lower_bound"].to_numpy(), [expected[0]] * 3)
     np.testing.assert_array_almost_equal(result["upper_bound"].to_numpy(), [expected[1]] * 3)
+
+
+# Tests TimestralAdapter._load_model with the location of the weights in `model`
+# ==============================================================================
+@pytest.mark.parametrize("location", ["folder", "repository"], ids=lambda x: x)
+def test_TimestralAdapter_load_model_loads_the_weights_from_the_location_in_model(
+    monkeypatch, tmp_path, location
+):
+    """
+    Test that _load_model loads the weights from the local folder or the
+    Hugging Face repository passed in `model` instead of `model_id`.
+    """
+    if location == "folder":
+        weights = tmp_path / "weights"
+        weights.mkdir()
+        model = str(weights)
+    else:
+        model = "my-user/my-finetuned-model"
+
+    monkeypatch.setitem(sys.modules, "timestral", _mock_timestral_module())
+
+    adapter = TimestralAdapter("mistralai/Timestral-5M", model=model, device="cpu")
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", category=LicenseWarning)
+        adapter._load_model()
+
+    assert _RecordingForecaster.last_args == (model, "cpu", {})

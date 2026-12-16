@@ -69,7 +69,8 @@ selected_lags, selected_window_features, selected_exog, selected_calendar_featur
     verbose=True,
 )
 
-# Apply selected lags to the same forecaster (simplest approach)
+# Apply selected lags to the same forecaster (simplest approach). `set_lags`
+# leaves the forecaster not fitted: call `fit` again before predicting.
 forecaster.set_lags(selected_lags)
 
 # selected_window_features is a list of names (strings), not the RollingFeatures
@@ -159,7 +160,7 @@ selected_lags, selected_wf, selected_exog, selected_cal = select_features(
 
 1. **Using the wrong selector**: RFECV works best for recursive feature elimination. For faster selection, use `SelectFromModel`.
 2. **Too small subsample**: If `subsample` is too small, selection may be unreliable. Use at least 0.3.
-3. **Not updating forecaster**: After selection, update the forecaster with `forecaster.set_lags(selected_lags)` — the original is not modified in place by `select_features`.
+3. **Not updating forecaster**: After selection, update the forecaster with `forecaster.set_lags(selected_lags)` — the original is not modified in place by `select_features`. Then fit it again: `set_lags` leaves it not fitted.
 4. **Running on full dataset**: Always run on training data only (`y_train`, `exog_train`).
 5. **Confusing `selected_window_features` with `RollingFeatures`**: The returned `selected_window_features` is a list of **feature name strings** (e.g. `['roll_mean_7', 'roll_std_14']`), not the `RollingFeatures` object itself. Create a new `RollingFeatures` with only the selected statistics and window sizes (e.g. `RollingFeatures(stats=['mean', 'std'], window_sizes=[7, 14])`). If none was selected, set `window_features=None`: `RollingFeatures(stats=[])` raises a `ValueError`.
 6. **Using `TimeSeriesSplit` as the `cv` of the selector**: The records are sampled without replacement and passed to the selector in random order, so its folds are random (an integer `cv` gives the same folds as `KFold(shuffle=True)`, with the records of every series spread over the folds in multi-series). A `TimeSeriesSplit` gives no temporal validation and raises a warning. Validate the selection with backtesting.
