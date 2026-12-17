@@ -342,8 +342,8 @@ user_guides/drift-detection.ipynb:
 user_guides/skforecast-in-GPU.ipynb:
   title: Time series forecasting on GPU
   description: >-
-    Time series forecasting on GPU in Python: train skforecast models faster
-    with XGBoost, LightGBM, CatBoost and RAPIDS cuML on CUDA devices.
+    Time series forecasting on GPU in Python: use skforecast with XGBoost,
+    LightGBM, CatBoost and RAPIDS cuML, and see when a GPU beats the CPU.
 
 user_guides/plotting.ipynb:
   title: Plotting forecasts and residuals
