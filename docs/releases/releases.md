@@ -321,7 +321,7 @@ The main changes in this release are:
 
 *Input validation*
 
-+ NumPy integers and floats, such as `np.int64` or `np.float32`, are now accepted where a Python `int` or `float` was required: `y_true` of <code>[crps_from_predictions]</code> and <code>[crps_from_quantiles]</code>, `alpha` of <code>[winkler_score]</code>, a float `interval` of `predict_interval` and of the backtesting functions, and `steps` of <code>[ForecasterDirect]</code>, <code>[ForecasterDirectMultiVariate]</code> and <code>[create_and_compile_model]</code>. They raised a `TypeError` or a `ValueError`. Thanks to [miraclechukwuma](https://github.com/miraclechukwuma) for this contribution. ([#1579](https://github.com/skforecast/skforecast/issues/1579), [#1617](https://github.com/skforecast/skforecast/pull/1617))
++ NumPy integers and floats, such as `np.int64` or `np.float32`, are now accepted where a Python `int` or `float` was required: `y_true` of <code>[crps_from_predictions]</code> and <code>[crps_from_quantiles]</code>, `alpha` of <code>[winkler_score]</code>, a float `interval` of `predict_interval` and of the backtesting functions, and `steps` of <code>[ForecasterDirect]</code>, <code>[ForecasterDirectMultiVariate]</code> and <code>[create_and_compile_model]</code>. They raised a `TypeError` or a `ValueError`. Thanks to [miraclechukwuma](https://github.com/miraclechukwuma) for this contribution. ([#1579](https://github.com/skforecast/skforecast/issues/1579), [#1617](https://github.com/skforecast/skforecast/pull/1617), [#1619](https://github.com/skforecast/skforecast/pull/1619))
 
 
 ## 0.27.0 <small>Nov 11, 2026</small> { id="0.27.0" }
