@@ -161,7 +161,7 @@ The main changes in this release are:
 
 + The [Introduction to forecasting](../introduction-forecasting/introduction-forecasting.md) page and the first sections of the [Backtesting](../user_guides/backtesting.ipynb) user guide have been revised, with a new comparison of the refit strategies. Four new animations explain the table of lags, recursive and direct forecasting, and exogenous variables. ([#1577](https://github.com/skforecast/skforecast/pull/1577), [#1584](https://github.com/skforecast/skforecast/pull/1584))
 
-+ The user guide [Skforecast in GPU](../user_guides/skforecast-in-GPU.ipynb) has new results on a laptop GPU, compared with a CPU that uses all its physical cores, and explains from how many observations a GPU trained faster with each library.
++ The user guide [Skforecast in GPU](../user_guides/skforecast-in-GPU.ipynb) has new results on a laptop GPU, compared with a CPU that uses all its physical cores, and explains from how many observations a GPU trained faster with each library. ([#1624](https://github.com/skforecast/skforecast/pull/1624))
 
 
 **Fixed**
