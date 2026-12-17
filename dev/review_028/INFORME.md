@@ -4,6 +4,9 @@ Revisión independiente de todo lo que cambia de `origin/0.27.x` a `origin/0.28.
 `dev/` (commit `6d99b88`, 2026-11-20/21): 171 ficheros, de ellos 23 del paquete
 (+1876 / −432 líneas) y 98 de tests. Cierra REVIEW-post-1516 del roadmap. Las filas que abre
 están en `dev/ROADMAP.md` (abreviatura REV28) y sus scripts en [`repro/`](repro/).
+Los scripts de los hallazgos ya cerrados (`load_pytz.py`, `njobs_auto_first_fold.py`,
+`njobs_temp_folder.py`, `rnn_custom_loss.py` y `splitter_long_phase.py`) y el resumen para el
+equipo (`CAMBIOS_028.md`) se borraron el 2026-12-17: se leen con `git show v0.28.0:dev/review_028/<ruta>`.
 
 ## Método
 
@@ -344,4 +347,4 @@ Desde `dev/review_028/repro/`. Los ficheros que pasan de un entorno a otro van a
 `$REVIEW028_OUT` (por defecto, una carpeta en el directorio temporal del sistema, nunca dentro
 del repositorio). Para ejecutar la 0.27.x: `git worktree add --detach <ruta> origin/0.27.x` y
 `PYTHONPATH=<ruta> python script.py`, en un entorno con pandas 2.3 (la 0.27 no admite pandas 3).
-`rnn_old_pickle.py` y `rnn_custom_loss.py` necesitan keras y torch (`KERAS_BACKEND=torch`).
+`rnn_old_pickle.py` necesita keras y torch (`KERAS_BACKEND=torch`).

@@ -44,7 +44,7 @@ Base de la revisión: rama `docs/foundation-adapters-review` desde `origin/0.27.
 | TabICLAdapter | tabicl 2.2.0 [probado] | 2.2.0 (2026-09-02); 2 commits en main sin publicar (c91f00d, d83091b) [probado] | `jingang/TabICL`, sin cambios de ficheros desde 2026-02-12 [probado] | mínimo real 2.0.3 (TAB-F2) [probado]; D20 recomienda >=2.2.0 |
 | NoriAdapter | synthefy-nori 0.23.0 [probado] | 0.23.0 (2026-11-04) [documentado] | `Synthefy/Nori` (6M, 48.2 MB) y `Synthefy/Nori-1-5` (sha 79afc5a, 2026-10-20, 83.2 MB, apache-2.0, no gated, `min_synthefy_nori_version` 0.22.0 en su `config.json`) [probado] | torch>=2.8,<2.14, numpy>=2.0 (NORI-F16) [documentado] |
 
-Evidencia: tabla resumen y secciones 3.x de `evidence/diagnosis_report.md`; `evidence/moirai/pypi_uni2ts.log`, `evidence/tsicl/pypi_info.log`, `evidence/nori/pypi_info.log`, `evidence/tabpfn/pypi_tabpfn-time-series.log`, `evidence/nori/hub_info.log`, `evidence/tabpfn/hub_info.log`.
+Evidencia (la de `evidence/tsicl/`, borrada, se lee con `git show v0.28.0:dev/foundation_adapters_review/<ruta>`): tabla resumen y secciones 3.x de `evidence/diagnosis_report.md`; `evidence/moirai/pypi_uni2ts.log`, `evidence/tsicl/pypi_info.log`, `evidence/nori/pypi_info.log`, `evidence/tabpfn/pypi_tabpfn-time-series.log`, `evidence/nori/hub_info.log`, `evidence/tabpfn/hub_info.log`.
 
 ### 1.2 Línea base del CI de compatibilidad
 

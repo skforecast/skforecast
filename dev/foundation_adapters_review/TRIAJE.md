@@ -197,8 +197,8 @@ Otras referencias desfasadas del plan 02:
 
 ## 3. Plan 03: TS-ICL
 
-> **Revisado a fondo el 2026-12-09**: [03_tsicl.md](03_tsicl.md) está reescrito y es la
-> referencia. Qué salió al repetir la evidencia con `tsicl` 0.3.0:
+> **Revisado a fondo el 2026-12-09 y hecho en #1589**: la referencia es `03_tsicl.md`, borrado
+> (`git show v0.28.0:dev/foundation_adapters_review/03_tsicl.md`). Qué salió al repetir la evidencia con `tsicl` 0.3.0:
 >
 > - TSI-P1 (D29): retirada. Con 0.3.0, una serie junto a otra más corta da lo mismo que
 >   sola, y el efecto de un NaN en la exog de otra serie no se reproduce (la issue upstream
