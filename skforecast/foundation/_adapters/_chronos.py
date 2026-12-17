@@ -470,13 +470,26 @@ class ChronosAdapter(_AdapterBase):
         _check_backend_version(type(self))
 
         kwargs: dict[str, Any] = {}
-        kwargs["device_map"] = self.device_map
+        kwargs["device_map"] = self._resolve_device_map()
         if self.torch_dtype is not None:
             kwargs["torch_dtype"] = self.torch_dtype
         
         self._model = BaseChronosPipeline.from_pretrained(
             self._weights_source(), **kwargs
         )
+
+    def _resolve_device_map(self) -> str:
+        """
+        Return the `device_map` with which the pipeline is loaded.
+
+        Returns
+        -------
+        device_map : str
+            `self.device_map`, unchanged.
+
+        """
+
+        return self.device_map
 
     @staticmethod
     def _to_covariate_array(col_data: Any) -> np.ndarray:

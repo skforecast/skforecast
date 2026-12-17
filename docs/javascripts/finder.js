@@ -236,11 +236,11 @@
     /* Each model has a color, the one of the home page: it marks its card, its
        name in the headline and its section of the script. */
     function modelKey(text) {
-      return /LightGBM|classifier/.test(text) ? "lgbm" : /Chronos/.test(text) ? "chronos"
+      return /LightGBM|classifier/.test(text) ? "lgbm" : text.indexOf(D.model) >= 0 ? "chronos"
         : /ARIMA/.test(text) ? "arima" : "base";
     }
     function colorModels(html) {
-      return html.replace(/LightGBM|Chronos-2|ARIMA/g, function (name) {
+      return html.replace(new RegExp("LightGBM|ARIMA|" + D.model, "g"), function (name) {
         return '<span class="skf-m-' + modelKey(name) + '">' + name + "</span>";
       });
     }

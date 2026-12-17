@@ -1,0 +1,17 @@
+{
+  "date": "2026-12-11",
+  "python": "3.14.3",
+  "platform": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+  "processor": "arm",
+  "cpu_count": 10,
+  "memory_gb": 17,
+  "skforecast": "0.28.0",
+  "numpy": "2.5.5",
+  "pandas": "3.1.2",
+  "torch": "2.15.0",
+  "chronos-forecasting": "2.3.2",
+  "timesfm": "3.0.1",
+  "tabicl": "2.2.0",
+  "max_memory_gb": 12.0,
+  "max_seconds": 1800.0
+}

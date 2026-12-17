@@ -1,0 +1,11 @@
+case,window,model,context,exog,n_series,n_test,steps,mase,sql,seconds,memory_gb
+bike_sharing_hourly,,autogluon/chronos-2-synth,default,True,1,672,24,0.49153784425811087,0.3850912249482458,10.43,2.02
+vic_electricity_daily,,autogluon/chronos-2-synth,default,True,1,168,28,0.41157359945140115,0.32346760477543673,1.11,2.5
+bike_sharing_daily,,autogluon/chronos-2-synth,default,True,1,168,28,1.298752141902988,1.049927651004235,1.2,2.53
+bdg2_buildings_energy,,autogluon/chronos-2-synth,default,True,40,168,28,1.4794741462942,1.1892070671307813,2.88,2.55
+h2o_exog_monthly,,autogluon/chronos-2-synth,default,True,1,36,12,0.4891768423213847,0.38411353124641967,0.81,2.44
+bdg2_one_building,,autogluon/chronos-2-synth,default,True,1,168,28,1.68141146733804,1.3728747053099342,0.93,2.56
+m5_store_daily,,autogluon/chronos-2-synth,default,True,1,168,28,0.4054760288841336,0.32485186469947147,1.21,2.58
+turbine_hourly,,autogluon/chronos-2-synth,default,True,1,672,24,3.099299367649571,2.5381117124198376,10.25,2.59
+air_quality_pm25_hourly,,autogluon/chronos-2-synth,default,True,1,672,24,2.490645923393422,1.9537003470591265,8.94,2.59
+m5_10_stores,,autogluon/chronos-2-synth,default,True,10,168,28,0.5812685486353638,0.45739123216911226,2.37,2.61

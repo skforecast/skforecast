@@ -26,7 +26,7 @@ docs/
 tools/docs/home_page/
 ├── README.md                          # This file
 ├── generate_home_data.py              # Writes docs/overrides/partials/home-data.json
-├── select_model_configs.py            # Chooses the LightGBM settings and ARIMA exogenous variables
+├── select_model_configs.py            # Chooses the LightGBM settings
 ├── make_social_card.mjs               # Writes docs/img/social-card-home.png and the README image
 └── social_card.html                   # Layout of the social preview card
 ```
@@ -82,8 +82,8 @@ compare):
 | Test period | The last 56 days of the dataset (2014-11-06 to 2014-12-31) |
 | Backtesting | 2 folds of 28 days, `refit=False` |
 | LightGBM | `ForecasterRecursive`, settings chosen on the 56 days before the test period |
-| Chronos-2 | `autogluon/chronos-2-small`, zero-shot, temperature and holidays as covariates |
-| ARIMA | `Arima(order=None, seasonal_order=None, m=7)`, exogenous variables chosen on the validation period |
+| Chronos-3 | `amazon/chronos-3-small`, zero-shot, temperature and holidays as covariates |
+| ARIMA | `Arima(order=None, seasonal_order=None, m=7)`, order selected automatically |
 | Intervals | 80% (`interval=[0.1, 0.9]`). LightGBM: bootstrapping with out-of-sample residuals |
 
 **Global models wall**: 36 series picked at random (seed 123) from the 304
@@ -94,11 +94,12 @@ Design decisions, so that the comparison stays honest:
 
 - The test period is fixed as the last 56 days, never chosen to favor a model.
 - The three models receive the same exogenous variables.
-- The LightGBM configuration and the subset of exogenous variables of ARIMA are
-  chosen on a validation period before the test period
-  (`select_model_configs.py`), never on the test period. On the current data,
-  the validation picks all three variables for ARIMA, the same set the other
-  two models use.
+- The LightGBM configuration is chosen on a validation period before the test
+  period (`select_model_configs.py`), never on the test period. Chronos-3 is
+  zero-shot and ARIMA selects its order automatically.
+- The data is rounded to 6 decimals: the last digits of the daily mean
+  temperature depend on the pandas version, and they were enough to move the
+  MAE of LightGBM from 5.3 to 5.5.
 - ARIMA with exogenous variables needs the fix of `skforecast.stats.Arima`
   released after 0.25.0. Earlier releases return wrong coefficients, and wrong
   predictions, when `exog` is used together with the intercept or with more
@@ -120,7 +121,7 @@ pages with the `url` filter and their `.html` path (the site uses
 
 Needed when the datasets, the models or the API shown on the page change. The
 script needs `lightgbm` and `chronos-forecasting`. The first run downloads
-Chronos-2 from HuggingFace.
+Chronos-3 from HuggingFace.
 
 Run the scripts from the repository root with `PYTHONPATH=.`, so they use the
 skforecast of the working tree. Run as `python tools/docs/home_page/<script>.py`,
@@ -138,18 +139,15 @@ width of each model. The scoreboard of the animation reads the MAE from the
 JSON, but the texts that describe the models (chips, note under the stage, code
 snippets in `home.js`) are written by hand: review them if the results change.
 
-### Choose the model settings again
+### Choose the LightGBM settings again
 
 ```bash
 PYTHONPATH=. python tools/docs/home_page/select_model_configs.py            # validation period
 PYTHONPATH=. python tools/docs/home_page/select_model_configs.py --windows  # also other test windows
 ```
 
-Copy the selected LightGBM configuration into `lightgbm_forecaster()` and the
-selected exogenous variables into `EXOG_COLUMNS` in `generate_home_data.py`,
-then regenerate the data. If ARIMA ends up with a different subset than the
-other models, give it its own list and update the chip and the note of the
-stage in `home.html`. `--windows` repeats the
+Copy the selected configuration into `lightgbm_forecaster()` in
+`generate_home_data.py`, then regenerate the data. `--windows` repeats the
 comparison on other periods, to check that the ranking is not specific to the
 period shown.
 

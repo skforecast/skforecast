@@ -2,17 +2,18 @@
 
 Read this file with `adapters-common.md`, which applies to every adapter: tunable parameters and model reload cost, handling of exog, NaN and batches of series.
 
-- **`model_id` prefix**: `amazon/chronos-3`. Five sizes: `amazon/chronos-3-tiny` (25M parameters, 50 MB), `-mini` (46M, 93 MB), `-small` (156M, 311 MB), `-base` (473M, 947 MB) and `-large` (1.5B, 3.0 GB). `amazon/chronos-3` is an alias of `amazon/chronos-3-base`. All Apache-2.0, not gated
-- **`allow_exog`**: `True` (past and future covariates, numeric and categorical)
-- **`supports_past_only_covariates`**: `True`
-- **`supports_heterogeneous_covariates`**: `False` (the pipeline needs the same covariate names in every series of a call, so `FoundationModel` calls it once per group of series with the same exog columns)
+- **`model_id`**: starts with `amazon/chronos-3`. Five sizes: `amazon/chronos-3-tiny` (25M parameters), `-mini` (46M), `-small` (156M), `-base` (473M) and `-large` (1.5B). `amazon/chronos-3` is an alias of `amazon/chronos-3-base`. All Apache-2.0, not gated
+- **Covariates**: past and future, numeric and categorical (`allow_exog=True`, `supports_past_only_covariates=True`)
+- **Missing values**: NaN in the series and in the covariates are treated as missing values
+- **Series with different covariates**: forecast in separate calls (`supports_heterogeneous_covariates=False`; the backend needs the same covariates in every series of a call, so `FoundationModel` calls it once per group of series with the same exog columns). Adding the missing columns filled with NaN is not equivalent: in tests with three series, two all-NaN columns moved the forecast of a series by 8 to 19 percent of its scale
+- **Series in a batch**: the forecast of a series does not depend on the others (differences of float32 rounding), except with `cross_learning=True`, which shares information between the series of a call
 - **Quantiles**: any value in `(0, 1)`. The model is trained on levels from `0.001` to `0.999`: a level outside that range returns the nearest of the two
 - **Point forecast**: median (quantile `0.5`)
 - **Backend**: `pip install "chronos-forecasting>=3.0"` (it requires `torch>=2.7` and `transformers>=5.0`). With an older `chronos-forecasting`, the model is created and fitted, and the first `predict` raises an `ImportError` that asks to upgrade. Chronos-2 (`ChronosAdapter`) works with 2.x and with 3.x
 
 | Parameter        | Type        | Default  | Description                                                                    |
 |------------------|-------------|----------|--------------------------------------------------------------------------------|
-| `model_id`       | str         | required | HuggingFace model ID (e.g. `amazon/chronos-3-tiny`).                           |
+| `model_id`       | str         | required | HuggingFace model ID (e.g. `amazon/chronos-3-small`).                          |
 | `model`          | object, str | `None`   | Pre-loaded `Chronos3Pipeline` (the object returned by `BaseChronosPipeline.from_pretrained`). Or the location of the weights: a local folder or a Hugging Face repository `'owner/name'`. If `None`, loaded lazily on first `predict`. |
 | `context_length` | int         | `32768`  | Max historical observations kept as context. 32768 is the maximum of the model; with a larger value the backend keeps the last 32768 without a warning. |
 | `predict_kwargs` | dict        | `None`   | Extra kwargs forwarded to the pipeline's `predict_quantiles`, which passes them to its `predict` (e.g. `batch_size`, `snap_integers`). |
@@ -39,7 +40,7 @@ The parameters are those of `ChronosAdapter`, without the deprecated `pipeline`.
 
 ```python
 estimator = FoundationModel(
-    "amazon/chronos-3-tiny",
+    "amazon/chronos-3-small",
     predict_kwargs={"snap_integers": False, "clip_nonnegative": False},
 )
 ```
@@ -57,7 +58,7 @@ estimator = FoundationModel(
 ```python
 from skforecast.foundation import FoundationModel, ForecasterFoundation
 
-estimator = FoundationModel("amazon/chronos-3-tiny", cross_learning=True)
+estimator = FoundationModel("amazon/chronos-3-small", cross_learning=True)
 forecaster = ForecasterFoundation(estimator=estimator)
 forecaster.fit(series=series, exog=exog)          # past and future covariates
 predictions = forecaster.predict_interval(

@@ -2,7 +2,7 @@
 name: foundation-forecasting
 description: >
   Forecasts time series zero-shot with pre-trained foundation models
-  (Amazon Chronos-2 and Chronos-3, Google TimesFM 2.5/3.0, Salesforce Moirai-2, Soda-INRIA TabICL,
+  (Amazon Chronos-2 and Chronos-3, Google TimesFM 2.5/3.0, Salesforce Moirai 2.0, Soda-INRIA TabICL,
   Prior Labs TabPFN-TS, The Forecasting Company T0, EDF Lab TS-ICL, Synthefy Nori,
   Mistral AI Timestral, NX-AI TiRex-2, H2O.ai TimeH2O, YHat Labs ChakraTS,
   Continuous Intelligence ci-proto) via ForecasterFoundation and
@@ -57,10 +57,9 @@ Scan before writing code. Each row lists a rule, the symptom when it is broken, 
 Foundation model backends are **not** bundled with skforecast. Install only the backend(s) you need:
 
 ```bash
-pip install chronos-forecasting    # For Chronos-2
-pip install "chronos-forecasting>=3.0"  # For Chronos-3 (also valid for Chronos-2)
+pip install "chronos-forecasting>=3.0"  # For Chronos-2 and Chronos-3
 pip install "timesfm[torch]"       # For TimesFM 2.5 and 3.0
-pip install uni2ts "pandas>=2.3"  # For Moirai-2
+pip install uni2ts "pandas>=2.3"  # For Moirai 2.0
 pip install "numpy>=2" "scipy>=1.13"  # After uni2ts, which downgrades them (ignore the pip conflict message)
 pip install "tabicl[forecast]"     # For TabICL
 pip install "tabpfn-time-series>=1.3"  # For TabPFN-TS
@@ -76,7 +75,7 @@ pip install "continuousintelligence>=0.3.0"  # For ci-proto
 
 Models are downloaded from HuggingFace on first use.
 
-The backends of Moirai-2 and TabPFN-TS depend on `gluonts`, which requires pandas 2: installing them in an environment with pandas 3 downgrades it to pandas 2.3.
+The backends of Moirai 2.0 and TabPFN-TS depend on `gluonts`, which requires pandas 2: installing them in an environment with pandas 3 downgrades it to pandas 2.3.
 
 ## Quick Start (single series)
 
@@ -89,9 +88,9 @@ data = pd.read_csv('data.csv', index_col='date', parse_dates=True).asfreq('h')
 
 # 1. Configure a foundation model (adapter is resolved from model_id)
 model = FoundationModel(
-    model_id='autogluon/chronos-2-small',
+    model_id='amazon/chronos-3-small',
     context_length=2048,      # Adapter-specific default: see Choosing a Model
-    device_map='auto',        # 'auto' picks CUDA > MPS > CPU
+    device_map='auto',        # 'auto' picks the best device it supports
 )
 
 # 2. Wrap it in ForecasterFoundation for the skforecast API
@@ -113,8 +112,9 @@ The series do not need to be aligned: they can have different lengths and
 time spans, a different subset of exog columns each, and NaN values. Each series
 is forecast from its own context and horizon, so no padding or imputation is
 required before `fit`. See the user guide
-[Foundation models with heterogeneous series](https://skforecast.org/latest/user_guides/foundation-forecasting-with-heterogeneous-series.html)
-for the per-backend rules.
+[Foundation models with series of different lengths, exogenous variables and missing values](https://skforecast.org/latest/user_guides/foundation-forecasting-with-heterogeneous-series.html)
+for a worked example, and "Missing values" and "Series in a batch" in the reference
+of each adapter for what depends on the model.
 
 ```python
 # series: wide DataFrame — each column is one series
@@ -143,7 +143,7 @@ Declare the columns whose future values are not known in advance in `past_only_e
 ```python
 # 'promo' is known in advance, 'competitor_sales' only up to today
 model = FoundationModel(
-    model_id='autogluon/chronos-2-small',
+    model_id='amazon/chronos-3-small',
     past_only_exog=['competitor_sales'],
 )
 forecaster = ForecasterFoundation(estimator=model)
@@ -184,8 +184,8 @@ outside the interval of a skewed distribution.
 
 | Model (`model_id` prefix) | Exog | Quantiles | Commercial use | Default context | Best for | Reference |
 |---|---|---|---|---:|---|---|
-| `autogluon/chronos-2-*` (Amazon) | past, future, categorical | any | - | 8192 | General-purpose, cross-series info | [chronos](references/adapter-chronos.md) |
-| `amazon/chronos-3-*` (Amazon) | past, future, categorical | any | - | 32768 | Long context, five sizes from 25M to 1.5B parameters, integer and non-negative forecasts for count series | [chronos3](references/adapter-chronos3.md) |
+| `autogluon/chronos-2-*` (Amazon) | past, future, categorical | any | - | 8192 | Small checkpoint (28M parameters), fine-tuning | [chronos](references/adapter-chronos.md) |
+| `amazon/chronos-3-*` (Amazon) | past, future, categorical | any | - | 32768 | General-purpose, long context, five sizes from 25M to 1.5B parameters, integer and non-negative forecasts for count series | [chronos3](references/adapter-chronos3.md) |
 | `google/timesfm-2.5-*` (Google) | No | deciles | - | 512 | Long-horizon point/quantile forecasts | [timesfm25](references/adapter-timesfm25.md) |
 | `google/timesfm-3.0-*` (Google) | past, future | deciles | Restricted | 2048 | Long-horizon point/quantile forecasts | [timesfm3](references/adapter-timesfm3.md) |
 | `Salesforce/moirai-2.0-*` (Salesforce) | No | deciles | Restricted | 2048 | Multivariate pretraining, probabilistic forecasts | [moirai](references/adapter-moirai.md) |
@@ -204,7 +204,7 @@ The adapter is resolved automatically from the `model_id` prefix, so there is no
 
 Each model has its own reference file (last column). Read the one of the model in use together with [references/adapters-common.md](references/adapters-common.md), which applies to every adapter.
 
-For a first comparison, use `autogluon/chronos-2-small`: Apache-2.0, small enough for a CPU and the model measured against LightGBM in the `choosing-a-forecaster` skill. The other models are not part of that measurement.
+For a first comparison, use `amazon/chronos-3-small`: Apache-2.0, small enough for a CPU and the model measured against LightGBM in the `choosing-a-forecaster` skill. The other models are not part of that measurement: the [benchmark of foundation models](https://skforecast.org/latest/user_guides/foundation-models-benchmark.html) compares the error and the time of all of them.
 
 To check what a model supports before installing its backend or loading its weights, use `get_model_info` (one `model_id`) or `list_adapters` (one entry per adapter, or a DataFrame with `as_frame=True`). Both return a frozen `FoundationModelInfo` read from the adapter classes, so it always matches the installed skforecast version; prefer it over hard-coding the table above.
 
@@ -317,11 +317,11 @@ automatically to the last `context_length` observations.
 
 1. **Expecting `fit()` to train the model**: it only stores context. The weights come from HuggingFace.
 2. **Index without frequency**: call `series.asfreq('h')` (or similar) before `fit` — skforecast requires a frequency.
-3. **Passing `exog` to an adapter that ignores it** (TimesFM 2.5, Moirai-2): ignored with an `IgnoredArgumentWarning`. Check the column "Exog" in [Choosing a Model](#choosing-a-model).
+3. **Passing `exog` to an adapter that ignores it** (TimesFM 2.5, Moirai 2.0): ignored with an `IgnoredArgumentWarning`. Check the column "Exog" in [Choosing a Model](#choosing-a-model).
 4. **Requesting unsupported quantiles**: only the adapters with `any` in the column "Quantiles" accept arbitrary levels; the others raise a `ValueError` outside their fixed levels.
 5. **Large model downloads**: first call can be slow; consider using smaller variants (`*-small`) for experimentation.
 6. **Forgetting to install the backend**: each foundation model requires its own library (see [Installation](#installation)). Install only the one(s) you need.
-7. **Tuning a parameter that forces a model reload**: `model_id` and device/dtype arguments reload the model on every trial, and `context_length` does the same on TabICL and TabPFN-TS (TimesFM 2.5 and Moirai-2 keep the loaded weights; TimesFM 3.0 is unaffected). Full matrix: [references/adapters-common.md](references/adapters-common.md).
+7. **Tuning a parameter that forces a model reload**: `model_id` and device/dtype arguments reload the model on every trial, and `context_length` does the same on TabICL and TabPFN-TS (TimesFM 2.5 and Moirai 2.0 keep the loaded weights; TimesFM 3.0 is unaffected). Full matrix: [references/adapters-common.md](references/adapters-common.md).
 8. **Passing categorical covariates to an adapter that does not accept them**: only the adapters with `categorical` in the column "Exog" take non-numeric columns natively; the others need numeric covariates (most raise a `ValueError` otherwise). `ForecasterFoundation` has no `transformer_exog`, so encode categoricals as numbers in `exog` before passing it to `fit` and `predict`.
 9. **Passing a future `exog` column that was not in the historical exog** (`fit` without that column, or `context` without `context_exog`): `ValueError` on every adapter. Pass the same columns to `fit` (or `context_exog`) and to `predict`.
 10. **Not declaring the exog columns that are not known in advance**: predicting without their future values issues a `MissingExogWarning`, and a backtest gives their future values to the model, so its metric is too optimistic. Declare them in `past_only_exog` of `FoundationModel`. Only the adapters with `past` in the column "Exog" use them; the others ignore them (`IgnoredArgumentWarning` when they are declared) and the forecast is the same as without those columns.
@@ -335,4 +335,4 @@ automatically to the last `context_length` observations.
 - One file per adapter, linked in the column "Reference" of the table in [Choosing a Model](#choosing-a-model): `references/adapter-<name>.md`, where `<name>` is the adapter class name without the `Adapter` suffix, in lowercase (`ChronosAdapter`: `adapter-chronos.md`). It holds the `model_id` prefix, capabilities, quantiles, backend, constructor parameters, known issues, cost and license terms of that adapter. Read only the file of the adapter in use.
 - [references/adapters-common.md](references/adapters-common.md): what applies to every adapter (tunable parameters and model reload cost, how exog, NaN and batches of series are handled, and how exog columns are validated at predict time). Read it together with the adapter file.
 
-See the user guide [Foundation models with heterogeneous series](https://skforecast.org/latest/user_guides/foundation-forecasting-with-heterogeneous-series.html) for a worked example with series of different lengths, different exog columns and NaN, and for the table of what each backend requires and tolerates.
+See the user guide [Foundation models with series of different lengths, exogenous variables and missing values](https://skforecast.org/latest/user_guides/foundation-forecasting-with-heterogeneous-series.html) for a worked example in `predict` and backtesting, and for the errors and warnings related to this kind of data.

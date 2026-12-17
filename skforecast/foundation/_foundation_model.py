@@ -53,7 +53,7 @@ class FoundationModel:
     Scikit-learn compatible interface for foundation time-series models.
 
     Currently supports Amazon Chronos-2 and Chronos-3, Google TimesFM 2.5 and
-    3.0, Salesforce Moirai-2, TabICLv2, TabPFN-TS, TFC-T0, Synthefy Nori, EDF
+    3.0, Salesforce Moirai 2.0, TabICLv2, TabPFN-TS, T0, Synthefy Nori, EDF
     Lab TS-ICL, Mistral AI Timestral, NX-AI TiRex-2, H2O.ai TimeH2O, YHat Labs
     ChakraTS and Continuous Intelligence ci-proto.
     For full skforecast ecosystem integration (backtesting, model selection, etc.)
@@ -89,7 +89,7 @@ class FoundationModel:
 
         - `'google/timesfm-3.0-pytorch'`
 
-        Salesforce Moirai-2 (does not support `exog`):
+        Salesforce Moirai 2.0 (does not support `exog`):
 
         - `'Salesforce/moirai-2.0-R-small'`
 
@@ -175,7 +175,7 @@ class FoundationModel:
         it, with a warning, only when `model_id` changes.
         **Changed in version 0.28.0:** the copies share the backend object
         passed in `model` (before, they loaded the weights of `model_id`),
-        and Chronos-2 and Moirai-2 take that object in `model` instead of
+        and Chronos-2 and Moirai 2.0 take that object in `model` instead of
         `pipeline` and `module`, which are deprecated. The weights loaded by
         the adapter are no longer saved with the forecaster, and neither is
         the object passed in `model`, which `copy.deepcopy` shares instead of
@@ -218,7 +218,7 @@ class FoundationModel:
         - **Google TimesFM 3.0** (`TimesFM3Adapter`): `context_length` (int,
           default 2048), `device` (str, default `'auto'`), `predict_kwargs`
           (dict, default None).
-        - **Salesforce Moirai-2** (`MoiraiAdapter`): `context_length` (int,
+        - **Salesforce Moirai 2.0** (`MoiraiAdapter`): `context_length` (int,
           default 2048), `device` (str, default `'auto'`).
         - **TabICLv2** (`TabICLAdapter`): `context_length` (int, default
           4096), `point_estimate` (str, default `'mean'`), `tabicl_config`
@@ -642,7 +642,7 @@ class FoundationModel:
         -------
         allow_exog : bool
             `True` if the adapter accepts and uses `exog`; `False` if it
-            ignores covariates (e.g. TimesFM 2.5, Moirai-2).
+            ignores covariates (e.g. TimesFM 2.5, Moirai 2.0).
         """
         return self.adapter.allow_exog
 
@@ -660,7 +660,7 @@ class FoundationModel:
             (Chronos-2, Chronos-3, TS-ICL, TimesFM 3.0, Timestral, TiRex-2,
             ChakraTS, ci-proto). `False` if the adapter only uses covariates
             that also have future values, in which case such columns are
-            ignored (TabICL, TabPFN-TS, TFC-T0, Nori, TimeH2O). In both cases, a
+            ignored (TabICL, TabPFN-TS, T0, Nori, TimeH2O). In both cases, a
             historical column that is neither in the future `exog` nor
             declared in `past_only_exog` issues a `MissingExogWarning` at
             predict time.
@@ -680,7 +680,7 @@ class FoundationModel:
             columns differ (TabPFN-TS, Nori, TiRex-2, TimeH2O, ChakraTS,
             ci-proto, and the adapters that ignore exog). `False` if every
             series in a call must have the same columns (Chronos-2,
-            Chronos-3, TS-ICL, TabICL, TimesFM 3.0, TFC-T0, Timestral); in
+            Chronos-3, TS-ICL, TabICL, TimesFM 3.0, T0, Timestral); in
             that case `predict` groups the series by their exog columns and
             calls the adapter once per group.
         """
@@ -2073,7 +2073,7 @@ class FoundationModel:
         """
 
         # NOTE: A backend saved with skforecast 0.27 (`_pipeline` of Chronos-2
-        # and `_module` of Moirai-2, which their adapters move to `_model`)
+        # and `_module` of Moirai 2.0, which their adapters move to `_model`)
         # comes without `_user_model`, so it cannot be told apart from one
         # loaded by the adapter and is treated as such: it is used after
         # loading, and it is not saved again.

@@ -68,11 +68,31 @@ STAMP_FILE = "verify_stamp.json"  # Inside the git dir: per worktree, never comm
 COMPAT_ADAPTERS = "tools/foundation_compat/adapters.toml"
 COMPAT_CONTRACTS = "tools/foundation_compat/tests/contracts.py"
 COMPAT_COMMAND = "python tools/foundation_compat/run.py --adapter {adapter} --level contract"
+# Sources of the docs page "Supported foundation models", rendered when the docs
+# are built (tools/docs/hooks/foundation_catalog.py): the adapters, their
+# references of the foundation-forecasting skill, the hook and the page. The
+# hook also checks the API page of each adapter and its entry in the nav.
+CATALOG_SOURCES = (
+    "skforecast/foundation/_adapters/", "skforecast/foundation/_model_info.py",
+    "skills/foundation-forecasting/references/", "tools/docs/hooks/foundation_catalog.",
+    "docs/user_guides/foundation-models-catalog.md", "docs/api/FoundationModel.md",
+    "docs/api/adapters/", "mkdocs.yml",
+)
+# The page "Benchmark of foundation models" is rendered from the summaries of
+# the benchmark (tools/docs/hooks/foundation_benchmark.py), with the names and
+# licenses of the catalog: a new adapter needs a result.
+BENCHMARK_SOURCES = CATALOG_SOURCES + (
+    "tools/docs/hooks/foundation_benchmark.py",
+    "benchmarks/foundation_models/results/summary_",
+    "docs/user_guides/foundation-models-benchmark.md",
+)
 
 CHECKS = {
     "ai_context": "python tools/ai/generate_ai_context_files.py --check",
     "harness": f"python -m pytest {HARNESS_TESTS} -q -p no:cacheprovider",
     "docs": "python tools/docs/hooks/page_meta.py",
+    "foundation_catalog": "python tools/docs/hooks/foundation_catalog.py",
+    "foundation_benchmark": "python tools/docs/hooks/foundation_benchmark.py",
 }
 NOTES = {
     "deps": (
@@ -381,6 +401,10 @@ def build_plan(files, root, base=None):
         checks.append(CHECKS["harness"])
     if {"docs", "notebooks", "docs_hooks"} & by_category.keys():
         checks.append(CHECKS["docs"])
+    if any(p.startswith(CATALOG_SOURCES) for p in files):
+        checks.append(CHECKS["foundation_catalog"])
+    if any(p.startswith(BENCHMARK_SOURCES) for p in files):
+        checks.append(CHECKS["foundation_benchmark"])
     if "notebooks" in by_category:
         # The runner takes paths relative to docs/.
         notebooks = " ".join(p[len("docs/"):] for p in by_category["notebooks"])

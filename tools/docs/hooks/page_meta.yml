@@ -54,7 +54,7 @@ quick-start/how-to-install.md:
   title: How to install skforecast
   description: >-
     How to install skforecast in Python with pip or conda: basic installation
-    and optional dependencies for statistical models, plotting and deep learning.
+    and extras for statistical models, plotting, deep learning and foundation models.
 
 quick-start/ai-assisted-forecasting.md:
   title: AI-assisted forecasting with LLMs
@@ -85,7 +85,7 @@ user_guides/comparing-forecasting-models.ipynb:
   title: ML vs statistical vs foundation models
   description: >-
     Machine learning vs statistical vs foundation models for time series:
-    LightGBM, Ridge, ARIMA, ETS, Chronos-2 and LSTM compared with the same backtesting.
+    LightGBM, Ridge, ARIMA, ETS, Chronos-3 and LSTM compared with the same backtesting.
 
 user_guides/autoregressive-forecaster.ipynb:
   title: Recursive multi-step forecasting in Python
@@ -140,6 +140,18 @@ user_guides/foundation-forecasting-models.ipynb:
   description: >-
     Time series foundation models in Python: zero-shot forecasting with Chronos,
     TimesFM, Moirai and more through ForecasterFoundation in skforecast.
+
+user_guides/foundation-models-catalog.md:
+  title: Foundation models supported by skforecast
+  description: >-
+    Time series foundation models supported by skforecast: Chronos-3, TimesFM,
+    TiRex-2, Moirai and more, with license, covariates, install and a script.
+
+user_guides/foundation-models-benchmark.md:
+  title: Time series foundation models benchmark
+  description: >-
+    Benchmark of time series foundation models in Python: Chronos-3, TimesFM,
+    TiRex-2, Moirai and others on the same datasets, with error, time and license.
 
 user_guides/foundation-forecasting-with-heterogeneous-series.ipynb:
   title: Foundation models for heterogeneous series
@@ -527,6 +539,96 @@ api/FoundationModel.md:
   description: >-
     FoundationModel API reference: adapters for Chronos, TimesFM, Moirai, TabPFN
     and other foundation models, and helpers to list and inspect them.
+
+api/adapters/chronos3.md:
+  title: Chronos-3 forecasting in Python
+  description: >-
+    Chronos-3 forecasting in Python with skforecast: API reference of Chronos3Adapter,
+    with past and future covariates, any quantile and long contexts.
+
+api/adapters/chronos.md:
+  title: Chronos-2 forecasting in Python
+  description: >-
+    Chronos-2 forecasting in Python with skforecast: API reference of ChronosAdapter,
+    with past and future covariates, any quantile and cross learning.
+
+api/adapters/timesfm25.md:
+  title: TimesFM 2.5 in Python with skforecast
+  description: >-
+    TimesFM 2.5, the Google foundation model, in skforecast: API reference of
+    TimesFM25Adapter, with its context length, maximum horizon and quantiles.
+
+api/adapters/timesfm3.md:
+  title: TimesFM 3.0 with covariates in Python
+  description: >-
+    TimesFM 3.0 with past and future numeric covariates in skforecast: API reference of
+    TimesFM3Adapter, its parameters, devices and quantile forecasts.
+
+api/adapters/tirex2.md:
+  title: TiRex-2 zero-shot forecasting in Python
+  description: >-
+    TiRex-2 by NX-AI for zero-shot forecasting in skforecast: API reference of
+    TiRex2Adapter, with numeric covariates and quantiles from 0.1 to 0.9.
+
+api/adapters/moirai.md:
+  title: Moirai 2.0 time series forecasting
+  description: >-
+    Moirai 2.0 by Salesforce in skforecast: API reference of MoiraiAdapter, which runs
+    the model with uni2ts, with its context length, device and quantiles.
+
+api/adapters/tabicl.md:
+  title: TabICL for time series forecasting
+  description: >-
+    TabICL, a tabular foundation model, applied to time series in skforecast: API
+    reference of TabICLAdapter, with future covariates and temporal features.
+
+api/adapters/tabpfn.md:
+  title: TabPFN-TS forecasting in Python
+  description: >-
+    TabPFN-TS by Prior Labs in skforecast: API reference of TabPFNAdapter, with local
+    inference or the Prior Labs cloud, future covariates and any quantile.
+
+api/adapters/t0.md:
+  title: T0 foundation model for time series
+  description: >-
+    T0 by The Forecasting Company in skforecast: API reference of T0Adapter, with known-
+    future covariates, interpolated quantiles and mixed precision.
+
+api/adapters/nori.md:
+  title: Nori (Synthefy) forecasting in Python
+  description: >-
+    Nori by Synthefy forecasts a time series as a tabular regression: API reference of
+    NoriAdapter in skforecast, with calendar and Fourier features.
+
+api/adapters/tsicl.md:
+  title: TS-ICL time series foundation model
+  description: >-
+    TS-ICL by EDF Lab in skforecast: API reference of TSICLAdapter, with past and future
+    covariates, quantiles on a 0.01 grid and no horizon limit.
+
+api/adapters/timestral.md:
+  title: Timestral (Mistral AI) forecasting
+  description: >-
+    Timestral by Mistral AI, from 5M to 209M parameters, in skforecast: API reference of
+    TimestralAdapter, with categorical covariates and 21 quantiles.
+
+api/adapters/timeh2o.md:
+  title: TimeH2O (H2O.ai) forecasting in Python
+  description: >-
+    TimeH2O by H2O.ai in skforecast: API reference of TimeH2OAdapter, with numeric and
+    categorical future covariates and gated weights on Hugging Face.
+
+api/adapters/chakrats.md:
+  title: ChakraTS forecasting with covariates
+  description: >-
+    ChakraTS by YHat Labs in skforecast: API reference of ChakraTSAdapter, with past,
+    future and categorical covariates, 21 quantiles and no horizon limit.
+
+api/adapters/ciproto.md:
+  title: ci-proto forecasting with skforecast
+  description: >-
+    ci-proto by Continuous Intelligence in skforecast: API reference of CIprotoAdapter,
+    with past, future and categorical covariates and nine quantiles.
 
 api/ForecasterRnn.md:
   title: ForecasterRnn API

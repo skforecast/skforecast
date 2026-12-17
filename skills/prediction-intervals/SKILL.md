@@ -140,7 +140,7 @@ predictions = forecaster.predict_interval(
 from skforecast.foundation import FoundationModel, ForecasterFoundation
 
 forecaster = ForecasterFoundation(
-    estimator=FoundationModel(model_id='autogluon/chronos-2-small')
+    estimator=FoundationModel(model_id='amazon/chronos-3-small')
 )
 forecaster.fit(series=y_train)
 
@@ -150,7 +150,7 @@ predictions = forecaster.predict_quantiles(
 )
 ```
 
-TimesFM (2.5 and 3.0), Moirai-2, TiRex-2 and ci-proto restrict quantiles to `[0.1, 0.2, …, 0.9]`; TS-ICL restricts them to a 0.01 grid in `[0.01, 0.99]`; Timestral and ChakraTS to 21 levels (`0.01`, `0.05`, `0.1`, ..., `0.95`, `0.99`); Chronos-2, Chronos-3, TabICL, TabPFN-TS, TFC-T0, Nori, and TimeH2O accept any quantile in `(0, 1)`. See the `foundation-forecasting` skill for details.
+TimesFM (2.5 and 3.0), Moirai 2.0, TiRex-2 and ci-proto restrict quantiles to `[0.1, 0.2, …, 0.9]`; TS-ICL restricts them to a 0.01 grid in `[0.01, 0.99]`; Timestral and ChakraTS to 21 levels (`0.01`, `0.05`, `0.1`, ..., `0.95`, `0.99`); Chronos-2, Chronos-3, TabICL, TabPFN-TS, T0, Nori, and TimeH2O accept any quantile in `(0, 1)`. See the `foundation-forecasting` skill for details.
 
 ## During Backtesting
 

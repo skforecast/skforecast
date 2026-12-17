@@ -14,11 +14,11 @@ con la PR que cierre la fila.
   `get_model_info(cls.default_model_id)`, el comprobador de metadatos del Hub
   (`tools/check_foundation_models_metadata.py`) lo recibe a través de `list_adapters`, y
   los tests genéricos (`test_AdapterBase.py`, `test_list_adapters.py`) lo usan para crear
-  cada adaptador con un id válido. En la rama `docs/foundation-user-guides-restructure`, el
+  cada adaptador con un id válido. Desde #1618, el
   hook del catálogo (`tools/docs/hooks/foundation_catalog.py`) lo usa como primer id de
   cada modelo, en el script de ejemplo de la página y para buscar su resultado en el
   benchmark. Con Chronos-3 la confusión es concreta: el representante
-  es `amazon/chronos-3-tiny`, pero el alias `amazon/chronos-3` carga `amazon/chronos-3-base`.
+  es `amazon/chronos-3-small` (era `-tiny` hasta el 2026-12-16), pero el alias `amazon/chronos-3` carga `amazon/chronos-3-base`.
 - **Qué hay hecho**: en la PR #1613 (FOUND-chronos3), el docstring
   del atributo en los 15 adaptadores y el de `FoundationModelInfo` dicen ya que es el modelo
   que representa al adaptador y que no es un valor por defecto; también

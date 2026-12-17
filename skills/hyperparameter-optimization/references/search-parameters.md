@@ -125,7 +125,7 @@ Being accepted is not the same as being worth searching:
 | Amazon Chronos-2, Chronos-3 | `cross_learning` |
 | TabICL, Prior Labs TabPFN-TS | `point_estimate`, `temporal_features` |
 | Synthefy Nori | `point_estimate`, `add_calendar_features`, `n_fourier_terms` |
-| Moirai-2, T0 | `context_length` only |
+| Moirai 2.0, T0 | `context_length` only |
 
 `point_estimate` sets the point forecast of every method: `predict`, `pred` of
 `predict_interval` and the metrics of `backtesting_foundation`, with or without
@@ -146,7 +146,7 @@ from skforecast.foundation import FoundationModel, ForecasterFoundation
 from skforecast.model_selection import bayesian_search_foundation, TimeSeriesFold
 
 forecaster = ForecasterFoundation(
-    estimator=FoundationModel(model_id='autogluon/chronos-2-small', device_map='auto')
+    estimator=FoundationModel(model_id='amazon/chronos-3-small', device_map='auto')
 )
 cv = TimeSeriesFold(steps=24, initial_train_size=len(series) - 200, refit=False)
 

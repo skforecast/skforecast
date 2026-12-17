@@ -5,15 +5,13 @@ Same cases, folds and metric as cases.py. It adds the checks that decide
 whether the comparison between families is fair:
 
 - ML refitted in every fold (expanding window), next to the frozen ML of the
-  original study. Chronos-2 and the statistical models already use everything
+  original study. The foundation model and the statistical models already use everything
   before each fold (`backtesting_stats` forces `refit=True` for Ets and Arima).
 - A stronger LightGBM ("LightGBM+": more lags, two rolling windows, mild
   regularization), the LightGBM of the finder snippet (library defaults, no
   scaler) and the ML variant selected on a validation period taken from the
   training data, instead of "the best variant on the test period".
-- Chronos-2 small, base (`amazon/chronos-2`) and synth
-  (`autogluon/chronos-2-synth`, trained only on synthetic data: it cannot have
-  seen any public dataset).
+- The foundation model of the finder (`MODEL` in finder.py), zero-shot.
 - AutoARIMA in the weekly case (Ets drops the seasonality when m > 24) and
   AutoETS per series in the quarterly multi-series case.
 - Per-series and per-fold errors, to aggregate in other ways.
@@ -28,6 +26,7 @@ Usage:
     python -I study.py --d4         # the cases of cases_d4.py (more datasets per type of data)
     python -I study.py --arima      # AutoARIMA (also with exog) in daily, monthly and quarterly series
     python -I study.py --tune       # LightGBM with 20 trials of search on validation
+    python -I study.py --foundation # only the foundation model, in the committed results
 """
 
 from __future__ import annotations
@@ -50,7 +49,9 @@ from lightgbm import LGBMClassifier, LGBMRegressor
 from sklearn.linear_model import Ridge
 from sklearn.preprocessing import StandardScaler
 
+sys.path.insert(0, str(FINDER))
 import cases as B  # noqa: E402
+import finder as tree  # noqa: E402
 from skforecast.datasets import fetch_dataset
 from skforecast.foundation import FoundationModel, ForecasterFoundation
 from skforecast.model_selection import (
@@ -72,16 +73,14 @@ from skforecast.stats import Arima, Ets
 
 warnings.filterwarnings("ignore")
 OUT = B.OUT
-CHRONOS = {
-    "Chronos-2": "autogluon/chronos-2-small",
-    "Chronos-2 base": "amazon/chronos-2",
-    "Chronos-2 synth": "autogluon/chronos-2-synth",
-}
+# Foundation models of the study. Another checkpoint can be added as a control:
+# the runs with the full history measure all of them
+FOUNDATION = {"Foundation": tree.MODEL["id"]}
 _PIPELINES = {}
 
 
 def family(model):
-    if model.startswith("Chronos"):
+    if model.startswith("Foundation"):
         return "Foundation"
     if model.startswith("Auto"):
         return "Statistical"
@@ -170,8 +169,8 @@ def backtest_ml(forecaster, data, exog, cv, multi, target):
         show_progress=False)[1], target)
 
 
-def chronos(name):
-    return ForecasterFoundation(estimator=FoundationModel(CHRONOS[name]))
+def foundation(name):
+    return ForecasterFoundation(estimator=FoundationModel(FOUNDATION[name]))
 
 
 VARIANTS = [  # label, kind, differentiation
@@ -271,8 +270,8 @@ def run_models(case, series, exog, n_train, full):
                     show_progress=False)[1]))
         covariates = series.drop(columns=target) if exog is None else exog
 
-        def chronos_loop(name, with_covariates):
-            fc = chronos(name)
+        def foundation_loop(name, with_covariates):
+            fc = foundation(name)
             preds = []
             for origin in range(n_train, len(y), case.steps):
                 fc.fit(series=y.iloc[:origin],
@@ -280,12 +279,12 @@ def run_models(case, series, exog, n_train, full):
                 p = fc.predict(steps=min(case.steps, len(y) - origin))  # No future exog
                 preds.append(B.to_long(p).assign(level=target))
             return pd.concat(preds)
-        for name in CHRONOS:
+        for name in FOUNDATION:
             timed(f"{name} (no exog)", lambda: B.to_long(backtesting_foundation(
-                chronos(name), series=y, cv=fold_cv(False), metric="mean_absolute_error",
+                foundation(name), series=y, cv=fold_cv(False), metric="mean_absolute_error",
                 show_progress=False)[1]).assign(level=target))
-            timed(f"{name} (no exog, own loop)", lambda: chronos_loop(name, False))
-            timed(f"{name} (past-only covariates)", lambda: chronos_loop(name, True))
+            timed(f"{name} (no exog, own loop)", lambda: foundation_loop(name, False))
+            timed(f"{name} (past-only covariates)", lambda: foundation_loop(name, True))
         return results
 
     variants = [v for v in VARIANTS if not (multi and v[0] == "Ridge (diff)")]
@@ -313,9 +312,9 @@ def run_models(case, series, exog, n_train, full):
         results[name] = (results[f"{pick} [refit]"][0], secs, f"{pick}; n_val={n_val}")
         print(f"    {name:<40} {secs:7.1f} s  -> {pick}", flush=True)
 
-    for name in (CHRONOS if full else ["Chronos-2"]):
+    for name in (FOUNDATION if full else ["Foundation"]):
         timed(name, lambda: B.to_long(backtesting_foundation(
-            chronos(name), series=data, cv=fold_cv(False), exog=X,
+            foundation(name), series=data, cv=fold_cv(False), exog=X,
             metric="mean_absolute_error", show_progress=False)[1]).assign(
                 level=lambda d: d["level"] if multi else target))
 
@@ -355,9 +354,6 @@ def run_snippet():
     [refit]' to the CSV files of the main run.
     """
     import ast
-
-    sys.path.insert(0, str(FINDER))
-    import finder as tree
     freq_of = {24: "hourly", 7: "daily", 52: "weekly", 12: "monthly", 4: "quarterly"}
     label = "LightGBM snippet v2 [refit]"
     for case in B.CASES:
@@ -423,9 +419,6 @@ def run_snippet():
 def snippet_forecaster(case, multi):
     """ML forecaster of the finder snippets, as finder.py writes it."""
     import ast
-
-    sys.path.insert(0, str(FINDER))
-    import finder as tree
     f = tree.FREQ[{24: "hourly", 7: "daily", 52: "weekly", 12: "monthly", 4: "quarterly"}[case.season]]
     kwargs = dict(
         estimator=LGBMRegressor(min_child_samples=5, random_state=123, verbose=-1),
@@ -444,7 +437,7 @@ def run_d4(words):
     """
     Cases of cases_d4.py (decision D4: six or more datasets per type of data),
     with the models that the rules use: seasonal naive, LightGBM refitted,
-    LightGBM+, the LightGBM of the snippets, Chronos-2 small, and AutoETS and
+    LightGBM+, the LightGBM of the snippets, the foundation model, and AutoETS and
     AutoARIMA in the series of one season of 24 or less. Full history only.
     Writes d4_<case>.csv, with the dataset and the kind of known variables.
     """
@@ -486,8 +479,8 @@ def run_d4(words):
                 cv(True), multi, target))
         timed("LightGBM snippet v2 [refit]", lambda: backtest_ml(
             snippet_forecaster(case, multi), data, X, cv(True), multi, target))
-        timed("Chronos-2", lambda: B.to_long(backtesting_foundation(
-            chronos("Chronos-2"), series=data, cv=cv(False), exog=X,
+        timed("Foundation", lambda: B.to_long(backtesting_foundation(
+            foundation("Foundation"), series=data, cv=cv(False), exog=X,
             metric="mean_absolute_error", show_progress=False)[1]).assign(
                 level=lambda d: d["level"] if multi else target))
         if not multi:
@@ -602,7 +595,7 @@ def run_arima():
 def run_tune(words):
     """
     LightGBM with a small, fixed tuning budget, to answer how often the ML
-    forecaster reaches Chronos-2 once it is worked on: 20 trials of Bayesian
+    forecaster reaches the foundation model once it is worked on: 20 trials of Bayesian
     search (10 without differentiation and 10 with `differentiation=1`) over
     the lags and six hyperparameters, scored on a validation period taken from
     the end of the training data (never on the test period). The best
@@ -707,7 +700,7 @@ def run_tune(words):
                 t[c] = naive[c]
         pd.concat([old[old.model != label], t[old.columns]]).to_csv(path, index=False)
         ref = {m: float(full.loc[full.model == m, "rel"].iloc[0]) for m in
-               ("LightGBM [refit]", "LightGBM (no exog) [refit]", "Chronos-2", "Chronos-2 (no exog)")
+               ("LightGBM [refit]", "LightGBM (no exog) [refit]", "Foundation", "Foundation (no exog)")
                if (full.model == m).any()}
         print(f"    tuned rel {t['rel'].iloc[0]:.3f} ({search_seconds:.0f} s of search) | {ref} | {note[:110]}",
               flush=True)
@@ -771,6 +764,56 @@ def run_stats():
         print(new[["history_obs", "model", "rel", "seconds"]].round(3).to_string(index=False), flush=True)
     if not (OUT / "stats_previous.csv").exists():
         pd.concat(previous).to_csv(OUT / "stats_previous.csv", index=False)
+
+
+def run_foundation(words):
+    """
+    Only the foundation model of the finder, in the runs of rules_runs.csv (the
+    committed results): it replaces their column `fm` and leaves the models that
+    the user trains as they are. To change the model of the finder, or its
+    version, without running the study again: `rules.py` goes after it.
+    """
+    from cases_d4 import D4_CASES
+    path = OUT / "rules_runs.csv"
+    runs = pd.read_csv(path)
+    cases = {c.name: c for c in [*B.CASES, *(case for case, _, _ in D4_CASES)]}
+    loaded = {}
+    for i, run in runs.iterrows():
+        if words and not any(w in run["case"] for w in words):
+            continue
+        case = cases[run["case"]]
+        if case.name not in loaded:
+            loaded = {case.name: case.loader()}
+        series, exog = loaded[case.name]
+        test_start = len(series) - case.steps * case.n_folds
+        start = test_start - int(run["history_obs"])
+        # With variables known only up to today, the target series alone
+        past = case.exog_mode == "past"
+        levels = [series.columns[0]] if past else list(series.columns)
+        data = series.iloc[start:][levels if len(levels) > 1 else levels[0]]
+        X = exog.iloc[start:] if case.exog_mode == "future" and exog is not None else None
+        cv = TimeSeriesFold(steps=case.steps, initial_train_size=test_start - start,
+                            refit=False, fixed_train_size=False, verbose=False)
+        t0 = time.perf_counter()
+        pred = B.to_long(backtesting_foundation(
+            foundation("Foundation"), series=data, cv=cv, exog=X,
+            metric="mean_absolute_error", show_progress=False)[1])
+        if len(levels) == 1:
+            pred["level"] = levels[0]
+        secs = time.perf_counter() - t0
+        naive = pd.concat([
+            B.to_long(backtesting_forecaster(
+                ForecasterEquivalentDate(offset=case.season), y=series.iloc[start:][col], cv=cv,
+                metric="mean_absolute_error", show_progress=False)[1], col)
+            for col in levels])
+        t, _ = tables({"Foundation": (pred, secs, ""), "Seasonal naive": (naive, 0.0, "")},
+                      series, test_start, levels, case.steps)
+        mase = t.set_index("model")["MASE"]
+        rel = mase["Foundation"] / mase["Seasonal naive"]
+        print(f"{case.name:<34} {run['history_obs']:>6} obs {secs:7.1f} s   "
+              f"{run['fm']:.3f} -> {rel:.3f}", flush=True)
+        runs.loc[i, "fm"] = round(rel, 6)
+    runs.to_csv(path, index=False)
 
 
 def tables(results, series_full, test_start, levels, steps):
@@ -887,7 +930,7 @@ def run_horizon():
     Same test period with a horizon four times shorter (and four times more
     folds): does the order between families depend on how far ahead the
     forecast goes? ML is refitted every 4 folds, the same dates as in the main
-    run. Full history, one LightGBM, LightGBM+ and Chronos-2 small.
+    run. Full history, one LightGBM, LightGBM+ and the foundation model.
     """
     from dataclasses import replace
     rows = []
@@ -917,8 +960,8 @@ def run_horizon():
                 res[f"{name}|{label}"] = (backtest_ml(
                     make_ml(c, kind, None, use_exog, multi, n_train, series.shape[1]), data, X,
                     cv(refit), multi, target), 0.0, "")
-            res[f"Chronos-2|{label}"] = (B.to_long(backtesting_foundation(
-                chronos("Chronos-2"), series=data, cv=cv(False), exog=X,
+            res[f"Foundation|{label}"] = (B.to_long(backtesting_foundation(
+                foundation("Foundation"), series=data, cv=cv(False), exog=X,
                 metric="mean_absolute_error", show_progress=False)[1]).assign(
                     level=lambda d: d["level"] if multi else target), 0.0, "")
         t, _ = tables(res, series, n_train, list(series.columns), case.steps)
@@ -973,10 +1016,11 @@ if __name__ == "__main__":
            ["skforecast", "numpy", "pandas", "sklearn", "lightgbm", "torch", "numba", "scipy"]}
     env["chronos-forecasting"] = md.version("chronos-forecasting")
     env["python"] = sys.version.split()[0]
-    env["chronos_models"] = CHRONOS
+    env["foundation_models"] = FOUNDATION
     env["git_commit"] = os.popen("git rev-parse --short HEAD 2>/dev/null").read().strip()
     name = ("environment_stats.json" if "--stats" in sys.argv else
-            "environment_d4.json" if "--d4" in sys.argv else "environment.json")
+            "environment_d4.json" if "--d4" in sys.argv else
+            "environment_foundation.json" if "--foundation" in sys.argv else "environment.json")
     partial = any(flag in sys.argv for flag in ("--extra", "--horizon", "--snippet", "--arima", "--tune"))
     if name != "environment.json" or not partial:
         (OUT / name).write_text(json.dumps(env, indent=2))
@@ -995,6 +1039,8 @@ if __name__ == "__main__":
         run_arima()
     elif "--tune" in sys.argv:
         run_tune(args)
+    elif "--foundation" in sys.argv:
+        run_foundation(args)
     else:
         for case in B.CASES:
             if not args or any(w in case.name for w in args):

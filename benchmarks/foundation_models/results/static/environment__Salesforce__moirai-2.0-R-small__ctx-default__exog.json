@@ -1,0 +1,21 @@
+{
+  "date": "2026-12-12",
+  "python": "3.12.13",
+  "platform": "macOS-27.2.1-arm64-arm-64bit",
+  "processor": "arm",
+  "cpu_count": 10,
+  "memory_gb": 17,
+  "skforecast": "0.28.0",
+  "numpy": "2.5.5",
+  "pandas": "2.3.3",
+  "torch": "2.4.1",
+  "uni2ts": "2.0.0",
+  "adapter": "MoiraiAdapter",
+  "context_length": 2048,
+  "weights_repo_id": "Salesforce/moirai-2.0-R-small",
+  "device": "cpu",
+  "weights_revision": "30f43ff08c8494f4943ae1521e9d4e94a0fbb389",
+  "weights_last_modified": "2026-01-29",
+  "max_memory_gb": 12.0,
+  "max_seconds": 1800.0
+}

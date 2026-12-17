@@ -1,0 +1,11 @@
+case,window,model,context,exog,n_series,n_test,steps,mase,sql,seconds,memory_gb
+bike_sharing_hourly,,mistralai/Timestral-28M,default,True,1,672,24,0.431060554795352,0.3455600484338194,4.49,0.44
+vic_electricity_daily,,mistralai/Timestral-28M,default,True,1,168,28,0.39781225751931487,0.3127116363638338,0.46,0.53
+bike_sharing_daily,,mistralai/Timestral-28M,default,True,1,168,28,1.22425375998094,0.9718337840506345,0.45,0.53
+bdg2_buildings_energy,,mistralai/Timestral-28M,default,True,40,168,28,1.4267135676434621,1.150285359403873,2.48,0.92
+h2o_exog_monthly,,mistralai/Timestral-28M,default,True,1,36,12,0.5338961991406327,0.4130220873395868,0.25,0.9
+bdg2_one_building,,mistralai/Timestral-28M,default,True,1,168,28,1.5674158196731929,1.2291859599204575,0.32,0.9
+m5_store_daily,,mistralai/Timestral-28M,default,True,1,168,28,0.4389942418221411,0.3472382250307804,0.53,0.9
+turbine_hourly,,mistralai/Timestral-28M,default,True,1,672,24,3.077525258476733,2.393660619320499,3.83,0.91
+air_quality_pm25_hourly,,mistralai/Timestral-28M,default,True,1,672,24,2.2365837983786347,1.792690397983873,3.08,0.91
+m5_10_stores,,mistralai/Timestral-28M,default,True,10,168,28,0.6132799687488564,0.480354803123047,1.77,0.92

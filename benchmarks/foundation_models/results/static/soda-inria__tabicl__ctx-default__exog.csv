@@ -1,0 +1,8 @@
+case,window,model,context,exog,n_series,n_test,steps,mase,sql,seconds,memory_gb
+vic_electricity_daily,,soda-inria/tabicl,default,True,1,168,28,0.2834683011185549,0.2213842844967198,14.01,6.28
+bike_sharing_daily,,soda-inria/tabicl,default,True,1,168,28,1.1456904622437376,0.8746615572760532,8.64,4.88
+bdg2_buildings_energy,,soda-inria/tabicl,default,True,40,168,28,1.5633251121727103,1.2470525153348633,312.61,5.19
+h2o_exog_monthly,,soda-inria/tabicl,default,True,1,36,12,0.508081831222827,0.3838419248025433,2.02,2.39
+bdg2_one_building,,soda-inria/tabicl,default,True,1,168,28,1.7396668815598813,1.3212531900952977,7.96,5.04
+m5_store_daily,,soda-inria/tabicl,default,True,1,168,28,0.4527867109126677,0.35331846452870846,14.79,7.69
+m5_10_stores,,soda-inria/tabicl,default,True,10,168,28,0.6428669724486298,0.5050761501183636,141.77,7.48

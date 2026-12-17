@@ -1,0 +1,9 @@
+case,window,model,context,exog,n_series,n_test,steps,mase,sql,seconds,memory_gb
+wiki_daily,pre,soda-inria/tabicl,default,False,40,168,14,0.9130841023308343,0.7586593686658412,1212.35,8.24
+wiki_daily,post,soda-inria/tabicl,default,False,40,168,14,0.8929010023055588,0.7701422899958927,1207.42,8.26
+temperature_daily,pre,soda-inria/tabicl,default,False,20,168,14,1.3135823936468127,1.0158384815813588,589.33,8.22
+temperature_daily,post,soda-inria/tabicl,default,False,20,168,14,1.4333063901283576,1.1150797129594185,588.66,8.3
+demand_spain_daily,pre,soda-inria/tabicl,default,False,1,168,14,0.5428810058906598,0.4420122872616515,30.54,8.14
+demand_spain_daily,post,soda-inria/tabicl,default,False,1,168,14,0.7692815711536103,0.5963197991694045,29.79,8.26
+temperature_hourly,pre,soda-inria/tabicl,default,False,10,672,24,1.9187139330152234,1.5142823114047692,775.69,10.21
+temperature_hourly,post,soda-inria/tabicl,default,False,10,672,24,2.0740862169728893,1.6605708409289353,778.37,9.96

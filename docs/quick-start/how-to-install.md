@@ -42,7 +42,7 @@ The following dependencies are installed with the default installation:
 
 ## **Optional dependencies**
 
-To install the full version with all optional dependencies:
+To install the full version with all optional dependencies, except the libraries of the [foundation models](#foundation-models):
 
 ```bash
 pip install skforecast[full]
@@ -77,3 +77,20 @@ pip install skforecast[deeplearning]
 
 + keras>=3.3, <4.0
 + matplotlib>=3.8.4, <3.12
+
+
+### Foundation models
+
+Each foundation model runs with the library of its provider, which is installed separately. For example, to use Amazon Chronos-3, the model of the guide [Forecasting with foundation models](../user_guides/foundation-forecasting-models.ipynb):
+
+```bash
+pip install skforecast "chronos-forecasting>=3.0"
+```
+
+[Supported foundation models](../user_guides/foundation-models-catalog.md) has the installation command of every model. Some of these libraries require a specific version of Python, pandas, numpy or PyTorch, so it is safer to install each one in its own virtual environment.
+
+`chronos-forecasting` and most of the other libraries install PyTorch. On Linux without a GPU, install its CPU version first, which is a much smaller download:
+
+```bash
+pip install torch --index-url https://download.pytorch.org/whl/cpu
+```

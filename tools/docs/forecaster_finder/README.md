@@ -78,7 +78,7 @@ benchmarks/forecaster_finder/            # The study the rules rest on (see its 
 1. Edit `finder.py` (a text, a rule, a setting, a template). Never edit the
    generated files or blocks.
 2. Run `python tools/docs/forecaster_finder/build.py`. It needs the packages of
-   the scripts: `pip install lightgbm chronos-forecasting` and the `stats`
+   the scripts: `pip install lightgbm "chronos-forecasting>=3.0"` and the `stats`
    extra of skforecast. `--no-run` writes without running, to iterate on texts.
 3. If a setting or a template changed, run
    `python tools/docs/forecaster_finder/check_snippets.py`.
@@ -88,8 +88,13 @@ benchmarks/forecaster_finder/            # The study the rules rest on (see its 
    (`benchmarks/forecaster_finder/study.py --snippet` and `rules.py`): the page
    says that its LightGBM is the one of the study.
 
-The script order is deliberate: baseline, LightGBM, ARIMA and Chronos-2 last,
-each result printed as soon as it is computed. Chronos-2 downloads its weights
+To change the foundation model, or when its version changes, edit `MODEL` in
+`finder.py`, run `benchmarks/forecaster_finder/study.py --foundation` (about 7
+minutes on a CPU: the other models are not run again) and `rules.py`, and then
+`build.py`, which fails if a sentence no longer holds.
+
+The script order is deliberate: baseline, LightGBM, ARIMA and the foundation model last,
+each result printed as soon as it is computed. That model downloads its weights
 from Hugging Face on the first run; if that fails, the reader already has the
 other results.
 

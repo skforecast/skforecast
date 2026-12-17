@@ -6,7 +6,9 @@
 
 from __future__ import annotations
 from typing import Any
+from packaging.version import Version
 
+from .._utils import _get_backend_version, _resolve_torch_device
 from ._chronos import ChronosAdapter
 
 
@@ -23,7 +25,7 @@ class Chronos3Adapter(ChronosAdapter):
     Parameters
     ----------
     model_id : str
-        HuggingFace model ID, e.g. "amazon/chronos-3-tiny".
+        HuggingFace model ID, e.g. "amazon/chronos-3-small".
     model : Chronos3Pipeline, str, pathlib.Path, default None
         Pipeline already loaded by the user: the whole object returned by
         `BaseChronosPipeline.from_pretrained`, not its `model` attribute. If
@@ -46,7 +48,8 @@ class Chronos3Adapter(ChronosAdapter):
     device_map : str, default 'auto'
         Device placement for the model, forwarded to
         `BaseChronosPipeline.from_pretrained`. Accepts `"auto"` and explicit
-        values such as `"cuda"`, `"mps"`, or `"cpu"`.
+        values such as `"cuda"`, `"mps"`, or `"cpu"`. `"auto"` selects MPS
+        (Apple Silicon) from `chronos-forecasting` 3.0.1 (see Notes).
     torch_dtype : object, default None
         Torch dtype forwarded to `BaseChronosPipeline.from_pretrained`. If
         `None`, the backend chooses it (see Notes).
@@ -175,6 +178,10 @@ class Chronos3Adapter(ChronosAdapter):
     backend loads them in float32, except on a CUDA device, where it keeps
     float16.
 
+    The Chronos-3 pipeline of `chronos-forecasting` 3.0.0 cannot predict on
+    MPS, so with that version `device_map='auto'` loads the model on CPU on
+    Apple Silicon.
+
     Conditioning the forecast on text (the `text` argument of `predict_df`
     in the backend), several targets per series and the `aggregation`
     argument of the pipeline are not supported by this adapter.
@@ -183,7 +190,7 @@ class Chronos3Adapter(ChronosAdapter):
     ----------
     .. [1] https://github.com/amazon-science/chronos-forecasting
 
-    .. [2] https://huggingface.co/amazon/chronos-3-tiny
+    .. [2] https://huggingface.co/amazon/chronos-3-small
 
     """
 
@@ -201,7 +208,7 @@ class Chronos3Adapter(ChronosAdapter):
     weights_repo_id: str | None = None
     weights_in_hf_cache: bool = True
     backend_package: str = "chronos-forecasting>=3.0"
-    default_model_id: str = "amazon/chronos-3-tiny"
+    default_model_id: str = "amazon/chronos-3-small"
     model_path_sources: tuple[str, ...] = ("directory", "hub")
 
     def __init__(
@@ -221,7 +228,7 @@ class Chronos3Adapter(ChronosAdapter):
         Parameters
         ----------
         model_id : str
-            HuggingFace model ID, e.g. "amazon/chronos-3-tiny".
+            HuggingFace model ID, e.g. "amazon/chronos-3-small".
         model : Chronos3Pipeline, str, pathlib.Path, default None
             Pipeline already loaded by the user (the whole object, not its
             `model` attribute). If `None`, the pipeline is loaded lazily on
@@ -256,3 +263,35 @@ class Chronos3Adapter(ChronosAdapter):
             torch_dtype    = torch_dtype,
             cross_learning = cross_learning,
         )
+
+    def _resolve_device_map(self) -> str:
+        """
+        Return the `device_map` with which the pipeline is loaded.
+
+        Returns
+        -------
+        device_map : str
+            `"cpu"` when `self.device_map` is `"auto"`, the best device is MPS
+            and the installed `chronos-forecasting` is older than 3.0.1;
+            `self.device_map`, unchanged, otherwise.
+
+        Notes
+        -----
+        `predict_quantiles` of `chronos-forecasting` 3.0.0 converts a tensor to
+        float64, which MPS does not support, and raises a `TypeError`:
+        https://github.com/amazon-science/chronos-forecasting/issues/564. An
+        explicit device is respected.
+
+        """
+
+        # TODO: Remove when `backend_package` requires chronos-forecasting>=3.0.1.
+        if self.device_map == "auto":
+            installed = _get_backend_version("chronos-forecasting")
+            if (
+                installed is not None
+                and Version(installed.base_version) < Version("3.0.1")
+                and _resolve_torch_device("auto") == "mps"
+            ):
+                return "cpu"
+
+        return self.device_map

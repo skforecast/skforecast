@@ -1,0 +1,58 @@
+name: Foundation Catalog Check
+
+# The page "Supported foundation models" is rendered when the docs are built,
+# from the adapters registered in skforecast.foundation, their references of
+# the foundation-forecasting skill and tools/docs/hooks/foundation_catalog.yml
+# (see tools/docs/hooks/foundation_catalog.py). The docs are not built in CI,
+# so this checks that the page can be rendered: every adapter has its entry and
+# its reference, and both can be shown on the page. It also checks that every
+# adapter has its API page (docs/api/adapters/), listed in the nav of mkdocs.yml.
+# The page "Benchmark of foundation models" is rendered in the same way from
+# benchmarks/foundation_models/results/summary_*.csv: the second step checks
+# that it can be rendered and that every adapter has a result.
+on:
+  pull_request:
+    branches:
+      - main
+      - '*.x'  # release branches, where feature and fix branches are merged
+    paths:
+      - 'skforecast/foundation/**'
+      - 'skills/foundation-forecasting/references/**'
+      - 'tools/docs/hooks/foundation_catalog.*'
+      - 'tools/docs/hooks/foundation_benchmark.py'
+      - 'benchmarks/foundation_models/results/summary_*.csv'
+      - 'docs/user_guides/foundation-models-benchmark.md'
+      - 'docs/user_guides/foundation-models-catalog.md'
+      - 'docs/api/FoundationModel.md'
+      - 'docs/api/adapters/**'
+      - 'mkdocs.yml'
+      - '.github/workflows/foundation-catalog-check.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    # Skipped on the pull requests of Dependabot, which only bump the actions.
+    if: github.event.pull_request.user.login != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      # skforecast is imported to read the capabilities of the adapters; no
+      # backend of a foundation model is installed.
+      - name: Check the sources of the catalog
+        run: |
+          python -m pip install . pyyaml
+          python tools/docs/hooks/foundation_catalog.py
+      - name: Check the sources of the benchmark page
+        run: python tools/docs/hooks/foundation_benchmark.py

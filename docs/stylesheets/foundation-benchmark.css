@@ -1,0 +1,884 @@
+/*
+ * Benchmark of foundation models (docs/user_guides/foundation-models-benchmark.md),
+ * rendered by tools/docs/hooks/foundation_benchmark.py. Loaded only on that page
+ * by docs/overrides/foundation-benchmark.html.
+ *
+ * Same visual language as the catalog of foundation models
+ * (foundation-catalog.css): tinted panels, white surfaces and soft tags. The
+ * two colors of the marks (license) keep their distance for color vision
+ * deficiencies in both schemes, and each one also has its own shape.
+ */
+
+.skf-fb {
+  --panel: #eef2f8;
+  --surface: #ffffff;
+  --ink: #1b2433;
+  --ink-2: #636e83;
+  --line: #dfe5ee;
+  --grid: #e9edf3;
+  --axis: #b9c2d0;
+  --allowed: #257de0;
+  --restricted: #f47230;
+  --before: #9aa5b8;
+  --orange-ink: #a04e04;
+  --ok-ink: #1a6b3c;
+  --ok-bg: #e4f3ea;
+  --warn-ink: #8f4a04;
+  --warn-bg: #fff1df;
+  --row-hover: #f4f6fa;
+  --tip-bg: #1b2433;
+  --tip-ink: #ffffff;
+  --tip-ink-2: #c3cbd8;
+  --control: #7c889d;
+  --orange: #f79939;
+  --orange-soft: #fff4e6;
+  --gold: #f2c230;
+  --gold-ink: #3d2e00;
+  --gold-soft: #fdf1c7;
+  --gold-soft-ink: #6b5000;
+  --gold-line: #e3c25c;
+}
+
+[data-md-color-scheme="slate"] .skf-fb {
+  --panel: #272c38;
+  --surface: #323848;
+  --ink: #e3e7ee;
+  --ink-2: #a7b1c1;
+  --line: #3a4152;
+  --grid: #3f4658;
+  --axis: #5d6679;
+  --allowed: #338ced;
+  --restricted: #e76624;
+  --before: #7d8799;
+  --orange-ink: #f79939;
+  --ok-ink: #6fd39a;
+  --ok-bg: #1f3a2c;
+  --warn-ink: #f7b066;
+  --warn-bg: #43361f;
+  --row-hover: #2b3040;
+  --tip-bg: #10141c;
+  --tip-ink: #ffffff;
+  --tip-ink-2: #a7b1c1;
+  --control: #8a94a8;
+  --orange-soft: #40372b;
+  --gold-soft: #453a17;
+  --gold-soft-ink: #f3d57a;
+  --gold-line: #7a6622;
+}
+
+/*
+===============================
+Figures at the top and in the comparison with the classical models
+===============================
+*/
+
+.md-typeset .skf-fb-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: 0.6rem;
+  margin: 1.2em 0;
+}
+
+.md-typeset .skf-fb-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+}
+
+.md-typeset .skf-fb-tile-value {
+  color: var(--ink);
+  font-size: 1.7rem;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.md-typeset .skf-fb-tile-value small {
+  color: var(--ink-2);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.md-typeset .skf-fb-tile-label {
+  color: var(--ink-2);
+  font-size: 0.72rem;
+  line-height: 1.4;
+}
+
+.md-typeset .skf-fb-tile-label strong {
+  color: var(--ink);
+}
+
+.md-typeset .skf-fb-meter {
+  display: block;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--line);
+}
+
+.md-typeset .skf-fb-meter span {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--allowed);
+}
+
+/*
+===============================
+Controls of the views: what the models are compared with, and with or without
+the exogenous variables
+===============================
+*/
+
+.md-typeset .skf-fb-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.1rem;
+  margin: 1.2em 0 0;
+  padding: 0.6rem 0.9rem;
+  border: 1px solid var(--line);
+  border-bottom: 0;
+  border-radius: 10px 10px 0 0;
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 0.7rem;
+}
+
+.md-typeset .skf-fb-controls[hidden],
+.md-typeset .skf-fb-views [hidden] {
+  display: none;
+}
+
+/* The chart is joined to its controls when they are shown */
+.md-typeset .skf-fb-controls:not([hidden]) + .skf-fb-views .skf-fb-figure {
+  margin-top: 0;
+}
+
+.md-typeset .skf-fb-controls:not([hidden]) + .skf-fb-views .skf-fb-chart {
+  border-radius: 0 0 10px 10px;
+}
+
+.md-typeset .skf-fb-seg {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  white-space: nowrap;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.md-typeset .skf-fb-seg legend {
+  float: left;
+  margin-right: 0.55rem;
+  padding: 0;
+  font-weight: 700;
+}
+
+.md-typeset .skf-fb-seg input,
+.md-typeset .skf-fb-check input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.md-typeset .skf-fb-seg label span {
+  display: block;
+  padding: 0.22rem 0.75rem;
+  border: 1px solid var(--control);
+  background: var(--surface);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.md-typeset .skf-fb-seg label:first-of-type span {
+  border-radius: 999px 0 0 999px;
+}
+
+.md-typeset .skf-fb-seg label:last-of-type span {
+  margin-left: -1px;
+  border-radius: 0 999px 999px 0;
+}
+
+.md-typeset .skf-fb-seg input:checked + span {
+  position: relative;
+  border-color: var(--orange);
+  background: var(--orange);
+  color: #1f1405;
+}
+
+.md-typeset .skf-fb-check {
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+}
+
+.md-typeset .skf-fb-check span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-weight: 600;
+}
+
+/* The box of the checkbox, drawn so that it follows the scheme */
+.md-typeset .skf-fb-check span::before {
+  content: "";
+  width: 0.85rem;
+  height: 0.85rem;
+  border: 1px solid var(--control);
+  border-radius: 3px;
+  background: var(--surface);
+}
+
+.md-typeset .skf-fb-check input:checked + span::before {
+  border-color: var(--orange);
+  background: var(--orange)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='%231f1405' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    center / 100% no-repeat;
+}
+
+.md-typeset .skf-fb-check input:disabled + span {
+  cursor: default;
+  opacity: 0.75;
+}
+
+.md-typeset .skf-fb-seg input:focus-visible + span,
+.md-typeset .skf-fb-check input:focus-visible + span::before {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+/* What the view shows: always one line, so that the chart does not move */
+.md-typeset .skf-fb-status {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--ink-2);
+  line-height: 1.4;
+}
+
+@media screen and (max-width: 44.9375em) {
+  .md-typeset .skf-fb-status {
+    min-height: 2.8em;
+  }
+}
+
+/*
+===============================
+Charts
+===============================
+*/
+
+/* The box of the chart and, under it, its note */
+.md-typeset .skf-fb-figure {
+  display: block;
+  width: auto;
+  max-width: none;
+  margin: 1.2em 0;
+  text-align: left;
+}
+
+.md-typeset .skf-fb-chart {
+  position: relative;
+  padding: 0.8rem 0.9rem 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  text-align: left;
+}
+
+.md-typeset .skf-fb-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 1.1rem;
+  margin-bottom: 0.4rem;
+  color: var(--ink-2);
+  font-size: 0.68rem;
+}
+
+.md-typeset .skf-fb-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.md-typeset .skf-fb-legend svg {
+  width: 0.8rem;
+  height: 0.8rem;
+  overflow: visible;
+}
+
+/* On a narrow screen the chart keeps a readable size and scrolls sideways */
+.md-typeset .skf-fb-plot {
+  overflow-x: auto;
+}
+
+.md-typeset .skf-fb-svg {
+  display: block;
+  width: 100%;
+  min-width: 34rem;
+  height: auto;
+  font-family: inherit;
+}
+
+.md-typeset .skf-fb-figure figcaption {
+  max-width: none;
+  margin: 0.45rem 0.1rem 0;
+  color: var(--ink-2);
+  font-size: 0.62rem;
+  font-style: normal;
+  text-align: left;
+}
+
+/* Only where the chart does not fit and scrolls */
+.md-typeset .skf-fb-swipe {
+  display: none;
+  margin: 0.2rem 0 0;
+  color: var(--ink-2);
+  font-size: 0.64rem;
+  text-align: right;
+}
+
+@media screen and (max-width: 44.9375em) {
+  .md-typeset .skf-fb-swipe {
+    display: block;
+  }
+}
+
+.skf-fb-svg .skf-fb-grid {
+  stroke: var(--grid);
+  stroke-width: 1;
+}
+
+.skf-fb-svg .skf-fb-axis {
+  stroke: var(--axis);
+  stroke-width: 1;
+}
+
+.skf-fb-svg .skf-fb-tick,
+.skf-fb-svg .skf-fb-axis-title,
+.skf-fb-svg .skf-fb-hint {
+  fill: var(--ink-2);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.skf-fb-svg .skf-fb-hint {
+  font-style: italic;
+}
+
+.skf-fb-svg .skf-fb-label {
+  fill: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+  pointer-events: none;
+}
+
+.skf-fb-svg .skf-fb-value-label {
+  fill: var(--ink);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A mark: filled with the color of its group and ringed with the surface */
+.skf-fb .skf-fb-m {
+  stroke: var(--surface);
+  stroke-width: 2;
+}
+
+.skf-fb .skf-fb-a {
+  fill: var(--allowed);
+}
+
+.skf-fb .skf-fb-r {
+  fill: var(--restricted);
+}
+
+.skf-fb .skf-fb-open {
+  fill: var(--surface);
+  stroke-width: 2.5;
+}
+
+.skf-fb .skf-fb-a.skf-fb-open {
+  stroke: var(--allowed);
+}
+
+.skf-fb .skf-fb-r.skf-fb-open {
+  stroke: var(--restricted);
+}
+
+.skf-fb .skf-fb-before {
+  fill: var(--surface);
+  stroke: var(--before);
+  stroke-width: 2;
+}
+
+.skf-fb-svg .skf-fb-link {
+  stroke: var(--before);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.skf-fb-svg .skf-fb-hit {
+  fill: transparent;
+}
+
+.skf-fb-svg .skf-fb-pt {
+  cursor: default;
+  outline: none;
+}
+
+.skf-fb-svg .skf-fb-pt:hover .skf-fb-m:not(.skf-fb-before),
+.skf-fb-svg .skf-fb-pt:focus-visible .skf-fb-m:not(.skf-fb-before) {
+  stroke: var(--ink);
+}
+
+.skf-fb-svg .skf-fb-pt:hover rect.skf-fb-hit,
+.skf-fb-svg .skf-fb-pt:focus-visible rect.skf-fb-hit {
+  fill: var(--row-hover);
+}
+
+.md-typeset .skf-fb-tip {
+  position: absolute;
+  z-index: 2;
+  max-width: 17rem;
+  padding: 0.45rem 0.6rem;
+  border-radius: 6px;
+  background: var(--tip-bg);
+  color: var(--tip-ink-2);
+  font-size: 0.66rem;
+  line-height: 1.45;
+  pointer-events: none;
+}
+
+.md-typeset .skf-fb-tip strong {
+  display: block;
+  color: var(--tip-ink);
+  font-size: 0.72rem;
+}
+
+.md-typeset .skf-fb-tip span {
+  display: block;
+}
+
+/*
+===============================
+A model to start with for each need
+===============================
+*/
+
+/*
+ * The rows of the cards are those of the grid (subgrid), so that the name,
+ * the figures and the tags are at the same height in every card.
+ */
+.md-typeset .skf-fb-picks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10.4rem, 1fr));
+  gap: 0 0.6rem;
+  margin: 1.2em 0 0;
+}
+
+.md-typeset .skf-fb-pick {
+  display: grid;
+  grid-template-rows: subgrid;
+  grid-row: span 5;
+  align-content: start;
+  margin-bottom: 0.6rem;
+  padding: 0.8rem 0.9rem;
+  border: 1px solid var(--line);
+  border-top: 3px solid #f79939;
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.md-typeset .skf-fb-pick-need {
+  color: var(--ink-2);
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1.35;
+  text-transform: uppercase;
+}
+
+.md-typeset .skf-fb-pick-name {
+  margin-top: 0.45rem;
+  color: var(--ink);
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.md-typeset .skf-fb-pick-name:hover {
+  color: var(--orange-ink);
+}
+
+.md-typeset .skf-fb-pick code,
+.md-typeset .skf-fb-table th code {
+  padding: 0;
+  background: none;
+  color: var(--ink-2);
+  font-size: 0.62rem;
+  word-break: break-all;
+}
+
+.md-typeset .skf-fb-pick code {
+  margin-top: 0.1rem;
+  font-size: 0.6rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+
+/* The two figures of a card, side by side: the value and, under it, what it is */
+.md-typeset .skf-fb-pick-stats {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.9rem;
+  margin-top: 0.7rem;
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--line);
+}
+
+.md-typeset .skf-fb-pick-stats > span {
+  color: var(--ink-2);
+  font-size: 0.6rem;
+  line-height: 1.35;
+}
+
+.md-typeset .skf-fb-pick-stats strong {
+  display: block;
+  color: var(--ink);
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.md-typeset .skf-fb-pick-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 0.3rem;
+  margin-top: 0.7rem;
+  font-size: 0.6rem;
+}
+
+.md-typeset .skf-fb-views .skf-fb-note {
+  margin: 0 0 1.2em;
+}
+
+/* State of a model: a dot and its text on a soft background */
+.md-typeset .skf-fb-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.05rem 0.5rem;
+  border-radius: 999px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.md-typeset .skf-fb-tag::before {
+  content: "";
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.md-typeset .skf-fb-ok {
+  background: var(--ok-bg);
+  color: var(--ok-ink);
+}
+
+.md-typeset .skf-fb-warn {
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+}
+
+.md-typeset .skf-fb-none {
+  color: var(--ink-2);
+}
+
+/*
+===============================
+Table of every model
+===============================
+*/
+
+.md-typeset .skf-fb-scroll {
+  overflow-x: auto;
+  margin: 1.2em 0 0.6em;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.md-typeset .skf-fb-table {
+  display: table;
+  width: 100%;
+  margin: 0;
+  border: 0;
+  border-collapse: collapse;
+  border-radius: 0;
+  background: var(--surface);
+  font-size: 0.68rem;
+  line-height: 1.4;
+}
+
+.md-typeset .skf-fb-table th,
+.md-typeset .skf-fb-table td {
+  min-width: 0;
+  padding: 0.45rem 0.65rem;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: none;
+  color: var(--ink);
+  text-align: left;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.md-typeset .skf-fb-table thead th {
+  border-top: 0;
+  border-bottom: 1px solid var(--axis);
+  background: var(--panel);
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: normal;
+}
+
+.md-typeset .skf-fb-note {
+  margin: 0.6em 0 0;
+  color: var(--ink-2);
+  font-size: 0.68rem;
+}
+
+.md-typeset .skf-fb-note .skf-fb-medal {
+  margin: 0 0.3rem 0 0;
+}
+
+.md-typeset .skf-fb-table tbody tr:hover {
+  background: var(--row-hover);
+}
+
+.md-typeset .skf-fb-table tbody th a {
+  display: block;
+  color: var(--orange-ink);
+  font-weight: 700;
+}
+
+.md-typeset .skf-fb-table .skf-fb-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.md-typeset .skf-fb-sub {
+  display: block;
+  color: var(--ink-2);
+  font-size: 0.6rem;
+}
+
+.md-typeset .skf-fb-error {
+  min-width: 9.8rem;
+}
+
+.md-typeset .skf-fb-error .skf-fb-sub {
+  margin: 0.15rem 0 0 3.8rem;
+}
+
+.md-typeset .skf-fb-bar {
+  display: inline-block;
+  width: 3.2rem;
+  height: 8px;
+  margin-right: 0.6rem;
+  border-radius: 0 4px 4px 0;
+  background: var(--grid);
+  vertical-align: middle;
+}
+
+.md-typeset .skf-fb-bar span {
+  display: block;
+  height: 100%;
+  border-radius: 0 4px 4px 0;
+  background: var(--allowed);
+}
+
+.md-typeset .skf-fb-value {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+/* The first model, and those that cannot be told apart from it */
+.md-typeset .skf-fb-medal {
+  display: inline-block;
+  margin-left: 0.4rem;
+  padding: 0 0.38rem;
+  border: 1px solid var(--gold-line);
+  border-radius: 999px;
+  background: var(--gold-soft);
+  color: var(--gold-soft-ink);
+  font-size: 0.54rem;
+  font-weight: 700;
+  line-height: 1.45;
+  vertical-align: middle;
+}
+
+.md-typeset .skf-fb-medal.skf-fb-first {
+  border-color: var(--gold);
+  background: var(--gold);
+  color: var(--gold-ink);
+}
+
+/*
+===============================
+Tables of the collapsed blocks
+===============================
+*/
+
+.md-typeset details .skf-fb-scroll {
+  margin: 0.8em 0;
+}
+
+.md-typeset details .skf-fb-table th,
+.md-typeset details .skf-fb-table td {
+  padding-right: 0.5rem;
+  padding-left: 0.5rem;
+}
+
+.md-typeset .skf-fb-table td code {
+  font-size: 0.62rem;
+}
+
+.md-typeset .skf-fb-table tbody th > code:first-child {
+  color: var(--ink);
+  font-size: 0.66rem;
+  font-weight: 600;
+}
+
+.md-typeset .skf-fb-table tbody th code {
+  display: block;
+}
+
+/* A cell of text: it wraps */
+.md-typeset .skf-fb-table .skf-fb-wrap {
+  min-width: 15rem;
+  white-space: normal;
+}
+
+.md-typeset .skf-fb-table td.skf-fb-none {
+  color: var(--ink-2);
+  font-size: 0.6rem;
+}
+
+/* The lowest error of a row */
+.md-typeset .skf-fb-best {
+  display: inline-block;
+  margin-right: -0.4rem;
+  padding: 0 0.4rem;
+  border-radius: 999px;
+  background: var(--ok-bg);
+  color: var(--ok-ink);
+  font-weight: 700;
+}
+
+/* What the numbers of a table are, in one line over it */
+.md-typeset .skf-fb-key {
+  margin: 0.8em 0 -0.3em;
+  color: var(--ink-2);
+  font-size: 0.68rem;
+}
+
+.md-typeset .skf-fb-key strong {
+  color: var(--ink);
+}
+
+.md-typeset .skf-fb-key .skf-fb-best {
+  margin: 0 0.3rem 0 0.9rem;
+  font-size: 0.62rem;
+}
+
+/* A value and its interval, on the scale drawn in the header of the column */
+.md-typeset .skf-fb-table .skf-fb-ci-cell {
+  padding-top: 0.25rem;
+  padding-bottom: 0.25rem;
+}
+
+.md-typeset .skf-fb-table thead .skf-fb-ci-cell {
+  padding-top: 0.45rem;
+  padding-bottom: 0.1rem;
+}
+
+.md-typeset .skf-fb-table thead .skf-fb-sub {
+  font-weight: 400;
+}
+
+.md-typeset .skf-fb-ci {
+  display: inline-block;
+  max-width: none;
+  vertical-align: middle;
+}
+
+.md-typeset .skf-fb-ci-axis {
+  display: block;
+  margin-top: 0.25rem;
+}
+
+.md-typeset .skf-fb-ci-axis .skf-fb-tick {
+  fill: var(--ink-2);
+  font-size: 10px;
+  font-weight: 400;
+}
+
+.md-typeset .skf-fb-ci-zero {
+  stroke: var(--axis);
+  stroke-width: 1;
+}
+
+.md-typeset .skf-fb-ci-line {
+  stroke: var(--before);
+  stroke-linecap: round;
+  stroke-width: 3;
+}
+
+.md-typeset .skf-fb-ci-dot {
+  fill: var(--allowed);
+  stroke: var(--surface);
+  stroke-width: 2;
+}
+
+.md-typeset .skf-fb-ci-text {
+  display: inline-block;
+  margin-left: 0.6rem;
+  vertical-align: middle;
+  font-variant-numeric: tabular-nums;
+}
+
+/*
+===============================
+Narrow screens
+===============================
+*/
+
+@media screen and (max-width: 44.9375em) {
+  /* The name of a model is enough: its id is in its section of the catalog */
+  .md-typeset .skf-fb-table tbody th a + code {
+    display: none;
+  }
+
+  .md-typeset .skf-fb-scroll + .skf-fb-swipe {
+    margin: -0.3em 0 0.8em;
+  }
+
+  /* The two choices fit in one line next to their title */
+  .md-typeset .skf-fb-seg legend {
+    margin-right: 0.4rem;
+  }
+
+  .md-typeset .skf-fb-seg label span {
+    padding-right: 0.5rem;
+    padding-left: 0.5rem;
+  }
+}

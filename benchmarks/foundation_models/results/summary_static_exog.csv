@@ -1,0 +1,16 @@
+model,cases_run,cases,rel_mase_exog,rel_mase_plain,better,change_min,change_median,change_max
+amazon/chronos-3-small,10,10,0.563,0.6974,9,-0.5192,-0.1266,0.0164
+h2oai/timeh2o-v1,10,10,0.5897,0.7103,9,-0.5052,-0.1039,0.0482
+ContinuousIntelligence/ci-proto,10,10,0.6144,0.6972,8,-0.4146,-0.0781,0.037
+Synthefy/Nori,10,10,0.6214,0.7224,8,-0.467,-0.0542,0.0406
+google/timesfm-3.0-pytorch,10,10,0.6308,0.6962,7,-0.3388,-0.0423,0.0735
+taharnbl/TS-ICL,10,10,0.6354,0.7217,9,-0.4042,-0.0715,0.0103
+yhatlabs/ChakraTS-OS-10M,10,10,0.6383,0.7139,9,-0.3106,-0.0718,0.0117
+mistralai/Timestral-28M,10,10,0.6728,0.7328,8,-0.1865,-0.0771,0.0408
+priorlabs/tabpfn-ts,7,10,0.6753,0.8124,6,-0.5168,-0.0668,0.0212
+autogluon/chronos-2-small,10,10,0.6971,0.7362,6,-0.2032,-0.0285,0.0428
+theforecastingcompany/t0-alpha,10,10,0.7063,0.7271,5,-0.2667,0.0256,0.2344
+NX-AI/TiRex-2,10,10,0.7208,0.7786,10,-0.2124,-0.0439,-0.0047
+soda-inria/tabicl,7,10,0.7316,0.8329,4,-0.5274,-0.0464,0.0332
+Salesforce/moirai-2.0-R-small,10,10,0.7406,0.7406,0,0.0,0.0,0.0
+google/timesfm-2.5-200m-pytorch,10,10,0.743,0.743,0,0.0,0.0,0.0

@@ -94,7 +94,7 @@
     var end = dates.length - 1;
     var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
     var models = ["lightgbm", "chronos", "arima"];
-    var NAMES = { lightgbm: "LightGBM", chronos: "Chronos-2", arima: "ARIMA" };
+    var NAMES = { lightgbm: "LightGBM", chronos: "Chronos-3", arima: "ARIMA" };
     var COLORS = { lightgbm: "var(--m-lgbm)", chronos: "var(--m-chronos)", arima: "var(--m-arima)" };
     var HEX = { lightgbm: "#3f98d6", chronos: "#d6781c", arima: "#a974cc" };
     function mixHex(a, b, k) {
@@ -205,7 +205,7 @@
     var CODE = {
       data: 'from skforecast.datasets import fetch_dataset\n\ndata = fetch_dataset("vic_electricity")  # aggregated to daily\ny, exog = data["demand"], data[["temperature", "holiday"]]',
       lightgbm: "forecaster = ForecasterRecursive(estimator=LGBMRegressor(), lags=7)\nforecaster.fit(y=y_train, exog=exog_train)\nforecaster.predict_interval(steps=56, exog=exog_test, interval=[0.1, 0.9])",
-      chronos: 'forecaster = ForecasterFoundation(estimator=FoundationModel("autogluon/chronos-2-small"))\nforecaster.fit(series=y_train, exog=exog_train)  # zero-shot, no training\nforecaster.predict_interval(steps=56, exog=exog_test, interval=[0.1, 0.9])',
+      chronos: 'forecaster = ForecasterFoundation(estimator=FoundationModel("amazon/chronos-3-small"))\nforecaster.fit(series=y_train, exog=exog_train)  # zero-shot, no training\nforecaster.predict_interval(steps=56, exog=exog_test, interval=[0.1, 0.9])',
       arima: "forecaster = ForecasterStats(estimator=Arima(order=None, seasonal_order=None, m=7))\nforecaster.fit(y=y_train, exog=exog_train)\nforecaster.predict_interval(steps=56, exog=exog_test, interval=[0.1, 0.9])",
       bt: "cv = TimeSeriesFold(steps=28, initial_train_size=len(y_train))\nmetric, predictions = backtesting_forecaster(\n    forecaster=forecaster, y=y, exog=exog, cv=cv, metric=\"mean_absolute_error\"\n)"
     };
@@ -430,7 +430,7 @@
         mod: "forecaster = ForecasterRecursive(\n    estimator=LGBMRegressor(),\n    lags=12\n)",
         fit: "forecaster.fit(y=y)\npredictions = forecaster.predict(steps=12)" },
       { imp: "from skforecast.foundation import FoundationModel, ForecasterFoundation",
-        mod: "forecaster = ForecasterFoundation(\n    estimator=FoundationModel(\"autogluon/chronos-2-small\")\n)",
+        mod: "forecaster = ForecasterFoundation(\n    estimator=FoundationModel(\"amazon/chronos-3-small\")\n)",
         fit: "forecaster.fit(series=y)\npredictions = forecaster.predict(steps=12)" },
       { imp: "from skforecast.stats import Arima\nfrom skforecast.recursive import ForecasterStats",
         mod: "forecaster = ForecasterStats(\n    estimator=Arima(order=None, seasonal_order=None, m=12)\n)",

@@ -1,0 +1,11 @@
+case,window,model,context,exog,n_series,n_test,steps,mase,sql,seconds,memory_gb
+bike_sharing_hourly,,Synthefy/Nori,default,True,1,672,24,0.390543897011982,0.3165133196258232,684.85,4.05
+vic_electricity_daily,,Synthefy/Nori,default,True,1,168,28,0.247168546528768,0.1921730731014187,23.23,4.32
+bike_sharing_daily,,Synthefy/Nori,default,True,1,168,28,0.8390127293376483,0.656987456816606,14.95,4.45
+bdg2_buildings_energy,,Synthefy/Nori,default,True,40,168,28,1.4683271857980493,1.180853799187793,487.11,4.61
+h2o_exog_monthly,,Synthefy/Nori,default,True,1,36,12,0.4673268878084607,0.3717374814896251,3.04,4.71
+bdg2_one_building,,Synthefy/Nori,default,True,1,168,28,1.8179310198589669,1.521219645173288,12.77,4.71
+m5_store_daily,,Synthefy/Nori,default,True,1,168,28,0.3990716496701825,0.3115134046291066,45.25,4.94
+turbine_hourly,,Synthefy/Nori,default,True,1,672,24,3.004768317071471,2.3063541654978064,688.62,4.96
+air_quality_pm25_hourly,,Synthefy/Nori,default,True,1,672,24,3.2275963311977227,2.5277462959409505,657.7,4.97
+m5_10_stores,,Synthefy/Nori,default,True,10,168,28,0.5359507395036835,0.42261178837215585,434.32,5.04

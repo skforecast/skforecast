@@ -1,0 +1,13 @@
+{#-
+  Catalog of foundation models (docs/user_guides/foundation-models-catalog.md).
+
+  The standard page plus the styles of the catalog, loaded only here. Its
+  content is rendered by tools/docs/hooks/foundation_catalog.py and enhanced by
+  docs/javascripts/foundation-catalog.js.
+-#}
+{% extends "main.html" %}
+
+{% block extrahead %}
+  {{ super() }}
+  <link rel="stylesheet" href="{{ 'stylesheets/foundation-catalog.css' | url }}">
+{% endblock %}

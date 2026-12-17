@@ -133,6 +133,42 @@ def test_build_plan_checks_by_category():
     assert any("release-note" in note for note in plan["notes"])
 
 
+@pytest.mark.parametrize(
+    "path, expected",
+    [
+        ("skforecast/foundation/_adapters/_chronos.py", True),
+        ("skills/foundation-forecasting/references/adapter-chronos.md", True),
+        ("tools/docs/hooks/foundation_catalog.yml", True),
+        ("docs/user_guides/foundation-models-catalog.md", True),
+        ("docs/api/adapters/chronos.md", True),
+        ("docs/api/FoundationModel.md", True),
+        ("mkdocs.yml", True),
+        ("docs/api/ForecasterFoundation.md", False),
+        ("skills/foundation-forecasting/SKILL.md", False),
+        ("tools/docs/hooks/page_meta.yml", False),
+    ],
+)
+def test_build_plan_checks_foundation_catalog(path, expected):
+    plan = affected.build_plan([path], str(PROJECT_DIR))
+    assert any("foundation_catalog.py" in c for c in plan["checks"]) == expected
+
+
+@pytest.mark.parametrize(
+    "path, expected",
+    [
+        ("benchmarks/foundation_models/results/summary_static.csv", True),
+        ("tools/docs/hooks/foundation_benchmark.py", True),
+        ("docs/user_guides/foundation-models-benchmark.md", True),
+        ("skforecast/foundation/_adapters/_chronos.py", True),
+        ("benchmarks/foundation_models/benchmark.py", False),
+        ("docs/user_guides/foundation-forecasting-models.ipynb", False),
+    ],
+)
+def test_build_plan_checks_foundation_benchmark(path, expected):
+    plan = affected.build_plan([path], str(PROJECT_DIR))
+    assert any("foundation_benchmark.py" in c for c in plan["checks"]) == expected
+
+
 def test_build_plan_flags_shared_code():
     plan = affected.build_plan(["skforecast/utils/utils.py"], str(PROJECT_DIR))
     assert plan["pytest"] == ["skforecast/utils/tests/tests_utils"]

@@ -69,7 +69,7 @@ jobs:
       - name: Install the packages of the scripts
         run: |
           python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
-          python -m pip install ".[stats]" lightgbm chronos-forecasting
+          python -m pip install ".[stats]" lightgbm "chronos-forecasting>=3.0"
           python -m pip list | grep -i -E "^(skforecast|pandas|numpy|torch|lightgbm|chronos-forecasting|statsmodels|scikit-learn) "
       - name: Run every script on sample data (warnings are errors)
         run: python tools/docs/forecaster_finder/build.py

@@ -1,0 +1,21 @@
+{
+  "date": "2026-12-12",
+  "python": "3.12.13",
+  "platform": "macOS-27.2.1-arm64-arm-64bit",
+  "processor": "arm",
+  "cpu_count": 10,
+  "memory_gb": 17,
+  "skforecast": "0.28.0",
+  "numpy": "2.5.5",
+  "pandas": "2.3.3",
+  "torch": "2.15.0",
+  "tabpfn-time-series": "1.4.0",
+  "adapter": "TabPFNAdapter",
+  "context_length": 32768,
+  "device": "mps",
+  "weights_repo_id": "Prior-Labs/tabpfn_3_5",
+  "weights_revision": "06bf2ba35c80a92a3b9abb436b99cf49e7a0365e",
+  "weights_last_modified": "2026-09-09",
+  "max_memory_gb": 12.0,
+  "max_seconds": 1800.0
+}
