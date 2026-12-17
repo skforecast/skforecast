@@ -98,7 +98,10 @@ def run_benchmark_ForecasterStats(output_dir, run_id=None):
         transformer_exog=StandardScaler()
     )
 
-    # Warm-up calls (compile numba functions)
+    # Warm-up calls (compile numba functions). The fit without exog is needed for
+    # the backtesting without exog: with pandas 3 the series reaches numba as a
+    # read-only array, which is compiled apart.
+    forecaster.fit(y=y, suppress_warnings=True)
     forecaster.fit(y=y, exog=exog, suppress_warnings=True)
     forecaster.predict(steps=STEPS, exog=exog_pred, suppress_warnings=True)
     forecaster.predict_interval(
