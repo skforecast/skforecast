@@ -1536,7 +1536,7 @@ def check_interval(
                 )
     
     if alpha is not None:
-        if not isinstance(alpha, float):
+        if not isinstance(alpha, (float, np.floating)):
             raise TypeError(
                 f"`{alpha_literal}` must be a `float`. For example, interval of 95% "
                 f"should be as `alpha = 0.05`."

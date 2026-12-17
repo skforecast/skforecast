@@ -2952,6 +2952,45 @@ def test_output_backtesting_forecaster_multiseries_ForecasterRecursiveMultiSerie
     pd.testing.assert_frame_equal(predictions.head(10), expected_predictions)
 
 
+@pytest.mark.parametrize(
+    "interval_method",
+    ["conformal", "bootstrapping"],
+    ids=lambda x: f"interval_method: {x}"
+)
+def test_backtesting_forecaster_multiseries_output_when_interval_is_numpy_float32(
+    interval_method
+):
+    """
+    Test backtesting_forecaster_multiseries with `interval` as a numpy float32
+    gives the same metrics and predictions as the equivalent Python float.
+    """
+    cv = TimeSeriesFold(steps=4, initial_train_size=38)
+    kwargs = {
+        "series": series_wide_range,
+        "cv": cv,
+        "metric": "mean_absolute_error",
+        "interval_method": interval_method,
+        "n_boot": 50,
+        "random_state": 123,
+        "show_progress": False,
+    }
+    interval = np.float32(0.8)
+    metrics, backtest_predictions = backtesting_forecaster_multiseries(
+        forecaster=ForecasterRecursiveMultiSeries(estimator=Ridge(), lags=3),
+        interval=interval,
+        **kwargs
+    )
+    expected_metrics, expected_predictions = backtesting_forecaster_multiseries(
+        forecaster=ForecasterRecursiveMultiSeries(estimator=Ridge(), lags=3),
+        interval=float(interval),
+        **kwargs
+    )
+
+    pd.testing.assert_frame_equal(metrics, expected_metrics)
+    pd.testing.assert_frame_equal(backtest_predictions, expected_predictions)
+    assert list(backtest_predictions.columns[-2:]) == ["lower_bound", "upper_bound"]
+
+
 # ******************************************************************************
 # * Out sample residuals                                                       *
 # ******************************************************************************

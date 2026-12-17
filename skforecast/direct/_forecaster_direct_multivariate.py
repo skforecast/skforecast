@@ -479,11 +479,12 @@ class ForecasterDirectMultiVariate(ForecasterBase):
                 f"`level` argument must be a str. Got {type(level)}."
             )
 
-        if not isinstance(steps, int):
+        if not isinstance(steps, (int, np.integer)):
             raise TypeError(
                 f"`steps` argument must be an int greater than or equal to 1. "
                 f"Got {type(steps)}."
             )
+        steps = int(steps)
 
         if steps < 1:
             raise ValueError(
