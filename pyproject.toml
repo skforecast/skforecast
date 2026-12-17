@@ -82,7 +82,7 @@ all = [
     "matplotlib>=3.8.4, <3.12",
     "statsmodels>=0.14.6, <0.16",
     "keras>=3.3, <4.0",
-    'tensorflow>=2.18, <2.22; python_version < "3.14"',
+    "tensorflow>=2.18, <2.23",
     "torch>=2.4, <2.16"
 ]
 
@@ -91,14 +91,16 @@ full = ["skforecast[all]"]
 docs = [
     "mike==2.2.0",
     "mkdocs==1.6.1",
+    # 0.27 requires Python 3.12 and changes the HTML of the notebooks
     "mkdocs-jupyter==0.26.3",
-    "mkdocs-material==9.7.7",
-    "mkdocstrings==1.0.7",
-    "mkdocstrings-python==2.0.9",
-    # Pinned like the rest: Material only requires >=10.2, and a new major
+    "mkdocs-material==9.8.2",
+    "mkdocstrings==1.0.8",
+    # 2.0.11 drops some links between the API pages
+    "mkdocstrings-python==2.0.10",
+    # Pinned like the rest: Material only requires >=11.0.1, and a new major
     # version can break mkdocstrings (12.x needs mkdocstrings>=1.0.7)
-    "pymdown-extensions==12.2",
-    "black==26.10.1",
+    "pymdown-extensions==14.0",
+    "black==26.12.0",
 ]
 
 test = [

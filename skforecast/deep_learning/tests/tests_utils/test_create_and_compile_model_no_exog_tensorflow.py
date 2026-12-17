@@ -1,14 +1,7 @@
 # Unit test _create_and_compile_model_no_exog
 # ==============================================================================
-import sys
-import pytest
-
-pytestmark = pytest.mark.skipif(
-    sys.version_info >= (3, 14, 0),
-    reason="TensorFlow does not support Python 3.14+",
-)
-
 import re
+import pytest
 import numpy as np
 import pandas as pd
 import keras

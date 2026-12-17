@@ -101,6 +101,8 @@ The main changes in this release are:
 
 + `uni2ts`, the backend of <code>[MoiraiAdapter]</code>, declares numpy 1.26, which skforecast no longer supports, but works with numpy 2: install it with the commands of [Supported foundation models](../user_guides/foundation-models-catalog.md#moirai). ([#1500](https://github.com/skforecast/skforecast/pull/1500))
 
++ `pip install skforecast[full]` also installs TensorFlow in Python 3.14 (TensorFlow 2.22 is the first version that supports it).
+
 *Backtesting and hyperparameter search*
 
 + `n_jobs` follows the rules of joblib in backtesting, hyperparameter search, <code>[ForecasterDirect]</code> and <code>[ForecasterDirectMultiVariate]</code>: `-2` uses all the CPUs but one (it used all of them) and `0` raises a `ValueError`. ([#1513](https://github.com/skforecast/skforecast/pull/1513))
