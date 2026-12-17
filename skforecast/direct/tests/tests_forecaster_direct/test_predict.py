@@ -216,6 +216,31 @@ def test_predict_output_when_estimator_is_LinearRegression(steps):
     pd.testing.assert_series_equal(results, expected)
 
 
+@pytest.mark.parametrize("steps",
+                         [np.int64(3), np.int32(3)],
+                         ids=lambda steps: f'steps: {type(steps).__name__}')
+def test_predict_output_when_forecaster_steps_is_numpy_integer(steps):
+    """
+    Test predict output, with `steps=None`, when the forecaster is created
+    with a numpy integer `steps`.
+    """
+    forecaster = ForecasterDirect(
+        estimator=LinearRegression(), lags=3, steps=steps
+    )
+    forecaster.fit(
+        y=pd.Series(np.arange(50), index=pd.date_range(start='2020-01-01', periods=50, freq='D'))
+    )
+    results = forecaster.predict()
+
+    expected = pd.Series(
+                   data  = np.array([50., 51., 52.]),
+                   index = pd.date_range(start='2020-02-20', periods=3, freq='D'),
+                   name  = 'pred'
+               )
+
+    pd.testing.assert_series_equal(results, expected)
+
+
 def test_predict_output_when_with_list_interspersed():
     """
     Test predict output when using LinearRegression as estimator and steps is

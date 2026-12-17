@@ -66,6 +66,7 @@ def test_init_steps_accepts_numpy_integer(steps):
 
     np.testing.assert_array_equal(forecaster.steps, expected.steps)
     assert forecaster.max_step == expected.max_step
+    assert isinstance(forecaster.max_step, int)
 
 
 def test_init_TypeError_when_steps_is_numpy_bool():

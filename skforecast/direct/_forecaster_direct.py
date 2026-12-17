@@ -552,6 +552,7 @@ class ForecasterDirect(ForecasterBase):
                 f"`steps` argument must be an int greater than or equal to 1. "
                 f"Got {type(steps)}."
             )
+        steps = int(steps)
 
         if steps < 1:
             raise ValueError(
