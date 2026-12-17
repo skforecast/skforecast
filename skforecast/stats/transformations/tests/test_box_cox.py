@@ -293,3 +293,40 @@ def test_roundtrip_various_lambdas(positive_series, lam):
     transformed, _ = box_cox(positive_series, lambda_bc=lam)
     recovered = inv_box_cox(transformed, lam)
     np.testing.assert_allclose(recovered, positive_series, rtol=1e-6)
+
+
+@pytest.mark.parametrize("scalar_level", [95, 95.0, 0.95, np.int64(95), np.float64(95.0)])
+def test_inv_box_cox_biasadj_fvar_dict_scalar_level(scalar_level):
+    """Test inv_box_cox with biasadj=True accepts scalar fvar['level']."""
+    x = np.array([1.0, 2.0, 3.0, 4.0, 5.0])
+    transformed, lam = box_cox(x, lambda_bc=0.5)
+    upper = transformed + 0.5
+    lower = transformed - 0.5
+
+    expected = inv_box_cox(
+        transformed, lam, biasadj=True,
+        fvar={'level': [95], 'upper': upper, 'lower': lower}
+    )
+    result = inv_box_cox(
+        transformed, lam, biasadj=True,
+        fvar={'level': scalar_level, 'upper': upper, 'lower': lower}
+    )
+    np.testing.assert_allclose(result, expected)
+
+
+def test_inv_box_cox_biasadj_fvar_dict_numpy_array_level():
+    """Test inv_box_cox with biasadj=True accepts numpy array fvar['level'] with 2-D bounds."""
+    x = np.array([1.0, 2.0, 3.0, 4.0, 5.0])
+    transformed, lam = box_cox(x, lambda_bc=0.5)
+    upper2 = np.column_stack([transformed + 0.3, transformed + 0.5])
+    lower2 = np.column_stack([transformed - 0.3, transformed - 0.5])
+
+    expected = inv_box_cox(
+        transformed, lam, biasadj=True,
+        fvar={'level': [80, 95], 'upper': upper2, 'lower': lower2}
+    )
+    result = inv_box_cox(
+        transformed, lam, biasadj=True,
+        fvar={'level': np.array([80, 95]), 'upper': upper2, 'lower': lower2}
+    )
+    np.testing.assert_allclose(result, expected)

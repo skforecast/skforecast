@@ -400,15 +400,19 @@ def inv_box_cox(
             raise ValueError("fvar must be provided when biasadj=True")
 
         if isinstance(fvar, dict):
-            level = max(fvar.get('level', [95]))
+            raw_level = fvar.get('level', [95])
+            levels = np.atleast_1d(np.asarray(raw_level, dtype=float))
+            if levels.size == 0:
+                levels = np.array([95.0])
+            idx = int(np.argmax(levels))
+            level = float(levels[idx])
             upper = np.asarray(fvar['upper'])
             lower = np.asarray(fvar['lower'])
 
             if upper.ndim == 2 and upper.shape[1] > 1:
-                lvlvec = fvar.get('level', [])
-                idx = lvlvec.index(level) if level in lvlvec else -1
-                upper = upper[:, idx]
-                lower = lower[:, idx]
+                col_idx = idx if ('level' in fvar and idx < upper.shape[1]) else -1
+                upper = upper[:, col_idx]
+                lower = lower[:, col_idx]
 
             if level > 1:
                 level = level / 100.0
