@@ -1,8 +1,6 @@
 # Introduction to forecasting
 
-!!! tip "Not sure which forecaster to use?"
-
-    Answer a few questions about your data in [Which forecaster should I use?](../quick-start/choose-a-forecaster.md) and get the script of your first comparison: the forecasters to try first, tested against a baseline.
+This page explains the concepts behind forecasting with machine learning: how a time series becomes a training table, how to predict several steps ahead, which types of models exist and how to evaluate them with backtesting.
 
 ## Time series and forecasting
 
@@ -266,5 +264,6 @@ A [comparison of four refit strategies](../user_guides/backtesting.ipynb#which-s
 ## Next steps
 
 - [Quick start](../quick-start/quick-start-skforecast.ipynb): train a forecaster and predict in a few lines.
+- [Which forecaster should I use?](../quick-start/choose-a-forecaster.md): a few questions about your data give you the script of your first comparison.
 - [Backtesting](../user_guides/backtesting.ipynb): every strategy above, with code.
 - [Probabilistic forecasting](../user_guides/probabilistic-forecasting-overview.md): prediction intervals and distributions.
