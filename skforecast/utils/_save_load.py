@@ -76,6 +76,9 @@ _SKOPS_ESTIMATOR_TYPES = {
     'sklearn.utils._bunch.Bunch': 'DictNode',
     'scipy.interpolate._bsplines.BSpline': 'ObjectNode',
     'scipy.interpolate._bsplines._BSpline': 'ObjectNode',
+    # NOTE: With scipy 1.17, `BSpline` stores the `asarray` of numpy wrapped by
+    # the array API compatibility layer of scipy (attribute `_asarray`).
+    'scipy._lib.array_api_compat.numpy._aliases.asarray': 'FunctionNode',
 }
 _SKOPS_NUMPY_AGGREGATIONS = frozenset({
     'mean', 'median', 'sum', 'prod', 'min', 'max', 'amin', 'amax', 'ptp', 'std',
