@@ -72,6 +72,7 @@ The leakage test compares two periods four years apart.
 | `run.sh` | Calls `benchmark.py` until every case is written or skipped (it stops itself above its memory and time limits and continues in a new process) |
 | `run_all.sh` | Calls `run.sh` for every model of `models.tsv` |
 | `count_parameters.py` | Counts the parameters of each model in memory and writes `results/parameters.csv` |
+| `outdated.py` | Lists the models whose weights or backend have changed since they were measured |
 | `summarize.py` | Prints the tables and writes `results/summary_*.csv` |
 | `results/` | One CSV per run, the cases it could not run (`*.skipped.csv`), the versions of each run and the summaries |
 
@@ -101,11 +102,60 @@ python count_parameters.py
 python summarize.py
 ```
 
+`--context 2048` goes after the default run: it copies from it the cases whose
+series fit in both contexts, where the model receives the same observations. In
+the suite `fresh`, a model stops at the first group it cannot run, because the
+leakage test only compares the models that run every series.
+
 One model only:
 
 ```bash
 ./run.sh envs/tirex2/bin/python NX-AI/TiRex-2 static
 ```
+
+
+## When to run it again
+
+The whole benchmark took more than a day, and four models (Nori, ci-proto,
+TabPFN-TS and TabICL) took 92% of that time. The results of each model are in
+their own files, so run only what has changed:
+
+| What has changed | What to run |
+|:--|:--|
+| A new version of skforecast, with the same adapters and backends | Nothing |
+| A new model | Add it to `models.tsv`, create its environment, and run the four passes with it (`run.sh`: `static`, `static --context 2048`, `static --exog`, `fresh`) |
+| New weights or a new version of the backend (`outdated.py` lists them), or a change in the forecasts of the adapter | Delete the results of that model, and its environment if the backend is new (`envs.py` does not update the ones that exist), and run its four passes |
+| The cases or the metrics | Everything |
+| The machine | Everything, starting from an empty `results/` (see below) |
+
+To delete the results of a model, for example TiRex-2:
+
+```bash
+find results \( -name "NX-AI__TiRex-2__*" -o -name "environment__NX-AI__TiRex-2__*" \) -delete
+```
+
+Then run `count_parameters.py` (it only counts the models that are not in
+`results/parameters.csv`: delete the row of a model with new weights) and
+`summarize.py`, and read the page: its texts take the numbers from the results,
+but the order of the catalog and the guides do not.
+
+**Weights newer than the data.** The leakage test compares 2022 with 2026. For a
+model trained after October 2026, the 2026 windows may not be unseen: move them
+and the end of the download (`GROUPS`, `DAILY_WINDOWS` and `END` in
+`fresh_data.py`), which means running the suite `fresh` again with every model.
+
+**On another machine.** The errors barely depend on it, but the times do, so the
+page cannot mix two: `summarize.py` stops if it finds them. Besides running
+everything:
+
+- Update `MACHINE` in `tools/docs/hooks/foundation_benchmark.py` and the text of
+  `docs/user_guides/foundation-models-benchmark.md` that names the laptop.
+- Review the limits, chosen for a laptop with 16 GB (`--max-memory-gb` and
+  `--max-seconds` of `benchmark.py`). With more memory or an NVIDIA GPU, the
+  models that left cases out may run all of them.
+- The memory column is that of the process. On macOS it includes the memory of
+  the GPU; with an NVIDIA GPU it does not.
+- The scripts need a Unix shell: on Windows, use WSL.
 
 `benchmark.py` calls the garbage collector after every case. It creates a new
 forecaster per case, and the weights of TimesFM 2.5 are not freed when the

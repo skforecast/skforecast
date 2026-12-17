@@ -50,6 +50,19 @@ goes above the memory limit after other cases is tried again in a new
 process, where it does not find what they left (a failed case does not free
 the memory of the GPU), and it is only given up there.
 
+Two things are not computed, because they would not change any result:
+
+- With `--context`, the cases whose series fit both in that context and in the
+  default one of the model: the model receives the same observations, so the
+  result of the default run is copied (`copy_default`). Run the default first.
+- In the suite `fresh`, the cases left after one that the model could not run:
+  the leakage test only compares the models that run every series
+  (`out_of_comparison`).
+
+A run is made with one version of the backend, on one machine. It stops when
+the results already written come from others: delete the files of that model
+to measure it again (see "When to run it again" in the README).
+
 Memory: it is that of this process and of the processes it starts (TabICL
 and TabPFN-TS start up to eight when there is no NVIDIA GPU, each with a copy
 of the model). On macOS it is the physical footprint, which also counts the
@@ -86,6 +99,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import psutil
+from summarize import MACHINE_KEYS, MIN_SERIES
 
 HERE = Path(__file__).resolve().parent
 DATA = HERE / "data"
@@ -293,6 +307,15 @@ def probe(model_id: str, context: str) -> dict:
     return out
 
 
+def gpu_name() -> str | None:
+    """Name of the NVIDIA GPU, if there is one."""
+    try:
+        import torch
+    except ImportError:  # the seasonal naive does not need it
+        return None
+    return torch.cuda.get_device_name() if torch.cuda.is_available() else None
+
+
 def environment(model_id: str, context: str, previous: dict) -> dict:
     env = {
         "date": datetime.date.today().isoformat(),
@@ -301,6 +324,7 @@ def environment(model_id: str, context: str, previous: dict) -> dict:
         "processor": platform.processor(),
         "cpu_count": os.cpu_count(),
         "memory_gb": round(psutil.virtual_memory().total / 1e9),
+        "gpu": gpu_name(),
     }
     for package in ["skforecast", "numpy", "pandas", "torch", *BACKENDS]:
         try:
@@ -315,6 +339,59 @@ def environment(model_id: str, context: str, previous: dict) -> dict:
         else:
             env.update({k: previous[k] for k in keys if k in previous})
     return env
+
+
+def differences(env: dict, other: dict, keys: list[str]) -> list[str]:
+    """Keys with another value in two environments, among those both have."""
+    return [k for k in keys if k in env and k in other and env[k] != other[k]]
+
+
+def copy_default(args, pending: list[dict], env: dict, out: Path, run: str) -> list[dict]:
+    """
+    Copy from the default run the cases in which `--context` does not change
+    the observations the model receives. Returns the cases left to run.
+    """
+    default = run.replace(f"__ctx-{args.context}", "__ctx-default")
+    env_path = out / f"environment__{default}.json"
+    if not env_path.exists():
+        return pending
+    default_env = json.loads(env_path.read_text())
+    if differences(env, default_env, ["weights_revision", *BACKENDS]):
+        return pending
+    contexts = (default_env["context_length"], int(args.context))
+    same = {
+        case["case"] for case in pending
+        if len({min(len(case["series"]), context) for context in contexts}) == 1
+    }
+    copied = set()
+    for name in (f"{default}.csv", f"detail/{default}.csv", f"{default}.skipped.csv"):
+        source, target = out / name, out / name.replace(default, run)
+        if not source.exists():
+            continue
+        rows = pd.read_csv(source, dtype={"window": "string"})
+        rows = rows.loc[rows["case"].isin(same)]
+        if rows.empty:
+            continue
+        if "context" in rows.columns:
+            rows = rows.assign(context=args.context)
+        rows.to_csv(target, mode="a", header=not target.exists(), index=False)
+        copied |= set(rows["case"])
+    print(f"{len(copied)} cases copied from the default run", flush=True)
+    return [case for case in pending if case["case"] not in copied]
+
+
+def out_of_comparison(cases: list[dict], skipped: Path) -> str | None:
+    """
+    Case of the suite `fresh` that leaves the model out of the leakage test,
+    which needs every series of the groups with several.
+    """
+    if not skipped.exists():
+        return None
+    given_up = set(pd.read_csv(skipped)["case"])
+    return next((
+        case["case"] for case in cases
+        if case["case"] in given_up and case["series"].shape[1] >= MIN_SERIES
+    ), None)
 
 
 class _RusageInfo(ctypes.Structure):
@@ -438,12 +515,27 @@ def main() -> None:
     cases = [c for c in cases if not args.cases or any(w in c["case"] for w in args.cases)]
     pending = [c for c in cases if (c["case"], c["window"]) not in done]
 
-    previous_env = json.loads(env_path.read_text()) if env_path.exists() else {}
+    guard = Guard(skipped_path, args.max_memory_gb, args.max_seconds)
+    if args.suite == "fresh" and (reason := out_of_comparison(cases, skipped_path)):
+        for case in pending:
+            guard.case, guard.start = (case["case"], case["window"]), time.perf_counter()
+            guard.skip(f"not run: without {reason} the model is out of the comparison")
+        return
+    # Only that of the results already written: without them, it is a new run
+    previous_env = json.loads(env_path.read_text()) if done and env_path.exists() else {}
+    if not pending and not previous_env.get("device", "").startswith("probe failed"):
+        return  # the environment file keeps the date and the versions of the run
+
     env = environment(args.model, args.context, previous_env)
     env.update({"max_memory_gb": args.max_memory_gb, "max_seconds": args.max_seconds})
+    changed = differences(env, previous_env, [*MACHINE_KEYS, *BACKENDS])
+    if done and changed:
+        sys.exit(f"{run}: the results already written have another {', '.join(changed)}. "
+                 f"Delete the files of this model in results/ to measure it again.")
     env_path.write_text(json.dumps(env, indent=2))
+    if args.context != "default":
+        pending = copy_default(args, pending, env, out, run)
 
-    guard = Guard(skipped_path, args.max_memory_gb, args.max_seconds)
     for case in pending:
         guard.peak = 0.0
         guard.case, guard.start = (case["case"], case["window"]), time.perf_counter()

@@ -872,6 +872,8 @@ def _fresh(fresh, adapters, catalog):
     ]
     left_out = [labels[m] for m in fresh.index
                 if pd.isna(fresh.loc[m, "extra_loss"]) and m != SYNTHETIC]
+    # Without a single result, a model is not in the file
+    left_out += [labels[m] for m in adapters if m not in fresh.index]
     return _html_table(head, rows), left_out
 
 

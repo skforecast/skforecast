@@ -21,6 +21,7 @@ see ORDER in `tools/docs/hooks/foundation_catalog.yml`.
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -47,6 +48,10 @@ REPRESENTATIVES = (
     .groupby("env", sort=False)["model"].first().tolist()
 )
 N_BOOT, SEED = 5000, 123
+# What identifies the machine of a run: the times of two are not comparable
+MACHINE_KEYS = ["processor", "cpu_count", "memory_gb", "gpu"]
+# Series of a group of the suite `fresh` to enter the leakage test
+MIN_SERIES = 5
 
 
 def load(suite: str, detail: bool = False) -> pd.DataFrame:
@@ -88,6 +93,18 @@ def environments(suite: str) -> pd.DataFrame:
         rows.append({"run": file.stem.removeprefix("environment__"),
                      **json.loads(file.read_text())})
     return pd.DataFrame(rows)
+
+
+def check_one_machine() -> None:
+    """Stop if the times of the page would come from several machines."""
+    env = environments("static")
+    models = env["run"].str.partition("__ctx-")[0].str.replace("__", "/")
+    env = env.loc[models.isin(REPRESENTATIVES)].reindex(columns=["run", *MACHINE_KEYS])
+    machines = env.groupby(MACHINE_KEYS, dropna=False)["run"].agg(["size", "first"])
+    if len(machines) > 1:
+        sys.exit("The runs come from several machines, so their times cannot be "
+                 "compared. Measure every model on the same one:\n"
+                 + machines.to_string())
 
 
 def geo_mean(x: pd.Series) -> float:
@@ -337,7 +354,7 @@ def fresh_summary() -> None:
     if SYNTHETIC in models:
         rng = np.random.default_rng(SEED)
         sizes = detail.groupby("case")["level"].nunique()
-        several = detail.loc[detail["case"].map(sizes) >= 5]
+        several = detail.loc[detail["case"].map(sizes) >= MIN_SERIES]
         wide = several.pivot_table(
             index=["case", "level"], columns=["model", "window"], values="mase"
         )
@@ -394,5 +411,6 @@ def fresh_summary() -> None:
 
 
 if __name__ == "__main__":
+    check_one_machine()
     static_summary()
     fresh_summary()

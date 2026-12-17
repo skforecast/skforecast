@@ -1,6 +1,6 @@
 """
 Public series downloaded up to the current month, for the suite `fresh` of
-`pilot.py`. None of the sources needs an account:
+`benchmark.py`. None of the sources needs an account:
 
 - Wikipedia page views (Wikimedia REST API), daily, 40 articles.
 - Air temperature (Open-Meteo archive, ERA5 reanalysis), daily and hourly.
