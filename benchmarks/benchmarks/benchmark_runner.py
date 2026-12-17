@@ -10,6 +10,7 @@ import platform
 import os
 import hashlib
 import inspect
+from importlib.metadata import PackageNotFoundError, version
 import psutil
 import sklearn
 import numpy as np
@@ -27,7 +28,7 @@ TEXT_COLUMNS = [
     'run_id', 'forecaster_name', 'estimator_name', 'function_name',
     'function_hash', 'method_name', 'python_version', 'skforecast_version',
     'numpy_version', 'pandas_version', 'sklearn_version', 'lightgbm_version',
-    'platform', 'processor', 'cpu_model'
+    'platform', 'processor', 'cpu_model', 'pyarrow_version'
 ]
 DATETIME_FORMAT = '%Y-%m-%d %H:%M:%S.%f'
 NA_REP = 'NaN'
@@ -95,6 +96,19 @@ class BenchmarkRunner:
         os.makedirs(self.output_dir, exist_ok=True)
 
     @staticmethod
+    def get_pyarrow_version():
+        """
+        Version of pyarrow, or 'not installed'. With pandas 3, the text columns
+        and indexes are stored with pyarrow only when it is installed, which
+        changes the timings. A missing value in the results file means that the
+        row was measured before this column was added.
+        """
+        try:
+            return version('pyarrow')
+        except PackageNotFoundError:
+            return 'not installed'
+
+    @staticmethod
     def get_cpu_model():
         """
         Best-effort CPU model name. On Linux, `platform.processor()` only
@@ -131,6 +145,7 @@ class BenchmarkRunner:
                 'cpu_model': BenchmarkRunner.get_cpu_model(),
                 'cpu_count': psutil.cpu_count(logical=True),
                 'memory_gb': round(psutil.virtual_memory().total / 1e9, 2),
+                'pyarrow_version': BenchmarkRunner.get_pyarrow_version(),
             }
         return {
             'datetime': pd.Timestamp.now(),
