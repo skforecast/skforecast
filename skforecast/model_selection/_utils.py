@@ -719,7 +719,7 @@ def check_backtesting_input(
         if forecaster_name in forecasters_boot_conformal:
 
             if interval_method == 'conformal':
-                if not isinstance(interval, (float, list, tuple)):
+                if not isinstance(interval, (float, np.floating, list, tuple)):
                     raise TypeError(
                         f"When `interval_method` is 'conformal', `interval` must "
                         f"be a float or a list/tuple defining a symmetric interval. "
@@ -736,7 +736,7 @@ def check_backtesting_input(
                     )
             elif interval_method == 'bootstrapping':
                 if (
-                    not isinstance(interval, (float, list, tuple, str))
+                    not isinstance(interval, (float, np.floating, list, tuple, str))
                     and (not hasattr(interval, "_pdf") or not callable(getattr(interval, "fit", None)))
                 ):                
                     raise TypeError(
@@ -758,7 +758,7 @@ def check_backtesting_input(
                                     f"When `interval` is a list or tuple, all values must be "
                                     f"between 0 and 1 inclusive. Got {q} in {interval}."
                                 )
-                elif isinstance(interval, float):
+                elif isinstance(interval, (float, np.floating)):
                     if (interval <= 0.) or (interval >= 1.):
                         raise ValueError(
                             f"When `interval` is a float, it must be between 0 and 1 "
@@ -2148,7 +2148,7 @@ def _get_interval_bound_quantiles(
 
     """
 
-    if isinstance(interval, float):
+    if isinstance(interval, (float, np.floating)):
         return [0.5 - interval / 2, 0.5 + interval / 2]
 
     if isinstance(interval, (list, tuple)):

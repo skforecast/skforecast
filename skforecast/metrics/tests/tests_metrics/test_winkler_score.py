@@ -140,3 +140,24 @@ def test_winkler_score_output_with_pandas_series_input():
 
     assert isinstance(result, float)
     assert np.isclose(result, 20.0)
+
+
+@pytest.mark.parametrize(
+    "alpha",
+    [np.float32(0.25), np.float64(0.25)],
+    ids=lambda x: type(x).__name__,
+)
+def test_winkler_score_accepts_numpy_float_alpha(alpha):
+    """
+    Test that winkler_score accepts a numpy float scalar as `alpha` and
+    returns the same value as with a Python float.
+    """
+    y_true = np.array([100.0, 200.0, 150.0, 80.0])
+    lower_bound = np.array([90.0, 180.0, 140.0, 100.0])
+    upper_bound = np.array([110.0, 220.0, 160.0, 120.0])
+
+    result = winkler_score(y_true, lower_bound, upper_bound, alpha=alpha)
+    expected = winkler_score(y_true, lower_bound, upper_bound, alpha=0.25)
+
+    assert isinstance(result, float)
+    assert np.isclose(result, expected)

@@ -547,7 +547,7 @@ class ForecasterDirect(ForecasterBase):
         self._probabilistic_mode                  = "binned"
         self._allow_nan_predictions               = False
 
-        if not isinstance(steps, int):
+        if not isinstance(steps, (int, np.integer)):
             raise TypeError(
                 f"`steps` argument must be an int greater than or equal to 1. "
                 f"Got {type(steps)}."

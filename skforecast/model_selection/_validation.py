@@ -513,8 +513,8 @@ def _fit_predict_forecaster(
             if interval_method == 'bootstrapping':
                 if interval == 'bootstrapping':
                     pred = forecaster.predict_bootstrapping(**kwargs_interval)
-                elif isinstance(interval, (float, list, tuple)):
-                    if isinstance(interval, float):
+                elif isinstance(interval, (float, np.floating, list, tuple)):
+                    if isinstance(interval, (float, np.floating)):
                         interval = [0.5 - interval / 2, 0.5 + interval / 2]
                     pred = forecaster.predict_quantiles(quantiles=interval, **kwargs_interval)
                     if len(interval) == 2:
@@ -1499,8 +1499,8 @@ def _fit_predict_forecaster_multiseries(
         if interval_method == 'bootstrapping':
             if interval == 'bootstrapping':
                 pred = forecaster.predict_bootstrapping(**kwargs_interval)
-            elif isinstance(interval, (float, list, tuple)):
-                if isinstance(interval, float):
+            elif isinstance(interval, (float, np.floating, list, tuple)):
+                if isinstance(interval, (float, np.floating)):
                     interval = [0.5 - interval / 2, 0.5 + interval / 2]
                 pred = forecaster.predict_quantiles(quantiles=interval, **kwargs_interval)
                 if len(interval) == 2:

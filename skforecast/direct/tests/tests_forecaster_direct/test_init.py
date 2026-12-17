@@ -39,6 +39,40 @@ def test_init_ValueError_when_steps_is_less_than_1():
         )
 
 
+
+@pytest.mark.parametrize("steps",
+                         [np.int64(3), np.int32(3)],
+                         ids = lambda steps: f'steps: {type(steps).__name__}')
+def test_init_steps_accepts_numpy_integer(steps):
+    """
+    Test a numpy integer `steps` gives the same forecaster as a Python int.
+    """
+    forecaster = ForecasterDirect(
+        estimator=LinearRegression(), lags=2, steps=steps
+    )
+    expected = ForecasterDirect(
+        estimator=LinearRegression(), lags=2, steps=3
+    )
+
+    np.testing.assert_array_equal(forecaster.steps, expected.steps)
+    assert forecaster.max_step == expected.max_step
+
+
+def test_init_TypeError_when_steps_is_numpy_bool():
+    """
+    Test TypeError is still raised when steps is a numpy bool.
+    """
+    steps = np.bool_(True)
+    err_msg = re.escape(
+        f"`steps` argument must be an int greater than or equal to 1. "
+        f"Got {type(steps)}."
+    )
+    with pytest.raises(TypeError, match = err_msg):
+        ForecasterDirect(
+            estimator=LinearRegression(), lags=2, steps=steps
+        )
+
+
 def test_init_ValueError_when_no_lags_or_window_features():
     """
     Test ValueError is raised when no lags or window_features are passed.

@@ -290,11 +290,13 @@ def _create_and_compile_model_exog(
     lags, _, _ = initialize_lags('ForecasterRnn', lags)
     n_lags = len(lags)
 
-    if not isinstance(steps, int):
+    if not isinstance(steps, (int, np.integer)):
         raise TypeError(
             f"`steps` argument must be an int greater than or equal to 1. "
             f"Got {type(steps)}."
         )
+    # Keras layers and the model config expect a Python int
+    steps = int(steps)
 
     if steps < 1:
         raise ValueError(
@@ -530,11 +532,13 @@ def _create_and_compile_model_no_exog(
     lags, _, _ = initialize_lags('ForecasterRnn', lags)
     n_lags = len(lags)
 
-    if not isinstance(steps, int):
+    if not isinstance(steps, (int, np.integer)):
         raise TypeError(
             f"`steps` argument must be an int greater than or equal to 1. "
             f"Got {type(steps)}."
         )
+    # Keras layers and the model config expect a Python int
+    steps = int(steps)
 
     if steps < 1:
         raise ValueError(
