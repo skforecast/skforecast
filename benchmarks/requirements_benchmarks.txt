@@ -9,3 +9,4 @@ rich==15.0.0
 lightgbm==4.6.0
 statsmodels==0.14.6
 psutil==7.2.2
+pyarrow==26.0.1
