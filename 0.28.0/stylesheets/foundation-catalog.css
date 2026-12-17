@@ -1,0 +1,397 @@
+/*
+ * Catalog of foundation models (docs/user_guides/foundation-models-catalog.md),
+ * rendered by tools/docs/hooks/foundation_catalog.py. Loaded only on that page
+ * by docs/overrides/foundation-catalog.html.
+ *
+ * Same visual language as the forecaster finder (finder.css): a tinted panel
+ * under white controls, and orange for what is chosen and what can be clicked.
+ * Text keeps a 4.5:1 contrast on its background and the borders of the
+ * controls 3:1, in both schemes.
+ *
+ * Without JavaScript (no .skf-fm-js) the filters and the model picker stay
+ * hidden and every section is shown as plain content.
+ */
+
+.skf-fm {
+  --panel: #eef2f8;
+  --surface: #ffffff;
+  --ink: #1b2433;
+  --ink-2: #636e83;
+  --line: #dfe5ee;
+  --control: #7c889d;        /* Border of a control: 3:1 on the panel and on white */
+  --orange: #f79939;
+  --orange-ink: #a04e04;     /* Links: 4.5:1 also on the row of the model shown */
+  --orange-soft: #fff4e6;
+  --btn-ink: #1f1405;
+  --row-hover: #f4f6fa;
+  --ok-ink: #1a6b3c;
+  --ok-bg: #e4f3ea;
+  --warn-ink: #8f4a04;
+  --warn-bg: #fff1df;
+}
+
+[data-md-color-scheme="slate"] .skf-fm {
+  --panel: #272c38;
+  --surface: #323848;
+  --ink: #e3e7ee;
+  --ink-2: #a7b1c1;
+  --line: #3a4152;
+  --control: #8a94a8;
+  --orange-ink: #f79939;
+  --orange-soft: #40372b;
+  --row-hover: #262a34;
+  --ok-ink: #6fd39a;
+  --ok-bg: #1f3a2c;
+  --warn-ink: #f7b066;
+  --warn-bg: #43361f;
+}
+
+.md-typeset .skf-fm [hidden] {
+  display: none;
+}
+
+/* Empty paragraphs that Markdown leaves between the elements of the bars */
+.md-typeset .skf-fm-toolbar > p,
+.md-typeset .skf-fm-picker > p {
+  display: none;
+}
+
+/* One model is shown at a time, so the table of contents of the sidebar, which
+   marks the section in view, would mark the wrong model: the table and the
+   picker replace it. Without JavaScript it stays, with every section in view.
+   The selector is more specific than the one of the theme that shows it. */
+.md-container:has(.skf-fm-js) .md-sidebar .md-nav__item--active .md-nav--secondary {
+  display: none;
+}
+
+/* Below the header of the site when a link scrolls to the table or to a model */
+.md-typeset .skf-fm,
+.md-typeset .skf-fm-picker {
+  scroll-margin-top: 5.5rem;
+}
+
+/*
+===============================
+Filters: a bar joined to the table, with chips that look like buttons
+===============================
+*/
+
+.md-typeset .skf-fm-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.6rem;
+  margin-top: 1.2em;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid var(--line);
+  border-bottom: 0;
+  border-radius: 10px 10px 0 0;
+  background: var(--panel);
+  font-size: 0.7rem;
+}
+
+.md-typeset .skf-fm-label {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.md-typeset .skf-fm-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.md-typeset .skf-fm-chip {
+  position: relative;
+  cursor: pointer;
+  user-select: none;
+}
+
+/* The checkbox stays in the page for the keyboard and screen readers */
+.md-typeset .skf-fm-chip input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.md-typeset .skf-fm-chip span {
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.6rem;
+  padding: 0.1rem 0.65rem;
+  border: 1px solid var(--control);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: 0 1px 2px rgba(11, 31, 58, 0.12);
+  color: var(--ink);
+  line-height: 1.3;
+  transition: background-color 0.12s, border-color 0.12s;
+}
+
+.md-typeset .skf-fm-chip:hover span {
+  border-color: var(--orange);
+  background: var(--orange-soft);
+}
+
+.md-typeset .skf-fm-chip input:checked + span {
+  border-color: var(--orange);
+  background: var(--orange);
+  color: var(--btn-ink);
+  font-weight: 700;
+}
+
+/* Check mark of a filter in use, drawn with borders */
+.md-typeset .skf-fm-chip input:checked + span::before {
+  content: "";
+  width: 0.3rem;
+  height: 0.55rem;
+  margin: 0 0.4rem 0.12rem 0.05rem;
+  border: solid var(--btn-ink);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.md-typeset .skf-fm-chip input:focus-visible + span,
+.md-typeset .skf-fm-clear:focus-visible,
+.md-typeset .skf-fm-picker select:focus-visible,
+.md-typeset .skf-fm a:focus-visible {
+  outline: 2px solid var(--orange);
+  outline-offset: 2px;
+}
+
+/* Second line of the bar, always there so that a filter does not move the table */
+.md-typeset .skf-fm-status {
+  display: flex;
+  flex-basis: 100%;
+  gap: 0.8rem;
+  color: var(--ink-2);
+  font-size: 0.66rem;
+}
+
+.md-typeset .skf-fm-clear {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--orange-ink);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/*
+===============================
+Table
+===============================
+*/
+
+.md-typeset .skf-fm-scroll {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.md-typeset .skf-fm-js .skf-fm-scroll {
+  border-radius: 0 0 10px 10px;
+}
+
+.md-typeset .skf-fm-table {
+  display: table;
+  width: 100%;
+  margin: 0;
+  border: 0;
+  border-collapse: collapse;
+  border-radius: 0;
+  background: var(--surface);
+  font-size: 0.68rem;
+  line-height: 1.4;
+}
+
+.md-typeset .skf-fm-table th,
+.md-typeset .skf-fm-table td {
+  min-width: 0;
+  padding: 0.45rem 0.65rem;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: none;
+  color: var(--ink);
+  text-align: left;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.md-typeset .skf-fm-table thead th {
+  border-top: 0;
+  border-bottom: 1px solid var(--control);
+  background: var(--panel);
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: normal;
+}
+
+/* The column that opens a model stays in view when the table scrolls sideways */
+.md-typeset .skf-fm-table th:last-child,
+.md-typeset .skf-fm-table td:last-child {
+  position: sticky;
+  right: 0;
+  border-left: 1px solid var(--line);
+}
+
+.md-typeset .skf-fm-table td:last-child {
+  background: var(--surface);
+}
+
+.md-typeset .skf-fm-table tbody tr:hover td:last-child {
+  background: var(--row-hover);
+}
+
+.md-typeset .skf-fm-js .skf-fm-table tr.skf-fm-selected td:last-child {
+  background: var(--orange-soft);
+}
+
+.md-typeset .skf-fm-table .skf-fm-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.md-typeset .skf-fm-table tbody th {
+  font-weight: 700;
+}
+
+.md-typeset .skf-fm-table a {
+  color: var(--orange-ink);
+}
+
+.md-typeset .skf-fm-table tbody tr:hover {
+  background: var(--row-hover);
+}
+
+/* The model shown below the table */
+.md-typeset .skf-fm-js .skf-fm-table tr.skf-fm-selected {
+  background: var(--orange-soft);
+  box-shadow: inset 3px 0 var(--orange);
+}
+
+.md-typeset .skf-fm-none {
+  color: var(--ink-2);
+}
+
+/* State of a model: a dot and its text on a soft background */
+.md-typeset .skf-fm-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.05rem 0.5rem;
+  border-radius: 999px;
+  font-weight: 600;
+}
+
+.md-typeset .skf-fm-tag::before {
+  content: "";
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.md-typeset .skf-fm-ok {
+  background: var(--ok-bg);
+  color: var(--ok-ink);
+}
+
+.md-typeset .skf-fm-warn {
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+}
+
+/* Link that opens a model, as a small button */
+.md-typeset .skf-fm-table .skf-fm-view {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.1rem 0.55rem;
+  border: 1px solid var(--control);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.md-typeset .skf-fm-table .skf-fm-view::after {
+  content: "\2193";  /* Down arrow: the model opens below the table */
+}
+
+.md-typeset .skf-fm-table .skf-fm-view:hover {
+  border-color: var(--orange);
+  background: var(--orange-soft);
+}
+
+.md-typeset .skf-fm-table tr.skf-fm-selected .skf-fm-view {
+  border-color: var(--orange);
+  background: var(--orange);
+  color: var(--btn-ink);
+}
+
+/*
+===============================
+Model shown: a picker joined to the section of the model
+===============================
+*/
+
+.md-typeset .skf-fm-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.6rem;
+  margin-top: 1.6rem;
+  padding: 0.5rem 0.8rem;
+  border: 1px solid var(--line);
+  border-bottom: 0;
+  border-radius: 10px 10px 0 0;
+  background: var(--panel);
+  font-size: 0.7rem;
+}
+
+.md-typeset .skf-fm-picker label {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.md-typeset .skf-fm-picker select {
+  min-height: 1.6rem;
+  max-width: 100%;
+  padding: 0.1rem 0.4rem;
+  border: 1px solid var(--control);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.md-typeset .skf-fm-back {
+  margin-left: auto;
+  color: var(--orange-ink);
+}
+
+.md-typeset .skf-fm-back::before {
+  content: "\2191\00a0";  /* Up arrow: back to the table */
+}
+
+.md-typeset .skf-fm-js .skf-fm-model {
+  padding: 0.2rem 1rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 0 0 10px 10px;
+}
+
+.md-typeset .skf-fm-js .skf-fm-model > h2 {
+  margin-top: 1rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .md-typeset .skf-fm-chip span {
+    transition: none;
+  }
+}
