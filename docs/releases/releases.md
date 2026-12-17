@@ -18,59 +18,45 @@ The main changes in this release are:
 
 + <span class="badge text-bg-feature">Feature</span> Support for pandas 3: the same code works with pandas 2.3 and 3, and gives the same predictions and metrics except in the cases described in the user guide. [User guide](../faq/pandas-2-and-pandas-3.md) ([#1501](https://github.com/skforecast/skforecast/pull/1501))
 
-+ <span class="badge text-bg-feature">Feature</span> Four new foundation models: **Amazon Chronos-3** (<code>[Chronos3Adapter]</code>), **H2O.ai TimeH2O** (<code>[TimeH2OAdapter]</code>), **YHat Labs ChakraTS** (<code>[ChakraTSAdapter]</code>) and **Continuous Intelligence ci-proto** (<code>[CIprotoAdapter]</code>). The weights of TimeH2O and ChakraTS are licensed for non-commercial use only. [User guide](../user_guides/foundation-models-catalog.md) ([#1613](https://github.com/skforecast/skforecast/pull/1613), [#1563](https://github.com/skforecast/skforecast/pull/1563), [#1561](https://github.com/skforecast/skforecast/pull/1561), [#1532](https://github.com/skforecast/skforecast/pull/1532))
++ <span class="badge text-bg-feature">Feature</span> **Amazon Chronos-3** (<code>[Chronos3Adapter]</code>) and three more foundation models: TimeH2O, ChakraTS and ci-proto. Two new pages help to choose one: [Supported foundation models](../user_guides/foundation-models-catalog.md), with the license and the installation of each model, and [Benchmark of foundation models](../user_guides/foundation-models-benchmark.md), which compares all of them with LightGBM, AutoARIMA and AutoETS. ([#1613](https://github.com/skforecast/skforecast/pull/1613), [#1563](https://github.com/skforecast/skforecast/pull/1563), [#1561](https://github.com/skforecast/skforecast/pull/1561), [#1532](https://github.com/skforecast/skforecast/pull/1532), [#1618](https://github.com/skforecast/skforecast/pull/1618))
 
-+ <span class="badge text-bg-feature">Feature</span> <code>[FoundationModel]</code> can load your own weights, for example those of a fine-tuned model, from a local folder or a Hugging Face repository (argument `model`), and its new argument `past_only_exog` declares the exogenous variables that are not known in advance. [User guide](../user_guides/foundation-forecasting-models.ipynb#other-foundation-models) ([#1591](https://github.com/skforecast/skforecast/pull/1591), [#1601](https://github.com/skforecast/skforecast/pull/1601), [#1606](https://github.com/skforecast/skforecast/pull/1606))
++ <span class="badge text-bg-feature">Feature</span> Fine-tuned foundation models: <code>[FoundationModel]</code> loads your own weights from a local folder or a Hugging Face repository (argument `model`). [User guide](../user_guides/foundation-forecasting-models.ipynb#other-foundation-models) ([#1601](https://github.com/skforecast/skforecast/pull/1601), [#1606](https://github.com/skforecast/skforecast/pull/1606))
 
 + <span class="badge text-bg-enhancement">Enhancement</span> Faster backtesting, hyperparameter search and `predict`, with the same results: for example, a grid search of XGBoost with refit is 1.8 times faster, and `predict` of <code>[ForecasterRecursive]</code> with exogenous variables about 30% faster when it is called many times. [User guide](../faq/parallelization-skforecast.ipynb) ([#1503](https://github.com/skforecast/skforecast/pull/1503), [#1516](https://github.com/skforecast/skforecast/pull/1516), [#1519](https://github.com/skforecast/skforecast/pull/1519), [#1530](https://github.com/skforecast/skforecast/pull/1530))
 
 + <span class="badge text-bg-api-change">API Change</span> skforecast now requires Python 3.11, numpy 2.0 and pandas 2.3. ([#1496](https://github.com/skforecast/skforecast/pull/1496), [#1500](https://github.com/skforecast/skforecast/pull/1500))
 
-+ <span class="badge text-bg-fix">Fix</span> Wrong results with categorical features: <code>[ForecasterRecursiveMultiSeries]</code> gave wrong predictions, without a warning, with an exogenous variable of dtype `category` not included in `categorical_features`, and with CatBoost, refitting a fitted forecaster gave a different model and a parallel backtesting with refit could run forever. ([#1546](https://github.com/skforecast/skforecast/pull/1546), [#1548](https://github.com/skforecast/skforecast/pull/1548))
-
-+ <span class="badge text-bg-fix">Fix</span> <code>[backtesting_forecaster]</code>, <code>[backtesting_stats]</code> and their hyperparameter searches gave wrong metrics, without a warning, when a fold of a timezone-aware series crossed a daylight saving time change and a predicted date was not in the series. ([#1556](https://github.com/skforecast/skforecast/pull/1556))
-
-+ <span class="badge text-bg-docs">Docs</span> Two new pages to choose a foundation model: [Supported foundation models](../user_guides/foundation-models-catalog.md), with the license, the covariates, the installation command and a script for each one, and [Benchmark of foundation models](../user_guides/foundation-models-benchmark.md), which compares the error and the time of all of them, next to LightGBM, AutoARIMA and AutoETS. ([#1618](https://github.com/skforecast/skforecast/pull/1618))
-
 + <span class="badge text-bg-docs">Docs</span> New page [Which forecaster should I use?](../quick-start/choose-a-forecaster.md): a few questions about your data give the script of your first comparison, with the forecasters to try first and the baseline to beat. ([#1550](https://github.com/skforecast/skforecast/pull/1550))
 
-!!! warning "Before upgrading"
++ <span class="badge text-bg-fix">Fix</span> Several fixes of wrong results given without a warning, most of them with categorical features: check **Before upgrading** to see whether your results change. ([#1504](https://github.com/skforecast/skforecast/pull/1504), [#1546](https://github.com/skforecast/skforecast/pull/1546), [#1548](https://github.com/skforecast/skforecast/pull/1548), [#1556](https://github.com/skforecast/skforecast/pull/1556), [#1614](https://github.com/skforecast/skforecast/pull/1614))
+
+??? warning "Before upgrading"
 
     Some results change with this version, without any change in your code:
 
+    + Categorical features: some predictions and metrics change, depending on the estimator and the forecaster. Create and fit again the forecasters with categorical features saved with a previous version.
+
     + <code>[ForecasterRnn]</code>: each `fit` starts from the initial weights instead of continuing from the previous fit. Use `warm_start=True` to keep chaining the fits.
 
-    + Categorical features: results change with a `Pipeline` ending in XGBoost or `HistGradientBoosting`, with CatBoost in backtesting and searches with refit, with XGBoost or `HistGradientBoosting` in the grid and random searches with <code>[OneStepAheadFold]</code> of the direct forecasters, and in <code>[ForecasterRecursiveMultiSeries]</code> with an exogenous variable of dtype `category` not included in `categorical_features`. In these cases, create and fit again the forecasters saved with a previous version.
+    + Backtesting and hyperparameter searches with a timezone-aware index: the metrics can change when a fold crosses a daylight saving time change.
 
-    + Backtesting and hyperparameter searches with a timezone-aware index: the predicted dates that are not in the series are left out of the metrics.
-
-    + Bayesian searches with `n_jobs` in `kwargs_study_optimize`: it is ignored, so they evaluate other trials and can take longer.
-
-    + <code>[calculate_distance_from_holiday]</code>: distances in days instead of hours with some frequencies, and one day longer across the spring daylight saving time change with daily or coarser timezone-aware dates.
-
-    + Foundation models: the forecasts of TS-ICL change (new version and default checkpoint), and so do those of a <code>[ForecasterFoundation]</code> with a model passed already loaded, which was ignored. With TabICL and Nori, the metrics of <code>[backtesting_foundation]</code> with `quantiles` change.
+    + Foundation models: the forecasts of TS-ICL change (new default checkpoint), and so do those of a model passed already loaded to <code>[FoundationModel]</code>, which was ignored.
 
     And some environments and code need to be updated (see **Changed** and **Fixed**):
 
     + Dependencies: Python 3.11, numpy 2.0 and pandas 2.3 are the minimum versions, and new environments get pandas 3. To stay on pandas 2, use `pip install -U skforecast "pandas<3"`.
 
-    + pandas 3: text columns have dtype `str`, `tz_convert` drops frequencies such as `'D'` or `'MS'` (set `freq='24h'` in daily data), and <code>[ForecasterEquivalentDate]</code> needs an integer `offset` instead of `pd.offsets.Day` when the index has a time zone. See [pandas 2 and pandas 3](../faq/pandas-2-and-pandas-3.md).
+    + pandas 3: some code written for pandas 2 needs small changes, mainly with text columns and time zones. See [pandas 2 and pandas 3](../faq/pandas-2-and-pandas-3.md).
 
-    + Saved forecasters: those saved with pandas 3 do not load with pandas 2 unless they are saved with `backend='skops'`, which is not available for <code>[ForecasterStats]</code>, <code>[ForecasterFoundation]</code> and <code>[ForecasterRnn]</code>. A <code>[ForecasterRnn]</code> saved with a previous version still predicts, but must be created again to fit it.
-
-    + <code>[load_forecaster]</code> with `backend='skops'`: `trusted=True` only trusts the types of a skforecast forecaster. Pass your own functions, or estimators of other libraries, in a list: `trusted=[...]`. It requires skops 0.14.
+    + Saved forecasters: those saved with pandas 3 load with pandas 2 only with `backend='skops'`, and <code>[load_forecaster]</code> with that backend needs your own functions and the estimators of other libraries in a list: `trusted=[...]`.
 
     + `set_lags` and `set_window_features`: call `fit` again before predicting.
 
-    + <code>[Arima]</code>: to select a seasonal model automatically, set both `order=None` and `seasonal_order=None`, with `m`. With a given `order`, `seasonal_order` cannot be `None`, and a seasonal component needs `m` greater than 1.
+    + <code>[Arima]</code>: to select a seasonal model automatically, set `order=None` and `seasonal_order=None`, with `m`.
 
-    + <code>[reshape_series_wide_to_long]</code>: set the frequency of the index first if it has missing dates, for example with `data.asfreq('D')`.
+    + Foundation models: <code>[backtesting_foundation]</code> with `quantiles` no longer adds `q_0.5`, and TS-ICL needs `pip install -U "tsicl>=0.3.0"`.
 
-    + <code>[ForecasterRecursiveMultiSeries]</code> with series of `RangeIndex`: the `exog` of the prediction methods must start at the first step predicted.
-
-    + Foundation models: <code>[backtesting_foundation]</code> with `quantiles` returns `pred` and no longer adds `q_0.5`, the backend of <code>[TSICLAdapter]</code> must be upgraded (`pip install -U "tsicl>=0.3.0"`), and the attribute `SUPPORTED_QUANTILES` of the adapters is now `supported_quantiles`.
-
-    + Other errors: replace `n_jobs=0` with `n_jobs=-1`, use <code>[grid_search_equivalent_date]</code> instead of <code>[bayesian_search_forecaster]</code> with a <code>[ForecasterEquivalentDate]</code>, and import `save_forecaster` and `load_forecaster` from `skforecast.utils`.
+    + Imports: `save_forecaster` and `load_forecaster` are imported from `skforecast.utils`.
 
 
 **Added**
