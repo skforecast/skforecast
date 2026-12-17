@@ -6060,6 +6060,7 @@
 <div class="skf-fm-model" data-model="chronos">
 <h2 id="chronos">Chronos-2<a class="headerlink" href="#chronos" title="Permanent link">&para;</a></h2>
 <p><strong>Provider</strong>: Amazon · <strong>License</strong>: <a href="https://huggingface.co/autogluon/chronos-2-small">Apache-2.0</a> (allows commercial use) · <strong>Account</strong>: not needed</p>
+<p><strong>Available <code>model_id</code></strong>: <code>autogluon/chronos-2-small</code>, <code>autogluon/chronos-2-synth</code>, <code>amazon/chronos-2</code></p>
 <p><strong>Benchmark</strong>: 33.8% less error than the seasonal naive forecast over 31 cases, with its default arguments. <a href="foundation-models-benchmark.html#results">Compare it with the other models</a></p>
 <div class="language-bash highlight"><pre><span></span><code>pip<span class="w"> </span>install<span class="w"> </span>chronos-forecasting
 </code></pre></div>
@@ -6082,7 +6083,6 @@
     <span class="n">steps</span><span class="o">=</span><span class="mi">24</span><span class="p">,</span> <span class="n">exog</span><span class="o">=</span><span class="n">data_test</span><span class="p">[[</span><span class="s2">"Temperature"</span><span class="p">,</span> <span class="s2">"Holiday"</span><span class="p">]],</span> <span class="n">interval</span><span class="o">=</span><span class="p">[</span><span class="mf">0.1</span><span class="p">,</span> <span class="mf">0.9</span><span class="p">]</span>
 <span class="p">)</span>
 </code></pre></div>
-<p><strong>Available <code>model_id</code></strong>: <code>autogluon/chronos-2-small</code>, <code>autogluon/chronos-2-synth</code>, <code>amazon/chronos-2</code></p>
 <p><strong>Links</strong>: <a href="https://github.com/amazon-science/chronos-forecasting">GitHub</a> · <a href="https://huggingface.co/collections/amazon/chronos-models-65f1791d630a8d57cb718444">Docs</a> · <a href="https://huggingface.co/autogluon/chronos-2-small">Weights</a> · <a href="../api/adapters/chronos.html#skforecast.foundation._adapters.ChronosAdapter">API reference</a></p>
 <ul>
 <li><strong><code>model_id</code></strong>: starts with <code>autogluon/chronos-2</code> or <code>amazon/chronos-2</code>: <code>autogluon/chronos-2-small</code> (28M parameters), <code>autogluon/chronos-2-synth</code> (119M, trained only on synthetic data) and <code>amazon/chronos-2</code> (119M). Chronos and Chronos-Bolt checkpoints are not supported, and Chronos-3 has its own adapter (<code>Chronos3Adapter</code>)</li>
@@ -6172,6 +6172,7 @@
 <div class="skf-fm-model" data-model="chronos3">
 <h2 id="chronos3">Chronos-3<a class="headerlink" href="#chronos3" title="Permanent link">&para;</a></h2>
 <p><strong>Provider</strong>: Amazon · <strong>License</strong>: <a href="https://huggingface.co/amazon/chronos-3-small">Apache-2.0</a> (allows commercial use) · <strong>Account</strong>: not needed</p>
+<p><strong>Available <code>model_id</code></strong>: <code>amazon/chronos-3-small</code>, <code>amazon/chronos-3-tiny</code>, <code>amazon/chronos-3-mini</code>, <code>amazon/chronos-3-base</code>, <code>amazon/chronos-3-large</code></p>
 <p><strong>Benchmark</strong>: 40.1% less error than the seasonal naive forecast over 31 cases, with its default arguments. <a href="foundation-models-benchmark.html#results">Compare it with the other models</a></p>
 <div class="language-bash highlight"><pre><span></span><code>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"chronos-forecasting&gt;=3.0"</span>
 </code></pre></div>
@@ -6194,7 +6195,6 @@
     <span class="n">steps</span><span class="o">=</span><span class="mi">24</span><span class="p">,</span> <span class="n">exog</span><span class="o">=</span><span class="n">data_test</span><span class="p">[[</span><span class="s2">"Temperature"</span><span class="p">,</span> <span class="s2">"Holiday"</span><span class="p">]],</span> <span class="n">interval</span><span class="o">=</span><span class="p">[</span><span class="mf">0.1</span><span class="p">,</span> <span class="mf">0.9</span><span class="p">]</span>
 <span class="p">)</span>
 </code></pre></div>
-<p><strong>Available <code>model_id</code></strong>: <code>amazon/chronos-3-small</code>, <code>amazon/chronos-3-tiny</code>, <code>amazon/chronos-3-mini</code>, <code>amazon/chronos-3-base</code>, <code>amazon/chronos-3-large</code></p>
 <p><strong>Links</strong>: <a href="https://github.com/amazon-science/chronos-forecasting">GitHub</a> · <a href="https://huggingface.co/amazon/chronos-3-small">Weights</a> · <a href="../api/adapters/chronos3.html#skforecast.foundation._adapters.Chronos3Adapter">API reference</a></p>
 <ul>
 <li><strong><code>model_id</code></strong>: starts with <code>amazon/chronos-3</code>. Five sizes: <code>amazon/chronos-3-tiny</code> (25M parameters), <code>-mini</code> (46M), <code>-small</code> (156M), <code>-base</code> (473M) and <code>-large</code> (1.5B). <code>amazon/chronos-3</code> is an alias of <code>amazon/chronos-3-base</code>. All Apache-2.0, not gated</li>
@@ -6322,6 +6322,7 @@
 <div class="skf-fm-model" data-model="timesfm25">
 <h2 id="timesfm25">TimesFM 2.5<a class="headerlink" href="#timesfm25" title="Permanent link">&para;</a></h2>
 <p><strong>Provider</strong>: Google · <strong>License</strong>: <a href="https://huggingface.co/google/timesfm-2.5-200m-pytorch">Apache-2.0</a> (allows commercial use) · <strong>Account</strong>: not needed</p>
+<p><strong>Available <code>model_id</code></strong>: <code>google/timesfm-2.5-200m-pytorch</code></p>
 <p><strong>Benchmark</strong>: 32.6% less error than the seasonal naive forecast over 31 cases, with its default arguments. <a href="foundation-models-benchmark.html#results">Compare it with the other models</a></p>
 <div class="language-bash highlight"><pre><span></span><code>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"timesfm[torch]"</span>
 </code></pre></div>
@@ -6340,7 +6341,6 @@
 <span class="n">forecaster</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">series</span><span class="o">=</span><span class="n">data_train</span><span class="p">[</span><span class="s2">"Demand"</span><span class="p">])</span>
 <span class="n">predictions</span> <span class="o">=</span> <span class="n">forecaster</span><span class="o">.</span><span class="n">predict_interval</span><span class="p">(</span><span class="n">steps</span><span class="o">=</span><span class="mi">24</span><span class="p">,</span> <span class="n">interval</span><span class="o">=</span><span class="p">[</span><span class="mf">0.1</span><span class="p">,</span> <span class="mf">0.9</span><span class="p">])</span>
 </code></pre></div>
-<p><strong>Available <code>model_id</code></strong>: <code>google/timesfm-2.5-200m-pytorch</code></p>
 <p><strong>Links</strong>: <a href="https://github.com/google-research/timesfm">GitHub</a> · <a href="https://huggingface.co/collections/google/timesfm-release-66e4be5fdb56e960c1e482a6">Docs</a> · <a href="https://huggingface.co/google/timesfm-2.5-200m-pytorch">Weights</a> · <a href="../api/adapters/timesfm25.html#skforecast.foundation._adapters.TimesFM25Adapter">API reference</a></p>
 <ul>
 <li><strong><code>model_id</code></strong>: starts with <code>google/timesfm-2.5</code> (only <code>google/timesfm-2.5-200m-pytorch</code> loads; the <code>-flax</code> and <code>-transformers</code> repositories raise a <code>ValueError</code>)</li>
@@ -6396,6 +6396,7 @@
 <div class="skf-fm-model" data-model="timesfm3">
 <h2 id="timesfm3">TimesFM 3.0<a class="headerlink" href="#timesfm3" title="Permanent link">&para;</a></h2>
 <p><strong>Provider</strong>: Google · <strong>License</strong>: <a href="https://huggingface.co/google/timesfm-3.0-pytorch/blob/main/LICENSE">timesfm-non-commercial-license-v1.0</a> (restricts commercial use) · <strong>Account</strong>: not needed</p>
+<p><strong>Available <code>model_id</code></strong>: <code>google/timesfm-3.0-pytorch</code></p>
 <p><strong>Benchmark</strong>: 37.8% less error than the seasonal naive forecast over 31 cases, with its default arguments. <a href="foundation-models-benchmark.html#results">Compare it with the other models</a></p>
 <div class="language-bash highlight"><pre><span></span><code>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"timesfm[torch]"</span>
 </code></pre></div>
@@ -6418,7 +6419,6 @@
     <span class="n">steps</span><span class="o">=</span><span class="mi">24</span><span class="p">,</span> <span class="n">exog</span><span class="o">=</span><span class="n">data_test</span><span class="p">[[</span><span class="s2">"Temperature"</span><span class="p">,</span> <span class="s2">"Holiday"</span><span class="p">]],</span> <span class="n">interval</span><span class="o">=</span><span class="p">[</span><span class="mf">0.1</span><span class="p">,</span> <span class="mf">0.9</span><span class="p">]</span>
 <span class="p">)</span>
 </code></pre></div>
-<p><strong>Available <code>model_id</code></strong>: <code>google/timesfm-3.0-pytorch</code></p>
 <p><strong>Links</strong>: <a href="https://github.com/google-research/timesfm">GitHub</a> · <a href="https://huggingface.co/google/timesfm-3.0-pytorch">Weights</a> · <a href="../api/adapters/timesfm3.html#skforecast.foundation._adapters.TimesFM3Adapter">API reference</a></p>
 <ul>
 <li><strong><code>model_id</code></strong>: starts with <code>google/timesfm-3.0</code></li>
@@ -6477,6 +6477,7 @@
 <div class="skf-fm-model" data-model="moirai">
 <h2 id="moirai">Moirai 2.0<a class="headerlink" href="#moirai" title="Permanent link">&para;</a></h2>
 <p><strong>Provider</strong>: Salesforce · <strong>License</strong>: <a href="https://huggingface.co/Salesforce/moirai-2.0-R-small">CC-BY-NC-4.0</a> (restricts commercial use) · <strong>Account</strong>: not needed</p>
+<p><strong>Available <code>model_id</code></strong>: <code>Salesforce/moirai-2.0-R-small</code></p>
 <p><strong>Benchmark</strong>: 30.4% less error than the seasonal naive forecast over 31 cases, with its default arguments. <a href="foundation-models-benchmark.html#results">Compare it with the other models</a></p>
 <div class="language-bash highlight"><pre><span></span><code>pip<span class="w"> </span>install<span class="w"> </span>uni2ts<span class="w"> </span><span class="s2">"pandas&gt;=2.3"</span>
 pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"numpy&gt;=2"</span><span class="w"> </span><span class="s2">"scipy&gt;=1.13"</span>
@@ -6496,7 +6497,6 @@ pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"nump
 <span class="n">forecaster</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">series</span><span class="o">=</span><span class="n">data_train</span><span class="p">[</span><span class="s2">"Demand"</span><span class="p">])</span>
 <span class="n">predictions</span> <span class="o">=</span> <span class="n">forecaster</span><span class="o">.</span><span class="n">predict_interval</span><span class="p">(</span><span class="n">steps</span><span class="o">=</span><span class="mi">24</span><span class="p">,</span> <span class="n">interval</span><span class="o">=</span><span class="p">[</span><span class="mf">0.1</span><span class="p">,</span> <span class="mf">0.9</span><span class="p">])</span>
 </code></pre></div>
-<p><strong>Available <code>model_id</code></strong>: <code>Salesforce/moirai-2.0-R-small</code></p>
 <p><strong>Links</strong>: <a href="https://github.com/SalesforceAIResearch/uni2ts">GitHub</a> · <a href="https://huggingface.co/collections/Salesforce/moirai-r-models-65c8d3a94c51428c300e0742">Docs</a> · <a href="https://huggingface.co/Salesforce/moirai-2.0-R-small">Weights</a> · <a href="../api/adapters/moirai.html#skforecast.foundation._adapters.MoiraiAdapter">API reference</a></p>
 <ul>
 <li><strong><code>model_id</code></strong>: starts with <code>Salesforce/moirai-2</code> (Moirai 1.x and Moirai-MoE checkpoints are not supported)</li>
@@ -6546,6 +6546,7 @@ pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"nump
 <div class="skf-fm-model" data-model="timestral">
 <h2 id="timestral">Timestral<a class="headerlink" href="#timestral" title="Permanent link">&para;</a></h2>
 <p><strong>Provider</strong>: Mistral AI · <strong>License</strong>: <a href="https://huggingface.co/mistralai/Timestral-209M/blob/main/LICENSE">other</a> (restricts commercial use) · <strong>Account</strong>: not needed</p>
+<p><strong>Available <code>model_id</code></strong>: <code>mistralai/Timestral-28M</code>, <code>mistralai/Timestral-5M</code>, <code>mistralai/Timestral-123M</code>, <code>mistralai/Timestral-209M</code></p>
 <p><strong>Benchmark</strong>: 37.9% less error than the seasonal naive forecast over 31 cases, with its default arguments. <a href="foundation-models-benchmark.html#results">Compare it with the other models</a></p>
 <div class="language-bash highlight"><pre><span></span><code>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"timestral @ git+https://github.com/mistralai/timestral.git"</span>
 </code></pre></div>
@@ -6568,7 +6569,6 @@ pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"nump
     <span class="n">steps</span><span class="o">=</span><span class="mi">24</span><span class="p">,</span> <span class="n">exog</span><span class="o">=</span><span class="n">data_test</span><span class="p">[[</span><span class="s2">"Temperature"</span><span class="p">,</span> <span class="s2">"Holiday"</span><span class="p">]],</span> <span class="n">interval</span><span class="o">=</span><span class="p">[</span><span class="mf">0.1</span><span class="p">,</span> <span class="mf">0.9</span><span class="p">]</span>
 <span class="p">)</span>
 </code></pre></div>
-<p><strong>Available <code>model_id</code></strong>: <code>mistralai/Timestral-28M</code>, <code>mistralai/Timestral-5M</code>, <code>mistralai/Timestral-123M</code>, <code>mistralai/Timestral-209M</code></p>
 <p><strong>Links</strong>: <a href="https://github.com/mistralai/timestral">GitHub</a> · <a href="https://huggingface.co/collections/mistralai/timestral">Docs</a> · <a href="https://huggingface.co/mistralai/Timestral-28M">Weights</a> · <a href="../api/adapters/timestral.html#skforecast.foundation._adapters.TimestralAdapter">API reference</a></p>
 <ul>
 <li><strong><code>model_id</code></strong>: starts with <code>mistralai/Timestral</code> (<code>Timestral-5M</code>, <code>Timestral-28M</code>, <code>Timestral-123M</code> and <code>Timestral-209M</code>, named by their number of parameters)</li>
@@ -6629,6 +6629,7 @@ pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"nump
 <div class="skf-fm-model" data-model="nori">
 <h2 id="nori">Nori<a class="headerlink" href="#nori" title="Permanent link">&para;</a></h2>
 <p><strong>Provider</strong>: Synthefy · <strong>License</strong>: <a href="https://huggingface.co/Synthefy/Nori">Apache-2.0</a> (allows commercial use) · <strong>Account</strong>: not needed</p>
+<p><strong>Available <code>model_id</code></strong>: <code>Synthefy/Nori</code></p>
 <p><strong>Benchmark</strong>: 30.7% less error than the seasonal naive forecast over 31 cases (3 of them could not be run), with its default arguments. <a href="foundation-models-benchmark.html#results">Compare it with the other models</a></p>
 <div class="language-bash highlight"><pre><span></span><code>pip<span class="w"> </span>install<span class="w"> </span>synthefy-nori
 </code></pre></div>
@@ -6651,7 +6652,6 @@ pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"nump
     <span class="n">steps</span><span class="o">=</span><span class="mi">24</span><span class="p">,</span> <span class="n">exog</span><span class="o">=</span><span class="n">data_test</span><span class="p">[[</span><span class="s2">"Temperature"</span><span class="p">,</span> <span class="s2">"Holiday"</span><span class="p">]],</span> <span class="n">interval</span><span class="o">=</span><span class="p">[</span><span class="mf">0.1</span><span class="p">,</span> <span class="mf">0.9</span><span class="p">]</span>
 <span class="p">)</span>
 </code></pre></div>
-<p><strong>Available <code>model_id</code></strong>: <code>Synthefy/Nori</code></p>
 <p><strong>Links</strong>: <a href="https://github.com/Synthefy/synthefy-nori">GitHub</a> · <a href="https://docs.synthefy.com/forecasting-api/overview">Docs</a> · <a href="https://huggingface.co/Synthefy/Nori">Weights</a> · <a href="../api/adapters/nori.html#skforecast.foundation._adapters.NoriAdapter">API reference</a></p>
 <ul>
 <li><strong><code>model_id</code></strong>: starts with <code>Synthefy/Nori</code> (<code>Synthefy/Nori-Causal</code>, a causal discovery model, raises a <code>ValueError</code>)</li>
@@ -6719,6 +6719,7 @@ pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"nump
 <div class="skf-fm-model" data-model="t0">
 <h2 id="t0">T0<a class="headerlink" href="#t0" title="Permanent link">&para;</a></h2>
 <p><strong>Provider</strong>: The Forecasting Company · <strong>License</strong>: <a href="https://huggingface.co/theforecastingcompany/t0-alpha">Apache-2.0</a> (allows commercial use) · <strong>Account</strong>: not needed</p>
+<p><strong>Available <code>model_id</code></strong>: <code>theforecastingcompany/t0-alpha</code></p>
 <p><strong>Benchmark</strong>: 31.6% less error than the seasonal naive forecast over 31 cases, with its default arguments. <a href="foundation-models-benchmark.html#results">Compare it with the other models</a></p>
 <div class="language-bash highlight"><pre><span></span><code>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"tfc-t0[torch]&gt;=0.6"</span>
 </code></pre></div>
@@ -6741,7 +6742,6 @@ pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"nump
     <span class="n">steps</span><span class="o">=</span><span class="mi">24</span><span class="p">,</span> <span class="n">exog</span><span class="o">=</span><span class="n">data_test</span><span class="p">[[</span><span class="s2">"Temperature"</span><span class="p">,</span> <span class="s2">"Holiday"</span><span class="p">]],</span> <span class="n">interval</span><span class="o">=</span><span class="p">[</span><span class="mf">0.1</span><span class="p">,</span> <span class="mf">0.9</span><span class="p">]</span>
 <span class="p">)</span>
 </code></pre></div>
-<p><strong>Available <code>model_id</code></strong>: <code>theforecastingcompany/t0-alpha</code></p>
 <p><strong>Links</strong>: <a href="https://github.com/theforecastingcompany/tfc-t0">GitHub</a> · <a href="https://huggingface.co/theforecastingcompany/t0-alpha">Weights</a> · <a href="../api/adapters/t0.html#skforecast.foundation._adapters.T0Adapter">API reference</a></p>
 <ul>
 <li><strong><code>model_id</code></strong>: starts with <code>theforecastingcompany/t0</code> (the ONNX exports, <code>t0-*-onnx-*</code>, raise a <code>ValueError</code>; use the PyTorch checkpoint of the same model)</li>
@@ -6799,6 +6799,7 @@ pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"nump
 <div class="skf-fm-model" data-model="tabpfn">
 <h2 id="tabpfn">TabPFN-TS<a class="headerlink" href="#tabpfn" title="Permanent link">&para;</a></h2>
 <p><strong>Provider</strong>: Prior Labs · <strong>License</strong>: <a href="https://huggingface.co/Prior-Labs/tabpfn_3_5/blob/main/LICENSE">tabpfn-3-5-license-v1.0</a> (restricts commercial use) · <strong>Account</strong>: account of the provider, to accept its license</p>
+<p><strong>Available <code>model_id</code></strong>: <code>priorlabs/tabpfn-ts</code></p>
 <p><strong>Benchmark</strong>: 24.5% less error than the seasonal naive forecast over 31 cases (5 of them could not be run), with its default arguments. <a href="foundation-models-benchmark.html#results">Compare it with the other models</a></p>
 <div class="language-bash highlight"><pre><span></span><code>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"tabpfn-time-series&gt;=1.3"</span>
 </code></pre></div>
@@ -6821,7 +6822,6 @@ pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"nump
     <span class="n">steps</span><span class="o">=</span><span class="mi">24</span><span class="p">,</span> <span class="n">exog</span><span class="o">=</span><span class="n">data_test</span><span class="p">[[</span><span class="s2">"Temperature"</span><span class="p">,</span> <span class="s2">"Holiday"</span><span class="p">]],</span> <span class="n">interval</span><span class="o">=</span><span class="p">[</span><span class="mf">0.1</span><span class="p">,</span> <span class="mf">0.9</span><span class="p">]</span>
 <span class="p">)</span>
 </code></pre></div>
-<p><strong>Available <code>model_id</code></strong>: <code>priorlabs/tabpfn-ts</code></p>
 <p><strong>Links</strong>: <a href="https://github.com/PriorLabs/tabpfn-time-series">GitHub</a> · <a href="https://docs.priorlabs.ai/">Docs</a> · <a href="https://huggingface.co/Prior-Labs/tabpfn_3_5">Weights</a> · <a href="../api/adapters/tabpfn.html#skforecast.foundation._adapters.TabPFNAdapter">API reference</a></p>
 <ul>
 <li><strong><code>model_id</code></strong>: starts with <code>priorlabs/tabpfn</code></li>
@@ -6896,6 +6896,7 @@ pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"nump
 <div class="skf-fm-model" data-model="ciproto">
 <h2 id="ciproto">ci-proto<a class="headerlink" href="#ciproto" title="Permanent link">&para;</a></h2>
 <p><strong>Provider</strong>: Continuous Intelligence · <strong>License</strong>: <a href="https://huggingface.co/ContinuousIntelligence/ci-proto/blob/main/LICENCE">ci-proto-licence</a> (allows commercial use) · <strong>Account</strong>: not needed</p>
+<p><strong>Available <code>model_id</code></strong>: <code>ContinuousIntelligence/ci-proto</code></p>
 <p><strong>Benchmark</strong>: 36.8% less error than the seasonal naive forecast over 31 cases (2 of them could not be run), with its default arguments. <a href="foundation-models-benchmark.html#results">Compare it with the other models</a></p>
 <div class="language-bash highlight"><pre><span></span><code>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"continuousintelligence&gt;=0.3.0"</span>
 </code></pre></div>
@@ -6918,7 +6919,6 @@ pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"nump
     <span class="n">steps</span><span class="o">=</span><span class="mi">24</span><span class="p">,</span> <span class="n">exog</span><span class="o">=</span><span class="n">data_test</span><span class="p">[[</span><span class="s2">"Temperature"</span><span class="p">,</span> <span class="s2">"Holiday"</span><span class="p">]],</span> <span class="n">interval</span><span class="o">=</span><span class="p">[</span><span class="mf">0.1</span><span class="p">,</span> <span class="mf">0.9</span><span class="p">]</span>
 <span class="p">)</span>
 </code></pre></div>
-<p><strong>Available <code>model_id</code></strong>: <code>ContinuousIntelligence/ci-proto</code></p>
 <p><strong>Links</strong>: <a href="https://github.com/continuousintelligence/ci">GitHub</a> · <a href="https://huggingface.co/ContinuousIntelligence/ci-proto">Weights</a> · <a href="../api/adapters/ciproto.html#skforecast.foundation._adapters.CIprotoAdapter">API reference</a></p>
 <ul>
 <li><strong><code>model_id</code></strong>: starts with <code>ContinuousIntelligence/ci-proto</code> (run locally with <code>continuousintelligence</code>)</li>
@@ -6981,6 +6981,7 @@ pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"nump
 <div class="skf-fm-model" data-model="timeh2o">
 <h2 id="timeh2o">TimeH2O<a class="headerlink" href="#timeh2o" title="Permanent link">&para;</a></h2>
 <p><strong>Provider</strong>: H2O.ai · <strong>License</strong>: <a href="https://huggingface.co/h2oai/timeh2o-v1/blob/main/LICENSE">h2o-model-non-commercial-licence-v1.0</a> (restricts commercial use) · <strong>Account</strong>: Hugging Face account, to accept the conditions of the model</p>
+<p><strong>Available <code>model_id</code></strong>: <code>h2oai/timeh2o-v1</code>, <code>h2oai/timeh2o-v1-tiny</code></p>
 <p><strong>Benchmark</strong>: 39.8% less error than the seasonal naive forecast over 31 cases, with its default arguments. <a href="foundation-models-benchmark.html#results">Compare it with the other models</a></p>
 <div class="language-bash highlight"><pre><span></span><code>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"h2ofm&gt;=0.43"</span>
 </code></pre></div>
@@ -7003,7 +7004,6 @@ pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"nump
     <span class="n">steps</span><span class="o">=</span><span class="mi">24</span><span class="p">,</span> <span class="n">exog</span><span class="o">=</span><span class="n">data_test</span><span class="p">[[</span><span class="s2">"Temperature"</span><span class="p">,</span> <span class="s2">"Holiday"</span><span class="p">]],</span> <span class="n">interval</span><span class="o">=</span><span class="p">[</span><span class="mf">0.1</span><span class="p">,</span> <span class="mf">0.9</span><span class="p">]</span>
 <span class="p">)</span>
 </code></pre></div>
-<p><strong>Available <code>model_id</code></strong>: <code>h2oai/timeh2o-v1</code>, <code>h2oai/timeh2o-v1-tiny</code></p>
 <p><strong>Links</strong>: <a href="https://pypi.org/project/h2ofm/">PyPI</a> · <a href="https://huggingface.co/h2oai/timeh2o-v1">Weights</a> · <a href="../api/adapters/timeh2o.html#skforecast.foundation._adapters.TimeH2OAdapter">API reference</a></p>
 <ul>
 <li><strong><code>model_id</code></strong>: starts with <code>h2oai/timeh2o</code> (<code>h2oai/timeh2o-v1</code>, 109M parameters, and <code>h2oai/timeh2o-v1-tiny</code>, 6M parameters, which does not use covariates: the backend ignores them with a warning)</li>
@@ -7072,6 +7072,7 @@ pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"nump
 <div class="skf-fm-model" data-model="tirex2">
 <h2 id="tirex2">TiRex-2<a class="headerlink" href="#tirex2" title="Permanent link">&para;</a></h2>
 <p><strong>Provider</strong>: NX-AI · <strong>License</strong>: <a href="https://huggingface.co/NX-AI/TiRex-2">Apache-2.0</a> (allows commercial use) · <strong>Account</strong>: not needed</p>
+<p><strong>Available <code>model_id</code></strong>: <code>NX-AI/TiRex-2</code></p>
 <p><strong>Benchmark</strong>: 29.8% less error than the seasonal naive forecast over 31 cases, with its default arguments. <a href="foundation-models-benchmark.html#results">Compare it with the other models</a></p>
 <div class="language-bash highlight"><pre><span></span><code>pip<span class="w"> </span>install<span class="w"> </span>tirex-2
 </code></pre></div>
@@ -7094,7 +7095,6 @@ pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"nump
     <span class="n">steps</span><span class="o">=</span><span class="mi">24</span><span class="p">,</span> <span class="n">exog</span><span class="o">=</span><span class="n">data_test</span><span class="p">[[</span><span class="s2">"Temperature"</span><span class="p">,</span> <span class="s2">"Holiday"</span><span class="p">]],</span> <span class="n">interval</span><span class="o">=</span><span class="p">[</span><span class="mf">0.1</span><span class="p">,</span> <span class="mf">0.9</span><span class="p">]</span>
 <span class="p">)</span>
 </code></pre></div>
-<p><strong>Available <code>model_id</code></strong>: <code>NX-AI/TiRex-2</code></p>
 <p><strong>Links</strong>: <a href="https://github.com/NX-AI/tirex-2">GitHub</a> · <a href="https://huggingface.co/NX-AI/TiRex-2">Weights</a> · <a href="../api/adapters/tirex2.html#skforecast.foundation._adapters.TiRex2Adapter">API reference</a></p>
 <ul>
 <li><strong><code>model_id</code></strong>: starts with <code>NX-AI/TiRex-2</code> (it also covers <code>NX-AI/TiRex-2-gifteval-zs</code>, <code>NX-AI/TiRex-2-gifteval-pretrain</code> and <code>NX-AI/TiRex-2-fevbench</code>, checkpoints released to evaluate on benchmarks without overlap with their pretraining data; the two gifteval checkpoints accept <code>context_length</code> up to 8192 and forecast up to 928 steps)</li>
@@ -7155,6 +7155,7 @@ pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"nump
 <div class="skf-fm-model" data-model="tsicl">
 <h2 id="tsicl">TS-ICL<a class="headerlink" href="#tsicl" title="Permanent link">&para;</a></h2>
 <p><strong>Provider</strong>: EDF Lab · <strong>License</strong>: <a href="https://huggingface.co/taharnbl/TS-ICL/blob/main/LICENSE">tsicl-v1-license-v1.0</a> (restricts commercial use) · <strong>Account</strong>: not needed</p>
+<p><strong>Available <code>model_id</code></strong>: <code>taharnbl/TS-ICL</code></p>
 <p><strong>Benchmark</strong>: 36.6% less error than the seasonal naive forecast over 31 cases, with its default arguments. <a href="foundation-models-benchmark.html#results">Compare it with the other models</a></p>
 <div class="language-bash highlight"><pre><span></span><code>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"tsicl&gt;=0.3.0"</span>
 </code></pre></div>
@@ -7177,7 +7178,6 @@ pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"nump
     <span class="n">steps</span><span class="o">=</span><span class="mi">24</span><span class="p">,</span> <span class="n">exog</span><span class="o">=</span><span class="n">data_test</span><span class="p">[[</span><span class="s2">"Temperature"</span><span class="p">,</span> <span class="s2">"Holiday"</span><span class="p">]],</span> <span class="n">interval</span><span class="o">=</span><span class="p">[</span><span class="mf">0.1</span><span class="p">,</span> <span class="mf">0.9</span><span class="p">]</span>
 <span class="p">)</span>
 </code></pre></div>
-<p><strong>Available <code>model_id</code></strong>: <code>taharnbl/TS-ICL</code></p>
 <p><strong>Links</strong>: <a href="https://github.com/EDF-Lab/ts-icl">GitHub</a> · <a href="https://huggingface.co/taharnbl/TS-ICL">Weights</a> · <a href="../api/adapters/tsicl.html#skforecast.foundation._adapters.TSICLAdapter">API reference</a></p>
 <ul>
 <li><strong><code>model_id</code></strong>: starts with <code>taharnbl/TS-ICL</code>. It only tells skforecast which model to use; the weights file is chosen with <code>checkpoint_version</code> and downloaded from the <code>taharnbl/TS-ICL</code> Hugging Face repository, unless <code>model</code> passes another location.</li>
@@ -7246,6 +7246,7 @@ pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"nump
 <div class="skf-fm-model" data-model="chakrats">
 <h2 id="chakrats">ChakraTS<a class="headerlink" href="#chakrats" title="Permanent link">&para;</a></h2>
 <p><strong>Provider</strong>: YHat Labs · <strong>License</strong>: <a href="https://huggingface.co/yhatlabs/ChakraTS-OS-10M/blob/main/LICENSE.md">chakra-nc-1.0</a> (restricts commercial use) · <strong>Account</strong>: account of the provider, to accept its license</p>
+<p><strong>Available <code>model_id</code></strong>: <code>yhatlabs/ChakraTS-OS-10M</code></p>
 <p><strong>Benchmark</strong>: 37.5% less error than the seasonal naive forecast over 31 cases, with its default arguments. <a href="foundation-models-benchmark.html#results">Compare it with the other models</a></p>
 <div class="language-bash highlight"><pre><span></span><code>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"yhatmodels&gt;=0.1.3"</span>
 </code></pre></div>
@@ -7268,7 +7269,6 @@ pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"nump
     <span class="n">steps</span><span class="o">=</span><span class="mi">24</span><span class="p">,</span> <span class="n">exog</span><span class="o">=</span><span class="n">data_test</span><span class="p">[[</span><span class="s2">"Temperature"</span><span class="p">,</span> <span class="s2">"Holiday"</span><span class="p">]],</span> <span class="n">interval</span><span class="o">=</span><span class="p">[</span><span class="mf">0.1</span><span class="p">,</span> <span class="mf">0.9</span><span class="p">]</span>
 <span class="p">)</span>
 </code></pre></div>
-<p><strong>Available <code>model_id</code></strong>: <code>yhatlabs/ChakraTS-OS-10M</code></p>
 <p><strong>Links</strong>: <a href="https://github.com/yhatlabs/yhatmodels">GitHub</a> · <a href="https://huggingface.co/yhatlabs/ChakraTS-OS-10M">Weights</a> · <a href="../api/adapters/chakrats.html#skforecast.foundation._adapters.ChakraTSAdapter">API reference</a></p>
 <ul>
 <li><strong><code>model_id</code></strong>: starts with <code>yhatlabs/ChakraTS-OS</code> (<code>yhatlabs/ChakraTS-OS-10M</code>, run locally with <code>yhatmodels</code>)</li>
@@ -7329,6 +7329,7 @@ pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"nump
 <div class="skf-fm-model" data-model="tabicl">
 <h2 id="tabicl">TabICL<a class="headerlink" href="#tabicl" title="Permanent link">&para;</a></h2>
 <p><strong>Provider</strong>: Soda-Inria · <strong>License</strong>: <a href="https://huggingface.co/jingang/TabICL">BSD-3-Clause</a> (allows commercial use) · <strong>Account</strong>: not needed</p>
+<p><strong>Available <code>model_id</code></strong>: <code>soda-inria/tabicl</code></p>
 <p><strong>Benchmark</strong>: 23.1% less error than the seasonal naive forecast over 31 cases (5 of them could not be run), with its default arguments. <a href="foundation-models-benchmark.html#results">Compare it with the other models</a></p>
 <div class="language-bash highlight"><pre><span></span><code>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"tabicl[forecast]"</span>
 </code></pre></div>
@@ -7351,7 +7352,6 @@ pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"nump
     <span class="n">steps</span><span class="o">=</span><span class="mi">24</span><span class="p">,</span> <span class="n">exog</span><span class="o">=</span><span class="n">data_test</span><span class="p">[[</span><span class="s2">"Temperature"</span><span class="p">,</span> <span class="s2">"Holiday"</span><span class="p">]],</span> <span class="n">interval</span><span class="o">=</span><span class="p">[</span><span class="mf">0.1</span><span class="p">,</span> <span class="mf">0.9</span><span class="p">]</span>
 <span class="p">)</span>
 </code></pre></div>
-<p><strong>Available <code>model_id</code></strong>: <code>soda-inria/tabicl</code></p>
 <p><strong>Links</strong>: <a href="https://github.com/soda-inria/tabicl">GitHub</a> · <a href="https://tabicl.readthedocs.io/en/latest/">Docs</a> · <a href="https://huggingface.co/jingang/TabICL">Weights</a> · <a href="../api/adapters/tabicl.html#skforecast.foundation._adapters.TabICLAdapter">API reference</a></p>
 <ul>
 <li><strong><code>model_id</code></strong>: starts with <code>soda-inria/tabicl</code></li>

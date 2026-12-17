@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Time series forecasting on GPU in Python: train skforecast models faster with XGBoost, LightGBM, CatBoost and RAPIDS cuML on CUDA devices.">
+        <meta name="description" content="Time series forecasting on GPU in Python: use skforecast with XGBoost, LightGBM, CatBoost and RAPIDS cuML, and see when a GPU beats the CPU.">
       
       
         <meta name="author" content="Joaquin Amat Rodrigo and Javier Escobar Ortiz">
@@ -89,14 +89,14 @@
       <meta property="og:site_name" content="skforecast">
       <meta property="og:url" content="https://skforecast.org/latest/user_guides/skforecast-in-gpu.html">
       <meta property="og:title" content="Time series forecasting on GPU">
-      <meta property="og:description" content="Time series forecasting on GPU in Python: train skforecast models faster with XGBoost, LightGBM, CatBoost and RAPIDS cuML on CUDA devices.">
+      <meta property="og:description" content="Time series forecasting on GPU in Python: use skforecast with XGBoost, LightGBM, CatBoost and RAPIDS cuML, and see when a GPU beats the CPU.">
       <meta property="og:image" content="https://skforecast.org/latest/img/social-card-home.png">
       <meta property="og:image:width" content="1200">
       <meta property="og:image:height" content="630">
       <meta property="og:image:alt" content="skforecast, time series forecasting in Python">
       <meta name="twitter:card" content="summary_large_image">
       <meta name="twitter:title" content="Time series forecasting on GPU">
-      <meta name="twitter:description" content="Time series forecasting on GPU in Python: train skforecast models faster with XGBoost, LightGBM, CatBoost and RAPIDS cuML on CUDA devices.">
+      <meta name="twitter:description" content="Time series forecasting on GPU in Python: use skforecast with XGBoost, LightGBM, CatBoost and RAPIDS cuML, and see when a GPU beats the CPU.">
       <meta name="twitter:image" content="https://skforecast.org/latest/img/social-card-home.png">
     
   
@@ -6639,8 +6639,51 @@ span.linenos.special { color: #000000; background-color: #ffffc0; padding-left: 
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<p>Traditionally, machine learning algorithms have been executed on CPUs (Central Processing Units)—general-purpose processors capable of handling a wide variety of tasks. However, CPUs are not optimized for the highly parallelized matrix operations that many machine learning algorithms rely on, often resulting in slower training times and limited scalability. In contrast, GPUs (Graphics Processing Units) are specifically designed for parallel processing, capable of performing thousands of simultaneous mathematical operations. This makes them particularly well-suited for training and deploying large-scale machine learning models.</p>
-<p>Several popular machine learning libraries have implemented GPU acceleration, including <strong>XGBoost</strong>, <strong>LightGBM</strong>, <strong>CatBoost</strong> and <strong>CuML</strong>. By leveraging GPU capabilities, these libraries can dramatically reduce training times and enhance scalability. The following sections demonstrate how execute <strong>skforecast</strong> with GPU acceleration to build efficient and powerful forecasting models.</p>
+<p>Most machine learning algorithms run on the CPU (Central Processing Unit), a general-purpose processor. GPUs (Graphics Processing Units) can perform thousands of operations at the same time, which can shorten the training of some models when the dataset is large.</p>
+<p>Several popular machine learning libraries support GPU acceleration, including <strong>XGBoost</strong>, <strong>LightGBM</strong>, <strong>CatBoost</strong> and <strong>cuML</strong>. The following sections show how to use them with <strong>skforecast</strong>, and compare their training, prediction and backtesting times with those of the CPU.</p>
+<p>The results were obtained on a laptop with an Intel Core Ultra 9 185H CPU (11 physical cores available) and an NVIDIA RTX 2000 Ada GPU (8 GB), running Linux in WSL2. Training times:</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">Model</th>
+<th style="text-align:right">Observations</th>
+<th style="text-align:right">GPU</th>
+<th style="text-align:right">CPU</th>
+<th style="text-align:right">CPU time / GPU time</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">XGBoost</td>
+<td style="text-align:right">1,000,000</td>
+<td style="text-align:right">16 s</td>
+<td style="text-align:right">40 s</td>
+<td style="text-align:right">2.6</td>
+</tr>
+<tr>
+<td style="text-align:left">LightGBM</td>
+<td style="text-align:right">1,000,000</td>
+<td style="text-align:right">39 s</td>
+<td style="text-align:right">16 s</td>
+<td style="text-align:right">0.4</td>
+</tr>
+<tr>
+<td style="text-align:left">CatBoost</td>
+<td style="text-align:right">1,000,000</td>
+<td style="text-align:right">14 s</td>
+<td style="text-align:right">30 s</td>
+<td style="text-align:right">2.1</td>
+</tr>
+<tr>
+<td style="text-align:left">Random Forest (cuML / scikit-learn)</td>
+<td style="text-align:right">100,000</td>
+<td style="text-align:right">4 s</td>
+<td style="text-align:right">14 s</td>
+<td style="text-align:right">3.6</td>
+</tr>
+</tbody>
+</table>
+<p>These times are an example, not a general rule: they change with the hardware, the size of the data and the configuration of the model. The GPU times also varied between runs, because the clock speed of the laptop GPU was not constant.</p>
 </div>
 </div>
 </div>
@@ -6657,8 +6700,10 @@ span.linenos.special { color: #000000; background-color: #ffffc0; padding-left: 
 <b style="color: #00b8d4;">✏️ Note</b>
 </p>
 <p>
-<p>The performance advantage of using a GPU depends heavily on the specific task and the size of the dataset. Generally, GPU acceleration offers the greatest benefits when working with large datasets and complex models, where its parallel processing capabilities can significantly reduce training times.</p>
-<p>In recursive forecasting (<code>ForecasterRecursive</code> and <code>ForecasterRecursiveMultiseries</code>) the <b>prediction phase must be executed sequentially since each time step depends on the previous prediction</b>. This inherent dependency prevents parallelization during inference, which explains why model fitting is substantially faster on a GPU, while prediction can actually be slower compared to using a CPU. To overcome this limitation, <b>skforecast automatically switches the estimator to use the CPU for prediction</b>, even if it was trained on a GPU.</p>
+<p><b>A GPU is not always faster.</b> It has a fixed cost per operation that only pays off with enough data. On the laptop used in this guide, with 50 lags, the GPU started to train faster than the CPU at around 300,000 observations with XGBoost and CatBoost, and at around 3 million with LightGBM. With smaller datasets, the CPU was faster. Before choosing a device, compare both with your own data.</p>
+</p>
+<p>
+<p>In recursive forecasting (<code>ForecasterRecursive</code> and <code>ForecasterRecursiveMultiseries</code>) the <b>prediction phase must be executed sequentially since each time step depends on the previous prediction</b>. This inherent dependency prevents parallelization during inference, so prediction can be slower on a GPU than on a CPU, even when training is faster. To overcome this limitation, <b>skforecast automatically switches XGBoost and LightGBM estimators to the CPU for prediction</b>, even if they were trained on a GPU.</p>
 <p>In contrast, direct forecasters (<code>ForecasterDirect</code>, <code>ForecasterDirectMultivariate</code>) do not rely on previous predictions during inference. This lack of dependency allows both training and prediction to fully benefit from GPU acceleration.</p>
 </p>
 </div>
@@ -6678,7 +6723,7 @@ span.linenos.special { color: #000000; background-color: #ffffc0; padding-left: 
 <b style="color: #00b8d4;">✏️ Note</b>
 </p>
 <p>
-<p>Despite the significant advantages offered by GPUs (specifically Nvidia GPUs) in accelerating machine learning computations, access to them is often limited due to high costs or other practical constraints. Fortunatelly, <b>Google Colaboratory (Colab)</b>, a free Jupyter notebook environment, allows users to run Python code in the cloud, with access to powerful hardware resources such as GPUs. This makes it an excellent platform for experimenting with machine learning models, especially those that require intensive computations. The following links provide access to Google Colab notebooks that demonstrate how to use skforecast with GPU acceleration.</p>
+<p>Despite the significant advantages offered by GPUs (specifically Nvidia GPUs) in accelerating machine learning computations, access to them is often limited due to high costs or other practical constraints. Fortunately, <b>Google Colaboratory (Colab)</b>, a free Jupyter notebook environment, allows users to run Python code in the cloud, with access to powerful hardware resources such as GPUs. This makes it an excellent platform for experimenting with machine learning models, especially those that require intensive computations. The following links provide access to Google Colab notebooks that demonstrate how to use skforecast with GPU acceleration.</p>
 </p>
 <ul>
 <li><a href="https://colab.research.google.com/drive/10PYQFQN9oNkAHh0X7wwyBLQ3JQ_Cm7pP?usp=sharing">Skforecast in GPU: XGBoost</a></li>
@@ -6696,7 +6741,7 @@ span.linenos.special { color: #000000; background-color: #ffffc0; padding-left: 
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
 <div class="jp-InputArea jp-Cell-inputArea">
-<div class="jp-InputPrompt jp-InputArea-prompt">In [3]:</div><div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
+<div class="jp-InputPrompt jp-InputArea-prompt">In [1]:</div><div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="CodeMirror cm-s-jupyter">
 <div class="zeroclipboard-container">
 <clipboard-copy ,="" aria-label="Copy to Clipboard" for="cell-1">
@@ -6765,10 +6810,10 @@ print(f"catboost version   : {catboost.__version__}")</div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
-<pre>skforecast version : 0.19.0
-xgboost version    : 3.1.2
-lightgbm version   : 4.6.0
-catboost version   : 1.2.8
+<pre>skforecast version : 0.28.0
+xgboost version    : 3.4.2
+lightgbm version   : 4.7.0
+catboost version   : 1.2.10
 </pre>
 </div>
 </div>
@@ -6781,7 +6826,7 @@ catboost version   : 1.2.8
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
 <div class="jp-InputArea jp-Cell-inputArea">
-<div class="jp-InputPrompt jp-InputArea-prompt">In [4]:</div><div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
+<div class="jp-InputPrompt jp-InputArea-prompt">In [2]:</div><div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="CodeMirror cm-s-jupyter">
 <div class="zeroclipboard-container">
 <clipboard-copy ,="" aria-label="Copy to Clipboard" for="cell-2">
@@ -6794,7 +6839,7 @@ catboost version   : 1.2.8
 </div>
 </clipboard-copy>
 </div>
-<div class="highlight-ipynb hl-python"><pre><span></span><span class="c1"># Print information abput the GPU and CPU</span>
+<div class="highlight-ipynb hl-python"><pre><span></span><span class="c1"># Information about the GPU and CPU</span>
 <span class="c1"># ==============================================================================</span>
 <span class="n">device</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">device</span><span class="p">(</span><span class="s1">'cuda'</span> <span class="k">if</span> <span class="n">torch</span><span class="o">.</span><span class="n">cuda</span><span class="o">.</span><span class="n">is_available</span><span class="p">()</span> <span class="k">else</span> <span class="s1">'cpu'</span><span class="p">)</span>
 <span class="nb">print</span><span class="p">(</span><span class="s1">'Using device:'</span><span class="p">,</span> <span class="n">device</span><span class="p">)</span>
@@ -6806,8 +6851,12 @@ catboost version   : 1.2.8
     <span class="nb">print</span><span class="p">(</span><span class="s1">'Reserved  :'</span><span class="p">,</span> <span class="nb">round</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">cuda</span><span class="o">.</span><span class="n">memory_reserved</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span> <span class="o">/</span> <span class="mi">1024</span><span class="o">**</span><span class="mi">3</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="s1">'GB'</span><span class="p">)</span>
 
 <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"CPU RAM Free: </span><span class="si">{</span><span class="n">psutil</span><span class="o">.</span><span class="n">virtual_memory</span><span class="p">()</span><span class="o">.</span><span class="n">available</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mi">1024</span><span class="o">**</span><span class="mi">3</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2"> GB"</span><span class="p">)</span>
+
+<span class="c1"># Threads used by the models trained on CPU: one per physical core</span>
+<span class="n">n_jobs</span> <span class="o">=</span> <span class="n">psutil</span><span class="o">.</span><span class="n">cpu_count</span><span class="p">(</span><span class="n">logical</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"CPU physical cores: </span><span class="si">{</span><span class="n">n_jobs</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 </pre></div>
-<div class="clipboard-copy-txt" id="cell-2"># Print information abput the GPU and CPU
+<div class="clipboard-copy-txt" id="cell-2"># Information about the GPU and CPU
 # ==============================================================================
 device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
 print('Using device:', device)
@@ -6818,7 +6867,11 @@ if device.type == 'cuda':
     print('Allocated :', round(torch.cuda.memory_allocated(0) / 1024**3, 1), 'GB')
     print('Reserved  :', round(torch.cuda.memory_reserved(0) / 1024**3, 1), 'GB')
 
-print(f"CPU RAM Free: {psutil.virtual_memory().available / 1024**3:.2f} GB")</div>
+print(f"CPU RAM Free: {psutil.virtual_memory().available / 1024**3:.2f} GB")
+
+# Threads used by the models trained on CPU: one per physical core
+n_jobs = psutil.cpu_count(logical=False)
+print(f"CPU physical cores: {n_jobs}")</div>
 </div>
 </div>
 </div>
@@ -6831,11 +6884,18 @@ print(f"CPU RAM Free: {psutil.virtual_memory().available / 1024**3:.2f} GB")</di
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
 <pre>Using device: cuda
-Tesla T4
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
+<pre>NVIDIA RTX 2000 Ada Generation Laptop GPU
 Memory Usage:
 Allocated : 0.0 GB
 Reserved  : 0.0 GB
-CPU RAM Free: 11.23 GB
+CPU RAM Free: 29.87 GB
+CPU physical cores: 11
 </pre>
 </div>
 </div>
@@ -6848,7 +6908,7 @@ CPU RAM Free: 11.23 GB
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
 <div class="jp-InputArea jp-Cell-inputArea">
-<div class="jp-InputPrompt jp-InputArea-prompt">In [5]:</div><div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
+<div class="jp-InputPrompt jp-InputArea-prompt">In [3]:</div><div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="CodeMirror cm-s-jupyter">
 <div class="zeroclipboard-container">
 <clipboard-copy ,="" aria-label="Copy to Clipboard" for="cell-3">
@@ -6889,41 +6949,11 @@ data.head(2)</div>
 </div>
 <div class="jp-OutputArea jp-Cell-outputArea">
 <div class="jp-OutputArea-child jp-OutputArea-executeResult">
-<div class="jp-OutputPrompt jp-OutputArea-prompt">Out[5]:</div>
-<div class="jp-RenderedHTMLCommon jp-RenderedHTML jp-OutputArea-output jp-OutputArea-executeResult" data-mime-type="text/html" tabindex="0">
-<div>
-<style scoped="">
-    .dataframe tbody tr th:only-of-type {
-        vertical-align: middle;
-    }
-
-    .dataframe tbody tr th {
-        vertical-align: top;
-    }
-
-    .dataframe thead th {
-        text-align: right;
-    }
-</style>
-<table border="1" class="dataframe">
-<thead>
-<tr style="text-align: right;">
-<th></th>
-<th>y</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<th>1990-01-01 00:00:00</th>
-<td>0.190776</td>
-</tr>
-<tr>
-<th>1990-01-01 01:00:00</th>
-<td>0.121986</td>
-</tr>
-</tbody>
-</table>
-</div><br/><label><b>dtype:</b> float64</label>
+<div class="jp-OutputPrompt jp-OutputArea-prompt">Out[3]:</div>
+<div class="jp-RenderedText jp-OutputArea-output jp-OutputArea-executeResult" data-mime-type="text/plain" tabindex="0">
+<pre>1990-01-01 00:00:00   -0.324998
+1990-01-01 01:00:00   -1.230150
+Freq: h, Name: y, dtype: float64</pre>
 </div>
 </div>
 </div>
@@ -6957,7 +6987,7 @@ data.head(2)</div>
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
 <div class="jp-InputArea jp-Cell-inputArea">
-<div class="jp-InputPrompt jp-InputArea-prompt">In [7]:</div><div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
+<div class="jp-InputPrompt jp-InputArea-prompt">In [4]:</div><div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="CodeMirror cm-s-jupyter">
 <div class="zeroclipboard-container">
 <clipboard-copy ,="" aria-label="Copy to Clipboard" for="cell-4">
@@ -6998,7 +7028,7 @@ warnings.filterwarnings(
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
 <div class="jp-InputArea jp-Cell-inputArea">
-<div class="jp-InputPrompt jp-InputArea-prompt">In [8]:</div><div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
+<div class="jp-InputPrompt jp-InputArea-prompt">In [5]:</div><div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="CodeMirror cm-s-jupyter">
 <div class="zeroclipboard-container">
 <clipboard-copy ,="" aria-label="Copy to Clipboard" for="cell-5">
@@ -7111,15 +7141,21 @@ print(f"Backtesting time using GPU: {elapsed_time}")</div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
-<pre>Training time using GPU: 0 days 00:00:25.095668
-Prediction time using GPU: 0 days 00:00:00.155853
+<pre>Training time using GPU: 0 days 00:00:15.528527
+Prediction time using GPU: 0 days 00:00:00.092335
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
-<pre>Backtesting time using GPU: 0 days 00:00:32.672748
+<pre>  0%|          | 0/100 [00:00&lt;?, ?it/s]</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
+<pre>Backtesting time using GPU: 0 days 00:00:16.587483
 </pre>
 </div>
 </div>
@@ -7132,7 +7168,7 @@ Prediction time using GPU: 0 days 00:00:00.155853
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
 <div class="jp-InputArea jp-Cell-inputArea">
-<div class="jp-InputPrompt jp-InputArea-prompt">In [9]:</div><div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
+<div class="jp-InputPrompt jp-InputArea-prompt">In [6]:</div><div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="CodeMirror cm-s-jupyter">
 <div class="zeroclipboard-container">
 <clipboard-copy ,="" aria-label="Copy to Clipboard" for="cell-6">
@@ -7148,7 +7184,7 @@ Prediction time using GPU: 0 days 00:00:00.155853
 <div class="highlight-ipynb hl-python"><pre><span></span><span class="c1"># Create and train forecaster with a XGBRegressor using CPU</span>
 <span class="c1"># ==============================================================================</span>
 <span class="n">forecaster</span> <span class="o">=</span> <span class="n">ForecasterRecursive</span><span class="p">(</span>
-                 <span class="n">estimator</span> <span class="o">=</span> <span class="n">XGBRegressor</span><span class="p">(</span><span class="n">n_estimators</span><span class="o">=</span><span class="mi">1000</span><span class="p">),</span>
+                 <span class="n">estimator</span> <span class="o">=</span> <span class="n">XGBRegressor</span><span class="p">(</span><span class="n">n_estimators</span><span class="o">=</span><span class="mi">1000</span><span class="p">,</span> <span class="n">n_jobs</span><span class="o">=</span><span class="n">n_jobs</span><span class="p">),</span>
                  <span class="n">lags</span>      <span class="o">=</span> <span class="mi">50</span>
              <span class="p">)</span>
 
@@ -7183,7 +7219,7 @@ Prediction time using GPU: 0 days 00:00:00.155853
 <div class="clipboard-copy-txt" id="cell-6"># Create and train forecaster with a XGBRegressor using CPU
 # ==============================================================================
 forecaster = ForecasterRecursive(
-                 estimator = XGBRegressor(n_estimators=1000),
+                 estimator = XGBRegressor(n_estimators=1000, n_jobs=n_jobs),
                  lags      = 50
              )
 
@@ -7225,15 +7261,21 @@ print(f"Backtesting time using CPU: {elapsed_time}")</div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
-<pre>Training time using CPU: 0 days 00:03:14.851675
-Prediction time using CPU: 0 days 00:00:00.156767
+<pre>Training time using CPU: 0 days 00:00:39.655680
+Prediction time using CPU: 0 days 00:00:00.031763
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
-<pre>Backtesting time using CPU: 0 days 00:02:55.231735
+<pre>  0%|          | 0/100 [00:00&lt;?, ?it/s]</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
+<pre>Backtesting time using CPU: 0 days 00:00:39.996649
 </pre>
 </div>
 </div>
@@ -7251,13 +7293,34 @@ Prediction time using CPU: 0 days 00:00:00.156767
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs">
-<div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs" id="cell-id=34e6345b">
+</div>
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=600ac583">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
+</div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
+<p>LightGBM has two GPU versions, and the one available depends on how the library was installed:</p>
+<ul>
+<li><p><code>device='cuda'</code> (CUDA), used in this guide. It is available on Linux in the conda-forge package: <code>conda install -c conda-forge "lightgbm=*=cuda*"</code>.</p>
+</li>
+<li><p><code>device='gpu'</code> (OpenCL). It is included in the pip package for Linux. The pip package for Windows does not include GPU support in version 4.7.0.</p>
+</li>
+</ul>
+<p>When using <code>device='gpu'</code> in <strong>Google Colab</strong>, run the following in a notebook cell so that LightGBM can find the NVIDIA GPU:</p>
+<div class="highlight"><pre><span></span>!mkdir<span class="w"> </span>-p<span class="w"> </span>/etc/OpenCL/vendors<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">echo</span><span class="w"> </span><span class="s2">"libnvidia-opencl.so.1"</span><span class="w"> </span>&gt;<span class="w"> </span>/etc/OpenCL/vendors/nvidia.icd
+</pre></div>
+<p>On the laptop used in this guide, LightGBM needs more data than XGBoost or CatBoost to benefit from the GPU: with 1 million observations, training is faster on the CPU.</p>
+</div>
+</div>
+</div>
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell">
+<div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=da945f75">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
 <div class="jp-InputArea jp-Cell-inputArea">
-<div class="jp-InputPrompt jp-InputArea-prompt">In [10]:</div><div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
+<div class="jp-InputPrompt jp-InputArea-prompt">In [7]:</div><div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="CodeMirror cm-s-jupyter">
 <div class="zeroclipboard-container">
 <clipboard-copy ,="" aria-label="Copy to Clipboard" for="cell-7">
@@ -7270,64 +7333,10 @@ Prediction time using CPU: 0 days 00:00:00.156767
 </div>
 </clipboard-copy>
 </div>
-<div class="highlight-ipynb hl-python"><pre><span></span><span class="c1"># Suppress warnings</span>
-<span class="c1"># ==============================================================================</span>
-<span class="n">warnings</span><span class="o">.</span><span class="n">filterwarnings</span><span class="p">(</span>
-    <span class="s2">"ignore"</span><span class="p">,</span>
-    <span class="n">message</span><span class="o">=</span><span class="s2">"'force_all_finite' was renamed to 'ensure_all_finite' in 1.6 and will be removed in 1.8."</span><span class="p">,</span>
-    <span class="n">category</span><span class="o">=</span><span class="ne">FutureWarning</span><span class="p">,</span>
-    <span class="n">module</span><span class="o">=</span><span class="s2">"sklearn.utils.deprecation"</span>
-<span class="p">)</span>
-</pre></div>
-<div class="clipboard-copy-txt" id="cell-7"># Suppress warnings
-# ==============================================================================
-warnings.filterwarnings(
-    "ignore",
-    message="'force_all_finite' was renamed to 'ensure_all_finite' in 1.6 and will be removed in 1.8.",
-    category=FutureWarning,
-    module="sklearn.utils.deprecation"
-)</div>
-</div>
-</div>
-</div>
-</div>
-</div>
-</div>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=600ac583">
-<div class="jp-Cell-inputWrapper" tabindex="0">
-<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
-</div>
-<div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
-</div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<p>When using <strong>Google colab</strong>, run the following in a notebook cell to ensure LightGBM can utilize the NVIDIA GPU when executing in google colab.</p>
-<div class="highlight"><pre><span></span>!mkdir<span class="w"> </span>-p<span class="w"> </span>/etc/OpenCL/vendors<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">echo</span><span class="w"> </span><span class="s2">"libnvidia-opencl.so.1"</span><span class="w"> </span>&gt;<span class="w"> </span>/etc/OpenCL/vendors/nvidia.icd
-</pre></div>
-</div>
-</div>
-</div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell">
-<div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=da945f75">
-<div class="jp-Cell-inputWrapper" tabindex="0">
-<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
-</div>
-<div class="jp-InputArea jp-Cell-inputArea">
-<div class="jp-InputPrompt jp-InputArea-prompt">In [11]:</div><div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
-<div class="CodeMirror cm-s-jupyter">
-<div class="zeroclipboard-container">
-<clipboard-copy ,="" aria-label="Copy to Clipboard" for="cell-8">
-<div>
-<span class="notice" hidden="">Copied!</span>
-<svg aria-hidden="true" class="clipboard-copy-icon" data-view-component="true" height="20" version="1.1" viewbox="0 0 16 16" width="20">
-<path d="M0 6.75C0 5.784.784 5 1.75 5h1.5a.75.75 0 010 1.5h-1.5a.25.25 0 00-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 00.25-.25v-1.5a.75.75 0 011.5 0v1.5A1.75 1.75 0 019.25 16h-7.5A1.75 1.75 0 010 14.25v-7.5z" fill="currentColor" fill-rule="evenodd"></path>
-<path d="M5 1.75C5 .784 5.784 0 6.75 0h7.5C15.216 0 16 .784 16 1.75v7.5A1.75 1.75 0 0114.25 11h-7.5A1.75 1.75 0 015 9.25v-7.5zm1.75-.25a.25.25 0 00-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 00.25-.25v-7.5a.25.25 0 00-.25-.25h-7.5z" fill="currentColor" fill-rule="evenodd"></path>
-</svg>
-</div>
-</clipboard-copy>
-</div>
 <div class="highlight-ipynb hl-python"><pre><span></span><span class="c1"># Create and train forecaster with a LGBMRegressor using GPU</span>
 <span class="c1"># ==============================================================================</span>
 <span class="n">forecaster</span> <span class="o">=</span> <span class="n">ForecasterRecursive</span><span class="p">(</span>
-                 <span class="n">estimator</span> <span class="o">=</span> <span class="n">LGBMRegressor</span><span class="p">(</span><span class="n">n_estimators</span><span class="o">=</span><span class="mi">1000</span><span class="p">,</span> <span class="n">device</span><span class="o">=</span><span class="s1">'gpu'</span><span class="p">,</span> <span class="n">verbose</span><span class="o">=-</span><span class="mi">1</span><span class="p">),</span>
+                 <span class="n">estimator</span> <span class="o">=</span> <span class="n">LGBMRegressor</span><span class="p">(</span><span class="n">n_estimators</span><span class="o">=</span><span class="mi">1000</span><span class="p">,</span> <span class="n">device</span><span class="o">=</span><span class="s1">'cuda'</span><span class="p">,</span> <span class="n">verbose</span><span class="o">=-</span><span class="mi">1</span><span class="p">),</span>
                  <span class="n">lags</span>      <span class="o">=</span> <span class="mi">50</span>
              <span class="p">)</span>
 
@@ -7359,10 +7368,10 @@ warnings.filterwarnings(
 
 <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Backtesting time using GPU: </span><span class="si">{</span><span class="n">elapsed_time</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 </pre></div>
-<div class="clipboard-copy-txt" id="cell-8"># Create and train forecaster with a LGBMRegressor using GPU
+<div class="clipboard-copy-txt" id="cell-7"># Create and train forecaster with a LGBMRegressor using GPU
 # ==============================================================================
 forecaster = ForecasterRecursive(
-                 estimator = LGBMRegressor(n_estimators=1000, device='gpu', verbose=-1),
+                 estimator = LGBMRegressor(n_estimators=1000, device='cuda', verbose=-1),
                  lags      = 50
              )
 
@@ -7404,15 +7413,21 @@ print(f"Backtesting time using GPU: {elapsed_time}")</div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
-<pre>Training time using GPU: 0 days 00:01:11.161442
-Prediction time using GPU: 0 days 00:00:00.079405
+<pre>Training time using GPU: 0 days 00:00:38.636213
+Prediction time using GPU: 0 days 00:00:00.006665
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
-<pre>Backtesting time using GPU: 0 days 00:00:36.365922
+<pre>  0%|          | 0/100 [00:00&lt;?, ?it/s]</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
+<pre>Backtesting time using GPU: 0 days 00:00:29.572815
 </pre>
 </div>
 </div>
@@ -7425,10 +7440,10 @@ Prediction time using GPU: 0 days 00:00:00.079405
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
 <div class="jp-InputArea jp-Cell-inputArea">
-<div class="jp-InputPrompt jp-InputArea-prompt">In [12]:</div><div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
+<div class="jp-InputPrompt jp-InputArea-prompt">In [8]:</div><div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="CodeMirror cm-s-jupyter">
 <div class="zeroclipboard-container">
-<clipboard-copy ,="" aria-label="Copy to Clipboard" for="cell-9">
+<clipboard-copy ,="" aria-label="Copy to Clipboard" for="cell-8">
 <div>
 <span class="notice" hidden="">Copied!</span>
 <svg aria-hidden="true" class="clipboard-copy-icon" data-view-component="true" height="20" version="1.1" viewbox="0 0 16 16" width="20">
@@ -7441,7 +7456,7 @@ Prediction time using GPU: 0 days 00:00:00.079405
 <div class="highlight-ipynb hl-python"><pre><span></span><span class="c1"># Create and train forecaster with a LGBMRegressor using CPU</span>
 <span class="c1"># ==============================================================================</span>
 <span class="n">forecaster</span> <span class="o">=</span> <span class="n">ForecasterRecursive</span><span class="p">(</span>
-                 <span class="n">estimator</span> <span class="o">=</span> <span class="n">LGBMRegressor</span><span class="p">(</span><span class="n">n_estimators</span><span class="o">=</span><span class="mi">1000</span><span class="p">,</span> <span class="n">device</span><span class="o">=</span><span class="s1">'cpu'</span><span class="p">,</span> <span class="n">verbose</span><span class="o">=-</span><span class="mi">1</span><span class="p">),</span>
+                 <span class="n">estimator</span> <span class="o">=</span> <span class="n">LGBMRegressor</span><span class="p">(</span><span class="n">n_estimators</span><span class="o">=</span><span class="mi">1000</span><span class="p">,</span> <span class="n">device</span><span class="o">=</span><span class="s1">'cpu'</span><span class="p">,</span> <span class="n">n_jobs</span><span class="o">=</span><span class="n">n_jobs</span><span class="p">,</span> <span class="n">verbose</span><span class="o">=-</span><span class="mi">1</span><span class="p">),</span>
                  <span class="n">lags</span>      <span class="o">=</span> <span class="mi">50</span>
              <span class="p">)</span>
 
@@ -7473,10 +7488,10 @@ Prediction time using GPU: 0 days 00:00:00.079405
 
 <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Backtesting time using CPU: </span><span class="si">{</span><span class="n">elapsed_time</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 </pre></div>
-<div class="clipboard-copy-txt" id="cell-9"># Create and train forecaster with a LGBMRegressor using CPU
+<div class="clipboard-copy-txt" id="cell-8"># Create and train forecaster with a LGBMRegressor using CPU
 # ==============================================================================
 forecaster = ForecasterRecursive(
-                 estimator = LGBMRegressor(n_estimators=1000, device='cpu', verbose=-1),
+                 estimator = LGBMRegressor(n_estimators=1000, device='cpu', n_jobs=n_jobs, verbose=-1),
                  lags      = 50
              )
 
@@ -7518,15 +7533,21 @@ print(f"Backtesting time using CPU: {elapsed_time}")</div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
-<pre>Training time using CPU: 0 days 00:02:23.478723
-Prediction time using CPU: 0 days 00:00:00.079490
+<pre>Training time using CPU: 0 days 00:00:15.611053
+Prediction time using CPU: 0 days 00:00:00.009826
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
-<pre>Backtesting time using CPU: 0 days 00:01:55.754227
+<pre>  0%|          | 0/100 [00:00&lt;?, ?it/s]</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
+<pre>Backtesting time using CPU: 0 days 00:00:14.597466
 </pre>
 </div>
 </div>
@@ -7550,10 +7571,10 @@ Prediction time using CPU: 0 days 00:00:00.079490
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
 <div class="jp-InputArea jp-Cell-inputArea">
-<div class="jp-InputPrompt jp-InputArea-prompt">In [13]:</div><div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
+<div class="jp-InputPrompt jp-InputArea-prompt">In [9]:</div><div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="CodeMirror cm-s-jupyter">
 <div class="zeroclipboard-container">
-<clipboard-copy ,="" aria-label="Copy to Clipboard" for="cell-10">
+<clipboard-copy ,="" aria-label="Copy to Clipboard" for="cell-9">
 <div>
 <span class="notice" hidden="">Copied!</span>
 <svg aria-hidden="true" class="clipboard-copy-icon" data-view-component="true" height="20" version="1.1" viewbox="0 0 16 16" width="20">
@@ -7598,7 +7619,7 @@ Prediction time using CPU: 0 days 00:00:00.079490
 
 <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Backtesting time using GPU: </span><span class="si">{</span><span class="n">elapsed_time</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 </pre></div>
-<div class="clipboard-copy-txt" id="cell-10"># Create and train forecaster with a CatBoostRegressor using GPU
+<div class="clipboard-copy-txt" id="cell-9"># Create and train forecaster with a CatBoostRegressor using GPU
 # ==============================================================================
 forecaster = ForecasterRecursive(
                  estimator = CatBoostRegressor(n_estimators=1000, task_type='GPU', silent=True, allow_writing_files=False),
@@ -7643,15 +7664,21 @@ print(f"Backtesting time using GPU: {elapsed_time}")</div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
-<pre>Training time using GPU: 0 days 00:00:18.077499
-Prediction time using GPU: 0 days 00:00:00.078790
+<pre>Training time using GPU: 0 days 00:00:14.089857
+Prediction time using GPU: 0 days 00:00:00.040867
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
-<pre>Backtesting time using GPU: 0 days 00:00:25.979210
+<pre>  2%|2         | 2/100 [00:00&lt;?, ?it/s]</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
+<pre>Backtesting time using GPU: 0 days 00:00:19.052418
 </pre>
 </div>
 </div>
@@ -7664,10 +7691,10 @@ Prediction time using GPU: 0 days 00:00:00.078790
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
 <div class="jp-InputArea jp-Cell-inputArea">
-<div class="jp-InputPrompt jp-InputArea-prompt">In [14]:</div><div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
+<div class="jp-InputPrompt jp-InputArea-prompt">In [10]:</div><div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="CodeMirror cm-s-jupyter">
 <div class="zeroclipboard-container">
-<clipboard-copy ,="" aria-label="Copy to Clipboard" for="cell-11">
+<clipboard-copy ,="" aria-label="Copy to Clipboard" for="cell-10">
 <div>
 <span class="notice" hidden="">Copied!</span>
 <svg aria-hidden="true" class="clipboard-copy-icon" data-view-component="true" height="20" version="1.1" viewbox="0 0 16 16" width="20">
@@ -7680,7 +7707,7 @@ Prediction time using GPU: 0 days 00:00:00.078790
 <div class="highlight-ipynb hl-python"><pre><span></span><span class="c1"># Create and train forecaster with a CatBoostRegressor using CPU</span>
 <span class="c1"># ==============================================================================</span>
 <span class="n">forecaster</span> <span class="o">=</span> <span class="n">ForecasterRecursive</span><span class="p">(</span>
-                 <span class="n">estimator</span> <span class="o">=</span> <span class="n">CatBoostRegressor</span><span class="p">(</span><span class="n">n_estimators</span><span class="o">=</span><span class="mi">1000</span><span class="p">,</span> <span class="n">task_type</span><span class="o">=</span><span class="s1">'CPU'</span><span class="p">,</span> <span class="n">silent</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">allow_writing_files</span><span class="o">=</span><span class="kc">False</span><span class="p">),</span>
+                 <span class="n">estimator</span> <span class="o">=</span> <span class="n">CatBoostRegressor</span><span class="p">(</span><span class="n">n_estimators</span><span class="o">=</span><span class="mi">1000</span><span class="p">,</span> <span class="n">task_type</span><span class="o">=</span><span class="s1">'CPU'</span><span class="p">,</span> <span class="n">thread_count</span><span class="o">=</span><span class="n">n_jobs</span><span class="p">,</span> <span class="n">silent</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">allow_writing_files</span><span class="o">=</span><span class="kc">False</span><span class="p">),</span>
                  <span class="n">lags</span>      <span class="o">=</span> <span class="mi">50</span>
              <span class="p">)</span>
 
@@ -7712,10 +7739,10 @@ Prediction time using GPU: 0 days 00:00:00.078790
 
 <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Backtesting time using CPU: </span><span class="si">{</span><span class="n">elapsed_time</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 </pre></div>
-<div class="clipboard-copy-txt" id="cell-11"># Create and train forecaster with a CatBoostRegressor using CPU
+<div class="clipboard-copy-txt" id="cell-10"># Create and train forecaster with a CatBoostRegressor using CPU
 # ==============================================================================
 forecaster = ForecasterRecursive(
-                 estimator = CatBoostRegressor(n_estimators=1000, task_type='CPU', silent=True, allow_writing_files=False),
+                 estimator = CatBoostRegressor(n_estimators=1000, task_type='CPU', thread_count=n_jobs, silent=True, allow_writing_files=False),
                  lags      = 50
              )
 
@@ -7757,15 +7784,21 @@ print(f"Backtesting time using CPU: {elapsed_time}")</div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
-<pre>Training time using CPU: 0 days 00:03:40.342547
-Prediction time using CPU: 0 days 00:00:00.077451
+<pre>Training time using CPU: 0 days 00:00:29.713175
+Prediction time using CPU: 0 days 00:00:00.046179
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
-<pre>Backtesting time using CPU: 0 days 00:03:44.589879
+<pre>  2%|2         | 2/100 [00:00&lt;?, ?it/s]</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
+<pre>Backtesting time using CPU: 0 days 00:00:33.493921
 </pre>
 </div>
 </div>
@@ -7781,6 +7814,7 @@ Prediction time using CPU: 0 days 00:00:00.077451
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
 <h2 id="rapids-cuml">RAPIDS cuML<a class="anchor-link" href="#rapids-cuml">¶</a></h2><p><a href="https://docs.rapids.ai/api/cuml/stable"><strong>cuML</strong></a> is a library for executing machine learning algorithms on GPUs with an API that closely follows the scikit-learn API.</p>
 <p>To use cuML with skforecast, you need to install the RAPIDS cuML library. The installation process may vary depending on your environment and the version of CUDA you have installed. You can find detailed installation instructions in the <a href="https://docs.rapids.ai/">RAPIDS documentation</a>.</p>
+<p>With recursive forecasters, cuML models also predict on the GPU, one step at a time, so backtesting may benefit less from the GPU than training.</p>
 </div>
 </div>
 </div>
@@ -7790,10 +7824,10 @@ Prediction time using CPU: 0 days 00:00:00.077451
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
 <div class="jp-InputArea jp-Cell-inputArea">
-<div class="jp-InputPrompt jp-InputArea-prompt">In [7]:</div><div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
+<div class="jp-InputPrompt jp-InputArea-prompt">In [11]:</div><div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="CodeMirror cm-s-jupyter">
 <div class="zeroclipboard-container">
-<clipboard-copy ,="" aria-label="Copy to Clipboard" for="cell-12">
+<clipboard-copy ,="" aria-label="Copy to Clipboard" for="cell-11">
 <div>
 <span class="notice" hidden="">Copied!</span>
 <svg aria-hidden="true" class="clipboard-copy-icon" data-view-component="true" height="20" version="1.1" viewbox="0 0 16 16" width="20">
@@ -7807,7 +7841,7 @@ Prediction time using CPU: 0 days 00:00:00.077451
 <span class="c1"># ==============================================================================</span>
 <span class="n">data</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">iloc</span><span class="p">[:</span><span class="mi">100_000</span><span class="p">]</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
 </pre></div>
-<div class="clipboard-copy-txt" id="cell-12"># Reduce size of data to reduce execution time
+<div class="clipboard-copy-txt" id="cell-11"># Reduce size of data to reduce execution time
 # ==============================================================================
 data = data.iloc[:100_000].copy()</div>
 </div>
@@ -7821,10 +7855,10 @@ data = data.iloc[:100_000].copy()</div>
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
 <div class="jp-InputArea jp-Cell-inputArea">
-<div class="jp-InputPrompt jp-InputArea-prompt">In [6]:</div><div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
+<div class="jp-InputPrompt jp-InputArea-prompt">In [12]:</div><div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="CodeMirror cm-s-jupyter">
 <div class="zeroclipboard-container">
-<clipboard-copy ,="" aria-label="Copy to Clipboard" for="cell-13">
+<clipboard-copy ,="" aria-label="Copy to Clipboard" for="cell-12">
 <div>
 <span class="notice" hidden="">Copied!</span>
 <svg aria-hidden="true" class="clipboard-copy-icon" data-view-component="true" height="20" version="1.1" viewbox="0 0 16 16" width="20">
@@ -7842,7 +7876,7 @@ data = data.iloc[:100_000].copy()</div>
 <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"skforecast version : </span><span class="si">{</span><span class="n">skforecast</span><span class="o">.</span><span class="n">__version__</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"cuml version       : </span><span class="si">{</span><span class="n">cuml</span><span class="o">.</span><span class="n">__version__</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 </pre></div>
-<div class="clipboard-copy-txt" id="cell-13"># Libraries
+<div class="clipboard-copy-txt" id="cell-12"># Libraries
 # ==============================================================================
 import cuml
 from sklearn.ensemble import RandomForestRegressor
@@ -7860,8 +7894,8 @@ print(f"cuml version       : {cuml.__version__}")</div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
-<pre>skforecast version : 0.19.0
-cuml version       : 25.10.00
+<pre>skforecast version : 0.28.0
+cuml version       : 26.12.00
 </pre>
 </div>
 </div>
@@ -7874,10 +7908,10 @@ cuml version       : 25.10.00
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
 <div class="jp-InputArea jp-Cell-inputArea">
-<div class="jp-InputPrompt jp-InputArea-prompt">In [20]:</div><div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
+<div class="jp-InputPrompt jp-InputArea-prompt">In [13]:</div><div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="CodeMirror cm-s-jupyter">
 <div class="zeroclipboard-container">
-<clipboard-copy ,="" aria-label="Copy to Clipboard" for="cell-14">
+<clipboard-copy ,="" aria-label="Copy to Clipboard" for="cell-13">
 <div>
 <span class="notice" hidden="">Copied!</span>
 <svg aria-hidden="true" class="clipboard-copy-icon" data-view-component="true" height="20" version="1.1" viewbox="0 0 16 16" width="20">
@@ -7932,7 +7966,7 @@ cuml version       : 25.10.00
 
 <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Backtesting time using GPU: </span><span class="si">{</span><span class="n">elapsed_time</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 </pre></div>
-<div class="clipboard-copy-txt" id="cell-14"># Create and train forecaster with a RandomForestRegressor using GPU
+<div class="clipboard-copy-txt" id="cell-13"># Create and train forecaster with a RandomForestRegressor using GPU
 # ==============================================================================
 forecaster = ForecasterRecursive(
                 estimator = cuml.ensemble.RandomForestRegressor(
@@ -7987,15 +8021,21 @@ print(f"Backtesting time using GPU: {elapsed_time}")</div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
-<pre>Training time using GPU: 0 days 00:00:02.977651
-Prediction time using GPU: 0 days 00:00:00.082757
+<pre>Training time using GPU: 0 days 00:00:04.033273
+Prediction time using GPU: 0 days 00:00:00.095292
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
-<pre>Backtesting time using GPU: 0 days 00:00:11.755529
+<pre>  0%|          | 0/100 [00:00&lt;?, ?it/s]</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
+<pre>Backtesting time using GPU: 0 days 00:00:15.957205
 </pre>
 </div>
 </div>
@@ -8008,10 +8048,10 @@ Prediction time using GPU: 0 days 00:00:00.082757
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
 <div class="jp-InputArea jp-Cell-inputArea">
-<div class="jp-InputPrompt jp-InputArea-prompt">In [21]:</div><div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
+<div class="jp-InputPrompt jp-InputArea-prompt">In [14]:</div><div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="CodeMirror cm-s-jupyter">
 <div class="zeroclipboard-container">
-<clipboard-copy ,="" aria-label="Copy to Clipboard" for="cell-15">
+<clipboard-copy ,="" aria-label="Copy to Clipboard" for="cell-14">
 <div>
 <span class="notice" hidden="">Copied!</span>
 <svg aria-hidden="true" class="clipboard-copy-icon" data-view-component="true" height="20" version="1.1" viewbox="0 0 16 16" width="20">
@@ -8024,7 +8064,7 @@ Prediction time using GPU: 0 days 00:00:00.082757
 <div class="highlight-ipynb hl-python"><pre><span></span><span class="c1"># Create and train forecaster with a RandomForestRegressor using CPU</span>
 <span class="c1"># ==============================================================================</span>
 <span class="n">forecaster</span> <span class="o">=</span> <span class="n">ForecasterRecursive</span><span class="p">(</span>
-                <span class="n">RandomForestRegressor</span><span class="p">(</span><span class="n">n_estimators</span><span class="o">=</span><span class="mi">200</span><span class="p">,</span> <span class="n">max_depth</span><span class="o">=</span><span class="mi">5</span><span class="p">),</span>
+                <span class="n">RandomForestRegressor</span><span class="p">(</span><span class="n">n_estimators</span><span class="o">=</span><span class="mi">200</span><span class="p">,</span> <span class="n">max_depth</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span> <span class="n">n_jobs</span><span class="o">=</span><span class="n">n_jobs</span><span class="p">),</span>
                 <span class="n">lags</span> <span class="o">=</span> <span class="mi">20</span>
              <span class="p">)</span>
 
@@ -8062,10 +8102,10 @@ Prediction time using GPU: 0 days 00:00:00.082757
 
 <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Backtesting time using CPU: </span><span class="si">{</span><span class="n">elapsed_time</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 </pre></div>
-<div class="clipboard-copy-txt" id="cell-15"># Create and train forecaster with a RandomForestRegressor using CPU
+<div class="clipboard-copy-txt" id="cell-14"># Create and train forecaster with a RandomForestRegressor using CPU
 # ==============================================================================
 forecaster = ForecasterRecursive(
-                RandomForestRegressor(n_estimators=200, max_depth=5),
+                RandomForestRegressor(n_estimators=200, max_depth=5, n_jobs=n_jobs),
                 lags = 20
              )
 
@@ -8113,15 +8153,21 @@ print(f"Backtesting time using CPU: {elapsed_time}")</div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
-<pre>Training time using CPU: 0 days 00:04:13.501165
-Prediction time using CPU: 0 days 00:00:01.354556
+<pre>Training time using CPU: 0 days 00:00:14.376160
+Prediction time using CPU: 0 days 00:00:00.059532
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
-<pre>Backtesting time using CPU: 0 days 00:06:14.469784
+<pre>  0%|          | 0/100 [00:00&lt;?, ?it/s]</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
+<pre>Backtesting time using CPU: 0 days 00:00:17.409306
 </pre>
 </div>
 </div>

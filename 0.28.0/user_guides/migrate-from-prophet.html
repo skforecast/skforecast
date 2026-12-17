@@ -6800,7 +6800,7 @@ span.linenos.special { color: #000000; background-color: #ffffc0; padding-left: 
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h2 id="libraries">Libraries<a class="anchor-link" href="#libraries">¶</a></h2>
+<h2 id="libraries">Libraries<a class="anchor-link" href="#libraries">¶</a></h2><p>Prophet is not a dependency of skforecast. Install it with <code>pip install prophet "cmdstanpy&lt;2"</code>, since the <code>cross_validation</code> function of Prophet 1.5.0 fails with version 2 of <code>cmdstanpy</code>.</p>
 </div>
 </div>
 </div>
@@ -6890,7 +6890,7 @@ print(f"lightgbm version   : {lightgbm.__version__}")</div>
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
 <pre>prophet version    : 1.5.0
-skforecast version : 0.26.0
+skforecast version : 0.28.0
 lightgbm version   : 4.7.0
 </pre>
 </div>
@@ -6965,28 +6965,42 @@ ax.set_xlabel('');</div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedHTMLCommon jp-RenderedHTML jp-OutputArea-output" data-mime-type="text/html" tabindex="0">
-<pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace">╭──────────────────────────────── <span style="font-weight: bold">wikipedia_visits</span> ────────────────────────────────╮
-│ <span style="font-weight: bold">Description:</span>                                                                     │
-│ Log daily page views for the Wikipedia page for Peyton Manning. Scraped data     │
-│ using the Wikipediatrend package in R.                                           │
-│                                                                                  │
-│ <span style="font-weight: bold">Source:</span>                                                                          │
-│ https://github.com/facebook/prophet/blob/main/examples/example_wp_log_peyton_man │
-│ ning.csv                                                                         │
-│                                                                                  │
-│ <span style="font-weight: bold">URL:</span>                                                                             │
-│ https://raw.githubusercontent.com/skforecast/skforecast-                         │
-│ datasets/main/data/wikipedia_visits.csv                                          │
-│                                                                                  │
-│ <span style="font-weight: bold">Shape:</span> 2964 rows x 1 columns                                                     │
-╰──────────────────────────────────────────────────────────────────────────────────╯
+<pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace"><span style="color: #ffaf00; text-decoration-color: #ffaf00">╭──────────────────────────────── MissingValuesWarning ────────────────────────────────╮</span>
+<span style="color: #ffaf00; text-decoration-color: #ffaf00">│</span> Dataset 'wikipedia_visits' has 59 missing dates for frequency 'D'. Rows with NaN     <span style="color: #ffaf00; text-decoration-color: #ffaf00">│</span>
+<span style="color: #ffaf00; text-decoration-color: #ffaf00">│</span> values have been introduced after setting the frequency.                             <span style="color: #ffaf00; text-decoration-color: #ffaf00">│</span>
+<span style="color: #ffaf00; text-decoration-color: #ffaf00">│</span>                                                                                      <span style="color: #ffaf00; text-decoration-color: #ffaf00">│</span>
+<span style="color: #ffaf00; text-decoration-color: #ffaf00">│</span> Category : skforecast.exceptions.MissingValuesWarning                                <span style="color: #ffaf00; text-decoration-color: #ffaf00">│</span>
+<span style="color: #ffaf00; text-decoration-color: #ffaf00">│</span> Location : notebook cell:3                                                           <span style="color: #ffaf00; text-decoration-color: #ffaf00">│</span>
+<span style="color: #ffaf00; text-decoration-color: #ffaf00">│</span> Suppress : warnings.simplefilter('ignore', category=MissingValuesWarning)            <span style="color: #ffaf00; text-decoration-color: #ffaf00">│</span>
+<span style="color: #ffaf00; text-decoration-color: #ffaf00">╰──────────────────────────────────────────────────────────────────────────────────────╯</span>
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedHTMLCommon jp-RenderedHTML jp-OutputArea-output" data-mime-type="text/html" tabindex="0">
+<pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace">╭────────────────────────────────── <span style="font-weight: bold">wikipedia_visits</span> ──────────────────────────────────╮
+│ <span style="font-weight: bold">Description:</span>                                                                         │
+│ Log daily page views for the Wikipedia page for Peyton Manning. Scraped data using   │
+│ the Wikipediatrend package in R.                                                     │
+│                                                                                      │
+│ <span style="font-weight: bold">Source:</span>                                                                              │
+│ https://github.com/facebook/prophet/blob/main/examples/example_wp_log_peyton_manning │
+│ .csv                                                                                 │
+│                                                                                      │
+│ <span style="font-weight: bold">URL:</span>                                                                                 │
+│ <a href="https://raw.githubusercontent.com/skforecast/skforecast-datasets/main/data/wikipedia_visits.csv" target="_blank" rel="noopener">https://raw.githubusercontent.com/skforecast/skforecast-datasets/main/data/wikipedia</a> │
+│ <a href="https://raw.githubusercontent.com/skforecast/skforecast-datasets/main/data/wikipedia_visits.csv" target="_blank" rel="noopener">_visits.csv</a>                                                                          │
+│                                                                                      │
+│ <span style="font-weight: bold">Shape:</span> 2964 rows x 1 columns                                                         │
+╰──────────────────────────────────────────────────────────────────────────────────────╯
 </pre>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedImage jp-OutputArea-output" tabindex="0">
-<img alt="No description has been provided for this image" class="" src="../assets/notebook-images/migrate-from-prophet-5e3d72e270f2.png" width="660" height="312" loading="lazy"/>
+<img alt="No description has been provided for this image" class="" src="../assets/notebook-images/migrate-from-prophet-ced108ec6c2a.png" width="665" height="305" loading="lazy"/>
 </div>
 </div>
 </div>
@@ -7369,21 +7383,21 @@ predictions_prophet.head(3)</div>
 <tbody>
 <tr>
 <th>2015-12-22</th>
-<td>8.080191</td>
-<td>7.529004</td>
-<td>8.700969</td>
+<td>8.083034</td>
+<td>7.457710</td>
+<td>8.665407</td>
 </tr>
 <tr>
 <th>2015-12-23</th>
-<td>7.904629</td>
-<td>7.291213</td>
-<td>8.483937</td>
+<td>7.907489</td>
+<td>7.291450</td>
+<td>8.530843</td>
 </tr>
 <tr>
 <th>2015-12-24</th>
-<td>7.904908</td>
-<td>7.327653</td>
-<td>8.479225</td>
+<td>7.907786</td>
+<td>7.299955</td>
+<td>8.489643</td>
 </tr>
 </tbody>
 </table>
@@ -7540,7 +7554,7 @@ predictions.head(3)</div>
 <span class="n">predictions</span><span class="p">[</span><span class="s1">'pred'</span><span class="p">]</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">ax</span><span class="o">=</span><span class="n">ax</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s1">'skforecast (Ridge)'</span><span class="p">)</span>
 <span class="n">ax</span><span class="o">.</span><span class="n">set_title</span><span class="p">(</span><span class="s1">'Forecast of the last 30 days'</span><span class="p">)</span>
 <span class="n">ax</span><span class="o">.</span><span class="n">set_xlabel</span><span class="p">(</span><span class="s1">''</span><span class="p">)</span>
-<span class="n">ax</span><span class="o">.</span><span class="n">legend</span><span class="p">();</span>
+<span class="n">ax</span><span class="o">.</span><span class="n">legend</span><span class="p">(</span><span class="n">loc</span><span class="o">=</span><span class="s1">'upper left'</span><span class="p">);</span>
 </pre></div>
 <div class="clipboard-copy-txt" id="cell-7"># Plot predictions
 # ==============================================================================
@@ -7550,7 +7564,7 @@ predictions_prophet['yhat'].plot(ax=ax, label='Prophet')
 predictions['pred'].plot(ax=ax, label='skforecast (Ridge)')
 ax.set_title('Forecast of the last 30 days')
 ax.set_xlabel('')
-ax.legend();</div>
+ax.legend(loc='upper left');</div>
 </div>
 </div>
 </div>
@@ -7562,7 +7576,7 @@ ax.legend();</div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedImage jp-OutputArea-output" tabindex="0">
-<img alt="No description has been provided for this image" class="" src="../assets/notebook-images/migrate-from-prophet-b9163d75638f.png" width="648" height="329" loading="lazy"/>
+<img alt="No description has been provided for this image" class="" src="../assets/notebook-images/migrate-from-prophet-565c066f23ab.png" width="651" height="324" loading="lazy"/>
 </div>
 </div>
 </div>
@@ -7840,13 +7854,13 @@ results.round(3)</div>
 <th>0</th>
 <td>Prophet</td>
 <td>0.333</td>
-<td>17.072</td>
+<td>12.476</td>
 </tr>
 <tr>
 <th>1</th>
 <td>skforecast (Ridge)</td>
 <td>0.348</td>
-<td>0.177</td>
+<td>0.100</td>
 </tr>
 <tr>
 <th>2</th>
@@ -7954,22 +7968,22 @@ cutoffs_bike = pd.date_range(end=data_bike.index[-169], periods=8, freq='168h')<
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedHTMLCommon jp-RenderedHTML jp-OutputArea-output" data-mime-type="text/html" tabindex="0">
-<pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace">╭───────────────────────────────── <span style="font-weight: bold">bike_sharing</span> ──────────────────────────────────╮
-│ <span style="font-weight: bold">Description:</span>                                                                    │
-│ Hourly usage of the bike share system in the city of Washington D.C. during the │
-│ years 2011 and 2012. In addition to the number of users per hour, information   │
-│ about weather conditions and holidays is available.                             │
-│                                                                                 │
-│ <span style="font-weight: bold">Source:</span>                                                                         │
-│ Fanaee-T,Hadi. (2013). Bike Sharing Dataset. UCI Machine Learning Repository.   │
-│ https://doi.org/10.24432/C5W894.                                                │
-│                                                                                 │
-│ <span style="font-weight: bold">URL:</span>                                                                            │
-│ https://raw.githubusercontent.com/skforecast/skforecast-                        │
-│ datasets/main/data/bike_sharing_dataset_clean.csv                               │
-│                                                                                 │
-│ <span style="font-weight: bold">Shape:</span> 17544 rows x 11 columns                                                  │
-╰─────────────────────────────────────────────────────────────────────────────────╯
+<pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace">╭──────────────────────────────────── <span style="font-weight: bold">bike_sharing</span> ────────────────────────────────────╮
+│ <span style="font-weight: bold">Description:</span>                                                                         │
+│ Hourly usage of the bike share system in the city of Washington D.C. during the      │
+│ years 2011 and 2012. In addition to the number of users per hour, information about  │
+│ weather conditions and holidays is available.                                        │
+│                                                                                      │
+│ <span style="font-weight: bold">Source:</span>                                                                              │
+│ Fanaee-T,Hadi. (2013). Bike Sharing Dataset. UCI Machine Learning Repository.        │
+│ https://doi.org/10.24432/C5W894.                                                     │
+│                                                                                      │
+│ <span style="font-weight: bold">URL:</span>                                                                                 │
+│ <a href="https://raw.githubusercontent.com/skforecast/skforecast-datasets/main/data/bike_sharing_dataset_clean.csv" target="_blank" rel="noopener">https://raw.githubusercontent.com/skforecast/skforecast-datasets/main/data/bike_shar</a> │
+│ <a href="https://raw.githubusercontent.com/skforecast/skforecast-datasets/main/data/bike_sharing_dataset_clean.csv" target="_blank" rel="noopener">ing_dataset_clean.csv</a>                                                                │
+│                                                                                      │
+│ <span style="font-weight: bold">Shape:</span> 17544 rows x 11 columns                                                       │
+╰──────────────────────────────────────────────────────────────────────────────────────╯
 </pre>
 </div>
 </div>
@@ -8235,13 +8249,13 @@ results_bike.round(1)</div>
 <th>0</th>
 <td>Prophet</td>
 <td>61.9</td>
-<td>55.8</td>
+<td>32.0</td>
 </tr>
 <tr>
 <th>1</th>
 <td>skforecast (LightGBM)</td>
 <td>56.8</td>
-<td>1.8</td>
+<td>0.8</td>
 </tr>
 <tr>
 <th>2</th>
@@ -8306,7 +8320,7 @@ ax.legend();</div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedImage jp-OutputArea-output" tabindex="0">
-<img alt="No description has been provided for this image" class="" src="../assets/notebook-images/migrate-from-prophet-6f861141d70e.png" width="660" height="345" loading="lazy"/>
+<img alt="No description has been provided for this image" class="" src="../assets/notebook-images/migrate-from-prophet-8caf0922fe51.png" width="660" height="341" loading="lazy"/>
 </div>
 </div>
 </div>

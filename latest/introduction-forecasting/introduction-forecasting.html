@@ -6100,10 +6100,7 @@
 
 
 <h1 id="introduction-to-forecasting">Introduction to forecasting<a class="headerlink" href="#introduction-to-forecasting" title="Permanent link">&para;</a></h1>
-<div class="admonition tip">
-<p class="admonition-title">Not sure which forecaster to use?</p>
-<p>Answer a few questions about your data in <a href="../quick-start/choose-a-forecaster.html">Which forecaster should I use?</a> and get the script of your first comparison: the forecasters to try first, tested against a baseline.</p>
-</div>
+<p>This page explains the concepts behind forecasting with machine learning: how a time series becomes a training table, how to predict several steps ahead, which types of models exist and how to evaluate them with backtesting.</p>
 <h2 id="time-series-and-forecasting">Time series and forecasting<a class="headerlink" href="#time-series-and-forecasting" title="Permanent link">&para;</a></h2>
 <p>A <strong>time series</strong> is a sequence of data arranged chronologically and spaced at equal or irregular intervals. The <strong>forecasting</strong> process consists of predicting the future value of a time series, either by modeling the series solely based on its past behavior (autoregressive) or by incorporating other external variables.</p>
 <h2 id="machine-learning-for-forecasting">Machine learning for forecasting<a class="headerlink" href="#machine-learning-for-forecasting" title="Permanent link">&para;</a></h2>
@@ -6339,16 +6336,16 @@
 <h3 id="backtesting-without-refit">Backtesting without refit<a class="headerlink" href="#backtesting-without-refit" title="Permanent link">&para;</a></h3>
 <p>Backtesting without refit is a strategy where the <strong>model is trained only once</strong> and used sequentially without updating it, following the temporal order of the data. This approach is advantageous as it is much faster than other methods that require retraining the model each time. However, the model may lose its predictive power over time as it does not incorporate the latest information available.</p>
 <figure class="skf-figure">
-  <img alt="Animation of backtesting without refit: the model is trained once and the test window moves forward fold by fold" height="480" loading="lazy" src="../img/time-series-backtesting-forecasting-no-refit.gif" style="width: 650px;" width="1080" />
-<br />
+<img alt="Animation of backtesting without refit: the model is trained once and the test window moves forward fold by fold" height="480" loading="lazy" src="../img/time-series-backtesting-forecasting-no-refit.gif" style="width: 650px;" width="1080" />
+
 <figcaption>Backtesting without refit</figcaption>
 </figure>
 <h3 id="backtesting-with-refit-and-increasing-training-size-fixed-origin">Backtesting with refit and increasing training size (expanding window)<a class="headerlink" href="#backtesting-with-refit-and-increasing-training-size-fixed-origin" title="Permanent link">&para;</a></h3>
 <p>In this approach, the <strong>model is trained before making predictions each time</strong>, and all available data up to that point is used in the training process. This differs from standard cross-validation, where the data is randomly distributed between training and validation sets.</p>
 <p>The training set grows with each fold while the temporal order of the data is preserved. This scheme is also known as backtesting with an expanding window.</p>
 <figure class="skf-figure">
-  <img alt="Animation of backtesting with refit and an expanding training window" height="480" loading="lazy" src="../img/time-series-backtesting-forecasting-with-refit.gif" style="width: 650px;" width="1080" />
-<br />
+<img alt="Animation of backtesting with refit and an expanding training window" height="480" loading="lazy" src="../img/time-series-backtesting-forecasting-with-refit.gif" style="width: 650px;" width="1080" />
+
 <figcaption>Backtesting with refit and increasing training size (expanding window)</figcaption>
 </figure>
 <h3 id="other-strategies-rolling-origin-intermittent-refit-gap-and-fold-stride">Other strategies: rolling origin, intermittent refit, gap and fold stride<a class="headerlink" href="#other-strategies-rolling-origin-intermittent-refit-gap-and-fold-stride" title="Permanent link">&para;</a></h3>
@@ -6392,6 +6389,7 @@
 <h2 id="next-steps">Next steps<a class="headerlink" href="#next-steps" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../quick-start/quick-start-skforecast.html">Quick start</a>: train a forecaster and predict in a few lines.</li>
+<li><a href="../quick-start/choose-a-forecaster.html">Which forecaster should I use?</a>: a few questions about your data give you the script of your first comparison.</li>
 <li><a href="../user_guides/backtesting.html">Backtesting</a>: every strategy above, with code.</li>
 <li><a href="../user_guides/probabilistic-forecasting-overview.html">Probabilistic forecasting</a>: prediction intervals and distributions.</li>
 </ul>
