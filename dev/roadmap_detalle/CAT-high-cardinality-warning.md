@@ -13,6 +13,9 @@ borra con la PR que cierre la fila.
   columna entera con algún NaN pasa a `float`).
 - **Por decidir**: el umbral, si aplica a los cinco forecasters con `categorical_features` y
   si las fechas merecen un error en lugar de un aviso.
+- **Relacionado, por valorar**: el mismo aviso cuando una columna que el usuario configura
+  como categórica tiene valores negativos o muy grandes (también exige elegir un umbral).
+  Viene de la fila de DOC-categorical-index-value-range, hecha en #1548.
 - **Comprobado** (2026-11-26, LightGBM, pandas 2.3.3, en la rama
   `fix/ms-fit-numpy-estimator`, que no cambia este comportamiento):
   `ForecasterRecursiveMultiSeries` con `categorical_features=['x']` ajusta sin ningún aviso

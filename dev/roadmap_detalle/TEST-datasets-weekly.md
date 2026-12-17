@@ -11,7 +11,7 @@ que cierre la fila.
   `SKFORECAST_TEST_DATASETS=1 pytest skforecast/datasets/tests/tests_datasets/test_fetch_dataset_all_datasets.py -q`.
   Hoy no corre en CI (descarga unos 175 MB) y la skill `/release-publish` pide lanzarlo a
   mano antes de cada versión. Sin empezar.
-- **Cuándo**: después de publicar la 0.28.0, en la rama de la 0.29.0.
+- **Cuándo**: en la rama de la 0.29.0.
 - **Pasado a mano el 2026-12-17** sobre `92ef518e9` (cabeza de `0.28.x` en el ensayo de
   TestPyPI): 30 tests, 17 s en local.
 

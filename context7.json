@@ -14,7 +14,9 @@
     "tools",
     "**/tests",
     "docs/animations",
+    "docs/api",
     "docs/examples",
+    "docs/faq",
     "docs/img",
     "docs/javascripts",
     "docs/more",
@@ -32,6 +34,7 @@
     "CONTRIBUTOR_LICENSE_AGREEMENT.md",
     "changelog.md",
     "copilot-instructions.md",
+    "forecasting-with-deep-learning-rnn-lstm.ipynb",
     "llms-full.txt",
     "llms.txt"
   ],

@@ -197,8 +197,8 @@ Otras referencias desfasadas del plan 02:
 
 ## 3. Plan 03: TS-ICL
 
-> **Revisado a fondo el 2026-12-09**: [03_tsicl.md](03_tsicl.md) está reescrito y es la
-> referencia. Qué salió al repetir la evidencia con `tsicl` 0.3.0:
+> **Revisado a fondo el 2026-12-09 y hecho en #1589**: la referencia es `03_tsicl.md`, borrado
+> (`git show v0.28.0:dev/foundation_adapters_review/03_tsicl.md`). Qué salió al repetir la evidencia con `tsicl` 0.3.0:
 >
 > - TSI-P1 (D29): retirada. Con 0.3.0, una serie junto a otra más corta da lo mismo que
 >   sola, y el efecto de un NaN en la exog de otra serie no se reproduce (la issue upstream
@@ -354,6 +354,11 @@ Volver a probar, aunque el backend no cambió: los scripts de equivalencia
 real lleva hoy numpy 2; `evidence/moirai/overrides.txt` solo tiene `scipy>=1.12`; y falta
 saber qué hace la receta actual en Python 3.13 y 3.14.
 
+Añadida el 2026-12-17 desde la entrada de #1600 en el roadmap (propuesta, por valorar; afecta
+a todos los adaptadores de niveles fijos, no solo a Moirai-2): subir a 1e-6 la tolerancia de
+`_validate_supported_quantiles` y de la búsqueda de cuantiles de Moirai-2, para aceptar un
+`float` con valor de `float32` (`array.tolist()`), que hoy rechazan (medido en 5 backends).
+
 ## 7. Plan 07: TabICL
 
 `tabicl` 2.2.1 no toca `src/tabicl/forecast` (los ficheros son idénticos en los tags
@@ -431,6 +436,10 @@ de la receta nueva y, según sus notas, las versiones anteriores fallan con `Typ
 ante esos pesos; `synthefy<11,>=7` (antes `<9`). La issue upstream #194 (`nori_ts` no
 importa con pandas 3) sigue abierta. Sin comprobar: el orden de los cuantiles, el NaN en
 `X` y la salida en numpy con 0.24.0.
+
+Añadida el 2026-12-17 desde la entrada de BUG-06 (#1598) en el roadmap (propuesta, por
+valorar): Nori en una sola pasada con `output_type="full"`, en lugar de las dos llamadas al
+backend de hoy (su media difiere de la de `'mean'` en 2,5e-8 a 9e-8).
 
 ## 10. Plan 10: guía de usuario y CI de compatibilidad
 

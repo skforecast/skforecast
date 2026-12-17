@@ -230,6 +230,16 @@ Notes:
   query, so leave niche topics to the indexed docs.
 - `AGENTS.md` stays indexed on purpose: it is the only indexed copy of
   `tools/ai/llms-base.txt` (the `tools/` folder and `llms-full.txt` are excluded).
+- Keep the Context7 index below 1,000,000 tokens. Above that, the refresh API returns
+  403 and each refresh has to be requested in an issue of `upstash/context7`. The limit
+  applies to the size stored in the last refresh (`totalTokens` in
+  `https://context7.com/api/v1/search?query=skforecast`), so after excluding more
+  content one manual refresh is still needed. The index of 0.27.0 had 1,200,047 tokens.
+  For this reason `context7.json` excludes `docs/api` (Context7 expands the `:::`
+  directives into one entry per method; `skills/complete-api-reference` covers the
+  signatures), `docs/faq` and the deep learning user guide (the heaviest page, covered by
+  `skills/deep-learning-forecasting`). The figures of the notebooks hardly count: what
+  weighs is the code and the text.
 - `"branch": "main"` is explicit because the Context7 index was created when the
   default branch was `master`, which no longer exists.
 - `.github/workflows/context7-refresh.yml` asks Context7 to re-index the library when
@@ -408,7 +418,7 @@ Claude Code (VS Code extension, CLI and cloud sessions on claude.ai/code) reads 
 | What | Where | Shared |
 |:-----|:------|:-------|
 | Always-loaded instructions | `CLAUDE.md`, which imports `tools/ai/ai_context_header.md` (not the full `AGENTS.md`, to keep the fixed context small) | Yes |
-| Path-scoped rules (tests, docstrings, foundation, docs, AI context files, roadmap) | `.claude/rules/*.md`, loaded when Claude reads a file matching their `paths` | Yes |
+| Path-scoped rules (tests, docstrings, foundation, docs, AI context files, roadmap, benchmarks) | `.claude/rules/*.md`, loaded when Claude reads a file matching their `paths` | Yes |
 | Permissions, env, hooks and attribution (off: commits and PRs are authored by the user alone) | `.claude/settings.json` | Yes |
 | Hooks (standard library Python) | `.claude/hooks/`: `protect_generated.py` blocks edits to generated files, `ruff_check.py` reports new ruff findings after an edit (ruff from the project environment or `PATH`; `dev/` is skipped), `session_start_local.py` puts the environment named by `SKFORECAST_PYTHON_ENV` on `PATH` in local sessions, `session_start_remote.py` installs the environment in cloud sessions (with ruff, without `torch` and `keras` unless `SKFORECAST_CLOUD_DL=1`, for a faster install, and says which branch to work on), `attribution_guard.py` blocks AI attribution in commits and PRs, `push_guard.py` blocks force pushes, pushes to `main` and pushing the branches that Claude Code names itself (`claude/...`, `worktree-...`), and asks for confirmation before pushing package code to the release branch or merging a pull request. Tests: `python -m pytest .claude/hooks .claude/skills -q -p no:cacheprovider` | Yes |
 | Contributor workflows | `.claude/skills/`: `verify` (definition of done: lint, affected tests, conditional checks; `affected.py` decides the scope), `ai-context-sync`, `release-note` (adds or updates the release notes entry of a finished change), `/open-pr`, `/release-bump`, `/release-publish` (rehearsal on TestPyPI, GitHub release and approval of the PyPI deployment of `publish-pypi.yml`), `/handoff` (writes `dev/handoff_<slug>.md` to continue in another session), `/review-user-guide` (reviews a user guide against the code and reports before editing), `/run-docs-notebooks` (executes the documentation notebooks of a release branch with the runner and reviews failures, warnings and changed outputs) | Yes |

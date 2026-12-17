@@ -4,7 +4,7 @@ Detalle de la fila PERF-ms-train-pandas3 de [`dev/ROADMAP.md`](../ROADMAP.md) (s
 La prioridad, lo que requiere y el orden están en la fila. Este fichero se borra con la PR
 que cierre la fila.
 
-## Estado vigente (2026-11-29)
+## Estado vigente (2026-12-17)
 
 - **Dato de partida**: con las entradas de py59 (1578 series, 22 exógenas en diccionario, 3
   de texto), `create_train_X_y` pasa de 2,5 s con pandas 2 a 3,2 s con pandas 3.
@@ -39,6 +39,26 @@ que cierre la fila.
   matrices, dos en `predict`) y que `categories_` sea idéntico con valores faltantes. Se
   solapa con la validación V1 de PERF-categorical-codes (ruta para texto).
 - **Medir** con pandas 2, pandas 3 sin `pyarrow` y con él.
+- **Benchmarks de la 0.28.0 (2026-12-17)**, en la CI, con estimadores triviales. Tiempo de
+  `fit` con series y exog en diccionario frente a pandas 2: razón dentro de cada CPU y media
+  geométrica de las CPU comunes, según se resuman las 5 repeticiones de cada ejecución con la
+  media o con la mediana. Queda fuera el EPYC 9V74: sus ejecuciones con pandas 2 cayeron en
+  máquinas más rápidas que las de pandas 3.
+
+  | Series | Resumen | pandas 3 sin `pyarrow` | pandas 3 con `pyarrow` |
+  |---|---|---|---|
+  | De distinta longitud | Media | 1,06 | 0,91 |
+  | De distinta longitud | Mediana | 1,14 | 0,78 |
+  | De la misma longitud | Media | 1,04 | 1,02 |
+  | De la misma longitud | Mediana | 0,81 | 1,04 |
+
+  Con la media, los cambios son del 2 al 9 %. La mediana da cambios mayores y de signo
+  opuesto en los dos casos, pero no es fiable con 5 repeticiones: las llamadas parecen
+  repartirse entre dos niveles de tiempo y la mediana salta de uno a otro (causa sin
+  investigar). Además, solo hay de 1 a 3 ejecuciones por CPU. No confirma el coste de
+  `pyarrow` que describe esta fila (aquí la exog no tiene columnas de texto). Antes de
+  optimizar, medirlo en un entorno controlado. No cambia la prioridad. Datos en
+  `benchmarks/benchmark.csv` (columnas `pandas_version`, `pyarrow_version` y `cpu_model`).
 - **Documentos que citaba la fila**: P3 §3.1; PREP (V1). El informe y sus scripts
   (`prof_fit.py`, `callers_setattr.py`) no están en el repositorio: pedirlos a su autor.
 

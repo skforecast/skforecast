@@ -190,6 +190,9 @@ def main() -> None:
         path = IMG_DIR / f"{PREFIX}{name}.gif"
         plt.rcdefaults()
         plt.style.use("default")
+        # Without it, Matplotlib leaves about 10 % of the width empty at each side,
+        # a white band around the plot in the dark theme of the documentation
+        plt.rcParams["figure.constrained_layout.use"] = True
         backtesting_gif_creator(
             data=y,
             cv=cv,

@@ -147,6 +147,9 @@ Backtest de la guía (solo antes y después de un cambio que altere predicciones
 
 ## Repetición del 2026-12-09 (planes 02 y 03)
 
+> `tsicl/` y `../03_tsicl.md` se borraron el 2026-12-17, con el plan 03 hecho (#1589). Se leen
+> con `git show v0.28.0:dev/foundation_adapters_review/<ruta>`.
+
 Base: `0.28.x` en `923fa3152`. Los logs muestran `5ba4674da`: es ese mismo commit antes de que el 2026-12-09 se reescribiera el historial de `0.28.x`, con el paquete `skforecast/` idéntico. Máquina: Windows 11, con una GPU CUDA de 8 GB. No se usaron los entornos `~/.venvs/fm-review-<key>` (eran de la máquina Linux de noviembre), sino tres entornos, todos con el skforecast del checkout (`PYTHONPATH=<raíz del repo>`):
 
 | Entorno | Contenido | Para |

@@ -145,14 +145,17 @@ function header(t, o, {title, captions = [], steps = []}){
 /* ----------------------------------------------------------------- brand */
 /* skforecast logo and URL in the bottom-right corner, always visible (also in
    exported videos), so the animation keeps its attribution when shared.
-   Pass `brand: false` in the configuration to hide it. */
-function brand(o, H){
+   Pass `brand: false` in the configuration to hide it.
+   It is drawn once, in its own group: if its images were created again in every
+   frame, the browser would request them again each time (hundreds of requests per
+   second), which blocks the other downloads of the page. */
+function brand(H){
   const url = 'skforecast.org', w = mw(url, 13, 700), s = 26;
   const x = 1240 - w, y = H - 16, lx = x - 8 - s, ly = y - 18;
-  o.push(`<g opacity="0.7">` +
+  return `<g opacity="0.7">` +
     `<image href="img/logo-light.png" class="skf-logo-light" x="${lx}" y="${ly}" width="${s}" height="${s}"/>` +
     `<image href="img/logo-dark.png" class="skf-logo-dark" x="${lx}" y="${ly}" width="${s}" height="${s}"/>` +
-    text(x, y, url, {size:13, weight:700, fill:V('muted')}) + `</g>`);
+    text(x, y, url, {size:13, weight:700, fill:V('muted')}) + `</g>`;
 }
 
 /* --------------------------------------------------------------- theming */
@@ -185,7 +188,7 @@ function run(cfg){
   const host = document.querySelector('.skf-anim');
   host.innerHTML =
     `<svg id="skf-stage" viewBox="0 0 1280 ${H}" role="img" aria-labelledby="skf-title skf-desc">` +
-      `<title id="skf-title">${esc(cfg.title)}</title><desc id="skf-desc">${esc(cfg.desc)}</desc><g id="skf-root"></g></svg>` +
+      `<title id="skf-title">${esc(cfg.title)}</title><desc id="skf-desc">${esc(cfg.desc)}</desc><g id="skf-root"></g><g id="skf-brand"></g></svg>` +
     `<div class="skf-controls">` +
       `<button id="skf-play" aria-label="Pause"><svg viewBox="0 0 16 16" id="skf-play-icon"></svg></button>` +
       `<button id="skf-restart" aria-label="Restart"><svg viewBox="0 0 16 16">${ICON_RESTART}</svg></button>` +
@@ -200,15 +203,19 @@ function run(cfg){
     const o = [`<rect width="1280" height="${H}" style="fill:var(--bg)"/>`, `<g opacity="${r2(1 - P(t, ...fade))}">`];
     cfg.render(t, o);
     o.push('</g>');
-    if (cfg.brand !== false) brand(o, H);
     root.innerHTML = o.join('');
+  }
+  // The position of the brand depends on the width of its text: it is drawn when
+  // the fonts are loaded
+  function drawBrand(){
+    if (cfg.brand !== false) document.getElementById('skf-brand').innerHTML = brand(H);
   }
 
   if (params.get('export') === '1'){
     document.documentElement.classList.add('export');
     window.skfRender = render;
     window.skfDuration = cfg.total;
-    document.fonts.ready.then(() => { mcache = {}; render(0); window.skfReady = true; });
+    document.fonts.ready.then(() => { mcache = {}; drawBrand(); render(0); window.skfReady = true; });
     return;
   }
 
@@ -218,15 +225,16 @@ function run(cfg){
   const tParam = parseFloat(params.get('t'));
   let t = !isNaN(tParam) ? tParam : reduce ? (cfg.still ?? 0) : 0;
   let playing = isNaN(tParam) && !reduce, last = null, visible = true;
+  let shown = null;  // time of the frame on screen, null to force a new render
   function setIcon(){
     icon.innerHTML = playing ? '<path d="M4 3h3v10H4zM9 3h3v10H9z"/>' : '<path d="M4 2.5v11l9-5.5z"/>';
     btn.setAttribute('aria-label', playing ? 'Pause' : 'Play');
   }
-  function show(){ render(t); scrub.value = Math.round(t/cfg.total*1000); timeEl.textContent = t.toFixed(1) + ' s'; }
+  function show(){ render(t); shown = t; scrub.value = Math.round(t/cfg.total*1000); timeEl.textContent = t.toFixed(1) + ' s'; }
   function tick(now){
     if (playing && visible && last !== null) t = (t + Math.min(.1, (now - last)/1000)) % cfg.total;
     last = now;
-    show();
+    if (t !== shown) show();  // nothing to draw when paused or out of the screen
     requestAnimationFrame(tick);
   }
   btn.addEventListener('click', () => { playing = !playing; setIcon(); });
@@ -248,7 +256,7 @@ function run(cfg){
     new IntersectionObserver(es => { visible = es[0].isIntersecting; }).observe(document.getElementById('skf-stage'));
   }
   setIcon();
-  document.fonts.ready.then(() => { mcache = {}; });
+  document.fonts.ready.then(() => { mcache = {}; drawBrand(); shown = null; });
   requestAnimationFrame(tick);
 }
 

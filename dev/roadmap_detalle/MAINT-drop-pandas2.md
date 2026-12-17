@@ -17,7 +17,7 @@ cierre la fila.
   duración" de los offsets es `sorted(key=str)`. Los números de línea son de `252e3de15`:
   buscar por nombre.
 - **Fuera de esta fila**: volver a ejecutar los notebooks (hecho en MAINT-docs-pandas3,
-  #1558) y pasar `benchmarks/` a pandas 3 (MAINT-bench-pandas3).
+  #1558) y pasar `benchmarks/` a pandas 3 (hecho en MAINT-bench-pandas3, #1625).
 
 ## Registro literal
 

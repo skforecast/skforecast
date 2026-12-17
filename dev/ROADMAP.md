@@ -88,15 +88,15 @@ Los documentos borrados se leen con `git show <commit>:<ruta>`.
 | `ROADMAP.md` | Este documento | Nunca |
 | `00_template.ipynb` | Plantilla de notebook de trabajo | Nunca |
 | `roadmap_detalle/` | Un fichero `<ID>.md` por cada fila cuyo detalle no cabe en ella (regla "Una fila es una entrada de índice") | Cada fichero, con la PR que cierra su fila |
-| `foundation_adapters_review/` | Planes 02 a 10 de alineación de los adaptadores foundation, su evidencia y el triaje del 2026-12-09 (`TRIAJE.md`), que dice qué sigue valiendo de cada plan | Se cierren FOUND-plan-04 a FOUND-plan-10 |
+| `foundation_adapters_review/` | Planes 02 y 04 a 10 de alineación de los adaptadores foundation (el 02, hecho, porque lo citan los demás), su evidencia y el triaje del 2026-12-09 (`TRIAJE.md`), que dice qué sigue valiendo de cada plan | Se cierren FOUND-plan-04 a FOUND-plan-10 |
 | `n_jobs_benchmark/` | Informe y scripts de medida de `n_jobs` (#1503) | Se cierre PERF-n_jobs-next |
 | `preprocessing_speedups/` | Plan y kit de validación de los atajos de preprocesado (en curso) | Se cierren PERF-categorical-codes, STUDY-fit-insample-binning y PERF-one-step-ahead-inverse |
 | `backtesting_multiseries_speedups/` | Plan de PERF-backtesting-folds-positions y de la segunda parte de PERF-03, con las medidas y los prototipos de la revisión del 2026-11-19 | Se cierren PERF-backtesting-folds-positions y PERF-03 |
 | `pandas_numpy_review/` | Estudio del uso de pandas frente a numpy dentro de los forecasters (`INFORME.md`), su revisión independiente (`REVISION.md`), y los prototipos, scripts y medidas de los dos (2026-11-19); la sección 11 de la revisión prueba la opción (a') de D-NP2 con un parche (2026-11-20) | Se cierren MAINT-ms-fit-numpy-estimator (la parte con numpy de BUG-ms-fit-dataframe-categorical, cuyo arreglo con pandas está hecho: #1548, sección 13) y MAINT-ms-predict-core, y se decida PERF-backtesting-ms-fast-path (el prototipo y su batería son su especificación) |
-| `review_028/` | Informe de la revisión de la 0.28.x frente a la 0.27.x (2026-11-21), los scripts mínimos de sus hallazgos y el resumen de los cambios para el equipo (`CAMBIOS_028.md`) | Se cierren BUG-skops-tz-dst, BUG-rnn-old-pickle, BUG-wide-to-long-inferred-freq, BUG-utc-midnight-anchored-freq, BUG-splitter-positional-cuts y BUG-splitter-pandas2-dst-union |
+| `review_028/` | Informe de la revisión de la 0.28.x frente a la 0.27.x (2026-11-21) y los scripts mínimos de sus hallazgos abiertos | Se cierren BUG-skops-tz-dst, BUG-rnn-old-pickle, BUG-wide-to-long-inferred-freq, BUG-utc-midnight-anchored-freq, BUG-splitter-positional-cuts y BUG-splitter-pandas2-dst-union |
 | `calendar_holidays/` | Plan de los festivos en `CalendarFeatures` con el paquete `holidays` (FE-06), con el prototipo de las funciones internas y las comprobaciones del paquete (2026-11-24) | Se implemente o se descarte FE-06 |
 | `forecaster_finder/` | Selector de forecaster de la documentación: `PLAN.md`, recortado a lo que sigue vivo (alcance, decisiones, qué queda al publicar y las fases 3 y 4). El plan completo y la revisión independiente (`REVISION.md`) se citan por commit (FINDER y FINDER-REV). Lo construido vive en `tools/docs/forecaster_finder/`, `benchmarks/forecaster_finder/` y `docs/quick-start/choose-a-forecaster.md` (2026-11-28) | Se cierren FEAT-forecaster-finder (fase 3) y FEAT-finder-probabilistic |
-| `categorical_review/` | Scripts mínimos (`repro/`) de los hallazgos de la revisión de las categóricas nativas hecha con CAT-T3 (#1544, 2026-11-25), y la medida con datos reales de BUG-catboost-refit-categorical (hecho en #1546; `repro/catboost_refit_real/`, 2026-11-25); y las dos revisiones independientes de BUG-ms-fit-dataframe-categorical (hecho en #1548), los prototipos del arreglo con pandas y sus scripts (`ms_fit_numpy/`, 2026-11-27); y los scripts de BUG-ms-backtesting-inplace-pipeline y BUG-ms-xgb-gblinear-predict (`repro/`, 2026-11-28) | Se cierren MAINT-catboost-refit-workaround, BUG-catboost-cat-features-list, CAT-subclass-detection, MAINT-ms-fit-numpy-estimator, BUG-ms-backtesting-inplace-pipeline y BUG-ms-xgb-gblinear-predict |
+| `categorical_review/` | Scripts mínimos (`repro/`) de los hallazgos abiertos de la revisión de las categóricas nativas hecha con CAT-T3 (#1544, 2026-11-25); las dos revisiones independientes de BUG-ms-fit-dataframe-categorical (hecho en #1548), los prototipos del arreglo con pandas y sus scripts (`ms_fit_numpy/`, 2026-11-27); y los scripts de BUG-ms-backtesting-inplace-pipeline y BUG-ms-xgb-gblinear-predict (`repro/`, 2026-11-28) | Se cierren MAINT-catboost-refit-workaround, BUG-catboost-cat-features-list, CAT-subclass-detection, MAINT-ms-fit-numpy-estimator, BUG-ms-backtesting-inplace-pipeline y BUG-ms-xgb-gblinear-predict |
 | `train_matrices_review/` | Scripts de la revisión de la creación de las matrices de entrenamiento (2026-11-28): la reproducción de BUG-rnn-short-exog, las medidas de PERF-ms-window-features-batch y de la línea del backlog sobre las máscaras de NaN de Direct, y el prototipo de PERF-ms-binner-batch, con sus resultados en `README.md` | Se cierren BUG-rnn-short-exog, PERF-ms-window-features-batch y PERF-ms-binner-batch |
 | `ets_freeze_params/` | Scripts de la batería de Ets del 2026-12-01 (`0.28.x` frente al arreglo de Javier, `5f020a070`) y cómo repetirla; los resultados, en el detalle de BUG-ets-freeze-params | Se cierre BUG-ets-freeze-params |
 | `html_repr_review/` | Scripts de la revisión de la vista HTML de los forecasters frente a la de scikit-learn (2026-12-10): los HTML comparados, el prototipo con el diagrama de scikit-learn y las capturas; cómo repetirla, en su `README.md` | Se cierre FE-html-repr |
@@ -113,11 +113,10 @@ publicada (P1.1 de la sección 11) y hay que pasar `/release-note consolidate`.
 
 | ID | Qué | Cuándo | Esfuerzo | Estado | Detalle |
 |---|---|---|---|---|---|
-| MAINT-bench-pandas3 | Pasar `benchmarks/` a pandas 3 con una medición puente (pandas 2.3.3, y pandas 3 sin y con `pyarrow`) y volver a ejecutar `docs/faq/skforecast-benchmark.ipynb` antes de publicar la documentación | Con el código final de la 0.28.0 | S | Pendiente: con todo el código de la 0.28.0 fusionado. Estudios previos (2026-11-20 y 2026-11-29): el código no empeora frente a la 0.27.0; con pandas 3 y `pyarrow`, los costes ya conocidos (hasta 1,29) | [detalle](roadmap_detalle/MAINT-bench-pandas3.md) |
-| REL-conda-forge-028 | Feedstock de conda-forge al publicar: Python >=3.11, numpy >=2.0, pandas >=2.3,<4.0, scipy >=1.13, numba >=0.60, statsmodels >=0.14.6, matplotlib >=3.8.4 | Al publicar la 0.28.0 | XS | Pendiente: al publicar | R28 "DEP-python310" y "DEP-numpy2-pandas23" |
-| REL-skforecast-ai-python311 | Abrir un issue en `skforecast/skforecast-ai` para subir su mínimo a Python 3.11 y, después, actualizar `docs/skforecast-ai/skforecast-ai.md` (líneas 3 y 30 dicen 3.10) | Al publicar la 0.28.0 | XS | Pendiente | R28 "DEP-python310" |
-| REL-probabl-hotlink-notice | Abrir una issue en `probabl-ai/forecasting`: su tutorial incrusta `latest/img/diagram-direct-multi-step-forecasting.png`, que ya no usa ninguna página, y ofrecerles las animaciones nuevas | Al publicar la 0.28.0 | XS | Pendiente: la envía Javier, con el borrador del detalle; las URL de las animaciones no existen hasta publicar. El PNG se conserva solo por este uso | [detalle](roadmap_detalle/REL-probabl-hotlink-notice.md) |
-| MAINT-sklearn110-tests | Quitar `C` de `LogisticRegression` en los tests: scikit-learn 1.10 lo deprecó (se quita en la 1.14) y da `FutureWarning` en dos búsquedas de `ForecasterRecursiveClassifier` (`test_grid_search_forecaster.py` y `test_bayesian_search_forecaster.py`) | No bloquea la 0.28.0: solo es un aviso | XS | Comprobado el 2026-12-17 con scikit-learn 1.10.0. Propuesta: `max_iter` en lugar de `C`. Lo de `penalty` está hecho en #1611 | Esta fila |
+| REL-conda-forge-028 | Feedstock de conda-forge: Python >=3.11, numpy >=2.0, pandas >=2.3,<4.0, scipy >=1.13, numba >=0.60, statsmodels >=0.14.6, matplotlib >=3.8.4 | Al abrir el bot la PR de la 0.28.0 | XS | Pendiente: el 2026-12-17 el bot aún no la ha abierto. La receta no incluye hoy statsmodels ni matplotlib | R28 "DEP-python310" y "DEP-numpy2-pandas23" |
+| REL-skforecast-ai-python311 | Abrir un issue en `skforecast/skforecast-ai` para subir su mínimo a Python 3.11 y, después, actualizar `docs/skforecast-ai/skforecast-ai.md` (líneas 3 y 30 dicen 3.10) | Ya: la 0.28.0 está publicada | XS | Pendiente | R28 "DEP-python310" |
+| REL-probabl-hotlink-notice | Borrar `docs/img/diagram-direct-multi-step-forecasting.png`, que ya no usa ninguna página y se conserva solo porque lo incrusta el tutorial de `probabl-ai/forecasting` | Cuando dejen de enlazarlo, o en la versión siguiente si no responden (propuesta, por valorar) | XS | A la espera de su respuesta: Javier les avisó el 2026-12-17 | [probabl-ai/forecasting#23](https://github.com/probabl-ai/forecasting/issues/23) |
+| MAINT-sklearn110-tests | Quitar `C` de `LogisticRegression` en los tests: scikit-learn 1.10 lo deprecó (se quita en la 1.14) y da `FutureWarning` en dos búsquedas de `ForecasterRecursiveClassifier` (`test_grid_search_forecaster.py` y `test_bayesian_search_forecaster.py`) | No bloquea ninguna versión: solo es un aviso | XS | Comprobado el 2026-12-17 con scikit-learn 1.10.0. Propuesta: `max_iter` en lugar de `C`. Lo de `penalty` está hecho en #1611 | Esta fila |
 | DEP-029-removals | Quitar las deprecaciones de la 0.27.0: DEP-cv-differentiation (#1423) y DEP-datasets-version (#1440) | En la 0.29.0 (lo anuncian los avisos de deprecación) | S | | #1423, #1440 |
 
 ## 2. Dependencias y mantenimiento
@@ -136,8 +135,8 @@ publicada (P1.1 de la sección 11) y hay que pasar `/release-note consolidate`.
 | MAINT-latest-deps-pandas4 | Actualizar el filtro de `unit-tests-latest-deps.yml` cuando salga pandas 4 | P3 | | XS | Bloqueado: hasta que salga pandas 4. Anotado en un comentario del workflow | #1501 |
 | MAINT-catboost-refit-workaround | El arreglo de BUG-catboost-refit-categorical (#1546, sección 13; `_is_fitted_catboost` y el `clone` en el `fit` de los tres forecasters recursivos) rodea un fallo de CatBoost ya corregido en su repositorio (catboost#2905, commit `41c548ad` del 2026-08-17) pero sin publicar. Cuando salga la versión de CatBoost que lo incluya: (1) ejecutar con ella `catboost_refit_same_object.py` (el mismo objeto ajustado dos veces, que catboost#2905 no menciona) y `catboost_copy_refit_hang.py`; (2) si el mismo objeto sigue dando otro modelo, abrir el issue en CatBoost con ese script (título y campos de su plantilla, en el docstring); (3) escribir en el docstring de `_is_fitted_catboost` la versión que lo corrige. El arreglo no se puede quitar mientras se soporte CatBoost 1.2.10 o anterior (el mínimo de los tests es 1.2.8, y CatBoost no es una dependencia declarada, así que no hay un mínimo que subir para los usuarios); al quitarlo, los tests de `fit` y de backtesting con refit que comparan con un forecaster nuevo tienen que pasar sin él | P3 | | XS | Bloqueado: hasta que CatBoost publique una versión posterior a la 1.2.10. Abierta el 2026-11-26. Con CatBoost 1.2.10, el script da una diferencia máxima de 6,68 (MAE 3,53 frente a 0,47 de un objeto nuevo) | `dev/categorical_review/repro/catboost_refit_same_object.py` |
 | MAINT-codecov-pandas2 | codecov mide con pandas 3: las ramas de pandas 2 de `skforecast/utils/_pandas_compat.py` saldrán sin cubrir | P3 | | XS | Sin comprobar | P3 §10 "PR 6" |
-| TEST-release-upgrade-load | Job nuevo en `publish-pypi.yml`, antes de `publish`: guardar forecasters con la última versión de PyPI y cargarlos con la wheel nueva. Falla si uno no carga o no predice; las diferencias de predicción, como aviso en el resumen del run | P3 (propuesta, por valorar) | | S | Sin empezar: después de publicar la 0.28.0 (no repetir su ensayo en TestPyPI). Prueba a mano del 2026-12-17 (0.27.0 frente a 0.28.0.dev7): sin diferencias | [detalle](roadmap_detalle/TEST-release-upgrade-load.md) |
-| TEST-datasets-weekly | Ejecutar cada semana, y a mano, en un workflow el test de regresión de los datasets (`SKFORECAST_TEST_DATASETS=1`, unos 175 MB), que hoy se lanza a mano antes de publicar; la condición de `/release-publish` pasa a ser que el último run esté en verde | P3 (propuesta, por valorar) | | XS | Sin empezar: después de publicar la 0.28.0. Pasado a mano el 2026-12-17 sobre `92ef518e9` (30 tests) | [detalle](roadmap_detalle/TEST-datasets-weekly.md) |
+| TEST-release-upgrade-load | Job nuevo en `publish-pypi.yml`, antes de `publish`: guardar forecasters con la última versión de PyPI y cargarlos con la wheel nueva. Falla si uno no carga o no predice; las diferencias de predicción, como aviso en el resumen del run | P3 (propuesta, por valorar) | | S | Sin empezar. Prueba a mano del 2026-12-17 (0.27.0 frente a 0.28.0.dev7): sin diferencias | [detalle](roadmap_detalle/TEST-release-upgrade-load.md) |
+| TEST-datasets-weekly | Ejecutar cada semana, y a mano, en un workflow el test de regresión de los datasets (`SKFORECAST_TEST_DATASETS=1`, unos 175 MB), que hoy se lanza a mano antes de publicar; la condición de `/release-publish` pasa a ser que el último run esté en verde | P3 (propuesta, por valorar) | | XS | Sin empezar. Pasado a mano el 2026-12-17 sobre `92ef518e9` (30 tests) | [detalle](roadmap_detalle/TEST-datasets-weekly.md) |
 | TEST-catboost-default-iterations | Dos tests de backtesting usan `CatBoostRegressor` con sus 1.000 iteraciones por defecto y categóricas, y son los más lentos de `model_selection/tests/tests_validation`: `test_output_backtesting_forecaster_refit_ForecasterRecursive_categorical_features_auto_with_mocked` (`test_backtesting_forecaster_refit.py`; 138 s con pandas 2.3.3 y 86 s con 3.1.1) y `test_output_backtesting_forecaster_multiseries_ForecasterDirectMultiVariate_no_refit_categorical_features_auto_with_mocked` (`test_backtesting_forecaster_multiseries.py`; 135 s y 88 s). Bajar las iteraciones (los tests de BUG-catboost-refit-categorical usan 30) y regenerar los valores fijados. El primero deja `n_jobs='auto'`, así que sus folds van en serie o en paralelo según lo rápida que sea la máquina | P3 | | XS | Medido el 2026-11-25 (Windows, con las carpetas de tests afectadas por BUG-catboost-refit-categorical en ejecución, sobre su rama). #1520 modifica `test_backtesting_forecaster_refit.py`: después de esa PR. Al regenerar los valores, tener en cuenta la nota de `test_predict_proba.py` del clasificador: los resultados de CatBoost con categóricas cambian entre plataformas | |
 | DOC-gif-shap-dayofweek | `tools/docs/figures/gif_shap_values.ipynb` usa `index.dayofweek` | P4 | | XS | | P3 §10 |
 | TEST-subprocess-text-encoding | `test_importing_forecasters_does_not_import_numba` (`preprocessing/tests/tests_preprocessing/test_lazy_njit.py`) lee la salida de su subproceso con `text=True`, que en Windows la decodifica con la codificación local. Si el hijo escribe en UTF-8 un carácter que esa codificación no tiene (un aviso de skforecast con panel, con `PYTHONIOENCODING=utf-8`), `result.stdout` queda en `None` y el test falla con un `AttributeError` que no dice la causa. Hoy su hijo no imprime nada así. Arreglo: `encoding="utf-8", errors="replace"`, como en los tests en subproceso de BUG-catboost-refit-categorical | P4 | | XS | Visto el 2026-11-25 en un test nuevo de multiserie con el mismo patrón (el hijo emitía un `InputTypeWarning`; `stdout` era `None` con código de salida 0). En `test_lazy_njit.py` no se ha reproducido | |
@@ -240,7 +239,7 @@ publicada (P1.1 de la sección 11) y hay que pasar `/release-note consolidate`.
 | ISSUE-1508 | `transformer_exog` que devuelve numpy con una columna de texto: todas las exógenas pasan a `object` y `categorical_features='auto'` codifica también las numéricas, sin aviso | P2 | | S | Abierto. Dato para D-CAT-LIST (2026-11-25): hoy una lista limita qué columnas se codifican; con la opción (a) dejaría de proteger de este bug, así que iría antes de CAT-list-union | [#1508](https://github.com/skforecast/skforecast/issues/1508) |
 | BUG-ms-exog-none-bool | Multiserie: si una serie no tiene exog, las columnas `int` pasan a `float64` y una `bool` a `object`; con `categorical_features='auto'` la `bool` se codifica entonces como categórica, y con `None` LightGBM falla en `fit` | P2 | | S | Reproducido el 2026-11-19. Relacionado con ISSUE-1509. Mismo patrón en `predict` con pandas 2, y tiene un caso de aceptación en `predict` | [detalle](roadmap_detalle/BUG-ms-exog-none-bool.md) |
 | BUG-ms-predict-empty-levels-window | `ForecasterRecursiveMultiSeries.predict` con `levels=[]`, `last_window` y `exog` lanza el `ValueError: No objects to concatenate` de pandas en lugar del error propio, que sí sale sin `last_window`. Comprobar `levels=[]` antes de usar la ventana | P4 | | XS | Reproducido el 2026-11-24 en 0.27.0 y 0.28.x. Un test de `test_predict.py` fija el comportamiento actual: cambiarlo al arreglarlo | [detalle](roadmap_detalle/BUG-ms-predict-empty-levels-window.md) |
-| CAT-T4 (antes HANDOFF-T4) | `categorical_features='auto'` sin categóricas resetea la configuración del usuario y da un aviso falso en cada refit; la guía `categorical-features.ipynb` dice "will have no effect" | P2 | | S | Reproducido. Decidido (D-T4 = (a)): avisar una vez en `__init__`, quitar los avisos de `fit` y corregir la guía. Aplazado en la selección de la 0.28.0 | [detalle](roadmap_detalle/CAT-T4.md) |
+| CAT-T4 (antes HANDOFF-T4) | `categorical_features='auto'` sin categóricas resetea la configuración del usuario y da un aviso falso en cada refit; la guía `categorical-features.ipynb` dice "will have no effect" | P2 | | S | Reproducido. Decidido (D-T4 = (a)): avisar una vez en `__init__`, quitar los avisos de `fit` y corregir la guía | [detalle](roadmap_detalle/CAT-T4.md) |
 | CAT-list-incomplete | En los forecasters de una serie, lo que queda de BUG-ms-fit-dataframe-categorical (#1548): el aviso de una `category` que `categorical_features` no gestiona y el error claro para una `category` de texto fuera de la lista | P2 | D-CAT-LIST | S | Sin empezar; depende de D-CAT-LIST: con (a), solo el aviso; con (b), el error; con (c), los dos. Reutiliza los textos de #1548 | [detalle](roadmap_detalle/CAT-list-incomplete.md) |
 | CAT-list-union | Que una lista en `categorical_features` signifique "las columnas que detecta `'auto'` más las de la lista": sirve para forzar la inclusión, no para excluir. Hoy la lista es exacta y una columna no numérica fuera de ella llega sin codificar | P2 (propuesta, por revisar en la valoración) | D-CAT-LIST | S | Propuesto por Joaquín el 2026-11-24, sin valorar: hay que valorarlo de nuevo con los casos reproducidos. Si sale (a), con ISSUE-1508 antes | [detalle](roadmap_detalle/CAT-list-union.md) |
 | CAT-high-cardinality-warning | Aviso cuando una columna que el forecaster codifica como categórica tiene tantas categorías que casi seguro no lo es: un `float` continuo en la lista o una exog de fechas con `'auto'`. En `predict` casi todo son categorías no vistas, sin aviso | P3 (propuesta, por valorar) | | S | Propuesto el 2026-11-26, sin valorar. Por decidir: el umbral, si aplica a los cinco forecasters y si las fechas merecen un error | [detalle](roadmap_detalle/CAT-high-cardinality-warning.md) |
@@ -263,6 +262,7 @@ publicada (P1.1 de la sección 11) y hay que pasar `/release-note consolidate`.
 | PERF-dmv-last-window | `ForecasterDirectMultiVariate.predict`: ventana con un único `to_numpy` tras seleccionar las columnas y con copia explícita (en pandas 3 sale una vista de solo lectura del `last_window` del usuario); no llamar a `drop(columns=[])` en cada fold (solo lo alcanza el DMV) | P3 | | S | Valores idénticos comprobados; la ganancia del estudio (40 % del `predict`), sin verificar | NPREV §4 (P16, P17) |
 | PERF-ms-fit-small | `fit` multiserie: `training_range_` con `v[np.array([0, -1])]` (de 40 a 55 µs a 8 a 10 µs por serie, índice idéntico); exog ancha cortada una vez (solo acierta si todas las series tienen el índice de la exog); dtypes de la exog en diccionario comparados por columna, sin construir un DataFrame | P3 | | S | La primera, medida; las otras dos, comprobadas en corrección | NPREV §4 (P7, P8, P9) |
 | PERF-ms-train-pandas3 | Tres costes de `_create_train_X_y` de multiserie que pandas 3 con `pyarrow` encarece: la copia profunda de la exog de cada serie, la asignación de nombres de columna en `transform_batch` y las conversiones de texto Arrow del `OrdinalEncoder` | P3 | | S | Propuesta externa del 2026-11-20, revisada solo por lectura de código, sin medir aquí. Por valor: (1), (3) y (2) solo de paso. Junto con PERF-ms-fit-small | [detalle](roadmap_detalle/PERF-ms-train-pandas3.md) |
+| PERF-bootstrapping-pyarrow | Averiguar por qué `predict_bootstrapping` de `ForecasterRecursive` tarda con pandas 3 y `pyarrow` de 1,15 a 1,6 veces lo que con pandas 2 (`predict`, 1,1 como mucho) y reducirlo si el arreglo es simple. Mirar también los intervalos y el resto de forecasters | P3 (propuesta, por valorar) | | S | Sin empezar. Medido el 2026-12-17: de 0,7 a 2,1 ms más por llamada con `n_boot=250`. Hipótesis sin comprobar: los nombres `pred_boot_*` | `benchmarks/benchmark.csv`; #1625 |
 | PERF-ms-window-features-batch | Window features de `ForecasterRecursiveMultiSeries` calculadas para todas las series a la vez. Hoy `_assemble_train_X_y` llama a `transform_batch` serie a serie, con un coste fijo de unos 0,6 ms por serie que domina con muchas series cortas | P3 | | M | Medido el 2026-11-28: el 79 % de `create_train_X_y` con 5000 series de 300 días. Sin prototipo, solo una cota. Orden en la cadena C7 | [detalle](roadmap_detalle/PERF-ms-window-features-batch.md) |
 | PERF-ms-binner-batch | Binners de los residuos in-sample de `ForecasterRecursiveMultiSeries` ajustados para todas las series a la vez, en `fit` y en `set_in_sample_residuals`. Hoy se crea y ajusta un `QuantileBinner` por serie, aunque no se pidan intervalos | P3 | | S a M | Prototipo con resultados idénticos (de x1,5 a x4,9). Falta la implementación con tests de equivalencia y el texto del aviso agregado. Orden en la cadena C7 | [detalle](roadmap_detalle/PERF-ms-binner-batch.md) |
 | BUG-equivalent-date-nan | `ForecasterEquivalentDate` con NaN en `y`: con `offset` entero el NaN se propaga; con `DateOffset` depende de la función (`np.mean` y `np.max` lo saltan, `np.median` no, una función propia da otro valor), y los residuos in-sample y `predict` del mismo forecaster no coinciden. Decidir antes de vectorizar; `agg_func(axis=...)` solo es idéntico hasta 7 offsets | P3 | D-NP6 | S a M | Reproducido el 2026-11-19 | NPREV §4 (P14) y §5 (I3) |
@@ -288,7 +288,7 @@ publicada (P1.1 de la sección 11) y hay que pasar `/release-note consolidate`.
 | BUG-direct-fit-temp-folder | `ForecasterDirect.fit` y `ForecasterDirectMultiVariate.fit` con `n_jobs > 1` y matrices de más de 1 MB: si joblib no puede escribir en su carpeta temporal, fallan con un `PicklingError` sin explicar. El backtesting ya lo explica, pero solo en sus folds | P4 | | XS a S | Propuesta sin validar (2026-11-23), deducida del código: reproducirlo antes y ver si el caso es real. Ya pasaba en la 0.27 | [detalle](roadmap_detalle/BUG-direct-fit-temp-folder.md) |
 | BUG-direct-n_jobs-resolved-at-init | `ForecasterDirect` y `ForecasterDirectMultiVariate` guardan en `self.n_jobs` el número ya resuelto en `__init__`: guardado con `n_jobs=-1` en una máquina de 32 CPU, en otra de 4 ajusta con 32 procesos (más lento, no falla) | P4 | | S | Ya pasaba en 0.27; #1513 solo lo documenta. Sin medir. Opciones: guardar lo pedido y resolverlo en `fit`, o volver a resolverlo al cargar | [detalle](roadmap_detalle/BUG-direct-n_jobs-resolved-at-init.md) |
 | BUG-ms-exog-negative-step | `ForecasterRecursiveMultiSeries` con series de `RangeIndex` de paso negativo y exog: con pandas 2.3.3, `fit` da un `TypeError`; con pandas 3.1.1 entrena sin la exog y `predict(exog=...)` falla después. Decidir si el paso negativo se admite | P4 | | S | Reproducido el 2026-11-24 con los dos pandas. Uso improbable; nadie lo ha reportado. Sin exog no se ha comprobado aquí | [detalle](roadmap_detalle/BUG-ms-exog-negative-step.md) |
-| BUG-ms-backtesting-inplace-pipeline | `ForecasterRecursiveMultiSeries` con un `Pipeline` cuyo transformador escribe en su entrada (`StandardScaler(copy=False)`) predice mal sin aviso: la codificación de la serie se reescala en cada paso. Pasa en el backtesting sin intervalos y, con tipos mezclados en la matriz, también con `fit` y `predict` | P4 | | S | Sin empezar; fuera de la 0.28.0 (Joaquín, 2026-11-30). Arreglo propuesto y coste, en el detalle | [detalle](roadmap_detalle/BUG-ms-backtesting-inplace-pipeline.md) |
+| BUG-ms-backtesting-inplace-pipeline | `ForecasterRecursiveMultiSeries` con un `Pipeline` cuyo transformador escribe en su entrada (`StandardScaler(copy=False)`) predice mal sin aviso: la codificación de la serie se reescala en cada paso. Pasa en el backtesting sin intervalos y, con tipos mezclados en la matriz, también con `fit` y `predict` | P4 | | S | Sin empezar. Arreglo propuesto y coste, en el detalle | [detalle](roadmap_detalle/BUG-ms-backtesting-inplace-pipeline.md) |
 | BUG-ms-xgb-gblinear-predict | `ForecasterRecursiveMultiSeries` con `XGBRegressor(booster='gblinear')`: `predict` y los demás métodos de predicción dan `ValueError: data did not contain feature names...`; con `'ordinal_category'` falla antes, en `fit` | P4 (propuesta, por revisar) | | XS a S | Sin empezar. Reproducido el 2026-11-28 con XGBoost 3.4.1, igual en la 0.27.0: no es una regresión. Uso improbable; nadie lo ha reportado | [detalle](roadmap_detalle/BUG-ms-xgb-gblinear-predict.md) |
 | QW-insample-residuals-replacement | Los residuos in-sample que pasan del tope (10.000) se muestrean con reemplazo (`rng.integers`) y los out-of-sample, sin él. Sin sesgo en el ancho del intervalo, solo más ruido. Cambiarlo altera los intervalos de las series largas | P4 (propuesta, por valorar) |  | XS | Medido el 2026-12-15. Sin empezar | [detalle](roadmap_detalle/QW-insample-residuals-replacement.md) |
 
@@ -340,8 +340,8 @@ publicada (P1.1 de la sección 11) y hay que pasar `/release-note consolidate`.
 | DOC-analytics-review | Sesión de revisión, con Fable (modelo de Claude), de los datos de Google Analytics y Search Console de skforecast.org, para ver qué conclusiones se sacan para la documentación: qué páginas y consultas traen el tráfico y qué conviene proteger o mejorar | P3 | | S | Pendiente, pedida por Javier el 2026-12-04; prioridad propuesta, por valorar. El detalle tiene un primer análisis (2026-12-05) y los datos que faltan | [detalle](roadmap_detalle/DOC-analytics-review.md) |
 | DOC-old-versions-followup | Lo que queda tras DOC-old-versions-canonical (#1575) y el `_redirects` de Netlify: comparar Search Console el 2027-01-03 y el 2027-01-31 con la exportación previa; valorar con Analytics reglas para la documentación sin versión de la raíz (`/api/`, `/guides/`) y más entradas en `RENAMED`; el banner de las versiones antiguas dice "unstable development version" | P3 | | S | Propuesta del 2026-12-06, por valorar | [#1575](https://github.com/skforecast/skforecast/pull/1575); [#1576](https://github.com/skforecast/skforecast/pull/1576) |
 | DOC-notebook-img-redo | Rehacer las imágenes que DOC-notebook-img-alt dejó anotadas: los dos diagramas de bootstrapping (3,4 y 3,2 MB, y una fórmula sin el acento circunflejo), el GIF de backtesting de la guía de foundation y la leyenda del GIF de CRPS | P3 | | S | Propuesta del 2026-12-09, por valorar (Javier pidió apuntarla). Sin empezar. La gráfica de longitud de contexto ya está rehecha (#1618) | [detalle](roadmap_detalle/DOC-notebook-img-redo.md) |
-| DOC-foundation-benchmark-data | Ampliar los datos del benchmark de modelos foundation: más dominios y frecuencias en las series posteriores a los pesos (hoy tres fuentes, diarias y horarias) y más casos con variables conocidas de antemano (hoy 10 de 31) | P3 | | M | Propuesta, por valorar (2026-12-11), también su prioridad. No entra en la 0.28.0; encaja al repetir el benchmark en una versión menor | [detalle](roadmap_detalle/DOC-foundation-benchmark-data.md) |
-| DOC-foundation-benchmark-sizes | Tabla plegada en "Details" del benchmark de modelos foundation con todos los tamaños de los modelos que tienen varios (Chronos-3, Chronos-2, Timestral y TimeH2O): si compensa uno mayor | P3 | | S | Propuesta, por valorar (2026-12-16), también su prioridad. No entra en la 0.28.0. Faltan por medir tres de Timestral, uno de TimeH2O y `chronos-3-large` | [detalle](roadmap_detalle/DOC-foundation-benchmark-sizes.md) |
+| DOC-foundation-benchmark-data | Ampliar los datos del benchmark de modelos foundation: más dominios y frecuencias en las series posteriores a los pesos (hoy tres fuentes, diarias y horarias) y más casos con variables conocidas de antemano (hoy 10 de 31) | P3 | | M | Propuesta, por valorar (2026-12-11), también su prioridad. Encaja al repetir el benchmark en una versión menor | [detalle](roadmap_detalle/DOC-foundation-benchmark-data.md) |
+| DOC-foundation-benchmark-sizes | Tabla plegada en "Details" del benchmark de modelos foundation con todos los tamaños de los modelos que tienen varios (Chronos-3, Chronos-2, Timestral y TimeH2O): si compensa uno mayor | P3 | | S | Propuesta, por valorar (2026-12-16), también su prioridad. Faltan por medir tres de Timestral, uno de TimeH2O y `chronos-3-large` | [detalle](roadmap_detalle/DOC-foundation-benchmark-sizes.md) |
 | ISSUE-1131 | Exógenas as-of. FOUND-past-only-exog (#1591) cubre la parte foundation; #1476 (guía de exógenas pronosticadas, Refs #1131) está abierta | P3 | D-1131 | L | Decisión pendiente D-1131 (alcance del resto) | [#1131](https://github.com/skforecast/skforecast/issues/1131); #1476 |
 | FE-splitter-export | Exportar `TimeSeriesSplitter` en `skforecast.experimental`: hoy `skforecast/experimental/__init__.py` está vacío y la clase solo se importa del módulo privado (`from skforecast.experimental._splitter import TimeSeriesSplitter`), que es lo que muestran el ejemplo de su docstring (desde DOC-028-review) y `docs/api/experimental.md` | P3 | | XS | Propuesta, por decidir: exportarla la hace API pública con bugs abiertos (BUG-splitter-positional-cuts, BUG-splitter-pandas2-dst-union); mejor después de ellos. Al hacerlo: el import en `tools/ai/llms-base.txt` (`--check` lo compara con el `__init__.py`), el ejemplo del docstring, `docs/api/experimental.md` y la nota de versión | REV28 §7 (punto 18); plan de DOC-028-review |
 | MAINT-save-versions | Guardar en `save_forecaster` las versiones de pandas, numpy, scikit-learn y Python y avisar en `load_forecaster` solo si cambia una versión mayor | P3 | | S | Propuesta. Sin atributos nuevos obligatorios | P3 §12 |
@@ -415,68 +415,10 @@ Cómo se elige lo siguiente:
 5. **Antes de publicar**: cerradas las regresiones de P1.1 y lo ligado a la publicación
    (sección 1).
 
-### Selección de la 0.28.0 (2026-11-29)
-
-Sale de la revisión general del roadmap del 2026-11-29, aceptada por Joaquín ese día.
-Sustituye a la selección del 2026-11-25 (`git show 1aec69087:dev/ROADMAP.md`), cuyos
-puntos 1 a 4 están hechos (#1546, #1548 y #1551, sección 13). El criterio es el de la
-regla 5: bloquean las regresiones frente a la 0.27.0, lo ligado a la publicación (sección 1)
-y lo que haría fallar la PR de la versión a `main`. Entre los P2 abiertos, solo
-BUG-rnn-old-pickle es nuevo de la 0.28, y no se toca en esta versión (error visible que las
-notas documentan; Joaquín, 2026-11-29); el resto son previos (sus filas lo dicen o vienen
-de la revisión de la 0.27), así que no bloquean. Mientras dure la 0.28.0, esta selección manda
-sobre el orden de las cadenas.
-
-**Debe entrar (bloquea la publicación):**
-
-1. REL-ci-full-028: hecho el 2026-12-01 sobre el código final (sección 13).
-2. El resto de la sección 1: MAINT-bench-pandas3 con el código final,
-   `/release-note consolidate`, REL-conda-forge-028 y REL-skforecast-ai-python311.
-   DOC-028-changes-part6 y MAINT-docs-pandas3 están hechos (sección 13).
-
-**Recomendado antes de publicar (barato, o sale con la versión):** hecho todo, en la
-sección 13: BUG-backtesting-ytrue-missing-date (#1556), DOC-warning-panel-paths y
-DOC-skills-percentiles-stale (#1555), y MAINT-test-deps e ISSUE-1507 (#1554).
-
-**PR abiertas contra la 0.28.x:** entran las dos PR externas que añaden un adaptador de
-foundation (decisión de Joaquín, 2026-12-08, que cambia la del 2026-12-01). Las dos
-están hechas (sección 13): #1561 (ChakraTS, FOUND-chakrats) y #1532 (ci-proto,
-FOUND-ciproto), esta con la condición cumplida de que el valor por defecto de
-`context_length` sea un entero y no `None`.
-Para las demás PR abiertas sigue la decisión del 2026-12-01: no entran en esta versión.
-
-**Añadido el 2026-12-10 (Joaquín):** FOUND-past-only-exog entra en esta versión, como
-segunda tarea de foundation: después del helper de versión de FOUND-plan-02 (sección 3.4
-de su plan) y de FOUND-plan-03, y antes de la sección 3.1 de ese plan y de
-BUG-found-bool-exog-nan (cadena C14). Si su prototipo descubre un problema de diseño, pasa
-a la versión siguiente. MAINT-bench-pandas3 se mide después de fusionarla. Que el helper de
-versión y FOUND-plan-03 entren también en la 0.28.0 se deduce de ese orden: no se ha
-decidido de forma expresa. Hecho el 2026-12-11: el helper de versión (#1588),
-FOUND-plan-03 (#1589) y FOUND-past-only-exog (#1591), en la sección 13.
-MAINT-bench-pandas3 ya no espera por ellos.
-
-**Añadido el 2026-12-11 (Javier):** DOC-foundation-guides y DOC-foundation-api-split entran
-en esta versión, en una sola PR (#1618, sección 13).
-
-**Añadido el 2026-12-15 (Joaquín):** FOUND-chronos3 entra en esta versión y está hecho
-(#1613); la página de API, el catálogo y el benchmark del adaptador van en #1618. Que del resto de lo pendiente de
-foundation no entre nada más en la 0.28.0 es una propuesta, por valorar.
-
-**Aplazado el 2026-12-01 (Joaquín):** MAINT-pandas3-final-crossenv, el A/B de las
-búsquedas, no se mide para la 0.28.0 (sección 2).
-
-**Orden:** MAINT-bench-pandas3; `/release-note consolidate`; publicar, y después
-REL-conda-forge-028 y REL-skforecast-ai-python311.
-
-Sin comprobar: en la revisión no se ejecutó ningún script; que cada P2 sea previo sale de lo
-que dice su fila.
-
 ### P1, en este orden
 
-1. **Regresiones y fallos nuevos de la 0.28.x frente a la 0.27.0** (bloquean la publicación):
-   ninguno abierto. Los de la revisión de la 0.28.x están cerrados (sección 13), y
-   BUG-ms-backtesting-inplace-pipeline, que con CatBoost pasó de un error a predicciones
-   erróneas con #1551, es P4 por lo raro del caso (Joaquín, 2026-11-30).
+1. **Regresiones y fallos nuevos frente a la última versión publicada, la 0.28.0** (bloquean
+   la publicación): ninguno abierto.
 2. BUG-ets-freeze-params (S; sección 7): previo (desde la 0.27.0), así que no bloquea.
    Su arreglo se retiró de #1550 (2026-12-10); queda por decidir con Javier entre ese
    arreglo y la propuesta en dos fases.
@@ -698,716 +640,22 @@ camino de código es un coste permanente, así que entra con condiciones.
   `cudf.pandas`, deep learning, categorías nuevas en `predict`, fricciones de foundation,
   ensembles, reconciliación jerárquica, diferenciación estacional, ventanas expanding): R27 §7.
 
-## 13. Hecho desde la última versión publicada (0.27.0)
+## 13. Hecho desde la última versión publicada (0.28.0)
 
-Se vacía al publicar la 0.28.0. Todo fusionado en `0.28.x`.
+Se vacía al publicar la versión siguiente.
 
-- Migración a pandas 3: #1495, #1496 (Python 3.10 retirado), #1497, #1498, #1499, #1500
-  (numpy 2.0 y pandas 2.3 como mínimos), #1501 (`pandas<4.0`), #1502, #1504, #1505, #1510.
-  Revisiones independientes y CI completa sobre `12898d190` (R28 "MAINT-review-pandas3").
-- DOC-pandas3-report: informe de la migración para revisarla sin leer las PRs, con un anexo
-  por PR (`409a263f4:dev/pandas3_migration/INFORME_0.28_pandas3.md`, 2026-11-20; carpeta
-  borrada).
-- PERF-long-to-dict: #1512.
-- BUG-splitter-long-phase: #1534 (las salidas largas de `TimeSeriesSplitter` conservan las
-  series desfasadas, cada una con sus fechas; regresión de la 0.28.x). Hallazgos previos,
-  iguales en 0.27.0, en BUG-wide-to-long-inferred-freq, BUG-utc-midnight-anchored-freq,
-  BUG-splitter-positional-cuts y BUG-splitter-pandas2-dst-union.
-- BUG-njobs-temp-folder: #1535 (si joblib no puede escribir en su carpeta temporal, el
-  `PicklingError` del backtesting en paralelo explica la causa y tres remedios:
-  `JOBLIB_TEMP_FOLDER`, `joblib.parallel_config(max_nbytes=None)` o `n_jobs=1`; sin
-  reintento, y en las búsquedas el aviso de candidatos saltados lleva la explicación).
-  Comprobado en Windows con Python 3.13 y 3.14 y joblib 1.3.0 y 1.6.0; Linux y macOS, sin
-  comprobar. Lo que queda, sin validar, en PERF-njobs-small-forecaster-bytes,
-  FE-njobs-temp-folder-retry y BUG-direct-fit-temp-folder.
-- BUG-load-pytz: #1536 (un forecaster guardado con pandas 2 con joblib, pickle o
-  cloudpickle y una zona horaria de `pytz` no carga en pandas 3 sin `pytz`: el
-  `ModuleNotFoundError` lleva una nota que dice instalarlo, y la FAQ, la guía y el skill
-  ya no dicen que carga con cualquier backend). Con `pytz` carga y predice igual; volver a
-  guardar con skops queda en la FAQ como opción a comprobar. Comprobado ocultando `pytz`,
-  con joblib 1.3.0 y 1.6.0; un entorno sin `pytz`, `ForecasterRnn`, `ForecasterFoundation`,
-  Linux y macOS, sin comprobar. Lo que queda, en FE-load-pytz-zoneinfo y en la fila
-  BUG-skops-tz-dst.
-- PERF-njobs-auto-first-fold: #1538 (con `n_jobs='auto'`, sin refit y 4 folds o más,
-  `backtesting_forecaster` predice los dos primeros folds en el proceso principal y estima
-  la carga con el más rápido; el fold 0 la inflaba por sí solo: 45 ms de crear el
-  `ThreadpoolController` en Windows, 1,2 s con window features de numba y unos 5 ms con
-  CatBoost). Primera llamada de un proceso nuevo en Windows (22 CPU; pandas 2.3.3 y 3.1.1
-  con y sin `pyarrow`, sin diferencias): 1000 folds de 1 paso, de 5,0 a 5,3 s a 1,0 a
-  1,1 s (1,1 s en la 0.27); 300 folds de 6 pasos, de 5,3 a 5,4 s a 2,0 a 2,2 s. Batería de
-  968 casos idéntica entre base y rama con pandas 2 y 3. Costes aceptados: con 3 folds ya
-  no se paraleliza, y con pocos folds muy caros un fold más se predice en el proceso
-  principal. Linux y macOS, sin comprobar. Script en REV28
-  `repro/njobs_auto_first_fold.py`. De paso, las notas de la 0.27.0 y la 0.28.0 pierden
-  los detalles de las medidas (hardware, tamaños, tiempos absolutos) y el skill
-  `release-note` recoge ese criterio.
-- DOC-028-review: #1539 (correcciones de REV28 §7 y §9: "Before upgrading" y entradas de
-  Changed y Fixed de las notas de la 0.28.0, FAQ de pandas 2 y 3, skills,
-  `llms-base.txt`, docstrings y una celda de markdown en dos guías, sin reejecutar). El
-  `ValueError` de `reshape_series_wide_to_long` sugiere también `asfreq('B')` y, con zona
-  horaria, `asfreq('24h')`; batería de 56 casos entre base y rama con pandas 2 y 3: solo
-  cambia el texto de ese error. No se hacen el punto 8 de REV28 §7 ni el 9
-  (`/release-note consolidate`, al publicar). Lo que quedó fuera está en
-  DOC-foundation-install-notes, QW-equivalent-date-dst-hint y FE-splitter-export, y los
-  fallos previos que encontró su revisión, en BUG-wide-to-long-negative-freq,
-  BUG-wide-to-long-reserved-names, BUG-equivalent-date-offset-validation y
-  BUG-daily-utc-steps-ambiguous.
-- BUG-ms-exog-rangeindex: #1540 (en `ForecasterRecursiveMultiSeries` con series de
-  `RangeIndex`, una exog de `predict` que empieza antes del primer paso predicho da
-  `ValueError` en `check_predict_input`: reseteada o con el histórico incluido, que por el
-  índice no se distinguen; la que empieza en el primer paso o después, `DatetimeIndex`, el
-  resto de forecasters y el backtesting, sin cambios). Deja de funcionar pasar el histórico
-  completo con `RangeIndex`, y una exog común a series que acaban en posiciones distintas
-  hay que recortarla ("Before upgrading"). Batería de 5001 casos entre base y rama con
-  pandas 2 y 3: 3817 idénticos y 1184 pasan al `ValueError` esperado (536 devolvían
-  predicciones sin aviso). `predict`, sin cambio medible salvo del 2 al 4 % con 1000 exog
-  distintas. No detecta etiquetas erróneas que empiezan en el primer paso o después. Sin
-  comprobar: suite completa, pandas 3 sin pyarrow y notebooks. Lo que queda, en
-  BUG-ms-fit-exog-rangeindex, BUG-ms-exog-negative-step y la línea del orden de un `set`
-  en los avisos (sección 9); QW-06 y QW-14 siguen aparte.
-- PERF-exog-float-matrix: #1542 (una función común, `_exog_to_numpy`, decide solo con los
-  dtypes y sustituye a `exog.to_numpy()` en Recursive, Classifier, Direct, DMV y el
-  `predict` de multiserie: convierte a float64, con los ausentes como NaN, las tablas con
-  columnas `bool`, nullable, numéricas de pyarrow o `category` de enteros que daban un
-  array `object`; el `fit` de multiserie sigue con su DataFrame). Con pandas 3.1.1,
-  100.000 filas, 3 float y 1 `bool`: `fit` de Recursive con Ridge x4,4 a x4,5, de Direct
-  x3,9 y con LightGBM x1,15 a x1,18; pico de `_create_train_X_y` de 31 a 12 MB; `predict`
-  x1,13 con esos dtypes y los casos normales dentro del ruido. Dejan de fallar `predict`
-  con HistGradientBoosting, categórica y `bool` (los forecasters guardados hay que
-  reajustarlos) y `pd.NA` en columnas nullable (pasa al `ValueError` de NaN si el
-  estimador no acepta NaN). Batería de unos 2200 casos entre base y rama con pandas 2.3.3
-  y 3.1.1 con y sin pyarrow: nada que funcionaba cambia, salvo una `category` de enteros
-  sin gestionar con NaN junto a columnas `int`, que llegaba al estimador como el mínimo
-  de `int64` y pasa a NaN. D-NP3: los enteros mayores que 2^53 se redondean (docstring).
-  Sin comprobar: suite completa, búsquedas, versiones mínimas, notebooks, Linux y macOS.
-  Lo que queda, en BUG-create-predict-X-nan-cast, BUG-create-X-int-overflow, el caso de
-  aceptación de BUG-ms-exog-none-bool y CAT-list-union (D-CAT-LIST).
-- CAT-T3: #1544 (con un `Pipeline` no se configuran las categóricas nativas y las columnas
-  pasan con su codificación ordinal, sin aviso, como con cualquier otro estimador; tampoco
-  se resetea la configuración propia del último paso; D-T3 = (a)). Dejan de fallar en `fit`
-  los `Pipeline` con LightGBM o CatBoost y categóricas, y `Pipeline(escalador, XGBoost)`.
-  Cambian los modelos de los `Pipeline` con HGB, y con XGBoost sin escalador, que pierden
-  la configuración nativa (notas en Changed y en "Before upgrading"). En el clasificador,
-  `use_native_categoricals=False` con un `Pipeline` y `features_encoding='categorical'` da
-  `ValueError`. Batería de 1360 casos entre base y rama en los cinco forecasters, con
-  pandas 2.3.3 y 3.1.1: los 1094 sin un boosting dentro de un `Pipeline`, idénticos; de los
-  266 con él y categóricas, 159 pasan de error a funcionar, 72 cambian de valores, 35
-  quedan igual y ninguno pasa a fallar. Forecasters guardados con una versión anterior: el
-  último paso de su `Pipeline` conserva la configuración que puso esa versión; predicen y
-  se reajustan igual con las mismas columnas, y fallan si se reajustan sin la columna
-  categórica. Con `ordinal_category` y un `Pipeline` que conserva el DataFrame, el nivel
-  sigue llegando con dtype `category` y LightGBM (fijado por un test), XGBoost y HGB lo
-  tratan como categórico. Sin comprobar: suite completa, versiones mínimas, Linux y macOS;
-  las dos guías no se reejecutaron (solo texto). Lo que queda, en
-  BUG-predict-readonly-wrapped-catboost (el límite conocido: `Pipeline` con CatBoost sin
-  ningún paso que copie la matriz, en multiserie; hecho en #1551),
-  BUG-search-osa-direct-categorical (hecho en #1614),
-  BUG-catboost-refit-categorical (hecho en #1546), DOC-lightgbm-categorical-few-rows
-  (hecho en #1548),
-  CAT-calibrated-native (D-CALIBRATED) y la nota de CAT-T4.
-- BUG-catboost-refit-categorical: #1546 (con CatBoost y categóricas, un segundo `fit` de un
-  estimador ya ajustado no daba el modelo de un objeto nuevo: el backtesting con refit
-  cambiaba de modelo sin aviso con un trabajo y, con más de uno, que es lo que elige
-  `n_jobs='auto'`, no terminaba o daba otro modelo; lo mismo al cargar un forecaster y
-  reajustarlo). Arreglo: `_is_fitted_catboost` en `utils` y, en el `fit` de los tres
-  forecasters recursivos, `self.estimator = clone(self.estimator)` tras reiniciar los
-  atributos cuando el estimador (o el último paso de un `Pipeline`) es un CatBoost ya
-  ajustado. Cambian las métricas de esos backtestings, y `forecaster.estimator` es un
-  objeto nuevo tras cada reajuste con cualquier CatBoost (notas en Fixed y en "Before
-  upgrading"). Es un fallo de CatBoost: la forma de la copia (`pickle`, `deepcopy`) está
-  reportada (catboost#2905, uso de memoria ya liberada) y corregida en su repositorio
-  después de la 1.2.10, sin publicar; la del mismo objeto ajustado dos veces no se
-  encuentra reportada (MAINT-catboost-refit-workaround). Medida previa con datos reales
-  (10 casos, 2026-11-25): con `n_jobs=1`, predicciones distintas en 10 de 10 y MAE de
-  0,948 a 1,115 veces el de referencia; con `n_jobs=2`, 9 bloqueados y un
-  `TerminatedWorkerError`. No era una regresión: la 0.27.0 hacía lo mismo. Comprobado en
-  Windows (CatBoost 1.2.10, pandas 2.3.3 y 3.1.1): tests de las carpetas afectadas, 3.792
-  y 3.789 sin fallos; batería de la base frente a la rama, sin CatBoost 24 de 24
-  idénticos y con el mismo objeto estimador, CatBoost en los casos que no deben cambiar
-  15 de 15, y con categóricas y reajuste la rama es idéntica a un forecaster nuevo en 20
-  de 20 (los tres forecasters; el mismo objeto, una copia con `pickle`, guardar y
-  cargar, y backtesting con 1 y con 2 procesos). En Linux (2026-11-26, CatBoost 1.2.10 y
-  1.2.8): el fallo existe, los tests de la rama pasan y el backtesting con refit y 2
-  trabajos coincide con un forecaster nuevo por fold. Los tests de comportamiento no
-  fijan valores, porque los resultados de CatBoost con categóricas cambian entre
-  plataformas: comparan con un forecaster nuevo en un subproceso con límite de tiempo.
-  La nota de `categorical-features.ipynb` no se añadió (el usuario no tiene que hacer
-  nada). Límites: no se detecta una subclase de CatBoost definida fuera de su paquete
-  (CAT-subclass-detection) ni un `Pipeline` dentro de otro. Sin comprobar: si el fallo
-  existe en macOS (TEST-catboost-refit-platforms, más abajo), GPU y `text_features`. Los
-  scripts y la medida con datos reales siguen en `dev/categorical_review/repro/`
-  (`catboost_refit_real/RESULTADOS.txt`). Lo que queda, en
-  MAINT-catboost-refit-workaround, BUG-catboost-cat-features-list, CAT-subclass-detection,
-  TEST-catboost-default-iterations y TEST-subprocess-text-encoding.
-- TEST-catboost-refit-platforms: cerrada el 2026-11-30 sin PR propia (Joaquín). Los 5
-  ficheros de tests de #1546 pasan en Windows, en Linux (2026-11-26, también con las
-  versiones mínimas; allí el fallo existe y bloquea más que en Windows) y en la CI completa
-  sobre `3e6d45121`, con las 4 celdas de macOS. No se comprobó si el fallo existe en
-  macOS: hace falta un Mac, y el arreglo (ajustar un clon sin ajustar) no depende de la
-  plataforma. Las medidas se leen en el historial
-  (`git show 34d938935:dev/roadmap_detalle/TEST-catboost-refit-platforms.md`).
-- BUG-ms-fit-dataframe-categorical, con DOC-lightgbm-categorical-few-rows y
-  DOC-categorical-index-value-range: #1548 (`ForecasterRecursiveMultiSeries` da al
-  estimador un DataFrame en `fit` y un array float en `predict`; una exog `category` que
-  `categorical_features` no gestiona, con `None` o con una lista sin ella, llegaba con
-  sus códigos en `fit` y con sus valores en `predict`: predicciones erróneas sin aviso
-  con LightGBM, XGBoost y CatBoost cuando los valores no son los códigos, que la
-  validación one-step-ahead no veía, MAE 3,9 frente a 31,1 de un backtesting
-  equivalente). Arreglo con pandas, sin cambiar lo que recibe el estimador:
-  `_category_columns_to_values` en `utils` sustituye esas columnas por sus valores como
-  float en `fit`, `set_in_sample_residuals` y la división one-step-ahead (train y test),
-  con un `DataTypeWarning` de texto neutro en `fit` y en la división y un `TypeError`
-  que nombra la columna si sus categorías no son números (solo se alcanza con una
-  lista: con `None` salta antes el de `check_exog_dtypes`). En la misma PR:
-  `create_train_X_y` y `create_predict_X` de multiserie devuelven la matriz que recibe
-  el estimador (la columna como float, también con un valor que no era una categoría
-  del entrenamiento, que antes salía NaN); y `cast_catboost_categorical_columns_dataframe`
-  acepta `cat_features` por nombre, usa el del constructor si `fit_kwargs` no lo trae y
-  lanza un `TypeError` con una columna float de valores no enteros, que antes truncaba.
-  +164 / -15 líneas en 3 ficheros. Decidido con medidas (Joaquín, 2026-11-27): convertir
-  siempre, no solo cuando los códigos difieren de los valores; una `category` de
-  decimales fuera de la lista se convierte, sin error; descartado exigir que la lista
-  incluya todas las `category` (API-categorical-list-all-category). Cambia el modelo,
-  para "Before upgrading": con `None`, LightGBM, XGBoost e HistGradientBoosting dejan de
-  tratar la columna como categórica por su dtype, también cuando las predicciones eran
-  correctas; `'auto'` la mantiene categórica. Matriz de 48 escenarios (6 estimadores, 4
-  tipos de categoría, `None` y lista; one-step-ahead frente a un backtesting
-  equivalente), igual con pandas 2.3.3 y 3.1.1: base, 20 coherentes, 13 incoherentes y
-  15 errores de `fit`; con el arreglo, 42, 0 y 6 (`None` con decimales, el `TypeError`
-  de `check_exog_dtypes`). `create_predict_X` con valores no vistos: 15 de 45 casos
-  diferían, 0 con el arreglo. Tests: 61 casos nuevos; con el código de la base fallan
-  43, los 7 de la función nueva no se importan y 11 pasan (fijan lo que el paso a numpy
-  puede romper: `monotonic_cst`, `monotone_constraints` e `interaction_constraints` por
-  nombre, y el nivel categórico en un LightGBM envuelto con `ordinal_category`).
-  Carpetas afectadas (multiserie, `utils`, `model_selection` y `feature_selection`), en
-  Windows: 3.562 sin fallos con pandas 2.3.3; con pandas 3.1.1, 3.558, 3 omitidos y el
-  fallo intermitente del test de avisos de la búsqueda bayesiana con trials en hilos,
-  que ya tiene fila (solo, 5 de 5). Coste: de 0,1 a 0,7 ms sin nada que convertir; con
-  dos columnas `category`, del 0,3 al 0,4 % de un `fit` con LightGBM y del 1,2 al 1,4 %
-  con Ridge. Las dos notas DOC, en `categorical-features.ipynb` (celdas de texto, sin
-  reejecutar), el skill `feature-engineering` y `llms-base.txt`: con LightGBM y pocas
-  filas por categoría la categórica nativa puede ser peor que la numérica
-  (`min_data_per_group`), y las columnas que el usuario configura como categóricas en el
-  estimador deben tener enteros pequeños y no negativos; sus medidas, en
-  `dev/categorical_review/repro/lgbm_few_rows.py` y NPREV §9.4. QW-ms-category-warning,
-  la red por si el arreglo se retrasaba, se retiró sin implementar. Sin comprobar: la
-  suite completa, las versiones mínimas, Linux y macOS; backtesting con
-  `return_predictors` devuelve esa columna como float (deducido del código). Límites
-  conocidos: con `None`, el `TypeError` de `check_exog_dtypes` no nombra la columna
-  (QW-check-exog-dtypes-column-names); si los decimales de una columna de `cat_features`
-  llegan solo en la exog de `predict`, se siguen truncando; LightGBM con `'name:col'` en
-  el constructor y `None` pasa de resultado erróneo en silencio a `LightGBMError`; con
-  CatBoost y categóricas gestionadas, las dos matrices públicas no sirven para
-  `estimator.predict` (ya en la base). Propuesta sin valorar que estaba en la fila de
-  DOC-categorical-index-value-range: un aviso en todos los forecasters cuando una
-  columna que el usuario configura como categórica tiene valores negativos o muy
-  grandes (exige elegir un umbral). Las filas retiradas, con el diseño anterior con
-  numpy y todas las medidas, se leen en el historial (`git show
-  c5340253d:dev/ROADMAP.md`). Lo que queda, en MAINT-ms-fit-numpy-estimator,
-  CAT-list-incomplete, API-public-matrices-none-category (los demás forecasters),
-  API-categorical-list-all-category, QW-check-exog-dtypes-column-names,
-  QW-exog-text-not-managed-warning, QW-ms-category-warning-per-fold y
-  PERF-ms-xgboost-mixed-copy; el estado, en `409a263f4:dev/handoff_ms_fit_categorical.md`
-  (borrado).
-- BUG-predict-readonly-wrapped-catboost: #1551 (con un `CatBoostRegressor` dentro de un
-  envoltorio que le pasa la matriz sin copiarla, `predict` y los métodos de bootstrapping
-  de `ForecasterRecursiveMultiSeries`, y los de bootstrapping de `ForecasterRecursive`,
-  daban `ValueError: assignment destination is read-only`; envoltorios:
-  `TransformedTargetRegressor`, un `Pipeline` sin ningún paso que copie, `VotingRegressor`,
-  `StackingRegressor` y `GridSearchCV`). Causa: CatBoost toma prestado el array F-contiguo
-  y lo deja de solo lectura, y esos bucles rellenan la misma matriz en cada paso. Arreglo:
-  el camino genérico de `_build_predict_function` restaura el indicador `writeable` solo
-  si cambió durante `predict`. Mira el efecto y no el estimador, porque un CatBoost
-  envuelto no pasa por el camino de `CatBoostRegressor`, que ya lo restauraba, y
-  detectarlo dentro de cada envoltorio quedaba incompleto; un array que llega de solo
-  lectura no se toca. Era una regresión de la 0.24.0 frente a la 0.23.0 (`8c66c403f`), no
-  frente a la 0.27.0: ejecutado con las fuentes de las dos etiquetas. Comprobado en
-  Windows (CatBoost 1.2.10, pandas 2.3.3 y 3.1.1): 38 tests nuevos, de los que 35 fallan
-  sin el arreglo; tests de las carpetas afectadas (`utils`, los dos recursivos y los dos
-  Direct), 3.684 sin fallos y 3.680 con 4 omitidos; batería de la base frente a la rama,
-  igual con los dos pandas: camino genérico sin CatBoost, 336 de 360 idénticos y 24 con
-  el mismo error en las dos (BUG-ms-xgb-gblinear-predict); caminos no tocados, 360 de 360
-  idénticos; CatBoost envuelto, 150 de 200 pasan del error a una salida y 50
-  quedan igual. El script de la fila pasa de 42 errores a 0. Coste: 77 ns
-  por llamada, frente a 60 µs o más del camino genérico. Efecto lateral: con un `Pipeline`
-  cuyo transformador escribe en la matriz (`StandardScaler(copy=False)`) antes de
-  CatBoost, el backtesting de multiserie sin intervalos pasa del `read-only` a
-  predicciones erróneas sin aviso con `encoding='ordinal'`, como ya ocurría con otros
-  estimadores finales (BUG-ms-backtesting-inplace-pipeline). Límite conocido: con
-  `encoding='ordinal_category'` el envoltorio falla antes, en `fit` (`CatBoostError` por
-  el dtype `category` de `_level_skforecast`), sin fila propia: lo recoge
-  MAINT-ms-fit-numpy-estimator. Sin comprobar: los tests
-  de `model_selection`, la suite completa, Linux, macOS y otras versiones de CatBoost. El
-  script sigue en `dev/categorical_review/repro/readonly.py`, y la fila retirada se lee en
-  el historial (`git show 7308d8cde:dev/ROADMAP.md`). Lo que queda, en
-  BUG-ms-backtesting-inplace-pipeline, BUG-ms-xgb-gblinear-predict y
-  TEST-readonly-flag-guards.
-- TEST-min-deps-pipeline-tests: #1552 (con las versiones mínimas fallaban 8 tests que
-  dependen de la versión de XGBoost o de LightGBM, uno de ellos también en las celdas de
-  Python 3.11 de `unit-tests.yml`; ninguno era un fallo de skforecast). Cambios:
-  `xgboost>=3.1` en el extra `test` (XGBoost 2.1.0 a 2.1.3 no funciona con scikit-learn
-  1.6 dentro de un `Pipeline`); el test del clasificador calibrado compara con el mismo
-  estimador ajustado con la exog ya codificada y comprueba sus valores fijados solo con
-  LightGBM 4.7 o posterior; y `enable_categorical=True` en un caso de XGBoost con
-  `encoding='ordinal_category'` (XGBoost lo trae por defecto desde la 3.3, que exige
-  Python 3.12). Comprobado el 2026-11-29 sobre `65f6880b3`: `unit-tests-min-deps.yml`
-  (8.890 passed, con XGBoost 3.1.0) y las 13 celdas de `unit-tests.yml`, tres de ellas al
-  repetirlas, porque en la primera ejecución falló un test inestable en cada una:
-  TEST-flaky-bayesian-threads, TEST-flaky-backtesting-threading-warnings y
-  `test_bayesian_search_forecaster_multiseries_warnings_of_trials_once_with_count[n_jobs: 2]`,
-  sin fila. Sin comprobar: `unit-tests-latest-deps.yml`. Las causas y las medidas están en
-  la descripción de la PR, y la fila retirada se lee en el historial
-  (`git show 524f7f4ce:dev/ROADMAP.md`). Lo que queda, en DOC-ms-xgb-ordinal-category.
-- TEST-flaky-bayesian-threads y TEST-flaky-backtesting-threading-warnings: #1553 (los tres
-  tests que fallaron por azar en la CI de #1552; el test multiserie no tenía fila). Tres
-  causas. Primera: con `n_jobs` distinto de 1, `study.optimize` cambia la semilla del
-  sampler, así que `random_state` no fija los valores de los trials y, en cerca de 1 de
-  cada 130 búsquedas, todos caían en el mismo lado de la comprobación `0 < n < 8` de los
-  dos tests de búsqueda bayesiana con trials en hilos; esos tests ya no usan hilos.
-  Segunda: con hilos, los avisos de dos folds se intercalan; el test de backtesting
-  compara ya solo su contenido, no su orden. Tercera, un fallo del paquete que existe al
-  menos desde la 0.25.0: los trials de las búsquedas bayesianas comparten un forecaster y,
-  con trials en hilos (`n_jobs` en `kwargs_study_optimize`), un trial podía evaluarse con
-  los parámetros de otro y recibir su métrica (5 de 1.000 búsquedas multiserie con 2 hilos
-  en Windows). Las tres búsquedas bayesianas ignoran ahora ese `n_jobs` con un
-  `IgnoredArgumentWarning`, que sale antes del primer trial, y evalúan los trials de uno
-  en uno en el hilo que las llama; sin ese argumento no cambia nada. La primera versión
-  usaba un candado y se descartó: daba las mismas métricas, pero `random_state` no fijaba
-  los resultados y una búsqueda con `timeout` se pasaba hasta `n_jobs` trials. Coste
-  medido: con LightGBM `n_jobs=1`, la búsqueda con 4 hilos de trials tardaba 3,4 veces
-  menos que con uno; el estimador sigue usando sus hilos dentro de cada trial. Comprobado
-  el 2026-11-30 sobre `3e6d45121`: `unit-tests-min-deps.yml` (8.900 passed), las 3 celdas
-  de `unit-tests-latest-deps.yml` y las 13 de `unit-tests.yml` (la de macOS con Python
-  3.12, al quinto intento: GitHub la canceló varias veces por falta de máquinas). Las
-  medidas están en la descripción de la PR, y las filas retiradas se leen en el historial
-  (`git show 6167adab1:dev/ROADMAP.md`). Lo que queda, en
-  PERF-bayes-trials-parallel y BUG-search-warnings-threading-folds.
-- ISSUE-1507 y MAINT-test-deps: #1554. `calculate_distance_from_holiday` toma la unidad
-  del offset de la frecuencia, no de su cadena: días con cualquier frecuencia de un día o
-  más (`SME`, `SMS`, `BQE`, `BQS`, `BYE`, `BYS`, `WOM`, `LWOM`, `RE`, `REQ`, `Easter` y
-  `'-1D'` daban horas), su unidad con las de menos de un día, horas laborables incluidas, y
-  con un `pd.DateOffset` genérico, la más fina de sus argumentos. La regla de la fila (días
-  salvo un `Tick` distinto de `Day`) se descartó: pasaba a días las horas laborables y
-  `pd.DateOffset(hours=3)`. Sigue igual, por pandas: un índice semimensual sin frecuencia no
-  se infiere y da horas con aviso. El extra `test` lleva `pandas[parquet]>=2.3, <4.0`, como
-  el core. Comprobado el 2026-11-30 en Windows con pandas 2.3.3 y 3.1.1 (`tests_calendar`,
-  190 passed); Linux, macOS y la suite completa, en la CI de REL-ci-full-028 (2026-12-01). Las
-  filas retiradas se leen en el historial (`git show ad450f5c5:dev/ROADMAP.md`).
-- DOC-warning-panel-paths y DOC-skills-percentiles-stale: #1555. Los notebooks de la
-  documentación ya no publican rutas de la máquina que los ejecutó:
-  `tools/docs/execute_notebooks/local_paths.py` acorta las de los paneles de avisos, las de
-  los avisos de stderr y las de los metadatos de papermill (59 notebooks, limpiados sin
-  reejecutarlos), el ejecutor lo aplica tras cada ejecución y su `--check` marca las que
-  queden. Fuera de alcance: las rutas del entorno, sin nombre de usuario, en la salida de
-  pyinstrument de `faq/profiling-skforecast.ipynb`. Los skills dicen ya que los percentiles
-  dan `ValueError` desde la 0.25.0, que `ForecasterEquivalentDate` tiene `set_params` y el
-  `interval` por defecto de Foundation y Stats, y la matriz de métodos incluye
-  `ForecasterFoundation`. Lo que queda (los docstrings y el `TypeError` de `interval=95`, que
-  habla de `alpha`), en QW-07 (b). Las filas retiradas se leen en el historial
-  (`git show 296cae2c9:dev/ROADMAP.md`).
-- BUG-backtesting-ytrue-missing-date: #1556. Los cuatro backtesting
-  (`backtesting_forecaster`, `backtesting_stats`, `backtesting_forecaster_multiseries` y
-  `backtesting_foundation`) dejan fuera de las métricas, con un `MissingValuesWarning`, las
-  fechas predichas que no están en la serie, con `y_true` y `step` en NaN. Antes, los dos
-  primeros tomaban la última observación como valor real, sin aviso, y en los cuatro `step`
-  salía negativo. El aviso da el remedio de cada convención (`index.freq = '24h'` para
-  pasos UTC, porque `asfreq('24h')` deja `'D'` con pandas 2; quitar la zona horaria para el
-  calendario local), y la FAQ de pandas y el skill `troubleshooting-common-errors` dicen lo
-  mismo. Coste aceptado: si falta alguna fecha, `step` pasa a decimal, y `y_true` también
-  con clases enteras o booleanas de `ForecasterRecursiveClassifier`. La causa de esas
-  fechas sigue abierta, en BUG-utc-midnight-anchored-freq y BUG-daily-utc-steps-ambiguous.
-  Comprobado el 2026-12-01 en Windows con pandas 2.3.3 y 3.1.1 (`model_selection/tests`);
-  Linux, macOS y la suite completa, en la CI de REL-ci-full-028 (2026-12-01). La fila retirada
-  se lee en el historial (`git show c6b0296b7:dev/ROADMAP.md`).
-- REL-ci-full-028: sin PR. Las tres CI completas pasaron el 2026-12-01 sobre la 0.28.x en
-  `d6134346a`, el código final de la 0.28.0: `unit-tests.yml` (Ubuntu, macOS y Windows con
-  Python 3.11 a 3.14, y Ubuntu 3.12 con `pandas<3`; run 46642341754),
-  `unit-tests-min-deps.yml` (8935 passed, 27 skipped; run 46642347663) y
-  `unit-tests-latest-deps.yml` (Python 3.12 a 3.14; run 46642353632). Si entra más código
-  antes de publicar, hay que repetirlas. La fila retirada se lee en el historial
-  (`git show d6134346a:dev/ROADMAP.md`).
-- DOC-028-changes-part6: sin PR (solo `dev/`). `dev/review_028/CAMBIOS_028.md` añade la
-  parte 6 y llega al código final de la 0.28.0 (`d6134346a`): #1546, #1548, #1551, #1553 y
-  #1556 en la sección 2.9 (apartados g a k), #1554 y #1547 en la 2.10, y #1549, #1552,
-  #1555 y #1557 en una línea; nueve filas en la sección 3. La sección 5 sigue ahora la
-  selección de la 0.28.0: los puntos de BUG-backtesting-ytrue-missing-date, ISSUE-1507 y
-  BUG-predict-readonly-wrapped-catboost pasan a arreglados, y "Fuera del alcance" pasa a
-  "Decisiones del roadmap". Cada PR se comparó con su base y con la 0.27.0 en Linux, con
-  pandas 2.3.3 y 3.1.2, y los tests de los ficheros tocados pasan en los dos: sin fallos
-  nuevos. La fila retirada se lee en el historial (`git show ddf17d238:dev/ROADMAP.md`).
-- MAINT-docs-pandas3: #1558. Los notebooks de `docs/` se reejecutan con pandas 3.1.1 y el
-  código final de la 0.28.0 (Windows; los de deep learning en GPU). Los textos se ajustan a
-  los resultados que cambian, y se corrigen los errores de texto y código de la revisión y
-  los enlaces y anclas que no funcionaban en el sitio construido. Siguen con sus salidas
-  anteriores, sin ejecutar: `foundation-forecasting-models` (sin `uni2ts`),
-  `skforecast-in-GPU` (cuML solo en Linux), `migrate-from-prophet` (sin `prophet`) y
-  `faq/skforecast-benchmark` (va con MAINT-bench-pandas3). La fila retirada se lee en el
-  historial (`git show 9f2db1d72:dev/ROADMAP.md`).
-- FOUND-timeh2o: #1563. `TimeH2OAdapter` para H2O.ai TimeH2O (`h2oai/timeh2o-v1` y
-  `h2oai/timeh2o-v1-tiny`; `h2ofm>=0.43`, Python >= 3.12): covariables conocidas numéricas y
-  categóricas, todas las series en una llamada y cualquier cuantil. Pesos gated y licencia no
-  comercial y no productiva (`LicenseWarning`). Una covariable conocida constante en el contexto
-  que cambia en el horizonte da un `FeatureOutOfRangeWarning`, con la misma regla que Timestral.
-  La guía de modelos solo se ejecutó en sus celdas nuevas (sin `uni2ts`, `tabpfn-time-series` ni
-  `tirex-2` en el entorno con `h2ofm`). Sin probar: MPS, una GPU de más de 8 GB y un token sin
-  las condiciones aceptadas. La especificación y sus experimentos se leen en `d5cbf5601:dev/timeh2o_adapter/research_timeh2o_adapter.md`;
-  lo que queda, en FOUND-adapter-helpers. La fila retirada se lee en el historial
-  (`git show d5cbf5601:dev/ROADMAP.md`).
-- FOUND-chakrats: #1561 (PR externa) y #1581, que la incluye con los cambios de la
-  revisión; issue #1560. `ChakraTSAdapter` para YHat Labs ChakraTS
-  (`yhatlabs/ChakraTS-OS-10M`; `yhatmodels>=0.1.3`): covariables pasadas, conocidas y
-  categóricas, cada serie con su longitud y sus covariables en una sola llamada, 21
-  cuantiles y sin límite de horizonte. Licencia no comercial (`LicenseWarning`), que
-  `yhatmodels` pide aceptar una vez con una cuenta de yhatlabs.com; skforecast no la acepta
-  por el usuario. Con `device='auto'` el dispositivo lo elige `yhatmodels`. Comprobado el
-  2026-12-08 con los pesos publicados (revisión `1338bcf`) y pandas 2.3.3 y 3.1.1: el
-  backtesting de la guía da un MAE de 114,0190 en CPU, el de las salidas de #1561, y de
-  114,15 en CUDA; la guía no se reejecutó. El job `chakrats` de
-  `foundation-backends.yml` pasa en `0.28.x` (ejecución 48146113424, contrato y humo):
-  no guarda los pesos en caché y usa el secreto `YHAT_MODELS_TOKEN`. Sin probar: MPS.
-  Lo que queda, en FOUND-adapter-helpers.
-  No tuvo fila propia.
-- FOUND-ciproto: #1532 (PR externa) y #1582, que la incluye con los cambios de la
-  revisión. `CIprotoAdapter` para Continuous Intelligence ci-proto
-  (`ContinuousIntelligence/ci-proto`; `continuousintelligence>=0.3.0`): covariables
-  pasadas, conocidas y categóricas, los nueve deciles y sin límite de horizonte. No cambia
-  la API compartida: `context_length` es un entero, 16384 por defecto (el contexto del
-  checkpoint estándar; con un valor mayor, las series de más de 16.384 observaciones usan
-  el checkpoint de contexto largo, que son otros pesos). Una llamada al backend por serie
-  (`max_series_per_call = 1`), porque con varias series en una llamada el backend las
-  predice juntas. En CPU el adaptador carga el modelo en precisión simple: la media
-  precisión (`bfloat16`) publicada con los pesos es unas diez veces más lenta allí.
-  Licencia propia basada en Apache 2.0, con uso comercial permitido (sin
-  `LicenseWarning`) y condiciones para quien distribuye (su sección 10). Comprobado el
-  2026-12-09 con los pesos publicados, el backend 0.3.0 y pandas 2.3.3 y 3.1.1, en CUDA y
-  en CPU; las celdas de ci-proto de la guía se ejecutaron en CUDA. Medido ese día y
-  descartado: enviar todas las series en una llamada con la inferencia conjunta
-  desactivada (`tta_overrides`) no es más rápido (igual en CPU, igual o un 10 % más lento
-  en CUDA), agota una GPU de 8 GB con 100 series de 512 observaciones o 4 de 16.384, y
-  cambia la predicción de una serie cuando las longitudes difieren (del 0,06 al 0,3 % de
-  media). El job `ciproto` de `foundation-backends.yml` pasa en `0.28.x` (ejecución
-  48291613601, contrato y humo, 66 s en total con `continuousintelligence` 0.3.0 y
-  torch 2.15.0 de CPU): no guarda los pesos en caché (1,3 GB por ejecución). Sin
-  comprobar: MPS y CUDA en Linux (allí el backend instala `tilelang` para usar sus
-  propios kernels).
-  Lo que queda, en FOUND-adapter-helpers. No tuvo fila propia.
-- FOUND-adapters-split: #1585. `foundation/_adapters.py` (8.654 líneas, 14 adaptadores) pasa
-  a ser el paquete `foundation/_adapters/`, con un módulo por adaptador (los dos de TimesFM
-  comparten `_timesfm.py`) y el registro en su `__init__.py`. `_resolve_torch_device` pasa a
-  `foundation/_utils.py` y `_adapter_base.py` no se mueve. Es solo movimiento: los bloques
-  movidos, unidos en su orden original, reproducen byte a byte el archivo anterior. La ruta
-  `skforecast.foundation._adapters.<Clase>` se conserva y un test la fija: cargan los 45
-  archivos guardados con el código anterior (los 14 adaptadores con joblib, pickle y
-  cloudpickle, y Chronos-2 tras `predict`). Un forecaster guardado después no carga en una
-  versión anterior a la 0.28.0.
-  `docs/api/FoundationModel.md` no cambia y genera las mismas anclas. El tiempo propio de
-  importar los adaptadores pasa de 1,4 a 7,2 ms, sobre unos 1.720 ms de
-  `import skforecast.foundation` (Windows, Python 3.13). Con los backends reales: los 14
-  jobs de `foundation-backends.yml` pasan sobre la rama (ejecución 48336834732,
-  2026-12-09), y la guía de modelos foundation se ejecutó ese día en CUDA con 10 de los 14
-  modelos, con el mismo error de backtesting que el guardado (diferencias de hasta el
-  0,17 %); sin ejecutar allí Moirai, TabPFN-TS y TiRex-2 (backends no instalados) ni T0
-  (`tfc-t0` 0.3.2, anterior al mínimo). Los backends simulados de los tests se reparten
-  igual: cada adaptador tiene su `fixtures_<adaptador>.py`, y `fixtures_adapters.py` (antes
-  1.254 líneas) conserva lo que comparten varios. La fila retirada y su detalle se leen en
-  el historial (`git show d473c73b7:dev/roadmap_detalle/FOUND-adapters-split.md`).
-- PERF-predict-numpy, bloque A: #1516.
-- PERF-multiseries-names-pyarrow: #1530 (`predict` y backtesting de multiserie, del 21 al 86 %,
-  mismos resultados; informe en MSPERF `MEDIDAS.md` §17). Hallazgos previos sin tocar, en MSPERF
-  `SEGUIMIENTO.md`: `levels=[]` con ventana y exog lanza un error de pandas, `predict` con exog
-  float y nullable con NA lanza `TypeError` (corregido en #1542) y errores sin
-  analizar de la batería de recortes.
-- `n_jobs` (serialización única, no más workers que folds, umbral por carga): #1503; arreglos
-  #1511, #1513, #1514; BUG-rnn-set-params y refit de `ForecasterRnn`: #1515.
-- Atajo de `StandardScaler` en `transform_numpy` (PERF-transform-numpy-scalers): #1518 (plan),
-  #1519.
-- REVIEW-post-1516: revisión de todo el diff de la 0.27.x a la 0.28.x (2026-11-21, cuatro
-  revisores por área): sin regresiones en los resultados frente a la 0.27 ni entre pandas 2.3 y 3;
-  sus hallazgos están en las secciones 4 y 8 (REV28).
-- STUDY-osa-search-cost: #1524. La búsqueda de py59 con `OneStepAheadFold` es del 91 al 98 %
-  LightGBM; lo que no es modelo daría como mucho x1,10 (NPREV §10.6).
-- MAINT-utils-save-load-module: #1573. El código de guardar y cargar forecasters pasa de
-  `skforecast/utils/utils.py` a `skforecast/utils/_save_load.py`, sin cambios de
-  comportamiento. Se importa de `skforecast.utils`; la ruta
-  `skforecast.utils.utils.save_forecaster` deja de existir (la fila pedía conservarla), y
-  `skforecast/utils/__init__.py` exporta una lista explícita con `__all__` en lugar de
-  `from .utils import *`. La fila retirada y su detalle se leen en el historial
-  (`git show 458c67832:dev/ROADMAP.md`).
-- DOC-old-versions-canonical: #1575. Las páginas de la 0.12.0 a la 0.20.1 declaran como
-  canónica su equivalente en `/latest/` (`gh-pages` `d1036ba`, 1.000 ficheros); de la 0.21.0
-  a la 0.27.0, 65 canónicos pasan a minúsculas o a su propia URL (`895c686`), y se actualiza
-  `robots.txt` (`c67d2df`). Las páginas sin equivalente declaran su propia URL. El script
-  `tools/docs/canonical_old_versions.py` se vuelve a pasar tras cada despliegue (README de
-  `tools/docs/site_root/`). Lo que queda, en DOC-old-versions-followup. La fila retirada y su
-  detalle se leen en el historial (`git show 34056cfb0:dev/ROADMAP.md`).
-- DOC-crps-guide-arviz: sin PR, resuelto fuera del repositorio. `arviz-plots` 1.2.0 deja de
-  usar `matplotlib.style.core` con matplotlib 3.11 (comprobado el 2026-12-06 con matplotlib
-  3.11.2: la 1.3.2 importa y la 1.0.0 da el `AttributeError`), y `pymc-marketing` 1.5.0 exige
-  `arviz-plots>=1.2.0`. La guía `faq/probabilistic-forecasting-crps-score` se reejecutó sin
-  errores en #1558. Sin comprobar: el cuaderno entero con matplotlib 3.11. La fila retirada
-  se lee en el historial (`git show d0ff90de8:dev/ROADMAP.md`).
-- DOC-forecasting-animations: #1584 (cuatro animaciones, `training-matrix`,
-  `recursive-forecasting`, `direct-forecasting` y `exogenous-variables`, con el módulo común
-  `docs/animations/skf-lags.js`, sustituyen a las imágenes de lags, entrenamiento y
-  estrategias en la introducción, la página de parámetros y las guías recursiva, directa y
-  de exógenas; la introducción pierde "Single-step forecasting", deja backtesting en dos
-  estrategias y acaba cada sección con un enlace "User guide:"; 17 páginas de la API
-  enlazan a su guía; la portada enlaza a la introducción; se borran 11 imágenes de
-  `docs/img/`). Comprobado con `mkdocs build` sin avisos y en Chrome, en claro y en oscuro;
-  un teléfono real, sin comprobar. Lo que queda, en REL-probabl-hotlink-notice; lo de
-  DOC-search-landing-links y DOC-notebook-img-alt está hecho (#1590). Los guiones, las
-  decisiones y las propuestas sin valorar (otra escala para `temp`, el tamaño del texto en un teléfono, que
-  exige cambiar el motor) estaban en el detalle de la fila, que se quitó del historial del
-  repositorio el 2026-12-09 junto con las cifras de analítica que contenía.
-- DOC-foundation-skill-split y MAINT-skill-token-limits (sin fila previa; pedido por Javier
-  el 2026-12-09): #1586. El skill `foundation-forecasting` tiene un fichero de referencia
-  por adaptador, `references/adapter-<nombre>.md` (el nombre de la clase sin `Adapter`, en
-  minúsculas), y uno común, `adapters-common.md`; sustituyen a `adapter-parameters.md`, con
-  el texto trasladado sin cambios. skforecast-ai depende de esos nombres (contrato en
-  `tools/ai/README.md`, "Foundation adapter references"). Lo que es de un solo adaptador
-  sale del `SKILL.md`, que baja de 6.324 a 5.276 tokens (caracteres // 4); lo que lee un
-  agente para un adaptador baja de 18.122 a entre 8.417 y 9.513. `--check` comprueba que
-  cada adaptador de `_ADAPTER_REGISTRY` tenga su fichero y falla por encima de 6.500 tokens
-  en un `SKILL.md` y de 5.500 en una referencia; `--tokens` muestra la tabla.
-- PERF-backtesting-skip-fit-binning (la parte sin cambio de resultados de
-  STUDY-fit-insample-binning): #1520 (el backtesting con intervalos y
-  `use_in_sample_residuals=False` no predice sobre `X_train` en cada ajuste, salvo con
-  `ForecasterRnn`; mismos resultados). Antes de fusionarla se le fusionó `0.28.x` y, el
-  2026-12-10, se comprobó la identidad de resultados en 452 escenarios y que la excepción
-  de `ForecasterRnn` sigue haciendo falta tras #1515. La predicción que se omite es del 0
-  al 8 % del `fit` con una serie y del 5 al 13 % con 100 series en un Apple M5 de 10
-  núcleos (del 9 al 19 % en el contenedor Linux de 4 núcleos del primer benchmark); el
-  backtesting completo no se pudo medir allí por la carga de la máquina. Lo que queda, el
-  tope de filas, en STUDY-fit-insample-binning.
-- FOUND-plan-02 (la sección 3.4 de su plan): #1588 (helper `_check_backend_version` en
-  `foundation/_utils.py`, que lee el mínimo de `backend_package` y sustituye las tres copias
-  de T0, ChakraTS y ci-proto; TimeH2O comprueba ahora `h2ofm>=0.43`; TabICL y el skill
-  entrecomillan `pip install "tabicl[forecast]"`). Lo que quedaba, 3.2, 3.3 y 3.6, en
-  #1600 (abajo).
-- MAINT-far-freeze-files: sin PR, commit directo a `0.28.x`. `make_env.sh` de
-  `foundation_adapters_review/evidence/common/` escribe `pip-freeze.log`, que git ignora, en
-  lugar de `requirements-freeze.txt`, que GitHub lee como manifiesto de dependencias y que
-  abría alertas de Dependabot (los de la revisión se borraron en `a1a837b4a`). Los planes y
-  `evidence/README.md` dicen dónde leer los borrados.
-- DOC-search-landing-links: #1590 (13 enlaces hacia las guías relacionadas en 7 de las diez
-  páginas de `latest` a las que más se llega desde el buscador: backtesting, ETS, FAQ de
-  CRPS, foundation, ARIMA, drift y FAQ de variables cíclicas; la introducción, la guía
-  directa y la de asistentes de IA no necesitaban ninguno). En la misma PR, dos
-  explicaciones corregidas: la FAQ de CRPS describe la puntuación como su fórmula (integral
-  del cuadrado de la diferencia) y explica la diferencia con `properscoring`, y la nota de
-  backtesting de las guías de ETS, ARIMA, ARAR y modelos estadísticos dice que
-  `backtesting_stats` fuerza `refit=True` salvo con `Sarimax`. Sin entrada en las notas de
-  versión (decisión de Javier, 2026-12-10). La tabla de enlaces, los tres propuestos y no
-  aplicados y lo comprobado, en
-  `git show 9dd8bd062:dev/roadmap_detalle/DOC-search-landing-links.md`. Lo que queda, en
-  MAINT-crps-quantiles-exact y en el seguimiento de DOC-analytics-review.
-- DOC-notebook-img-alt: #1590 (las 20 imágenes insertadas a mano en 12 cuadernos van en
-  `<figure class="skf-figure">` con `alt` descriptivo, `width` y `height` reales y
-  `loading="lazy"`; solo cambian celdas de texto, sin ejecutar ningún cuaderno). Las
-  gráficas generadas por celdas de código siguen fuera. Detalle en
-  `git show 9dd8bd062:dev/roadmap_detalle/DOC-notebook-img-alt.md`. Lo que queda, en
-  DOC-notebook-img-redo.
-- FOUND-plan-03: #1589 (TS-ICL exige `tsicl>=0.3.0`, que corrige en el backend la exog,
-  los cuantiles y el rollout; checkpoint `tsicl-v2.ckpt` por defecto; float32 fuera de
-  CUDA, que con `device="cpu"` en una máquina con CUDA corría en bfloat16 unas 5 veces más
-  lento; `tta` del backend documentado; `device="auto"` sin MPS; `set_params(device=...)`
-  descarta el modelo cargado). Con `tsicl-v1.ckpt` en CUDA los pronósticos empeoran en
-  bfloat16: documentado, D35 sin cambiar. Lo que queda de la revisión FAR, en
-  FOUND-plan-02 y 04 a 10.
-- FOUND-past-only-exog: #1591 (argumento `past_only_exog` de `FoundationModel` para
-  declarar las exógenas sin valores futuros: `predict` las retira de la exog futura, así
-  que `backtesting_foundation` y `bayesian_search_foundation` ya no dan al modelo su
-  futuro; una columna del histórico sin futuro y sin declarar da `MissingExogWarning` con
-  todos los adaptadores, en lugar del `IgnoredArgumentWarning` de cinco; un nombre que no
-  está en ninguna serie da `ValueError`; `__sklearn_clone__` en `FoundationModel`). Coste:
-  nulo sin declaración; con ella, de 0,17 a 0,27 ms por serie en cada `predict` (del 4 al
-  6 % de la inferencia de Chronos-2 small en GPU con 1000 series). Diseño en
-  `git show 83adf1555:dev/roadmap_detalle/FOUND-past-only-exog.md`. Lo que queda: el
-  repr guardado de las guías de foundation (FOUND-plan-10-rerun).
-- DOC-page-weight (sin fila previa; pedido por Javier el 2026-12-11): #1593. Googlebot solo
-  lee los primeros 2 MB del HTML de una página. El hook `tools/docs/hooks/page_weight.py`
-  escribe las figuras de los cuadernos (195, en 44 páginas) como ficheros en
-  `assets/notebook-images/` del sitio construido, en lugar de en base64 dentro del HTML, y
-  avisa en el build de las páginas de más de 1,8 MB y de las que conserven una imagen
-  dentro del HTML. Las páginas de más de 2 MB pasan de 4 a 1 (`faq/skforecast-benchmark`,
-  7,21 MB por los datos de seis figuras de Plotly, excluida del aviso porque la usan sobre
-  todo los mantenedores). Los 16 enlaces a `www.cienciadedatos.net` de nueve guías pierden
-  el `www`, que respondía con un 301. Comprobado con dos `mkdocs build` y en Chrome, también
-  con la navegación instantánea del tema; sin comprobar: el despliegue con `mike` y la
-  impresión. Descartada la redirección de `faq/profiling-skforecast`, borrada en #1557: nada
-  la enlaza. La división de `api/FoundationModel`, que quedaba, va en #1618.
-- DOC-faq-mase-rmsse (sin fila previa; pedido por Javier el 2026-12-11): #1594. Página nueva
-  de la FAQ, `faq/mase-rmsse-scaled-error-metrics`, sobre las dos métricas escaladas:
-  fórmulas, cálculo paso a paso con una figura, lectura de sus valores en backtesting frente
-  a un baseline y cuándo usar cada una. Está en los menús de la FAQ y de las guías de
-  usuario, y la enlazan la guía de métricas y la página de la API de métricas. La misma PR
-  añade a la página de Examples la tarjeta del artículo de CatBoost (inglés y español) y la
-  versión en español de la de detección de drift, y una frase en la guía de ARIMA que enlaza
-  a su artículo de cienciadedatos.net. Criterio seguido, a partir de una duda de Javier (2026-12-11): una guía enlaza
-  a su artículo solo cuando el artículo añade contenido; no se añade enlace donde el texto
-  es el mismo (CRPS, detección de drift, modelos estadísticos, GPU). Comprobado con
-  `mkdocs build`, en Chrome a dos anchos y con una lectura independiente de la página; sin
-  comprobar: el despliegue con `mike`. Lo que queda fuera: el enlace de la guía de
-  foundation a su artículo, que va en la rama que reestructura esas guías.
-- FOUND-plan-02 (la sección 3.1 de su plan): #1595. Las series cuyo contexto no tiene
-  ningún valor observado (las últimas `context_length` observaciones, todas NaN) ya no se
-  envían al backend: sus filas se devuelven con NaN y un `MissingValuesWarning` (las 5
-  primeras series y el número de las restantes), y si no queda ninguna serie se lanza
-  `ValueError`. Se aplica después del filtro de `levels` y en los tres caminos de entrada.
-  Lo que quedaba, 3.2, 3.3 y 3.6, en #1600 (abajo).
-- BUG-found-bool-exog-nan y BUG-found-exog-dtype-mismatch: #1596. `align_exog_dtypes` en
-  `foundation/_utils.py`, llamada una vez en `FoundationModel.predict`: las columnas
-  `object` con solo booleanos y ausentes pasan a float64 en la historia y en el futuro de
-  la serie (TimesFM 3.0, TS-ICL, TiRex-2, T0 y Nori fallaban, también en
-  `backtesting_foundation` cuando una serie terminaba dentro de una ventana de test), y con
-  `check_inputs=True` una columna numérica en una sola de las dos partes da `ValueError`.
-  La comprobación va en esa función y no en `_check_exog_columns`, para leer `dtypes` una
-  sola vez. Comprobado con pesos reales en 11 backends (sin TS-ICL ni Moirai-2). Coste: de
-  38 a 39 µs por serie con exógenas numéricas. Diseño en
-  `git show c9766e6df:dev/roadmap_detalle/BUG-found-bool-exog-nan.md` y
-  `git show c9766e6df:dev/roadmap_detalle/BUG-found-exog-dtype-mismatch.md`. Lo que queda:
-  la rama de `TimeH2OAdapter._bool_to_float` para columnas `object` solo se usa ya con una
-  columna sin ningún valor en el histórico ni en el futuro (FOUND-adapter-helpers).
-- FOUND-timesfm25-recompile: #1597. `TimesFM25Adapter.set_params` ya no descarta el modelo
-  al cambiar `context_length`, `max_horizon` o `forecast_config_kwargs`: marca el modelo
-  cargado, o el pasado con `model`, y lo recompila en el siguiente `predict`; solo
-  `model_id` recarga los pesos. Una búsqueda de 10 trials sobre `context_length` pasa de
-  10 cargas y 25,5 s a 1 carga y 16,0 s, con los mismos resultados (CPU; sin comprobar en
-  GPU). Lo que queda: FOUND-gc-before-load (los forecasters creados en un bucle siguen
-  dependiendo del recolector de basura) y FOUND-context-length-reload.
-- BUG-06: #1598. `predict_interval()['pred']` de `ForecasterFoundation` es el punto de
-  `predict()`, y `backtesting_foundation` con `quantiles` devuelve `pred` antes de las
-  columnas `q_*` y calcula con ella las métricas, iguales con y sin cuantiles; ya no añade
-  el 0.5. Antes, TabICL y Nori (media por defecto) y TabPFN-TS con `'mean'` o `'mode'`
-  daban dos puntos distintos. Nuevo atributo de los adaptadores, `point_forecast_source`
-  (`"median_quantile"`, `"same_call"` o `"extra_call"`, solo Nori, que llama dos veces al
-  backend). Comprobado con pesos reales en los 14 adaptadores, y el smoke de
-  compatibilidad comprueba ahora esa igualdad (una de las invariantes de XC-7,
-  FOUND-ci-ideas). Propuesta, por valorar, para FOUND-plan-09: Nori en una sola pasada
-  con `output_type="full"` (su media difiere de la de `'mean'` en 2,5e-8 a 9e-8).
-- FOUND-plan-02 (las secciones 3.2, 3.3 y 3.6 de su plan, lo que quedaba): #1600. Los ids
-  de Hugging Face que empiezan por el prefijo de un adaptador pero cuyos pesos este no
-  puede cargar (`Synthefy/Nori-Causal`, las exportaciones ONNX de T0 y las de Flax y
-  Transformers de TimesFM 2.5) dan `ValueError` con el motivo al crear el modelo, en
-  lugar de un 404 en `predict`: tabla `_UNSUPPORTED_MODEL_IDS`, sin distinguir
-  mayúsculas, que consulta `_check_model_id_supported`, que FOUND-adapter-arg puede reutilizar.
-  Los niveles de cuantil llegan al adaptador como `float` de Python, y los escalares de
-  numpy por su valor decimal: TabICL y TabPFN-TS aceptan ya `[0, 0.5, 1]` y niveles
-  `float32`, y los nombres de las columnas no cambian. Los textos sobre agrupar las series
-  por sus columnas de exog dicen qué se garantiza (una serie nunca recibe la exog de otra)
-  y qué no (ruido numérico del lote; Chronos-2 con `cross_learning=True`); TiRex-2 en CPU
-  cambia unos 1e-05 en lote, no 1e-07 como decía la guía. Comprobado con pesos reales en
-  11 backends (sin TabPFN-TS, Moirai-2 ni TS-ICL). Propuestas, por valorar: subir a 1e-6
-  la tolerancia de `_validate_supported_quantiles` y de la búsqueda de cuantiles de
-  Moirai-2, para aceptar un `float` con valor de `float32` (`array.tolist()`), que hoy
-  rechazan los adaptadores de niveles fijos (medido en 5 backends); y, en FOUND-plan-04,
-  corregir `adapter-timesfm3.md` y el docstring de `TimesFM3Adapter`, que dicen que pedir
-  unos niveles da lo mismo que filtrar la salida completa (difieren en 1,6e-07).
-- BUG-04: #1601. El modelo cargado por el usuario (por ejemplo, uno afinado) se pasa en
-  `model` con los 14 adaptadores (`pipeline` de Chronos-2 y `module` de Moirai-2 quedan
-  deprecados hasta la 0.30.0), un argumento de `FoundationModel` fuera de `get_params`.
-  `ForecasterFoundation`, `deepcopy_forecaster` y las búsquedas lo comparten, sin copiar
-  los pesos, en lugar de cargar los de `model_id`; `set_params` avisa cuando lo descarta y
-  `predict` lo pone en modo evaluación. TimesFM 2.5 compila una copia propia del modelo,
-  que comparte los pesos, así que dos estimadores que lo comparten ya no se pisan la
-  compilación. Incluye FOUND-moirai-context-length (Moirai-2 conserva el módulo al cambiar
-  `context_length`) y retira QW-foundation-preloaded-clone, porque el modelo ya no se
-  descarta sin aviso. Con Chronos-2 small afinado, el forecaster predice con el modelo
-  afinado (diferencia 0,0) y una búsqueda de 3 trials no carga pesos; el workflow de
-  backends pasa con los 14 (2026-12-14). Lo que queda: FOUND-gc-before-load,
-  FOUND-context-length-reload (TabICL y TabPFN-TS descartan el modelo del usuario al
-  cambiar `context_length`, con aviso) y DOC-foundation-custom-model.
-- FOUND-adapter-arg: #1606. Con otro diseño que el del anexo A: sin argumento `adapter`,
-  `model` acepta también la ubicación de los pesos (carpeta o fichero local, o un
-  repositorio `'owner/name'`) y `model_id` sigue siendo el modelo base (adaptador,
-  licencia, `get_model_info` e ids no soportados de #1600). Cada adaptador declara qué
-  ubicaciones acepta su backend; una ruta local que no existe da `FileNotFoundError` antes
-  de llamar al backend (TabICL y TS-ICL reciben `allow_auto_download=False`), así que
-  nunca se cargan en silencio los pesos base. La ubicación pasa a los clones y se guarda
-  con el forecaster, no los pesos. Incluye dos puntos de FOUND-finetune-small (comprobar
-  la ruta en TabICL y TS-ICL, y exponer `model_path` de TS-ICL). Smoke test nuevo con los
-  pesos de la caché local; el workflow de backends pasa con los 14 (2026-12-15). Lo que
-  queda: DOC-foundation-custom-model y FOUND-finetune-small.
-- BUG-dmv-lags-none-window-features: #1608. `ForecasterDirectMultiVariate` predice con `None`
-  para una serie en el dict de `lags` y `window_features`, también si esa serie es `level`;
-  antes daba `TypeError` y las búsquedas descartaban el candidato. Las predicciones de las
-  demás configuraciones de `lags` no cambian. Previo (ya estaba en la 0.27.0).
-- BUG-boot-window-grows y DOC-custom-window-feature-examples: #1609. En el bootstrapping de
-  `ForecasterRecursive` y `ForecasterRecursiveMultiSeries`, `transform` de las window
-  features recibe siempre `window_size` filas (antes, una más en cada paso): con residuos a
-  cero, el bootstrapping da lo mismo que `predict` también con una clase propia que no
-  recorta la ventana. `RollingFeatures` no cambia. El ejemplo de la skill
-  `feature-engineering` y `RollingSkewness`, de la guía, funcionan ya con bootstrapping, y los
-  dos textos explican las entradas 1D y 2D de `transform`.
-- BUG-set-lags-stale-fit: #1610. `set_lags` y `set_window_features` dejan el forecaster como
-  no entrenado, igual que `set_params`, en los cinco forecasters que los tienen (también
-  `ForecasterRecursiveClassifier`): `predict` da `NotFittedError` hasta volver a entrenar, en
-  lugar de usar sin aviso los coeficientes de los lags o window features anteriores. Una
-  llamada con argumentos no válidos no cambia el estado.
-- TEST-sklearn-110: #1611. Los 22 tests que fallaban con scikit-learn 1.10 pasan con la 1.6, la
-  1.9 y la 1.10, y con pandas 2 y 3; el código no cambia. Los de modificación in situ usan
-  estimadores propios que escriben en `X`, porque con pandas 3 `copy=False` ya no modifica un
-  DataFrame. `_check_in_place_fit` sigue haciendo falta: con pandas 2, con arrays de numpy y
-  con estimadores de terceros. Con la 1.10, las métricas de scikit-learn se calculan con el
-  dtype de las predicciones (float32 con XGBoost; diferencia medida, 1,4e-7). Windows y
-  Python 3.13, sin comprobar.
-- QW-05: #1603 y #1612. Un `ForecasterFoundation` guardado (`save_forecaster`, `pickle`,
-  `joblib`) no lleva ningún backend: ni los pesos que carga el adaptador (#1603), que se
-  vuelven a cargar en el primer `predict`, ni el modelo que el usuario pasa en `model`
-  (#1612). En ese caso avisa al guardar y al cargar, `predict` y
-  `bayesian_search_foundation` dan `ValueError`, y el modelo se vuelve a pasar con el
-  método nuevo `set_model`, sin volver a hacer `fit`. `copy.deepcopy` y `copy.copy`
-  comparten el modelo del usuario con la copia, como el clon. Con Chronos-2 small, el
-  fichero pasa de 111,8 MB a 0,005 MB y `copy.deepcopy`, de 0,036 s a 0,0003 s; T0 ya se
-  puede guardar y copiar. `save_forecaster` escribe en un fichero temporal, así que un
-  fallo no deja un fichero a medias ni borra el anterior (#1603). Un pickle de la 0.27
-  con un modelo propio en `pipeline` o `module` se trata como cargado por el adaptador:
-  al volver a guardarlo pierde el modelo sin aviso. El workflow de backends pasa con los
-  14 adaptadores sobre la rama de #1612, con el smoke test nuevo (2026-12-15). Lo que
-  queda: FOUND-skops, FOUND-timesfm25-user-compile y DOC-foundation-custom-model.
-- FOUND-chronos3: #1613. `Chronos3Adapter`, subclase de `ChronosAdapter` registrada para
-  `amazon/chronos-3` (los cinco tamaños y el alias `amazon/chronos-3`, que es `-base`),
-  exige `chronos-forecasting>=3.0` (con la 2.x, el primer `predict` da un `ImportError` que
-  pide actualizar), usa `context_length=32768` y `cross_learning=False` por defecto y no
-  cambia ningún valor por defecto del backend: los posprocesos de Chronos-3
-  (`snap_integers`, `clip_nonnegative`, `symmetric_averaging`, `context_upsampling`) se
-  documentan y se desactivan con `predict_kwargs`. `ChronosAdapter` llama al helper de
-  versión y su `ImportError` entrecomilla el comando (parte de CHR-P2); Chronos-2 sigue sin
-  mínimo y predice igual, bit a bit en CPU. La predicción coincide con la llamada directa al
-  backend (diferencia 0,0 con `tiny`, `mini`, `small` y el alias), y en CUDA, sin
-  `torch_dtype`, la mayoría de los pesos quedan en float16 (en torno a 5e-5 relativo frente
-  a CPU). El workflow de backends pasa con las 15 entradas sobre la rama de #1613
-  (2026-12-16). Sin comprobar: `large` y Chronos-2 con `chronos-forecasting` 2.2.x. En
-  Apple Silicon se carga en CPU hasta `chronos-forecasting` 3.0.1; ese cambio, la página de
-  API, el catálogo y el benchmark del adaptador van en #1618.
-  Quedan FOUND-model-family-check y FOUND-representative-model-id.
-- BUG-search-osa-direct-categorical: #1614. `grid_search_forecaster`,
-  `random_search_forecaster` y sus versiones multiserie con `OneStepAheadFold` evaluaban
-  los candidatos de `ForecasterDirect` y `ForecasterDirectMultiVariate` con XGBoost o
-  HistGradientBoosting con la exog categórica como numérica, sin aviso: el `set_params` de
-  cada candidato sustituye `estimators_` por clones sin la configuración que pone la
-  división. Los dos bucles de rejilla la guardan tras la división y la restauran tras cada
-  `set_params`, como ya hacían las bayesianas, solo cuando el forecaster tiene
-  `categorical_features` distinto de `None` (sin esa condición pisaban el parámetro
-  categórico que fija el candidato en `param_grid`; lo encontró la revisión independiente).
-  Las métricas coinciden con las de `backtesting_forecaster` con `steps=1` y
-  `refit=False`; cambian las de esas búsquedas y puede cambiar el candidato elegido
-  ("Before upgrading"). Tests de `model_selection` con pandas 3.1.1: 1656 pasan. Sin
-  comprobar: suite completa, pandas 2.3 y versiones mínimas. Lo que queda, en
-  BUG-bayes-osa-categorical-param y BUG-categorical-config-spurious-warning.
-- DOC-foundation-guides (decisiones D-FDOC) y DOC-foundation-api-split: #1618. La guía de
-  foundation usa un solo modelo de ejemplo, Chronos-3 en lugar de Chronos-2, como el resto
-  de la documentación, la portada, el README y los skills. Dos páginas nuevas, generadas por
-  hooks: el catálogo (`foundation-models-catalog`, desde `list_adapters()` y las referencias
-  del skill) y el benchmark (`foundation-models-benchmark`, datos en
-  `benchmarks/foundation_models/`). La guía de series heterogéneas se reescribe por situación
-  de la serie. Cada adaptador tiene su página en `api/adapters/`, y `api/FoundationModel`
-  conserva su URL y baja de 1.862 a 344 KB. En el paquete, `Chronos3Adapter` se carga en CPU
-  en Apple Silicon hasta `chronos-forecasting` 3.0.1. Sin comprobar: suite completa, pandas
-  2.3, versiones mínimas y `chronos-3-large`. Los planes (borrados) se leen con
-  `git show d5d1f06e2:dev/foundation_docs/PLAN.md` y `PLAN_chronos3.md`. Quedan
-  DOC-foundation-custom-model, DOC-foundation-benchmark-data, DOC-foundation-benchmark-sizes
-  y, de FOUND-plan-05, quitar esa carga en CPU.
+- MAINT-bench-pandas3: #1625 (benchmarks oficiales de la 0.28.0 con pandas 2.3.3, 10
+  ejecuciones; pandas 3.1.1 sin `pyarrow`, 10; y pandas 3.1.1 con `pyarrow` 26.0.1, 5). La
+  suite queda en pandas 3.1.1 sin `pyarrow` y el CSV guarda `pyarrow_version`. Tiempo frente
+  a la 0.27.0, en la misma CPU y a la misma velocidad: 0,80, 0,84 y 0,82; pandas 3 frente a
+  pandas 2, 1,05 sin `pyarrow` y 1,06 con él. Documentación desplegada otra vez el
+  2026-12-17. Cómo comparar resultados, en `.claude/rules/benchmarks.md`. Lo que queda, en
+  PERF-bootstrapping-pyarrow. Los estudios previos de noviembre se leen con
+  `git show 053ddd492:dev/roadmap_detalle/MAINT-bench-pandas3.md`.
+
+Lo hecho para la 0.28.0 (publicada el 2026-12-17) se lee en
+`git show v0.28.0:dev/ROADMAP.md`, sección 13. Cuando otra parte del roadmap o un detalle
+cita "sección 13" junto a una PR anterior a la #1620, se refiere a esa lista.
 
 ---
 
