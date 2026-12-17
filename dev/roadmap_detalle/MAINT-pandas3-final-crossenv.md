@@ -48,8 +48,8 @@ borra con la PR que cierre la fila.
   pandas 3 con y sin `pyarrow`. La tabla está en el apéndice A del informe final de la
   migración (mismo commit que arriba); los resultados en bruto no se versionan. `predict`
   en bucle, de 1,20 a 1,43 con `pyarrow`; el resto, entre 0,79 y 1,20, salvo la matriz de
-  solo lags (D13). No se repite: MAINT-bench-pandas3 mide los tres entornos con el código
-  final de la 0.28.0.
+  solo lags (D13). No se repite: MAINT-bench-pandas3 (#1625) ya midió los tres entornos con
+  el código final de la 0.28.0.
 - **El arnés ya no está en el repositorio**: se borró con `dev/pandas3_migration/` y se
   recupera con `git checkout 409a263f4 -- dev/pandas3_migration/harness` (su `README.md`
   explica cómo usarlo). El A/B puede usarlo o medir con un script propio.

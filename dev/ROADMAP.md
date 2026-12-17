@@ -113,7 +113,6 @@ publicada (P1.1 de la sección 11) y hay que pasar `/release-note consolidate`.
 
 | ID | Qué | Cuándo | Esfuerzo | Estado | Detalle |
 |---|---|---|---|---|---|
-| MAINT-bench-pandas3 | Pasar `benchmarks/` a pandas 3 con una medición puente (pandas 2.3.3, y pandas 3 sin y con `pyarrow`), volver a ejecutar `docs/faq/skforecast-benchmark.ipynb` y desplegar otra vez la documentación | Con el código de la 0.28.0 | S | En curso: la tanda con pandas 2.3.3 está en la rama `chore/benchmarks-0.28.0` (2026-12-17), sin fusionar. La página publicada llega hasta la 0.27.0 | [detalle](roadmap_detalle/MAINT-bench-pandas3.md) |
 | REL-conda-forge-028 | Feedstock de conda-forge: Python >=3.11, numpy >=2.0, pandas >=2.3,<4.0, scipy >=1.13, numba >=0.60, statsmodels >=0.14.6, matplotlib >=3.8.4 | Al abrir el bot la PR de la 0.28.0 | XS | Pendiente: el 2026-12-17 el bot aún no la ha abierto. La receta no incluye hoy statsmodels ni matplotlib | R28 "DEP-python310" y "DEP-numpy2-pandas23" |
 | REL-skforecast-ai-python311 | Abrir un issue en `skforecast/skforecast-ai` para subir su mínimo a Python 3.11 y, después, actualizar `docs/skforecast-ai/skforecast-ai.md` (líneas 3 y 30 dicen 3.10) | Ya: la 0.28.0 está publicada | XS | Pendiente | R28 "DEP-python310" |
 | REL-probabl-hotlink-notice | Borrar `docs/img/diagram-direct-multi-step-forecasting.png`, que ya no usa ninguna página y se conserva solo porque lo incrusta el tutorial de `probabl-ai/forecasting` | Cuando dejen de enlazarlo, o en la versión siguiente si no responden (propuesta, por valorar) | XS | A la espera de su respuesta: Javier les avisó el 2026-12-17 | [probabl-ai/forecasting#23](https://github.com/probabl-ai/forecasting/issues/23) |
@@ -642,7 +641,17 @@ camino de código es un coste permanente, así que entra con condiciones.
 
 ## 13. Hecho desde la última versión publicada (0.28.0)
 
-Se vacía al publicar la versión siguiente. Nada todavía.
+Se vacía al publicar la versión siguiente.
+
+- MAINT-bench-pandas3: #1625 (benchmarks oficiales de la 0.28.0 con pandas 2.3.3, 10
+  ejecuciones; pandas 3.1.1 sin `pyarrow`, 10; y pandas 3.1.1 con `pyarrow` 26.0.1, 5). La
+  suite queda en pandas 3.1.1 sin `pyarrow` y el CSV guarda `pyarrow_version`. Tiempo frente
+  a la 0.27.0, en la misma CPU y a la misma velocidad: 0,80, 0,84 y 0,82; pandas 3 frente a
+  pandas 2, 1,05 sin `pyarrow` y 1,06 con él. Documentación desplegada otra vez el
+  2026-12-17. Cómo comparar resultados, en `.claude/rules/benchmarks.md`. Sin investigar:
+  `predict_bootstrapping` de `ForecasterRecursive` con `pyarrow` tarda de 1,4 a 1,7 veces lo
+  que con pandas 2 en 3 de las 5 ejecuciones. Los estudios previos de noviembre se leen con
+  `git show 053ddd492:dev/roadmap_detalle/MAINT-bench-pandas3.md`.
 
 Lo hecho para la 0.28.0 (publicada el 2026-12-17) se lee en
 `git show v0.28.0:dev/ROADMAP.md`, sección 13. Cuando otra parte del roadmap o un detalle
