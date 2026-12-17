@@ -164,3 +164,24 @@ def test_crps_from_quantiles_output_when_all_pred_quantiles_are_equal():
     result = crps_from_quantiles(5.0, pred_quantiles, quantile_levels)
 
     np.testing.assert_almost_equal(result, 3.0)
+
+
+@pytest.mark.parametrize(
+    "y_true",
+    [np.int64(9), np.int32(9), np.float32(9.5)],
+    ids=lambda x: type(x).__name__,
+)
+def test_crps_from_quantiles_accepts_numpy_scalar_y_true(y_true):
+    """
+    Test that `crps_from_quantiles` accepts a numpy integer or float scalar
+    as `y_true`, for example a value taken with `.iloc` or `.loc` from a
+    pandas Series of integers or float32, and returns the same value as with
+    a Python number.
+    """
+    quantile_levels = np.array([0.1, 0.5, 0.9])
+    pred_quantiles = np.array([8.0, 10.0, 12.0])
+
+    result = crps_from_quantiles(y_true, pred_quantiles, quantile_levels)
+    expected = crps_from_quantiles(y_true.item(), pred_quantiles, quantile_levels)
+
+    np.testing.assert_almost_equal(result, expected)

@@ -196,6 +196,29 @@ def test_predict_output_when_estimator_is_LinearRegression(steps):
     pd.testing.assert_frame_equal(results, expected)
 
 
+@pytest.mark.parametrize("steps",
+                         [np.int64(3), np.int32(3)],
+                         ids=lambda steps: f'steps: {type(steps).__name__}')
+def test_predict_output_when_forecaster_steps_is_numpy_integer(steps):
+    """
+    Test predict output, with `steps=None`, when the forecaster is created
+    with a numpy integer `steps`.
+    """
+    forecaster = ForecasterDirectMultiVariate(
+        estimator=LinearRegression(), level='l1', lags=3, steps=steps
+    )
+    forecaster.fit(series=series)
+    results = forecaster.predict()
+    expected = pd.DataFrame(
+                   data    = np.array([0.63114259, 0.3800417, 0.33255977]),
+                   index   = pd.RangeIndex(start=50, stop=53, step=1),
+                   columns = ['l1']
+               )
+    expected = expected_df_to_long_format(expected)
+
+    pd.testing.assert_frame_equal(results, expected)
+
+
 def test_predict_output_when_with_list_interspersed():
     """
     Test predict output when using LinearRegression as estimator and steps is

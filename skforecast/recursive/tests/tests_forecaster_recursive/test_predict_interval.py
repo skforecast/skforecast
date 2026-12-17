@@ -408,3 +408,24 @@ def test_predict_interval_conformal_binned_residuals_when_binner_reduces_n_bins(
     assert forecaster.binner.n_bins_ == 6
     assert sorted(forecaster.in_sample_residuals_by_bin_) == [0, 1, 2, 3, 4, 5]
     pd.testing.assert_frame_equal(results, expected)
+
+
+@pytest.mark.parametrize("method",
+                         ['conformal', 'bootstrapping'],
+                         ids = lambda method: f'method: {method}')
+def test_predict_interval_output_when_interval_is_numpy_float32(method):
+    """
+    Test predict_interval with `interval` as a numpy float32 gives the same
+    output as the equivalent Python float.
+    """
+    forecaster = ForecasterRecursive(estimator=LinearRegression(), lags=3)
+    forecaster.fit(y=y, store_in_sample_residuals=True)
+    kwargs = {
+        'steps': 5, 'method': method, 'use_in_sample_residuals': True,
+        'use_binned_residuals': False, 'n_boot': 50, 'random_state': 123
+    }
+    interval = np.float32(0.8)
+    results = forecaster.predict_interval(interval=interval, **kwargs)
+    expected = forecaster.predict_interval(interval=float(interval), **kwargs)
+
+    pd.testing.assert_frame_equal(results, expected)
