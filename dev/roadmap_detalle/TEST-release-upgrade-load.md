@@ -9,8 +9,8 @@ borra con la PR que cierre la fila.
 - **Qué falta**: un job nuevo en `.github/workflows/publish-pypi.yml` que compruebe que los
   forecasters guardados con la última versión publicada cargan y predicen con la wheel que
   se va a publicar. Sin empezar.
-- **Cuándo**: después de publicar la 0.28.0. Cualquier cambio en `publish-pypi.yml` o en
-  `tools/release/` mueve la cabeza de la rama de la versión y obliga a repetir el ensayo en
+- **Cuándo**: al principio de un ciclo, no con una versión a punto de salir. Cualquier
+  cambio en `publish-pypi.yml` o en `tools/release/` mueve la cabeza de la rama de la versión y obliga a repetir el ensayo en
   TestPyPI.
 - **Hecho a mano el 2026-12-17** (0.27.0 frente a 0.28.0.dev7 de TestPyPI, con pandas 3 y
   con pandas 2.3): sin ninguna diferencia. Los scripts, cómo se ejecutaron y el resultado
