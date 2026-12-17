@@ -230,6 +230,16 @@ Notes:
   query, so leave niche topics to the indexed docs.
 - `AGENTS.md` stays indexed on purpose: it is the only indexed copy of
   `tools/ai/llms-base.txt` (the `tools/` folder and `llms-full.txt` are excluded).
+- Keep the Context7 index below 1,000,000 tokens. Above that, the refresh API returns
+  403 and each refresh has to be requested in an issue of `upstash/context7`. The limit
+  applies to the size stored in the last refresh (`totalTokens` in
+  `https://context7.com/api/v1/search?query=skforecast`), so after excluding more
+  content one manual refresh is still needed. The index of 0.27.0 had 1,200,047 tokens.
+  For this reason `context7.json` excludes `docs/api` (Context7 expands the `:::`
+  directives into one entry per method; `skills/complete-api-reference` covers the
+  signatures), `docs/faq` and the deep learning user guide (the heaviest page, covered by
+  `skills/deep-learning-forecasting`). The figures of the notebooks hardly count: what
+  weighs is the code and the text.
 - `"branch": "main"` is explicit because the Context7 index was created when the
   default branch was `master`, which no longer exists.
 - `.github/workflows/context7-refresh.yml` asks Context7 to re-index the library when
