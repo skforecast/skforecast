@@ -212,8 +212,8 @@ In backtesting, the point from which forecasts are made (the forecast origin) mo
 Backtesting without refit is a strategy where the **model is trained only once** and used sequentially without updating it, following the temporal order of the data. This approach is advantageous as it is much faster than other methods that require retraining the model each time. However, the model may lose its predictive power over time as it does not incorporate the latest information available.
 
 <figure markdown="span" class="skf-figure">
-  ![Animation of backtesting without refit: the model is trained once and the test window moves forward fold by fold](../img/time-series-backtesting-forecasting-no-refit.gif){ width="1080" height="480" loading="lazy" style="width: 650px;" }
-  <figcaption>Backtesting without refit</figcaption>
+![Animation of backtesting without refit: the model is trained once and the test window moves forward fold by fold](../img/time-series-backtesting-forecasting-no-refit.gif){ width="1080" height="480" loading="lazy" style="width: 650px;" }
+<figcaption>Backtesting without refit</figcaption>
 </figure>
 
 
@@ -224,8 +224,8 @@ In this approach, the **model is trained before making predictions each time**, 
 The training set grows with each fold while the temporal order of the data is preserved. This scheme is also known as backtesting with an expanding window.
 
 <figure markdown="span" class="skf-figure">
-  ![Animation of backtesting with refit and an expanding training window](../img/time-series-backtesting-forecasting-with-refit.gif){ width="1080" height="480" loading="lazy" style="width: 650px;" }
-  <figcaption>Backtesting with refit and increasing training size (expanding window)</figcaption>
+![Animation of backtesting with refit and an expanding training window](../img/time-series-backtesting-forecasting-with-refit.gif){ width="1080" height="480" loading="lazy" style="width: 650px;" }
+<figcaption>Backtesting with refit and increasing training size (expanding window)</figcaption>
 </figure>
 
 
