@@ -4,13 +4,19 @@
 #
 # One table per environment:
 #
-# - adapter:         adapter class in `skforecast/foundation/_adapters.py`.
+# - adapter:         adapter class in `skforecast/foundation/_adapters/`.
 # - backend_package: same value as the `backend_package` attribute of the
 #                    adapter. Installed as is, as a user does.
 # - model_id:        checkpoint loaded by the smoke tests.
 # - overrides:       optional, requirements passed to `uv --override`.
 # - secrets:         optional, environment variables the smoke tests need.
 #                    When one is missing, the smoke tests are skipped.
+# - local_weights:   optional, cached weights that the smoke tests pass in
+#                    `model` as a local path: `file` of the Hugging Face
+#                    repository `repo` (by default, `model_id`), or its
+#                    folder when the adapter loads from a folder. With
+#                    `cache = "tabpfn"`, the default checkpoint of
+#                    tabpfn-time-series. Without it, those tests are skipped.
 #
 # A unit test (`test_backends_compat_config.py`) checks that every registered
 # adapter has an entry here and in the matrix of the workflow.
@@ -19,49 +25,70 @@
 adapter = "ChronosAdapter"
 backend_package = "chronos-forecasting"
 model_id = "autogluon/chronos-2-small"
+local_weights = { file = "config.json" }
+
+# Same package as `chronos`, with the minimum version that has the Chronos-3
+# pipeline.
+[chronos3]
+adapter = "Chronos3Adapter"
+backend_package = "chronos-forecasting>=3.0"
+model_id = "amazon/chronos-3-tiny"
+local_weights = { file = "config.json" }
 
 [timesfm25]
 adapter = "TimesFM25Adapter"
 backend_package = "timesfm[torch]"
 model_id = "google/timesfm-2.5-200m-pytorch"
+local_weights = { file = "config.json" }
 
 [timesfm3]
 adapter = "TimesFM3Adapter"
 backend_package = "timesfm[torch]"
 model_id = "google/timesfm-3.0-pytorch"
+local_weights = { file = "config.json" }
 
 [moirai]
 adapter = "MoiraiAdapter"
 backend_package = "uni2ts"
 model_id = "Salesforce/moirai-2.0-R-small"
-# uni2ts requires scipy<1.12 and skforecast requires scipy>=1.12.
-overrides = ["scipy>=1.12"]
+local_weights = { file = "config.json" }
+# uni2ts requires numpy~=1.26.0 and scipy~=1.11.3, below the minimums of
+# skforecast (numpy>=2.0, scipy>=1.13). It works with numpy 2. An override also
+# replaces the requirement of skforecast, so it repeats its minimum.
+overrides = ["numpy>=2", "scipy>=1.13"]
 
 [tabicl]
 adapter = "TabICLAdapter"
 backend_package = "tabicl[forecast]"
 model_id = "soda-inria/tabicl"
+# The default `checkpoint_version` of TabICLRegressor: update it when tabicl
+# changes it.
+local_weights = { repo = "jingang/TabICL", file = "tabicl-regressor-v2-20260212.ckpt" }
 
 [tabpfn]
 adapter = "TabPFNAdapter"
 backend_package = "tabpfn-time-series>=1.3"
 model_id = "priorlabs/tabpfn-ts"
+local_weights = { cache = "tabpfn" }
 secrets = ["TABPFN_TOKEN"]
 
 [t0]
 adapter = "T0Adapter"
 backend_package = "tfc-t0[torch]>=0.6"
 model_id = "theforecastingcompany/t0-alpha"
+local_weights = { file = "config.json" }
 
 [nori]
 adapter = "NoriAdapter"
 backend_package = "synthefy-nori"
 model_id = "Synthefy/Nori"
+local_weights = { file = "nori.pt" }
 
 [tsicl]
 adapter = "TSICLAdapter"
-backend_package = "tsicl"
+backend_package = "tsicl>=0.3.0"
 model_id = "taharnbl/TS-ICL"
+local_weights = { file = "tsicl-v2.ckpt" }
 
 # The smallest checkpoint, not the default one (Timestral-28M), so that the
 # weekly check downloads less.
@@ -69,8 +96,36 @@ model_id = "taharnbl/TS-ICL"
 adapter = "TimestralAdapter"
 backend_package = "timestral @ git+https://github.com/mistralai/timestral.git"
 model_id = "mistralai/Timestral-5M"
+local_weights = { file = "config.json" }
 
 [tirex2]
 adapter = "TiRex2Adapter"
 backend_package = "tirex-2"
 model_id = "NX-AI/TiRex-2"
+local_weights = { file = "config.json" }
+
+# The default checkpoint, not the tiny one, which ignores the covariates.
+[timeh2o]
+adapter = "TimeH2OAdapter"
+backend_package = "h2ofm>=0.43"
+model_id = "h2oai/timeh2o-v1"
+local_weights = { file = "config.json" }
+# Gated repository: the account of HF_TOKEN must accept its conditions.
+secrets = ["HF_TOKEN"]
+
+# yhatmodels asks for a one-time acceptance of the ChakraTS license, with a
+# yhatlabs.com account, before the first download. In CI, the license token of
+# that account is read from YHAT_MODELS_TOKEN (it only proves the acceptance).
+[chakrats]
+adapter = "ChakraTSAdapter"
+backend_package = "yhatmodels>=0.1.3"
+model_id = "yhatlabs/ChakraTS-OS-10M"
+local_weights = { file = "config.json" }
+secrets = ["YHAT_MODELS_TOKEN"]
+
+# Two checkpoints of 670 MB each, downloaded together.
+[ciproto]
+adapter = "CIprotoAdapter"
+backend_package = "continuousintelligence>=0.3.0"
+model_id = "ContinuousIntelligence/ci-proto"
+local_weights = { file = "config.json" }

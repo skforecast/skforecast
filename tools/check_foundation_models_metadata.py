@@ -24,8 +24,8 @@ Exits with code 1 if any mismatch is found.
 
 from __future__ import annotations
 import json
-import os
 import sys
+import time
 import urllib.error
 import urllib.request
 
@@ -33,6 +33,9 @@ from skforecast.foundation import get_model_info, list_adapters
 
 HUB_API_URL = "https://huggingface.co/api/models/{repo_id}"
 TIMEOUT = 30
+# Seconds to wait before each new attempt when the Hub limits the requests (HTTP
+# 429), which it does by IP: the runners of GitHub share theirs.
+RETRY_WAITS = (15, 60, 120)
 
 # Model IDs checked in addition to the default one of each adapter: the other
 # checkpoints the adapters can load. Add the new ones when a provider
@@ -41,6 +44,11 @@ EXTRA_MODEL_IDS = (
     "amazon/chronos-2",
     "autogluon/chronos-2",
     "autogluon/chronos-2-synth",
+    "amazon/chronos-3",
+    "amazon/chronos-3-mini",
+    "amazon/chronos-3-small",
+    "amazon/chronos-3-base",
+    "amazon/chronos-3-large",
     "theforecastingcompany/t0-beta",
     "Synthefy/Nori-30M",
     "Synthefy/Nori-100M",
@@ -50,22 +58,27 @@ EXTRA_MODEL_IDS = (
     "NX-AI/TiRex-2-gifteval-zs",
     "NX-AI/TiRex-2-gifteval-pretrain",
     "NX-AI/TiRex-2-fevbench",
+    "h2oai/timeh2o-v1-tiny",
 )
 
 
 def _request(url: str, method: str = "GET") -> bytes:
     """
-    Return the body of `url`. Uses the `HF_TOKEN` environment variable, when
-    set, to authenticate against the Hub.
+    Return the body of `url`. The request is anonymous: the Hub answers what
+    this check reads without a token, also for gated repositories. When it
+    limits the requests (HTTP 429), they are repeated after `RETRY_WAITS`.
     """
 
     headers = {"User-Agent": "skforecast-metadata-check"}
-    token = os.environ.get("HF_TOKEN")
-    if token:
-        headers["Authorization"] = f"Bearer {token}"
     request = urllib.request.Request(url, headers=headers, method=method)
-    with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
-        return response.read()
+    for wait in (*RETRY_WAITS, None):
+        try:
+            with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
+                return response.read()
+        except urllib.error.HTTPError as exc:
+            if exc.code != 429 or wait is None:
+                raise
+            time.sleep(wait)
 
 
 def check_model(model_id: str) -> list[str]:
@@ -90,6 +103,12 @@ def check_model(model_id: str) -> list[str]:
     try:
         card = json.loads(_request(HUB_API_URL.format(repo_id=info.weights_repo_id)))
     except urllib.error.HTTPError as exc:
+        if exc.code == 429:
+            sys.exit(
+                "The Hugging Face Hub is limiting the requests (HTTP 429), so the "
+                "metadata could not be checked. It is not a mismatch: run it again "
+                "later."
+            )
         # The Hub answers 401 both for private and for non-existent repos.
         return [
             f"weights_repo_id '{info.weights_repo_id}' not found on the Hub "
@@ -140,7 +159,7 @@ def main() -> int:
         print(
             f"\n{n_errors} mismatch(es). Update `_MODEL_LICENSES` in "
             "skforecast/foundation/_utils.py or the adapter class attributes "
-            "in skforecast/foundation/_adapters.py."
+            "in skforecast/foundation/_adapters/."
         )
         return 1
 

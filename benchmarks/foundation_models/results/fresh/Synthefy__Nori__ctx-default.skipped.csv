@@ -1,0 +1,7 @@
+case,window,reason
+wiki_daily,pre,more than 1800 seconds
+wiki_daily,post,more than 1800 seconds
+temperature_daily,pre,more than 1800 seconds
+temperature_daily,post,more than 1800 seconds
+temperature_hourly,pre,more than 1800 seconds
+temperature_hourly,post,more than 1800 seconds

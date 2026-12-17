@@ -1,5 +1,7 @@
 # 04. TimesFM 2.5 y TimesFM 3 (timesfm)
 
+> **Triaje del 2026-12-09** ([TRIAJE.md](TRIAJE.md), sección 4): `timesfm` sigue en 3.0.2 y ninguna propuesta está hecha ni hay que volver a probarla. Solo 3.1 y 3.3 necesitan reescritura de fondo, por D-VER. T25-P4 solapa con la fila FOUND-adapter-helpers del roadmap, y T25-P6, con FOUND-ci-ideas. Este plan no se ha reescrito: describe `0.27.x` en `d9b8f4f` y los backends del 2026-11-06.
+
 - **Rama propuesta**: `fix/timesfm-alignment`, creada desde `origin/0.27.x`.
 - **Prioridad**: media. Los dos adaptadores están alineados con la última versión del backend y nada se rompe con timesfm 3.0.2 [probado]; lo urgente para usuarios es el mínimo de TimesFM 2.5 (cuantiles erróneos con timesfm 2.0.x, T25-F6).
 - **Adaptadores**: `TimesFM25Adapter` y `TimesFM3Adapter`, los dos servidos por el paquete `timesfm`. Van en un único PR porque comparten el paquete y el helper `_import_timesfm`, donde vive el arreglo de TV-1 [verificado en código].
@@ -31,7 +33,7 @@ Base de la revisión: rama `docs/foundation-adapters-review` desde `origin/0.27.
 | `google/timesfm-2.5-200m-flax` | | sha `b99e9f6c` (2025-09-02) | apache-2.0, no gated; no es cargable por el adaptador (ver T25-F8) [probado]. |
 | `google/timesfm-2.5-200m-transformers` | | sha `5a9806b9` (creado 2026-02-19, modificado 2026-04-10) | apache-2.0, no gated, `library_name` transformers; no es cargable por el adaptador (ver T25-F8) [probado]. |
 | `google/timesfm-3.0-pytorch` | revisión vigente el 2026-11-06 | sha `43046b85ec22`, sin cambios | Creado 2026-08-24, `lastModified` 2026-09-02 (README, LICENSE, metadatos); mismo blob LFS de `model.safetensors` (sha256 `a7592b0a8432...`) en los 10 commits desde 2026-08-24; licencia `other` (`timesfm-non-commercial-license-v1.0`), no gated, 1322.9 MB; no hay 3.5 ni flax [probado]. Evidencia: `evidence/timesfm3/hub_google_timesfm_recheck.log`, `evidence/timesfm3/verification/hub_commits_verify.log`. |
-| Entornos de la revisión | | | Python 3.12.3, timesfm 3.0.2, torch 2.15.0+cpu, huggingface_hub 2.4.0, numpy 2.5.4, pandas 2.3.3, scikit-learn 1.9.1; 4 CPU, sin GPU, Linux [probado]. Evidencia: `evidence/timesfm25/requirements-freeze.txt`, `evidence/timesfm3/requirements-freeze.txt`. |
+| Entornos de la revisión | | | Python 3.12.3, timesfm 3.0.2, torch 2.15.0+cpu, huggingface_hub 2.4.0, numpy 2.5.4, pandas 2.3.3, scikit-learn 1.9.1; 4 CPU, sin GPU, Linux [probado]. Evidencia: `evidence/timesfm25/requirements-freeze.txt` y `evidence/timesfm3/requirements-freeze.txt` (borrados en `a1a837b4a`). |
 
 Entornos auxiliares usados [probado]: `~/.venvs/fm-review-timesfm25-oldhf` (timesfm 2.0.0, 2.0.1, 2.0.2 y 3.0.2 instalados en sucesión con `huggingface_hub==0.36.0`; queda con 2.0.2), `~/.venvs/fm-review-timesfm25-verify` (timesfm 3.0.2 con `huggingface_hub` 0.36.0, 1.0.0 y 0.29.3; queda con 0.29.3) y `~/.venvs/fm-review-timesfm3-v300` (timesfm 3.0.0). Evidencia: `evidence/timesfm25/env_oldhf.log`, `evidence/timesfm3/env_v300.log`.
 

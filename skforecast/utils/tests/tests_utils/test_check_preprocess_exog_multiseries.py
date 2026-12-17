@@ -1,6 +1,7 @@
 # Unit test check_preprocess_exog_multiseries
 # ==============================================================================
 import re
+import warnings
 import pytest
 import numpy as np
 import pandas as pd
@@ -17,6 +18,9 @@ from skforecast.recursive.tests.tests_forecaster_recursive_multiseries.fixtures_
     exog_dict_range,
     exog_dict_dt,
 )
+
+# Default dtype of a text column: object in pandas 2, str in pandas 3
+STR_DTYPE = pd.Series(['a']).dtype
 
 
 def test_TypeError_check_preprocess_exog_multiseries_when_exog_is_not_valid_type():
@@ -54,7 +58,7 @@ def test_TypeError_check_preprocess_exog_multiseries_when_exog_is_not_dict_and_s
         "When input data are pandas MultiIndex DataFrame, "
         "`series` and `exog` second level index must be a "
         "pandas DatetimeIndex. Found `exog` index type: "
-        "<class 'pandas.core.indexes.base.Index'>."
+        f"{type(not_valid_exog.index.levels[1])}."
     )
     with pytest.raises(TypeError, match = err_msg):
         check_preprocess_exog_multiseries(
@@ -75,8 +79,8 @@ def test_TypeError_check_preprocess_exog_multiseries_when_exog_pandas_with_diffe
     err_msg = re.escape(
         "`exog` must have the same index type as `series`, pandas "
         "RangeIndex or pandas DatetimeIndex.\n"
-        "    `series` index type : <class 'pandas.core.indexes.datetimes.DatetimeIndex'>.\n"
-        "    `exog`   index type : <class 'pandas.core.indexes.range.RangeIndex'>."
+        f"    `series` index type : {pd.DatetimeIndex}.\n"
+        f"    `exog`   index type : {pd.RangeIndex}."
     )
     with pytest.raises(TypeError, match = err_msg):
         check_preprocess_exog_multiseries(
@@ -192,8 +196,12 @@ def test_TypeError_check_preprocess_exog_multiseries_when_exog_dict_with_differe
          'l2': pd.DataFrame(
                    {'exog_1': pd.Categorical(np.tile([0, 1], 25), categories=[0, 1, 2])}
                )},
+        {'l1': pd.DataFrame(
+                   {'exog_1': pd.Categorical(np.tile(['a', 'b'], 25))}
+               ),
+         'l2': pd.DataFrame({'exog_1': np.tile(['a', 'b'], 25)})},
     ],
-    ids=['float and str', 'category with different categories'],
+    ids=['float and str', 'category with different categories', 'category and text'],
 )
 def test_TypeError_check_preprocess_exog_multiseries_when_exog_dict_with_different_dtypes_same_column(
     not_valid_exog
@@ -220,6 +228,41 @@ def test_TypeError_check_preprocess_exog_multiseries_when_exog_dict_with_differe
             exog              = not_valid_exog,
             exog_dict         = {'l1': None, 'l2': None}
         )
+
+
+@pytest.mark.parametrize(
+    "exog_l2",
+    [
+        pd.DataFrame({'exog_1': [None] * 50}),
+        pd.DataFrame({'exog_1': np.tile(['a', 'b'], 25)}).astype(object),
+        pd.DataFrame({'exog_1': np.tile(['a', 'b'], 25)}).astype('string'),
+    ],
+    ids=['all missing (object)', 'text cast to object', 'string dtype'],
+)
+def test_output_check_preprocess_exog_multiseries_when_text_exog_has_different_text_dtypes(
+    exog_l2
+):
+    """
+    Test no error is raised when a text exog has different text dtypes in
+    different series. Since pandas 3 a text column is `str`, but `object` when
+    all its values are missing or when it is cast.
+    """
+    _, series_indexes = check_preprocess_series(series=series_dict_range)
+    exog = {
+        'l1': pd.DataFrame({'exog_1': np.tile(['a', 'b'], 25)}),
+        'l2': exog_l2,
+    }
+
+    exog_dict, exog_names_in_ = check_preprocess_exog_multiseries(
+        series_names_in_  = ['l1', 'l2'],
+        series_index_type = type(series_indexes['l1']),
+        exog              = exog,
+        exog_dict         = {'l1': None, 'l2': None}
+    )
+
+    assert exog_names_in_ == ['exog_1']
+    assert exog_dict['l1']['exog_1'].dtype == exog['l1']['exog_1'].dtype
+    assert exog_dict['l2']['exog_1'].dtype == exog_l2['exog_1'].dtype
 
 
 def test_ValueError_check_preprocess_exog_multiseries_when_exog_has_columns_named_as_series():
@@ -466,7 +509,10 @@ def test_output_check_preprocess_exog_multiseries_when_exog_DataFrame_MultiIndex
     for k in exog_dict:
         assert isinstance(exog_dict[k], pd.DataFrame)
         pd.testing.assert_frame_equal(exog_dict[k], expected_exog_dict[k])
-        pd.testing.assert_index_equal(exog_dict[k].index, series_dict[k].index)
+        # The exog index has no `freq`, compare only the timestamps
+        pd.testing.assert_index_equal(
+            exog_dict[k].index, pd.DatetimeIndex(series_dict[k].index, freq=None)
+        )
 
     assert exog_names_in_ == expected_exog_names_in_
 
@@ -512,7 +558,7 @@ def test_output_check_preprocess_exog_multiseries_when_exog_MultiIndex_with_diff
     expected_exog_dict['l1'].index.freq = None
     expected_exog_dict['l2'].index.freq = None
     expected_exog_dict['l2']['exog_2'] = np.nan
-    expected_exog_dict['l2']['exog_2'] = expected_exog_dict['l2']['exog_2'].astype(object)
+    expected_exog_dict['l2']['exog_2'] = expected_exog_dict['l2']['exog_2'].astype(STR_DTYPE)
     expected_exog_names_in_ = ['exog_1', 'exog_2']
     
     assert isinstance(exog_dict, dict)
@@ -662,3 +708,87 @@ def test_output_check_preprocess_exog_multiseries_when_exog_index_is_descending(
     for k in ['l1', 'l2']:
         assert exog_dict[k].index.is_monotonic_increasing
         pd.testing.assert_frame_equal(exog_dict[k], expected_exog_dict[k])
+
+
+exog_long_mixed_dtypes = pd.DataFrame(
+    {
+        'temp': [1., 2., 3., 4., 5., 6., 7., 8., 9.],
+        'n': [10, 11, 12, 13, 14, 15, 16, 17, 18],
+        'cat': pd.Categorical(
+                   ['x', 'y', 'x', 'y', 'y', 'x', 'x', 'x', 'x'], categories=['x', 'y']
+               ),
+        'txt': ['p', 'q', 'p', 'q', 'p', 'q', 'p', 'p', 'p'],
+        'flag': [True, False, True, False, False, True, True, True, True],
+    },
+    index=pd.MultiIndex.from_arrays(
+        [
+            ['b', 'b', 'b', 'a', 'a', 'a', 'zz', 'zz', 'zz'],
+            pd.DatetimeIndex(['2020-01-01', '2020-01-02', '2020-01-03'] * 3)
+        ],
+        names=['series_id', 'datetime']
+    )
+)
+
+
+@pytest.mark.parametrize(
+    "rows_order",
+    [[0, 1, 2, 3, 4, 5, 6, 7, 8], [5, 0, 7, 3, 2, 8, 1, 4, 6]],
+    ids=['rows sorted', 'rows shuffled']
+)
+def test_output_check_preprocess_exog_multiseries_when_exog_MultiIndex_mixed_dtypes(
+    rows_order
+):
+    """
+    Test check_preprocess_exog_multiseries with a long-format DataFrame whose
+    IDs are not sorted, with an ID that is not a series and columns of different
+    dtypes, with the rows sorted or shuffled. Each series gets its rows sorted
+    by date with the dtypes of the input. The DataFrame of each series can be
+    modified without warnings and without changing the other series or the
+    input, which is not modified by the function either.
+    """
+    exog = exog_long_mixed_dtypes.iloc[rows_order]
+    exog_copy = exog.copy()
+
+    with pytest.warns(InputTypeWarning):
+        exog_dict, exog_names_in_ = check_preprocess_exog_multiseries(
+                                        series_names_in_  = ['a', 'b'],
+                                        series_index_type = pd.DatetimeIndex,
+                                        exog              = exog,
+                                        exog_dict         = {'a': None, 'b': None}
+                                    )
+
+    index = pd.DatetimeIndex(['2020-01-01', '2020-01-02', '2020-01-03'])
+    expected_exog_dict = {
+        'a': pd.DataFrame(
+                 {
+                     'temp': [4., 5., 6.],
+                     'n': [13, 14, 15],
+                     'cat': pd.Categorical(['y', 'y', 'x'], categories=['x', 'y']),
+                     'txt': ['q', 'p', 'q'],
+                     'flag': [False, False, True],
+                 },
+                 index = index
+             ),
+        'b': pd.DataFrame(
+                 {
+                     'temp': [1., 2., 3.],
+                     'n': [10, 11, 12],
+                     'cat': pd.Categorical(['x', 'y', 'x'], categories=['x', 'y']),
+                     'txt': ['p', 'q', 'p'],
+                     'flag': [True, False, True],
+                 },
+                 index = index
+             ),
+    }
+
+    assert list(exog_dict.keys()) == ['a', 'b']
+    assert exog_names_in_ == ['temp', 'n', 'cat', 'txt', 'flag']
+    for k in ['a', 'b']:
+        pd.testing.assert_frame_equal(exog_dict[k], expected_exog_dict[k])
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        exog_dict['a']['temp'] = 0.
+        exog_dict['a'].iloc[0, 1] = 99
+    pd.testing.assert_frame_equal(exog_dict['b'], expected_exog_dict['b'])
+    pd.testing.assert_frame_equal(exog, exog_copy)

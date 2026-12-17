@@ -15,13 +15,15 @@ from sklearn.ensemble import RandomForestRegressor
 from sklearn.linear_model import Ridge
 from sklearn.metrics import mean_absolute_error, r2_score
 from sklearn.preprocessing import StandardScaler
-from skforecast.recursive import ForecasterRecursiveMultiSeries
+from skforecast.recursive import ForecasterRecursive, ForecasterRecursiveMultiSeries
 from skforecast.direct import ForecasterDirectMultiVariate
 from skforecast.model_selection import backtesting_forecaster_multiseries
 from skforecast.model_selection import bayesian_search_forecaster_multiseries
 from skforecast.model_selection._split import TimeSeriesFold, OneStepAheadFold
 from skforecast.preprocessing import RollingFeatures
-from skforecast.exceptions import MissingValuesWarning, OneStepAheadValidationWarning
+from skforecast.exceptions import (
+    IgnoredArgumentWarning, MissingValuesWarning, OneStepAheadValidationWarning
+)
 from skforecast.metrics import mean_absolute_scaled_error
 from sklearn.metrics import mean_absolute_percentage_error
 from lightgbm import LGBMRegressor
@@ -71,6 +73,34 @@ series_short_one_point = {
     'l2': series_short['l2'],
     'short': pd.Series(5 + np.arange(6) % 3, index=index_short[40:46], dtype=float),
 }
+
+
+def test_bayesian_search_forecaster_multiseries_TypeError_when_forecaster_not_accepted():
+    """
+    Test TypeError is raised before the search when the forecaster is not
+    accepted by bayesian_search_forecaster_multiseries, naming the function to
+    use. Before, the error of each trial was skipped and the results were
+    empty.
+    """
+    forecaster = ForecasterRecursive(estimator=Ridge(), lags=3)
+    cv = TimeSeriesFold(steps=3, initial_train_size=len(series_wide_range) - 12)
+
+    def search_space(trial):
+        return {'alpha': trial.suggest_float('alpha', 0.1, 1)}
+
+    err_msg = re.escape(
+        "`bayesian_search_forecaster_multiseries` does not accept a "
+        "`ForecasterRecursive`. Use `bayesian_search_forecaster` instead."
+    )
+    with pytest.raises(TypeError, match=err_msg):
+        bayesian_search_forecaster_multiseries(
+            forecaster   = forecaster,
+            series       = series_wide_range,
+            cv           = cv,
+            search_space = search_space,
+            metric       = 'mean_absolute_error',
+            n_trials     = 2
+        )
 
 
 def test_TypeError_bayesian_search_forecaster_multiseries_when_cv_not_valid():
@@ -3206,17 +3236,11 @@ def test_bayesian_search_forecaster_multiseries_n_evaluated_user_attr_and_Missin
     ) in messages[0]
 
 
-@pytest.mark.parametrize(
-    "n_jobs",
-    [1, 2],
-    ids=lambda n_jobs: f"n_jobs: {n_jobs}",
-)
-def test_bayesian_search_forecaster_multiseries_warnings_of_trials_once_with_count(n_jobs):
+def test_bayesian_search_forecaster_multiseries_warnings_of_trials_once_with_count():
     """
     Test that the warning of the levels not predicted, raised in the trials
     with 8 lags, is shown once at the end of the search with the number of
-    trials in which it is raised, also when optuna runs the trials in threads
-    (`n_jobs` of `study.optimize`). The trials evaluate more than 95% of the
+    trials in which it is raised. The trials evaluate more than 95% of the
     points of the most complete one, so there is no warning of the points
     evaluated.
     """
@@ -3233,16 +3257,15 @@ def test_bayesian_search_forecaster_multiseries_warnings_of_trials_once_with_cou
     with warnings.catch_warnings(record=True) as record:
         warnings.simplefilter("always")
         _, study = bayesian_search_forecaster_multiseries(
-            forecaster            = forecaster,
-            series                = series_short_one_point,
-            search_space          = search_space,
-            cv                    = TimeSeriesFold(initial_train_size=45, steps=5, refit=False),
-            metric                = 'mean_absolute_error',
-            n_trials              = 8,
-            random_state          = 123,
-            return_best           = False,
-            show_progress         = False,
-            kwargs_study_optimize = {'n_jobs': n_jobs}
+            forecaster    = forecaster,
+            series        = series_short_one_point,
+            search_space  = search_space,
+            cv            = TimeSeriesFold(initial_train_size=45, steps=5, refit=False),
+            metric        = 'mean_absolute_error',
+            n_trials      = 8,
+            random_state  = 123,
+            return_best   = False,
+            show_progress = False
         )
 
     n_lags_8 = sum(trial.params['lags'] == 8 for trial in study.trials)
@@ -3256,6 +3279,42 @@ def test_bayesian_search_forecaster_multiseries_warnings_of_trials_once_with_cou
         f"values, so their metrics, and the aggregated metrics, do not include "
         f"those folds (in {n_lags_8} of 8 trials)."
     )
+
+
+def test_bayesian_search_forecaster_multiseries_IgnoredArgumentWarning_when_n_jobs_in_kwargs_study_optimize():
+    """
+    Test that the `n_jobs` of `kwargs_study_optimize` is ignored with an
+    `IgnoredArgumentWarning`, and the results are those of the search without
+    it.
+    """
+    def search(**kwargs):
+        results, _ = bayesian_search_forecaster_multiseries(
+            forecaster    = ForecasterRecursiveMultiSeries(estimator=Ridge(), lags=2),
+            series        = series_wide_range,
+            search_space  = lambda trial: {'alpha': trial.suggest_float('alpha', 0.1, 1.0)},
+            cv            = TimeSeriesFold(
+                                initial_train_size = len(series_wide_range) - 12,
+                                steps              = 3,
+                                refit              = False
+                            ),
+            metric        = 'mean_absolute_error',
+            n_trials      = 5,
+            random_state  = 123,
+            return_best   = False,
+            show_progress = False,
+            **kwargs
+        )
+        return results
+
+    warn_msg = re.escape(
+        "`n_jobs` of `kwargs_study_optimize` is ignored (2): the trials of a "
+        "Bayesian search are evaluated one at a time, since they share the "
+        "forecaster."
+    )
+    with pytest.warns(IgnoredArgumentWarning, match=warn_msg):
+        results = search(kwargs_study_optimize={'n_jobs': 2})
+
+    pd.testing.assert_frame_equal(results, search())
 
 
 def test_bayesian_search_forecaster_multiseries_when_study_is_loaded_from_storage():
@@ -3439,11 +3498,12 @@ def test_bayesian_search_forecaster_multiseries_refit_without_series_too_short()
      (HistGradientBoostingRegressor(max_iter=5), True, 'auto', max(1, cpu_count() - 1)),
      (HistGradientBoostingRegressor(max_iter=5), False, 'auto', max(1, cpu_count() - 1)),
      (DecisionTreeRegressor(max_depth=2), False, 'auto', 1),
-     (HistGradientBoostingRegressor(max_iter=5), True, 2, 2)],
+     (HistGradientBoostingRegressor(max_iter=5), True, 2, 2),
+     (HistGradientBoostingRegressor(max_iter=5), True, 10, 10)],
     ids=[
         'auto, Ridge', 'auto, HistGradientBoostingRegressor',
         'auto, HistGradientBoostingRegressor, no refit',
-        'auto, DecisionTreeRegressor, no refit', 'int'
+        'auto, DecisionTreeRegressor, no refit', 'int', 'int above folds'
     ]
 )
 def test_bayesian_search_forecaster_multiseries_n_jobs_auto_resolved_with_the_rules_of_each_candidate(
@@ -3454,8 +3514,9 @@ def test_bayesian_search_forecaster_multiseries_n_jobs_auto_resolved_with_the_ru
     `select_n_jobs_backtesting` for each candidate and passes the integer to
     `backtesting_forecaster_multiseries`, so the work threshold of a single backtesting does not
     reduce it. Without refit, the rules give one job, except with
-    `HistGradientBoostingRegressor`. `Parallel` is mocked with a
-    sequential one, so no workers are started.
+    `HistGradientBoostingRegressor`. The backtesting starts at most one job
+    per fold (4). `Parallel` is mocked with a sequential one, so no workers
+    are started.
     """
     forecaster = ForecasterRecursiveMultiSeries(estimator=estimator, lags=3)
     cv = TimeSeriesFold(
@@ -3491,4 +3552,49 @@ def test_bayesian_search_forecaster_multiseries_n_jobs_auto_resolved_with_the_ru
     for call in mock_backtesting.call_args_list:
         assert call.kwargs['n_jobs'] == expected_n_jobs
     for call in mock_parallel.call_args_list:
-        assert call.kwargs == {'n_jobs': expected_n_jobs}
+        assert call.kwargs == {'n_jobs': min(expected_n_jobs, 4)}
+
+
+def test_ValueError_bayesian_search_forecaster_multiseries_when_n_jobs_is_0():
+    """
+    Test ValueError is raised in bayesian_search_forecaster_multiseries when
+    `n_jobs` is 0 with `TimeSeriesFold`, before any trial is evaluated (instead
+    of failing every trial with the same error).
+    """
+    forecaster = ForecasterRecursiveMultiSeries(
+                     estimator = Ridge(random_state=123),
+                     lags      = 2,
+                     encoding  = 'onehot'
+                 )
+    cv = TimeSeriesFold(
+             steps              = 3,
+             initial_train_size = len(series_dict_range['l1']) - 12,
+             refit              = False,
+             fixed_train_size   = False
+         )
+
+    def search_space(trial):  # pragma: no cover
+        return {'alpha': trial.suggest_float('alpha', 1e-2, 1.0)}
+
+    err_msg = re.escape("`n_jobs` must be a non-zero integer or 'auto'. Got 0.")
+    with (
+        patch(
+            "skforecast.model_selection._search.backtesting_forecaster_multiseries"
+        ) as mock_backtesting,
+        pytest.raises(ValueError, match=err_msg)
+    ):
+        bayesian_search_forecaster_multiseries(
+            forecaster    = forecaster,
+            series        = series_dict_range,
+            search_space  = search_space,
+            cv            = cv,
+            metric        = 'mean_absolute_error',
+            n_trials      = 2,
+            random_state  = 123,
+            return_best   = False,
+            n_jobs        = 0,
+            verbose       = False,
+            show_progress = False
+        )
+
+    mock_backtesting.assert_not_called()

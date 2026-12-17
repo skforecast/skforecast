@@ -1743,7 +1743,8 @@ def test_create_train_X_y_MissingValuesWarning_and_output_when_NaN_in_X_train_an
 
     np.testing.assert_array_almost_equal(results[0], expected[0])
     np.testing.assert_array_almost_equal(results[1], expected[1])
-    pd.testing.assert_index_equal(results[2], expected[2])
+    # pandas 3 keeps a RangeIndex after dropping the NaN rows (pandas 2 an Index)
+    pd.testing.assert_index_equal(results[2], expected[2], exact='equiv')
     for k in results[3].keys():
         assert results[3][k] == expected[3][k]
     assert results[4] == expected[4]
@@ -1897,7 +1898,8 @@ def test_create_train_X_y_MissingValuesWarning_when_y_has_NaN_in_target_position
 
     np.testing.assert_array_almost_equal(results[0], expected[0])
     np.testing.assert_array_almost_equal(results[1], expected[1])
-    pd.testing.assert_index_equal(results[2], expected[2])
+    # pandas 3 keeps a RangeIndex after dropping the NaN rows (pandas 2 an Index)
+    pd.testing.assert_index_equal(results[2], expected[2], exact='equiv')
     for k in results[3].keys():
         assert results[3][k] == expected[3][k]
     assert results[4] == expected[4]
@@ -2020,3 +2022,112 @@ def test_create_train_X_y_single_MissingValuesWarning_with_counts_of_NaN_rows(
     assert sum(issubclass(w.category, MissingValuesWarning) for w in record) == 1
     assert len(y_train) == n_rows_kept
     assert len(X_train) == n_rows_kept
+
+
+def test_create_train_X_y_output_is_writeable_when_only_one_window_feature():
+    """
+    Test that the training matrix created only with one window feature can be
+    modified in place. The matrix comes from a view of the output of the window
+    feature, which is read-only with pandas 3 and is copied when the DataFrame
+    is created.
+    """
+    y_local = pd.Series(np.array([1, 1, 2, 2, 2, 1, 1, 1, 2, 2]), name='y')
+    forecaster = ForecasterRecursiveClassifier(
+                     estimator       = LogisticRegression(),
+                     lags            = None,
+                     window_features = RollingFeaturesClassification(
+                                           stats=['mode'], window_sizes=3
+                                       )
+                 )
+    X_train, _ = forecaster.create_train_X_y(y=y_local)
+    X_train.iloc[0, 0] = -1.
+
+    # The mode is calculated on the encoded classes (0 and 1).
+    expected = pd.DataFrame(
+        data  = {'roll_mode_3': [-1., 1., 1., 1., 0., 0., 0.]},
+        index = pd.RangeIndex(start=3, stop=10, step=1)
+    )
+    pd.testing.assert_frame_equal(X_train, expected)
+
+
+@pytest.mark.parametrize(
+    'dtype',
+    ['bool', 'Int64', 'double[pyarrow]'],
+    ids=lambda dtype: f'dtype: {dtype}'
+)
+def test_create_train_X_y_output_is_float_when_exog_has_bool_nullable_or_pyarrow_column(dtype):
+    """
+    Test the training matrix of _create_train_X_y is a float64 array, not an
+    object array, when exog has a bool, nullable or pyarrow column next to a
+    float column, and create_train_X_y keeps the dtypes of exog.
+    """
+    y = pd.Series([1, 2, 3, 1, 2, 3, 1, 2, 3, 1])
+    if 'pyarrow' in dtype:
+        pytest.importorskip('pyarrow')
+    exog_2 = [1, 0, 0, 1, 1, 0, 1, 0, 0, 1]
+    if dtype == 'bool':
+        exog_2 = [bool(value) for value in exog_2]
+    exog = pd.DataFrame({
+        'exog_1': np.arange(100, 110, dtype=float),
+        'exog_2': pd.array(exog_2, dtype=dtype)
+    })
+
+    forecaster = ForecasterRecursiveClassifier(LogisticRegression(), lags=3)
+    results = forecaster._create_train_X_y(y=y, exog=exog)
+    X_train, _ = forecaster.create_train_X_y(y=y, exog=exog)
+
+    expected_X = np.array([[2., 1., 0., 103., 1.],
+                           [0., 2., 1., 104., 1.],
+                           [1., 0., 2., 105., 0.],
+                           [2., 1., 0., 106., 1.],
+                           [0., 2., 1., 107., 0.],
+                           [1., 0., 2., 108., 0.],
+                           [2., 1., 0., 109., 1.]])
+    expected_dtypes = {
+        'exog_1': np.dtype('float64'),
+        'exog_2': exog['exog_2'].dtype
+    }
+
+    assert results[0].dtype == np.float64
+    np.testing.assert_array_equal(results[0], expected_X)
+    assert results[9] == expected_dtypes
+    assert results[10] == expected_dtypes
+    assert X_train['exog_2'].dtype == exog['exog_2'].dtype
+    assert X_train['exog_2'].tolist() == exog_2[3:]
+
+
+@pytest.mark.parametrize(
+    'dtype',
+    ['Int64', 'Float64', 'boolean'],
+    ids=lambda dtype: f'dtype: {dtype}'
+)
+def test_create_train_X_y_output_has_nan_when_nullable_exog_has_missing_values(dtype):
+    """
+    Test the training matrix of _create_train_X_y is a float64 array with NaN
+    in the place of the missing value of a nullable column of exog, and a
+    MissingValuesWarning is issued.
+    """
+    y = pd.Series([1, 2, 3, 1, 2, 3, 1, 2, 3, 1])
+    exog_2 = [1, 0, 0, 1, 1, 0, 1, pd.NA, 0, 1]
+    if dtype == 'boolean':
+        exog_2 = [value if value is pd.NA else bool(value) for value in exog_2]
+    exog = pd.DataFrame({
+        'exog_1': np.arange(100, 110, dtype=float),
+        'exog_2': pd.array(exog_2, dtype=dtype)
+    })
+
+    forecaster = ForecasterRecursiveClassifier(LogisticRegression(), lags=3)
+    warn_msg = re.escape("Some rows of the training matrix have missing values.")
+    with pytest.warns(MissingValuesWarning, match=warn_msg):
+        results = forecaster._create_train_X_y(y=y, exog=exog)
+
+    expected_X = np.array([[2., 1., 0., 103., 1.],
+                           [0., 2., 1., 104., 1.],
+                           [1., 0., 2., 105., 0.],
+                           [2., 1., 0., 106., 1.],
+                           [0., 2., 1., 107., np.nan],
+                           [1., 0., 2., 108., 0.],
+                           [2., 1., 0., 109., 1.]])
+
+    assert results[0].dtype == np.float64
+    np.testing.assert_array_equal(results[0], expected_X)

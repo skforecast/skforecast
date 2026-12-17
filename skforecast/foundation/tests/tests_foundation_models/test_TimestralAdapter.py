@@ -13,10 +13,9 @@ from skforecast.foundation._adapters import TimestralAdapter
 from skforecast.exceptions import FeatureOutOfRangeWarning, LicenseWarning
 from .fixtures_adapters import (
     y, y_wide, y_dict,
-    FakeTimestralForecaster,
-    TIMESTRAL_QUANTILES,
     prepare_fit_args, prepare_predict_args
 )
+from .fixtures_timestral import FakeTimestralForecaster, TIMESTRAL_QUANTILES
 
 
 # Helpers
@@ -74,7 +73,7 @@ def test_TimestralAdapter_init_default_params():
     assert TimestralAdapter.max_series_per_call == 50
     assert TimestralAdapter.supports_nan_in_series is True
     assert "allow_exog" not in vars(adapter)
-    assert TimestralAdapter.SUPPORTED_QUANTILES == [
+    assert TimestralAdapter.supported_quantiles == [
         0.01, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5,
         0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95, 0.99,
     ]
@@ -355,7 +354,7 @@ def test_TimestralAdapter_fit_output_multi_series(series_input):
 def test_TimestralAdapter_predict_ValueError_for_unsupported_quantile(bad_quantile):
     """
     Test predict raises ValueError for quantile levels not in
-    SUPPORTED_QUANTILES.
+    supported_quantiles.
     """
     adapter = make_adapter()
     err_msg = re.escape("Timestral only supports quantile levels")
@@ -399,7 +398,7 @@ def test_TimestralAdapter_predict_all_supported_quantiles():
     Test that the 21 supported quantile levels are accepted.
     """
     raw = fit_and_predict(
-        make_adapter(), steps=3, quantiles=TimestralAdapter.SUPPORTED_QUANTILES
+        make_adapter(), steps=3, quantiles=TimestralAdapter.supported_quantiles
     )
     assert raw["sales"].shape == (3, 21)
 
@@ -782,7 +781,7 @@ def test_TimestralAdapter_predict_quantile_index_mapping_uses_model_quantile_gri
 def test_TimestralAdapter_predict_ValueError_when_quantile_missing_from_model_grid():
     """
     Test that predict raises ValueError when a requested quantile (valid
-    against SUPPORTED_QUANTILES) is not in the quantile levels returned by
+    against supported_quantiles) is not in the quantile levels returned by
     the backend.
     """
     grid = [q for q in TIMESTRAL_QUANTILES if q != 0.5]
@@ -1012,3 +1011,30 @@ def test_ForecasterFoundation_Timestral_predict_interval_supported_levels(
     np.testing.assert_array_almost_equal(result["pred"].to_numpy(), [0.5] * 3)
     np.testing.assert_array_almost_equal(result["lower_bound"].to_numpy(), [expected[0]] * 3)
     np.testing.assert_array_almost_equal(result["upper_bound"].to_numpy(), [expected[1]] * 3)
+
+
+# Tests TimestralAdapter._load_model with the location of the weights in `model`
+# ==============================================================================
+@pytest.mark.parametrize("location", ["folder", "repository"], ids=lambda x: x)
+def test_TimestralAdapter_load_model_loads_the_weights_from_the_location_in_model(
+    monkeypatch, tmp_path, location
+):
+    """
+    Test that _load_model loads the weights from the local folder or the
+    Hugging Face repository passed in `model` instead of `model_id`.
+    """
+    if location == "folder":
+        weights = tmp_path / "weights"
+        weights.mkdir()
+        model = str(weights)
+    else:
+        model = "my-user/my-finetuned-model"
+
+    monkeypatch.setitem(sys.modules, "timestral", _mock_timestral_module())
+
+    adapter = TimestralAdapter("mistralai/Timestral-5M", model=model, device="cpu")
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", category=LicenseWarning)
+        adapter._load_model()
+
+    assert _RecordingForecaster.last_args == (model, "cpu", {})

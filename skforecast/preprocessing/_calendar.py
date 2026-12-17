@@ -7,7 +7,6 @@
 
 from __future__ import annotations
 import inspect
-import re
 import warnings
 import pandas as pd
 import numpy as np
@@ -16,6 +15,7 @@ from sklearn.preprocessing import SplineTransformer
 from sklearn.utils.validation import check_is_fitted
 
 from ..exceptions import IgnoredArgumentWarning
+from ..utils.utils import _infer_freq_from_index, _is_utc_anchored_index
 
 
 _FEATURE_KNOWN_CATEGORIES = {
@@ -196,10 +196,10 @@ def create_calendar_features(
         "year": "year",
         "month": "month",
         "week": lambda idx: idx.isocalendar().week.astype(int),
-        "day_of_week": "dayofweek",
+        "day_of_week": "day_of_week",
         "day_of_month": "day",
-        "day_of_year": "dayofyear",
-        "weekend": lambda idx: (idx.dayofweek >= 5).astype(int),
+        "day_of_year": "day_of_year",
+        "weekend": lambda idx: (idx.day_of_week >= 5).astype(int),
         "hour": "hour",
         "minute": "minute",
         "second": "second",
@@ -666,18 +666,44 @@ class CalendarFeatures(BaseEstimator, TransformerMixin):
         return self.feature_names_out_
 
 
-def _freq_to_timedelta_unit(freq_str: str) -> str:
-    """
-    Map a pandas frequency string to a numpy timedelta unit.
+_SUBDAILY_OFFSET_UNITS = {
+    pd.offsets.Hour: "h",
+    pd.offsets.BusinessHour: "h",
+    pd.offsets.CustomBusinessHour: "h",
+    pd.offsets.Minute: "m",
+    pd.offsets.Second: "s",
+    pd.offsets.Milli: "ms",
+    pd.offsets.Micro: "us",
+    pd.offsets.Nano: "ns",
+}
 
-    Coarser-than-hourly frequencies (daily, weekly, monthly, etc.) always map to
-    days because holiday dates are calendar dates and sub-daily distances to them
-    are always expressed as whole days.
+# Sub-daily arguments of a generic `pd.DateOffset`, from the finest to the coarsest.
+_DATEOFFSET_SUBDAILY_KWDS = (
+    ("nanoseconds", "ns"),
+    ("microseconds", "us"),
+    ("milliseconds", "ms"),
+    ("seconds", "s"),
+    ("minutes", "m"),
+    ("hours", "h"),
+)
+
+
+def _freq_to_timedelta_unit(freq: pd.DateOffset) -> str:
+    """
+    Map a pandas frequency to the numpy timedelta unit in which the distances
+    to the holidays are counted.
+
+    Sub-daily frequencies (hourly, business hours, minutes, ...) keep their
+    unit. Any other frequency (daily, business days, weekly, semi-monthly,
+    monthly, quarterly, yearly, ...) maps to days, because holiday dates are
+    calendar dates. A generic `pd.DateOffset` takes the finest sub-daily unit
+    of its arguments (e.g. `pd.DateOffset(minutes=30)` maps to minutes), or
+    days if it has none.
 
     Parameters
     ----------
-    freq_str : str
-        Pandas frequency string (e.g. `'D'`, `'h'`, `'2min'`, `'W-MON'`).
+    freq : pandas DateOffset
+        Frequency of the index (e.g. `pd.offsets.Hour(2)`, `pd.offsets.Week()`).
 
     Returns
     -------
@@ -686,31 +712,13 @@ def _freq_to_timedelta_unit(freq_str: str) -> str:
 
     """
 
-    # Strip leading digit multiplier and weekday suffix (e.g. "2h" -> "h", "W-MON" -> "W")
-    normalized = freq_str.partition("-")[0].partition("_")[0]
-    normalized = re.sub(r"^\d+", "", normalized)
-
-    _coarse = {
-        "YE", "YS", "Y", "A", "AS", "QE", "QS", "Q",
-        "ME", "MS", "M", "BM", "BMS", "BME", "CBM", "CBMS", "CBME",
-        "W", "D", "B", "C",
-    }
-    if normalized in _coarse:
-        unit = "D"
-    elif normalized in {"h", "H"}:
-        unit = "h"
-    elif normalized in {"min", "T"}:
-        unit = "m"
-    elif normalized in {"s", "S"}:
-        unit = "s"
-    elif normalized in {"ms", "L"}:
-        unit = "ms"
-    elif normalized in {"us", "U"}:
-        unit = "us"
-    elif normalized in {"ns", "N"}:
-        unit = "ns"
+    if type(freq) is pd.DateOffset:
+        unit = next(
+            (unit for kwd, unit in _DATEOFFSET_SUBDAILY_KWDS if freq.kwds.get(kwd)),
+            "D"
+        )
     else:
-        unit = "h"  # default to hours if frequency is unknown
+        unit = _SUBDAILY_OFFSET_UNITS.get(type(freq), "D")
 
     return unit
 
@@ -765,18 +773,25 @@ def calculate_distance_from_holiday(
 
     When `date_column=None`, the time unit is inferred from the index frequency:
 
-    - Daily or coarser (weekly, monthly, …): days
-    - Hourly: hours
+    - Daily or coarser (business days, weekly, semi-monthly, monthly,
+      quarterly, yearly, …): days
+    - Hourly, including business hours: hours
     - Minute: minutes
     - Second: seconds
     - Millisecond: milliseconds
     - Microsecond: microseconds
     - Nanosecond: nanoseconds
 
-    When the index has no frequency set, `pd.infer_freq` is attempted. If the
-    frequency still cannot be determined (e.g. irregular spacing or fewer than
-    three observations), the unit defaults to hours and a `UserWarning` is
-    issued.
+    When the index has no frequency set, it is inferred from the dates. For a
+    timezone-aware index that advances in fixed UTC steps (dates created in
+    UTC and converted to a local timezone), it is inferred on the UTC dates.
+    If the frequency still cannot be determined (e.g. irregular spacing or
+    fewer than three observations), the unit defaults to hours and a
+    `UserWarning` is issued.
+
+    With timezone-aware dates, in the index or in `date_column`, the
+    distances in days are whole calendar days: a daylight saving change,
+    whose day has 23 or 25 hours, does not alter them.
 
     In `date_column` mode, fractional days (from arbitrary intra-day
     timestamps) are truncated, not rounded e.g. a distance of 0.99
@@ -846,37 +861,54 @@ def calculate_distance_from_holiday(
             stacklevel=2,
         )
         X = X.copy()
-        with pd.option_context("future.no_silent_downcasting", True):
-            X[holiday_column] = X[holiday_column].fillna(False).astype(bool)
+        X[holiday_column] = np.where(
+            X[holiday_column].isna(), False, X[holiday_column].to_numpy()
+        ).astype(bool)
 
     if date_column is None:
         if not isinstance(X.index, pd.DatetimeIndex):
             raise TypeError(
                 "When `date_column=None`, the index must be a pandas DatetimeIndex."
             )
-        dates = X.index.to_numpy()
-        holiday_dates = X.index[X[holiday_column].astype(bool)].to_numpy()
-
-        freq_str = X.index.freqstr if X.index.freq is not None else None
-        if freq_str is None:
-            freq_str = pd.infer_freq(X.index)
-        if freq_str is None:
+        index = X.index
+        freq = index.freq
+        if freq is None:
+            freq = _infer_freq_from_index(index)
+        if freq is None:
             warnings.warn(
                 "Could not determine the frequency of the index. "
                 "The output column unit defaults to 'hours'. To avoid this "
-                "warning, either set `X.index.freq = pd.infer_freq(X.index)` "
-                "or pass an index with a known frequency.",
+                "warning, pass an index with a known frequency, for example "
+                "with `X.asfreq('D')`.",
                 UserWarning,
                 stacklevel=2,
             )
-            freq_str = 'h'
-        unit = _freq_to_timedelta_unit(freq_str)
+            unit = 'h'
+        else:
+            unit = _freq_to_timedelta_unit(freq)
+        dates = index
     else:
-        dates = pd.to_datetime(X[date_column]).to_numpy()
-        holiday_dates = pd.to_datetime(
-            X.loc[X[holiday_column].astype(bool), date_column]
-        ).to_numpy()
+        dates = pd.to_datetime(X[date_column])
+        freq = None
         unit = 'D'
+
+    if isinstance(dates.dtype, pd.DatetimeTZDtype):
+        dates = pd.DatetimeIndex(dates)
+        if unit == 'D' and not _is_utc_anchored_index(index=dates, freq=freq):
+            # NOTE: With dates in local calendar steps, the day of a daylight
+            # saving change has 23 or 25 hours and the elapsed time is not a
+            # whole number of days (it would be truncated). The days are
+            # counted between the local dates. With fixed UTC steps, the
+            # elapsed time is already a whole number of days.
+            dates = dates.tz_localize(None)
+        else:
+            # NOTE: The elapsed time is the same between the UTC dates. Numpy
+            # has no timezone-aware dtype: without this conversion, `to_numpy`
+            # returns an array of Timestamp objects, which is much slower.
+            dates = dates.tz_convert("UTC").tz_localize(None)
+
+    dates = dates.to_numpy()
+    holiday_dates = dates[X[holiday_column].astype(bool).to_numpy()]
 
     holiday_dates_sorted = np.sort(holiday_dates)
 

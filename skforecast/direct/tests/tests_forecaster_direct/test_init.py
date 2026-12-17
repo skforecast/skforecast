@@ -1,6 +1,7 @@
 # Unit test __init__ ForecasterDirect
 # ==============================================================================
 import re
+from unittest.mock import patch
 import pytest
 import numpy as np
 from sklearn.linear_model import LinearRegression
@@ -33,6 +34,41 @@ def test_init_ValueError_when_steps_is_less_than_1():
         f"`steps` argument must be greater than or equal to 1. Got {steps}."
     )
     with pytest.raises(ValueError, match = err_msg):
+        ForecasterDirect(
+            estimator=LinearRegression(), lags=2, steps=steps
+        )
+
+
+
+@pytest.mark.parametrize("steps",
+                         [np.int64(3), np.int32(3)],
+                         ids = lambda steps: f'steps: {type(steps).__name__}')
+def test_init_steps_accepts_numpy_integer(steps):
+    """
+    Test a numpy integer `steps` gives the same forecaster as a Python int.
+    """
+    forecaster = ForecasterDirect(
+        estimator=LinearRegression(), lags=2, steps=steps
+    )
+    expected = ForecasterDirect(
+        estimator=LinearRegression(), lags=2, steps=3
+    )
+
+    np.testing.assert_array_equal(forecaster.steps, expected.steps)
+    assert forecaster.max_step == expected.max_step
+    assert isinstance(forecaster.max_step, int)
+
+
+def test_init_TypeError_when_steps_is_numpy_bool():
+    """
+    Test TypeError is still raised when steps is a numpy bool.
+    """
+    steps = np.bool_(True)
+    err_msg = re.escape(
+        f"`steps` argument must be an int greater than or equal to 1. "
+        f"Got {type(steps)}."
+    )
+    with pytest.raises(TypeError, match = err_msg):
         ForecasterDirect(
             estimator=LinearRegression(), lags=2, steps=steps
         )
@@ -178,6 +214,34 @@ def test_init_TypeError_when_n_jobs_not_int_or_auto(n_jobs):
         ForecasterDirect(
             estimator=LinearRegression(), steps=2, lags=2, n_jobs=n_jobs
         )
+
+
+def test_init_ValueError_when_n_jobs_is_0():
+    """
+    Test ValueError is raised when `n_jobs` is 0, which joblib does not allow.
+    """
+    err_msg = re.escape("`n_jobs` must be a non-zero integer or 'auto'. Got 0.")
+    with pytest.raises(ValueError, match = err_msg):
+        ForecasterDirect(
+            estimator=LinearRegression(), steps=2, lags=2, n_jobs=0
+        )
+
+
+@pytest.mark.parametrize("n_jobs, expected",
+                         [(3, 3), (-1, 4), (-2, 3), (-10, 1)],
+                         ids = ['3', '-1', '-2', '-10'])
+def test_init_n_jobs_correctly_stored(n_jobs, expected):
+    """
+    Test that an integer `n_jobs` is stored as the number of jobs, with 4 CPUs
+    (`joblib.cpu_count` patched): a negative value follows the rule of joblib
+    (`-1` all the CPUs, `-2` all but one, at least 1).
+    """
+    with patch("joblib.cpu_count", return_value=4):
+        forecaster = ForecasterDirect(
+                         estimator=LinearRegression(), steps=2, lags=2, n_jobs=n_jobs
+                     )
+
+    assert forecaster.n_jobs == expected
 
 
 @pytest.mark.parametrize("categorical_features", 

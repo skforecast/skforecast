@@ -8,15 +8,15 @@ import warnings
 import pytest
 import numpy as np
 import pandas as pd
-from skforecast.exceptions import IgnoredArgumentWarning
+from skforecast.exceptions import MissingExogWarning
 from skforecast.foundation._adapters import TabPFNAdapter
 from skforecast.foundation._foundation_model import FoundationModel
 from skforecast.exceptions import LicenseWarning
 from .fixtures_adapters import (
     y, exog, y_wide, y_dict, exog_shared,
-    FakeTabPFNTSPipeline,
     prepare_fit_args, prepare_predict_args,
 )
+from .fixtures_tabpfn import FakeTabPFNTSPipeline
 
 
 # ==============================================================================
@@ -381,8 +381,9 @@ def test_TabPFNAdapter_predict_point_forecast_single_series():
 
 def test_TabPFNAdapter_predict_quantile_forecast_single_series():
     """
-    Test quantile forecast on a single series: returns (steps, n_quantiles)
-    shape, and quantile values match those defined in FakeTabPFNTSPipeline
+    Test quantile forecast on a single series: returns (steps, 1 + n_quantiles)
+    shape, with the point forecast first, and quantile values match those
+    defined in FakeTabPFNTSPipeline
     (each column value equals the quantile level).
     """
     steps = 6
@@ -405,9 +406,11 @@ def test_TabPFNAdapter_predict_quantile_forecast_single_series():
 
     assert set(predictions.keys()) == {"sales"}
     arr = predictions["sales"]
-    assert arr.shape == (steps, len(quantiles))
-    # FakeTabPFNTSPipeline returns q value itself for every step
-    for col_idx, q in enumerate(quantiles):
+    assert arr.shape == (steps, 1 + len(quantiles))
+    # The point forecast comes first; FakeTabPFNTSPipeline returns q value itself
+    # for every step in each quantile column
+    np.testing.assert_allclose(arr[:, 0], 0.5)
+    for col_idx, q in enumerate(quantiles, start=1):
         np.testing.assert_allclose(arr[:, col_idx], q)
 
 
@@ -422,8 +425,8 @@ def test_TabPFNAdapter_predict_quantile_forecast_single_series():
 def test_TabPFNAdapter_predict_point_forecast_multi_series(series_input):
     """
     Test point forecast on multi-series: returns a dict with one array per
-    series, each of shape (steps, 1) with value 0.0 (FakeTabPFNTSPipeline
-    target).
+    series, each of shape (steps, 1) with value 0.5 (FakeTabPFNTSPipeline
+    target with the default `point_estimate='median'`).
     """
     steps = 4
     adapter = TabPFNAdapter(
@@ -446,14 +449,15 @@ def test_TabPFNAdapter_predict_point_forecast_multi_series(series_input):
     for name in ["s1", "s2"]:
         assert predictions[name].shape == (steps, 1)
         np.testing.assert_array_almost_equal(
-            predictions[name][:, 0], np.full(steps, 0.0)
+            predictions[name][:, 0], np.full(steps, 0.5)
         )
 
 
 def test_TabPFNAdapter_predict_quantile_forecast_multi_series():
     """
     Test quantile forecast on multi-series: returns a dict with one array
-    per series, each of shape (steps, n_quantiles) with correct values.
+    per series, each of shape (steps, 1 + n_quantiles), with the point
+    forecast first, and correct values.
     """
     steps = 4
     quantiles = [0.1, 0.5, 0.9]
@@ -475,8 +479,9 @@ def test_TabPFNAdapter_predict_quantile_forecast_multi_series():
 
     assert set(predictions.keys()) == {"s1", "s2"}
     for name in ["s1", "s2"]:
-        assert predictions[name].shape == (steps, len(quantiles))
-        for col_idx, q in enumerate(quantiles):
+        assert predictions[name].shape == (steps, 1 + len(quantiles))
+        np.testing.assert_allclose(predictions[name][:, 0], 0.5)
+        for col_idx, q in enumerate(quantiles, start=1):
             np.testing.assert_allclose(predictions[name][:, col_idx], q)
 
 
@@ -544,7 +549,7 @@ def test_TabPFNAdapter_predict_past_only_exog_removed_by_FoundationModel(exog_co
         if exog_columns is not None else None
     )
 
-    with pytest.warns(IgnoredArgumentWarning, match="are ignored for series"):
+    with pytest.warns(MissingExogWarning, match="They are ignored"):
         model.predict(steps=steps, exog=future_exog)
 
     expected_exog_columns = exog_columns if exog_columns is not None else []
@@ -681,7 +686,7 @@ def test_TabPFNAdapter_predict_range_index_issues_warning_and_returns_arrays():
         )
 
     assert "ts" in predictions
-    assert predictions["ts"].shape == (steps, 1)
+    assert predictions["ts"].shape == (steps, 2)
 
 
 def test_TabPFNAdapter_predict_range_index_timestamps_are_datetime():
@@ -869,6 +874,39 @@ def test_TabPFNAdapter_registered_in_registry():
     assert cls is TabPFNAdapter
 
 
+@pytest.mark.parametrize(
+    "quantiles, expected_levels, expected_columns",
+    [
+        ([0, 0.5, 1], [0.0, 0.5, 1.0], ["level", "q_0", "q_0.5", "q_1"]),
+        (
+            [np.float32(0.1), np.float32(0.5), np.float32(0.9)],
+            [0.1, 0.5, 0.9],
+            ["level", "q_0.10000000149011612", "q_0.5", "q_0.8999999761581421"],
+        ),
+    ],
+    ids=["int", "numpy_float32"],
+)
+def test_TabPFNAdapter_predict_quantiles_int_or_numpy_through_FoundationModel(
+    quantiles, expected_levels, expected_columns
+):
+    """
+    Test that levels given as `int` or numpy scalars reach the backend, which
+    rejects any type other than `float` ("Quantiles must be a list of
+    floats"), as Python `float` when predicting through FoundationModel, and
+    that the output columns are named after the levels as given.
+    """
+    fake = FakeTabPFNTSPipeline()
+    model = FoundationModel("priorlabs/tabpfn-ts", model=fake)
+    model.fit(series=y)
+    result = model.predict(steps=3, quantiles=quantiles)
+
+    assert fake.last_quantiles == expected_levels
+    assert all(type(q) is float for q in fake.last_quantiles)
+    assert list(result.columns) == expected_columns
+    for q, level in zip(quantiles, expected_levels):
+        np.testing.assert_array_equal(result[f"q_{q}"].to_numpy(), [level] * 3)
+
+
 def test_TabPFNAdapter_used_by_FoundationModel():
     """
     Test that FoundationModel instantiates a TabPFNAdapter when given
@@ -877,3 +915,102 @@ def test_TabPFNAdapter_used_by_FoundationModel():
     from skforecast.foundation import FoundationModel
     fm = FoundationModel("priorlabs/tabpfn-ts")
     assert isinstance(fm.adapter, TabPFNAdapter)
+
+
+# Tests TabPFNAdapter with the checkpoint file in `model`
+# ==============================================================================
+def test_TabPFNAdapter_ValueError_when_model_location_cannot_be_used(tmp_path):
+    """
+    Test that TabPFNAdapter raises a ValueError when the checkpoint file
+    passed in `model` is used with `mode='client'` or `tabpfn_model_config`
+    also sets `model_path`, at construction and in set_params.
+    """
+    checkpoint = tmp_path / "tabpfn.ckpt"
+    checkpoint.write_bytes(b"")
+
+    err_msg = re.escape(
+        f"The checkpoint file passed in `model` ('{checkpoint}') can only be "
+        f"used with `mode='local'`: in `mode='client'` the model runs on the "
+        f"Prior Labs servers."
+    )
+    with pytest.raises(ValueError, match=err_msg):
+        TabPFNAdapter("priorlabs/tabpfn-ts", model=str(checkpoint), mode="client")
+    adapter = TabPFNAdapter("priorlabs/tabpfn-ts", model=str(checkpoint))
+    with pytest.raises(ValueError, match=err_msg):
+        adapter.set_params(mode="client")
+    assert adapter.mode == "local"
+
+    err_msg = re.escape(
+        f"The weights are loaded from the location passed in `model` "
+        f"('{checkpoint}'), so `tabpfn_model_config` cannot also set "
+        f"['model_path']. Remove them from `tabpfn_model_config`."
+    )
+    with pytest.raises(ValueError, match=err_msg):
+        TabPFNAdapter(
+            "priorlabs/tabpfn-ts",
+            model=str(checkpoint),
+            tabpfn_model_config={"model_path": "other.ckpt"},
+        )
+    with pytest.raises(ValueError, match=err_msg):
+        adapter.set_params(tabpfn_model_config={"model_path": "other.ckpt"})
+    assert adapter.tabpfn_model_config == {}
+
+
+def test_TabPFNAdapter_load_model_forwards_the_checkpoint_file_passed_in_model(
+    monkeypatch, tmp_path
+):
+    """
+    Test that _load_model forwards the checkpoint file passed in `model` to
+    the TabPFN regressor as `model_path`, keeping the rest of
+    `tabpfn_model_config` and without modifying it.
+    """
+    checkpoint = tmp_path / "tabpfn.ckpt"
+    checkpoint.write_bytes(b"")
+
+    class FakeTabPFNMode:
+        LOCAL = "local"
+        CLIENT = "client"
+
+    fake_module = types.ModuleType("tabpfn_time_series")
+    fake_module.TabPFNMode = FakeTabPFNMode
+    fake_module.TabPFNTSPipeline = FakeTabPFNTSPipeline
+    monkeypatch.setitem(sys.modules, "tabpfn_time_series", fake_module)
+
+    adapter = TabPFNAdapter(
+        "priorlabs/tabpfn-ts",
+        model=str(checkpoint),
+        tabpfn_model_config={"device": "cpu"},
+    )
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", category=LicenseWarning)
+        adapter._load_model()
+
+    assert adapter._model.tabpfn_model_config == {
+        "device": "cpu", "model_path": str(checkpoint)
+    }
+    assert adapter.tabpfn_model_config == {"device": "cpu"}
+
+
+def test_TabPFNAdapter_predict_FileNotFoundError_when_the_checkpoint_file_is_deleted(
+    tmp_path
+):
+    """
+    Test that predict checks that the checkpoint file passed in `model` still
+    exists before every call, also once the pipeline is loaded, since TabPFN
+    reads the file again in every call and would download the default
+    checkpoint to that path.
+    """
+    checkpoint = tmp_path / "tabpfn.ckpt"
+    checkpoint.write_bytes(b"")
+    adapter = TabPFNAdapter("priorlabs/tabpfn-ts", model=str(checkpoint))
+    adapter._model = FakeTabPFNTSPipeline()
+    adapter.fit(*prepare_fit_args(y))
+    checkpoint.unlink()
+
+    err_msg = re.escape(
+        f"The weights of TabPFNAdapter cannot be loaded: the path passed in "
+        f"`model`, '{checkpoint}', does not exist."
+    )
+    ctx, ctx_exog, future_exog = prepare_predict_args(adapter, steps=3)
+    with pytest.raises(FileNotFoundError, match=err_msg):
+        adapter.predict(3, ctx, ctx_exog, future_exog, None)

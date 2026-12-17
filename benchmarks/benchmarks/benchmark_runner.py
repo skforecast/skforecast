@@ -7,7 +7,6 @@
 
 import time
 import platform
-import joblib
 import os
 import hashlib
 import inspect
@@ -19,13 +18,74 @@ import lightgbm
 import skforecast
 
 
+RESULTS_FILENAME = 'benchmark.csv'
+
+# Columns that hold text: they are read as text whatever their values look
+# like. The type of the other columns is the one pandas infers, so a new text
+# column has to be added here (a version such as '2.10' would be read as 2.1).
+TEXT_COLUMNS = [
+    'run_id', 'forecaster_name', 'estimator_name', 'function_name',
+    'function_hash', 'method_name', 'python_version', 'skforecast_version',
+    'numpy_version', 'pandas_version', 'sklearn_version', 'lightgbm_version',
+    'platform', 'processor', 'cpu_model'
+]
+DATETIME_FORMAT = '%Y-%m-%d %H:%M:%S.%f'
+NA_REP = 'NaN'
+
+# Before pandas 3.1, `float_precision='round_trip'` is needed to read the
+# floats exactly as they were written. Since 3.1 that is the default and the
+# argument is deprecated.
+FLOAT_KWARGS = (
+    {'float_precision': 'round_trip'}
+    if tuple(int(part) for part in pd.__version__.split('.')[:2]) < (3, 1)
+    else {}
+)
+
+
+def read_results(result_file):
+    """
+    Read the results file (CSV) into a pandas DataFrame.
+
+    A missing value is stored as 'NaN'. An empty field is an empty string, not
+    a missing value (`platform.processor()` returns '' on Linux).
+    """
+    return pd.read_csv(
+        result_file,
+        dtype={col: str for col in TEXT_COLUMNS},
+        parse_dates=['datetime'],
+        date_format=DATETIME_FORMAT,
+        keep_default_na=False,
+        na_values=[NA_REP],
+        encoding='utf-8',
+        **FLOAT_KWARGS,
+    )
+
+
+def write_results(df, result_file):
+    """
+    Write the results to a CSV file.
+
+    The format is fixed (missing values, dates, line endings) so that reading
+    a file with `read_results` and writing it again gives the same bytes, on
+    any platform and with pandas 2 or 3: a new benchmark only adds a line.
+    """
+    df.to_csv(
+        result_file,
+        index=False,
+        na_rep=NA_REP,
+        date_format=DATETIME_FORMAT,
+        lineterminator='\n',
+        encoding='utf-8',
+    )
+
+
 class BenchmarkRunner:
     """"
     Class to run benchmarks on skforecast forecasters and save the results.
     """
     def __init__(self, output_dir="./benchmarks", repeat=10, warmup=0, run_id=None):
 
-        self.results_filename = "benchmark.joblib"
+        self.results_filename = RESULTS_FILENAME
         self.output_dir = output_dir
         self.repeat = repeat
         self.warmup = warmup
@@ -171,7 +231,7 @@ class BenchmarkRunner:
         result_file = os.path.join(self.output_dir, self.results_filename)
         df_new = pd.DataFrame([entry])
         if os.path.exists(result_file):
-            df_existing = joblib.load(result_file)
+            df_existing = read_results(result_file)
             if not allow_repeated_execution:
                 cols_to_ignore = [
                     'run_time_avg', 'run_time_median', 'run_time_p95', 
@@ -190,13 +250,13 @@ class BenchmarkRunner:
                     return df_existing
             
             df_combined = pd.concat([df_existing, df_new], ignore_index=True)
-            joblib.dump(df_combined, result_file)
+            write_results(df_combined, result_file)
             print(f"Appended new benchmark entry to existing file: {result_file}")
 
             return df_combined
         
         else:
-            joblib.dump(df_new, result_file)
+            write_results(df_new, result_file)
             print(f"Created new benchmark file: {result_file}")
 
             return df_new

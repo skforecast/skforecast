@@ -1,0 +1,9 @@
+case,window,model,context,exog,n_series,n_test,steps,mase,sql,seconds,memory_gb
+wiki_daily,pre,taharnbl/TS-ICL,default,False,40,168,14,0.7354041646606387,0.5999929040005083,163.83,10.55
+wiki_daily,post,taharnbl/TS-ICL,default,False,40,168,14,0.7612143097629881,0.6290297914998408,161.12,10.45
+temperature_daily,pre,taharnbl/TS-ICL,default,False,20,168,14,1.2132544471658568,0.9355423953873675,72.68,9.08
+temperature_daily,post,taharnbl/TS-ICL,default,False,20,168,14,1.3130959263072883,1.0215495681701816,72.96,8.45
+demand_spain_daily,pre,taharnbl/TS-ICL,default,False,1,168,14,0.5785064826817651,0.4574785283436914,4.05,2.33
+demand_spain_daily,post,taharnbl/TS-ICL,default,False,1,168,14,0.6412761446251606,0.49386352588971855,3.95,1.64
+temperature_hourly,pre,taharnbl/TS-ICL,default,False,10,672,24,1.649603237393008,1.2993831149892718,96.93,6.33
+temperature_hourly,post,taharnbl/TS-ICL,default,False,10,672,24,1.7222223174951174,1.3584920991809322,97.57,7.08

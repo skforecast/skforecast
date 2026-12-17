@@ -1,0 +1,11 @@
+case,window,model,context,exog,n_series,n_test,steps,mase,sql,seconds,memory_gb
+bike_sharing_hourly,,NX-AI/TiRex-2,default,True,1,672,24,0.4890737736301408,0.39325525606534545,5.67,1.45
+vic_electricity_daily,,NX-AI/TiRex-2,default,True,1,168,28,0.44706408561479166,0.3605594269081949,1.33,1.57
+bike_sharing_daily,,NX-AI/TiRex-2,default,True,1,168,28,1.1962213580508365,0.9628205966900031,1.5,1.63
+bdg2_buildings_energy,,NX-AI/TiRex-2,default,True,40,168,28,1.4476341860210458,1.1630853446347618,4.81,2.78
+h2o_exog_monthly,,NX-AI/TiRex-2,default,True,1,36,12,0.6208448980640981,0.4885394000334153,0.9,2.78
+bdg2_one_building,,NX-AI/TiRex-2,default,True,1,168,28,1.50989651306237,1.202877328633791,1.2,2.8
+m5_store_daily,,NX-AI/TiRex-2,default,True,1,168,28,0.5114685293922497,0.39489041753773435,1.24,2.73
+turbine_hourly,,NX-AI/TiRex-2,default,True,1,672,24,3.025139429209844,2.4127267465117206,4.49,2.75
+air_quality_pm25_hourly,,NX-AI/TiRex-2,default,True,1,672,24,2.655058487424279,2.0490569869022877,4.3,2.74
+m5_10_stores,,NX-AI/TiRex-2,default,True,10,168,28,0.6340753594651873,0.49331222439986844,2.02,2.8

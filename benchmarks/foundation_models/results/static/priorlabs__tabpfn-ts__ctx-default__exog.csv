@@ -1,0 +1,8 @@
+case,window,model,context,exog,n_series,n_test,steps,mase,sql,seconds,memory_gb
+vic_electricity_daily,,priorlabs/tabpfn-ts,default,True,1,168,28,0.25963513300997937,0.20075943580053665,17.48,3.45
+bike_sharing_daily,,priorlabs/tabpfn-ts,default,True,1,168,28,0.9590721416607054,0.7525359332508987,11.06,3.52
+bdg2_buildings_energy,,priorlabs/tabpfn-ts,default,True,40,168,28,1.5424157065041715,1.2221381673795169,393.29,4.25
+h2o_exog_monthly,,priorlabs/tabpfn-ts,default,True,1,36,12,0.3743669678869776,0.28546832519925974,2.97,3.79
+bdg2_one_building,,priorlabs/tabpfn-ts,default,True,1,168,28,1.8393135941042786,1.3564030985118931,9.99,4.28
+m5_store_daily,,priorlabs/tabpfn-ts,default,True,1,168,28,0.379145586429391,0.2998276479128786,20.38,5.19
+m5_10_stores,,priorlabs/tabpfn-ts,default,True,10,168,28,0.5849365770316356,0.4660857655993443,199.24,5.65

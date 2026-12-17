@@ -139,7 +139,7 @@ def test_set_params_returns_self():
     Test that set_params returns self for method chaining.
     """
     model = Arima()
-    result = model.set_params(order=(1, 1, 1), seasonal_order=(0, 1, 1))
+    result = model.set_params(order=(1, 1, 1), seasonal_order=(0, 1, 1), m=12)
     
     assert result is model
 
@@ -253,3 +253,70 @@ def test_set_params_to_auto_mode():
     
     assert model.is_auto is True
     assert model.estimator_name_ == "AutoArima()"
+
+
+def test_set_params_ValueError_when_the_new_orders_are_not_accepted():
+    """
+    Test that set_params raises the errors of the initialization, and leaves
+    the parameters as they were, when the new values would mix None with an
+    order that the automatic selection cannot keep.
+    """
+    model = Arima(order=(1, 0, 0), seasonal_order=(1, 1, 1), m=12)
+
+    msg = re.escape("`order=None` cannot be combined with `seasonal_order` = (1, 1, 1).")
+    with pytest.raises(ValueError, match=msg):
+        model.set_params(order=None)
+
+    assert model.order == (1, 0, 0)
+    assert model.seasonal_order == (1, 1, 1)
+    assert model.is_auto is False
+
+    model.set_params(order=None, seasonal_order=None)
+
+    assert model.is_auto is True
+
+    model = Arima(order=None)
+    msg = re.escape("but `m` = 12 indicates seasonal data.")
+    with pytest.raises(ValueError, match=msg):
+        model.set_params(m=12)
+
+    assert model.m == 1
+
+
+def test_set_params_ValueError_when_seasonal_order_is_not_zero_and_m_is_1():
+    """
+    Test that set_params validates the resulting `seasonal_order` and `m`: it
+    raises the error of the initialization, and leaves the parameters as they
+    were, when a non-zero `seasonal_order` is set with `m=1` or `m=1` is set
+    with a non-zero `seasonal_order`. Changing both at once to a valid
+    combination is accepted.
+    """
+    msg = re.escape("`seasonal_order` = (1, 0, 0) needs a seasonal period, but `m` = 1.")
+    model = Arima(order=(1, 0, 0))
+    with pytest.raises(ValueError, match=msg):
+        model.set_params(seasonal_order=(1, 0, 0))
+
+    assert model.seasonal_order == (0, 0, 0)
+    assert model.m == 1
+    assert model.estimator_name_ == "Arima(1,0,0)"
+
+    msg = re.escape("`seasonal_order` = (1, 1, 1) needs a seasonal period, but `m` = 1.")
+    model = Arima(order=(1, 0, 0), seasonal_order=(1, 1, 1), m=12)
+    with pytest.raises(ValueError, match=msg):
+        model.set_params(m=1)
+
+    assert model.seasonal_order == (1, 1, 1)
+    assert model.m == 12
+    assert model.estimator_name_ == "Arima(1,0,0)(1,1,1)[12]"
+
+    model.set_params(seasonal_order=(0, 0, 0), m=1)
+
+    assert model.seasonal_order == (0, 0, 0)
+    assert model.m == 1
+    assert model.estimator_name_ == "Arima(1,0,0)"
+
+    model.set_params(seasonal_order=(0, 1, 1), m=4)
+
+    assert model.seasonal_order == (0, 1, 1)
+    assert model.m == 4
+    assert model.estimator_name_ == "Arima(1,0,0)(0,1,1)[4]"

@@ -18,7 +18,7 @@ import pandas as pd
 import skforecast
 from skforecast.foundation import FoundationModel
 from skforecast.foundation._adapters import _ADAPTER_REGISTRY, _resolve_adapter
-from skforecast.foundation.tests.tests_foundation_models.fixtures_adapters import (
+from skforecast.foundation.tests.tests_foundation_models.fixtures_chronos import (
     FakePipeline,
 )
 
@@ -61,6 +61,7 @@ print("\n3. _resolve_adapter on ids reported by the per-adapter reviews")
 for model_id in [
     "Synthefy/Nori-Causal",
     "theforecastingcompany/t0-alpha-onnx-int8",
+    "theforecastingcompany/t0-gamma-onnx-fp16",
     "google/timesfm-2.5-200m-flax",
     "google/timesfm-2.5-200m-transformers",
     "google/timesfm-3.0-flax",

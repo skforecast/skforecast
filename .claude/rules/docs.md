@@ -19,11 +19,17 @@ It runs papermill and writes warning logs to `tools/docs/execute_notebooks/logs/
 
 `--check` executes nothing: it scans the saved outputs of every notebook in scope (excluded and slow ones included) in under a second, and exits with 1 if any has error outputs or unexecuted code cells (which would be published as missing or broken outputs), or if a `*_temp_exec.ipynb` file of a killed run is left under `docs/`.
 
+The runner shortens the paths of the machine that ran each notebook, which would be published: the `Location` of the skforecast warning panels (`skforecast/utils/utils.py:4425`, or `notebook cell:32` for a warning that points to the code of a cell), the paths of the warnings printed to stderr and the paths in the papermill metadata. `--check` also exits with 1 if a notebook has such paths, for example one run and saved by hand in Jupyter or VS Code: fix it with `python tools/docs/execute_notebooks/local_paths.py docs/user_guides/<notebook>.ipynb` (path from the repository root), which executes nothing. An absolute path that no rule shortens (for example, a file of the standard library) is listed, the runner flags its notebook as "needs review", and it needs a new rule in `local_paths.py`.
+
 The kernel runs from the notebook's folder, where the repo is not on the path: if the environment has a regular (non-editable) install of skforecast, the notebook silently runs that version instead of the repo code. The runner reports it in its header (`Kernel skf`, with a warning when it is not the repo code); to check it by hand, run `cd docs/user_guides && python -c "import skforecast; print(skforecast.__file__)"`. If it points to `site-packages`, run `pip install -e .` or prefix the command with `PYTHONPATH=<repo root>`.
 
 ## Page titles and descriptions
 
 Every page has a search engine title and meta description in `tools/docs/hooks/page_meta.yml`, keyed by its path in `docs/` (notebooks cannot carry front matter). When you add, rename or remove a page, update its entry and run `python tools/docs/hooks/page_meta.py`, which checks the coverage and the rules written at the top of the YAML (title length, description of 120 to 160 characters, unique texts, no en or em dashes, no double quotes or angle brackets). CI runs it on pull requests that touch the docs.
+
+## Page weight
+
+Googlebot only reads the first 2 MB of the HTML of a page; the text after that point is not indexed. The hook `tools/docs/hooks/page_weight.py` writes the figures of the notebooks to files (`assets/notebook-images/` of the built site) instead of inside the HTML, and `mkdocs build` warns about every page over 1.8 MB. When a page is reported, the weight is not in its figures: look for Plotly outputs (their data goes in inline scripts), large HTML tables, or an API page with many objects. A page whose weight is accepted goes in `NOT_REPORTED` of the hook, with the reason.
 
 ## Keep user guides simple
 

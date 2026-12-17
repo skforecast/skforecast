@@ -6,31 +6,44 @@
 
 from __future__ import annotations
 from typing import Any
-import html
+import copy
 import sys
 import warnings
 import numpy as np
 import pandas as pd
+from sklearn.base import clone
 
 from .. import __version__
-from ._adapters import _resolve_adapter
+from ._adapters import _resolve_adapter, _check_model_repo
 from ..exceptions import (
     IgnoredArgumentWarning,
     InputTypeWarning,
+    MissingExogWarning,
     MissingValuesWarning,
+    SaveLoadSkforecastWarning,
 )
 from ._utils import (
+    _is_local_path,
     check_preprocess_series_foundation,
     group_series_by_exog_signature,
     align_context_exog,
+    align_exog_dtypes,
     drop_past_only_exog,
+    check_past_only_exog_names,
+    _check_past_only_exog_type,
+    _get_past_only_exog_names,
     _extract_exog_columns,
     _left_pad_context,
+    _get_adapter_columns,
+    _set_eval_mode,
 )
 from ..utils import (
     check_preprocess_exog_multiseries,
     align_series_and_exog_multiseries,
     expand_index,
+    _find_stack_level,
+    _escape_control_chars,
+    _escape_html,
     get_style_repr_html,
 )
 
@@ -39,9 +52,10 @@ class FoundationModel:
     """
     Scikit-learn compatible interface for foundation time-series models.
 
-    Currently supports Amazon Chronos-2, Google TimesFM 2.5 and 3.0, Salesforce
-    Moirai-2, TabICLv2, TabPFN-TS, TFC-T0, Synthefy Nori, EDF Lab TS-ICL,
-    Mistral AI Timestral and NX-AI TiRex-2.
+    Currently supports Amazon Chronos-2 and Chronos-3, Google TimesFM 2.5 and
+    3.0, Salesforce Moirai 2.0, TabICLv2, TabPFN-TS, T0, Synthefy Nori, EDF
+    Lab TS-ICL, Mistral AI Timestral, NX-AI TiRex-2, H2O.ai TimeH2O, YHat Labs
+    ChakraTS and Continuous Intelligence ci-proto.
     For full skforecast ecosystem integration (backtesting, model selection, etc.)
     use `ForecasterFoundation` instead.
 
@@ -49,13 +63,23 @@ class FoundationModel:
     ----------
     model_id : str
         HuggingFace model ID. The adapter is resolved automatically from
-        the `model_id` prefix. Available model IDs:
+        the `model_id` prefix. Repositories that share a prefix but whose
+        weights the adapter cannot load (such as ONNX or Flax exports) raise
+        a `ValueError` that gives the reason. Available model IDs:
 
         Amazon Chronos-2 (supports `exog`):
 
         - `'amazon/chronos-2'`
         - `'autogluon/chronos-2-small'`
         - `'autogluon/chronos-2-synth'`
+
+        Amazon Chronos-3 (supports `exog`):
+
+        - `'amazon/chronos-3-tiny'`
+        - `'amazon/chronos-3-mini'`
+        - `'amazon/chronos-3-small'`
+        - `'amazon/chronos-3-base'`
+        - `'amazon/chronos-3-large'`
 
         Google TimesFM 2.5 (does not support `exog`):
 
@@ -65,7 +89,7 @@ class FoundationModel:
 
         - `'google/timesfm-3.0-pytorch'`
 
-        Salesforce Moirai-2 (does not support `exog`):
+        Salesforce Moirai 2.0 (does not support `exog`):
 
         - `'Salesforce/moirai-2.0-R-small'`
 
@@ -102,7 +126,76 @@ class FoundationModel:
 
         - `'NX-AI/TiRex-2'`
 
+        H2O.ai TimeH2O (supports `exog`; the tiny checkpoint ignores it):
+
+        - `'h2oai/timeh2o-v1'`
+        - `'h2oai/timeh2o-v1-tiny'`
+
+        YHat Labs ChakraTS (supports `exog`):
+
+        - `'yhatlabs/ChakraTS-OS-10M'`
+
+        Continuous Intelligence ci-proto (supports `exog`):
+
+        - `'ContinuousIntelligence/ci-proto'`
+
         See References for links to model documentation and model cards.
+    model : object, str, pathlib.Path, default None
+        Backend object already loaded by the user (for example a fine-tuned
+        model), used instead of loading the weights of `model_id`. Its type
+        depends on the adapter (for example `BaseChronosPipeline` for
+        Chronos-2): see the documentation of the adapter class. If `None`,
+        the adapter loads its weights on the first `predict`; these weights
+        are not saved with the forecaster (`save_forecaster`, pickle) nor
+        copied by `copy.deepcopy`, and are loaded again on the first
+        `predict` after loading or copying. `model` is not a
+        parameter of `get_params`: copies made with `sklearn.base.clone`
+        (such as the estimator of `ForecasterFoundation` and the copies of
+        the hyperparameter search) share the same object, without copying
+        the weights, and its PyTorch module (the object itself or its
+        `model` attribute) is set to evaluation mode before predicting.
+        `copy.deepcopy` also shares the object with the copy. A
+        `set_params` call that resets the backend discards it with a
+        warning. The object is not saved with the forecaster
+        (`save_forecaster`, pickle), which issues a
+        `SaveLoadSkforecastWarning` when it is saved and when it is loaded:
+        after loading, `predict` raises an error until the model is passed
+        again with `set_model`. Keyword-only argument.
+
+        A `str` or `pathlib.Path` is the location of the weights to load
+        instead of those of `model_id`: a local folder or checkpoint file,
+        or a Hugging Face repository (`'owner/name'`). The adapter loads them
+        on the first `predict`, and the locations it accepts are listed in
+        the documentation of the adapter class. `model_id` still selects the
+        adapter and the license, so the weights must have its architecture
+        (for example, a fine-tuned copy of `model_id`). A local path must
+        exist and is stored as an absolute path; remote URLs (`s3://`,
+        `hf://`) are not supported. The location, not the weights, is saved
+        with the forecaster and passed to its copies; `set_params` discards
+        it, with a warning, only when `model_id` changes.
+        **Changed in version 0.28.0:** the copies share the backend object
+        passed in `model` (before, they loaded the weights of `model_id`),
+        and Chronos-2 and Moirai 2.0 take that object in `model` instead of
+        `pipeline` and `module`, which are deprecated. The weights loaded by
+        the adapter are no longer saved with the forecaster, and neither is
+        the object passed in `model`, which `copy.deepcopy` shares instead of
+        copying. `model` also accepts the location of the weights.
+    past_only_exog : str, list, default None
+        Names of the exogenous variables whose future values are not known
+        in advance (past-only covariates), for example a sensor reading or
+        the sales of a competitor. Only their historical values are used:
+        `predict` removes these columns from the future `exog`, so the
+        same `exog` can hold every column, as it does in backtesting. If
+        `None`, every exogenous variable is expected to have future values.
+        Keyword-only argument.
+
+        Each name must be a column of the historical exog of at least one
+        series: otherwise `fit`, and `predict` when `context` is passed
+        (with `check_inputs=True`), raise a `ValueError`. If the adapter
+        cannot use past-only covariates
+        (`supports_past_only_covariates=False`), the declared columns are
+        not used and an `IgnoredArgumentWarning` is issued.
+        **New in version 0.28.0**
     **kwargs :
         Additional keyword arguments forwarded to the underlying adapter.
         Valid keys depend on the model selected by `model_id`. See the
@@ -115,13 +208,17 @@ class FoundationModel:
           default 8192), `device_map` (str, default `'auto'`),
           `torch_dtype` (object, default None), `predict_kwargs` (dict,
           default None), `cross_learning` (bool, default False).
+        - **Amazon Chronos-3** (`Chronos3Adapter`): `context_length` (int,
+          default 32768), `device_map` (str, default `'auto'`),
+          `torch_dtype` (object, default None), `predict_kwargs` (dict,
+          default None), `cross_learning` (bool, default False).
         - **Google TimesFM 2.5** (`TimesFM25Adapter`): `context_length` (int,
           default 512), `max_horizon` (int, default 512),
           `forecast_config_kwargs` (dict, default None).
         - **Google TimesFM 3.0** (`TimesFM3Adapter`): `context_length` (int,
           default 2048), `device` (str, default `'auto'`), `predict_kwargs`
           (dict, default None).
-        - **Salesforce Moirai-2** (`MoiraiAdapter`): `context_length` (int,
+        - **Salesforce Moirai 2.0** (`MoiraiAdapter`): `context_length` (int,
           default 2048), `device` (str, default `'auto'`).
         - **TabICLv2** (`TabICLAdapter`): `context_length` (int, default
           4096), `point_estimate` (str, default `'mean'`), `tabicl_config`
@@ -142,7 +239,7 @@ class FoundationModel:
           `add_calendar_features` (bool, default True), `n_fourier_terms`
           (int, default 2), `nori_config` (dict, default None).
         - **EDF Lab TS-ICL** (`TSICLAdapter`): `checkpoint_version` (str,
-          default `'tsicl-v1.ckpt'`), `context_length` (int, default 4096),
+          default `'tsicl-v2.ckpt'`), `context_length` (int, default 4096),
           `device` (str, default `'auto'`), `allow_auto_download` (bool,
           default True).
         - **Mistral AI Timestral** (`TimestralAdapter`): `context_length`
@@ -151,6 +248,15 @@ class FoundationModel:
         - **NX-AI TiRex-2** (`TiRex2Adapter`): `context_length` (int, default
           2048), `device` (str, default `'auto'`), `predict_kwargs` (dict,
           default None).
+        - **H2O.ai TimeH2O** (`TimeH2OAdapter`): `context_length` (int,
+          default 16384), `device` (str, default `'auto'`), `batch_size`
+          (int, default 64), `predict_kwargs` (dict, default None).
+        - **YHat Labs ChakraTS** (`ChakraTSAdapter`): `context_length` (int,
+          default 32768), `device` (str, default `'auto'`), `predict_kwargs`
+          (dict, default None).
+        - **Continuous Intelligence ci-proto** (`CIprotoAdapter`):
+          `context_length` (int, default 16384), `device` (str, default
+          `'auto'`), `revision` (str, default None).
 
     Attributes
     ----------
@@ -160,6 +266,9 @@ class FoundationModel:
         `ChronosAdapter` for `autogluon/chronos-*` models.
     model_id : str
         HuggingFace model ID. Mirrors `adapter.model_id`.
+    past_only_exog : str, list, None
+        Names of the exogenous variables declared as past-only
+        covariates, as passed by the user.
     context_ : dict[str, pandas Series]
         Per-series dict of pandas Series containing the last `context_length`
         observations from the training data, stored during `fit`. Mirrors
@@ -177,8 +286,8 @@ class FoundationModel:
     supports_past_only_covariates : bool
         Whether the underlying adapter uses historical exog columns that
         have no future values as past-only covariates. If `False`, such
-        columns are ignored at predict time and an `IgnoredArgumentWarning`
-        is issued.
+        columns are ignored at predict time. The columns that are not
+        known in advance are declared in `past_only_exog`.
     supports_heterogeneous_covariates : bool
         Whether the underlying adapter can forecast series with different
         exog columns in the same backend call. If `False`, series are
@@ -236,7 +345,8 @@ class FoundationModel:
     - `device_map` (plus `torch_dtype`), HuggingFace `from_pretrained`
       style: Chronos, T0.
     - `device` string, resolved internally to a concrete accelerator:
-      Moirai, TS-ICL, TimesFM 3.0, Timestral, TiRex-2.
+      Moirai, TS-ICL, TimesFM 3.0, Timestral, TiRex-2, TimeH2O, ChakraTS
+      (whose `'auto'` lets `yhatmodels` choose the device), ci-proto.
     - Through the backend configuration dict: TabICL (`tabicl_config`),
       TabPFN (`tabpfn_model_config`), Nori (`nori_config`).
     - No device parameter: TimesFM 2.5, which relies on its backend's own
@@ -304,16 +414,52 @@ class FoundationModel:
     .. [20] NX-AI TiRex-2 - HuggingFace model card.
             https://huggingface.co/NX-AI/TiRex-2
 
+    .. [21] H2O.ai TimeH2O - HuggingFace model card.
+            https://huggingface.co/h2oai/timeh2o-v1
+
+    .. [22] H2O.ai h2ofm - PyPI project.
+            https://pypi.org/project/h2ofm/
+
+    .. [23] YHat Labs yhatmodels - GitHub repository.
+            https://github.com/yhatlabs/yhatmodels
+
+    .. [24] YHat Labs ChakraTS-OS-10M - HuggingFace model card.
+            https://huggingface.co/yhatlabs/ChakraTS-OS-10M
+
+    .. [25] Continuous Intelligence ci - GitHub repository.
+            https://github.com/continuousintelligence/ci
+
+    .. [26] Continuous Intelligence ci-proto - HuggingFace model card.
+            https://huggingface.co/ContinuousIntelligence/ci-proto
+
     """
+
+    # NOTE: Class-level defaults, so that models saved with a version without
+    # `past_only_exog`, `_user_model` or `_user_model_type` still have the
+    # attributes when they are loaded.
+    past_only_exog = None
+    _user_model = None
+    _user_model_type = None
 
     def __init__(
         self,
         model_id: str,
+        *,
+        model: object | None = None,
+        past_only_exog: str | list[str] | None = None,
         **kwargs: Any,
     ) -> None:
 
+        _check_past_only_exog_type(past_only_exog)
+
         adapter_cls                    = _resolve_adapter(model_id)
-        self.adapter                   = adapter_cls(model_id=model_id, **kwargs)
+        self.adapter                   = adapter_cls(model_id=model_id, model=model, **kwargs)
+        if self._model_path is not None and not _is_local_path(self._model_path):
+            _check_model_repo(self._model_path, adapter_cls)
+
+        self._user_model               = self.adapter._model
+        self._user_model_type          = None
+        self.past_only_exog            = past_only_exog
         self.index_type_               = None
         self.index_freq_               = None
         self.context_range_            = None
@@ -327,6 +473,110 @@ class FoundationModel:
         self.fit_date                  = None
         self.skforecast_version        = __version__
         self.python_version            = sys.version.split(" ")[0]
+
+        self._warn_past_only_exog_not_supported(stacklevel=3)
+
+    def _warn_past_only_exog_not_supported(self, stacklevel: int) -> None:
+        """
+        Warn if `past_only_exog` declares columns and the adapter cannot use
+        past-only covariates.
+
+        Parameters
+        ----------
+        stacklevel : int
+            Stack level of the warning.
+
+        Returns
+        -------
+        None
+
+        """
+
+        past_only_exog_names = _get_past_only_exog_names(self.past_only_exog)
+        if past_only_exog_names and not self.adapter.supports_past_only_covariates:
+            warnings.warn(
+                f"{type(self.adapter).__name__} does not use past-only "
+                f"covariates. The columns declared in `past_only_exog`, "
+                f"{past_only_exog_names}, are not used.",
+                IgnoredArgumentWarning,
+                stacklevel=stacklevel,
+            )
+
+    def _get_user_model(self) -> Any:
+        """
+        Backend object passed by the user in `model`, if the adapter still
+        uses it.
+
+        Returns
+        -------
+        user_model : object, None
+            The object passed in `model`, or `None` if no object was passed
+            or the adapter has discarded it (for example, `set_params`
+            changed a parameter that resets the backend). Once discarded, the
+            reference is dropped so the object is not kept in memory.
+
+        """
+
+        if self._user_model is not None and self.adapter._model is not self._user_model:
+            self._user_model = None
+
+        return self._user_model
+
+    def _get_model_arg(self) -> Any:
+        """
+        Value of `model` that reproduces the backend of this object: the
+        object passed by the user, if the adapter still uses it, or the
+        location of the weights passed in `model`.
+
+        Returns
+        -------
+        model : object, str, None
+            The object passed in `model`, the location of the weights (an
+            absolute local path or a Hugging Face repository id), or `None`
+            if nothing was passed or `set_params` discarded it.
+
+        """
+
+        user_model = self._get_user_model()
+        if user_model is not None:
+            return user_model
+
+        return self._model_path
+
+    def _check_model_restored(self) -> None:
+        """
+        Raise an error if this object was loaded without the backend object
+        that the user had passed in `model` and it has not been passed again
+        with `set_model`.
+
+        Returns
+        -------
+        None
+
+        """
+
+        if self._user_model_type is not None:
+            raise ValueError(
+                f"The model passed in `model` ({self._user_model_type}) was "
+                f"not saved, so this FoundationModel cannot predict. Pass it "
+                f"again with `set_model(model)` (`forecaster.set_model(model)` "
+                f"in a ForecasterFoundation), or call `set_model(None)` to use "
+                f"the weights of `model_id`."
+            )
+
+    @property
+    def _model_path(self) -> str | None:
+        """
+        Location of the weights passed in `model`.
+
+        Returns
+        -------
+        model_path : str, None
+            Absolute local path or Hugging Face repository id passed in
+            `model`, or `None` if `model` was not a location or `set_params`
+            discarded it. Mirrors `adapter._model_path`.
+        """
+        return self.adapter._model_path
 
     @property
     def model_id(self) -> str:
@@ -392,7 +642,7 @@ class FoundationModel:
         -------
         allow_exog : bool
             `True` if the adapter accepts and uses `exog`; `False` if it
-            ignores covariates (e.g. TimesFM 2.5, Moirai-2).
+            ignores covariates (e.g. TimesFM 2.5, Moirai 2.0).
         """
         return self.adapter.allow_exog
 
@@ -407,11 +657,13 @@ class FoundationModel:
         supports_past_only_covariates : bool
             `True` if a column present in the historical exog but absent
             from the future `exog` is used as a past-only covariate
-            (Chronos-2, TS-ICL, TimesFM 3.0, Timestral, TiRex-2). `False`
-            if the adapter only uses covariates that also have future values,
-            in which case such columns are ignored and an
-            `IgnoredArgumentWarning` is issued at predict time (TabICL,
-            TabPFN-TS, TFC-T0, Nori).
+            (Chronos-2, Chronos-3, TS-ICL, TimesFM 3.0, Timestral, TiRex-2,
+            ChakraTS, ci-proto). `False` if the adapter only uses covariates
+            that also have future values, in which case such columns are
+            ignored (TabICL, TabPFN-TS, T0, Nori, TimeH2O). In both cases, a
+            historical column that is neither in the future `exog` nor
+            declared in `past_only_exog` issues a `MissingExogWarning` at
+            predict time.
         """
         return self.adapter.supports_past_only_covariates
 
@@ -425,11 +677,12 @@ class FoundationModel:
         -------
         supports_heterogeneous_covariates : bool
             `True` if the backend accepts, in one call, series whose exog
-            columns differ (TabPFN-TS, Nori, TiRex-2, and the adapters that
-            ignore exog). `False` if every series in a call must have the
-            same columns (Chronos-2, TS-ICL, TabICL, TimesFM 3.0, TFC-T0,
-            Timestral); in that case `predict` groups the series by their
-            exog columns and calls the adapter once per group.
+            columns differ (TabPFN-TS, Nori, TiRex-2, TimeH2O, ChakraTS,
+            ci-proto, and the adapters that ignore exog). `False` if every
+            series in a call must have the same columns (Chronos-2,
+            Chronos-3, TS-ICL, TabICL, TimesFM 3.0, T0, Timestral); in
+            that case `predict` groups the series by their exog columns and
+            calls the adapter once per group.
         """
         return self.adapter.supports_heterogeneous_covariates
 
@@ -468,15 +721,20 @@ class FoundationModel:
 
         params = {
             param_name: param_value
-            for param_name, param_value in self.adapter.get_params().items()
+            for param_name, param_value in self.get_params().items()
             if param_name != "model_id"
         }
+        model_path = self._model_path
+        weights_info = (
+            f"Model weights: {model_path} \n" if model_path is not None else ""
+        )
 
         info = (
             f"{'=' * len(type(self).__name__)} \n"
             f"{type(self).__name__} \n"
             f"{'=' * len(type(self).__name__)} \n"
             f"Model ID: {self.model_id} \n"
+            f"{weights_info}"
             f"Context length: {self.context_length} \n"
             f"Model parameters: {params} \n"
             f"Creation date: {self.creation_date} \n"
@@ -485,7 +743,7 @@ class FoundationModel:
             f"Python version: {self.python_version} \n"
         )
 
-        return info
+        return _escape_control_chars(info)
 
     def _repr_html_(self) -> str:
         """
@@ -496,10 +754,15 @@ class FoundationModel:
         style, unique_id = get_style_repr_html(self.is_fitted)
 
         params_html = "".join(
-            f"<li><strong>{html.escape(str(param_name))}:</strong> "
-            f"{html.escape(str(param_value))}</li>"
-            for param_name, param_value in self.adapter.get_params().items()
+            f"<li><strong>{_escape_html(param_name)}:</strong> "
+            f"{_escape_html(param_value)}</li>"
+            for param_name, param_value in self.get_params().items()
             if param_name != "model_id"
+        )
+        model_path = self._model_path
+        weights_html = (
+            f"<li><strong>Model weights:</strong> {_escape_html(model_path)}</li>"
+            if model_path is not None else ""
         )
 
         content = f"""
@@ -508,12 +771,13 @@ class FoundationModel:
             <details open>
                 <summary>General Information</summary>
                 <ul>
-                    <li><strong>Model ID:</strong> {self.model_id}</li>
-                    <li><strong>Context length:</strong> {self.context_length}</li>
-                    <li><strong>Creation date:</strong> {self.creation_date}</li>
-                    <li><strong>Last fit date:</strong> {self.fit_date}</li>
-                    <li><strong>Skforecast version:</strong> {self.skforecast_version}</li>
-                    <li><strong>Python version:</strong> {self.python_version}</li>
+                    <li><strong>Model ID:</strong> {_escape_html(self.model_id)}</li>
+                    {weights_html}
+                    <li><strong>Context length:</strong> {_escape_html(self.context_length)}</li>
+                    <li><strong>Creation date:</strong> {_escape_html(self.creation_date)}</li>
+                    <li><strong>Last fit date:</strong> {_escape_html(self.fit_date)}</li>
+                    <li><strong>Skforecast version:</strong> {_escape_html(self.skforecast_version)}</li>
+                    <li><strong>Python version:</strong> {_escape_html(self.python_version)}</li>
                 </ul>
             </details>
             <details>
@@ -646,7 +910,10 @@ class FoundationModel:
         exog : pandas Series, pandas DataFrame, dict, default None
             Historical exogenous variables aligned to `series`. If the adapter
             does not support exogenous variables (`allow_exog=False`), `exog`
-            is ignored and an `IgnoredArgumentWarning` is issued.
+            is ignored and an `IgnoredArgumentWarning` is issued. It must
+            include the columns declared in `past_only_exog`: a declared
+            name that is not a column of the exog of any series raises a
+            `ValueError`.
 
             - If `pandas Series` or `pandas DataFrame`: broadcast to all
             series.
@@ -677,6 +944,9 @@ class FoundationModel:
         self.exog_names_in_per_series_  = None
         self.exog_type_in_              = None
         self.fit_date                   = None
+        self.adapter.context_           = None
+        self.adapter.context_exog_      = None
+        self.adapter.is_fitted          = False
         
         context, series_indexes, series_names_in_, context_exog, exog_names_in_ = (
             self._check_preprocess_context(
@@ -684,6 +954,9 @@ class FoundationModel:
                 exog   = exog,
             )
         )
+
+        if self.allow_exog:
+            check_past_only_exog_names(self.past_only_exog, context_exog)
 
         self.adapter.fit(
             context      = context,
@@ -808,7 +1081,10 @@ class FoundationModel:
         2. **Broadcast / dict normalisation**: flat Series or DataFrame is
         broadcast to every series; a dict is filled with `None` for
         missing keys; `None` input produces an all-None dict.
-        3. **Temporal alignment**: each per-series exog is aligned to the
+        3. **Past-only columns**: the columns declared in `past_only_exog`
+        are removed, since they have no future values for the model. A
+        series whose columns are all declared gets `None`.
+        4. **Temporal alignment**: each per-series exog is aligned to the
         forecast horizon using the resolved context. For `DatetimeIndex`
         data, exog is reindexed to the exact expected range (NaN-filling
         gaps). For other index types a length check and optional
@@ -846,8 +1122,9 @@ class FoundationModel:
         exog_aligned : dict
             Per-series dict with exactly the keys in `series_names_in`. Each
             non-None value is a pandas DataFrame with exactly `steps` rows
-            aligned to the forecast horizon. Series inputs are coerced to
-            single-column DataFrames.
+            aligned to the forecast horizon, without the columns declared in
+            `past_only_exog`. Series inputs are coerced to single-column
+            DataFrames. The objects passed by the user are not modified.
 
         Notes
         -----
@@ -881,6 +1158,8 @@ class FoundationModel:
         is_datetime_ctx = isinstance(first_ctx.index, pd.DatetimeIndex)
         freq = first_ctx.index.freq if is_datetime_ctx else first_ctx.index.step
 
+        past_only_exog_names = set(_get_past_only_exog_names(self.past_only_exog))
+
         # Align each series' exog to its forecast horizon
         exog_aligned = {}
         nan_filled_series = []
@@ -892,6 +1171,23 @@ class FoundationModel:
 
             if isinstance(series_exog, pd.Series):
                 series_exog = series_exog.to_frame()
+
+            # Columns declared as past-only covariates have no future values
+            # for the model: they are removed before anything else, so that
+            # a single exog with every column can be passed.
+            if past_only_exog_names:
+                cols_to_keep = [
+                    i for i, col in enumerate(series_exog.columns)
+                    if col not in past_only_exog_names
+                ]
+                if not cols_to_keep:
+                    exog_aligned[series_name] = None
+                    continue
+                if len(cols_to_keep) < series_exog.shape[1]:
+                    # NOTE: `take` is about 4 times faster than `drop` or
+                    # a selection by name, and this runs once per series
+                    # in every fold of a backtesting.
+                    series_exog = series_exog.take(cols_to_keep, axis=1)
 
             ctx = context[series_name]
             ref_end = ctx.index[-1]
@@ -971,11 +1267,15 @@ class FoundationModel:
         -----
         A `ValueError` is raised if any series has a future `exog` column
         with no historical values in its `context_exog`: no adapter can use a
-        covariate without history. A column present in the history but absent
-        from the future `exog` is a past-only covariate; adapters with
-        `supports_past_only_covariates=False` cannot use it, so an
-        `IgnoredArgumentWarning` is issued for them. This method only
-        validates and warns: `predict` removes those columns afterwards.
+        covariate without history. A column present in the history, absent
+        from the future `exog` and not declared in `past_only_exog` may be
+        a forgotten column, so a `MissingExogWarning` is issued for every
+        adapter. Its text says what happens to the column: it is treated
+        as a past-only covariate, or ignored by the adapters with
+        `supports_past_only_covariates=False`. It lists the columns of the
+        first 5 series and the number of remaining series. This method only
+        validates and warns: `predict` removes the ignored columns
+        afterwards.
         Column names are compared as sets, so order does not matter.
 
         Only predict-time inputs are compared (never `fit` metadata), so the
@@ -984,8 +1284,9 @@ class FoundationModel:
 
         """
 
+        past_only_exog_names = set(_get_past_only_exog_names(self.past_only_exog))
         missing_history_by_series: dict[str, list] = {}
-        ignored_past_cols_by_series: dict[str, list] = {}
+        missing_future_by_series: dict[str, list] = {}
         for series_name in series_names_in:
             historical_cols = (
                 _extract_exog_columns(context_exog.get(series_name))
@@ -1002,10 +1303,11 @@ class FoundationModel:
                     future_without_history
                 )
 
-            # Historical columns that do not exist in the future context
-            past_without_future = historical_cols - future_cols
-            if past_without_future and not self.adapter.supports_past_only_covariates:
-                ignored_past_cols_by_series[series_name] = sorted(past_without_future)
+            # Historical columns that are not declared as past-only and
+            # have no future values
+            past_without_future = historical_cols - future_cols - past_only_exog_names
+            if past_without_future:
+                missing_future_by_series[series_name] = sorted(past_without_future)
 
         if missing_history_by_series:
             raise ValueError(
@@ -1016,14 +1318,73 @@ class FoundationModel:
                 f"when using `context`)."
             )
 
-        if ignored_past_cols_by_series:
+        if missing_future_by_series:
+            if self.adapter.supports_past_only_covariates:
+                effect = "They are treated as past-only covariates."
+            else:
+                effect = (
+                    f"They are ignored: {type(self.adapter).__name__} only "
+                    f"uses covariates that also have future values."
+                )
+            # NOTE: Only the first series are listed, so that the message
+            # stays readable when many series lack the same columns.
+            max_series = 5
+            n_more = len(missing_future_by_series) - max_series
+            series_repr = str(
+                dict(list(missing_future_by_series.items())[:max_series])
+            )
+            if n_more > 0:
+                series_repr += f" and {n_more} more"
             warnings.warn(
-                f"{type(self.adapter).__name__} only uses covariates that "
-                f"also have future values. Historical exog columns without "
-                f"future values are ignored for series {ignored_past_cols_by_series}.",
-                IgnoredArgumentWarning,
+                f"`exog` has no future values for historical exog columns "
+                f"of series {series_repr}. {effect} Pass their "
+                f"future values in `exog` or, if they are not known in "
+                f"advance, declare the columns in `past_only_exog`.",
+                MissingExogWarning,
                 stacklevel=3,
             )
+
+    def _check_adapter_output(
+        self,
+        predictions: dict[str, np.ndarray],
+        series_names: list[str],
+        steps: int,
+        n_columns: int,
+    ) -> None:
+        """
+        Check that the adapter returns, for every series of the call, a 2-D
+        array of shape `(steps, n_columns)`. The columns are read by position,
+        so without this check an array with an extra column (an adapter that
+        returns the point forecast with the quantiles and does not declare
+        `point_forecast_source = "same_call"`) would give wrong values
+        without an error.
+
+        Parameters
+        ----------
+        predictions : dict
+            Output of the adapter's `predict`, one array per series.
+        series_names : list
+            Series sent to the adapter in the call.
+        steps : int
+            Number of steps ahead to forecast.
+        n_columns : int
+            Number of columns expected from the adapter.
+
+        Returns
+        -------
+        None
+
+        """
+
+        for series_name in series_names:
+            array = predictions.get(series_name)
+            shape = getattr(array, "shape", None)
+            if shape != (steps, n_columns):
+                raise ValueError(
+                    f"{type(self.adapter).__name__}.predict must return a 2-D "
+                    f"array of shape ({steps}, {n_columns}) for series "
+                    f"'{series_name}'. Got shape {shape}."
+                )
 
     def predict(
         self,
@@ -1044,6 +1405,8 @@ class FoundationModel:
         ) = None,
         quantiles: list[float] | tuple[float, ...] | None = None,
         check_inputs: bool = True,
+        *,
+        include_point: bool = False,
     ) -> pd.DataFrame:
         """
         Predict n steps ahead.
@@ -1064,23 +1427,37 @@ class FoundationModel:
         context_exog : pandas Series, pandas DataFrame, dict, default None
             Historical exog corresponding to `context`.
         exog : pandas Series, pandas DataFrame, dict, default None
-            Future known exogenous variables for the forecast horizon.
+            Future known exogenous variables for the forecast horizon. The
+            columns declared in `past_only_exog` are not needed: if
+            present, they are removed.
 
             - If `pandas Series` or `pandas DataFrame`: broadcast to all
             series.
             - If `dict`: per-series exogenous variables.
         quantiles : list, tuple, default None
             Quantile levels to return, e.g. `[0.1, 0.5, 0.9]`. If `None`,
-            returns a point forecast (median).
+            returns the point forecast of the adapter: the median, except in
+            the adapters with a `point_estimate` parameter (TabICL, TabPFN-TS
+            and Nori), where it is the estimate selected there. The levels
+            are passed to the adapter as Python `float` (a numpy scalar
+            through its decimal value, so `numpy.float32(0.1)` is sent as
+            `0.1`); the output columns are named after the levels as given.
         check_inputs : bool, default True
             If `True`, the `context` and `context_exog` inputs are validated
             and normalized via `_check_preprocess_context` and the columns
-            of `exog` are validated against `context_exog`. If `False`,
-            `context` must already be a `dict[str, pandas Series]` and
-            `context_exog` must be a `dict[str, pandas DataFrame | None]`
-            or `None`; `context_exog` and `exog` are still aligned to the
-            context and to the forecast horizon. This argument is created
-            for internal use and is not recommended to be changed.
+            of `exog` (names and dtypes) are validated against `context_exog`.
+            If `False`, `context` must already be a `dict[str, pandas Series]`
+            and `context_exog` must be a `dict[str, pandas DataFrame | None]` or
+            `None`; `context_exog` and `exog` are still aligned to the context
+            and to the forecast horizon. This argument is created for internal
+            use and is not recommended to be changed.
+        include_point : bool, default False
+            If `True` and `quantiles` is not `None`, the `pred` column, the
+            same point forecast returned with `quantiles=None`, is returned
+            before the quantile columns. It is obtained as the adapter
+            declares in `point_forecast_source`. Ignored when `quantiles` is
+            `None`. This argument is created for internal use and is not
+            recommended to be changed.
 
         Returns
         -------
@@ -1088,10 +1465,11 @@ class FoundationModel:
             Value of predictions. The DataFrame includes the following columns:
 
             - level: Name of the series.
-            - pred: Predicted values (point forecast, median).
+            - pred: Predicted values (point forecast of the adapter).
 
             If `quantiles` is not `None`, the `pred` column is replaced by
-            one column per quantile level (e.g., `q_0.1`, `q_0.5`, `q_0.9`).
+            one column per quantile level (e.g., `q_0.1`, `q_0.5`, `q_0.9`),
+            preceded by `pred` when `include_point=True`.
 
         Notes
         -----
@@ -1111,16 +1489,22 @@ class FoundationModel:
         provided `context` and `context_exog` (if provided) are used for
         prediction.
 
-        When the adapter supports exogenous variables, the columns of the
-        future `exog` are validated per series against the historical exog
-        used as context. A future column with no historical values raises a
-        `ValueError`. A historical column with no future values is a
-        past-only covariate: it is used as such when
-        `supports_past_only_covariates` is `True`. Otherwise it is removed
-        from the historical exog before calling the adapter, so the
-        prediction is the same as without that column, and an
-        `IgnoredArgumentWarning` is issued (the warning, like the rest of
-        the column validation, only with `check_inputs=True`).
+        When the adapter supports exogenous variables, the columns declared
+        in `past_only_exog` are removed from the future `exog` (the object
+        passed is not modified) and the remaining ones are validated per
+        series against the historical exog used as context. A future column
+        with no historical values raises a `ValueError`. A historical
+        column with no future values is a past-only covariate: it is passed
+        to the adapter as such when `supports_past_only_covariates` is
+        `True`. Otherwise it is removed from the historical exog before
+        calling the adapter, so the prediction is the same as without that
+        column. If the column is not declared in `past_only_exog`, a
+        `MissingExogWarning` is issued, since its future values may have
+        been forgotten (the warning, like the rest of the column
+        validation, only with `check_inputs=True`). When `context` is
+        passed, a name declared in `past_only_exog` that is not a column of
+        the `context_exog` of any series raises a `ValueError`, also only
+        with `check_inputs=True`.
 
         Before calling the adapter, the historical exog of each series is
         aligned to the index of its context and the future `exog` to its
@@ -1128,8 +1512,15 @@ class FoundationModel:
         with a `MissingValuesWarning`). Each series keeps its own exog
         columns. When `supports_heterogeneous_covariates` is `False`, the
         series are grouped by their exog columns (past-only and future) and
-        the adapter is called once per group, so the prediction of a series
-        never depends on the exog columns of the other series. When the
+        the adapter is called once per group, so a series is never forecast
+        with the exog columns of another series. This does not make its
+        forecast identical to the one obtained when it is predicted alone:
+        the numerical result of a backend can change slightly with the series
+        that share the call (floating point rounding, larger with reduced
+        precision, for example on a GPU), and some backends share information
+        between the series of a call by design (for example, Chronos-2 with
+        `cross_learning=True`), in which case the exog columns of the other
+        series decide which ones share the call. When the
         adapter declares `max_series_per_call` (backends whose cost per
         series, or memory, grows with the size of the batch), each group is
         split into consecutive chunks of at most that many series, and the
@@ -1140,7 +1531,36 @@ class FoundationModel:
         series. The index of the predictions is built from the unpadded
         context.
 
+        A series whose context has no observed value (the observations used
+        as context, the last `context_length` at most, are all NaN) is not
+        sent to the adapter: its rows are returned with NaN in every
+        prediction column and a `MissingValuesWarning` names it (the first
+        5 series and the number of the remaining ones). Its future `exog` is
+        neither aligned nor validated. If none of the series to predict has
+        observed values in its context, a `ValueError` is raised. This
+        applies after the `levels` filter and on every path, also with
+        `check_inputs=False`.
+
+        An exog column of `True` and `False` values is passed to the adapter
+        as float (1.0, 0.0 and NaN) when it has missing values. This happens
+        when a timestamp is missing from the exog of a series: the row is
+        filled with NaN and, since a `bool` column cannot hold NaN, pandas
+        turns it into an `object` column, which adapters do not read as
+        numeric. The cast applies to any `object` column that holds only
+        booleans and missing values, in the history and in the future of
+        that series, also with `check_inputs=False`. `object` columns with
+        any other content (text, numbers, mixed values) are not modified.
+
+        Each exog column must be of the same kind in the historical exog and
+        in the future `exog` of a series: numeric (or boolean) in both, or
+        non-numeric (text, categories) in both. Otherwise a `ValueError` is
+        raised, since adapters use the history and the future of a covariate
+        as a single variable. A `category` column counts as numeric if its
+        categories are. This is only checked with `check_inputs=True`.
+
         """
+
+        self._check_model_restored()
 
         if not self.is_fitted and context is None:
             raise ValueError(
@@ -1159,6 +1579,10 @@ class FoundationModel:
                 raise TypeError(
                     "`quantiles` must be a `list` or `tuple`. For example, quantiles "
                     "0.1, 0.5, and 0.9 should be as `quantiles = [0.1, 0.5, 0.9]`."
+                )
+            if len(quantiles) == 0:
+                raise ValueError(
+                    "`quantiles` must contain at least one quantile level."
                 )
             for q in quantiles:
                 if not 0.0 <= q <= 1.0:
@@ -1183,6 +1607,8 @@ class FoundationModel:
                 series = context,
                 exog   = context_exog,
             )
+            if self.allow_exog:
+                check_past_only_exog_names(self.past_only_exog, context_exog)
         else:
             if not context:
                 raise ValueError("`context` cannot be an empty dictionary.")
@@ -1207,6 +1633,51 @@ class FoundationModel:
                     series_name: context_exog.get(series_name)
                     for series_name in requested_levels
                 }
+
+        # Series without observed values in their context are not sent to the
+        # adapter: a model has nothing to forecast from, and what a backend
+        # returns for an all-NaN input is arbitrary. Their rows are returned
+        # with NaN. The check comes after the `levels` filter, so a series
+        # that is not requested does not warn, and before the exog block, so
+        # their future exog is neither aligned nor validated.
+        series_names_out = series_names_in
+        series_without_obs = [
+            series_name
+            for series_name in series_names_in
+            if context[series_name].count() == 0
+        ]
+        if series_without_obs:
+            if len(series_without_obs) == len(series_names_in):
+                raise ValueError(
+                    f"None of the series to predict has observed values in its "
+                    f"context: the observations used as context (the last "
+                    f"`context_length`={self.context_length} at most) are all "
+                    f"NaN. Use a larger `context_length` or impute the series."
+                )
+            # NOTE: Only the first series are listed, so that the message
+            # stays readable with many series. The NaN rows of the output
+            # identify all of them.
+            max_series = 5
+            n_more = len(series_without_obs) - max_series
+            series_repr = str(series_without_obs[:max_series])
+            if n_more > 0:
+                series_repr += f" and {n_more} more"
+            warnings.warn(
+                f"Series {series_repr} have no observed values in their "
+                f"context: the observations used as context (the last "
+                f"`context_length`={self.context_length} at most) are all NaN. "
+                f"They are not sent to the model and their predictions are NaN. "
+                f"Use a larger `context_length`, impute them or exclude them "
+                f"with `levels`.",
+                MissingValuesWarning,
+                stacklevel=_find_stack_level(),
+            )
+            series_without_obs = set(series_without_obs)
+            series_names_in = [
+                series_name
+                for series_name in series_names_in
+                if series_name not in series_without_obs
+            ]
 
         # Future exog
         if not self.allow_exog:
@@ -1241,6 +1712,18 @@ class FoundationModel:
                        exog            = exog,
                        series_names_in = series_names_in,
                    )
+            # A boolean column that a reindex has turned into `object`, here
+            # or before reaching `predict` (`fit`, backtesting), is cast to
+            # float on every path: adapters tell the numeric covariates from
+            # the categorical ones by their dtype. On the user-facing path,
+            # a column that is numeric only in the history or only in the
+            # future of a series is an error.
+            context_exog, exog = align_exog_dtypes(
+                                     context_exog    = context_exog,
+                                     exog            = exog,
+                                     series_names_in = series_names_in,
+                                     check_dtypes    = check_inputs,
+                                 )
             if check_inputs:
                 self._check_exog_columns(
                     context_exog    = context_exog,
@@ -1297,7 +1780,26 @@ class FoundationModel:
                 for start in range(0, len(series_names_group), chunk_size)
             )
 
-        # Adapter returns dict[str, np.ndarray] with shape (steps, n_q)
+        # With `include_point`, the point forecast is the one returned with
+        # `quantiles=None`, obtained as the adapter declares in
+        # `point_forecast_source`.
+        point_forecast_source = self.adapter.point_forecast_source
+        include_point = include_point and quantiles is not None
+        adapter_quantiles, n_expected, output_idx = _get_adapter_columns(
+                                                        quantiles             = quantiles,
+                                                        point_forecast_source = point_forecast_source,
+                                                        include_point         = include_point,
+                                                    )
+        extra_point_call = include_point and point_forecast_source == "extra_call"
+
+        # A model loaded by the user (e.g. after fine-tuning) may be in
+        # training mode. A backend loaded by the adapter is already in
+        # evaluation mode.
+        user_model = self._get_user_model()
+        if user_model is not None:
+            _set_eval_mode(user_model)
+
+        # Adapter returns dict[str, np.ndarray] with shape (steps, n_expected)
         raw_predictions: dict[str, np.ndarray] = {}
         for series_names_call in series_calls:
             call_context = {
@@ -1318,27 +1820,64 @@ class FoundationModel:
                                                       context      = call_context,
                                                       context_exog = call_context_exog,
                                                   )
-            raw_predictions.update(
-                self.adapter.predict(
-                    steps        = steps,
-                    context      = call_context,
-                    context_exog = call_context_exog,
-                    exog         = (
-                        {
-                            series_name: exog[series_name]
-                            for series_name in series_names_call
-                        }
-                        if exog is not None else None
-                    ),
-                    quantiles    = quantiles,
-                )
+            call_exog = (
+                {
+                    series_name: exog[series_name]
+                    for series_name in series_names_call
+                }
+                if exog is not None else None
             )
+            call_predictions = self.adapter.predict(
+                                   steps        = steps,
+                                   context      = call_context,
+                                   context_exog = call_context_exog,
+                                   exog         = call_exog,
+                                   quantiles    = adapter_quantiles,
+                               )
+            self._check_adapter_output(
+                predictions  = call_predictions,
+                series_names = series_names_call,
+                steps        = steps,
+                n_columns    = n_expected,
+            )
+            call_predictions = {
+                series_name: call_predictions[series_name][:, output_idx]
+                for series_name in series_names_call
+            }
+            if extra_point_call:
+                # The backend returns either the point forecast or the
+                # quantiles in one call. The warnings of the second call are
+                # recorded and discarded, since the adapter issues the same
+                # ones in both calls, but the filters are not changed, so a
+                # filter set to "error" still raises.
+                with warnings.catch_warnings(record=True):
+                    point_predictions = self.adapter.predict(
+                                            steps        = steps,
+                                            context      = call_context,
+                                            context_exog = call_context_exog,
+                                            exog         = call_exog,
+                                            quantiles    = None,
+                                        )
+                self._check_adapter_output(
+                    predictions  = point_predictions,
+                    series_names = series_names_call,
+                    steps        = steps,
+                    n_columns    = 1,
+                )
+                call_predictions = {
+                    series_name: np.column_stack(
+                        [point_predictions[series_name], call_predictions[series_name]]
+                    )
+                    for series_name in series_names_call
+                }
+            raw_predictions.update(call_predictions)
 
-        # Build long-format DataFrame from raw predictions
-        n_series = len(series_names_in)
+        # Build long-format DataFrame from raw predictions, with every
+        # requested series: those not sent to the adapter keep their rows.
+        n_series = len(series_names_out)
         per_series_indices = [
             expand_index(context[series_name].index, steps=steps)
-            for series_name in series_names_in
+            for series_name in series_names_out
         ]
 
         if n_series == 1:
@@ -1352,16 +1891,21 @@ class FoundationModel:
                 if isinstance(per_series_indices[0], pd.DatetimeIndex)
                 else pd.Index(idx_arr)
             )
-        level_col = np.tile(series_names_in, steps)
+        level_col = np.tile(series_names_out, steps)
 
         col_names = ["pred"] if quantiles is None else [f"q_{q}" for q in quantiles]
+        if include_point:
+            col_names = ["pred"] + col_names
         n_cols = len(col_names)
         # Pre-allocate (steps, n_series, n_cols), fill per series, then reshape
         # to step-major (steps*n_series, n_cols), one allocation instead of one
         # per quantile, and the ravel order matches level_col / long_index.
         pred_matrix = np.empty((steps, n_series, n_cols), dtype=np.float64)
-        for i, series_name in enumerate(series_names_in):
-            pred_matrix[:, i, :] = raw_predictions[series_name]
+        for i, series_name in enumerate(series_names_out):
+            if series_name in series_without_obs:
+                pred_matrix[:, i, :] = np.nan
+            else:
+                pred_matrix[:, i, :] = raw_predictions[series_name]
         pred_matrix = pred_matrix.reshape(steps * n_series, n_cols)
         predictions: dict[str, np.ndarray] = {"level": level_col}
         for j, col in enumerate(col_names):
@@ -1383,21 +1927,219 @@ class FoundationModel:
         Returns
         -------
         params : dict
-            Parameter names mapped to their current values.
+            Parameter names mapped to their current values: the parameters
+            of the underlying adapter and `past_only_exog`.
 
         Notes
         -----
         Required so that `sklearn.base.clone` can create an unfitted copy of
         this object. `clone` is invoked when a `ForecasterFoundation` is
         constructed (in its `__init__`) and by `deepcopy_forecaster` during
-        model selection and hyperparameter search. The pre-loaded pipeline is
-        intentionally excluded so that clones are created without copying heavy
-        model weights; the pipeline is reloaded lazily on the first `predict`
-        call.
-        
+        model selection and hyperparameter search. The backend object passed
+        in `model` is not a parameter: `clone` passes the same object to the
+        copy (see `__sklearn_clone__`), so the weights are not copied. The
+        same applies to the location of the weights passed in `model`.
+
         """
 
-        return self.adapter.get_params()
+        return {**self.adapter.get_params(), "past_only_exog": self.past_only_exog}
+
+    def __sklearn_clone__(self) -> FoundationModel:
+        """
+        Create an unfitted copy with the same parameters (used by
+        `sklearn.base.clone`).
+
+        Returns
+        -------
+        model : FoundationModel
+            Unfitted copy of the model.
+
+        Notes
+        -----
+        `past_only_exog` is assigned after the copy is created, so that the
+        warning of the constructor for adapters that cannot use past-only
+        covariates is not issued again for every copy.
+
+        The backend object passed by the user in `model` (for example, a
+        fine-tuned model) is shared with the copy, not copied, as long as the
+        adapter still uses it. A backend loaded lazily by the adapter is not
+        passed: the copy loads its own weights on its first `predict`, from
+        the location passed in `model` if there is one.
+
+        The copy of an object loaded without the backend object that the
+        user had passed in `model` cannot predict either, until that object
+        is passed again with `set_model`.
+
+        """
+
+        adapter_params = {
+            param_name: clone(param_value, safe=False)
+            for param_name, param_value in self.adapter.get_params().items()
+        }
+        model = type(self)(**adapter_params, model=self._get_model_arg())
+        model.past_only_exog = clone(self.past_only_exog, safe=False)
+        model._user_model_type = self._user_model_type
+
+        return model
+
+    def _state_without_backend(self) -> dict:
+        """
+        Attributes of the object without its backend: neither the one loaded
+        by the adapter nor the object passed by the user in `model`.
+
+        Returns
+        -------
+        state : dict
+            Copy of the attributes of the object with `_user_model` set to
+            `None`. If the adapter holds a backend, the adapter is replaced
+            by a shallow copy with `_model` set to `None`.
+
+        """
+
+        state = self.__dict__.copy()
+        state["_user_model"] = None
+        if self.adapter._model is not None:
+            adapter = copy.copy(self.adapter)
+            adapter._model = None
+            state["adapter"] = adapter
+
+        return state
+
+    def __getstate__(self) -> dict:
+        """
+        Return the state to pickle, without the backend.
+
+        Returns
+        -------
+        state : dict
+            Attributes of the object without the backend (see
+            `_state_without_backend`). If the backend is the object passed by
+            the user in `model`, its type is stored in `_user_model_type`.
+
+        Notes
+        -----
+        The object keeps its backend and predicts without loading the weights
+        again. The weights loaded by the adapter are loaded again on the
+        first `predict` after loading; if `model` is the location of the
+        weights, the location is kept and they are loaded from it. The
+        backend object passed by the user in `model` cannot be loaded again:
+        a `SaveLoadSkforecastWarning` is issued, and the object loaded from
+        this state raises an error in `predict` until the model is passed
+        again with `set_model`.
+        `copy.copy` and `copy.deepcopy` do not use this state (see
+        `__copy__` and `__deepcopy__`).
+
+        """
+
+        user_model = self._get_user_model()
+        state = self._state_without_backend()
+        if user_model is not None:
+            state["_user_model_type"] = (
+                f"{type(user_model).__module__}.{type(user_model).__qualname__}"
+            )
+
+        if state.get("_user_model_type") is not None:
+            warnings.warn(
+                f"The model passed in `model` of FoundationModel "
+                f"({state['_user_model_type']}) is not saved with it. After "
+                f"loading, pass the model again with `set_model` before "
+                f"predicting. To save it, write the model to disk (for "
+                f"example with its `save_pretrained` method) and pass that "
+                f"location in `model`: the location is saved and the weights "
+                f"are loaded from it.",
+                SaveLoadSkforecastWarning
+            )
+
+        return state
+
+    def __setstate__(self, state: dict) -> None:
+        """
+        Restore the state of a pickled object.
+
+        Parameters
+        ----------
+        state : dict
+            Attributes of the object, as returned by `__getstate__`.
+
+        Returns
+        -------
+        None
+
+        Notes
+        -----
+        If the object was saved without the backend object that the user had
+        passed in `model`, a `SaveLoadSkforecastWarning` is issued.
+
+        """
+
+        # NOTE: A backend saved with skforecast 0.27 (`_pipeline` of Chronos-2
+        # and `_module` of Moirai 2.0, which their adapters move to `_model`)
+        # comes without `_user_model`, so it cannot be told apart from one
+        # loaded by the adapter and is treated as such: it is used after
+        # loading, and it is not saved again.
+        self.__dict__.update(state)
+
+        if self._user_model_type is not None:
+            warnings.warn(
+                f"This FoundationModel was saved without the model passed in "
+                f"`model` ({self._user_model_type}). Before predicting, pass "
+                f"the model again with `set_model`, or the location of its "
+                f"weights if they were written to disk: `predict` raises an "
+                f"error until then.",
+                SaveLoadSkforecastWarning
+            )
+
+    def __deepcopy__(self, memo: dict) -> FoundationModel:
+        """
+        Create a deep copy that shares the backend object passed by the user
+        in `model`, as `sklearn.base.clone` does.
+
+        Parameters
+        ----------
+        memo : dict
+            Objects already copied by `copy.deepcopy`.
+
+        Returns
+        -------
+        model : FoundationModel
+            Copy of the object, with the same parameters and context.
+
+        Notes
+        -----
+        The weights are never copied. The backend object passed by the user
+        in `model` is assigned to the copy once the rest of the state is
+        copied, so any other reference to it in the object being copied
+        follows the usual rules of `copy.deepcopy`. A backend loaded by the
+        adapter is left out: the copy loads its own weights on its first
+        `predict`.
+
+        """
+
+        user_model = self._get_user_model()
+        model = type(self).__new__(type(self))
+        memo[id(self)] = model
+        model.__dict__.update(copy.deepcopy(self._state_without_backend(), memo))
+        if user_model is not None:
+            model._user_model = user_model
+            model.adapter._model = user_model
+
+        return model
+
+    def __copy__(self) -> FoundationModel:
+        """
+        Create a shallow copy, which shares the adapter and its backend.
+
+        Returns
+        -------
+        model : FoundationModel
+            New object with the same attributes.
+
+        """
+
+        model = type(self).__new__(type(self))
+        model.__dict__.update(self.__dict__)
+
+        return model
 
     def set_params(self, **params) -> FoundationModel:
         """
@@ -1408,16 +2150,28 @@ class FoundationModel:
         Parameters
         ----------
         **params :
-            Estimator parameters forwarded to the underlying adapter's
-            `set_params`. Use `model_id` to change the model ID; the adapter
-            class is fixed at construction, so a `model_id` served by a
-            different adapter (or by none) raises a `ValueError`. All other
-            keys are adapter-specific.
+            Estimator parameters. `past_only_exog` is set in the
+            FoundationModel; the rest are forwarded to the underlying
+            adapter's `set_params`. Use `model_id` to change the model ID;
+            the adapter class is fixed at construction, so a `model_id`
+            served by a different adapter (or by none) raises a
+            `ValueError`. All other keys are adapter-specific.
 
         Returns
         -------
         self : FoundationModel
             The same object with updated parameters.
+
+        Notes
+        -----
+        A parameter that is part of the loaded backend (for example
+        `model_id`, the device or the dtype, depending on the adapter) resets
+        it. If the backend is the object passed by the user in `model`, it
+        is discarded with an `IgnoredArgumentWarning`, and the adapter loads
+        the weights of `model_id` on the next call to `predict`. If `model`
+        is the location of the weights, the adapter loads them again from
+        it, except when `model_id` changes: the location is then discarded
+        with the same warning.
 
         """
 
@@ -1432,15 +2186,43 @@ class FoundationModel:
                     f"model family."
                 )
 
-        try:
-            self.adapter.set_params(**params)
-        except ValueError as exc:
-            adapter_name = type(self.adapter).__name__
-            message = str(exc).replace(
-                f"Invalid parameter(s) for {adapter_name}:",
-                "Invalid parameter(s) for FoundationModel:",
+        invalid_params = set(params) - set(self.get_params())
+        if invalid_params:
+            raise ValueError(
+                f"Invalid parameter(s) for FoundationModel: "
+                f"{sorted(invalid_params)}. Valid parameters are: "
+                f"{sorted(self.get_params())}."
             )
-            raise ValueError(message) from exc
+
+        adapter_params = {
+            param_name: param_value
+            for param_name, param_value in params.items()
+            if param_name != "past_only_exog"
+        }
+        if "past_only_exog" in params:
+            _check_past_only_exog_type(params["past_only_exog"])
+
+        model_arg = self._get_model_arg()
+        self.adapter.set_params(**adapter_params)
+        if model_arg is not None and self._get_model_arg() is None:
+            warnings.warn(
+                f"Setting {sorted(adapter_params)} resets the backend of "
+                f"{type(self.adapter).__name__}: the model passed in `model` "
+                f"has been discarded, and the adapter will load its own "
+                f"weights on the next call to `predict`. To keep using that "
+                f"model, create a new FoundationModel with `model` and the "
+                f"new parameters.",
+                IgnoredArgumentWarning,
+                stacklevel=_find_stack_level(),
+            )
+
+        if "past_only_exog" in params:
+            past_only_exog_changes = _get_past_only_exog_names(
+                params["past_only_exog"]
+            ) != _get_past_only_exog_names(self.past_only_exog)
+            self.past_only_exog = params["past_only_exog"]
+            if past_only_exog_changes:
+                self._warn_past_only_exog_not_supported(stacklevel=3)
 
         self.index_type_               = None
         self.index_freq_               = None
@@ -1455,5 +2237,57 @@ class FoundationModel:
         self.adapter.context_          = None
         self.adapter.context_exog_     = None
         self.adapter.is_fitted         = False
+
+        return self
+
+    def set_model(self, model: object | None) -> FoundationModel:
+        """
+        Set the backend object, or the location of the weights, that the
+        adapter uses, as the `model` argument of the constructor does. The
+        parameters and the context stored by `fit` are kept, so a fitted
+        FoundationModel stays fitted.
+
+        Use it to pass again the model of a FoundationModel that was saved
+        with a backend object in `model`: that object is not saved, and
+        `predict` raises an error until it is passed again.
+
+        Parameters
+        ----------
+        model : object, str, pathlib.Path, None
+            Backend object already loaded by the user, location of the
+            weights (a local folder or checkpoint file, or a Hugging Face
+            repository), or `None` to let the adapter load the weights of
+            `model_id`. See the `model` argument of the constructor.
+
+        Returns
+        -------
+        self : FoundationModel
+            The same object with the new model.
+
+        Notes
+        -----
+        The adapter is created again with its current parameters and the new
+        `model`, so the backend in use, and what the adapter derived from it,
+        is discarded. A location is validated as in the constructor: a local
+        path that does not exist raises a `FileNotFoundError`, and a
+        repository of another adapter, or a location together with a
+        parameter that also selects the weights, raises a `ValueError`. In
+        that case the object is left unchanged.
+
+        Copies made before (`sklearn.base.clone`, `copy.deepcopy`) keep the
+        model they had.
+
+        **New in version 0.28.0**
+
+        """
+
+        adapter = type(self)(**self.adapter.get_params(), model=model).adapter
+        adapter.context_      = self.adapter.context_
+        adapter.context_exog_ = self.adapter.context_exog_
+        adapter.is_fitted     = self.adapter.is_fitted
+
+        self.adapter          = adapter
+        self._user_model      = adapter._model
+        self._user_model_type = None
 
         return self

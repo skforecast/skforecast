@@ -71,7 +71,7 @@ Amat Rodrigo, J., & Escobar Ortiz, J. skforecast [Computer software]. https://do
 
 The citation metadata is in [CITATION.cff](https://github.com/skforecast/skforecast/blob/main/CITATION.cff), which GitHub also offers through its "Cite this repository" button.
 
-skforecast is used in 70+ scientific publications: [see them on Google Scholar](https://scholar.google.com/scholar?q=%22skforecast%22).
+skforecast is used in 110+ scientific publications: [see them on Google Scholar](https://scholar.google.com/scholar?q=%22skforecast%22).
 
 
 ## License

@@ -30,8 +30,10 @@ from ..exceptions import (
     ResidualsUsageWarning,
     UnknownLevelWarning
 )
+from ..utils import _pandas_compat as compat
 from ..utils import (
     _all_samples_removed_message,
+    _exog_to_numpy,
     _filter_nan_train_X_y,
     _date_range_from_index,
     initialize_lags,
@@ -44,6 +46,7 @@ from ..utils import (
     check_preprocess_exog_multiseries,
     align_series_and_exog_multiseries,
     _series_too_short_multiseries,
+    _split_long_format,
     prepare_levels_multiseries,
     preprocess_levels_self_last_window_multiseries,
     get_exog_dtypes,
@@ -54,7 +57,9 @@ from ..utils import (
     check_interval,
     configure_estimator_categorical_features,
     cast_catboost_categorical_columns_dataframe,
+    _category_columns_to_values,
     _get_catboost_cat_feature_indices,
+    _is_fitted_catboost,
     _copy_rows_to_check,
     _check_in_place_fit,
     estimator_has_native_nan_support,
@@ -63,6 +68,8 @@ from ..utils import (
     transform_numpy,
     transform_dataframe,
     manage_warnings,
+    _escape_control_chars,
+    _escape_html,
     get_style_repr_html,
     set_cpu_gpu_device,
     _build_predict_function,
@@ -129,12 +136,24 @@ class ForecasterRecursiveMultiSeries(ForecasterBase):
     categorical_features : str, list, default 'auto'
         Specifies which exogenous variables should be treated as categorical
         features. Categorical features are encoded using an `OrdinalEncoder`
-        internally managed by the forecaster.
+        internally managed by the forecaster. If the estimator supports
+        categorical features natively (LightGBM, CatBoost, XGBoost and
+        scikit-learn HistGradientBoosting), it is also configured to treat
+        them as categorical. This is not done when the estimator is a
+        scikit-learn Pipeline, since its previous steps may transform the
+        columns: the categorical features reach its last step with their
+        ordinal encoding, as numeric columns.
 
         - If `'auto'`: after applying `transformer_exog`, any column with a
         non-numeric dtype is treated as categorical.
         - If `list`: a list of column names to be treated as categorical.
         - If `None`: no categorical encoding is applied internally.
+
+        An exogenous variable of dtype `category` that is not treated as
+        categorical (`None`, or a list without it) is passed to the estimator
+        with its values, not with its category codes, both in `fit` and in
+        `predict`, so its categories must be numbers (integers with `None`).
+        A warning is issued.
         **New in version 0.22.0**
     weight_func : Callable, dict, default None
         Function that defines the individual weights for each sample based on the
@@ -741,7 +760,7 @@ class ForecasterRecursiveMultiSeries(ForecasterBase):
             f"Forecaster id: {self.forecaster_id} \n"
         )
 
-        return info
+        return _escape_control_chars(info)
 
     def _repr_html_(self) -> str:
         """
@@ -773,23 +792,23 @@ class ForecasterRecursiveMultiSeries(ForecasterBase):
             <details open>
                 <summary>General Information</summary>
                 <ul>
-                    <li><strong>Estimator:</strong> {type(self.estimator).__name__}</li>
-                    <li><strong>Lags:</strong> {self.lags}</li>
-                    <li><strong>Window features:</strong> {self.window_features_names}</li>
-                    <li><strong>Calendar features:</strong> {self.calendar_features_names}</li>
-                    <li><strong>Window size:</strong> {self.window_size}</li>
-                    <li><strong>Series encoding:</strong> {self.encoding}</li>
-                    <li><strong>Exogenous included:</strong> {self.exog_in_}</li>
-                    <li><strong>Categorical features:</strong> {self.categorical_features}</li>
-                    <li><strong>Weight function included:</strong> {self.weight_func is not None}</li>
-                    <li><strong>Series weights:</strong> {self.series_weights}</li>
-                    <li><strong>Differentiation order:</strong> {self.differentiation}</li>
-                    <li><strong>Drop NaN from series:</strong> {self.dropna_from_series}</li>
-                    <li><strong>Creation date:</strong> {self.creation_date}</li>
-                    <li><strong>Last fit date:</strong> {self.fit_date}</li>
-                    <li><strong>Skforecast version:</strong> {self.skforecast_version}</li>
-                    <li><strong>Python version:</strong> {self.python_version}</li>
-                    <li><strong>Forecaster id:</strong> {self.forecaster_id}</li>
+                    <li><strong>Estimator:</strong> {_escape_html(type(self.estimator).__name__)}</li>
+                    <li><strong>Lags:</strong> {_escape_html(self.lags)}</li>
+                    <li><strong>Window features:</strong> {_escape_html(self.window_features_names)}</li>
+                    <li><strong>Calendar features:</strong> {_escape_html(self.calendar_features_names)}</li>
+                    <li><strong>Window size:</strong> {_escape_html(self.window_size)}</li>
+                    <li><strong>Series encoding:</strong> {_escape_html(self.encoding)}</li>
+                    <li><strong>Exogenous included:</strong> {_escape_html(self.exog_in_)}</li>
+                    <li><strong>Categorical features:</strong> {_escape_html(self.categorical_features)}</li>
+                    <li><strong>Weight function included:</strong> {_escape_html(self.weight_func is not None)}</li>
+                    <li><strong>Series weights:</strong> {_escape_html(self.series_weights)}</li>
+                    <li><strong>Differentiation order:</strong> {_escape_html(self.differentiation)}</li>
+                    <li><strong>Drop NaN from series:</strong> {_escape_html(self.dropna_from_series)}</li>
+                    <li><strong>Creation date:</strong> {_escape_html(self.creation_date)}</li>
+                    <li><strong>Last fit date:</strong> {_escape_html(self.fit_date)}</li>
+                    <li><strong>Skforecast version:</strong> {_escape_html(self.skforecast_version)}</li>
+                    <li><strong>Python version:</strong> {_escape_html(self.python_version)}</li>
+                    <li><strong>Forecaster id:</strong> {_escape_html(self.forecaster_id)}</li>
                 </ul>
             </details>
             <details>
@@ -800,7 +819,7 @@ class ForecasterRecursiveMultiSeries(ForecasterBase):
                 <summary>Data Transformations</summary>
                 <ul>
                     <li><strong>Transformer for series:</strong> {transformer_series}</li>
-                    <li><strong>Transformer for exog:</strong> {self.transformer_exog}</li>
+                    <li><strong>Transformer for exog:</strong> {_escape_html(self.transformer_exog)}</li>
                 </ul>
             </details>
             <details>
@@ -808,8 +827,8 @@ class ForecasterRecursiveMultiSeries(ForecasterBase):
                 <ul>
                     <li><strong>Series names (levels):</strong> {series_names_in_}</li>
                     <li><strong>Training range:</strong> {training_range_}</li>
-                    <li><strong>Training index type:</strong> {str(self.index_type_).split('.')[-1][:-2] if self.is_fitted else 'Not fitted'}</li>
-                    <li><strong>Training index frequency:</strong> {self.index_freq_.freqstr if hasattr(self.index_freq_, 'freqstr') else str(self.index_freq_) if self.is_fitted else 'Not fitted'}</li>
+                    <li><strong>Training index type:</strong> {_escape_html(str(self.index_type_).split('.')[-1][:-2] if self.is_fitted else 'Not fitted')}</li>
+                    <li><strong>Training index frequency:</strong> {_escape_html(self.index_freq_.freqstr if hasattr(self.index_freq_, 'freqstr') else str(self.index_freq_) if self.is_fitted else 'Not fitted')}</li>
                 </ul>
             </details>
             <details>
@@ -821,7 +840,7 @@ class ForecasterRecursiveMultiSeries(ForecasterBase):
             <details>
                 <summary>Fit Kwargs</summary>
                 <ul>
-                    {self.fit_kwargs}
+                    {_escape_html(self.fit_kwargs)}
                 </ul>
             </details>
             <p>
@@ -1332,7 +1351,7 @@ class ForecasterRecursiveMultiSeries(ForecasterBase):
                 )
 
             if len(X_train) > 1:
-                X_train = pd.concat(X_train, axis=1, copy=False)
+                X_train = compat.concat(X_train, axis=1)
                 # `pd.concat` drops the index name when series and exog do not
                 # share it. The name of the series index is kept.
                 X_train.index = train_index
@@ -1571,7 +1590,7 @@ class ForecasterRecursiveMultiSeries(ForecasterBase):
                         )
                     )
 
-            X_train_exog = pd.concat(X_train_exog_buffer, axis=0, copy=False)
+            X_train_exog = compat.concat(X_train_exog_buffer, axis=0)
 
             if isinstance(X_train_exog, pd.Series):
                 warnings.warn(
@@ -1792,6 +1811,9 @@ class ForecasterRecursiveMultiSeries(ForecasterBase):
 
         Notes
         -----
+        - An exogenous variable of dtype `category` that is not included in
+        `categorical_features` has its values as float in `X_train`, not its
+        category codes, as the estimator receives it.
         - If `series` is a wide-format pandas DataFrame, each column represents a
         different time series, and the index must be either a `DatetimeIndex` or 
         a `RangeIndex` with frequency or step size, as appropriate
@@ -1828,6 +1850,8 @@ class ForecasterRecursiveMultiSeries(ForecasterBase):
 
         if self.encoding is None:
             X_train = X_train.drop(columns='_level_skforecast')
+        # NOTE: The matrix the estimator receives in `fit`.
+        X_train = _category_columns_to_values(X_train)
 
         return X_train, y_train
 
@@ -1848,7 +1872,10 @@ class ForecasterRecursiveMultiSeries(ForecasterBase):
     ]:
         """
         Create matrices needed to train and test the forecaster for one-step-ahead
-        predictions.
+        predictions. They are the matrices the estimator receives: an exogenous
+        variable of dtype `category` that is not included in
+        `categorical_features` has its values as float, not its category
+        codes, as in `fit` and `predict`.
 
         Parameters
         ----------
@@ -2032,12 +2059,15 @@ class ForecasterRecursiveMultiSeries(ForecasterBase):
                 X_train = X_train.drop(columns="_level_skforecast")
                 X_test = X_test.drop(columns="_level_skforecast")
         
-        X_train_encoding = pd.Series(
-            data=X_train_encoding, index=X_train.index
-        ).fillna("_unknown_level")
-        X_test_encoding = pd.Series(
-            data=X_test_encoding, index=X_test.index
-        ).fillna("_unknown_level")
+        # NOTE: Every row belongs to a series of `encoding_mapping_`, the test
+        # set only has series used to train, so no identifier is missing.
+        X_train_encoding = pd.Series(data=X_train_encoding, index=X_train.index)
+        X_test_encoding = pd.Series(data=X_test_encoding, index=X_test.index)
+
+        # NOTE: As in `fit`, a `category` exog that `categorical_features` does
+        # not manage is replaced by its values, the ones it has in `predict`.
+        X_train = _category_columns_to_values(X_train, warn=True)
+        X_test = _category_columns_to_values(X_test)
 
         X_train_features_names_out_ = X_train.columns.to_list()
         if self.categorical_features is not None:
@@ -2387,6 +2417,10 @@ class ForecasterRecursiveMultiSeries(ForecasterBase):
         modification limited to other rows is not detected, and it ignores the
         cells that were NaN before training, so a step that fills them in place
         (for example, `SimpleImputer(copy=False)`) is allowed.
+        - An exogenous variable of dtype `category` that is not included in
+        `categorical_features` is passed to the estimator with its values, not
+        with its category codes, as in `predict`, and a `DataTypeWarning` is
+        issued.
         
         """
 
@@ -2417,6 +2451,11 @@ class ForecasterRecursiveMultiSeries(ForecasterBase):
         self.binner_intervals_                    = {}
         self.is_fitted                            = False
         self.fit_date                             = None
+        # NOTE: With categorical features, CatBoost does not give the model of
+        # a new object when a fitted model is fitted again (see
+        # `_is_fitted_catboost`), so it is replaced with an unfitted clone.
+        if _is_fitted_catboost(self.estimator):
+            self.estimator = clone(self.estimator)
 
         (
             X_train,
@@ -2447,6 +2486,12 @@ class ForecasterRecursiveMultiSeries(ForecasterBase):
             else X_train.drop(columns="_level_skforecast")
         )
         X_train_features_names_out_ = X_train_estimator.columns.to_list()
+        # NOTE: The estimator is fitted with a DataFrame and predicts with a
+        # numpy array. A `category` exog that `categorical_features` does not
+        # manage is replaced by its values, the ones it has in `predict`.
+        X_train_estimator = _category_columns_to_values(
+            X_train_estimator, warn=True
+        )
 
         if self.categorical_features is not None:
             all_categorical_names = (
@@ -2711,6 +2756,7 @@ class ForecasterRecursiveMultiSeries(ForecasterBase):
             X_train_series_names_in_=self.X_train_series_names_in_, levels=levels
         )
 
+        levels_are_columns = False
         if self.is_fitted:
             if last_window is None:
                 levels, last_window = preprocess_levels_self_last_window_multiseries(
@@ -2727,6 +2773,7 @@ class ForecasterRecursiveMultiSeries(ForecasterBase):
                     )
                 if input_levels_is_None and isinstance(last_window, pd.DataFrame):
                     levels = last_window.columns.to_list()
+                    levels_are_columns = True
 
         if isinstance(exog, (pd.Series, pd.DataFrame)) and isinstance(exog.index, pd.MultiIndex):
             if not isinstance(exog.index.levels[1], pd.DatetimeIndex):
@@ -2737,15 +2784,16 @@ class ForecasterRecursiveMultiSeries(ForecasterBase):
                     f"type: {type(exog.index.levels[1])}."
                 )
             
-            exog = exog.copy().to_frame() if isinstance(exog, pd.Series) else exog.copy()
-            exog = {
-                series_id: group.droplevel(0)
-                for series_id, group in exog.groupby(level=0, sort=True, observed=True)
-                if series_id in levels
-            }
+            # NOTE: Only the IDs in `levels` are split. Modifying the DataFrame
+            # of a series does not change the user's `exog` (see
+            # `_split_long_format`), so no copy is needed.
+            if isinstance(exog, pd.Series):
+                exog = exog.to_frame()
+            exog = _split_long_format(exog, series_ids=levels)
 
+        prediction_index = None
         if check_inputs:
-            check_predict_input(
+            prediction_index = check_predict_input(
                 forecaster_name  = type(self).__name__,
                 steps            = steps,
                 is_fitted        = self.is_fitted,
@@ -2774,13 +2822,39 @@ class ForecasterRecursiveMultiSeries(ForecasterBase):
                     encoding                     = self.encoding
                 )
         
-        last_window = last_window.iloc[
-            -self.window_size :, last_window.columns.get_indexer(levels)
-        ].copy()
-        prediction_index = expand_index(
-                               index = last_window.index,
-                               steps = steps
-                           )
+        # NOTE: `check_predict_input` returns the index of the predictions when it
+        # creates it to check `exog`. It is reused only if `last_window` has
+        # `window_size` rows (the window stored in `fit` and the one of each
+        # backtesting fold): it is created from the whole `last_window`, and
+        # here from its last `window_size` rows, which can differ with a
+        # timezone-aware index of daily or lower frequency.
+        if len(last_window) != self.window_size:
+            prediction_index = None
+
+        # NOTE: `last_window` is only read below (its values are copied into a
+        # new matrix), so it is not copied. When its columns are `levels`, in
+        # the same order and unique (the window stored in `fit`, the one of
+        # each backtesting fold or a window passed without `levels`), only its
+        # last `window_size` rows are selected. The lengths are compared first
+        # to skip converting the columns of a wide window to a list. Duplicated
+        # columns keep the selection by position, which raises the pandas error.
+        if not levels_are_columns:
+            levels_are_columns = (
+                len(levels) == len(last_window.columns)
+                and last_window.columns.tolist() == levels
+            )
+        if levels_are_columns and last_window.columns.is_unique:
+            if len(last_window) != self.window_size:
+                last_window = last_window.iloc[-self.window_size :]
+        else:
+            last_window = last_window.iloc[
+                -self.window_size :, last_window.columns.get_indexer(levels)
+            ]
+        if prediction_index is None:
+            prediction_index = expand_index(
+                                   index = last_window.index,
+                                   steps = steps
+                               )
 
         # Calendar features depend only on the datetime index, so a single set of
         # values is computed and later shared (broadcast) across all series (levels).
@@ -2793,14 +2867,30 @@ class ForecasterRecursiveMultiSeries(ForecasterBase):
 
         if exog is not None:
             if isinstance(exog, dict):
-                # Empty dataframe to be filled with the exog values of each level
-                empty_exog = pd.DataFrame(
-                    data={
-                        col: pd.Series(dtype=dtype)
-                        for col, dtype in self.exog_dtypes_in_.items()
-                    },
-                    index=prediction_index,
-                )
+                # NOTE: The exog of each level is aligned with the index of the
+                # predictions and the columns seen in training. The empty
+                # DataFrame with the training dtypes, which fills the levels
+                # without exog, is only created if one of them has none.
+                # Otherwise only its columns are created, as a DataFrame built
+                # from a dict creates them (pandas 3 turns consecutive integer
+                # names into a `RangeIndex`), but without data, which is much
+                # cheaper. Both iterate `exog_dtypes_in_.items()`, so a
+                # forecaster trained without exog raises the same error.
+                empty_exog = None
+                if any(exog.get(level) is None for level in levels):
+                    empty_exog = pd.DataFrame(
+                        data={
+                            col: pd.Series(dtype=dtype)
+                            for col, dtype in self.exog_dtypes_in_.items()
+                        },
+                        index=prediction_index,
+                    )
+                    exog_columns = empty_exog.columns
+                else:
+                    exog_columns = pd.DataFrame(
+                        data={col: [] for col, _ in self.exog_dtypes_in_.items()},
+                        copy=False
+                    ).columns
             else:
                 exog = input_to_frame(data=exog, input_name='exog')
                 # NOTE: As with a dict, `exog` is aligned with the predictions by
@@ -2826,8 +2916,11 @@ class ForecasterRecursiveMultiSeries(ForecasterBase):
                        )
                 
                 if self.categorical_features is not None and self.categorical_features_names_in_:
+                    # NOTE: Without `transformer_exog`, `exog` can be the user's
+                    # object. A shallow copy protects it: assigning the encoded columns
+                    # replaces them, it never writes into the user's arrays.
                     if self.transformer_exog is None:
-                        exog = exog.copy()
+                        exog = exog.copy(deep=False)
 
                     exog[self.categorical_features_names_in_] = (
                         self.categorical_encoder.transform(
@@ -2836,7 +2929,8 @@ class ForecasterRecursiveMultiSeries(ForecasterBase):
                     )
                 
                 # NOTE: Only check dtypes if they are not the same as seen in training
-                if not exog.dtypes.to_dict() == self.exog_dtypes_out_:
+                exog_dtypes = exog.dtypes
+                if not exog_dtypes.to_dict() == self.exog_dtypes_out_:
                     check_exog_dtypes(exog=exog, call_check_exog=False)
                 
                 if not exog_has_nan and exog.iloc[:steps].isna().to_numpy().any():
@@ -2875,6 +2969,7 @@ class ForecasterRecursiveMultiSeries(ForecasterBase):
 
         differentiators = {}
         exog_values_all_levels = []
+        exog_aligned_by_id = {}
         for idx_level, level in enumerate(levels):
             last_window_level = last_window_values[:, idx_level]
             last_window_level = transform_numpy(
@@ -2907,17 +3002,65 @@ class ForecasterRecursiveMultiSeries(ForecasterBase):
             last_window_matrix[:, idx_level] = last_window_level
 
             if isinstance(exog, dict):
-                # Fill the empty dataframe with the exog values of each level
-                # and transform them if necessary
+                # Exog values of each level, aligned with the predictions. They
+                # are transformed below, all levels at once.
+                # NOTE: The same object can be the `exog` of several levels (for
+                # example a wide `exog` shared by all series in backtesting).
+                # It is aligned only once and its levels reuse the result,
+                # which is only read below.
                 exog_values = exog.get(level, None)
-                if exog_values is not None:
+                if exog_values is None:
+                    exog_values = empty_exog.copy()
+                elif id(exog_values) in exog_aligned_by_id:
+                    exog_values = exog_aligned_by_id[id(exog_values)]
+                else:
+                    exog_id = id(exog_values)
                     if isinstance(exog_values, pd.Series):
                         exog_values = exog_values.to_frame()
 
-                    exog_values = exog_values.reindex_like(empty_exog)
-                else:
-                    exog_values = empty_exog.copy()
-            
+                    # NOTE: `exog_values` is only aligned when needed. If its
+                    # index is the index of the predictions and its columns are
+                    # the ones seen in training, `reindex` would just return
+                    # a copy, which is not needed because `exog_values` is only
+                    # read below (`pd.concat` creates a new DataFrame).
+                    # The check is `identical` (same values, dtype, name and,
+                    # for dates, frequency), the one pandas uses to return the
+                    # copy. With `equals`, labels that are equal but of another
+                    # type (for example `numpy.str_` and `str`) would be kept,
+                    # while `reindex` replaces them with the training ones,
+                    # and transformers and encoders treat them differently.
+                    # The names of the indexes are compared first, since the
+                    # index of the predictions has none: an `exog` with a named
+                    # index (for example read from a file) skips the
+                    # comparison of its dates here.
+                    # If the dates are the same (`equals`, the check
+                    # `reindex` makes on each axis) but the index is not
+                    # `identical` (a name, no frequency) and the columns are,
+                    # `reindex` returns the data of `exog_values` with the
+                    # index and columns of the target. The same is done
+                    # without `reindex`. The columns are also replaced:
+                    # `identical` columns can have other labels (`None` and
+                    # NaN in pandas 2). Sending more cases to `reindex` never
+                    # changes the result, it is the usual path.
+                    if not (
+                        exog_values.index.name is prediction_index.name
+                        and exog_values.index.identical(prediction_index)
+                        and exog_values.columns.identical(exog_columns)
+                    ):
+                        if (
+                            exog_values.index.equals(prediction_index)
+                            and exog_values.columns.identical(exog_columns)
+                        ):
+                            exog_values = exog_values.copy(deep=False)
+                            exog_values.index = prediction_index
+                            exog_values.columns = exog_columns
+                        else:
+                            exog_values = exog_values.reindex(
+                                              index   = prediction_index,
+                                              columns = exog_columns
+                                          )
+                    exog_aligned_by_id[exog_id] = exog_values
+
             exog_values_all_levels.append(exog_values)
 
         last_window = pd.DataFrame(
@@ -2929,7 +3072,21 @@ class ForecasterRecursiveMultiSeries(ForecasterBase):
         if exog is not None:
             # Exog is transformed into a dict where each key is a step and each value
             # is a numpy array where each column is an exog and each row a series
-            exog_values_all_levels = pd.concat(exog_values_all_levels)
+            # NOTE: A wide `exog` is the same DataFrame for all levels, so its
+            # values are repeated with numpy instead of concatenating it once per
+            # level. The array is the same: `pd.concat` keeps the dtypes of the
+            # copies and `to_numpy` combines them in the same way. Without
+            # levels, `pd.concat` is kept, it raises the usual error.
+            # `_exog_to_numpy` converts to float the dtypes that would give
+            # an array of dtype object (bool, nullable or pyarrow columns
+            # next to other columns).
+            if not isinstance(exog, dict) and levels:
+                exog_values_all_levels = np.tile(
+                    _exog_to_numpy(exog_values, dtypes=exog_dtypes.tolist()),
+                    (len(levels), 1)
+                )
+            else:
+                exog_values_all_levels = pd.concat(exog_values_all_levels)
             if isinstance(exog, dict):
                 exog_values_all_levels = transform_dataframe(
                                              df                = exog_values_all_levels,
@@ -2947,12 +3104,16 @@ class ForecasterRecursiveMultiSeries(ForecasterBase):
             
                 # NOTE: Only check dtypes if they are not the same as seen in
                 # training. Missing values are already warned in `check_predict_input`.
-                if not exog_values_all_levels.dtypes.to_dict() == self.exog_dtypes_out_:
+                exog_dtypes_all_levels = exog_values_all_levels.dtypes
+                if not exog_dtypes_all_levels.to_dict() == self.exog_dtypes_out_:
                     check_exog_dtypes(
                         exog=exog_values_all_levels, call_check_exog=False
                     )
-            
-            exog_values_all_levels = exog_values_all_levels.to_numpy()
+
+                exog_values_all_levels = _exog_to_numpy(
+                    exog_values_all_levels, dtypes=exog_dtypes_all_levels.tolist()
+                )
+
             exog_values_dict = {
                 i + 1: exog_values_all_levels[i::steps, :] 
                 for i in range(steps)
@@ -3310,7 +3471,9 @@ class ForecasterRecursiveMultiSeries(ForecasterBase):
             if has_window_features:
                 wf_col_offset = n_lags
                 # Reshape to (window_length, n_samples)
-                wf_in = last_window_boot[:window_size + step, :, :].reshape(window_size + step, n_samples)
+                wf_in = last_window_boot[step:window_size + step, :, :].reshape(
+                    window_size, n_samples
+                )
                 for wf in self.window_features:
                     wf_out = wf.transform(wf_in)
                     n_wf_cols = wf_out.shape[1]
@@ -3395,7 +3558,10 @@ class ForecasterRecursiveMultiSeries(ForecasterBase):
             used to calculate the initial predictors, and the predictions start
             right after training data.
         exog : pandas Series, pandas DataFrame, default None
-            Exogenous variable/s included as predictor/s.
+            Exogenous variable/s included as predictor/s. It is aligned with
+            the predictions by its index, not by position, and the steps
+            without a value are filled with NaN. With a `RangeIndex`, it
+            must not start before the first step predicted.
         suppress_warnings : bool, default False
             If `True`, skforecast warnings will be suppressed during the prediction 
             process. See skforecast.exceptions.warn_skforecast_categories for more
@@ -3411,6 +3577,12 @@ class ForecasterRecursiveMultiSeries(ForecasterBase):
             Long-format DataFrame with the predictors. The columns are `level` and 
             one column for each predictor. The index is the same as the prediction 
             index.
+
+        Notes
+        -----
+        An exogenous variable of dtype `category` that is not included in
+        `categorical_features` has its values as float in `X_predict`, not
+        its category codes, as the estimator receives it.
         
         """
 
@@ -3533,7 +3705,15 @@ class ForecasterRecursiveMultiSeries(ForecasterBase):
                 for dtype in set(self.exog_dtypes_out_.values())
             )
             if categorical_features:
-                X_predict = X_predict.astype(self.exog_dtypes_out_, copy=False)
+                # NOTE: A `category` exog that `categorical_features` does not
+                # manage keeps its values, the ones the estimator receives.
+                X_predict = compat.astype(
+                    X_predict,
+                    {
+                        col: dtype for col, dtype in self.exog_dtypes_out_.items()
+                        if not isinstance(dtype, pd.CategoricalDtype)
+                    }
+                )
         
         if self.transformer_series is not None or self.differentiation is not None:
             warnings.warn(
@@ -3577,7 +3757,10 @@ class ForecasterRecursiveMultiSeries(ForecasterBase):
             used to calculate the initial predictors, and the predictions start
             right after training data.
         exog : pandas Series, pandas DataFrame, dict, default None
-            Exogenous variable/s included as predictor/s.
+            Exogenous variable/s included as predictor/s. It is aligned with
+            the predictions by its index, not by position, and the steps
+            without a value are filled with NaN. With a `RangeIndex`, it
+            must not start before the first step predicted.
         suppress_warnings : bool, default False
             If `True`, skforecast warnings will be suppressed during the prediction 
             process. See skforecast.exceptions.warn_skforecast_categories for more
@@ -3681,7 +3864,10 @@ class ForecasterRecursiveMultiSeries(ForecasterBase):
             used to calculate the initial predictors, and the predictions start
             right after training data.
         exog : pandas Series, pandas DataFrame, dict, default None
-            Exogenous variable/s included as predictor/s.
+            Exogenous variable/s included as predictor/s. It is aligned with
+            the predictions by its index, not by position, and the steps
+            without a value are filled with NaN. With a `RangeIndex`, it
+            must not start before the first step predicted.
         n_boot : int, default 250
             Number of bootstrapping iterations to perform when estimating prediction
             intervals.
@@ -4035,7 +4221,10 @@ class ForecasterRecursiveMultiSeries(ForecasterBase):
             used to calculate the initial predictors, and the predictions start
             right after training data.
         exog : pandas Series, pandas DataFrame, dict, default None
-            Exogenous variable/s included as predictor/s.
+            Exogenous variable/s included as predictor/s. It is aligned with
+            the predictions by its index, not by position, and the steps
+            without a value are filled with NaN. With a `RangeIndex`, it
+            must not start before the first step predicted.
         method : str, default 'conformal'
             Technique used to estimate prediction intervals. Available options:
 
@@ -4191,7 +4380,10 @@ class ForecasterRecursiveMultiSeries(ForecasterBase):
             used to calculate the initial predictors, and the predictions start
             right after training data.
         exog : pandas Series, pandas DataFrame, dict, default None
-            Exogenous variable/s included as predictor/s.
+            Exogenous variable/s included as predictor/s. It is aligned with
+            the predictions by its index, not by position, and the steps
+            without a value are filled with NaN. With a `RangeIndex`, it
+            must not start before the first step predicted.
         quantiles : list, tuple, default [0.05, 0.5, 0.95]
             Sequence of quantiles to compute, which must be between 0 and 1 
             inclusive. For example, quantiles of 0.05, 0.5 and 0.95 should be as 
@@ -4288,7 +4480,10 @@ class ForecasterRecursiveMultiSeries(ForecasterBase):
             used to calculate the initial predictors, and the predictions start
             right after training data.
         exog : pandas Series, pandas DataFrame, dict, default None
-            Exogenous variable/s included as predictor/s.
+            Exogenous variable/s included as predictor/s. It is aligned with
+            the predictions by its index, not by position, and the steps
+            without a value are filled with NaN. With a `RangeIndex`, it
+            must not start before the first step predicted.
         n_boot : int, default 250
             Number of bootstrapping iterations to perform when estimating prediction
             intervals.
@@ -4387,6 +4582,8 @@ class ForecasterRecursiveMultiSeries(ForecasterBase):
         """
         Set new value to the attribute `lags`. Attributes `lags_names`, 
         `max_lag` and `window_size` are also updated.
+        After calling this method, the forecaster is reset to an unfitted
+        state. The `fit` method must be called before prediction.
         
         Parameters
         ----------
@@ -4430,6 +4627,8 @@ class ForecasterRecursiveMultiSeries(ForecasterBase):
             else:
                 self.differentiator.set_params(window_size=self.window_size)
 
+        self.is_fitted = False
+
     def set_window_features(
         self, 
         window_features: object | list[object] | None = None
@@ -4438,6 +4637,8 @@ class ForecasterRecursiveMultiSeries(ForecasterBase):
         Set new value to the attribute `window_features`. Attributes 
         `max_size_window_features`, `window_features_names`, 
         `window_features_class_names` and `window_size` are also updated.
+        After calling this method, the forecaster is reset to an unfitted
+        state. The `fit` method must be called before prediction.
         
         Parameters
         ----------
@@ -4479,6 +4680,8 @@ class ForecasterRecursiveMultiSeries(ForecasterBase):
                         self.differentiator[series].set_params(window_size=self.window_size)
             else:
                 self.differentiator.set_params(window_size=self.window_size)
+
+        self.is_fitted = False
 
     def set_fit_kwargs(
         self, 
@@ -4599,8 +4802,10 @@ class ForecasterRecursiveMultiSeries(ForecasterBase):
         self.in_sample_residuals_by_bin_ = {}
         y_train = y_train.to_numpy()
 
-        # NOTE: Same cast as in `fit`, with the categorical features of the
-        # fitted estimator.
+        # NOTE: Same matrix as in `fit`: the values of a `category` exog that
+        # `categorical_features` does not manage, and the cast of the
+        # categorical features of the fitted estimator.
+        X_train_estimator = _category_columns_to_values(X_train_estimator)
         cat_indices = _get_catboost_cat_feature_indices(self.estimator)
         if len(cat_indices) > 0:
             X_train_estimator = cast_catboost_categorical_columns_dataframe(

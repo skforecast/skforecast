@@ -2,8 +2,10 @@
 # ==============================================================================
 import re
 import sys
+import warnings
 import pytest
 from sklearn.linear_model import LinearRegression
+from skforecast.exceptions import IgnoredArgumentWarning
 from skforecast.foundation import ForecasterFoundation, FoundationModel
 from skforecast.foundation._adapters import ChronosAdapter
 
@@ -34,16 +36,22 @@ def test_init_TypeError_when_estimator_is_not_FoundationModel(estimator):
 def test_init_estimator_is_cloned_and_derived_attributes_correctly_stored():
     """
     estimator is cloned (not aliased) so that two forecasters wrapping the
-    same FoundationModel do not share fit-derived state, and context_length,
-    model_id, and window_size are correctly derived from the clone.
+    same FoundationModel do not share fit-derived state, the clone shares the
+    pipeline passed by the user in `model` and predicts with it, and
+    context_length, model_id, and window_size are correctly derived from the
+    clone.
     """
+    pipeline = FakePipeline()
     estimator = FoundationModel(
-        "autogluon/chronos-2-small", context_length=128, pipeline=FakePipeline()
+        "autogluon/chronos-2-small", context_length=128, model=pipeline
     )
     forecaster = ForecasterFoundation(estimator=estimator)
 
     assert forecaster.estimator is not estimator
     assert isinstance(forecaster.estimator, FoundationModel)
+    assert forecaster.estimator.adapter._model is pipeline
+    forecaster.fit(series=y)
+    assert forecaster.predict(steps=3).shape == (3, 2)
     assert forecaster.context_length == 128
     assert forecaster.model_id == "autogluon/chronos-2-small"
     assert forecaster.model_id == estimator.model_id
@@ -81,7 +89,7 @@ def test_init_two_forecasters_sharing_estimator_do_not_leak_state():
     the other's series_names_in_, context_range_, or exog_in_.
     """
     estimator = FoundationModel(
-        "autogluon/chronos-2-small", context_length=8, pipeline=FakePipeline()
+        "autogluon/chronos-2-small", context_length=8, model=FakePipeline()
     )
     forecaster_1 = ForecasterFoundation(estimator=estimator)
     forecaster_2 = ForecasterFoundation(estimator=estimator)
@@ -155,7 +163,7 @@ def test_init_forecaster_id_correctly_stored(forecaster_id, expected):
     forecaster_id is stored exactly as provided (or defaults to None).
     """
     estimator = FoundationModel(
-        "autogluon/chronos-2-small", pipeline=FakePipeline()
+        "autogluon/chronos-2-small", model=FakePipeline()
     )
     forecaster = ForecasterFoundation(
         estimator=estimator, forecaster_id=forecaster_id
@@ -193,6 +201,7 @@ def test_init_metadata_and_tags_correctly_stored():
         ("google/timesfm-3.0-pytorch", False),
         ("soda-inria/tabicl", False),
         ("mistralai/Timestral-28M", True),
+        ("h2oai/timeh2o-v1", True),
     ],
     ids=lambda x: str(x),
 )
@@ -226,3 +235,35 @@ def test_init_adapter_capability_properties_delegate_to_estimator():
     assert forecaster.supports_past_only_covariates is True
     assert forecaster.supports_heterogeneous_covariates is False
     assert forecaster.supports_nan_in_series is True
+
+
+def test_init_past_only_exog_delegates_to_estimator_and_is_read_only():
+    """
+    Test that `past_only_exog` is exposed by the forecaster, delegates to the
+    estimator, is None when nothing is declared and cannot be assigned.
+    """
+    forecaster = make_forecaster(past_only_exog=["comp"])
+
+    assert forecaster.past_only_exog == ["comp"]
+    assert forecaster.past_only_exog is forecaster.estimator.past_only_exog
+    assert make_forecaster().past_only_exog is None
+    with pytest.raises(AttributeError):
+        forecaster.past_only_exog = ["price"]
+
+
+def test_init_no_warning_when_estimator_declares_past_only_exog_without_support():
+    """
+    Test that creating the forecaster does not issue again the warning that
+    the FoundationModel already issued when columns were declared in
+    `past_only_exog` for an adapter that cannot use them (TabICL), and that
+    the declaration is kept in the cloned estimator.
+    """
+    with pytest.warns(IgnoredArgumentWarning, match="does not use past-only"):
+        estimator = FoundationModel("soda-inria/tabicl", past_only_exog="comp")
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        forecaster = ForecasterFoundation(estimator=estimator)
+
+    assert forecaster.estimator is not estimator
+    assert forecaster.past_only_exog == "comp"

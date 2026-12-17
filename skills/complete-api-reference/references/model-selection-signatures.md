@@ -77,7 +77,7 @@ backtesting_foundation(
     levels=None,                        # str | list[str] | None
     add_aggregated_metric=True,         # bool
     exog=None,                          # pd.Series | pd.DataFrame | dict | None
-    quantiles=None,                     # list[float] | None, native model quantiles
+    quantiles=None,                     # list | tuple | None, native model quantiles, after 'pred'
     verbose=False,                      # bool
     show_progress=True,                 # bool
     suppress_warnings=False             # bool
@@ -90,7 +90,7 @@ backtesting_foundation(
 
 ```python
 grid_search_forecaster(
-    forecaster,              # ForecasterRecursive | ForecasterDirect
+    forecaster,              # ForecasterRecursive | ForecasterDirect | ForecasterRecursiveClassifier
     y,                       # pd.Series with DatetimeIndex
     cv,                      # TimeSeriesFold | OneStepAheadFold
     param_grid,              # dict, sklearn-style parameter grid
@@ -106,7 +106,7 @@ grid_search_forecaster(
 ) -> pd.DataFrame
 
 random_search_forecaster(
-    forecaster,              # ForecasterRecursive | ForecasterDirect
+    forecaster,              # ForecasterRecursive | ForecasterDirect | ForecasterRecursiveClassifier
     y,                       # pd.Series with DatetimeIndex
     cv,                      # TimeSeriesFold | OneStepAheadFold
     param_distributions,     # dict, parameter distributions for sampling
@@ -124,7 +124,7 @@ random_search_forecaster(
 ) -> pd.DataFrame
 
 bayesian_search_forecaster(
-    forecaster,              # ForecasterRecursive | ForecasterDirect
+    forecaster,              # ForecasterRecursive | ForecasterDirect | ForecasterRecursiveClassifier
     y,                       # pd.Series with DatetimeIndex
     cv,                      # TimeSeriesFold | OneStepAheadFold
     search_space,            # Callable, Optuna trial search space function
@@ -139,7 +139,7 @@ bayesian_search_forecaster(
     suppress_warnings=False, # bool
     output_file=None,        # str | None
     kwargs_create_study=None,     # dict | None, kwargs for optuna.create_study()
-    kwargs_study_optimize=None    # dict | None, kwargs for study.optimize()
+    kwargs_study_optimize=None    # dict | None, kwargs for study.optimize() (n_jobs is ignored)
 ) -> tuple[pd.DataFrame, object]
 ```
 
@@ -202,7 +202,7 @@ bayesian_search_forecaster_multiseries(
     suppress_warnings=False, # bool
     output_file=None,        # str | None
     kwargs_create_study=None,     # dict | None
-    kwargs_study_optimize=None    # dict | None
+    kwargs_study_optimize=None    # dict | None (n_jobs is ignored)
 ) -> tuple[pd.DataFrame, object]
 ```
 
@@ -276,7 +276,7 @@ bayesian_search_foundation(
     suppress_warnings=False, # bool
     output_file=None,        # str | None, optuna log
     kwargs_create_study=None,     # dict | None
-    kwargs_study_optimize=None    # dict | None
+    kwargs_study_optimize=None    # dict | None (n_jobs is ignored)
 ) -> tuple[pd.DataFrame, object]
 ```
 

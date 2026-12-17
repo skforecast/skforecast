@@ -1,0 +1,48 @@
+######## autogluon/chronos-2-small
+model_id=autogluon/chronos-2-small adapter=ChronosAdapter backend=chronos-forecasting 2.3.2 | python 3.13.18 numpy 2.5.5 pandas 3.1.1 skforecast 0.28.0
+model_kwargs={} context_length=64 steps=24
+no exog, gap alone: predict returned, warnings=[]
+    gap: q0.5 [-1.207, -0.4232] mean(q0.9 - q0.1)=1.825e+05 MAE=55.83 (mean of the true values 54.93) nan=False
+no exog, h1 + h2 + gap: predict returned, warnings=[]
+    h1: q0.5 [51.68, 61.6] mean(q0.9 - q0.1)=15.15 MAE=5.059 (mean of the true values 55.47) nan=False
+    h2: q0.5 [49.18, 60.86] mean(q0.9 - q0.1)=15.95 MAE=5.033 (mean of the true values 53.32) nan=False
+    gap: q0.5 [-1.207, -0.4232] mean(q0.9 - q0.1)=1.825e+05 MAE=55.83 (mean of the true values 54.93) nan=False
+exog, gap alone: predict returned, warnings=[]
+    gap: q0.5 [-0.6158, 0.7068] mean(q0.9 - q0.1)=1.263e+05 MAE=55 (mean of the true values 54.93) nan=False
+exog, h1 + h2 + gap: predict returned, warnings=[]
+    h1: q0.5 [47.87, 62.15] mean(q0.9 - q0.1)=7.719 MAE=3.061 (mean of the true values 55.47) nan=False
+    h2: q0.5 [46.87, 63.32] mean(q0.9 - q0.1)=6.451 MAE=2.242 (mean of the true values 53.32) nan=False
+    gap: q0.5 [-0.6158, 0.7068] mean(q0.9 - q0.1)=1.263e+05 MAE=55 (mean of the true values 54.93) nan=False
+
+######## autogluon/chronos-2-small cross
+model_id=autogluon/chronos-2-small adapter=ChronosAdapter backend=chronos-forecasting 2.3.2 | python 3.13.18 numpy 2.5.5 pandas 3.1.1 skforecast 0.28.0
+model_kwargs={'cross_learning': True} context_length=64 steps=24
+no exog, gap alone: predict returned, warnings=[]
+    gap: q0.5 [-1.207, -0.4232] mean(q0.9 - q0.1)=1.825e+05 MAE=55.83 (mean of the true values 54.93) nan=False
+no exog, h1 + h2 + gap: predict returned, warnings=[]
+    h1: q0.5 [50.28, 61.79] mean(q0.9 - q0.1)=15.25 MAE=4.848 (mean of the true values 55.47) nan=False
+    h2: q0.5 [49.03, 61.76] mean(q0.9 - q0.1)=15.87 MAE=5.101 (mean of the true values 53.32) nan=False
+    gap: q0.5 [-1.017, -0.3047] mean(q0.9 - q0.1)=8.951e+04 MAE=55.61 (mean of the true values 54.93) nan=False
+exog, gap alone: predict returned, warnings=[]
+    gap: q0.5 [-0.6158, 0.7068] mean(q0.9 - q0.1)=1.263e+05 MAE=55 (mean of the true values 54.93) nan=False
+exog, h1 + h2 + gap: predict returned, warnings=[]
+    h1: q0.5 [48.27, 63.23] mean(q0.9 - q0.1)=8.833 MAE=3.314 (mean of the true values 55.47) nan=False
+    h2: q0.5 [47.28, 63.1] mean(q0.9 - q0.1)=7.893 MAE=2.957 (mean of the true values 53.32) nan=False
+    gap: q0.5 [-1.007, 0.7226] mean(q0.9 - q0.1)=626.4 MAE=55.03 (mean of the true values 54.93) nan=False
+
+######## soda-inria/tabicl
+model_id=soda-inria/tabicl adapter=TabICLAdapter backend=tabicl 2.2.0 | python 3.13.18 numpy 2.5.5 pandas 3.1.1 skforecast 0.28.0
+model_kwargs={} context_length=64 steps=24
+no exog, gap alone: predict returned, warnings=[]
+    gap: q0.5 [-0.0003168, 0.02082] mean(q0.9 - q0.1)=0.01326 MAE=54.93 (mean of the true values 54.93) nan=False
+no exog, h1 + h2 + gap: predict returned, warnings=[]
+    h1: q0.5 [52.72, 63] mean(q0.9 - q0.1)=13.24 MAE=4.92 (mean of the true values 55.47) nan=False
+    h2: q0.5 [46.87, 61.77] mean(q0.9 - q0.1)=14.3 MAE=4.542 (mean of the true values 53.32) nan=False
+    gap: q0.5 [-0.0003168, 0.02082] mean(q0.9 - q0.1)=0.01326 MAE=54.93 (mean of the true values 54.93) nan=False
+exog, gap alone: predict returned, warnings=[]
+    gap: q0.5 [-0.0007704, 0.02672] mean(q0.9 - q0.1)=0.01683 MAE=54.92 (mean of the true values 54.93) nan=False
+exog, h1 + h2 + gap: predict returned, warnings=[]
+    h1: q0.5 [44.23, 64.73] mean(q0.9 - q0.1)=5.794 MAE=0.7372 (mean of the true values 55.47) nan=False
+    h2: q0.5 [45.07, 65.3] mean(q0.9 - q0.1)=4.911 MAE=0.7086 (mean of the true values 53.32) nan=False
+    gap: q0.5 [-0.0007704, 0.02672] mean(q0.9 - q0.1)=0.01683 MAE=54.92 (mean of the true values 54.93) nan=False
+

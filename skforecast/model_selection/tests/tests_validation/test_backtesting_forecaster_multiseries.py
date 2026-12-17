@@ -2,11 +2,14 @@
 # ==============================================================================
 import re
 import sys
+import pickle
 import warnings
 import pytest
 from unittest.mock import patch
 import numpy as np
 import pandas as pd
+import sklearn
+from packaging import version
 from lightgbm import LGBMRegressor
 from xgboost import XGBRegressor
 from catboost import CatBoostRegressor
@@ -16,7 +19,7 @@ from sklearn.compose import make_column_transformer, make_column_selector
 from sklearn.ensemble import HistGradientBoostingRegressor
 from sklearn.metrics import mean_absolute_error
 from scipy.stats import norm
-from joblib import Parallel, cpu_count
+from joblib import Parallel, cpu_count, parallel_config
 
 from skforecast.exceptions import IgnoredArgumentWarning
 from skforecast.metrics import create_mean_pinball_loss
@@ -27,8 +30,11 @@ from skforecast.direct import ForecasterDirectMultiVariate
 from skforecast.preprocessing import RollingFeatures, CalendarFeatures
 from skforecast.preprocessing import reshape_series_wide_to_long
 from skforecast.model_selection import TimeSeriesFold, backtesting_forecaster_multiseries
+from skforecast.model_selection._validation import _deserialize_forecaster_and_run_fold
 
 # Fixtures
+from ..fixtures_model_selection import raise_joblib_temp_folder_error
+from ..fixtures_model_selection import predict_shifted
 from ....recursive.tests.tests_forecaster_recursive_multiseries.fixtures_forecaster_recursive_multiseries import expected_df_to_long_format
 from ..fixtures_model_selection_multiseries import (
     series_wide_range,
@@ -66,11 +72,8 @@ def test_backtesting_forecaster_multiseries_TypeError_when_forecaster_not_a_fore
             fixed_train_size   = False
          )
     err_msg = re.escape(
-        "`forecaster` must be of type ['ForecasterRecursiveMultiSeries', "
-        "'ForecasterDirectMultiVariate', 'ForecasterRnn'], for all "
-        "other types of forecasters use the functions "
-        "available in the `model_selection` module. "
-        f"Got {type(forecaster).__name__}"
+        "`backtesting_forecaster_multiseries` does not accept a "
+        "`ForecasterRecursive`. Use `backtesting_forecaster` instead."
     )
     with pytest.raises(TypeError, match = err_msg):
         backtesting_forecaster_multiseries(
@@ -1582,7 +1585,7 @@ def test_output_backtesting_forecaster_multiseries_ForecasterRecursiveMultiSerie
             [1403.93625654, 2013.4379576 ,        np.nan, 7285.52781428],
             [1403.93625654, 2013.4379576 ,        np.nan, 7285.52781428]
         ]),
-        index=pd.date_range('2016-08-01', periods=10, freq='D'),
+        index=pd.date_range('2016-08-01', periods=10, freq='D', unit='ns'),
         columns=['id_1000', 'id_1001', 'id_1003', 'id_1004']
     )
     expected_predictions.insert(1, 'fold', [0] * 10)
@@ -1680,7 +1683,7 @@ def test_output_backtesting_forecaster_multiseries_ForecasterRecursiveMultiSerie
             [1350.672861399203 , 2262.059553163019 ,             np.nan, 8711.415912895141],
             [1351.2038198214527, 2342.99402742723  ,             np.nan, 8651.787902986322]
         ]),
-        index=pd.date_range('2016-08-01', periods=10, freq='D'),
+        index=pd.date_range('2016-08-01', periods=10, freq='D', unit='ns'),
         columns=['id_1000', 'id_1001', 'id_1003', 'id_1004']
     )
     expected_predictions.insert(1, 'fold', [0] * 10)
@@ -1882,7 +1885,7 @@ def test_output_backtesting_forecaster_multiseries_ForecasterRecursiveMultiSerie
                        [1403.93625654, 2013.4379576, np.nan, 7285.52781428],
                        [1403.93625654, 2013.4379576, np.nan, 7285.52781428]]),
         columns=['id_1000', 'id_1001', 'id_1003', 'id_1004'],
-        index=pd.date_range('2016-08-01', periods=10, freq='D')
+        index=pd.date_range('2016-08-01', periods=10, freq='D', unit='ns')
     )
     expected_predictions.insert(1, 'fold', [0] * 10)
     expected_predictions = expected_df_to_long_format(
@@ -2067,7 +2070,7 @@ def test_output_backtesting_forecaster_multiseries_ForecasterRecursiveMultiSerie
             [1473.95692547, 3159.99921219,        np.nan, 6740.53028097],
             [1596.51499989, 3449.40467366,        np.nan, 7172.21235605],
             [1572.31317919, 3507.56355926,        np.nan, 7506.35124681]]),
-        index=pd.date_range('2016-08-01', periods=10, freq='D'),
+        index=pd.date_range('2016-08-01', periods=10, freq='D', unit='ns'),
         columns=['id_1000', 'id_1001', 'id_1003', 'id_1004']
     )
     expected_predictions.insert(1, 'fold', [0] * 10)
@@ -2184,7 +2187,7 @@ def test_output_backtesting_forecaster_multiseries_ForecasterRecursiveMultiSerie
             [ 1768.39356058, 13476.42137718,         np.nan,  7960.28068817],
             [ 1902.92132925, 16618.90352301,         np.nan,  8691.77459165],
             [ 1930.50552359, 18784.85993513,         np.nan,  8759.63500202]]),
-        index=pd.date_range('2016-08-01', periods=10, freq='D'),
+        index=pd.date_range('2016-08-01', periods=10, freq='D', unit='ns'),
         columns=['id_1000', 'id_1001', 'id_1003', 'id_1004']
     )
     expected_predictions.insert(1, 'fold', [0] * 10)
@@ -2949,6 +2952,45 @@ def test_output_backtesting_forecaster_multiseries_ForecasterRecursiveMultiSerie
     pd.testing.assert_frame_equal(predictions.head(10), expected_predictions)
 
 
+@pytest.mark.parametrize(
+    "interval_method",
+    ["conformal", "bootstrapping"],
+    ids=lambda x: f"interval_method: {x}"
+)
+def test_backtesting_forecaster_multiseries_output_when_interval_is_numpy_float32(
+    interval_method
+):
+    """
+    Test backtesting_forecaster_multiseries with `interval` as a numpy float32
+    gives the same metrics and predictions as the equivalent Python float.
+    """
+    cv = TimeSeriesFold(steps=4, initial_train_size=38)
+    kwargs = {
+        "series": series_wide_range,
+        "cv": cv,
+        "metric": "mean_absolute_error",
+        "interval_method": interval_method,
+        "n_boot": 50,
+        "random_state": 123,
+        "show_progress": False,
+    }
+    interval = np.float32(0.8)
+    metrics, backtest_predictions = backtesting_forecaster_multiseries(
+        forecaster=ForecasterRecursiveMultiSeries(estimator=Ridge(), lags=3),
+        interval=interval,
+        **kwargs
+    )
+    expected_metrics, expected_predictions = backtesting_forecaster_multiseries(
+        forecaster=ForecasterRecursiveMultiSeries(estimator=Ridge(), lags=3),
+        interval=float(interval),
+        **kwargs
+    )
+
+    pd.testing.assert_frame_equal(metrics, expected_metrics)
+    pd.testing.assert_frame_equal(backtest_predictions, expected_predictions)
+    assert list(backtest_predictions.columns[-2:]) == ["lower_bound", "upper_bound"]
+
+
 # ******************************************************************************
 # * Out sample residuals                                                       *
 # ******************************************************************************
@@ -3519,6 +3561,101 @@ def test_output_backtesting_forecaster_multiseries_ForecasterDirectMultiVariate_
         21.61404194, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 25.21279117
     ])
     pd.testing.assert_frame_equal(expected_predictions, backtest_predictions)
+
+
+@pytest.mark.parametrize(
+    "use_in_sample_residuals, use_binned_residuals, expected_mode",
+    [
+        (True, True, 'binned'),
+        (True, False, 'no_binned'),
+        (False, True, None),
+        (False, False, None),
+    ],
+    ids=[
+        'in_sample_binned', 'in_sample_not_binned',
+        'out_sample_binned', 'out_sample_not_binned'
+    ]
+)
+@pytest.mark.parametrize(
+    "forecaster_class, forecaster_kwargs, levels, n_binnings_per_fit",
+    [
+        (
+            ForecasterRecursiveMultiSeries,
+            {'estimator': LinearRegression(), 'lags': 3, 'encoding': 'ordinal'},
+            ['l1', 'l2'],
+            3
+        ),
+        (
+            ForecasterDirectMultiVariate,
+            {'estimator': LinearRegression(), 'lags': 3, 'level': 'l1', 'steps': 5},
+            ['l1'],
+            1
+        ),
+    ],
+    ids=['ForecasterRecursiveMultiSeries', 'ForecasterDirectMultiVariate']
+)
+def test_backtesting_forecaster_multiseries_refit_bins_in_sample_residuals_only_when_used(
+    forecaster_class, forecaster_kwargs, levels, n_binnings_per_fit,
+    use_in_sample_residuals, use_binned_residuals, expected_mode, monkeypatch
+):
+    """
+    Test that the fits of backtesting_forecaster_multiseries with refit=True and
+    an interval bin the in-sample residuals, which requires predicting over the
+    training data, only when they are used (`use_in_sample_residuals=True`).
+    With out-of-sample residuals, the binners of the user's forecaster are
+    restored after each fit, so that work is skipped. There are 4 folds, so 4
+    fits. ForecasterRecursiveMultiSeries bins the residuals of each series and
+    of '_unknown_level' in each fit.
+    """
+    forecaster = forecaster_class(transformer_series=None, **forecaster_kwargs)
+    forecaster.fit(series=series_wide_dt_intermittent.iloc[:40], suppress_warnings=True)
+
+    rng = np.random.default_rng(42)
+    y_pred_residuals = {level: rng.uniform(-5, 10, size=200) for level in levels}
+    y_true_residuals = {
+        level: y_pred_residuals[level] + rng.uniform(-5, 5, size=200) for level in levels
+    }
+    forecaster.set_out_sample_residuals(
+        y_true=y_true_residuals, y_pred=y_pred_residuals
+    )
+
+    modes = []
+    original_binning = forecaster_class._binning_in_sample_residuals
+
+    def recording_binning(self, *args, **kwargs):
+        modes.append(self._probabilistic_mode)
+        return original_binning(self, *args, **kwargs)
+
+    monkeypatch.setattr(
+        forecaster_class, "_binning_in_sample_residuals", recording_binning
+    )
+
+    cv = TimeSeriesFold(
+            steps              = 5,
+            initial_train_size = 60,
+            refit              = True,
+        )
+    backtesting_forecaster_multiseries(
+        forecaster              = forecaster,
+        series                  = series_wide_dt_intermittent,
+        cv                      = cv,
+        levels                  = levels,
+        metric                  = 'mean_absolute_error',
+        add_aggregated_metric   = False,
+        interval                = [0.05, 0.95],
+        interval_method         = 'conformal',
+        use_in_sample_residuals = use_in_sample_residuals,
+        use_binned_residuals    = use_binned_residuals,
+        n_jobs                  = 1,
+        verbose                 = False,
+        show_progress           = False,
+        suppress_warnings       = True
+    )
+
+    expected_modes = (
+        [expected_mode] * 4 * n_binnings_per_fit if use_in_sample_residuals else []
+    )
+    assert modes == expected_modes
 
 
 def test_output_backtesting_forecaster_multiseries_ForecasterRecursiveMultiSeries_return_predictors_same_predictions_as_predict():
@@ -4562,7 +4699,7 @@ def test_output_backtesting_forecaster_multiseries_ForecasterDirectMultiVariate_
                     ['2020-02-08', '2020-02-09', '2020-02-10', '2020-02-11', 
                      '2020-02-12', '2020-02-13', '2020-02-14', '2020-02-15', 
                      '2020-02-16', '2020-02-17', '2020-02-18', '2020-02-19'],
-                    dtype='datetime64[ns]', freq=None)
+                    freq=None)
     )
     expected_predictions.insert(1, 'fold', [0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 3])
     expected_predictions = expected_df_to_long_format(
@@ -7368,9 +7505,23 @@ def test_output_backtesting_forecaster_multiseries_ForecasterDirectMultiVariate_
                                                        show_progress = False
                                                    )
 
+        # NOTE: The training matrices of this test have few rows and NaN in
+        # the lags of 'l2', and some of the trees have splits with the same
+        # gain. Since scikit-learn 1.10, HistGradientBoostingRegressor selects
+        # another of them in two of the 18 models (fold 7, step 2 and fold 8,
+        # step 3), which changes their predictions and the metric.
+        if version.parse(sklearn.__version__) >= version.parse("1.10"):
+            expected_mae = 0.2923754393122421
+            pred_fold_7_step_2 = 0.598257361963155
+            pred_fold_8_step_3 = 0.6180324958721934
+        else:
+            expected_mae = 0.2939265579010415
+            pred_fold_7_step_2 = 0.572392384573581
+            pred_fold_8_step_3 = 0.6718176078601567
+
         expected_metric = pd.DataFrame({
             'levels': ['l2'],
-            'mean_absolute_error': [0.2939265579010415]
+            'mean_absolute_error': [expected_mae]
         })
         expected_predictions = pd.DataFrame(
             data = {
@@ -7380,8 +7531,8 @@ def test_output_backtesting_forecaster_multiseries_ForecasterDirectMultiVariate_
                     0.2379793185778571, 0.2797075235212401, 0.5986018309168295,
                     0.37131399045569347, 0.454442686269131, 0.357411354951168,
                     0.7313360089117927, 0.6042077538124078, 0.4419539208783518,
-                    0.6856350399270728, 0.572392384573581, 0.5742304707452792,
-                    0.28940499550219034, 0.42042478770545644, 0.6718176078601567,
+                    0.6856350399270728, pred_fold_7_step_2, 0.5742304707452792,
+                    0.28940499550219034, 0.42042478770545644, pred_fold_8_step_3,
                     0.7595718286300486, 0.684142229994857, 0.4909012154455743
                 ]
             },
@@ -7730,8 +7881,11 @@ def test_output_backtesting_forecaster_multiseries_pinball_losses_of_several_qua
     [('auto', True, 0.0, min(max(1, cpu_count() - 1), 4)),
      ('auto', True, 1e6, 1),
      ('auto', False, 0.0, 1),
-     (2, True, 1e6, 2)],
-    ids=['auto, enough work', 'auto, too little work', 'auto, no refit', 'int']
+     (2, True, 1e6, 2),
+     (10, True, 1e6, 4),
+     (-1, False, 1e6, min(cpu_count(), 4))],
+    ids=['auto, enough work', 'auto, too little work', 'auto, no refit', 'int',
+         'int above folds', '-1']
 )
 def test_backtesting_forecaster_multiseries_n_jobs_auto_limited_by_the_workload(
     n_jobs, refit, min_work, expected_n_jobs
@@ -7741,8 +7895,9 @@ def test_backtesting_forecaster_multiseries_n_jobs_auto_limited_by_the_workload(
     when the work estimated from the initial fit is below the minimum of the
     platform (`min_work`, patched) or there is no refit, and otherwise with
     the jobs of `select_n_jobs_backtesting` limited to the number of folds
-    (4). An integer `n_jobs` is not limited. `Parallel` is mocked with
-    a sequential one, so no workers are started.
+    (4). An integer `n_jobs` (`-1` is all the processors) is only limited to
+    the number of folds. `Parallel` is mocked with a sequential one, so no
+    workers are started.
     """
     forecaster = ForecasterRecursiveMultiSeries(
                      estimator=HistGradientBoostingRegressor(max_iter=5), lags=3
@@ -7816,6 +7971,138 @@ def test_backtesting_forecaster_multiseries_warnings_of_folds_in_processes_same_
     assert results == expected
 
 
+@pytest.mark.parametrize(
+    "refit",
+    [True, False],
+    ids=lambda refit: f"refit: {refit}",
+)
+def test_backtesting_forecaster_multiseries_folds_in_processes_same_output_as_n_jobs_1(
+    refit
+):
+    """
+    Test that the folds that run in worker processes, which receive the
+    forecaster serialized once in the main process, return the same metrics
+    and predictions (intervals included) as with `n_jobs=1`. The forecaster
+    has a lambda as `weight_func`, which only `cloudpickle` can serialize.
+    """
+    def run_backtesting(n_jobs):
+        forecaster = ForecasterRecursiveMultiSeries(
+            estimator   = Ridge(random_state=123),
+            lags        = 3,
+            weight_func = lambda index: np.where(index < 20, 0.5, 1.0)
+        )
+        cv = TimeSeriesFold(
+                 steps              = 5,
+                 initial_train_size = 30,
+                 refit              = refit,
+                 verbose            = False
+             )
+
+        return backtesting_forecaster_multiseries(
+                   forecaster    = forecaster,
+                   series        = series_wide_range,
+                   exog          = exog_multiseries,
+                   cv            = cv,
+                   metric        = "mean_absolute_error",
+                   interval      = [0.05, 0.95],
+                   n_jobs        = n_jobs,
+                   show_progress = False
+               )
+
+    expected_metrics, expected_predictions = run_backtesting(n_jobs=1)
+    metrics, predictions = run_backtesting(n_jobs=2)
+
+    pd.testing.assert_frame_equal(metrics, expected_metrics)
+    pd.testing.assert_frame_equal(predictions, expected_predictions)
+
+
+def test_backtesting_forecaster_multiseries_serializes_once_with_n_jobs_above_1():
+    """
+    Test that, with `n_jobs` greater than 1, the folds receive the forecaster
+    serialized once, as the same numpy array, and that, with `n_jobs=1`, they
+    receive the forecaster itself. `Parallel` is mocked with a sequential one,
+    so no workers are started.
+    """
+    received = []
+
+    def run_fold_recording(forecaster, **kwargs):
+        received.append(forecaster)
+        return _deserialize_forecaster_and_run_fold(forecaster=forecaster, **kwargs)
+
+    cv = TimeSeriesFold(steps=10, initial_train_size=30, refit=True, verbose=False)
+    for n_jobs in [1, 2]:
+        with (
+            patch(
+                "skforecast.model_selection._validation.Parallel",
+                side_effect=lambda **kwargs: Parallel(n_jobs=1)
+            ),
+            patch(
+                "skforecast.model_selection._validation."
+                "_deserialize_forecaster_and_run_fold",
+                side_effect=run_fold_recording
+            )
+        ):
+            backtesting_forecaster_multiseries(
+                forecaster    = ForecasterRecursiveMultiSeries(
+                                    estimator=Ridge(), lags=3
+                                ),
+                series        = series_wide_range,
+                cv            = cv,
+                metric        = "mean_absolute_error",
+                n_jobs        = n_jobs,
+                show_progress = False
+            )
+
+    received_n_jobs_1, received_n_jobs_2 = received[:2], received[2:]
+    assert len(received_n_jobs_1) == len(received_n_jobs_2) == 2
+    assert all(isinstance(f, ForecasterRecursiveMultiSeries) for f in received_n_jobs_1)
+    assert all(isinstance(f, np.ndarray) for f in received_n_jobs_2)
+    assert received_n_jobs_2[0] is received_n_jobs_2[1]
+
+
+@pytest.mark.parametrize(
+    "refit",
+    [True, False],
+    ids=lambda refit: f"refit: {refit}",
+)
+def test_backtesting_forecaster_multiseries_threading_backend_same_output_as_n_jobs_1(
+    refit
+):
+    """
+    Test that, when the active backend of joblib runs the folds in threads,
+    they return the same metrics and predictions as with `n_jobs=1`. Each fold
+    receives its own copy of the forecaster, so the folds with refit do not fit
+    the same forecaster at the same time.
+    """
+    def run_backtesting(n_jobs):
+        forecaster = ForecasterRecursiveMultiSeries(
+            estimator=Ridge(random_state=123), lags=3
+        )
+        cv = TimeSeriesFold(
+                 steps              = 5,
+                 initial_train_size = 30,
+                 refit              = refit,
+                 verbose            = False
+             )
+
+        return backtesting_forecaster_multiseries(
+                   forecaster    = forecaster,
+                   series        = series_wide_range,
+                   exog          = exog_multiseries,
+                   cv            = cv,
+                   metric        = "mean_absolute_error",
+                   n_jobs        = n_jobs,
+                   show_progress = False
+               )
+
+    expected_metrics, expected_predictions = run_backtesting(n_jobs=1)
+    with parallel_config(backend="threading"):
+        metrics, predictions = run_backtesting(n_jobs=4)
+
+    pd.testing.assert_frame_equal(metrics, expected_metrics)
+    pd.testing.assert_frame_equal(predictions, expected_predictions)
+
+
 def test_backtesting_forecaster_multiseries_scaled_metrics_same_with_wide_DataFrame_and_dict():
     """
     Test that a series that starts after the others has the same scaled
@@ -7874,3 +8161,192 @@ def test_backtesting_forecaster_multiseries_scaled_metrics_same_with_wide_DataFr
             metric.loc[level, "root_mean_squared_scaled_error"],
             np.sqrt(np.mean(errors ** 2 / scale_sq))
         )
+
+
+@pytest.mark.parametrize(
+    "n_jobs, refit, expected_n_jobs",
+    [(-1, True, 4),
+     (-2, True, 3),
+     (-10, True, 1),
+     (2, 0, 2)],
+    ids=['-1', '-2', '-10', 'refit 0']
+)
+def test_backtesting_forecaster_multiseries_integer_n_jobs_negative_and_refit_0(
+    n_jobs, refit, expected_n_jobs
+):
+    """
+    Test that backtesting_forecaster_multiseries, with 4 CPUs
+    (`joblib.cpu_count` patched) and 4 folds, resolves a negative `n_jobs`
+    with the rule of joblib (`-1` all the CPUs, `-2` all but one, at least 1),
+    and that `refit=0` is handled as `refit=False` (folds in parallel, without
+    the warning of the intermittent refit). `Parallel` is mocked with a
+    sequential one, so no workers are started.
+    """
+    forecaster = ForecasterRecursiveMultiSeries(
+                     estimator=Ridge(random_state=123), lags=3
+                 )
+    cv = TimeSeriesFold(
+             steps              = 10,
+             initial_train_size = 10,
+             refit              = refit,
+             fixed_train_size   = False,
+             verbose            = False
+         )
+
+    with (
+        warnings.catch_warnings(),
+        patch("joblib.cpu_count", return_value=4),
+        patch(
+            "skforecast.model_selection._validation.Parallel",
+            side_effect=lambda **kwargs: Parallel(n_jobs=1)
+        ) as mock_parallel
+    ):
+        warnings.simplefilter("error", category=IgnoredArgumentWarning)
+        backtesting_forecaster_multiseries(
+            forecaster    = forecaster,
+            series        = series_wide_range,
+            cv            = cv,
+            metric        = 'mean_absolute_error',
+            n_jobs        = n_jobs,
+            show_progress = False
+        )
+
+    assert mock_parallel.call_args.kwargs == {'n_jobs': expected_n_jobs}
+
+
+@pytest.mark.parametrize(
+    "refit",
+    [True, False, 2],
+    ids=lambda refit: f'refit: {refit}'
+)
+def test_backtesting_forecaster_multiseries_ValueError_when_n_jobs_is_0(refit):
+    """
+    Test ValueError is raised in backtesting_forecaster_multiseries when
+    `n_jobs` is 0, with and without refit, and with intermittent refit (which
+    runs with one job).
+    """
+    forecaster = ForecasterRecursiveMultiSeries(
+                     estimator=Ridge(random_state=123), lags=3
+                 )
+    cv = TimeSeriesFold(
+             steps              = 10,
+             initial_train_size = 10,
+             refit              = refit,
+             fixed_train_size   = False,
+             verbose            = False
+         )
+
+    err_msg = re.escape("`n_jobs` must be a non-zero integer or 'auto'. Got 0.")
+    with pytest.raises(ValueError, match=err_msg):
+        backtesting_forecaster_multiseries(
+            forecaster    = forecaster,
+            series        = series_wide_range,
+            cv            = cv,
+            metric        = 'mean_absolute_error',
+            n_jobs        = 0,
+            show_progress = False
+        )
+
+
+def test_backtesting_forecaster_multiseries_PicklingError_explained_when_joblib_cannot_write_temp_folder():
+    """
+    Test that the error raised by joblib when it cannot write the arrays of
+    the tasks to its temporary folder explains the cause and how to solve it.
+    `Parallel` is mocked with one that raises that error, so no workers are
+    started.
+    """
+    forecaster = ForecasterRecursiveMultiSeries(
+                     estimator=Ridge(random_state=123), lags=3
+                 )
+    cv = TimeSeriesFold(steps=10, initial_train_size=10, refit=False, verbose=False)
+
+    err_msg = re.escape(
+        "Could not pickle the task to send it to the workers. joblib could not "
+        "write to its temporary folder the large arrays that it sends to the "
+        "worker processes (more than 1 MB by default)."
+    )
+    with (
+        patch(
+            "skforecast.model_selection._validation.Parallel",
+            side_effect=lambda **kwargs: raise_joblib_temp_folder_error
+        ),
+        pytest.raises(pickle.PicklingError, match=err_msg)
+    ):
+        backtesting_forecaster_multiseries(
+            forecaster    = forecaster,
+            series        = series_wide_range,
+            cv            = cv,
+            metric        = 'mean_absolute_error',
+            n_jobs        = 2,
+            show_progress = False
+        )
+
+
+def test_output_backtesting_forecaster_multiseries_MissingValuesWarning_when_predicted_dates_not_in_series():
+    """
+    Test that the predicted dates that are not in any series get NaN in
+    `step` (and in `y_true` and `pred`, as any date without an observed value)
+    and are left out of the metrics, with a MissingValuesWarning that counts
+    each date once. `predict` is patched so that the dates of the last fold
+    are one hour later.
+    """
+    forecaster = ForecasterRecursiveMultiSeries(
+        estimator=Ridge(random_state=123), lags=3, encoding='ordinal'
+    )
+    cv = TimeSeriesFold(steps=5, initial_train_size=35, refit=False)
+    start = series_dict_dt['l1'].index[45]
+
+    warn_msg = re.escape(
+        "The index of the series does not contain 5 of the predicted "
+        "dates (the first is 2020-02-15 01:00:00)"
+    )
+    with patch.object(
+        ForecasterRecursiveMultiSeries, 'predict',
+        predict_shifted(ForecasterRecursiveMultiSeries.predict, start=start)
+    ):
+        with pytest.warns(MissingValuesWarning, match=warn_msg):
+            metric, backtest_predictions = backtesting_forecaster_multiseries(
+                forecaster    = forecaster,
+                series        = series_dict_dt,
+                cv            = cv,
+                metric        = 'mean_absolute_error',
+                n_jobs        = 1,
+                verbose       = False,
+                show_progress = False
+            )
+
+    expected_metric = pd.DataFrame({
+        'levels': ['l1', 'l2', 'average', 'weighted_average', 'pooling'],
+        'mean_absolute_error': [
+            0.22348417179914834, 0.2514591205458897, 0.23747164617251904,
+            0.23747164617251904, 0.23747164617251904
+        ],
+        'n_evaluated': [10, 10, 20, 20, 20]
+    })
+    expected_step = np.array(
+        [1., 1., 2., 2., 3., 3., 4., 4., 5., 5.] * 2 + [np.nan] * 10
+    )
+    expected_y_true = np.array([
+        0.31226122, 0.84167, 0.42635131, 0.35739757, 0.89338916, 0.04359146,
+        0.94416002, 0.30476807, 0.50183668, 0.39818568, 0.62395295, 0.70495883,
+        0.1156184, 0.99535848, 0.31728548, 0.35591487, 0.41482621, 0.76254781,
+        0.86630916, 0.59317692
+    ] + [np.nan] * 10)
+    expected_pred = np.array([
+        0.4880690570546381, 0.4961623353079174, 0.4874283534819746,
+        0.5162812785894684, 0.4858891804620617, 0.5299291974830938,
+        0.4890808504726032, 0.5083229826041816, 0.4889105458117188,
+        0.5103773513669815, 0.5231662547223697, 0.4825971423340156,
+        0.5116699554165893, 0.4963323351208758, 0.4901365109017735,
+        0.503266799781752, 0.4914845264527012, 0.5077836412311643,
+        0.4902052038474398, 0.5085653403726076
+    ] + [np.nan] * 10)
+
+    pd.testing.assert_frame_equal(metric, expected_metric)
+    np.testing.assert_array_equal(backtest_predictions['step'], expected_step)
+    np.testing.assert_array_almost_equal(
+        backtest_predictions['y_true'], expected_y_true
+    )
+    np.testing.assert_array_almost_equal(
+        backtest_predictions['pred'], expected_pred
+    )

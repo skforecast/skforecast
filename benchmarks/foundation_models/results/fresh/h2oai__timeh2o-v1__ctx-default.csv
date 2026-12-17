@@ -1,0 +1,9 @@
+case,window,model,context,exog,n_series,n_test,steps,mase,sql,seconds,memory_gb
+wiki_daily,pre,h2oai/timeh2o-v1,default,False,40,168,14,0.7103916238991795,0.5807365790192829,141.12,5.5
+wiki_daily,post,h2oai/timeh2o-v1,default,False,40,168,14,0.7163491885606287,0.5897143379592612,140.53,6.05
+temperature_daily,pre,h2oai/timeh2o-v1,default,False,20,168,14,1.1920590612927804,0.9211297338544405,69.48,3.45
+temperature_daily,post,h2oai/timeh2o-v1,default,False,20,168,14,1.3123570647394214,1.0230818309153595,68.85,3.65
+demand_spain_daily,pre,h2oai/timeh2o-v1,default,False,1,168,14,0.5168804334344949,0.412561835814683,4.61,2.06
+demand_spain_daily,post,h2oai/timeh2o-v1,default,False,1,168,14,0.6149331493258773,0.4670216311358801,4.33,1.4
+temperature_hourly,pre,h2oai/timeh2o-v1,default,False,10,672,24,1.520106535679963,1.195620350322035,91.53,2.65
+temperature_hourly,post,h2oai/timeh2o-v1,default,False,10,672,24,1.638636651151122,1.2878168447397647,90.86,2.63

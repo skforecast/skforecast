@@ -11,6 +11,8 @@ from skforecast.foundation._adapters import (
     TimestralAdapter,
     TiRex2Adapter,
     TSICLAdapter,
+    ChakraTSAdapter,
+    CIprotoAdapter,
 )
 
 
@@ -24,8 +26,11 @@ from skforecast.foundation._adapters import (
         (T0Adapter._to_float_array, np.float32),
         (NoriAdapter._to_float_array, np.float32),
         (TimestralAdapter._to_float_array, np.float64),
+        (ChakraTSAdapter._to_covariate_array, np.float64),
+        (CIprotoAdapter._to_float_array, np.float32),
     ],
-    ids=["chronos", "timesfm3", "tsicl", "tirex2", "t0", "nori", "timestral"],
+    ids=["chronos", "timesfm3", "tsicl", "tirex2", "t0", "nori", "timestral",
+         "chakrats", "ciproto"],
 )
 @pytest.mark.parametrize(
     "dtype, values",
@@ -42,8 +47,6 @@ def test_covariate_arrays_nullable_dtype_with_missing_values_to_nan(
     """
     Test that the adapters convert a covariate with a nullable pandas dtype
     and missing values to a float array with NaN in the missing positions.
-    With pandas < 2.3, `Series.to_numpy` raises a `ValueError` for these
-    dtypes unless `na_value` is given.
     """
     col_data = pd.Series(values, dtype=dtype, name="feat")
     result = converter(col_data)

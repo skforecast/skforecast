@@ -52,7 +52,7 @@ Discover how to use it in [Dependent multivariate series forecasting](dependent-
 
 ### Foundation models
 
-Foundation models, such as Chronos-2, TimesFM or Moirai-2, are pre-trained on large collections of time series. They are global by design: a single model forecasts any number of series in one call, without training (zero-shot). Most of them also accept exogenous variables.
+Foundation models, such as Chronos-3, TimesFM or Moirai 2.0, are pre-trained on large collections of time series. They are global by design: a single model forecasts any number of series in one call, without training (zero-shot). Most of them also accept exogenous variables.
 
 `ForecasterFoundation` integrates them with the rest of skforecast, so they can be backtested and compared with any other forecaster.
 
@@ -77,7 +77,7 @@ Real collections of series are rarely clean: products launched at different date
 Discover how in:
 
 + [Series with different lengths and different exogenous variables](multi-series-with-different-length-and-different_exog.ipynb)
-+ [Foundation models with heterogeneous series](foundation-forecasting-with-heterogeneous-series.ipynb)
++ [Foundation models with series of different lengths, exogenous variables and missing values](foundation-forecasting-with-heterogeneous-series.ipynb)
 + [Handling missing values](handling-missing-values.ipynb)
 
 
@@ -106,7 +106,7 @@ In every case, compare the candidates with backtesting on the same data before c
 
     For more examples of global forecasting models, check out the following articles:
 
-    + [Global Forecasting Models I: Multi-series forecasting](https://www.cienciadedatos.net/documentos/py44-multi-series-forecasting-skforecast.html)
-    + [Global Forecasting Models II: Comparative analysis of single and multi-series forecasting](https://www.cienciadedatos.net/documentos/py53-global-forecasting-models.html)
-    + [Global Forecasting Models III: Modeling thousand time series with a single global model](https://www.cienciadedatos.net/documentos/py59-scalable-forecasting-models.html)
+    + [Global Forecasting Models I: Multi-series forecasting](https://cienciadedatos.net/documentos/py44-multi-series-forecasting-skforecast.html)
+    + [Global Forecasting Models II: Comparative analysis of single and multi-series forecasting](https://cienciadedatos.net/documentos/py53-global-forecasting-models.html)
+    + [Global Forecasting Models III: Modeling thousand time series with a single global model](https://cienciadedatos.net/documentos/py59-scalable-forecasting-models.html)
     + [Global Forecasting Models IV: A step by step guide using Kaggle sticker sales data](https://cienciadedatos.net/documentos/py66-forecasting-sticker-sales-kaggle.html)

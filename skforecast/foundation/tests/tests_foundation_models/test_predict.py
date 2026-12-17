@@ -1,17 +1,27 @@
 # Unit test predict FoundationModel
 # ==============================================================================
 import re
+import pickle
 import warnings
 import pytest
 import numpy as np
 import pandas as pd
-from skforecast.exceptions import IgnoredArgumentWarning, MissingValuesWarning
-from skforecast.foundation._foundation_model import FoundationModel
-from .fixtures_adapters import (
-    y, data, y_dict,
-    FakePipeline, FakeTimesFM25Model, FakeTimesFM3Forecaster, FakeT0Forecaster,
-    FakeTimestralForecaster,
+from sklearn.base import clone
+from skforecast.exceptions import (
+    IgnoredArgumentWarning,
+    MissingExogWarning,
+    MissingValuesWarning,
+    SaveLoadSkforecastWarning,
 )
+from skforecast.foundation._adapters import ChronosAdapter
+from skforecast.foundation._foundation_model import FoundationModel
+from .fixtures_adapters import y, data, y_dict, FakeTrainableModule
+from .fixtures_chronos import FakePipeline
+from .fixtures_timesfm import FakeTimesFM25Model, FakeTimesFM3Forecaster
+from .fixtures_nori import FakeNoriRegressor
+from .fixtures_t0 import FakeT0Forecaster
+from .fixtures_tabicl import FakeTabICLForecaster
+from .fixtures_timestral import FakeTimestralForecaster
 
 
 # Tests predict — errors
@@ -27,6 +37,38 @@ def test_predict_ValueError_when_not_fitted_and_no_context():
         m.predict(steps=5)
 
 
+def test_predict_ValueError_when_the_model_passed_by_the_user_was_not_saved(
+    monkeypatch
+):
+    """
+    Test that predict raises ValueError in a model loaded without the
+    backend object passed by the user in `model`, and in its clones, instead
+    of loading the weights of `model_id`.
+    """
+    load_calls = []
+    monkeypatch.setattr(
+        ChronosAdapter, "_load_pipeline", lambda self: load_calls.append(self)
+    )
+    m = FoundationModel("autogluon/chronos-2-small", model=FakePipeline())
+    m.fit(series=y)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", category=SaveLoadSkforecastWarning)
+        loaded = pickle.loads(pickle.dumps(m))
+
+    backend_type = f"{FakePipeline.__module__}.FakePipeline"
+    err_msg = re.escape(
+        f"The model passed in `model` ({backend_type}) was not saved, so this "
+        f"FoundationModel cannot predict. Pass it again with `set_model(model)` "
+        f"(`forecaster.set_model(model)` in a ForecasterFoundation), or call "
+        f"`set_model(None)` to use the weights of `model_id`."
+    )
+    for model in (loaded, clone(loaded)):
+        with pytest.raises(ValueError, match=err_msg):
+            model.predict(steps=5, context=y)
+
+    assert load_calls == []
+
+
 @pytest.mark.parametrize(
     "steps",
     [0, -1, -10, "abc", 1.5],
@@ -37,7 +79,7 @@ def test_predict_ValueError_when_steps_not_positive(steps):
     Test predict raises ValueError when steps is 0, negative, or not an
     integer type.
     """
-    m = FoundationModel("autogluon/chronos-2-small", pipeline=FakePipeline())
+    m = FoundationModel("autogluon/chronos-2-small", model=FakePipeline())
     m.fit(series=y)
     err_msg = re.escape("`steps` must be a positive integer.")
     with pytest.raises(ValueError, match=err_msg):
@@ -50,7 +92,7 @@ def test_predict_ValueError_when_steps_is_bool(steps):
     Test predict rejects boolean `steps` rather than silently treating
     True as steps=1 (bool is an int subclass).
     """
-    m = FoundationModel("autogluon/chronos-2-small", pipeline=FakePipeline())
+    m = FoundationModel("autogluon/chronos-2-small", model=FakePipeline())
     m.fit(series=y)
     err_msg = re.escape("`steps` must be a positive integer.")
     with pytest.raises(ValueError, match=err_msg):
@@ -66,7 +108,7 @@ def test_predict_ValueError_when_quantile_out_of_range(bad_quantile):
     """
     Test predict raises ValueError when a quantile level is outside [0, 1].
     """
-    m = FoundationModel("autogluon/chronos-2-small", pipeline=FakePipeline())
+    m = FoundationModel("autogluon/chronos-2-small", model=FakePipeline())
     m.fit(series=y)
     err_msg = re.escape(
         f"All quantiles must be between 0 and 1. Got {bad_quantile}."
@@ -85,7 +127,7 @@ def test_predict_TypeError_when_quantiles_not_list_or_tuple(bad_quantiles):
     Test predict raises TypeError when `quantiles` is not a list or tuple
     (e.g. a bare float, a numpy scalar, or a set).
     """
-    m = FoundationModel("autogluon/chronos-2-small", pipeline=FakePipeline())
+    m = FoundationModel("autogluon/chronos-2-small", model=FakePipeline())
     m.fit(series=y)
     err_msg = re.escape(
         "`quantiles` must be a `list` or `tuple`. For example, quantiles "
@@ -100,7 +142,7 @@ def test_predict_ValueError_when_steps_is_bool_false():
     Test predict raises ValueError when steps is False. bool is a subclass
     of int in Python, so False (== 0) fails the `steps < 1` check.
     """
-    m = FoundationModel("autogluon/chronos-2-small", pipeline=FakePipeline())
+    m = FoundationModel("autogluon/chronos-2-small", model=FakePipeline())
     m.fit(series=y)
     err_msg = re.escape("`steps` must be a positive integer.")
     with pytest.raises(ValueError, match=err_msg):
@@ -113,7 +155,7 @@ def test_predict_IgnoredArgumentWarning_when_context_exog_without_context():
     provided but context is not, because context_exog is silently
     replaced by the stored context_exog_.
     """
-    m = FoundationModel("autogluon/chronos-2-small", pipeline=FakePipeline())
+    m = FoundationModel("autogluon/chronos-2-small", model=FakePipeline())
     m.fit(series=y)
     dummy_exog = pd.DataFrame(
         {"feat": np.arange(50, dtype=float)},
@@ -134,7 +176,7 @@ def test_predict_output_point_forecast():
     ["level", "pred"], correct length, correct index, and expected values
     (FakePipeline returns median = 0.5).
     """
-    m = FoundationModel("autogluon/chronos-2-small", pipeline=FakePipeline())
+    m = FoundationModel("autogluon/chronos-2-small", model=FakePipeline())
     m.fit(series=data)
     result = m.predict(steps=12)
 
@@ -155,7 +197,7 @@ def test_predict_output_quantile_forecast():
     index, and each quantile column equals its level (FakePipeline property).
     """
     quantiles = [0.1, 0.5, 0.9]
-    m = FoundationModel("autogluon/chronos-2-small", pipeline=FakePipeline())
+    m = FoundationModel("autogluon/chronos-2-small", model=FakePipeline())
     m.fit(series=data)
     result = m.predict(steps=12, quantiles=quantiles)
 
@@ -179,7 +221,7 @@ def test_predict_output_multiseries_point_forecast():
     ["level", "pred"], correct length (steps * n_series), correct level
     values, and all predictions equal 0.5.
     """
-    m = FoundationModel("autogluon/chronos-2-small", pipeline=FakePipeline())
+    m = FoundationModel("autogluon/chronos-2-small", model=FakePipeline())
     m.fit(series=y_dict)
     result = m.predict(steps=5)
 
@@ -199,7 +241,7 @@ def test_predict_output_multiseries_quantile_forecast():
     Test multi-series quantile forecast: returns a long DataFrame with
     columns ["level", "q_0.1", "q_0.5", "q_0.9"] and correct length.
     """
-    m = FoundationModel("autogluon/chronos-2-small", pipeline=FakePipeline())
+    m = FoundationModel("autogluon/chronos-2-small", model=FakePipeline())
     m.fit(series=y_dict)
     result = m.predict(steps=5, quantiles=[0.1, 0.5, 0.9])
 
@@ -215,7 +257,7 @@ def test_predict_output_when_context_single_series():
     Test that predict with context produces a forecast index that
     immediately follows the context index.
     """
-    m = FoundationModel("autogluon/chronos-2-small", pipeline=FakePipeline())
+    m = FoundationModel("autogluon/chronos-2-small", model=FakePipeline())
     m.fit(series=y)
 
     context = pd.Series(
@@ -262,7 +304,7 @@ def test_predict_output_when_context_multiseries(context_input):
     Test that a wide DataFrame or dict[str, pd.Series] passed as
     context produces a long DataFrame with the correct forecast index.
     """
-    m = FoundationModel("autogluon/chronos-2-small", pipeline=FakePipeline())
+    m = FoundationModel("autogluon/chronos-2-small", model=FakePipeline())
     m.fit(series=y_dict)
     result = m.predict(steps=4, context=context_input)
 
@@ -274,7 +316,10 @@ def test_predict_output_when_context_multiseries(context_input):
     expected_index = pd.date_range(
         start=expected_start, periods=4, freq=new_idx.freq
     )
-    pd.testing.assert_index_equal(result.index.unique(), expected_index)
+    # `unique` of the long index has no `freq`, compare only the timestamps
+    pd.testing.assert_index_equal(
+        result.index.unique(), pd.DatetimeIndex(expected_index, freq=None)
+    )
 
 
 def test_predict_output_when_context_without_fit():
@@ -282,7 +327,7 @@ def test_predict_output_when_context_without_fit():
     Test that predict works on an unfitted model when context is
     provided.
     """
-    m = FoundationModel("autogluon/chronos-2-small", pipeline=FakePipeline())
+    m = FoundationModel("autogluon/chronos-2-small", model=FakePipeline())
     assert m.is_fitted is False
 
     context = pd.Series(
@@ -302,7 +347,7 @@ def test_predict_ValueError_when_context_is_empty_dict():
     Test predict raises ValueError when `context` is an empty dict,
     both when `check_inputs=True` and `check_inputs=False`.
     """
-    m = FoundationModel("autogluon/chronos-2-small", pipeline=FakePipeline())
+    m = FoundationModel("autogluon/chronos-2-small", model=FakePipeline())
     m.fit(series=y)
 
     err_msg1 = re.escape("`series` cannot be an empty dictionary or an empty DataFrame.")
@@ -332,7 +377,7 @@ def test_predict_ValueError_when_check_inputs_False_and_context_freq_not_inferab
     timestamp-building logic) because it goes through the shared
     `expand_index` call that builds the output prediction index.
     """
-    m = FoundationModel("autogluon/chronos-2-small", pipeline=FakePipeline())
+    m = FoundationModel("autogluon/chronos-2-small", model=FakePipeline())
     context = {"sales": pd.Series(np.arange(len(index), dtype=float), index=index, name="sales")}
 
     err_msg = re.escape("Could not infer a frequency from `index`.")
@@ -348,7 +393,7 @@ def test_predict_passes_future_exog_to_pipeline():
     future_covariates to the pipeline.
     """
     pipeline = FakePipeline()
-    m = FoundationModel("autogluon/chronos-2-small", pipeline=pipeline)
+    m = FoundationModel("autogluon/chronos-2-small", model=pipeline)
     exog_fit = pd.DataFrame(
         {"feat_a": np.arange(len(y), dtype=float)}, index=y.index
     )
@@ -369,7 +414,7 @@ def test_predict_ValueError_when_future_exog_column_has_no_history():
     in the context_exog of the same series.
     """
     pipeline = FakePipeline()
-    m = FoundationModel("autogluon/chronos-2-small", pipeline=pipeline)
+    m = FoundationModel("autogluon/chronos-2-small", model=pipeline)
     exog_fit = pd.DataFrame(
         {"feat_a": np.arange(len(y), dtype=float)}, index=y.index
     )
@@ -394,7 +439,7 @@ def test_predict_cross_learning_forwarded_to_pipeline():
     """
     pipeline = FakePipeline()
     m = FoundationModel(
-        "autogluon/chronos-2-small", pipeline=pipeline, cross_learning=True
+        "autogluon/chronos-2-small", model=pipeline, cross_learning=True
     )
     m.fit(series=y_dict)
     m.predict(steps=3)
@@ -425,7 +470,7 @@ def test_predict_does_not_modify_context():
     """
     Test that predict does not modify context.
     """
-    m = FoundationModel("autogluon/chronos-2-small", pipeline=FakePipeline())
+    m = FoundationModel("autogluon/chronos-2-small", model=FakePipeline())
     m.fit(series=y)
 
     context = pd.Series(
@@ -445,7 +490,7 @@ def test_predict_ValueError_when_levels_is_empty():
     """
     Test predict raises ValueError when `levels` is an empty list.
     """
-    m = FoundationModel("autogluon/chronos-2-small", pipeline=FakePipeline())
+    m = FoundationModel("autogluon/chronos-2-small", model=FakePipeline())
     m.fit(series=y_dict)
 
     err_msg = re.escape("`levels` must be a single string or a list-like of strings, but cannot be empty.")
@@ -460,7 +505,7 @@ def test_predict_levels_filters_before_adapter_inference():
     unnecessary inference work).
     """
     pipe = FakePipeline()
-    m = FoundationModel("autogluon/chronos-2-small", pipeline=pipe)
+    m = FoundationModel("autogluon/chronos-2-small", model=pipe)
     m.fit(series=y_dict)  # 2 series: s1, s2
 
     result = m.predict(steps=5, levels=["s1"])
@@ -478,7 +523,7 @@ def test_predict_levels_preserves_requested_order():
     series were fitted.
     """
     pipe = FakePipeline()
-    m = FoundationModel("autogluon/chronos-2-small", pipeline=pipe)
+    m = FoundationModel("autogluon/chronos-2-small", model=pipe)
     m.fit(series=y_dict)  # fitted order: s1, s2
 
     result = m.predict(steps=3, levels=["s2", "s1"])
@@ -494,7 +539,7 @@ def test_predict_levels_accepts_string():
     Test that `levels` accepts a single string, not only a list.
     """
     pipe = FakePipeline()
-    m = FoundationModel("autogluon/chronos-2-small", pipeline=pipe)
+    m = FoundationModel("autogluon/chronos-2-small", model=pipe)
     m.fit(series=y_dict)
 
     result = m.predict(steps=3, levels="s2")
@@ -508,7 +553,7 @@ def test_predict_levels_ValueError_when_unknown_level():
     Test predict raises ValueError with a clear message when `levels`
     contains a name not present in the fitted series.
     """
-    m = FoundationModel("autogluon/chronos-2-small", pipeline=FakePipeline())
+    m = FoundationModel("autogluon/chronos-2-small", model=FakePipeline())
     m.fit(series=y_dict)  # series: s1, s2
 
     err_msg = re.escape("`levels` ['foo'] not found in available series")
@@ -555,7 +600,9 @@ def test_predict_groups_series_by_exog_signature_when_adapter_requires_it():
     """
     context, context_exog, exog = _make_heterogeneous_inputs()
     pipeline = FakePipeline()
-    m = FoundationModel("autogluon/chronos-2-small", pipeline=pipeline)
+    m = FoundationModel(
+        "autogluon/chronos-2-small", model=pipeline, past_only_exog="p"
+    )
     m.fit(series=context, exog=context_exog)
 
     predictions = m.predict(steps=3, exog=exog)
@@ -585,7 +632,9 @@ def test_predict_single_call_when_adapter_supports_heterogeneous_covariates(monk
     """
     context, context_exog, exog = _make_heterogeneous_inputs()
     pipeline = FakePipeline()
-    m = FoundationModel("autogluon/chronos-2-small", pipeline=pipeline)
+    m = FoundationModel(
+        "autogluon/chronos-2-small", model=pipeline, past_only_exog="p"
+    )
     monkeypatch.setattr(m.adapter, "supports_heterogeneous_covariates", True)
     m.fit(series=context, exog=context_exog)
 
@@ -596,6 +645,35 @@ def test_predict_single_call_when_adapter_supports_heterogeneous_covariates(monk
     assert list(predictions["level"].unique()) == ["full", "none", "past", "full2"]
 
 
+@pytest.mark.parametrize(
+    "passed_by_user", [True, False], ids=lambda value: f"passed_by_user: {value}"
+)
+def test_predict_sets_the_model_of_the_user_to_evaluation_mode_once(passed_by_user):
+    """
+    Test that predict sets the model passed by the user in `model` to
+    evaluation mode once per call, also when the backend is called once per
+    group of series, and that a backend loaded by the adapter is not
+    changed.
+    """
+    context, context_exog, exog = _make_heterogeneous_inputs()
+    pipeline = FakePipeline()
+    pipeline.model = FakeTrainableModule()
+    if passed_by_user:
+        m = FoundationModel(
+            "autogluon/chronos-2-small", model=pipeline, past_only_exog="p"
+        )
+    else:
+        m = FoundationModel("autogluon/chronos-2-small", past_only_exog="p")
+        m.adapter._model = pipeline  # As the lazy load does
+    m.fit(series=context, exog=context_exog)
+
+    m.predict(steps=3, exog=exog)
+
+    assert len(pipeline.calls) == 3
+    assert pipeline.model.eval_calls == (1 if passed_by_user else 0)
+    assert pipeline.model.training is not passed_by_user
+
+
 def test_predict_timesfm_v3_one_predict_batch_call_per_exog_signature():
     """
     Test that TimesFM 3.0, whose predict_batch stacks the covariate arrays
@@ -604,7 +682,9 @@ def test_predict_timesfm_v3_one_predict_batch_call_per_exog_signature():
     """
     context, context_exog, exog = _make_heterogeneous_inputs()
     fake_model = FakeTimesFM3Forecaster()
-    m = FoundationModel("google/timesfm-3.0-pytorch", model=fake_model)
+    m = FoundationModel(
+        "google/timesfm-3.0-pytorch", model=fake_model, past_only_exog="p"
+    )
     m.fit(series=context, exog=context_exog)
 
     predictions = m.predict(steps=3, exog=exog)
@@ -637,7 +717,7 @@ def test_predict_aligns_context_exog_and_exog_when_check_inputs_False():
         "s1": pd.DataFrame({"a": [1.0]}, index=_HETERO_FUTURE_INDEX[:1]),
     }
     pipeline = FakePipeline()
-    m = FoundationModel("autogluon/chronos-2-small", pipeline=pipeline)
+    m = FoundationModel("autogluon/chronos-2-small", model=pipeline)
 
     warn_msg = re.escape(
         "`exog` for series ['s1'] has been reindexed to match the expected "
@@ -679,7 +759,7 @@ def test_predict_ValueError_when_context_has_nan_and_adapter_does_not_support_it
         "s1": pd.Series(_p, index=_HETERO_INDEX, name="s1"),
         "s2": pd.Series(np.where(_p > 5, np.nan, _p), index=_HETERO_INDEX, name="s2"),
     }
-    m = FoundationModel("autogluon/chronos-2-small", pipeline=FakePipeline())
+    m = FoundationModel("autogluon/chronos-2-small", model=FakePipeline())
     monkeypatch.setattr(m.adapter, "supports_nan_in_series", False)
     m.fit(series=context)
 
@@ -819,7 +899,7 @@ def test_predict_does_not_pad_when_adapter_does_not_require_equal_length_context
     own length and index.
     """
     context, context_exog, exog, _, _ = _make_different_length_inputs()
-    m = FoundationModel("autogluon/chronos-2-small", pipeline=FakePipeline())
+    m = FoundationModel("autogluon/chronos-2-small", model=FakePipeline())
     calls = _record_adapter_predict(monkeypatch, m)
     m.fit(series=context, exog=context_exog)
 
@@ -977,12 +1057,12 @@ def _stub_adapter_predict(monkeypatch, model):
 
 def _count_past_only_warnings(record):
     """
-    Number of IgnoredArgumentWarning about historical exog columns without
+    Number of MissingExogWarning about historical exog columns without
     future values in a list of recorded warnings.
     """
     return sum(
-        issubclass(w.category, IgnoredArgumentWarning)
-        and "Historical exog columns without future values are ignored"
+        issubclass(w.category, MissingExogWarning)
+        and "`exog` has no future values for historical exog columns"
         in str(w.message)
         for w in record
     )
@@ -997,14 +1077,18 @@ def _count_past_only_warnings(record):
     "model_id, expected_columns",
     [
         ("autogluon/chronos-2-small", ["p", "k"]),
+        ("amazon/chronos-3-tiny", ["p", "k"]),
         ("google/timesfm-3.0-pytorch", ["p", "k"]),
         ("taharnbl/TS-ICL", ["p", "k"]),
         ("mistralai/Timestral-28M", ["p", "k"]),
         ("NX-AI/TiRex-2", ["p", "k"]),
+        ("yhatlabs/ChakraTS-OS-10M", ["p", "k"]),
+        ("ContinuousIntelligence/ci-proto", ["p", "k"]),
         ("soda-inria/tabicl", ["k"]),
         ("priorlabs/tabpfn-ts", ["k"]),
         ("theforecastingcompany/t0-alpha", ["k"]),
         ("Synthefy/Nori", ["k"]),
+        ("h2oai/timeh2o-v1", ["k"]),
         ("google/timesfm-2.5-200m-pytorch", None),
         ("Salesforce/moirai-2.0-R-small", None),
     ],
@@ -1019,8 +1103,9 @@ def test_predict_adapter_receives_past_only_exog_only_when_it_supports_it(
     receive it, adapters with supports_past_only_covariates=False only
     receive the columns with future values ('k'), and adapters with
     allow_exog=False receive no exog. The column is removed also with
-    check_inputs=False, while the IgnoredArgumentWarning that names it is
-    issued once and only with check_inputs=True.
+    check_inputs=False, while the MissingExogWarning that names it is
+    issued once, for every adapter that supports exog, and only with
+    check_inputs=True.
     """
     context = {"s1": pd.Series(_p, index=_HETERO_INDEX, name="s1")}
     context_exog = {
@@ -1054,11 +1139,17 @@ def test_predict_adapter_receives_past_only_exog_only_when_it_supports_it(
             calls[0]["context_exog"]["s1"]["k"].to_numpy(), _p * 3
         )
         assert list(calls[0]["exog"]["s1"].columns) == ["k"]
-    expected_warnings = 1 if expected_columns == ["k"] and check_inputs else 0
+    expected_warnings = 1 if expected_columns is not None and check_inputs else 0
     assert _count_past_only_warnings(record) == expected_warnings
     if expected_warnings:
         messages = [str(w.message) for w in record]
-        assert any("ignored for series {'s1': ['p']}." in msg for msg in messages)
+        effect = (
+            "They are treated as past-only covariates."
+            if m.supports_past_only_covariates else "They are ignored:"
+        )
+        assert any(
+            f"of series {{'s1': ['p']}}. {effect}" in msg for msg in messages
+        )
     assert list(context_exog["s1"].columns) == ["p", "k"]
     assert predictions.shape == (3, 2)
 
@@ -1081,7 +1172,7 @@ def test_predict_adapter_receives_no_exog_when_exog_None_and_no_past_only_suppor
     (TabICL), predicting without future exog removes every historical exog
     column, both with the context stored in fit and with the one passed to
     predict, also with check_inputs=False. The exog stored in fit is not
-    modified, and the IgnoredArgumentWarning is issued once and only with
+    modified, and the MissingExogWarning is issued once and only with
     check_inputs=True.
     """
     context = {
@@ -1111,7 +1202,7 @@ def test_predict_adapter_receives_no_exog_when_exog_None_and_no_past_only_suppor
     if check_inputs:
         messages = [str(w.message) for w in record]
         assert any(
-            "ignored for series {'s1': ['a', 'b'], 's2': ['a']}." in msg
+            "of series {'s1': ['a', 'b'], 's2': ['a']}. They are ignored:" in msg
             for msg in messages
         )
     if context_from == "fit":
@@ -1135,9 +1226,10 @@ def test_predict_groups_series_after_dropping_past_only_exog(monkeypatch):
     m.fit(series=context, exog=context_exog)
 
     warn_msg = re.escape(
-        "ignored for series {'full': ['p'], 'past': ['p'], 'full2': ['p']}."
+        "of series {'full': ['p'], 'past': ['p'], 'full2': ['p']}. "
+        "They are ignored:"
     )
-    with pytest.warns(IgnoredArgumentWarning, match=warn_msg):
+    with pytest.warns(MissingExogWarning, match=warn_msg):
         predictions = m.predict(steps=3, exog=exog)
 
     assert [list(call["context"]) for call in calls] == [
@@ -1151,3 +1243,989 @@ def test_predict_groups_series_after_dropping_past_only_exog(monkeypatch):
     assert calls[1]["exog"] == {"none": None, "past": None}
     assert list(predictions["level"].unique()) == ["full", "none", "past", "full2"]
     assert predictions.shape == (12, 2)
+
+
+# Tests predict with columns declared in past_only_exog
+# ==============================================================================
+@pytest.mark.parametrize(
+    "check_inputs",
+    [True, False],
+    ids=lambda check_inputs: f"check_inputs: {check_inputs}",
+)
+@pytest.mark.parametrize(
+    "model_id, expected_columns",
+    [
+        ("autogluon/chronos-2-small", ["p", "k"]),
+        ("amazon/chronos-3-tiny", ["p", "k"]),
+        ("google/timesfm-3.0-pytorch", ["p", "k"]),
+        ("taharnbl/TS-ICL", ["p", "k"]),
+        ("mistralai/Timestral-28M", ["p", "k"]),
+        ("NX-AI/TiRex-2", ["p", "k"]),
+        ("yhatlabs/ChakraTS-OS-10M", ["p", "k"]),
+        ("ContinuousIntelligence/ci-proto", ["p", "k"]),
+        ("soda-inria/tabicl", ["k"]),
+        ("priorlabs/tabpfn-ts", ["k"]),
+        ("theforecastingcompany/t0-alpha", ["k"]),
+        ("Synthefy/Nori", ["k"]),
+        ("h2oai/timeh2o-v1", ["k"]),
+        ("google/timesfm-2.5-200m-pytorch", None),
+        ("Salesforce/moirai-2.0-R-small", None),
+    ],
+    ids=lambda value: f"{value}",
+)
+def test_predict_drops_future_values_of_columns_declared_in_past_only_exog(
+    monkeypatch, model_id, expected_columns, check_inputs
+):
+    """
+    Test that the future values of a column declared in `past_only_exog`
+    ('p') never reach the adapter, with any `check_inputs` and without a
+    warning, so that a single exog with every column can be passed: adapters
+    with supports_past_only_covariates=True receive 'p' only in the
+    historical exog, adapters with supports_past_only_covariates=False do
+    not receive it at all, and adapters with allow_exog=False receive no
+    exog. The exog of the user is not modified.
+    """
+    context = {"s1": pd.Series(_p, index=_HETERO_INDEX, name="s1")}
+    context_exog = {
+        "s1": pd.DataFrame({"p": _p * 2, "k": _p * 3}, index=_HETERO_INDEX)
+    }
+    exog = {
+        "s1": pd.DataFrame(
+            {"p": [np.nan, np.nan, np.nan], "k": np.arange(3, dtype=float)},
+            index=_HETERO_FUTURE_INDEX,
+        )
+    }
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", category=IgnoredArgumentWarning)
+        m = FoundationModel(model_id, past_only_exog="p")
+    calls = _stub_adapter_predict(monkeypatch, m)
+
+    with warnings.catch_warnings(record=True) as record:
+        warnings.simplefilter("always")
+        predictions = m.predict(
+            steps        = 3,
+            context      = context,
+            context_exog = context_exog,
+            exog         = exog,
+            check_inputs = check_inputs,
+        )
+
+    assert len(calls) == 1
+    if expected_columns is None:
+        assert calls[0]["context_exog"] is None
+        assert calls[0]["exog"] is None
+    else:
+        assert list(calls[0]["context_exog"]["s1"].columns) == expected_columns
+        assert list(calls[0]["exog"]["s1"].columns) == ["k"]
+        np.testing.assert_array_almost_equal(
+            calls[0]["exog"]["s1"]["k"].to_numpy(), np.arange(3, dtype=float)
+        )
+        assert len(record) == 0
+    assert _count_past_only_warnings(record) == 0
+    assert list(exog["s1"].columns) == ["p", "k"]
+    assert predictions.shape == (3, 2)
+
+
+def test_predict_no_future_exog_for_series_with_every_column_in_past_only_exog(
+    monkeypatch
+):
+    """
+    Test that a series whose future exog only has columns declared in
+    `past_only_exog` is forecast without future exog, while the other series
+    keep their undeclared columns, and that the historical exog of every
+    series keeps the declared columns as past-only covariates.
+    """
+    context = {
+        "s1": pd.Series(_p, index=_HETERO_INDEX, name="s1"),
+        "s2": pd.Series(_p * 2, index=_HETERO_INDEX, name="s2"),
+    }
+    context_exog = {
+        "s1": pd.DataFrame({"p": _p, "q": _p * 2}, index=_HETERO_INDEX),
+        "s2": pd.DataFrame({"p": _p * 3, "k": _p * 4}, index=_HETERO_INDEX),
+    }
+    future = np.arange(3, dtype=float)
+    exog = {
+        "s1": pd.DataFrame({"p": future, "q": future}, index=_HETERO_FUTURE_INDEX),
+        "s2": pd.DataFrame({"p": future, "k": future}, index=_HETERO_FUTURE_INDEX),
+    }
+    m = FoundationModel("NX-AI/TiRex-2", past_only_exog=["p", "q"])
+    calls = _stub_adapter_predict(monkeypatch, m)
+    m.fit(series=context, exog=context_exog)
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        predictions = m.predict(steps=3, exog=exog)
+
+    assert len(calls) == 1
+    assert calls[0]["exog"]["s1"] is None
+    assert list(calls[0]["exog"]["s2"].columns) == ["k"]
+    assert list(calls[0]["context_exog"]["s1"].columns) == ["p", "q"]
+    assert list(calls[0]["context_exog"]["s2"].columns) == ["p", "k"]
+    assert predictions.shape == (6, 2)
+
+
+@pytest.mark.parametrize(
+    "use_context_exog, unknown_names, available_names",
+    [(True, ["typo"], ["k", "p"]), (False, ["p", "typo"], [])],
+    ids=["context_exog_without_the_name", "no_context_exog"],
+)
+def test_predict_ValueError_when_past_only_exog_not_in_context_exog(
+    monkeypatch, use_context_exog, unknown_names, available_names
+):
+    """
+    Test that predict with `context` raises ValueError when a name declared
+    in `past_only_exog` is not a column of `context_exog`, also when no
+    `context_exog` is passed, before calling the adapter.
+    """
+    context = {"s1": pd.Series(_p, index=_HETERO_INDEX, name="s1")}
+    context_exog = (
+        {"s1": pd.DataFrame({"p": _p * 2, "k": _p * 3}, index=_HETERO_INDEX)}
+        if use_context_exog else None
+    )
+    m = FoundationModel("autogluon/chronos-2-small", past_only_exog=["p", "typo"])
+    calls = _stub_adapter_predict(monkeypatch, m)
+
+    err_msg = re.escape(
+        f"`past_only_exog` contains names that are not in the historical "
+        f"exog of any series: {unknown_names}. Available exog columns: "
+        f"{available_names}."
+    )
+    with pytest.raises(ValueError, match=err_msg):
+        m.predict(steps=3, context=context, context_exog=context_exog)
+
+    assert len(calls) == 0
+
+
+def test_predict_past_only_exog_names_searched_in_every_series_of_context(
+    monkeypatch
+):
+    """
+    Test that a name declared in `past_only_exog` is searched in the
+    historical exog of every series of `context`, not only of the requested
+    `levels` (predicting a level without that column does not raise), and
+    that the names are not checked with check_inputs=False.
+    """
+    context = {
+        "s1": pd.Series(_p, index=_HETERO_INDEX, name="s1"),
+        "s2": pd.Series(_p * 2, index=_HETERO_INDEX, name="s2"),
+    }
+    context_exog = {
+        "s1": pd.DataFrame({"k": _p}, index=_HETERO_INDEX),
+        "s2": pd.DataFrame({"p": _p * 2, "k": _p * 3}, index=_HETERO_INDEX),
+    }
+    exog = {
+        "s1": pd.DataFrame({"k": np.arange(3, dtype=float)}, index=_HETERO_FUTURE_INDEX)
+    }
+    m = FoundationModel("autogluon/chronos-2-small", past_only_exog="p")
+    calls = _stub_adapter_predict(monkeypatch, m)
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        predictions = m.predict(
+            steps=3, levels=["s1"], context=context, context_exog=context_exog,
+            exog=exog,
+        )
+
+    assert list(predictions["level"].unique()) == ["s1"]
+    assert list(calls[0]["context_exog"]["s1"].columns) == ["k"]
+
+    m.set_params(past_only_exog="typo")
+    predictions = m.predict(
+        steps=3, levels=["s1"], context=context, context_exog=context_exog,
+        exog=exog, check_inputs=False,
+    )
+    assert predictions.shape == (3, 2)
+
+
+def test_predict_output_when_model_has_no_past_only_exog_attribute():
+    """
+    Test that a model without the instance attribute `past_only_exog`, as a
+    model saved with a version that did not have it, predicts as a model
+    with nothing declared.
+    """
+    m = FoundationModel("autogluon/chronos-2-small", model=FakePipeline())
+    del m.__dict__["past_only_exog"]
+    m.fit(series=y)
+    expected = (
+        FoundationModel("autogluon/chronos-2-small", model=FakePipeline())
+        .fit(series=y)
+        .predict(steps=3)
+    )
+
+    assert m.past_only_exog is None
+    assert m.get_params()["past_only_exog"] is None
+    pd.testing.assert_frame_equal(m.predict(steps=3), expected)
+
+
+# Tests predict: series without observed values in their context
+# ==============================================================================
+_NO_OBS_INDEX = pd.date_range("2024-01-01", periods=8, freq="D")
+_NO_OBS_FUTURE_INDEX = pd.date_range("2024-01-09", periods=2, freq="D")
+_NO_OBS_PATHS = ["fit", "context", "check_inputs_False"]
+
+
+def _make_inputs_without_observations(series_names, names_without_obs):
+    """
+    Daily series of 8 observations with one exog column and its future
+    values. The last 4 observations of the series in `names_without_obs`
+    are NaN, so with `context_length=4` their context has no observed value.
+    """
+    values = np.arange(8, dtype=float)
+    values_without_obs = values.copy()
+    values_without_obs[4:] = np.nan
+    series = {
+        series_name: pd.Series(
+            values_without_obs if series_name in names_without_obs else values,
+            index=_NO_OBS_INDEX,
+            name=series_name,
+        )
+        for series_name in series_names
+    }
+    series_exog = {
+        series_name: pd.DataFrame({"a": values}, index=_NO_OBS_INDEX)
+        for series_name in series_names
+    }
+    exog = {
+        series_name: pd.DataFrame({"a": [8.0, 9.0]}, index=_NO_OBS_FUTURE_INDEX)
+        for series_name in series_names
+    }
+
+    return series, series_exog, exog
+
+
+def _predict_by_path(model, path, series, series_exog, exog, **kwargs):
+    """
+    Predict through one of the three entry paths: the context stored in
+    `fit` ('fit'), the `context` argument ('context'), and the `context`
+    argument without input checks ('check_inputs_False'), where the caller
+    trims the context to `context_length` as backtesting does.
+    """
+    if path == "fit":
+        model.fit(series=series, exog=series_exog)
+        return model.predict(exog=exog, **kwargs)
+    if path == "context":
+        return model.predict(
+            context=series, context_exog=series_exog, exog=exog, **kwargs
+        )
+    n = model.context_length
+
+    return model.predict(
+        context      = {name: values.iloc[-n:] for name, values in series.items()},
+        context_exog = {name: df.iloc[-n:] for name, df in series_exog.items()},
+        exog         = exog,
+        check_inputs = False,
+        **kwargs,
+    )
+
+
+def _no_observations_warnings(record):
+    """
+    Warnings about series without observed values in their context in a list
+    of recorded warnings.
+    """
+    return [
+        w for w in record
+        if "have no observed values in their context" in str(w.message)
+    ]
+
+
+@pytest.mark.parametrize(
+    "quantiles",
+    [None, [0.1, 0.5, 0.9]],
+    ids=lambda quantiles: f"quantiles: {quantiles}",
+)
+@pytest.mark.parametrize("path", _NO_OBS_PATHS, ids=lambda path: f"path: {path}")
+def test_predict_output_NaN_and_MissingValuesWarning_when_context_has_no_observations(
+    monkeypatch, path, quantiles
+):
+    """
+    Test that, on the three entry paths, a series whose context has no
+    observed value is not sent to the adapter (nor its exog), its rows are
+    returned in their position with NaN in every prediction column, and one
+    MissingValuesWarning that points to the caller names it.
+    """
+    series, series_exog, exog = _make_inputs_without_observations(
+        series_names=["s1", "s2", "s3"], names_without_obs=["s2"]
+    )
+    m = FoundationModel("autogluon/chronos-2-small", context_length=4)
+    calls = _stub_adapter_predict(monkeypatch, m)
+
+    with warnings.catch_warnings(record=True) as record:
+        warnings.simplefilter("always")
+        predictions = _predict_by_path(
+            m, path, series, series_exog, exog, steps=2, quantiles=quantiles
+        )
+
+    record = _no_observations_warnings(record)
+    assert len(record) == 1
+    assert issubclass(record[0].category, MissingValuesWarning)
+    assert str(record[0].message).startswith(
+        "Series ['s2'] have no observed values in their context: the "
+        "observations used as context (the last `context_length`=4 at most) "
+        "are all NaN. They are not sent to the model and their predictions "
+        "are NaN. Use a larger `context_length`, impute them or exclude them "
+        "with `levels`."
+    )
+    assert record[0].filename == __file__
+    assert len(calls) == 1
+    for argument in ["context", "context_exog", "exog"]:
+        assert list(calls[0][argument]) == ["s1", "s3"]
+    columns = ["pred"] if quantiles is None else ["q_0.1", "q_0.5", "q_0.9"]
+    expected = pd.DataFrame(
+        {
+            "level": ["s1", "s2", "s3"] * 2,
+            **{col: [0.0, np.nan, 0.0] * 2 for col in columns},
+        },
+        index=_NO_OBS_FUTURE_INDEX.repeat(3),
+    )
+    pd.testing.assert_frame_equal(predictions, expected)
+
+
+@pytest.mark.parametrize(
+    "series_names",
+    [["s1"], ["s1", "s2"]],
+    ids=lambda series_names: f"series: {series_names}",
+)
+@pytest.mark.parametrize("path", _NO_OBS_PATHS, ids=lambda path: f"path: {path}")
+def test_predict_ValueError_when_no_series_has_observations_in_context(
+    monkeypatch, path, series_names
+):
+    """
+    Test that predict raises a ValueError, without calling the adapter, when
+    the context of every series to predict (one or several) has no observed
+    value.
+    """
+    series, series_exog, exog = _make_inputs_without_observations(
+        series_names=series_names, names_without_obs=series_names
+    )
+    m = FoundationModel("autogluon/chronos-2-small", context_length=4)
+    calls = _stub_adapter_predict(monkeypatch, m)
+
+    err_msg = re.escape(
+        "None of the series to predict has observed values in its context: "
+        "the observations used as context (the last `context_length`=4 at "
+        "most) are all NaN. Use a larger `context_length` or impute the series."
+    )
+    with pytest.raises(ValueError, match=err_msg):
+        _predict_by_path(m, path, series, series_exog, exog, steps=2)
+
+    assert calls == []
+
+
+def test_predict_levels_when_context_has_no_observations(monkeypatch):
+    """
+    Test that a series without observed values in its context does not warn
+    when `levels` excludes it, keeps its position among the requested levels
+    when it is included, and raises a ValueError when it is the only
+    requested level.
+    """
+    series, series_exog, exog = _make_inputs_without_observations(
+        series_names=["s1", "s2", "s3"], names_without_obs=["s2"]
+    )
+    m = FoundationModel("autogluon/chronos-2-small", context_length=4)
+    calls = _stub_adapter_predict(monkeypatch, m)
+    m.fit(series=series, exog=series_exog)
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        predictions = m.predict(steps=2, levels=["s3", "s1"], exog=exog)
+
+    assert predictions["level"].tolist() == ["s3", "s1"] * 2
+    assert predictions["pred"].notna().all()
+
+    warn_msg = re.escape("Series ['s2'] have no observed values in their context")
+    with pytest.warns(MissingValuesWarning, match=warn_msg):
+        predictions = m.predict(steps=2, levels=["s3", "s2"], exog=exog)
+
+    assert list(calls[-1]["context"]) == ["s3"]
+    assert predictions["level"].tolist() == ["s3", "s2"] * 2
+    assert predictions["pred"].isna().tolist() == [False, True] * 2
+
+    n_calls = len(calls)
+    err_msg = re.escape("None of the series to predict has observed values")
+    with pytest.raises(ValueError, match=err_msg):
+        m.predict(steps=2, levels="s2", exog=exog)
+
+    assert len(calls) == n_calls
+
+
+def test_predict_does_not_check_exog_of_series_without_observations(monkeypatch):
+    """
+    Test that the future exog of a series without observed values in its
+    context is neither aligned nor validated: a column with no history and
+    missing timestamps, which raise an error and a warning in a series that
+    is predicted, are not reported.
+    """
+    series, series_exog, exog = _make_inputs_without_observations(
+        series_names=["s1", "s2"], names_without_obs=["s2"]
+    )
+    exog["s2"] = pd.DataFrame(
+        {"no_history": [1.0]}, index=_NO_OBS_FUTURE_INDEX[:1]
+    )
+    m = FoundationModel("autogluon/chronos-2-small", context_length=4)
+    calls = _stub_adapter_predict(monkeypatch, m)
+    m.fit(series=series, exog=series_exog)
+
+    with warnings.catch_warnings(record=True) as record:
+        warnings.simplefilter("always")
+        predictions = m.predict(steps=2, exog=exog)
+
+    assert len(record) == 1
+    assert len(_no_observations_warnings(record)) == 1
+    assert list(calls[0]["exog"]) == ["s1"]
+    assert predictions["pred"].isna().tolist() == [False, True] * 2
+
+
+def test_predict_series_without_observations_are_left_out_before_NaN_check(
+    monkeypatch
+):
+    """
+    Test that, when the adapter declares supports_nan_in_series=False, a
+    series without observed values in its context is left out with its
+    warning instead of raising the ValueError of the NaN check, which still
+    applies to the series that are sent to the adapter.
+    """
+    series, _, _ = _make_inputs_without_observations(
+        series_names=["s1", "s2"], names_without_obs=["s2"]
+    )
+    m = FoundationModel("autogluon/chronos-2-small", context_length=4)
+    monkeypatch.setattr(m.adapter, "supports_nan_in_series", False)
+    calls = _stub_adapter_predict(monkeypatch, m)
+
+    warn_msg = re.escape("Series ['s2'] have no observed values in their context")
+    with pytest.warns(MissingValuesWarning, match=warn_msg):
+        predictions = m.predict(steps=2, context=series)
+
+    assert list(calls[0]["context"]) == ["s1"]
+    assert predictions["pred"].isna().tolist() == [False, True] * 2
+
+    series["s1"] = series["s1"].copy()
+    series["s1"].iloc[-1] = np.nan
+    err_msg = re.escape("Series with NaN: ['s1'].")
+    with pytest.warns(MissingValuesWarning, match=warn_msg):
+        with pytest.raises(ValueError, match=err_msg):
+            m.predict(steps=2, context=series)
+
+    assert len(calls) == 1
+
+
+def test_predict_MissingValuesWarning_lists_first_series_without_observations(
+    monkeypatch
+):
+    """
+    Test that the warning lists the first 5 series without observed values
+    in their context and the number of the remaining ones.
+    """
+    series_names = [f"s{i}" for i in range(8)]
+    series, series_exog, exog = _make_inputs_without_observations(
+        series_names=series_names, names_without_obs=series_names[1:]
+    )
+    m = FoundationModel("autogluon/chronos-2-small", context_length=4)
+    _stub_adapter_predict(monkeypatch, m)
+
+    warn_msg = re.escape(
+        "Series ['s1', 's2', 's3', 's4', 's5'] and 2 more have no observed "
+        "values in their context"
+    )
+    with pytest.warns(MissingValuesWarning, match=warn_msg):
+        predictions = m.predict(steps=2, context=series)
+
+    assert predictions["pred"].isna().tolist() == ([False] + [True] * 7) * 2
+
+
+@pytest.mark.parametrize(
+    "model_id, fake_model, max_series_per_call, expected_calls",
+    [
+        ("theforecastingcompany/t0-alpha", FakeT0Forecaster, None, [["s1", "s3"]]),
+        ("mistralai/Timestral-28M", FakeTimestralForecaster, 1, [["s1"], ["s3"]]),
+    ],
+    ids=lambda value: f"{value}",
+)
+def test_predict_pads_and_chunks_only_series_with_observations(
+    monkeypatch, model_id, fake_model, max_series_per_call, expected_calls
+):
+    """
+    Test that a series without observed values in its context does not take
+    part in the left-padding of the context (T0) nor in the chunks of
+    max_series_per_call series (Timestral): the backend only receives the
+    other series, and their predictions are not NaN.
+    """
+    series, series_exog, exog = _make_inputs_without_observations(
+        series_names=["s1", "s2", "s3"], names_without_obs=["s2"]
+    )
+    m = FoundationModel(model_id, model=fake_model(), context_length=4)
+    if max_series_per_call is not None:
+        monkeypatch.setattr(m.adapter, "max_series_per_call", max_series_per_call)
+    calls = _record_adapter_predict(monkeypatch, m)
+    m.fit(series=series, exog=series_exog)
+
+    warn_msg = re.escape("Series ['s2'] have no observed values in their context")
+    with pytest.warns(MissingValuesWarning, match=warn_msg):
+        predictions = m.predict(steps=2, exog=exog)
+
+    assert [list(call["context"]) for call in calls] == expected_calls
+    assert predictions["level"].tolist() == ["s1", "s2", "s3"] * 2
+    assert predictions["pred"].isna().tolist() == [False, True, False] * 2
+
+
+# Tests predict: boolean exog columns with missing values
+# ==============================================================================
+def _make_inputs_with_bool_exog():
+    """
+    Two daily series of 8 observations with a float and a bool exog column,
+    and their future values for 2 steps.
+    """
+    values = np.arange(8, dtype=float)
+    promo = np.array([True, False, True, True, False, True, False, True])
+    series = {
+        series_name: pd.Series(values, index=_NO_OBS_INDEX, name=series_name)
+        for series_name in ["s1", "s2"]
+    }
+    series_exog = {
+        series_name: pd.DataFrame({"a": values, "promo": promo}, index=_NO_OBS_INDEX)
+        for series_name in ["s1", "s2"]
+    }
+    exog = {
+        series_name: pd.DataFrame(
+            {"a": [8.0, 9.0], "promo": [True, False]}, index=_NO_OBS_FUTURE_INDEX
+        )
+        for series_name in ["s1", "s2"]
+    }
+
+    return series, series_exog, exog
+
+
+@pytest.mark.parametrize("path", _NO_OBS_PATHS, ids=lambda path: f"path: {path}")
+def test_predict_bool_exog_with_missing_timestamps_reaches_adapter_as_float(
+    monkeypatch, path
+):
+    """
+    Test that a bool exog column with a timestamp missing from the context
+    window and another missing from the forecast horizon, which the reindex
+    turns into object columns, reaches the adapter as float64 with NaN in
+    the missing rows, on the three entry paths. The bool column of a series
+    without missing timestamps keeps its dtype, and the exog passed by the
+    user and the exog stored in `fit` are not modified.
+    """
+    series, series_exog, exog = _make_inputs_with_bool_exog()
+    series_exog["s1"] = series_exog["s1"].drop(_NO_OBS_INDEX[5])
+    exog["s1"] = exog["s1"].iloc[:1]
+    m = FoundationModel("autogluon/chronos-2-small", context_length=4)
+    calls = _stub_adapter_predict(monkeypatch, m)
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", MissingValuesWarning)
+        _predict_by_path(m, path, series, series_exog, exog, steps=2)
+
+    assert len(calls) == 1
+    pd.testing.assert_frame_equal(
+        calls[0]["context_exog"]["s1"],
+        pd.DataFrame(
+            {"a": [4.0, np.nan, 6.0, 7.0], "promo": [0.0, np.nan, 0.0, 1.0]},
+            index=_NO_OBS_INDEX[4:],
+        ),
+    )
+    pd.testing.assert_frame_equal(
+        calls[0]["exog"]["s1"],
+        pd.DataFrame(
+            {"a": [8.0, np.nan], "promo": [1.0, np.nan]}, index=_NO_OBS_FUTURE_INDEX
+        ),
+    )
+    pd.testing.assert_frame_equal(
+        calls[0]["context_exog"]["s2"], series_exog["s2"].iloc[4:]
+    )
+    pd.testing.assert_frame_equal(calls[0]["exog"]["s2"], exog["s2"])
+    assert series_exog["s1"]["promo"].dtype == bool
+    assert exog["s1"]["promo"].dtype == bool
+    if path == "fit":
+        assert m.context_exog_["s1"]["promo"].dtype == object
+
+
+@pytest.mark.parametrize("path", ["fit", "context"], ids=lambda path: f"path: {path}")
+def test_predict_bool_exog_with_missing_timestamp_before_context_window(
+    monkeypatch, path
+):
+    """
+    Test that a bool exog column with a timestamp missing before the context
+    window, which is an object column in the whole history although the
+    window has no missing value, reaches the adapter as float64, in the
+    history and in the future of the series.
+    """
+    series, series_exog, exog = _make_inputs_with_bool_exog()
+    series_exog["s1"] = series_exog["s1"].drop(_NO_OBS_INDEX[1])
+    m = FoundationModel("autogluon/chronos-2-small", context_length=4)
+    calls = _stub_adapter_predict(monkeypatch, m)
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", MissingValuesWarning)
+        _predict_by_path(m, path, series, series_exog, exog, steps=2)
+
+    pd.testing.assert_frame_equal(
+        calls[0]["context_exog"]["s1"],
+        pd.DataFrame(
+            {"a": [4.0, 5.0, 6.0, 7.0], "promo": [0.0, 1.0, 0.0, 1.0]},
+            index=_NO_OBS_INDEX[4:],
+        ),
+    )
+    pd.testing.assert_frame_equal(
+        calls[0]["exog"]["s1"], exog["s1"].astype({"promo": float})
+    )
+    assert exog["s1"]["promo"].dtype == bool
+
+
+def test_predict_object_exog_cast_to_float_only_when_it_holds_booleans(monkeypatch):
+    """
+    Test that an object exog column passed by the user reaches the adapter
+    as float64 when it holds booleans and missing values, and unchanged when
+    it holds text.
+    """
+    series, series_exog, exog = _make_inputs_with_bool_exog()
+    for name in ["s1", "s2"]:
+        series_exog[name] = series_exog[name].assign(
+            promo=pd.Series(
+                [True, None, True, True, False, None, False, True],
+                index=_NO_OBS_INDEX, dtype=object,
+            ),
+            text=pd.Series(list("abababab"), index=_NO_OBS_INDEX, dtype=object),
+        )
+        exog[name] = exog[name].assign(
+            promo=pd.Series([None, False], index=_NO_OBS_FUTURE_INDEX, dtype=object),
+            text=pd.Series(["a", "b"], index=_NO_OBS_FUTURE_INDEX, dtype=object),
+        )
+    m = FoundationModel("autogluon/chronos-2-small", context_length=4)
+    calls = _stub_adapter_predict(monkeypatch, m)
+
+    m.predict(steps=2, context=series, context_exog=series_exog, exog=exog)
+
+    for name in ["s1", "s2"]:
+        pd.testing.assert_frame_equal(
+            calls[0]["context_exog"][name],
+            pd.DataFrame(
+                {
+                    "a": [4.0, 5.0, 6.0, 7.0],
+                    "promo": [0.0, np.nan, 0.0, 1.0],
+                    "text": pd.Series(list("abab"), dtype=object),
+                }
+            ).set_axis(_NO_OBS_INDEX[4:]),
+        )
+        pd.testing.assert_frame_equal(
+            calls[0]["exog"][name],
+            pd.DataFrame(
+                {
+                    "a": [8.0, 9.0],
+                    "promo": [np.nan, 0.0],
+                    "text": pd.Series(["a", "b"], dtype=object),
+                }
+            ).set_axis(_NO_OBS_FUTURE_INDEX),
+        )
+        assert series_exog[name]["promo"].dtype == object
+        assert exog[name]["promo"].dtype == object
+
+
+# Tests predict: exog columns numeric in the history or in the future only
+# ==============================================================================
+@pytest.mark.parametrize(
+    "text_part, dtypes",
+    [("history", "('object', 'float64')"), ("future", "('float64', 'object')")],
+    ids=lambda value: f"{value}",
+)
+@pytest.mark.parametrize("path", _NO_OBS_PATHS, ids=lambda path: f"path: {path}")
+def test_predict_ValueError_when_exog_column_is_numeric_in_only_one_part(
+    monkeypatch, path, text_part, dtypes
+):
+    """
+    Test that predict raises a ValueError, before the adapter is called,
+    when an exog column is text in the historical exog and numeric in the
+    future `exog` of a series, or the other way round, on the paths that
+    check the inputs. With `check_inputs=False` nothing is checked and the
+    adapter is called.
+    """
+    series, series_exog, exog = _make_inputs_without_observations(
+        series_names=["s1", "s2"], names_without_obs=[]
+    )
+    text_exog = series_exog if text_part == "history" else exog
+    for name in ["s1", "s2"]:
+        text_exog[name] = text_exog[name].astype({"a": str}).astype({"a": object})
+    m = FoundationModel("autogluon/chronos-2-small", context_length=4)
+    calls = _stub_adapter_predict(monkeypatch, m)
+
+    if path == "check_inputs_False":
+        predictions = _predict_by_path(m, path, series, series_exog, exog, steps=2)
+        assert len(calls) == 1
+        assert predictions.shape == (4, 2)
+    else:
+        err_msg = re.escape(
+            f"`exog` columns must be numeric (or boolean) both in the "
+            f"historical exog and in the future `exog` of a series, or in "
+            f"neither. Columns with (historical dtype, future dtype) per "
+            f"series: {{'s1': {{'a': {dtypes}}}, 's2': {{'a': {dtypes}}}}}."
+        )
+        with pytest.raises(ValueError, match=err_msg):
+            _predict_by_path(m, path, series, series_exog, exog, steps=2)
+        assert calls == []
+
+
+# Tests predict: point forecast with quantiles (include_point)
+# ==============================================================================
+@pytest.mark.parametrize(
+    "quantiles",
+    [[], ()],
+    ids=["list", "tuple"],
+)
+def test_predict_ValueError_when_quantiles_is_empty(quantiles):
+    """
+    Test predict raises ValueError when `quantiles` holds no level.
+    """
+    m = FoundationModel("autogluon/chronos-2-small", model=FakePipeline())
+    m.fit(series=y)
+    err_msg = re.escape("`quantiles` must contain at least one quantile level.")
+    with pytest.raises(ValueError, match=err_msg):
+        m.predict(steps=3, quantiles=quantiles)
+
+
+@pytest.mark.parametrize(
+    "quantiles, expected_levels, expected_columns",
+    [
+        ([0.9, 0.1], [0.9, 0.5, 0.1], ["level", "pred", "q_0.9", "q_0.1"]),
+        ((0.1, 0.9), [0.1, 0.5, 0.9], ["level", "pred", "q_0.1", "q_0.9"]),
+        (
+            [0.1, 0.5, 0.9],
+            [0.1, 0.5, 0.9],
+            ["level", "pred", "q_0.1", "q_0.5", "q_0.9"],
+        ),
+        ([0.5], [0.5], ["level", "pred", "q_0.5"]),
+    ],
+    ids=["unsorted_without_median", "tuple", "with_median", "only_median"],
+)
+def test_predict_include_point_output_when_point_forecast_source_is_median_quantile(
+    quantiles, expected_levels, expected_columns
+):
+    """
+    Test that, for an adapter whose point forecast is its 0.5 quantile
+    (Chronos), `include_point=True` adds 0.5 to the levels sent to the backend
+    when it is missing, returns it as `pred` and not as a quantile column, and
+    returns the requested quantiles in the requested order.
+    """
+    pipeline = FakePipeline()
+    m = FoundationModel("autogluon/chronos-2-small", model=pipeline)
+    m.fit(series=y)
+    result = m.predict(steps=3, quantiles=quantiles, include_point=True)
+
+    assert list(pipeline.last_quantile_levels) == expected_levels
+    assert list(result.columns) == expected_columns
+    pd.testing.assert_series_equal(result["pred"], m.predict(steps=3)["pred"])
+    for q in quantiles:
+        np.testing.assert_array_equal(result[f"q_{q}"].to_numpy(), [q] * 3)
+
+
+@pytest.mark.parametrize(
+    "quantiles, expected_levels, expected_columns",
+    [
+        ([0, 0.5, 1], [0.0, 0.5, 1.0], ["level", "q_0", "q_0.5", "q_1"]),
+        (
+            [np.float32(0.1), np.float32(0.5), np.float32(0.9)],
+            [0.1, 0.5, 0.9],
+            ["level", "q_0.10000000149011612", "q_0.5", "q_0.8999999761581421"],
+        ),
+    ],
+    ids=["int", "numpy_float32"],
+)
+def test_predict_forwards_quantiles_as_float_to_adapter(
+    quantiles, expected_levels, expected_columns
+):
+    """
+    Test that predict sends the quantile levels to the backend as Python
+    `float` (a numpy scalar through its decimal value) and names the output
+    columns after the levels as given.
+    """
+    pipeline = FakePipeline()
+    m = FoundationModel("autogluon/chronos-2-small", model=pipeline)
+    m.fit(series=y)
+    result = m.predict(steps=3, quantiles=quantiles)
+
+    assert list(pipeline.last_quantile_levels) == expected_levels
+    assert all(type(q) is float for q in pipeline.last_quantile_levels)
+    assert list(result.columns) == expected_columns
+
+
+def test_predict_output_when_quantiles_are_numpy_float32_and_adapter_has_fixed_levels():
+    """
+    Test that levels given as `numpy.float32` are accepted by an adapter with
+    a fixed set of levels (TimesFM 2.5), whose check has a tolerance of 1e-9
+    that `float(numpy.float32(0.1))` would exceed, and that the predictions
+    are those of the same levels given as Python `float`.
+    """
+    m = FoundationModel(
+        "google/timesfm-2.5-200m-pytorch", model=FakeTimesFM25Model()
+    )
+    m.fit(series=y)
+    result = m.predict(
+        steps=3, quantiles=[np.float32(0.1), np.float32(0.5), np.float32(0.9)]
+    )
+    expected = m.predict(steps=3, quantiles=[0.1, 0.5, 0.9])
+
+    np.testing.assert_array_equal(
+        result.drop(columns="level").to_numpy(),
+        expected.drop(columns="level").to_numpy(),
+    )
+    assert list(result.columns) == [
+        "level", "q_0.10000000149011612", "q_0.5", "q_0.8999999761581421"
+    ]
+
+
+def test_predict_include_point_ignored_when_quantiles_is_None():
+    """
+    Test that `include_point=True` without quantiles returns the same output
+    as the point forecast.
+    """
+    m = FoundationModel("soda-inria/tabicl", model=FakeTabICLForecaster())
+    m.fit(series=y)
+    result = m.predict(steps=3, include_point=True)
+
+    pd.testing.assert_frame_equal(result, m.predict(steps=3))
+
+
+@pytest.mark.parametrize(
+    "include_point, expected_columns",
+    [(False, ["level", "q_0.1", "q_0.9"]), (True, ["level", "pred", "q_0.1", "q_0.9"])],
+    ids=lambda v: f"{v}",
+)
+def test_predict_include_point_output_when_point_forecast_source_is_same_call(
+    include_point, expected_columns
+):
+    """
+    Test that, for an adapter whose backend returns the point forecast with
+    the quantiles (TabICL, point forecast 0.0 with `point_estimate='mean'`),
+    the point forecast is returned as `pred` only with `include_point=True`,
+    and the backend receives only the requested levels.
+    """
+    fake = FakeTabICLForecaster()
+    m = FoundationModel("soda-inria/tabicl", model=fake)
+    m.fit(series=y)
+    result = m.predict(steps=3, quantiles=[0.1, 0.9], include_point=include_point)
+
+    assert fake.last_quantiles == [0.1, 0.9]
+    assert list(result.columns) == expected_columns
+    if include_point:
+        np.testing.assert_array_equal(result["pred"].to_numpy(), [0.0] * 3)
+    np.testing.assert_array_equal(result["q_0.1"].to_numpy(), [0.1] * 3)
+    np.testing.assert_array_equal(result["q_0.9"].to_numpy(), [0.9] * 3)
+
+
+def test_predict_include_point_output_when_point_forecast_source_is_extra_call():
+    """
+    Test that, for an adapter whose backend returns either the point forecast
+    or the quantiles in one call (Nori), `include_point=True` calls the
+    backend a second time for the point forecast, whose value is that of
+    `predict` (the mean, not the 0.5 quantile). The warning that the adapter
+    issues in both calls (non-DatetimeIndex series) is shown once.
+    """
+    fake = FakeNoriRegressor()
+    m = FoundationModel("Synthefy/Nori", model=fake)
+    y_range = y.reset_index(drop=True)
+    m.fit(series=y_range)
+
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        result = m.predict(steps=3, quantiles=[0.1, 0.9], include_point=True)
+
+    assert fake.calls == [("quantiles", [0.1, 0.9]), ("mean", None)]
+    n_index_warnings = sum(
+        "non-DatetimeIndex" in str(warning.message) for warning in caught
+    )
+    assert n_index_warnings == 1
+    assert list(result.columns) == ["level", "pred", "q_0.1", "q_0.9"]
+    np.testing.assert_array_almost_equal(
+        result["pred"].to_numpy(), [y_range.mean()] * 3
+    )
+    np.testing.assert_array_equal(result["q_0.1"].to_numpy(), [0.1] * 3)
+    np.testing.assert_array_equal(result["q_0.9"].to_numpy(), [0.9] * 3)
+
+
+@pytest.mark.parametrize(
+    "model_id, backend_kwargs, max_series_per_call",
+    [
+        ("autogluon/chronos-2-small", {"model": FakePipeline()}, None),
+        ("soda-inria/tabicl", {"model": FakeTabICLForecaster()}, None),
+        ("Synthefy/Nori", {"model": FakeNoriRegressor()}, None),
+        ("mistralai/Timestral-28M", {"model": FakeTimestralForecaster()}, 1),
+    ],
+    ids=[
+        "median_quantile", "same_call", "extra_call",
+        "median_quantile_equal_length_chunks",
+    ],
+)
+def test_predict_include_point_output_when_multiseries_with_levels_and_series_without_observations(
+    model_id, backend_kwargs, max_series_per_call
+):
+    """
+    Test that, with several series of different lengths, a `levels` filter
+    in another order, a series without observed values in its context and,
+    for Timestral (which left-pads the context), one series per call, `pred` with
+    `include_point=True` is the output of `predict` (NaN for the series
+    without observations) and the quantile columns are those of `predict`
+    with the same `quantiles`.
+    """
+    idx = pd.date_range("2020-01-01", periods=30, freq="D")
+    series = {
+        "s1": pd.Series(np.arange(30, dtype=float), index=idx),
+        "s2": pd.Series(np.r_[np.arange(25.0), np.full(5, np.nan)], index=idx),
+        "s3": pd.Series([2.0, 4.0, 6.0], index=idx[27:]),
+    }
+    m = FoundationModel(model_id, context_length=5, **backend_kwargs)
+    if max_series_per_call is not None:
+        m.adapter.max_series_per_call = max_series_per_call
+    m.fit(series=series)
+
+    levels = ["s3", "s2", "s1"]
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", MissingValuesWarning)
+        predictions = m.predict(steps=3, levels=levels)
+        quantiles = m.predict(steps=3, levels=levels, quantiles=[0.9, 0.1])
+        result = m.predict(
+            steps=3, levels=levels, quantiles=[0.9, 0.1], include_point=True
+        )
+
+    assert list(result.columns) == ["level", "pred", "q_0.9", "q_0.1"]
+    pd.testing.assert_frame_equal(result[["level", "pred"]], predictions)
+    pd.testing.assert_frame_equal(result[["level", "q_0.9", "q_0.1"]], quantiles)
+    assert result.loc[result["level"] == "s2", ["pred", "q_0.9", "q_0.1"]].isna().all().all()
+
+
+@pytest.mark.parametrize(
+    "wrong_output, shape",
+    [("missing_point_column", (3, 2)), ("extra_column", (3, 4)), ("one_dimension", (3,))],
+    ids=lambda v: f"{v}",
+)
+def test_predict_ValueError_when_adapter_output_has_wrong_shape(
+    wrong_output, shape, monkeypatch
+):
+    """
+    Test predict raises ValueError when the adapter returns an array whose
+    shape is not `(steps, n_columns)`: an adapter whose backend returns the
+    point forecast with the quantiles (TabICL) that omits it, one that
+    returns an extra column (its columns would be read by position, with
+    wrong values and no error), or a 1-D array.
+    """
+    m = FoundationModel("soda-inria/tabicl", model=FakeTabICLForecaster())
+    m.fit(series=y)
+    adapter_predict = m.adapter.predict
+
+    def wrong_predict(**kwargs):
+        predictions = adapter_predict(**kwargs)
+        if wrong_output == "missing_point_column":
+            return {name: array[:, 1:] for name, array in predictions.items()}
+        if wrong_output == "extra_column":
+            return {
+                name: np.column_stack([array[:, :1], array])
+                for name, array in predictions.items()
+            }
+        return {name: array[:, 0] for name, array in predictions.items()}
+
+    monkeypatch.setattr(m.adapter, "predict", wrong_predict)
+    err_msg = re.escape(
+        f"TabICLAdapter.predict must return a 2-D array of shape (3, 3) for "
+        f"series 'sales'. Got shape {shape}."
+    )
+    with pytest.raises(ValueError, match=err_msg):
+        m.predict(steps=3, quantiles=[0.1, 0.9])

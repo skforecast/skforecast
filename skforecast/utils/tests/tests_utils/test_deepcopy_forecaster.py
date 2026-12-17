@@ -1,5 +1,7 @@
 # Unit test deepcopy_forecaster
 # ==============================================================================
+import pickle
+import warnings
 import pytest
 import numpy as np
 import pandas as pd
@@ -14,6 +16,8 @@ from skforecast.recursive import ForecasterStats
 from skforecast.direct import ForecasterDirect
 from skforecast.direct import ForecasterDirectMultiVariate
 from skforecast.stats import Arima
+from skforecast.foundation import ForecasterFoundation, FoundationModel
+from skforecast.exceptions import IgnoredArgumentWarning, SaveLoadSkforecastWarning
 
 
 # Fixtures
@@ -485,3 +489,95 @@ def test_deepcopy_forecaster_stats_no_sklearn_residuals(fitted_forecaster_stats)
     # Verify the original is restored
     assert forecaster.last_window_ is not None
     assert forecaster.estimators_ is not None
+
+
+# ============================================================================
+# Tests: ForecasterFoundation
+# ============================================================================
+def test_deepcopy_forecaster_foundation_keeps_past_only_exog_without_warning():
+    """
+    Test that the copy of a ForecasterFoundation has an unfitted clone of the
+    estimator with the same parameters, `past_only_exog` included (the list
+    is copied, not shared), and that copying does not issue again the
+    warning of the FoundationModel constructor for adapters that cannot use
+    past-only covariates (TabICL).
+    """
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", category=IgnoredArgumentWarning)
+        estimator = FoundationModel(
+            "soda-inria/tabicl", context_length=64, past_only_exog=["comp"]
+        )
+    forecaster = ForecasterFoundation(estimator=estimator)
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        forecaster_copy = deepcopy_forecaster(forecaster)
+
+    assert isinstance(forecaster_copy, ForecasterFoundation)
+    assert forecaster_copy.estimator is not forecaster.estimator
+    assert forecaster_copy.estimator.get_params() == forecaster.estimator.get_params()
+    assert forecaster_copy.past_only_exog == ["comp"]
+    assert forecaster_copy.past_only_exog is not forecaster.past_only_exog
+    assert forecaster_copy.is_fitted is False
+
+
+def test_deepcopy_forecaster_foundation_shares_the_model_passed_by_the_user():
+    """
+    Test that the copy of a ForecasterFoundation shares the model passed by
+    the user in `model` (the same object, the weights are not copied), and
+    that a backend loaded by the adapter is not passed to the copy.
+    """
+    backend = object()
+    forecaster = ForecasterFoundation(
+        estimator=FoundationModel("autogluon/chronos-2-small", model=backend)
+    )
+    forecaster_copy = deepcopy_forecaster(forecaster)
+
+    assert forecaster.estimator.adapter._model is backend
+    assert forecaster_copy.estimator.adapter._model is backend
+
+    forecaster = ForecasterFoundation(
+        estimator=FoundationModel("autogluon/chronos-2-small")
+    )
+    forecaster.estimator.adapter._model = object()  # As the lazy load does
+    forecaster_copy = deepcopy_forecaster(forecaster)
+
+    assert forecaster_copy.estimator.adapter._model is None
+
+
+def test_deepcopy_forecaster_foundation_keeps_the_location_of_the_weights():
+    """
+    Test that the copy of a ForecasterFoundation keeps the location of the
+    weights passed in `model`, without the backend loaded from it.
+    """
+    forecaster = ForecasterFoundation(
+        estimator=FoundationModel(
+            "autogluon/chronos-2-small", model="my-user/my-chronos"
+        )
+    )
+    forecaster.estimator.adapter._model = object()  # As the lazy load does
+    forecaster_copy = deepcopy_forecaster(forecaster)
+
+    assert forecaster_copy.estimator.adapter._model_path == "my-user/my-chronos"
+    assert forecaster_copy.estimator.adapter._model is None
+
+
+def test_deepcopy_forecaster_foundation_keeps_the_type_of_a_model_not_restored():
+    """
+    Test that the copy of a ForecasterFoundation loaded without the model
+    passed by the user in `model` keeps the type of that model, without
+    warnings, so that the copy does not load the weights of `model_id`.
+    """
+    forecaster = ForecasterFoundation(
+        estimator=FoundationModel("autogluon/chronos-2-small", model=[1.0, 2.0])
+    )
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", category=SaveLoadSkforecastWarning)
+        forecaster_loaded = pickle.loads(pickle.dumps(forecaster))
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        forecaster_copy = deepcopy_forecaster(forecaster_loaded)
+
+    assert forecaster_copy.estimator._user_model_type == "builtins.list"
+    assert forecaster_copy.estimator.adapter._model is None

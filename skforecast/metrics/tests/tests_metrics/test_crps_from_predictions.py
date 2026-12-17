@@ -55,3 +55,23 @@ def test_crps_from_predictions_output():
     expected = 2.637792405408
 
     np.testing.assert_almost_equal(result, expected)
+
+
+@pytest.mark.parametrize(
+    "y_true",
+    [np.int64(20), np.int32(20), np.float32(20.0)],
+    ids=lambda x: type(x).__name__,
+)
+def test_crps_from_predictions_accepts_numpy_scalar_y_true(y_true):
+    """
+    Test that `crps_from_predictions` accepts a numpy integer or float scalar
+    as `y_true`, for example a value taken with `.iloc` or `.loc` from a
+    pandas Series of integers or float32, and returns the same value as with
+    a Python number.
+    """
+    y_pred = np.array([8.98516149, 25.84367949, 16.40895419, 19.72014324, 14.3529477])
+
+    result = crps_from_predictions(y_true, y_pred)
+    expected = crps_from_predictions(20, y_pred)
+
+    np.testing.assert_almost_equal(result, expected)

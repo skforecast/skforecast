@@ -45,7 +45,7 @@ Use the log in `tools/docs/execute_notebooks/logs/` (its summary at the end) and
    - third-party warnings that end up in the published page and do not depend on the guide: candidates for `REMOVED_WARNINGS` (propose, do not change).
 3. **Outputs that change meaningfully** compared with the committed ones: metrics, tables, number of rows, figures that disappear. Give the reason: a change of this release (from the release notes), new versions of the dependencies, or randomness (unseeded code). Differences in the last decimal do not count.
 4. **Sentences of a guide that quote a result that no longer matches** its new output ("the MAE drops to 12.3", "the best model is..."). List the sentence, the old and the new value and the proposed text. Do not edit the text without approval; once approved, keep it short (`.claude/rules/docs.md`, "Keep user guides simple").
-5. At the end, `python tools/docs/execute_notebooks/execute_notebooks.py --check`: error outputs and unexecuted cells of every notebook in scope, excluded ones included, and leftover `*_temp_exec.ipynb` files.
+5. At the end, `python tools/docs/execute_notebooks/execute_notebooks.py --check`: error outputs, unexecuted cells and local paths (`.claude/rules/docs.md`) of every notebook in scope, excluded ones included, and leftover `*_temp_exec.ipynb` files.
 
 ## 4. Commit
 

@@ -1,10 +1,12 @@
 # Unit test random_search_forecaster
 # ==============================================================================
+import re
+import pytest
 import numpy as np
 import pandas as pd
 from sklearn.linear_model import Ridge
 from sklearn.metrics import r2_score
-from skforecast.recursive import ForecasterRecursive
+from skforecast.recursive import ForecasterRecursive, ForecasterRecursiveMultiSeries
 from skforecast.model_selection._search import random_search_forecaster
 from skforecast.model_selection._split import TimeSeriesFold
 
@@ -14,6 +16,30 @@ from ..fixtures_model_selection import y
 from tqdm import tqdm
 from functools import partialmethod
 tqdm.__init__ = partialmethod(tqdm.__init__, disable=True)  # hide progress bar
+
+
+def test_random_search_forecaster_TypeError_when_forecaster_not_accepted():
+    """
+    Test TypeError is raised before the search when the forecaster is not
+    accepted by random_search_forecaster, naming the function to use. Before,
+    the error of each candidate was skipped and the results were empty.
+    """
+    forecaster = ForecasterRecursiveMultiSeries(estimator=Ridge(), lags=3)
+    cv = TimeSeriesFold(steps=3, initial_train_size=len(y) - 12)
+
+    err_msg = re.escape(
+        "`random_search_forecaster` does not accept a "
+        "`ForecasterRecursiveMultiSeries`. Use "
+        "`random_search_forecaster_multiseries` instead."
+    )
+    with pytest.raises(TypeError, match=err_msg):
+        random_search_forecaster(
+            forecaster          = forecaster,
+            y                   = y,
+            cv                  = cv,
+            param_distributions = {'alpha': [0.1, 1]},
+            metric              = 'mean_absolute_error'
+        )
 
 
 def test_output_random_search_forecaster_ForecasterRecursive_with_mocked():

@@ -1,0 +1,17 @@
+model_id=mistralai/Timestral-5M all_nan_window=False skforecast 0.28.0
+  FoundationModel.predict: LicenseWarning -> skforecast/foundation/_adapters/_timestral.py:432 | The weights for 'mistralai/Timestral-5M' are released under Timestral Modified MIT License (no rights for comp
+  ForecasterFoundation.predict: LicenseWarning -> skforecast/foundation/_adapters/_timestral.py:432 | The weights for 'mistralai/Timestral-5M' are released under Timestral Modified MIT License (no rights for comp
+model_id=taharnbl/TS-ICL all_nan_window=False skforecast 0.28.0
+  FoundationModel.predict: LicenseWarning -> skforecast/foundation/_adapters/_tsicl.py:331 | The weights for 'taharnbl/TS-ICL' are released under tsicl-v1-license-v1.0 (non-commercial). Review the licens
+  ForecasterFoundation.predict: LicenseWarning -> skforecast/foundation/_adapters/_tsicl.py:331 | The weights for 'taharnbl/TS-ICL' are released under tsicl-v1-license-v1.0 (non-commercial). Review the licens
+model_id=yhatlabs/ChakraTS-OS-10M all_nan_window=True skforecast 0.28.0
+  FoundationModel.predict: LicenseWarning -> skforecast/foundation/_adapters/_chakrats.py:430 | The weights for 'yhatlabs/ChakraTS-OS-10M' are released under Chakra Non-Commercial Model License v1.0. Review
+  FoundationModel.predict: UserWarning -> skforecast/foundation/_adapters/_chakrats.py:453 | 1 series with no observed values (all NaN), e.g. series 0: their forecasts carry no information
+  ForecasterFoundation.predict: LicenseWarning -> skforecast/foundation/_adapters/_chakrats.py:430 | The weights for 'yhatlabs/ChakraTS-OS-10M' are released under Chakra Non-Commercial Model License v1.0. Review
+  ForecasterFoundation.predict: UserWarning -> skforecast/foundation/_adapters/_chakrats.py:453 | 1 series with no observed values (all NaN), e.g. series 0: their forecasts carry no information
+model_id=mistralai/Timestral-5M all_nan_window=False dynamic_stacklevel=True skforecast 0.28.0
+  FoundationModel.predict: LicenseWarning -> this script (user code):71 | The weights for 'mistralai/Timestral-5M' are released under Timestral Modified MIT License (no rights for comp
+  ForecasterFoundation.predict: LicenseWarning -> this script (user code):78 | The weights for 'mistralai/Timestral-5M' are released under Timestral Modified MIT License (no rights for comp
+model_id=taharnbl/TS-ICL all_nan_window=False dynamic_stacklevel=True skforecast 0.28.0
+  FoundationModel.predict: LicenseWarning -> this script (user code):71 | The weights for 'taharnbl/TS-ICL' are released under tsicl-v1-license-v1.0 (non-commercial). Review the licens
+  ForecasterFoundation.predict: LicenseWarning -> this script (user code):78 | The weights for 'taharnbl/TS-ICL' are released under tsicl-v1-license-v1.0 (non-commercial). Review the licens

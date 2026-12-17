@@ -233,8 +233,8 @@ def coverage(y_true, y_pred):  # pragma: no cover
 
 @pytest.mark.parametrize(
     "kwargs_interval",
-    [{'interval': 0.8}, {'interval': [0.1, 0.9]}, {'interval': (0.1, 0.9)},
-     {'interval': [0.1, 0.5, 0.9]}, {'alpha': 0.2}],
+    [{'interval': 0.8}, {'interval': np.float32(0.8)}, {'interval': [0.1, 0.9]},
+     {'interval': (0.1, 0.9)}, {'interval': [0.1, 0.5, 0.9]}, {'alpha': 0.2}],
     ids = lambda kwargs: f'{kwargs}'
 )
 def test_check_backtesting_input_ValueError_when_metric_name_is_reserved_for_interval_metrics(kwargs_interval):
@@ -1111,6 +1111,10 @@ def test_check_backtesting_input_raises_when_interval_not_None_and_interval_meth
         "When `interval` is a float, it must be between 0 and 1 "
         "exclusive. Got 1.0."
     )
+    with pytest.raises(ValueError, match = err_msg):
+        check_backtesting_input(**kwargs)
+
+    kwargs['interval'] = np.float32(1.)
     with pytest.raises(ValueError, match = err_msg):
         check_backtesting_input(**kwargs)
 

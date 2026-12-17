@@ -59,7 +59,7 @@ Format: a bullet starting with `+ `, one blank line between bullets, placed in i
 - **Changed**: the new behavior, the old one when it helps to recognise the change, and the consequence for users ("Results are unchanged", "The selected features for a given `random_state` may differ from previous versions"). If the user has to do something, say what.
 - **Fixed**: the symptom the user saw and under which conditions (which forecasters, arguments, estimators). `Fixed an issue in <code>[X]</code> where ...`, or the wrong behavior stated directly (`<code>[X]</code> raised ... when ...`). Add the new behavior only when it is not simply "it works now".
 - **Deprecations and removals**: name the version and the replacement. "Deprecated since 0.23.0, `interval` must now be ... Passing ... raises a `ValueError` instead."
-- **Performance**: one or two measured numbers with their scenario ("2.3 times faster with 500 series"). Not the full benchmark table and not what was optimized internally.
+- **Performance**: one magnitude of the gain ("2 to 3 times faster", "about 30% less time"), with the condition that tells the user when it applies (the estimator, `refit=True`...) if there is one. Only when the entry is about speed: an entry that describes a change of behavior does not need a number. Not the scenario of the measurement (hardware, number of CPUs, size of the data, absolute timings), not the benchmark table and not what was optimized internally.
 - **Serialized models**: if the change breaks forecasters saved with previous versions, add after the highlights the admonition used in 0.22.0 and 0.23.0 (`!!! warning "Serialized models incompatibility"`), or tell the user if one already exists.
 
 Leave out:
@@ -90,14 +90,20 @@ The highlight is one sentence, two at most, with the same links and trailers as 
 <span class="badge text-bg-docs">Docs</span>
 ```
 
-Badges appear only in the highlights, never in Added, Changed or Fixed. Order the highlights by badge (Feature, Enhancement, API Change, Fix, Docs) and by importance within each badge. Merge related highlights (all the gains of one forecaster, the new home page and the new examples page) into one.
+Badges appear only in the highlights, never in Added, Changed or Fixed. Order the highlights by badge (Feature, Enhancement, API Change, Fix, Docs) and by importance within each badge: how many users the change reaches (support for a new major version of a core dependency goes before a new model). Merge related highlights (all the gains of one forecaster, the new home page and the new examples page) into one; a documentation page that comes with a feature (the catalog and the benchmark of new models) goes in the highlight of that feature.
+
+A highlight is read by users who skim the release: it carries one idea they recognise, and the rest stays in the entry.
+
+- Lead with the names users know (pandas 3, **Amazon Chronos-3**, fine-tuning); name the less known models or vendors without their company, or leave them to the entry.
+- Leave secondary arguments (`past_only_exog`), licenses, estimators and edge cases to the entry.
+- When the fixes of wrong results are specific (one estimator, one argument, one kind of index), one general Fix highlight that points to "Before upgrading" replaces them: "Several fixes of wrong results given without a warning, most of them with categorical features: check **Before upgrading** to see whether your results change." This general Fix highlight goes last, after Docs, right above the "Before upgrading" admonition it points to.
 
 ## 6. "Before upgrading" admonition
 
-After the highlights, only when the release has something to list:
+After the highlights, only when the release has something to list. It is collapsible (`???`, closed by default), so it does not push the highlights down:
 
 ```markdown
-!!! warning "Before upgrading"
+??? warning "Before upgrading"
 
     Some results change with this version, without any change in your code:
 
@@ -107,7 +113,9 @@ After the highlights, only when the release has something to list:
     And some code needs to be updated: ... See **Changed**.
 ```
 
-One line per object, saying what changes and, when there is one, how to keep the previous behavior. It summarises entries that are detailed in their subsection; it never replaces them.
+List only what a typical user would meet: forecasters, backtesting and searches, saving and loading, dependencies, imports. Keep each line general (the area and what to do, not every estimator, argument or error) and leave the detail to the entry. Utility functions used by few users (for example, a calendar feature function) and changes that raise an error that already says what to do stay in their subsection only.
+
+One line per object or area (categorical features, saved forecasters, foundation models...), saying what changes and, when there is one, how to keep the previous behavior. It summarises entries that are detailed in their subsection; it never replaces them.
 
 ## 7. Link references
 
@@ -148,12 +156,29 @@ Show the inserted or updated text, the subsection and group, and whether a highl
 Entries are added one pull request at a time, so before a release the section of the version in development is read as a whole, as a user would. Run it with `/release-note consolidate`, before the date replaces `In development`.
 
 1. Run the check of step 8 and read the whole section.
-2. Remove the entries that do not pass the filter of step 1, and those about bugs introduced in this same cycle.
-3. Merge the entries about the same object or the same symptom, keeping all their pull request links.
-4. Shorten every entry over the ceiling, following step 4.
-5. Group the subsections with more than about 10 entries by area, and order the groups from the most to the least used part of the library.
-6. Review the highlights (at most 8 to 10, merged and ordered by badge) and write or update the "Before upgrading" admonition from the entries whose results or code change.
-7. Run the check again and report: words and entries before and after, the entries removed (so the user can restore one), the entries without link and the wording that needs their judgment.
+2. Find the merged pull requests without an entry. The `chore/` and `benchmark/` branches are left out of the list; read the description of the rest (`gh pr view <n>`) and add an entry only for those that pass the filter of step 1:
+
+    ```bash
+    python - <<'EOF'
+    import re, subprocess, pathlib
+    tag = subprocess.run(["git", "describe", "--tags", "--abbrev=0"], capture_output=True, text=True).stdout.strip()
+    log = subprocess.run(["git", "log", "--merges", "--format=%s", f"{tag}..HEAD"], capture_output=True, text=True).stdout
+    merged = dict(re.findall(r"#(\d+) from [^/\s]+/(\S+)", log))
+    noted = set(re.findall(r"/pull/(\d+)", pathlib.Path("docs/releases/releases.md").read_text()))
+    missing = {n: b for n, b in merged.items() if n not in noted}
+    print(f"Merged since {tag}: {len(merged)} | without an entry: {len(missing)}")
+    for n, b in sorted(missing.items()):
+        if not b.startswith(("chore/", "benchmark/")):
+            print(f"  #{n} {b}")
+    EOF
+    ```
+
+3. Remove the entries that do not pass the filter of step 1, and those about bugs introduced in this same cycle.
+4. Merge the entries about the same object or the same symptom, keeping all their pull request links.
+5. Shorten every entry over the ceiling, following step 4.
+6. Group the subsections with more than about 10 entries by area, and order the groups from the most to the least used part of the library.
+7. Review the highlights (at most 8 to 10, merged and ordered by badge, with a general Fix highlight last) and write or update the "Before upgrading" admonition from the entries whose results or code change.
+8. Run the check again and report: words and entries before and after, the entries removed (so the user can restore one), the entries without link and the wording that needs their judgment.
 
 As a reference, a release with many changes (0.26.0) has about 80 entries and 3,500 words; most releases have 10 to 30 entries.
 
@@ -174,7 +199,7 @@ Changed:
 Performance (under Changed):
 
 ```markdown
-+ Forecasters with an `ExtraTreesRegressor` or an `ExtraTreeRegressor` predict about 15 times faster (33 ms instead of 508 ms for 100 steps with 100 trees), with the same predictions. ([#1363](https://github.com/skforecast/skforecast/pull/1363))
++ Forecasters with an `ExtraTreesRegressor` or an `ExtraTreeRegressor` predict about 15 times faster, with the same predictions. ([#1363](https://github.com/skforecast/skforecast/pull/1363))
 ```
 
 Fixed, one issue:

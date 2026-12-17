@@ -10,7 +10,10 @@
 #
 # The environment lives outside the repository (~/.venvs/fm-review-<key>),
 # installs CPU torch, skforecast from this checkout in editable mode, pytest and
-# the backend in a single resolution, and writes `pip freeze` next to the logs.
+# the backend in a single resolution, and writes `pip freeze` next to the logs
+# (`pip-freeze.log`, ignored by git like every log: GitHub reads any
+# `requirements*.txt` as a dependency manifest and Dependabot opens alerts for
+# its pinned versions).
 set -euo pipefail
 
 KEY="$1"
@@ -26,5 +29,5 @@ mkdir -p "${OUT_DIR}"
 uv venv "${VENV}" --python "${PYTHON_VERSION}" --clear
 uv pip install --python "${VENV}/bin/python" --torch-backend cpu \
     -e "${REPO_ROOT}" pytest "${BACKEND}" "$@"
-uv pip freeze --python "${VENV}/bin/python" | grep -v "^-e " > "${OUT_DIR}/requirements-freeze.txt"
+uv pip freeze --python "${VENV}/bin/python" | grep -v "^-e " > "${OUT_DIR}/pip-freeze.log"
 echo "Environment ready: ${VENV}"

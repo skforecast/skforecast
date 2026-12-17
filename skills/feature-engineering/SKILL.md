@@ -200,7 +200,7 @@ The forecaster's `window_features` argument accepts **any object (or list of obj
 
 ```python
 def transform_batch(y: pd.Series) -> pd.DataFrame:
-    # Returns one row per training sample, indexed to align with y[max_window_size:]
+    # Returns one row per training sample, indexed to align with y[window_sizes:]
     ...
 ```
 
@@ -212,7 +212,7 @@ def transform_batch(y: pd.Series) -> pd.DataFrame:
 
 **Multiple `RollingFeatures` instances.** When passing a list, each instance is processed independently and their feature names are concatenated. Names must be unique across instances; collisions silently overwrite columns. Use the `features_names=` argument of `RollingFeatures` to disambiguate when reusing the same `stat`/`window_size` combination.
 
-**Runtime mutation.** After construction, use `forecaster.set_window_features(new_window_features)` to swap the configuration (analogous to `set_lags`). This recomputes `window_size`, `max_size_window_features`, `window_features_names`, and the differentiator's window. Useful inside manual hyperparameter loops.
+**Runtime mutation.** After construction, use `forecaster.set_window_features(new_window_features)` to swap the configuration (analogous to `set_lags`). This recomputes `window_size`, `max_size_window_features`, `window_features_names`, and the differentiator's window. Like `set_lags` and `set_params`, it leaves a fitted forecaster as not fitted: call `fit` again before predicting. Useful inside manual hyperparameter loops.
 
 **Interaction with `differentiation`.** Window features are computed on the **differenced** series, not the original one. With `differentiation=1`, `roll_mean_7` is the mean of seven consecutive *changes*, not seven raw values. Take this into account when interpreting feature importances.
 
@@ -249,7 +249,7 @@ def transform_batch(y: pd.Series) -> pd.DataFrame:
 **Window sizes:**
 - Tie them to actual seasonality: hourly → 24, 168; daily → 7, 30; weekly → 4, 13, 52; monthly → 12.
 - Multi-scale usually wins: combine one short (reactive) and one long (trend) window — e.g. `stats=['mean', 'std', 'mean', 'std'], window_sizes=[7, 7, 30, 30]`.
-- Keep `max_window_size < ~25-30% of len(y_train)` to preserve enough training rows.
+- Keep the largest window `< ~25-30% of len(y_train)` to preserve enough training rows.
 
 **Practical recipe:**
 1. **Baseline**: lags only (from ACF/PACF) + calendar features if applicable. Measure via backtesting.
@@ -291,7 +291,10 @@ All ML forecasters include a `categorical_features` parameter (default `'auto'`)
 that automatically detects and encodes non-numeric exogenous columns using an
 internal `OrdinalEncoder` (into float codes, since numpy arrays are used internally).
 Native categorical support is configured automatically for LightGBM, CatBoost,
-XGBoost, and HistGradientBoostingRegressor.
+XGBoost, and HistGradientBoostingRegressor when the estimator is passed directly
+to the forecaster. It is not configured when the estimator is a scikit-learn
+`Pipeline` (its previous steps may transform the columns): the categorical
+columns reach its last step with their ordinal encoding, as numeric columns.
 
 ```python
 forecaster = ForecasterRecursive(
@@ -304,11 +307,31 @@ forecaster = ForecasterRecursive(
 **`categorical_features` options:**
 - `'auto'` (default): Auto-detect non-numeric columns after `transformer_exog`.
 - `list`: Explicit column names to treat as categorical (including numeric columns).
-- `None`: No internal categorical encoding.
+  A `category` column left out of the list is passed to the estimator with its
+  values, as a numeric column.
+- `None`: No internal categorical encoding. A column of dtype `category` must
+  have integer categories, and the estimator receives its values (not its
+  category codes) as a numeric column.
+
+`ForecasterRecursiveMultiSeries` issues a `DataTypeWarning` in `fit` when a
+`category` column is not included in `categorical_features` (`None`, or a list
+without it).
 
 **Important:** When `categorical_features` is not `None`, do not set categorical
 features directly on the estimator or via `fit_kwargs`. The forecaster manages
-the configuration internally and overwrites estimator-level settings.
+the configuration internally and overwrites estimator-level settings. If
+they are set on the estimator or in `fit_kwargs` with
+`categorical_features=None`, the estimator reads the values of the column as
+the categories: use
+small, non-negative integers (ideally `0, 1, 2...`). LightGBM treats negative
+values as missing; XGBoost raises an error with them and needs more time and
+memory the larger the values are.
+
+**LightGBM with few rows per category:** native categorical splits need enough
+rows per category (`min_data_per_group`, 100 by default). With fewer, the model
+can be worse than with the column as numeric: lower `min_data_per_group`, or
+encode the column with an `OrdinalEncoder` in `transformer_exog` so it is passed
+as numeric.
 
 **Choosing an encoding strategy:**
 

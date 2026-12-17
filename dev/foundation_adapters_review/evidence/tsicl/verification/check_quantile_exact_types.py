@@ -1,4 +1,4 @@
-# Check whether the 8 levels of SUPPORTED_QUANTILES rejected by tsicl 0.2.1
+# Check whether the 8 levels of supported_quantiles rejected by tsicl 0.2.1
 # (exact float membership test in TSICL._get_quantile_indices) can be passed
 # as exact numbers (decimal.Decimal / fractions.Fraction), and that the
 # returned columns are the expected ones of the backend quantile grid.

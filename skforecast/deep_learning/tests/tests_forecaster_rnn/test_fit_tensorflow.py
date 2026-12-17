@@ -1,13 +1,5 @@
 # Unit test fit method with TensorFlow backend
 # ==============================================================================
-import sys
-import pytest
-
-pytestmark = pytest.mark.skipif(
-    sys.version_info >= (3, 14, 0),
-    reason="TensorFlow does not support Python 3.14+",
-)
-
 import os
 import numpy as np
 import pandas as pd
@@ -69,21 +61,15 @@ def test_fit_without_validation_data():
     # Fit the forecaster
     forecaster.fit(series)
 
-    # print(f"GITHUB_ACTIONS: {os.getenv('GITHUB_ACTIONS')}")
-    # print(f"CI: {os.getenv('CI')}")
-    # print(f"GITHUB_WORKFLOW in environ: {'GITHUB_WORKFLOW' in os.environ}")
-    # print(f"GITHUB_WORKFLOW value: {os.getenv('GITHUB_WORKFLOW')}")
-
     # Assert that the forecaster is fitted
     assert forecaster.is_fitted is True
-    if not os.getenv('GITHUB_ACTIONS') == 'true':
-        assert forecaster.keras_backend_ == "tensorflow"
+    assert forecaster.keras_backend_ == keras.backend.backend()
 
     assert forecaster.series_names_in_ == ["1", "2"]
     assert forecaster.X_train_series_names_in_ == ["1", "2"]
 
     # Assert that the training range is set correctly
-    assert all(forecaster.training_range_ == (0, 4))
+    assert forecaster.training_range_.to_list() == [0, 4]
 
     # Assert that the last window is set correctly
     last_window = pd.DataFrame({"1": [2, 3, 4], "2": [2, 3, 4]})
@@ -122,8 +108,7 @@ def test_fit_with_validation_data():
 
     # Assert that the forecaster is fitted
     assert forecaster.is_fitted is True
-    if not os.getenv('GITHUB_ACTIONS') == 'true':
-        assert forecaster.keras_backend_ == "tensorflow"
+    assert forecaster.keras_backend_ == keras.backend.backend()
 
     # Assert that the history is not None
     assert forecaster.history_ is not None
@@ -156,8 +141,7 @@ def test_fit_with_exog_and_validation_data():
     forecaster.fit(series, exog=exog)
 
     assert forecaster.is_fitted is True
-    if not os.getenv('GITHUB_ACTIONS') == 'true':
-        assert forecaster.keras_backend_ == "tensorflow"
+    assert forecaster.keras_backend_ == keras.backend.backend()
     
     assert forecaster.history_ is not None
     

@@ -8,11 +8,11 @@
 from __future__ import annotations
 from abc import ABC, abstractmethod
 from typing import Any
-import html
 import textwrap
 import numpy as np
 import pandas as pd
 from sklearn.pipeline import Pipeline
+from ..utils import _escape_html
 
 
 _CAT_BADGE = (
@@ -58,8 +58,9 @@ class ForecasterBase(ABC):
             Names of the exogenous variables considered as categorical.
             Only used when `as_html` is `True`.
         as_html : bool, default False
-            If `True`, exogenous variable names are formatted as HTML with
-            CAT badges and html-escaping.
+            If `True`, the values are returned as HTML: the special characters
+            of every value are escaped and the exogenous variable names
+            include the CAT badges.
 
         Returns
         -------
@@ -122,9 +123,9 @@ class ForecasterBase(ABC):
                     if name == '...':
                         parts.append('<em style="color: #999;">\u2026</em>')
                     elif name in cat_set:
-                        parts.append(f'{html.escape(str(name))}{_CAT_BADGE}')
+                        parts.append(f'{_escape_html(name)}{_CAT_BADGE}')
                     else:
-                        parts.append(html.escape(str(name)))
+                        parts.append(_escape_html(name))
                 exog_names_in_ = ', '.join(parts)
             else:
                 exog_names_in_ = ', '.join(exog_names_in_)
@@ -140,6 +141,15 @@ class ForecasterBase(ABC):
                 transformer_series = ", ".join(transformer_series)
             else:
                 transformer_series = str(transformer_series)        
+
+        if as_html:
+            # `exog_names_in_` is already HTML, its names are escaped above.
+            params, training_range_, series_names_in_, transformer_series = [
+                _escape_html(value) if value is not None else None
+                for value in (
+                    params, training_range_, series_names_in_, transformer_series
+                )
+            ]
 
         return params, training_range_, series_names_in_, exog_names_in_, transformer_series
 

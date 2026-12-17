@@ -1,14 +1,7 @@
 # Unit test _create_and_compile_model_exog
 # ==============================================================================
-import sys
-import pytest
-
-pytestmark = pytest.mark.skipif(
-    sys.version_info >= (3, 14, 0),
-    reason="TensorFlow does not support Python 3.14+",
-)
-
 import re
+import pytest
 import numpy as np
 import pandas as pd
 import keras
@@ -55,6 +48,33 @@ def test__create_and_compile_model_exog_raise_TypeError_if_steps_is_not_int():
     )
     with pytest.raises(TypeError, match=err_msg):
         _create_and_compile_model_exog(series=series, lags=2, steps="1")
+
+
+@pytest.mark.parametrize("steps",
+                         [np.int64(3), np.int32(3)],
+                         ids=lambda steps: f"steps: {type(steps).__name__}")
+def test__create_and_compile_model_exog_steps_accepts_numpy_integer(steps):
+    """
+    A numpy integer steps gives the same model output shape as a Python int.
+    """
+    series = pd.DataFrame({"a": np.arange(10, dtype=float)})
+    model = _create_and_compile_model_exog(series=series, lags=2, steps=steps)
+
+    assert isinstance(model, keras.Model)
+    assert model.output_shape == (None, 3, 1)
+
+
+def test__create_and_compile_model_exog_raise_TypeError_if_steps_is_numpy_bool():
+    """
+    Raise TypeError if steps is a numpy bool.
+    """
+    series = pd.DataFrame({"a": np.arange(10)})
+    err_msg = re.escape(
+        "`steps` argument must be an int greater than or equal to 1. "
+        f"Got {type(np.bool_(True))}."
+    )
+    with pytest.raises(TypeError, match=err_msg):
+        _create_and_compile_model_exog(series=series, lags=2, steps=np.bool_(True))
 
 
 def test__create_and_compile_model_exog_raise_ValueError_if_steps_less_than_1():

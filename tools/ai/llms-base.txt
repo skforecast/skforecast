@@ -2,15 +2,16 @@
 
 > Python library for time series forecasting using scikit-learn compatible models, statistical methods, and foundation models
 
-This document is for skforecast v0.27.0+. If you are using an older version, check the documentation at skforecast.org.
+This document is for skforecast v0.28.0+. If you are using an older version, check the documentation at skforecast.org.
 
 Skforecast is a Python library for time series forecasting using scikit-learn compatible models, statistical methods, and foundation models. It works with any estimator compatible with the scikit-learn API (LightGBM, XGBoost, CatBoost, Keras, etc.).
 
 ## Quick Info
 
-- Version: 0.27.0
+- Version: 0.28.0
 - License: BSD-3-Clause
-- Python: 3.10, 3.11, 3.12, 3.13, 3.14
+- Python: 3.11, 3.12, 3.13, 3.14
+- Dependencies: numpy >= 2.0, pandas >= 2.3, < 4.0 (pandas 2.3 and pandas 3 supported)
 - Repository: https://github.com/skforecast/skforecast
 - Documentation: https://skforecast.org
 - PyPI: https://pypi.org/project/skforecast/
@@ -38,7 +39,7 @@ skforecast/
 ├── direct/                  # ForecasterDirect, ForecasterDirectMultiVariate
 ├── deep_learning/           # ForecasterRnn, create_and_compile_model
 ├── foundation/              # FoundationModel, ForecasterFoundation, get_model_info, list_adapters
-│                            # (zero-shot: Chronos-2, TimesFM 2.5/3.0, Moirai-2, TabICL, TabPFN-TS, TFC-T0, Synthefy Nori, TS-ICL, Timestral, TiRex-2)
+│                            # (zero-shot: Chronos-2, Chronos-3, TimesFM 2.5/3.0, Moirai 2.0, TabICL, TabPFN-TS, T0, Synthefy Nori, TS-ICL, Timestral, TiRex-2, TimeH2O, ChakraTS, ci-proto)
 ├── stats/                   # Arima, Sarimax, Ets, Arar, acf, pacf, calculate_lag_autocorrelation
 ├── preprocessing/           # TimeSeriesDifferentiator, RollingFeatures, CalendarFeatures,
 │                            # QuantileBinner, ConformalIntervalCalibrator, reshape_* functions
@@ -59,7 +60,7 @@ skforecast/
 - **Forecasters inheriting from `ForecasterBase`**: ForecasterRecursive, ForecasterRecursiveMultiSeries, ForecasterRecursiveClassifier, ForecasterDirect, ForecasterDirectMultiVariate, ForecasterRnn
 - **Standalone forecasters (no inheritance)**: ForecasterStats, ForecasterEquivalentDate, ForecasterFoundation
 - Statistical models in `stats/` are wrapped by `ForecasterStats` (in `recursive/`)
-- `ForecasterFoundation` (in `foundation/`) wraps a `FoundationModel`, which delegates to an adapter class (`ChronosAdapter`, `TimesFM25Adapter`, `TimesFM3Adapter`, `MoiraiAdapter`, `TabICLAdapter`, `TabPFNAdapter`, `T0Adapter`, `NoriAdapter`, `TSICLAdapter`, `TimestralAdapter`, `TiRex2Adapter`) resolved from the HuggingFace `model_id`
+- `ForecasterFoundation` (in `foundation/`) wraps a `FoundationModel`, which delegates to an adapter class (`ChronosAdapter`, `Chronos3Adapter`, `TimesFM25Adapter`, `TimesFM3Adapter`, `MoiraiAdapter`, `TabICLAdapter`, `TabPFNAdapter`, `T0Adapter`, `NoriAdapter`, `TSICLAdapter`, `TimestralAdapter`, `TiRex2Adapter`, `TimeH2OAdapter`, `ChakraTSAdapter`, `CIprotoAdapter`) resolved from the HuggingFace `model_id`
 - `model_selection/` functions work with all forecaster types
 - `preprocessing/` classes can be passed to forecasters via `transformer_y`, `transformer_exog`, `window_features`
 
@@ -71,13 +72,13 @@ skforecast/
 | ForecasterDirect | Single series, direct multi-step forecasting |
 | ForecasterRecursiveMultiSeries | Multiple series forecasting (global model) |
 | ForecasterDirectMultiVariate | Multivariate forecasting (multiple series as features) |
+| ForecasterFoundation | Zero-shot forecasting with pre-trained foundation models (Chronos-2, Chronos-3, TimesFM 2.5/3.0, Moirai 2.0, TabICL, TabPFN-TS, T0, Synthefy Nori, TS-ICL, Timestral, TiRex-2, TimeH2O, ChakraTS, ci-proto) |
 | ForecasterRnn | Deep learning (RNN/LSTM) forecasting |
 | ForecasterStats | Statistical models (ARIMA, SARIMAX, ETS, ARAR) |
-| ForecasterFoundation | Zero-shot forecasting with pre-trained foundation models (Chronos-2, TimesFM 2.5/3.0, Moirai-2, TabICL, TabPFN-TS, TFC-T0, Synthefy Nori, TS-ICL, Timestral, TiRex-2) |
 | ForecasterRecursiveClassifier | Classification-based forecasting |
 | ForecasterEquivalentDate | Baseline forecaster using equivalent past dates |
 
-To choose between model families, compare them on the same folds: each family has its own backtesting function (`backtesting_forecaster`, `backtesting_forecaster_multiseries`, `backtesting_stats`, `backtesting_foundation`), and passing the same `TimeSeriesFold` to all of them makes the results comparable. The scaled metrics (`mean_absolute_scaled_error`, `root_mean_squared_scaled_error`) scale each error with the one-step naive forecast over the observations before its forecast origin, the same for every forecaster. The user guide [Comparing forecasting models](https://skforecast.org/latest/user_guides/comparing-forecasting-models.html) does this for the seasonal naive, Ridge, LightGBM, Chronos-2, AutoARIMA, AutoETS and an LSTM on three datasets, reporting MASE, interval coverage and computation time.
+For a new problem, compare two forecasters against a seasonal baseline (`ForecasterEquivalentDate`): a gradient boosting forecaster (`ForecasterRecursive`, or `ForecasterRecursiveMultiSeries` for several series, with LightGBM), which you train and shape with your own variables, and a foundation model (`ForecasterFoundation` with Chronos-3), which needs no training and is usually the more accurate of the two before any tuning. To choose between model families, compare them on the same folds: each family has its own backtesting function (`backtesting_forecaster`, `backtesting_forecaster_multiseries`, `backtesting_stats`, `backtesting_foundation`), and passing the same `TimeSeriesFold(refit=True, fixed_train_size=False)` to all of them makes the results comparable: every model then uses all the data before each fold (`backtesting_stats` refits every estimator except `Sarimax` in each fold and `backtesting_foundation` always forecasts from the history up to the fold, so with `refit=False` only the machine learning model would forecast from old data). `backtesting_foundation` warns that `refit` does not apply to it: pass `suppress_warnings=True`. The scaled metrics (`mean_absolute_scaled_error`, `root_mean_squared_scaled_error`) scale each error with the one-step naive forecast over the observations before its forecast origin, the same for every forecaster. The user guide [Comparing forecasting models](https://skforecast.org/latest/user_guides/comparing-forecasting-models.html) does this for the seasonal naive, Ridge, LightGBM, Chronos-3, AutoARIMA, AutoETS and an LSTM on three datasets, reporting MASE, interval coverage and computation time.
 
 ## Basic Usage Example
 
@@ -172,11 +173,15 @@ forecaster.fit(y=y_train, exog=exog_train)
 ```
 
 **`categorical_features` options:**
-- `'auto'` (default): Non-numeric columns (after `transformer_exog`) are automatically detected and encoded using an internal `OrdinalEncoder`. Native categorical support is configured automatically for compatible estimators (LightGBM, CatBoost, XGBoost, HistGradientBoostingRegressor).
-- `list`: Explicit list of column names to treat as categorical (including numeric columns).
-- `None`: No categorical encoding is applied.
+- `'auto'` (default): Non-numeric columns (after `transformer_exog`) are automatically detected and encoded using an internal `OrdinalEncoder`. Native categorical support is configured automatically for compatible estimators (LightGBM, CatBoost, XGBoost, HistGradientBoostingRegressor) when the estimator is passed directly to the forecaster. It is not configured when the estimator is a scikit-learn `Pipeline` (its previous steps may transform the columns): the categorical columns reach its last step with their ordinal encoding, as numeric columns.
+- `list`: Explicit list of column names to treat as categorical (including numeric columns). A `category` column left out of the list is passed to the estimator with its values, as a numeric column.
+- `None`: No categorical encoding is applied. A column of dtype `category` must have integer categories, and the estimator receives its values (not its category codes) as a numeric column, in `fit` and in `predict`.
 
-**Important:** When `categorical_features` is not `None` do not set categorical features directly on the estimator or via `fit_kwargs`. The forecaster manages categorical configuration internally and overwrites any estimator-level settings.
+ForecasterRecursiveMultiSeries issues a `DataTypeWarning` in `fit` when a `category` column is not included in `categorical_features` (`None`, or a list without it).
+
+**Important:** When `categorical_features` is not `None` do not set categorical features directly on the estimator or via `fit_kwargs`. The forecaster manages categorical configuration internally and overwrites any estimator-level settings. If they are set on the estimator or in `fit_kwargs` with `categorical_features=None`, the estimator reads the values of the column as the categories: use small, non-negative integers (ideally `0, 1, 2...`). LightGBM treats negative values as missing; XGBoost raises an error with them and needs more time and memory the larger the values are.
+
+**LightGBM with few rows per category:** native categorical splits need enough rows per category (`min_data_per_group`, 100 by default). With fewer, the model can be worse than with the column as numeric: lower `min_data_per_group`, or encode the column with an `OrdinalEncoder` in `transformer_exog` so it is passed as numeric.
 
 **Choosing an encoding strategy:**
 
@@ -323,7 +328,7 @@ metric, predictions = backtesting_forecaster(
 # metric columns: mean_absolute_error, coverage, interval_width, n_evaluated
 ```
 
-The predictions of the four backtesting functions (`backtesting_forecaster`, `backtesting_forecaster_multiseries`, `backtesting_stats` and `backtesting_foundation`) always include, after `fold`, the column `step` (step of the forecast horizon at which each prediction was made, from `gap + 1` to `gap + steps`) and `y_true` (true value), before the predictions: `level, fold, step, y_true, pred, ...` with multiple series, and `estimator_id, fold, step, y_true, pred, ...` in `backtesting_stats` with several estimators. The dates without an observed value (missing values of `y` in the test set) stay in the predictions with `y_true` NaN and are left out of the metrics, with one series and with several; in the multi-series backtesting, every prediction column is NaN at those dates too. With overlapping folds (`fold_stride < steps`) every prediction is kept, so a date can appear several times with different `step`. The last column of `metric` is `n_evaluated`: the points used for the metrics (true value and prediction not missing, each date once with the prediction of its last fold), per level in multi-series and the sum in the aggregated rows; `weighted_average` is weighted by it. Metric names must be unique (they are the columns of `metric`; `create_mean_pinball_loss(alpha)` is named `mean_pinball_loss_q_{alpha}`) and cannot be `n_evaluated`.
+The predictions of the four backtesting functions (`backtesting_forecaster`, `backtesting_forecaster_multiseries`, `backtesting_stats` and `backtesting_foundation`) always include, after `fold`, the column `step` (step of the forecast horizon at which each prediction was made, from `gap + 1` to `gap + steps`) and `y_true` (true value), before the predictions: `level, fold, step, y_true, pred, ...` with multiple series, and `estimator_id, fold, step, y_true, pred, ...` in `backtesting_stats` with several estimators. `backtesting_foundation` with `quantiles` returns `pred` followed by one `q_<level>` column per requested level, in the requested order, and computes the metrics with `pred`, so they are the same with or without `quantiles`. The dates without an observed value (missing values of `y` in the test set) stay in the predictions with `y_true` NaN and are left out of the metrics, with one series and with several; in the multi-series backtesting, every prediction column is NaN at those dates too. A predicted date that is not in the series (the frequency does not describe how the index advances, for example with a time zone and a daylight saving time change) gets NaN in `step` and `y_true` and a `MissingValuesWarning`, and is left out of the metrics. With overlapping folds (`fold_stride < steps`) every prediction is kept, so a date can appear several times with different `step`. The last column of `metric` is `n_evaluated`: the points used for the metrics (true value and prediction not missing, each date once with the prediction of its last fold), per level in multi-series and the sum in the aggregated rows; `weighted_average` is weighted by it. Metric names must be unique (they are the columns of `metric`; `create_mean_pinball_loss(alpha)` is named `mean_pinball_loss_q_{alpha}`) and cannot be `n_evaluated`.
 
 ```python
 # Error and coverage by step of the horizon (group by ['level', 'step'] with multiple series)
@@ -444,6 +449,7 @@ from skforecast.stats import Arima, Ets, Sarimax, Arar
 from skforecast.stats import acf, pacf, calculate_lag_autocorrelation
 
 # ARIMA model (order=(p,d,q), seasonal_order=(P,D,Q), m=seasonal_period)
+# A non-zero seasonal_order needs m > 1: with m=1 (the default) it raises a ValueError
 forecaster = ForecasterStats(estimator=Arima(order=(1, 1, 1), seasonal_order=(1, 1, 1), m=12))
 forecaster.fit(y=data['target'])
 predictions = forecaster.predict(steps=10)
@@ -457,16 +463,16 @@ forecaster = ForecasterStats(estimator=Ets(m=12, model='AAA'))
 
 ## Foundation Models (Zero-Shot)
 
-Pre-trained time series foundation models that forecast without task-specific training. Each model requires its own backend library installed separately (`chronos-forecasting`, `timesfm`, `uni2ts`, `tabicl`, `tabpfn-time-series`, `tfc-t0[torch]` (>= 0.6), `synthefy-nori`, `tsicl`, `tirex-2` (Python >= 3.11), `timestral`, installed from git with `pip install "timestral @ git+https://github.com/mistralai/timestral.git"`). Models are downloaded from HuggingFace on first use.
+Pre-trained time series foundation models that forecast without task-specific training. Each model requires its own backend library installed separately (`chronos-forecasting` (>= 3.0 for Chronos-3), `timesfm`, `uni2ts` (declares numpy 1.26 and scipy 1.11 but works with numpy 2: `pip install uni2ts "pandas>=2.3"`, then `pip install "numpy>=2" "scipy>=1.13"`), `tabicl`, `tabpfn-time-series`, `tfc-t0[torch]` (>= 0.6), `synthefy-nori`, `tsicl` (>= 0.3.0, Python >= 3.12), `tirex-2` (Python >= 3.11), `timestral`, installed from git with `pip install "timestral @ git+https://github.com/mistralai/timestral.git"`, `h2ofm` (>= 0.43, Python >= 3.12), `yhatmodels` (>= 0.1.3, ChakraTS), `continuousintelligence` (>= 0.3.0, ci-proto)). Models are downloaded from HuggingFace on first use.
 
 `FoundationModel` is the low-level interface; `ForecasterFoundation` wraps it to integrate with the rest of the skforecast ecosystem (backtesting, model selection, uniform `predict` / `predict_interval` / `predict_quantiles` API).
 
 ```python
 from skforecast.foundation import FoundationModel, ForecasterFoundation
 
-# Zero-shot single-series forecasting with Chronos-2
+# Zero-shot single-series forecasting with Chronos-3
 model = FoundationModel(
-    model_id='autogluon/chronos-2-small',
+    model_id='amazon/chronos-3-small',
     context_length=2048,
     device_map='auto',
 )
@@ -475,7 +481,7 @@ forecaster.fit(series=data['target'])  # Only stores context; no training
 predictions = forecaster.predict(steps=24)  # Long-format: columns ['level', 'pred']
 
 # Prediction intervals (native quantile output, no bootstrapping needed)
-predictions = forecaster.predict_interval(steps=24, interval=[0.1, 0.9])
+predictions = forecaster.predict_interval(steps=24, interval=[0.1, 0.9])  # 'pred' is predict()
 predictions = forecaster.predict_quantiles(steps=24, quantiles=[0.1, 0.5, 0.9])
 
 # Multi-series (global zero-shot model): pass a wide DataFrame
@@ -483,11 +489,14 @@ forecaster.fit(series=series_df)
 predictions = forecaster.predict(steps=24, levels=['series_1', 'series_2'])
 ```
 
+The point forecast (`pred`) is the same in `predict`, `predict_interval` and `backtesting_foundation`: the median for most adapters, and the estimate set with `point_estimate` for TabICL and Nori (mean by default) and TabPFN-TS (median by default). The mean can fall outside the interval of a skewed distribution.
+
 Supported adapters (selected automatically from `model_id`). Query them programmatically with `get_model_info` and `list_adapters` (see below):
 
 | Adapter | `model_id` prefix | Exog | Default `context_length` | Quantiles |
 |---------|-------------------|------|--------------------------|-----------|
 | ChronosAdapter (Amazon) | `autogluon/chronos-2` | Yes (past & future covariates) | 8192 | Any in `(0, 1)` |
+| Chronos3Adapter (Amazon) | `amazon/chronos-3` | Yes (past & future covariates) | 32768 | Any in `(0, 1)` |
 | TimesFM25Adapter (Google, v2.5) | `google/timesfm-2.5` | No | 512 | `[0.1, 0.2, ..., 0.9]` |
 | TimesFM3Adapter (Google, v3.0) | `google/timesfm-3.0` | Yes (past & known-future covariates) | 2048 | `[0.1, 0.2, ..., 0.9]` |
 | MoiraiAdapter (Salesforce) | `Salesforce/moirai-2` | No | 2048 | `[0.1, 0.2, ..., 0.9]` |
@@ -498,6 +507,11 @@ Supported adapters (selected automatically from `model_id`). Query them programm
 | TSICLAdapter (EDF Lab) | `taharnbl/TS-ICL` | Yes (past & future covariates) | 4096 | Subset of `[0.01, 0.02, ..., 0.99]` |
 | TimestralAdapter (Mistral AI) | `mistralai/Timestral` | Yes (past, known-future and categorical covariates) | 4096 | Subset of `[0.01, 0.05, 0.1, ..., 0.95, 0.99]` (21 levels) |
 | TiRex2Adapter (NX-AI) | `NX-AI/TiRex-2` | Yes (past & known-future covariates) | 2048 | `[0.1, 0.2, ..., 0.9]` |
+| TimeH2OAdapter (H2O.ai) | `h2oai/timeh2o` | Yes (known-future and categorical covariates) | 16384 | Any in `(0, 1)` |
+| ChakraTSAdapter (YHat Labs) | `yhatlabs/ChakraTS-OS` | Yes (past, known-future and categorical covariates) | 32768 | Subset of `[0.01, 0.05, 0.1, ..., 0.95, 0.99]` (21 levels) |
+| CIprotoAdapter (Continuous Intelligence) | `ContinuousIntelligence/ci-proto` | Yes (past, known-future and categorical covariates) | 16384 | `[0.1, 0.2, ..., 0.9]` |
+
+Repositories that share a prefix but whose weights the adapter cannot load (`Synthefy/Nori-Causal`, the ONNX exports of T0, the Flax and Transformers exports of TimesFM 2.5) raise a `ValueError` with the reason when the model is created. Quantile levels can be given as `int`, `float` or numpy scalars: they are sent to the backend as Python `float`, and the output columns keep the levels as given (`[0, 0.5, 1]` gives `q_0`, `q_0.5` and `q_1`).
 
 ```python
 from skforecast.foundation import get_model_info, list_adapters
@@ -510,13 +524,14 @@ info.supported_quantiles      # (0.1, 0.2, ..., 0.9); None means any level in (0
 info.backend_package          # 'timesfm[torch]'
 info.license                  # SPDX id ('Apache-2.0') or model card license name (see info.license_url)
 info.commercial_use_restricted  # True if the license restricts commercial use (LicenseWarning on load)
-info.requires_hf_auth         # True if the weights are gated on the Hugging Face Hub
-info.requires_provider_auth   # True if the provider needs its own account/license acceptance (TabPFN)
+info.requires_hf_auth         # True if the weights are gated on the Hugging Face Hub (TimeH2O)
+info.requires_provider_auth   # True if the provider needs its own account/license acceptance (TabPFN, ChakraTS)
 info.weights_repo_id          # Hugging Face repo the weights are downloaded from (may differ from
                               # model_id, e.g. 'jingang/TabICL' for 'soda-inria/tabicl')
 info.weights_in_hf_cache      # False if the weights are not stored in the HF Hub cache (TabPFN)
 
-# One FoundationModelInfo per adapter (described by its default_model_id)
+# One FoundationModelInfo per adapter, described by its default_model_id (a
+# representative checkpoint, not a default: model_id is always required)
 [(i.adapter, i.default_model_id) for i in list_adapters()]
 
 # Same information as a DataFrame, one row per adapter (index 'adapter')
@@ -527,14 +542,25 @@ Key points:
 - `fit()` only stores the last `context_length` observations and metadata. It does **not** train the model.
 - The index must have a frequency (`data.asfreq(...)`), same requirement as other skforecast forecasters.
 - `predict(..., context=...)` lets you override the stored context (used internally by backtesting).
-- Use `backtesting_foundation` (not `backtesting_forecaster`) to evaluate a `ForecasterFoundation`. It deep-copies `cv` and forces `refit=True`, `fixed_train_size=False`, so the context window expands with each fold up to `context_length`; no weights are ever trained.
+- Use `backtesting_foundation` (not `backtesting_forecaster`) to evaluate a `ForecasterFoundation`. It deep-copies `cv` and forces `refit=True`, `fixed_train_size=False`, so the context window expands with each fold up to `context_length`; no weights are ever trained. Passing a `cv` with `refit=True` or `fixed_train_size=False` raises an `IgnoredArgumentWarning` that only says so: when the same `cv` is shared with trained models to compare them, pass `suppress_warnings=True`.
 - Use `bayesian_search_foundation` (not `bayesian_search_forecaster`) to tune inference-time parameters such as `context_length`. Only `TimeSeriesFold` is supported.
-- Loading a model whose weights are released under a license that restricts commercial use (TimesFM 3.0, Moirai-2, TabPFN-TS, TS-ICL, Timestral) raises a `LicenseWarning` naming the license and a link to the model card; review the link, since terms vary (e.g. TabPFN-TS permits commercial use under an enterprise license; Timestral grants no rights to companies above USD 20 million of monthly revenue). Absence of the warning does not guarantee a model's license is unrestricted. Suppress it like any other skforecast warning (`suppress_warnings=True` or `warnings.simplefilter`).
-- At predict time, the columns of the future `exog` are validated per series against the historical exog (the one passed to `fit`, or `context_exog`). A future column with no historical values raises a `ValueError`. A historical column with no future values is a past-only covariate: used as such when `forecaster.supports_past_only_covariates` is `True` (Chronos-2, TS-ICL, TimesFM 3.0, Timestral, TiRex-2), ignored with an `IgnoredArgumentWarning` otherwise (TabICL, TabPFN-TS, TFC-T0, Nori): the forecast is then the same as without that column.
-- Multi-series input may be heterogeneous: series can have different lengths, a different subset of exog columns each, and NaN values. Each series is forecast with its own exog columns only. When the backend needs identical covariate columns in a batch (`forecaster.supports_heterogeneous_covariates` is `False`: Chronos-2, TS-ICL, TabICL, TimesFM 3.0, TFC-T0, Timestral), the series are grouped by their exog columns and the backend is called once per group, so the forecast of a series never depends on the exog of the others. `forecaster.supports_nan_in_series` tells whether the backend accepts NaN in the context.
+- A model already loaded by the user (for example a fine-tuned one) is passed with `FoundationModel(model_id, model=loaded_model)` on every adapter (`pipeline` on Chronos-2 and `module` on Moirai 2.0 are deprecated aliases until 0.30.0). `ForecasterFoundation`, `backtesting_foundation` and `bayesian_search_foundation` share the same object, without copying or reloading weights; its PyTorch module (the object or its `model` attribute) is set to evaluation mode before predicting, and a `set_params` that forces a model reload discards it with an `IgnoredArgumentWarning`.
+- `model` also accepts the location of the weights, loaded lazily: a local folder or checkpoint file, or a Hugging Face repository `'owner/name'` (which locations depend on the adapter), e.g. `FoundationModel("autogluon/chronos-2-small", model="./chronos2-ft")`. `model_id` still names the base model (adapter, license, `get_model_info`) and the weights must have its architecture. A local path is stored as an absolute path and must exist (`FileNotFoundError`); clones, searches and a `set_params` that forces a reload load again from it, and a change of `model_id` discards it with an `IgnoredArgumentWarning`.
+- A `ForecasterFoundation` is saved (`save_forecaster`) without the weights that its adapter loads; they are loaded again on the first `predict` after loading, so the target machine needs the backend and the weights in its cache, or a connection to download them. When `model` is the location of the weights, the location is saved instead (the target machine needs the weights at the same absolute path, or access to the repository). A model object passed in `model` is not saved either (`SaveLoadSkforecastWarning` when saving and when loading): after loading, `predict` raises a `ValueError` until the object is passed again with `forecaster.set_model(model)` (also in `FoundationModel`), which keeps the parameters and the fit; `set_model(None)` uses the weights of `model_id`. `copy.deepcopy` shares the object instead of copying it. To keep a fine-tuned model across saves, write it to disk and pass that location in `model`: the location is saved and the weights are loaded from it.
+- Loading a model whose weights are released under a license that restricts commercial use (TimesFM 3.0, Moirai 2.0, TabPFN-TS, TS-ICL, Timestral, TimeH2O, ChakraTS) raises a `LicenseWarning` naming the license and a link to the model card; review the link, since terms vary (e.g. TabPFN-TS permits commercial use under an enterprise license; Timestral grants no rights to companies above USD 20 million of monthly revenue; the TimeH2O license excludes commercial use and also production use, even when it is not commercial). Absence of the warning does not guarantee a model's license is unrestricted. Suppress it like any other skforecast warning (`suppress_warnings=True` or `warnings.simplefilter`).
+- At predict time, the columns of the future `exog` are validated per series against the historical exog (the one passed to `fit`, or `context_exog`). A future column with no historical values raises a `ValueError`, and so does a column that is numeric (or boolean) in the historical exog and text in the future `exog` of the same series, or the other way round (a `category` column counts as the type of its categories). A historical column with no future values is a past-only covariate: used as such when `forecaster.supports_past_only_covariates` is `True` (Chronos-2, Chronos-3, TS-ICL, TimesFM 3.0, Timestral, TiRex-2, ChakraTS, ci-proto), ignored otherwise (TabICL, TabPFN-TS, T0, Nori, TimeH2O): the forecast is then the same as without that column. If the column is not declared in `past_only_exog`, a `MissingExogWarning` is issued, since its future values may have been forgotten.
+- Exog timestamps missing from the context or from the forecast horizon are filled with NaN, with a `MissingValuesWarning`. A boolean exog column with missing timestamps (or an `object` column with only booleans and missing values) is passed to the model as numbers (1.0, 0.0 and NaN), not as a categorical column.
+- Declare the exog columns whose future values are not known in advance with `FoundationModel(model_id, past_only_exog=['col'])` (str, list of str or `None`; keyword-only; part of `get_params` and `set_params`; read-only as `forecaster.past_only_exog`). They are removed from the future `exog` in `predict`, `predict_interval`, `predict_quantiles`, `backtesting_foundation` and `bayesian_search_foundation`, so one `exog` with every column can be passed and, in each fold, the model sees the declared columns only up to the forecast origin (without the declaration, a backtest gives the model their future values and the metric is too optimistic). A name that is not a column of the historical exog of any series raises a `ValueError`; an adapter with `supports_past_only_covariates=False` issues an `IgnoredArgumentWarning` when columns are declared; `past_only_exog` cannot be part of the `search_space`.
+- Multi-series input may be heterogeneous: series can have different lengths, a different subset of exog columns each, and NaN values. Each series is forecast with its own exog columns only. When the backend needs identical covariate columns in a batch (`forecaster.supports_heterogeneous_covariates` is `False`: Chronos-2, Chronos-3, TS-ICL, TabICL, TimesFM 3.0, T0, Timestral), the series are grouped by their exog columns and the backend is called once per group, so a series is never forecast with the exog columns of another. Its forecast can still differ slightly from the one obtained when it is predicted alone (floating point rounding with the other series of the call, larger with reduced precision, for example on a GPU), and backends that share information between the series of a call by design (Chronos-2 and Chronos-3 with `cross_learning=True`) depend on which series share it. `forecaster.supports_nan_in_series` tells whether the backend accepts NaN in the context. A series whose context has no observed value (its last `context_length` observations are all NaN) is not sent to the model: `predict`, `predict_interval` and `predict_quantiles` return its rows with NaN and a `MissingValuesWarning` names it; if no series to predict has observed values in its context, a `ValueError` is raised.
+- Chronos-3 (`amazon/chronos-3-tiny`, `-mini`, `-small`, `-base` and `-large`; backend `chronos-forecasting` >= 3.0, an older version raises an `ImportError` at the first `predict`): the parameters of Chronos-2, with `context_length=32768` by default. Its pipeline rounds the forecasts to integers when every value of the context is an integer, clips them at 0 when the context has no negative values, and averages several forward passes (the forecast of a step can change with `steps`: the model forecasts in patches of 16 steps, or of 4 with `context_upsampling`); each of these is disabled in `predict_kwargs` (`snap_integers`, `clip_nonnegative`, `symmetric_averaging`, `context_upsampling`). On a CUDA device the weights stay in float16 unless `torch_dtype` is given. Chronos-2 and Chronos-3 are different adapters: `set_params(model_id=...)` cannot change from one to the other.
+- TS-ICL (`taharnbl/TS-ICL`, backend `tsicl` >= 0.3.0): the default checkpoint is `tsicl-v2.ckpt` (up to 8192 observations of context); `checkpoint_version='tsicl-v1.ckpt'` reads up to 4096 and ignores past-only covariates without a warning. The model runs in bfloat16 on CUDA and in float32 on any other device, `device='auto'` never selects MPS, and the backend sorts the quantiles, clips at 0 the forecasts of series without negative values and rounds those of integer series.
 - Timestral: with a known covariate that is constant over the context and changes over the horizon (a price, or a 0/1 indicator that is 0 over the whole context), the upper quantiles can become very large (mistralai/timestral#7); a `FeatureOutOfRangeWarning` names the affected series and columns, and setting their historical values to NaN avoids it.
 - TiRex-2: each checkpoint forecasts at most `future_len` steps ahead (320 for `NX-AI/TiRex-2`, 928 for the gifteval checkpoints), so a longer `steps` raises a `ValueError` (the backend would silently return a shorter forecast). All the series go to the backend in the same call whatever their exog, in calls of at most 64 series.
+- TimeH2O: the weights are gated on the Hugging Face Hub, so accept their conditions with a Hugging Face account and authenticate (`hf auth login` or the `HF_TOKEN` environment variable) before loading them; without credentials the backend raises a `GatedRepoError`. All the series go to the backend in the same call, each with its own length and exog columns. The tiny checkpoint ignores exog, with a warning from the backend. The same `FeatureOutOfRangeWarning` as Timestral is raised for a known covariate that is constant over the context and changes over the horizon, which can give very wide prediction intervals; here the remedy is a `context_length` that includes earlier changes of the column, or removing the column. Future values outside what the context contains, without the context being constant, are not flagged: check them with a `RangeDriftDetector` fitted on the context window.
+- ChakraTS (`yhatlabs/ChakraTS-OS-10M`, backend `yhatmodels`): 21 quantile levels (`0.01`, `0.05`, every multiple of `0.05` up to `0.95`, and `0.99`; any other level raises a `ValueError`), no horizon limit, numeric and categorical covariates, and every series in the same call whatever its length and exog. The weights are licensed under the Chakra Non-Commercial Model License v1.0 for non-commercial purposes only (Built with ChakraTS-OS by YHat Labs). Before the first download, `yhatmodels` asks once to accept the license with a yhatlabs.com account (browser, a token in `YHAT_MODELS_TOKEN`, or `yhatmodels accept-license`); skforecast never accepts it on the user's behalf. Set `YHATMODELS_NONINTERACTIVE=1` in unattended runs so that a missing acceptance fails at once instead of waiting for the browser.
+- ci-proto (`ContinuousIntelligence/ci-proto`, backend `continuousintelligence`): the nine deciles `0.1` to `0.9` (any other level raises a `ValueError`), no horizon limit, numeric and categorical covariates, past-only and known-future. A backend call with several series makes ci-proto forecast them jointly, so the adapter declares `max_series_per_call = 1` and `FoundationModel` calls the backend once per series: each forecast depends only on its own series, and the time grows in proportion to the number of series. The repository holds two checkpoints: the default `context_length` is 16384, the longest history of the standard one, and with a larger value the series with more than 16384 observations are forecast with the long-context checkpoint (other weights, more time and memory). The cost grows with the context (roughly in proportion to its length: on a laptop, a forecast of one series with 512 observations takes about 0.4 s on an 8 GB GPU and about 3 s on CPU, and with 16384 observations about 7 s on the GPU and about 85 s on CPU), so lower `context_length` (e.g. 2048) for speed on CPU. On CPU the adapter loads the model in single precision (`tta_overrides={'bfloat16': False}` in `load_model`, which needs `continuousintelligence>=0.3.0`), because the half-precision (`bfloat16`) setting published with the weights is about ten times slower there; the forecasts on CPU therefore differ slightly from those on CUDA, and a model passed as `model` keeps the settings it was loaded with. With the settings published with the weights, the forecasts are not negative when the history has no negative values, and are rounded to integers when every observed value is an integer. `device` accepts `'auto'`, `'cuda'` and `'cpu'` (`'mps'` falls back to CPU with a warning), and `revision` fixes the Hugging Face revision of the weights. The weights and the library are released under the ci-proto Code and Model Licence 1.0, based on Apache 2.0: commercial use is allowed (no `LicenseWarning`), and its section 10 sets conditions (licence text, attribution notice, a one-time notice to Continuous Intelligence) for whoever distributes the code or the weights, or offers outside their organisation a product or service that uses them. The same conditions apply to an AI model that is distributed or made available after being trained, fine-tuned or distilled with the code, the weights or the forecasts of ci-proto.
 - In `backtesting_foundation`, a series is predicted in a fold only if it has at least one observed value in that fold's test window and its context window (the last `context_length` observations up to the end of the train span) is not entirely NaN; the context keeps interior and trailing NaN, so every prediction is dated inside the fold.
+- Pages to choose a model: the catalog (license, covariates, access, installation) at https://skforecast.org/latest/user_guides/foundation-models-catalog.html and the benchmark (error and time on the same data) at https://skforecast.org/latest/user_guides/foundation-models-benchmark.html
 - User guide for heterogeneous multi-series input (different lengths, exog columns and NaN): https://skforecast.org/latest/user_guides/foundation-forecasting-with-heterogeneous-series.html
 
 ## Feature Selection
@@ -556,7 +582,7 @@ selected_lags, selected_window_features, selected_exog, selected_calendar_featur
     random_state=123,
     verbose=True
 )
-forecaster.set_lags(selected_lags)
+forecaster.set_lags(selected_lags)  # Leaves the forecaster not fitted: fit it again
 ```
 
 ## Drift Detection
@@ -578,6 +604,25 @@ detector = PopulationDriftDetector(chunk_size=100, threshold=3, threshold_method
 detector.fit(X=reference_data)
 results, summary = detector.predict(X=new_data)
 ```
+
+## Save and Load Forecasters
+
+```python
+from skforecast.utils import save_forecaster, load_forecaster
+
+# joblib (default): the backend of load_forecaster is inferred from the extension
+save_forecaster(forecaster, file_name='forecaster.joblib')
+forecaster = load_forecaster('forecaster.joblib', verbose=False)
+
+# skops: loading the file does not run code stored in it (skops >= 0.14)
+save_forecaster(forecaster, file_name='forecaster.skops', backend='skops')
+forecaster = load_forecaster('forecaster.skops', trusted=True, verbose=False)
+```
+
+- Backends: `'joblib'` (`.joblib`), `'pickle'` (`.pkl`), `'cloudpickle'` (`.cloudpickle`, embeds custom functions) and `'skops'` (`.skops`, not available for `ForecasterStats`, `ForecasterRnn` and `ForecasterFoundation`). If saving fails, no partial file is left and a file saved before with the same name is kept.
+- Loading a joblib, pickle or cloudpickle file runs code stored in it: only load files whose source you trust. skops is safer (it does not run code stored in the file, and passing `backend='skops'` keeps a file with another extension from being loaded with pickle), but the estimator libraries do not check their internal data (e.g. the trees of a model), so only load files from sources you trust, also with skops.
+- `trusted` (only with `backend='skops'`, `ValueError` otherwise): `None` (default) raises `UntrustedTypesFoundException`; `True` trusts the types of a skforecast forecaster (skforecast, pandas, numpy, and scikit-learn, LightGBM, XGBoost and CatBoost estimators); a list such as `trusted=['my_module.my_weight_func']` adds your own functions, classes or other estimators to them.
+- With every backend except cloudpickle, custom functions (`weight_func`) defined in `__main__` are exported as `.py` files next to the forecaster and must be importable when loading.
 
 ## Key Classes and Imports
 
@@ -711,16 +756,17 @@ show_datasets_info()
 
 ## Tips for Best Results
 
-1. **Always set frequency**: Use `data.asfreq('h')` or similar, skforecast requires a DatetimeIndex with frequency
+1. **Always set frequency**: Use `data.asfreq('h')` or similar, skforecast requires a DatetimeIndex with frequency. With pandas 3, `tz_convert` drops `'D'`, `'W'` and `'MS'`: create dates converted from UTC with `freq='24h'` (daily) or `freq='168h'` (weekly)
 2. **Handle missing values**: Use `dropna_from_series=True` to drop NaN rows, or `dropna_from_series=False` (default) with NaN-tolerant estimators (LightGBM, CatBoost, HistGradientBoosting)
 3. **Scale data**: Use `transformer_y` for better model performance
 4. **Use backtesting**: Always validate with realistic train/test splits
 5. **Consider differentiation**: For non-stationary series, use `differentiation` parameter
-6. **Start simple**: Begin with ForecasterRecursive before trying complex models
+6. **Start with a comparison**: a seasonal baseline (`ForecasterEquivalentDate`), LightGBM (`ForecasterRecursive`) and Chronos-3 (`ForecasterFoundation`), with the same `TimeSeriesFold(refit=True, fixed_train_size=False)`. [Which forecaster should I use?](https://skforecast.org/latest/quick-start/choose-a-forecaster.html) gives a script that runs as it is
 
 ## Documentation
 
 - Quick Start: https://skforecast.org/latest/quick-start/quick-start-skforecast.html
+- Which forecaster should I use? (the forecasters to compare first, with a script): https://skforecast.org/latest/quick-start/choose-a-forecaster.html
 - User Guides: https://skforecast.org/latest/user_guides/table-of-contents.html
 - API Reference: https://skforecast.org/latest/api/forecasterrecursive.html
 - Examples: https://skforecast.org/latest/examples/examples_english.html

@@ -15,8 +15,11 @@ from .. import __version__
 from ..utils import (
     _date_range_from_index,
     date_to_index_position,
+    _escape_control_chars,
+    _escape_html,
     get_style_repr_html
 )
+from ..utils.utils import _TZ_MISSING_FREQ_HINT
 from ..exceptions import IgnoredArgumentWarning
 from ._utils import _check_initial_train_size
 
@@ -302,7 +305,7 @@ class BaseFold():
         # are ignored (`differentiation` in all classes, `window_size` in
         # `OneStepAheadFold`).
         if 'window_size' not in self._deprecated_params and (
-            not isinstance(window_size, (int, np.integer, pd.DateOffset, type(None)))
+            not isinstance(window_size, (int, np.integer, pd.offsets.BaseOffset, type(None)))
             or isinstance(window_size, (int, np.integer))
             and window_size < 1
         ):
@@ -376,16 +379,25 @@ class BaseFold():
                 )
 
             if None in indexes_freq:
-                raise ValueError(
-                    "If `X` is a dictionary, all series must have a Pandas "
-                    "RangeIndex or DatetimeIndex with the same step/frequency. "
-                    "Found series with no frequency or step."
+                is_tz_aware = any(
+                    isinstance(v.index, pd.DatetimeIndex) and v.index.tz is not None
+                    for v in X.values()
+                    if v is not None
                 )
-            if not len(indexes_freq) == 1:
+                hint = _TZ_MISSING_FREQ_HINT if is_tz_aware else ""
                 raise ValueError(
                     f"If `X` is a dictionary, all series must have a Pandas "
                     f"RangeIndex or DatetimeIndex with the same step/frequency. "
-                    f"Found frequencies: {sorted(indexes_freq)}"
+                    f"Found series with no frequency or step.{hint}"
+                )
+            if not len(indexes_freq) == 1:
+                # NOTE: Sorted by their text: frequencies of different types
+                # (e.g. `Day` and `MonthBegin`, or a frequency and a step)
+                # cannot be compared, and since pandas 3 neither can two `Day`.
+                raise ValueError(
+                    f"If `X` is a dictionary, all series must have a Pandas "
+                    f"RangeIndex or DatetimeIndex with the same step/frequency. "
+                    f"Found frequencies: {sorted(indexes_freq, key=str)}"
                 )
             
             if isinstance(idx, pd.DatetimeIndex):
@@ -529,7 +541,7 @@ class OneStepAheadFold(BaseFold):
             f")"
         )
             
-        return info
+        return _escape_control_chars(info)
     
     def _repr_html_(self) -> str:
         """
@@ -544,9 +556,9 @@ class OneStepAheadFold(BaseFold):
             <details open>
                 <summary>General Information</summary>
                 <ul>
-                    <li><strong>Initial train size:</strong> {self.initial_train_size}</li>
-                    <li><strong>Initial train size as int:</strong> {self.initial_train_size_as_int}</li>
-                    <li><strong>Return all indexes:</strong> {self.return_all_indexes}</li>
+                    <li><strong>Initial train size:</strong> {_escape_html(self.initial_train_size)}</li>
+                    <li><strong>Initial train size as int:</strong> {_escape_html(self.initial_train_size_as_int)}</li>
+                    <li><strong>Return all indexes:</strong> {_escape_html(self.return_all_indexes)}</li>
                 </ul>
             </details>
             <p>
@@ -944,7 +956,7 @@ class TimeSeriesFold(BaseFold):
             f")"
         )
 
-        return info
+        return _escape_control_chars(info)
     
     def _repr_html_(self) -> str:
         """
@@ -959,18 +971,18 @@ class TimeSeriesFold(BaseFold):
             <details open>
                 <summary>General Information</summary>
                 <ul>
-                    <li><strong>Initial train size:</strong> {self.initial_train_size}</li>
-                    <li><strong>Initial train size as int:</strong> {self.initial_train_size_as_int}</li>
-                    <li><strong>Steps:</strong> {self.steps}</li>
-                    <li><strong>Fold stride:</strong> {self.fold_stride}</li>
-                    <li><strong>Overlapping folds:</strong> {self.overlapping_folds}</li>
-                    <li><strong>Window size:</strong> {self.window_size}</li>
-                    <li><strong>Refit:</strong> {self.refit}</li>
-                    <li><strong>Fixed train size:</strong> {self.fixed_train_size}</li>
-                    <li><strong>Gap:</strong> {self.gap}</li>
-                    <li><strong>Skip folds:</strong> {self.skip_folds}</li>
-                    <li><strong>Allow incomplete fold:</strong> {self.allow_incomplete_fold}</li>
-                    <li><strong>Return all indexes:</strong> {self.return_all_indexes}</li>
+                    <li><strong>Initial train size:</strong> {_escape_html(self.initial_train_size)}</li>
+                    <li><strong>Initial train size as int:</strong> {_escape_html(self.initial_train_size_as_int)}</li>
+                    <li><strong>Steps:</strong> {_escape_html(self.steps)}</li>
+                    <li><strong>Fold stride:</strong> {_escape_html(self.fold_stride)}</li>
+                    <li><strong>Overlapping folds:</strong> {_escape_html(self.overlapping_folds)}</li>
+                    <li><strong>Window size:</strong> {_escape_html(self.window_size)}</li>
+                    <li><strong>Refit:</strong> {_escape_html(self.refit)}</li>
+                    <li><strong>Fixed train size:</strong> {_escape_html(self.fixed_train_size)}</li>
+                    <li><strong>Gap:</strong> {_escape_html(self.gap)}</li>
+                    <li><strong>Skip folds:</strong> {_escape_html(self.skip_folds)}</li>
+                    <li><strong>Allow incomplete fold:</strong> {_escape_html(self.allow_incomplete_fold)}</li>
+                    <li><strong>Return all indexes:</strong> {_escape_html(self.return_all_indexes)}</li>
                 </ul>
             </details>
             <p>
@@ -1049,7 +1061,7 @@ class TimeSeriesFold(BaseFold):
                 f"Got {type(X)}."
             )
         
-        window_size_as_date_offset = isinstance(self.window_size, pd.tseries.offsets.DateOffset)
+        window_size_as_date_offset = isinstance(self.window_size, pd.offsets.BaseOffset)
         if window_size_as_date_offset:
             # Calculate the window_size in steps. This is not a exact calculation
             # because the offset follows the calendar rules and the distance between

@@ -3,6 +3,7 @@
 import numpy as np
 import pandas as pd
 from skforecast.foundation import ForecasterFoundation
+from skforecast.foundation._adapters import ChronosAdapter
 from skforecast.foundation._foundation_model import FoundationModel
 
 
@@ -197,16 +198,42 @@ def make_forecaster(context_length: int = 2048, **kwargs) -> ForecasterFoundatio
     """
     Return a ``ForecasterFoundation`` backed by a ``FakePipeline``.
 
-    The fake pipeline is assigned to the forecaster's own (cloned) adapter
-    after construction, since `ForecasterFoundation.__init__` clones the
-    `FoundationModel` it receives and a pipeline passed to the constructor
-    would not survive that clone.
+    The fake pipeline is passed to the `FoundationModel` in `model`; the
+    clone made by `ForecasterFoundation.__init__` shares it.
     """
     estimator = FoundationModel(
         "autogluon/chronos-2-small",
         context_length=context_length,
+        model=FakePipeline(),
         **kwargs,
     )
     forecaster = ForecasterFoundation(estimator=estimator)
-    forecaster.estimator.adapter._pipeline = FakePipeline()
     return forecaster
+
+
+def record_pipeline_inputs(monkeypatch) -> list:
+    """
+    Make every ChronosAdapter load a fake pipeline that stores the inputs of
+    each call in a shared list, and return the list. The unfitted copies of
+    a forecaster (clones without pipeline) load it too, so the copy made by
+    `deepcopy_forecaster` does not need to be patched.
+    """
+    calls = []
+
+    class RecordingPipeline(FakePipeline):
+
+        def predict_quantiles(
+            self, inputs, prediction_length, quantile_levels, **kwargs
+        ):
+            calls.append(inputs)
+            return super().predict_quantiles(
+                inputs, prediction_length, quantile_levels, **kwargs
+            )
+
+    def load_pipeline(self):
+        if self._model is None:
+            self._model = RecordingPipeline()
+
+    monkeypatch.setattr(ChronosAdapter, "_load_pipeline", load_pipeline)
+
+    return calls

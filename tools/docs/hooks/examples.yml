@@ -219,6 +219,18 @@ examples:
       summary: Guía centrada en el uso de LightGBM como estimador dentro de un forecaster.
       url: https://cienciadedatos.net/documentos/py58-forecasting-series-temporales-con-lightgbm
 
+  - id: py69-catboost
+    section: ml-forecasting
+    level: intermediate
+    en:
+      title: Forecasting with CatBoost
+      summary: A focused guide to using CatBoost as the estimator inside a forecaster.
+      url: https://cienciadedatos.net/documentos/py69-forecasting-time-series-with-catboost
+    es:
+      title: Forecasting con CatBoost
+      summary: Guía centrada en el uso de CatBoost como estimador dentro de un forecaster.
+      url: https://cienciadedatos.net/documentos/py69-forecasting-series-temporales-con-catboost
+
   - id: py49-trend-tree-models
     section: ml-forecasting
     level: intermediate
@@ -525,6 +537,10 @@ examples:
       title: Data drift detection in time series forecasting
       summary: Spot when production data has moved away from what the model was trained on.
       url: https://cienciadedatos.net/documentos/py70-drift-detection-forecasting-model
+    es:
+      title: Detección de data drift en forecasting de series temporales
+      summary: Detecta cuándo los datos de producción se han alejado de los datos con los que se entrenó el modelo.
+      url: https://cienciadedatos.net/documentos/py70-deteccion-drift-modelos-forecasting
 
   # --- Real-world case studies -------------------------------------------------
 

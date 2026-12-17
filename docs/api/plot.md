@@ -1,5 +1,7 @@
 # `plot`
 
+**User guide:** [Plotting](../user_guides/plotting.ipynb)
+
 ::: skforecast.plot.plot.set_dark_theme
 ::: skforecast.plot.plot.plot_residuals
 ::: skforecast.plot.plot.plot_prediction_distribution

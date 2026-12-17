@@ -110,20 +110,89 @@ def test_backtesting_gif_creator_output(cv_kwargs):
     os.remove("backtesting.gif")
 
 
-def test_backtesting_gif_creator_output_returns_path_and_file(tmp_path):
+@pytest.mark.parametrize(
+    "filename", 
+    ["test_output.gif", "test_output", "test_output.png"], 
+    ids=lambda filename: f'filename: {filename}'
+)
+def test_backtesting_gif_creator_output_returns_path_and_file(tmp_path, filename):
     """
-    Test that backtesting_gif_creator returns a Path object ending in '.gif'
-    and that the file actually exists on disk.
+    Test that backtesting_gif_creator returns the Path of the file it saves,
+    ending in '.gif' also when `filename` has no extension or a different one.
     """
     data = pd.Series(np.arange(0, 100))
     cv = TimeSeriesFold(steps=10, initial_train_size=70, verbose=False)
-    gif_file = str(tmp_path / "test_output.gif")
+    gif_file = str(tmp_path / filename)
 
     result = backtesting_gif_creator(data=data, cv=cv, filename=gif_file, dpi=50)
 
     assert isinstance(result, Path)
-    assert str(result).endswith(".gif")
+    assert result == tmp_path / "test_output.gif"
     assert result.exists()
+
+
+@pytest.mark.parametrize(
+    "index, steps", 
+    [
+        (pd.RangeIndex(start=0, stop=20, step=1), 1),
+        (pd.RangeIndex(start=0, stop=20, step=1), 3),
+        (pd.date_range(start="2020-01-01", periods=20, freq="MS"), 1),
+        (pd.date_range(start="2020-01-01", periods=20, freq="MS"), 3),
+        (pd.DatetimeIndex(pd.date_range("2020-01-01", periods=20, freq="D"), freq=None), 3),
+    ], 
+    ids=[
+        'RangeIndex, steps: 1', 
+        'RangeIndex, steps: 3', 
+        'DatetimeIndex MS, steps: 1', 
+        'DatetimeIndex MS, steps: 3', 
+        'DatetimeIndex without freq, steps: 3'
+    ]
+)
+def test_backtesting_gif_creator_test_window_covers_all_its_steps(tmp_path, monkeypatch, index, steps):
+    """
+    Test that the test window of each fold goes from its first observation to
+    the first observation after it (one step after the series in the last
+    fold), so that a test of one step is visible and all frames share the
+    same x-axis limits.
+    """
+    from matplotlib.axes import Axes
+
+    spans = []
+    x_limits = []
+    original_axvspan = Axes.axvspan
+    original_set_title = Axes.set_title
+
+    def record_axvspan(self, xmin, xmax, *args, **kwargs):
+        if kwargs.get("label") == "Test":
+            spans.append((xmin, xmax))
+        return original_axvspan(self, xmin, xmax, *args, **kwargs)
+
+    def record_x_limits(self, *args, **kwargs):
+        x_limits.append(self.get_xlim())
+        return original_set_title(self, *args, **kwargs)
+
+    monkeypatch.setattr(Axes, "axvspan", record_axvspan)
+    monkeypatch.setattr(Axes, "set_title", record_x_limits)
+
+    data = pd.Series(np.arange(20, dtype=float), index=index)
+    initial_train_size = 14
+    cv = TimeSeriesFold(steps=steps, initial_train_size=initial_train_size, verbose=False)
+    backtesting_gif_creator(
+        data=data, cv=cv, filename=str(tmp_path / "test_window.gif"), dpi=50
+    )
+
+    if getattr(index, "freq", None) is not None:
+        after_last = index[-1] + index.freq
+    else:
+        after_last = index[-1] + (index[-1] - index[-2])
+    expected = [
+        (index[start], index[start + steps] if start + steps < 20 else after_last)
+        for start in range(initial_train_size, 20, steps)
+    ]
+
+    assert list(dict.fromkeys(spans)) == expected
+    assert all(xmax > xmin for xmin, xmax in spans)
+    assert len(set(x_limits)) == 1
 
 
 def test_backtesting_gif_creator_output_custom_colors(tmp_path):

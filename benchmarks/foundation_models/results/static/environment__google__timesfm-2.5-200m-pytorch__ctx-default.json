@@ -1,0 +1,21 @@
+{
+  "date": "2026-12-11",
+  "python": "3.12.13",
+  "platform": "macOS-27.2.1-arm64-arm-64bit",
+  "processor": "arm",
+  "cpu_count": 10,
+  "memory_gb": 17,
+  "skforecast": "0.28.0",
+  "numpy": "2.5.5",
+  "pandas": "3.1.2",
+  "torch": "2.15.0",
+  "timesfm": "3.0.2",
+  "adapter": "TimesFM25Adapter",
+  "context_length": 512,
+  "weights_repo_id": "google/timesfm-2.5-200m-pytorch",
+  "device": "cpu",
+  "weights_revision": "1d952420fba87f3c6dee4f240de0f1a0fbc790e3",
+  "weights_last_modified": "2025-10-02",
+  "max_memory_gb": 12.0,
+  "max_seconds": 1800.0
+}

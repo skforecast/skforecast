@@ -6,7 +6,6 @@
 
 from __future__ import annotations
 from typing import Any
-import html
 import sys
 import textwrap
 import warnings
@@ -19,6 +18,8 @@ from ..exceptions import IgnoredArgumentWarning
 from ._foundation_model import FoundationModel
 from ..utils import (
     check_interval,
+    _escape_control_chars,
+    _escape_html,
     get_style_repr_html,
 )
 
@@ -42,16 +43,21 @@ class ForecasterFoundation:
     ----------
     estimator : FoundationModel
         A configured `FoundationModel` instance, e.g.
-        `FoundationModel("autogluon/chronos-2-small", context_length=512)`.
+        `FoundationModel("amazon/chronos-3-small", context_length=512)`.
         See `FoundationModel` for the list of supported `model_id` values
-        and adapter-specific parameters.
+        and adapter-specific parameters. The exogenous variables whose
+        future values are not known in advance are declared in its
+        `past_only_exog` argument.
     forecaster_id : str, int, default None
         Name used as an identifier of the forecaster.
 
     Attributes
     ----------
     estimator : FoundationModel
-        A clone of the `FoundationModel` instance provided by the user.
+        A clone of the `FoundationModel` instance provided by the user. It
+        shares the model passed in `model` (for example a fine-tuned model),
+        if any, without copying its weights, or keeps the location of the
+        weights passed in `model`.
     model_id : str
         HuggingFace model ID. Delegates to `estimator.model_id`.
     context_ : dict
@@ -81,6 +87,11 @@ class ForecasterFoundation:
         Whether the underlying adapter uses historical exog columns that
         have no future values as past-only covariates. Delegates to
         `estimator.supports_past_only_covariates`.
+    past_only_exog : str, list, None
+        Names of the exogenous variables declared as past-only covariates
+        in the `FoundationModel`: only their historical values are used,
+        also in backtesting and hyperparameter search. Read-only, change
+        it with `set_params`. Delegates to `estimator.past_only_exog`.
     supports_heterogeneous_covariates : bool
         Whether the underlying adapter can forecast series with different
         exog columns in the same backend call. If `False`, series are
@@ -265,6 +276,18 @@ class ForecasterFoundation:
             Delegates to `estimator.supports_past_only_covariates`.
         """
         return self.estimator.supports_past_only_covariates
+
+    @property
+    def past_only_exog(self) -> str | list[str] | None:
+        """
+        Names of the exogenous variables declared as past-only covariates.
+
+        Returns
+        -------
+        past_only_exog : str, list, None
+            Delegates to `estimator.past_only_exog`.
+        """
+        return self.estimator.past_only_exog
 
     @property
     def supports_heterogeneous_covariates(self) -> bool:
@@ -568,15 +591,22 @@ class ForecasterFoundation:
         else:
             context_range_repr = None
 
+        model_path = self.estimator._model_path
+        weights_info = (
+            f"Model weights: {model_path} \n" if model_path is not None else ""
+        )
+
         info = (
             f"{'=' * len(type(self).__name__)} \n"
             f"{type(self).__name__} \n"
             f"{'=' * len(type(self).__name__)} \n"
             f"Model ID: {self.model_id} \n"
+            f"{weights_info}"
             f"Context length: {self.context_length} \n"
             f"Series names: {series_names_in_} \n"
             f"Exogenous included: {self.exog_in_} \n"
             f"Exogenous names: {exog_names_in_} \n"
+            f"Past-only exogenous: {self.past_only_exog} \n"
             f"Context range: {context_range_repr} \n"
             f"Training index type: {self.index_type_.__name__ if self.is_fitted else None} \n"
             f"Training index frequency: {self.index_freq_ if self.is_fitted else None} \n"
@@ -587,7 +617,7 @@ class ForecasterFoundation:
             f"Forecaster id: {self.forecaster_id} \n"
         )
 
-        return info
+        return _escape_control_chars(info)
 
     def _repr_html_(self) -> str:
         """
@@ -604,16 +634,16 @@ class ForecasterFoundation:
                 if n == "...":
                     parts.append('<em style="color: #999;">\u2026</em>')
                 else:
-                    parts.append(html.escape(str(n)))
+                    parts.append(_escape_html(n))
             exog_names_html = ", ".join(parts)
         else:
             exog_names_html = str(None)
 
         series_names = self._truncate_names(self.series_names_in_)
         if series_names is not None:
-            series_value_html = ", ".join(html.escape(str(n)) for n in series_names)
+            series_value_html = ", ".join(_escape_html(n) for n in series_names)
         else:
-            series_value_html = str(self.series_names_in_)
+            series_value_html = _escape_html(self.series_names_in_)
 
         if self.is_fitted:
             context_range_parts = [
@@ -624,15 +654,20 @@ class ForecasterFoundation:
                 context_range_parts = (
                     context_range_parts[:5] + ["..."] + context_range_parts[-5:]
                 )
-            context_range_html = ", ".join(context_range_parts)
+            context_range_html = _escape_html(", ".join(context_range_parts))
         else:
             context_range_html = "Not fitted"
 
         params_html = "".join(
-            f"<li><strong>{html.escape(str(param_name))}:</strong> "
-            f"{html.escape(str(param_value))}</li>"
-            for param_name, param_value in self.estimator.adapter.get_params().items()
+            f"<li><strong>{_escape_html(param_name)}:</strong> "
+            f"{_escape_html(param_value)}</li>"
+            for param_name, param_value in self.estimator.get_params().items()
             if param_name != "model_id"
+        )
+        model_path = self.estimator._model_path
+        weights_html = (
+            f"<li><strong>Model weights:</strong> {_escape_html(model_path)}</li>"
+            if model_path is not None else ""
         )
 
         content = f"""
@@ -641,16 +676,17 @@ class ForecasterFoundation:
             <details open>
                 <summary>General Information</summary>
                 <ul>
-                    <li><strong>Model ID:</strong> {self.model_id}</li>
-                    <li><strong>Context length:</strong> {self.context_length}</li>
-                    <li><strong>Window size:</strong> {self.window_size}</li>
+                    <li><strong>Model ID:</strong> {_escape_html(self.model_id)}</li>
+                    {weights_html}
+                    <li><strong>Context length:</strong> {_escape_html(self.context_length)}</li>
+                    <li><strong>Window size:</strong> {_escape_html(self.window_size)}</li>
                     <li><strong>Series names:</strong> {series_value_html}</li>
-                    <li><strong>Exogenous included:</strong> {self.exog_in_}</li>
-                    <li><strong>Creation date:</strong> {self.creation_date}</li>
-                    <li><strong>Last fit date:</strong> {self.fit_date}</li>
-                    <li><strong>Skforecast version:</strong> {self.skforecast_version}</li>
-                    <li><strong>Python version:</strong> {self.python_version}</li>
-                    <li><strong>Forecaster id:</strong> {self.forecaster_id}</li>
+                    <li><strong>Exogenous included:</strong> {_escape_html(self.exog_in_)}</li>
+                    <li><strong>Creation date:</strong> {_escape_html(self.creation_date)}</li>
+                    <li><strong>Last fit date:</strong> {_escape_html(self.fit_date)}</li>
+                    <li><strong>Skforecast version:</strong> {_escape_html(self.skforecast_version)}</li>
+                    <li><strong>Python version:</strong> {_escape_html(self.python_version)}</li>
+                    <li><strong>Forecaster id:</strong> {_escape_html(self.forecaster_id)}</li>
                 </ul>
             </details>
             <details>
@@ -661,8 +697,8 @@ class ForecasterFoundation:
                 <summary>Training Information</summary>
                 <ul>
                     <li><strong>Context range:</strong> {context_range_html}</li>
-                    <li><strong>Training index type:</strong> {self.index_type_.__name__ if self.is_fitted else 'Not fitted'}</li>
-                    <li><strong>Training index frequency:</strong> {self.index_freq_.freqstr if hasattr(self.index_freq_, 'freqstr') else str(self.index_freq_) if self.is_fitted else 'Not fitted'}</li>
+                    <li><strong>Training index type:</strong> {_escape_html(self.index_type_.__name__ if self.is_fitted else 'Not fitted')}</li>
+                    <li><strong>Training index frequency:</strong> {_escape_html(self.index_freq_.freqstr if hasattr(self.index_freq_, 'freqstr') else str(self.index_freq_) if self.is_fitted else 'Not fitted')}</li>
                 </ul>
             </details>
             <details>
@@ -714,7 +750,8 @@ class ForecasterFoundation:
             Historical exogenous variables aligned to `series`. At prediction
             time they are forwarded to the underlying adapter as past
             (historical) covariates, using the adapter-specific covariate
-            format.
+            format. It must include the columns declared in
+            `past_only_exog`.
 
             In single-series mode: `pd.Series` or `pd.DataFrame` aligned to
             `series`.
@@ -789,7 +826,10 @@ class ForecasterFoundation:
         exog : pandas Series, pandas DataFrame, dict, default None
             Future-known exogenous variables for the forecast horizon (future
             covariates, mapped to the adapter-specific covariate format).
-            Must cover exactly `steps` steps for each series.
+            Must cover exactly `steps` steps for each series. The columns
+            declared in `past_only_exog` are not needed: if present, they
+            are removed. A historical column that is neither here nor
+            declared in `past_only_exog` issues a `MissingExogWarning`.
         check_inputs : bool, default True
             If `True`, the `context` and `context_exog` inputs are validated
             and normalized. If `False`, `context` must already be a
@@ -820,6 +860,18 @@ class ForecasterFoundation:
         - **Fitted, `context` provided**: Stored context is ignored, the
         provided `context` and `context_exog` (if provided) are used for
         prediction.
+
+        A series whose context has no observed value (the observations used
+        as context, the last `context_length` at most, are all NaN) is not
+        sent to the model: its predictions are NaN and a
+        `MissingValuesWarning` names it. If none of the series to predict
+        has observed values in its context, a `ValueError` is raised.
+
+        A boolean exog column with timestamps missing from the context or
+        from the forecast horizon is passed to the model as float, with NaN
+        in the missing rows. An exog column that is numeric (or boolean) in
+        the historical exog and not in the future `exog` of the same series,
+        or the other way round, raises a `ValueError`.
 
         """
 
@@ -881,7 +933,8 @@ class ForecasterFoundation:
             Historical exog aligned to `context` (past covariates).
         exog : pandas Series, pandas DataFrame, dict, default None
             Future-known exogenous variables for the forecast horizon
-            (future covariates).
+            (future covariates). The columns declared in `past_only_exog`
+            are not needed: if present, they are removed.
         interval : float, list, tuple, default [0.1, 0.9]
             Confidence level of the prediction interval. Interpretation depends
             on the method used:
@@ -907,7 +960,14 @@ class ForecasterFoundation:
         -------
         predictions : pandas DataFrame
             Long-format DataFrame with columns `['level', 'pred', 'lower_bound',
-            'upper_bound']`.
+            'upper_bound']`. `pred` is the same point forecast returned by
+            `predict` (the median, except in the adapters with a
+            `point_estimate` parameter, where it is the estimate selected
+            there), so it may fall outside the interval, for example the mean
+            of a skewed distribution.
+
+            **Changed in version 0.28.0:** `pred` is the point forecast of
+            `predict` instead of the 0.5 quantile.
 
         Notes
         -----
@@ -927,6 +987,18 @@ class ForecasterFoundation:
         provided `context` and `context_exog` (if provided) are used for
         prediction.
 
+        A series whose context has no observed value (the observations used
+        as context, the last `context_length` at most, are all NaN) is not
+        sent to the model: its predictions are NaN and a
+        `MissingValuesWarning` names it. If none of the series to predict
+        has observed values in its context, a `ValueError` is raised.
+
+        A boolean exog column with timestamps missing from the context or
+        from the forecast horizon is passed to the model as float, with NaN
+        in the missing rows. An exog column that is numeric (or boolean) in
+        the historical exog and not in the future `exog` of the same series,
+        or the other way round, raises a `ValueError`.
+
         """
 
         if not self.is_fitted and context is None:
@@ -943,20 +1015,22 @@ class ForecasterFoundation:
 
         lower_q, upper_q = float(interval[0]), float(interval[1])
 
-        # Always include the median (0.5) so 'pred' is the central forecast.
-        quantiles = sorted({lower_q, 0.5, upper_q})
-
-        predictions = self.predict_quantiles(
-                          steps        = steps,
-                          levels       = levels,
-                          context      = context,
-                          context_exog = context_exog,
-                          exog         = exog,
-                          quantiles    = quantiles,
-                          check_inputs = check_inputs,
+        # 'pred' is the same point forecast returned by `predict`, obtained in
+        # the same call as the bounds (`include_point=True`).
+        predictions = self.estimator.predict(
+                          steps         = steps,
+                          context       = context,
+                          context_exog  = context_exog,
+                          exog          = exog,
+                          quantiles     = [lower_q, upper_q],
+                          levels        = levels,
+                          check_inputs  = check_inputs,
+                          include_point = True,
                       )
 
-        predictions = predictions[['level', f'q_{0.5}', f'q_{lower_q}', f'q_{upper_q}']]
+        # Columns are selected by name, since both bounds may be the same
+        # level (and the same column) when `interval` is a tiny float.
+        predictions = predictions[['level', 'pred', f'q_{lower_q}', f'q_{upper_q}']]
         predictions.columns = ['level', 'pred', 'lower_bound', 'upper_bound']
 
         return predictions
@@ -997,7 +1071,8 @@ class ForecasterFoundation:
             Historical exog aligned to `context` (past covariates).
         exog : pandas Series, pandas DataFrame, dict, default None
             Future-known exogenous variables for the forecast horizon
-            (future covariates).
+            (future covariates). The columns declared in `past_only_exog`
+            are not needed: if present, they are removed.
         quantiles : list, tuple, default [0.1, 0.5, 0.9]
             Quantile levels to forecast. Values must be in the range (0, 1).
         check_inputs : bool, default True
@@ -1030,6 +1105,18 @@ class ForecasterFoundation:
         provided `context` and `context_exog` (if provided) are used for
         prediction.
 
+        A series whose context has no observed value (the observations used
+        as context, the last `context_length` at most, are all NaN) is not
+        sent to the model: its predictions are NaN and a
+        `MissingValuesWarning` names it. If none of the series to predict
+        has observed values in its context, a `ValueError` is raised.
+
+        A boolean exog column with timestamps missing from the context or
+        from the forecast horizon is passed to the model as float, with NaN
+        in the missing rows. An exog column that is numeric (or boolean) in
+        the historical exog and not in the future `exog` of the same series,
+        or the other way round, raises a `ValueError`.
+
         """
 
         if not self.is_fitted and context is None:
@@ -1059,7 +1146,8 @@ class ForecasterFoundation:
         Parameters
         ----------
         params : dict
-            Parameters values.
+            Parameters values. Besides the parameters of the adapter,
+            `past_only_exog` can be set.
 
         Returns
         -------
@@ -1069,6 +1157,37 @@ class ForecasterFoundation:
 
         self.estimator.set_params(**params)
         self.is_fitted = False
+
+    def set_model(self, model: object | None) -> None:
+        """
+        Set the backend object, or the location of the weights, that the
+        estimator uses, as the `model` argument of `FoundationModel` does.
+        The parameters and the fit are kept, so a fitted forecaster stays
+        fitted.
+
+        Use it after loading a forecaster that was saved with a backend
+        object in `model`: that object is not saved, and `predict` raises an
+        error until it is passed again.
+
+        Parameters
+        ----------
+        model : object, str, pathlib.Path, None
+            Backend object already loaded by the user, location of the
+            weights (a local folder or checkpoint file, or a Hugging Face
+            repository), or `None` to let the adapter load the weights of
+            `model_id`. See the `model` argument of `FoundationModel`.
+
+        Returns
+        -------
+        None
+
+        Notes
+        -----
+        **New in version 0.28.0**
+
+        """
+
+        self.estimator.set_model(model)
 
     def summary(self) -> None:
         """

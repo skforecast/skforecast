@@ -486,7 +486,7 @@ def crps_from_predictions(
     if not isinstance(y_pred, np.ndarray) or y_pred.ndim != 1:
         raise TypeError("`y_pred` must be a 1D numpy array.")
     
-    if not isinstance(y_true, (float, int)):
+    if not isinstance(y_true, (float, int, np.floating, np.integer)):
         raise TypeError("`y_true` must be a float or integer.")
 
     y_pred = np.sort(y_pred)
@@ -541,7 +541,7 @@ def crps_from_quantiles(
     ```
 
     """
-    if not isinstance(y_true, (float, int)):
+    if not isinstance(y_true, (float, int, np.floating, np.integer)):
         raise TypeError("`y_true` must be a float or integer.")
 
     if not isinstance(pred_quantiles, np.ndarray) or pred_quantiles.ndim != 1:
@@ -584,10 +584,7 @@ def crps_from_quantiles(
 
         # Compute the integrand values and integrate using the trapezoidal rule
         integrand_values = crps_integrand(x_values)
-        if hasattr(np, "trapezoid"):
-            crps = np.trapezoid(integrand_values, x=x_values)
-        else:
-            crps = np.trapz(integrand_values, x_values)
+        crps = np.trapezoid(integrand_values, x=x_values)
         crps = crps + tail_area
     else:
         # All predicted quantiles are identical, the forecast is a point mass
@@ -850,7 +847,10 @@ def winkler_score(
         or np.asarray(upper_bound).ndim != 1
     ):
         raise TypeError("`upper_bound` must be a 1D numpy array or pandas Series.")
-    if not isinstance(alpha, (float, int)) or not (0 < float(alpha) < 1):
+    if (
+        not isinstance(alpha, (float, int, np.floating, np.integer))
+        or not (0 < float(alpha) < 1)
+    ):
         raise ValueError("`alpha` must be a float strictly between 0 and 1.")
 
     y_true = np.asarray(y_true, dtype=float)

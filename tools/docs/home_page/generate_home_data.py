@@ -7,7 +7,7 @@ template includes at build time:
 
   1. hero   - daily electricity demand in Victoria (vic_electricity, aggregated
               to daily totals) with 56-day forecasts and a 2-fold backtest of
-              LightGBM, Chronos-2 and ARIMA.
+              LightGBM, Chronos-3 and ARIMA.
   2. global - 36 random series of australia_tourism forecast by a single
               global LightGBM model trained on all 304 series.
 
@@ -65,9 +65,8 @@ HERO_STEPS = 56
 HERO_FOLD = 28
 HERO_HISTORY = 160  # days of history kept in the JSON (the chart shows 150)
 INTERVAL = [0.1, 0.9]
-CHRONOS_MODEL_ID = "autogluon/chronos-2-small"
-# Exogenous variables given to the three models. For ARIMA, this set was chosen
-# among other subsets on the validation period (select_model_configs.py).
+CHRONOS_MODEL_ID = "amazon/chronos-3-small"
+# Exogenous variables given to the three models
 EXOG_COLUMNS = ["temp_max", "temp_mean", "holiday"]
 
 # Global models wall.
@@ -147,7 +146,9 @@ def load_daily_electricity() -> pd.DataFrame:
     daily["demand"] = daily["demand"] / 1000  # MWh to GWh
     daily["holiday"] = daily["holiday"].astype(float)
 
-    return daily
+    # The last digits of the mean depend on the pandas version, and they are
+    # enough to change the splits of LightGBM and its error
+    return daily.round(6)
 
 
 # ---------------------------------------------------------------------------
@@ -225,9 +226,11 @@ def compute_hero() -> dict:
         metric="mean_absolute_error",
         show_progress=False,
     )
-    models["lightgbm"] = _pack(predictions, backtest, metric.iloc[0, 0])
+    models["lightgbm"] = _pack(
+        predictions, backtest, metric["mean_absolute_error"].iloc[0]
+    )
 
-    # Chronos-2, zero-shot, with temperature and holidays as covariates
+    # Chronos-3, zero-shot, with temperature and holidays as covariates
     forecaster = ForecasterFoundation(estimator=FoundationModel(CHRONOS_MODEL_ID))
     forecaster.fit(series=y_train, exog=exog_train)
     predictions = forecaster.predict_interval(
@@ -259,7 +262,9 @@ def compute_hero() -> dict:
         metric="mean_absolute_error",
         show_progress=False,
     )
-    models["arima"] = _pack(predictions, backtest, metric.iloc[0, -1])
+    models["arima"] = _pack(
+        predictions, backtest, metric["mean_absolute_error"].iloc[0]
+    )
 
     y_test = y.iloc[n_train:].to_numpy()
     for name, values in models.items():

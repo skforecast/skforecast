@@ -17,7 +17,7 @@ from sklearn.base import clone
 from sklearn.exceptions import NotFittedError
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OrdinalEncoder
-from joblib import Parallel, delayed, cpu_count
+from joblib import Parallel, delayed
 
 from .. import __version__
 from ..base import ForecasterBase
@@ -25,8 +25,10 @@ from ..exceptions import (
     DataTransformationWarning,
     ResidualsUsageWarning
 )
+from ..utils import _pandas_compat as compat
 from ..utils import (
     _all_samples_removed_message,
+    _exog_to_numpy,
     _prefers_c_contiguous_X,
     _warn_nan_training_rows_direct,
     initialize_lags,
@@ -49,6 +51,9 @@ from ..utils import (
     transform_numpy,
     transform_dataframe,
     select_n_jobs_fit_forecaster,
+    _resolve_n_jobs,
+    _escape_control_chars,
+    _escape_html,
     get_style_repr_html,
     _build_predict_function,
     _check_differentiation_last_values,
@@ -219,7 +224,13 @@ class ForecasterDirect(ForecasterBase):
     categorical_features : str, list, default 'auto'
         Specifies which exogenous variables should be treated as categorical
         features. Categorical features are encoded using an `OrdinalEncoder`
-        internally managed by the forecaster.
+        internally managed by the forecaster. If the estimator supports
+        categorical features natively (LightGBM, CatBoost, XGBoost and
+        scikit-learn HistGradientBoosting), it is also configured to treat
+        them as categorical. This is not done when the estimator is a
+        scikit-learn Pipeline, since its previous steps may transform the
+        columns: the categorical features reach its last step with their
+        ordinal encoding, as numeric columns.
 
         - If `'auto'`: after applying `transformer_exog`, any column with a
         non-numeric dtype is treated as categorical.
@@ -253,9 +264,10 @@ class ForecasterDirect(ForecasterBase):
         `random_state` and `dtype`. Argument `method` is passed internally to the
         function `numpy.percentile`.
     n_jobs : int, 'auto', default `'auto'`
-        The number of jobs to run in parallel. If `-1`, then the number of jobs is 
-        set to the number of cores. If 'auto', `n_jobs` is set using the function
-        skforecast.utils.select_n_jobs_fit_forecaster.
+        The number of jobs to run in parallel. If negative, the rule of joblib is
+        used: `cpu_count() + 1 + n_jobs` jobs (`-1` uses all the cores, `-2` all
+        but one), at least 1. It cannot be `0`. If 'auto', `n_jobs` is set using
+        the function skforecast.utils.select_n_jobs_fit_forecaster.
     forecaster_id : str, int, default None
         Name used as an identifier of the forecaster.
     
@@ -443,9 +455,10 @@ class ForecasterDirect(ForecasterBase):
         Version of skforecast library used to create the forecaster.
     python_version : str
         Version of python used to create the forecaster.
-    n_jobs : int, 'auto'
-        The number of jobs to run in parallel. If `-1`, then the number of jobs is 
-        set to the number of cores. If 'auto', `n_jobs` is set using the function
+    n_jobs : int
+        The number of jobs to run in parallel, resolved from the argument
+        `n_jobs`: a negative value with the rule of joblib
+        (`cpu_count() + 1 + n_jobs`, at least 1) and 'auto' with the function
         skforecast.utils.select_n_jobs_fit_forecaster.
     forecaster_id : str, int
         Name used as an identifier of the forecaster.
@@ -534,11 +547,12 @@ class ForecasterDirect(ForecasterBase):
         self._probabilistic_mode                  = "binned"
         self._allow_nan_predictions               = False
 
-        if not isinstance(steps, int):
+        if not isinstance(steps, (int, np.integer)):
             raise TypeError(
                 f"`steps` argument must be an int greater than or equal to 1. "
                 f"Got {type(steps)}."
             )
+        steps = int(steps)
 
         if steps < 1:
             raise ValueError(
@@ -637,11 +651,7 @@ class ForecasterDirect(ForecasterBase):
                               estimator       = self.estimator
                           )
         else:
-            if not isinstance(n_jobs, int):
-                raise TypeError(
-                    f"`n_jobs` must be an integer or `'auto'`. Got {type(n_jobs)}."
-                )
-            self.n_jobs = n_jobs if n_jobs > 0 else cpu_count()
+            self.n_jobs = _resolve_n_jobs(n_jobs)
         
         self.__skforecast_tags__ = {
             "library": "skforecast",
@@ -726,7 +736,7 @@ class ForecasterDirect(ForecasterBase):
             f"Forecaster id: {self.forecaster_id} \n"
         )
 
-        return info
+        return _escape_control_chars(info)
 
     def _repr_html_(self) -> str:
         """
@@ -755,23 +765,23 @@ class ForecasterDirect(ForecasterBase):
             <details open>
                 <summary>General Information</summary>
                 <ul>
-                    <li><strong>Estimator:</strong> {type(self.estimator).__name__}</li>
-                    <li><strong>Lags:</strong> {self.lags}</li>
-                    <li><strong>Window features:</strong> {self.window_features_names}</li>
-                    <li><strong>Calendar features:</strong> {self.calendar_features_names}</li>
-                    <li><strong>Window size:</strong> {self.window_size}</li>
-                    <li><strong>Maximum steps to predict:</strong> {self.max_step}</li>
-                    <li><strong>Series name:</strong> {self.series_name_in_}</li>
-                    <li><strong>Exogenous included:</strong> {self.exog_in_}</li>
-                    <li><strong>Categorical features:</strong> {self.categorical_features}</li>
-                    <li><strong>Weight function included:</strong> {self.weight_func is not None}</li>
-                    <li><strong>Differentiation order:</strong> {self.differentiation}</li>
-                    <li><strong>Drop NaN from series:</strong> {self.dropna_from_series}</li>
-                    <li><strong>Creation date:</strong> {self.creation_date}</li>
-                    <li><strong>Last fit date:</strong> {self.fit_date}</li>
-                    <li><strong>Skforecast version:</strong> {self.skforecast_version}</li>
-                    <li><strong>Python version:</strong> {self.python_version}</li>
-                    <li><strong>Forecaster id:</strong> {self.forecaster_id}</li>
+                    <li><strong>Estimator:</strong> {_escape_html(type(self.estimator).__name__)}</li>
+                    <li><strong>Lags:</strong> {_escape_html(self.lags)}</li>
+                    <li><strong>Window features:</strong> {_escape_html(self.window_features_names)}</li>
+                    <li><strong>Calendar features:</strong> {_escape_html(self.calendar_features_names)}</li>
+                    <li><strong>Window size:</strong> {_escape_html(self.window_size)}</li>
+                    <li><strong>Maximum steps to predict:</strong> {_escape_html(self.max_step)}</li>
+                    <li><strong>Series name:</strong> {_escape_html(self.series_name_in_)}</li>
+                    <li><strong>Exogenous included:</strong> {_escape_html(self.exog_in_)}</li>
+                    <li><strong>Categorical features:</strong> {_escape_html(self.categorical_features)}</li>
+                    <li><strong>Weight function included:</strong> {_escape_html(self.weight_func is not None)}</li>
+                    <li><strong>Differentiation order:</strong> {_escape_html(self.differentiation)}</li>
+                    <li><strong>Drop NaN from series:</strong> {_escape_html(self.dropna_from_series)}</li>
+                    <li><strong>Creation date:</strong> {_escape_html(self.creation_date)}</li>
+                    <li><strong>Last fit date:</strong> {_escape_html(self.fit_date)}</li>
+                    <li><strong>Skforecast version:</strong> {_escape_html(self.skforecast_version)}</li>
+                    <li><strong>Python version:</strong> {_escape_html(self.python_version)}</li>
+                    <li><strong>Forecaster id:</strong> {_escape_html(self.forecaster_id)}</li>
                 </ul>
             </details>
             <details>
@@ -781,16 +791,16 @@ class ForecasterDirect(ForecasterBase):
             <details>
                 <summary>Data Transformations</summary>
                 <ul>
-                    <li><strong>Transformer for y:</strong> {self.transformer_y}</li>
-                    <li><strong>Transformer for exog:</strong> {self.transformer_exog}</li>
+                    <li><strong>Transformer for y:</strong> {_escape_html(self.transformer_y)}</li>
+                    <li><strong>Transformer for exog:</strong> {_escape_html(self.transformer_exog)}</li>
                 </ul>
             </details>
             <details>
                 <summary>Training Information</summary>
                 <ul>
-                    <li><strong>Training range:</strong> {self.training_range_.to_list() if self.is_fitted else 'Not fitted'}</li>
-                    <li><strong>Training index type:</strong> {str(self.index_type_).split('.')[-1][:-2] if self.is_fitted else 'Not fitted'}</li>
-                    <li><strong>Training index frequency:</strong> {self.index_freq_.freqstr if hasattr(self.index_freq_, 'freqstr') else str(self.index_freq_) if self.is_fitted else 'Not fitted'}</li>
+                    <li><strong>Training range:</strong> {_escape_html(self.training_range_.to_list() if self.is_fitted else 'Not fitted')}</li>
+                    <li><strong>Training index type:</strong> {_escape_html(str(self.index_type_).split('.')[-1][:-2] if self.is_fitted else 'Not fitted')}</li>
+                    <li><strong>Training index frequency:</strong> {_escape_html(self.index_freq_.freqstr if hasattr(self.index_freq_, 'freqstr') else str(self.index_freq_) if self.is_fitted else 'Not fitted')}</li>
                 </ul>
             </details>
             <details>
@@ -802,7 +812,7 @@ class ForecasterDirect(ForecasterBase):
             <details>
                 <summary>Fit Kwargs</summary>
                 <ul>
-                    {self.fit_kwargs}
+                    {_escape_html(self.fit_kwargs)}
                 </ul>
             </details>
             <p>
@@ -1110,9 +1120,11 @@ class ForecasterDirect(ForecasterBase):
                     categorical_features_names_in_ = list(self.categorical_features)
 
                 if categorical_features_names_in_:
-                    # This copy is only necessary if `transformer_exog` is not used
+                    # NOTE: Without `transformer_exog`, `exog` can be the user's
+                    # object. A shallow copy protects it: assigning the encoded columns
+                    # replaces them, it never writes into the user's arrays.
                     if self.transformer_exog is None:
-                        exog = exog.copy()
+                        exog = exog.copy(deep=False)
                     if fit_transformer:
                         exog[categorical_features_names_in_] = (
                             self.categorical_encoder.fit_transform(
@@ -1132,7 +1144,7 @@ class ForecasterDirect(ForecasterBase):
             X_train_exog_names_out_ = exog.columns.to_list()
             exog_dtypes_out_ = get_exog_dtypes(exog=exog)
 
-            exog = exog.to_numpy()
+            exog = _exog_to_numpy(exog)
 
             if len_exog == len_y:
                 if not exog_index.equals(y_index):
@@ -1495,10 +1507,17 @@ class ForecasterDirect(ForecasterBase):
         else:
             X_train = np.concatenate(X_train, axis=1)
 
+        # NOTE: pandas 3 copies a numpy array passed to the constructor unless
+        # `copy=False`. A writeable `X_train` is a new array in pandas 3, so
+        # the copy is not needed. A read-only `X_train` is a view (with only
+        # lags, of the internal copy of `y`; with only window features, of
+        # their output) and keeps the default of each pandas version: pandas 2
+        # does not copy it, pandas 3 does.
         X_train = pd.DataFrame(
                       data    = X_train,
                       index   = train_index[self.max_step],
-                      columns = X_train_direct_features_names_out_
+                      columns = X_train_direct_features_names_out_,
+                      copy    = False if X_train.flags.writeable else None
                   )
         
         if exog_dtypes_out_ is not None:
@@ -1509,7 +1528,7 @@ class ForecasterDirect(ForecasterBase):
                 for i in range(self.max_step)
             }
             X_train_dtypes.update(exog_dtypes_direct)
-            X_train = X_train.astype(X_train_dtypes, copy=False)
+            X_train = compat.astype(X_train, X_train_dtypes, changed_only=True)
 
         y_train = {
             step: pd.Series(
@@ -2115,8 +2134,12 @@ class ForecasterDirect(ForecasterBase):
         if last_window is None:
             last_window = self.last_window_
 
+        # NOTE: `check_predict_input` returns the index of all the steps up to
+        # `max(steps)` when it creates it to check `exog`, so it is not created
+        # again.
+        index_all_steps = None
         if check_inputs:
-            check_predict_input(
+            index_all_steps = check_predict_input(
                 forecaster_name = type(self).__name__,
                 steps           = steps,
                 is_fitted       = self.is_fitted,
@@ -2141,9 +2164,12 @@ class ForecasterDirect(ForecasterBase):
                     out_sample_residuals_by_bin_ = self.out_sample_residuals_by_bin_
                 )
 
-        last_window_values = (
-            last_window.iloc[-self.window_size:].to_numpy(copy=True).ravel()
-        )
+        # NOTE: The window stored in `fit` and the one of each backtesting fold
+        # already have `window_size` rows: slicing them only costs time.
+        last_window_values = last_window
+        if len(last_window) > self.window_size:
+            last_window_values = last_window.iloc[-self.window_size:]
+        last_window_values = last_window_values.to_numpy(copy=True).ravel()
         last_window_values = transform_numpy(
                                  array             = last_window_values,
                                  transformer       = self.transformer_y,
@@ -2200,9 +2226,11 @@ class ForecasterDirect(ForecasterBase):
                    )
 
             if self.categorical_features is not None and self.categorical_features_names_in_:
-                # This copy is only necessary if `transformer_exog` is not used
+                # NOTE: Without `transformer_exog`, `exog` can be the user's
+                # object. A shallow copy protects it: assigning the encoded columns
+                # replaces them, it never writes into the user's arrays.
                 if self.transformer_exog is None:
-                    exog = exog.copy()
+                    exog = exog.copy(deep=False)
                 exog[self.categorical_features_names_in_] = (
                     self.categorical_encoder.transform(
                         exog[self.categorical_features_names_in_]
@@ -2210,18 +2238,32 @@ class ForecasterDirect(ForecasterBase):
                 )
 
             # NOTE: Only check dtypes if they are not the same as seen in training
-            if not exog.dtypes.to_dict() == self.exog_dtypes_out_:
+            # (compared as lists, which is faster than creating a dictionary in
+            # each call). With the same dtypes, `check_exog` only warns about
+            # missing values: it is skipped when the values, which are extracted
+            # anyway, cannot have them (integer or boolean array) or are a float
+            # array without NaN.
+            exog_dtypes = exog.dtypes.tolist()
+            exog_values = _exog_to_numpy(exog, dtypes=exog_dtypes)
+            if not (
+                exog_dtypes == list(self.exog_dtypes_out_.values())
+                and exog.columns.tolist() == list(self.exog_dtypes_out_)
+            ):
                 check_exog_dtypes(exog=exog)
-            else:
+            elif not (
+                exog_values.dtype.kind in 'iub'
+                or (exog_values.dtype.kind == 'f' and not np.isnan(exog_values).any())
+            ):
                 check_exog(exog=exog, allow_nan=False)
 
-            exog_values = exog.to_numpy()[:max(steps), :]
+            exog_values = exog_values[:max(steps), :]
             Xs_col_names = Xs_col_names + self.X_train_exog_names_out_
 
-        index_all_steps = expand_index(
-                              index = last_window.index,
-                              steps = max(steps)
-                          )
+        if index_all_steps is None:
+            index_all_steps = expand_index(
+                                  index = last_window.index,
+                                  steps = max(steps)
+                              )
         if isinstance(last_window.index, pd.DatetimeIndex) and np.array_equal(
             steps, np.arange(min(steps), max(steps) + 1)
         ):
@@ -2407,7 +2449,7 @@ class ForecasterDirect(ForecasterBase):
         if self.exog_in_:
             X_predict_dtypes = {col: float for col in Xs_col_names}
             X_predict_dtypes.update(self.exog_dtypes_out_)
-            X_predict = X_predict.astype(X_predict_dtypes, copy=False)
+            X_predict = compat.astype(X_predict, X_predict_dtypes)
         
         if self.transformer_y is not None or self.differentiation is not None:
             warnings.warn(
@@ -3180,6 +3222,8 @@ class ForecasterDirect(ForecasterBase):
         """
         Set new value to the attribute `lags`. Attributes `lags_names`, 
         `max_lag` and `window_size` are also updated.
+        After calling this method, the forecaster is reset to an unfitted
+        state. The `fit` method must be called before prediction.
         
         Parameters
         ----------
@@ -3220,6 +3264,8 @@ class ForecasterDirect(ForecasterBase):
         self.filter_train_X_y_index_cache_ = {}
         self.filter_train_X_y_columns_cache_ = {}
 
+        self.is_fitted = False
+
     def set_window_features(
         self, 
         window_features: object | list[object] | None = None
@@ -3228,6 +3274,8 @@ class ForecasterDirect(ForecasterBase):
         Set new value to the attribute `window_features`. Attributes 
         `max_size_window_features`, `window_features_names`, 
         `window_features_class_names` and `window_size` are also updated.
+        After calling this method, the forecaster is reset to an unfitted
+        state. The `fit` method must be called before prediction.
         
         Parameters
         ----------
@@ -3266,6 +3314,8 @@ class ForecasterDirect(ForecasterBase):
         
         self.filter_train_X_y_index_cache_ = {}
         self.filter_train_X_y_columns_cache_ = {}
+
+        self.is_fitted = False
 
     def set_fit_kwargs(
         self, 

@@ -247,7 +247,7 @@ from skforecast.foundation import FoundationModel, ForecasterFoundation
 from skforecast.model_selection import bayesian_search_foundation, TimeSeriesFold
 
 forecaster = ForecasterFoundation(
-    estimator=FoundationModel(model_id='autogluon/chronos-2-small', device_map='auto')
+    estimator=FoundationModel(model_id='amazon/chronos-3-small', device_map='auto')
 )
 
 # TimeSeriesFold only: OneStepAheadFold raises TypeError
@@ -276,7 +276,7 @@ adapter parameter. Search `context_length` and the adapter's quality-relevant
 parameters; device/dtype and other runtime settings are accepted but cannot
 improve accuracy, and several parameters force an expensive model reload per
 trial. Per-adapter tunables and reload matrix: the `foundation-forecasting`
-skill (`references/adapter-parameters.md`).
+skill (`references/adapters-common.md`).
 
 ## Fast Tuning with OneStepAheadFold
 

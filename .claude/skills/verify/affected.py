@@ -46,14 +46,17 @@ SHARED_PREFIXES = (
     "skforecast/model_selection/_utils.py",
 )
 # Modules whose tests do not follow `tests/tests_<module>/` or `tests/test_<module>.py`.
+# A key that ends with "/" covers every file of that folder, its `__init__.py` included.
 EXCEPTIONS = {
     "skforecast/foundation/_adapter_base.py": "skforecast/foundation/tests/tests_foundation_models",
-    "skforecast/foundation/_adapters.py": "skforecast/foundation/tests/tests_foundation_models",
+    "skforecast/foundation/_adapters/": "skforecast/foundation/tests/tests_foundation_models",
     "skforecast/foundation/_foundation_model.py": "skforecast/foundation/tests/tests_foundation_models",
     "skforecast/foundation/_model_info.py": "skforecast/foundation/tests/tests_foundation_models",
     "skforecast/foundation/_utils.py": "skforecast/foundation/tests/tests_foundation_models",
     "skforecast/stats/seasonal/_differencing.py": "skforecast/stats/seasonal/tests/test_seasonal.py",
     "skforecast/stats/seasonal/_seasonal_strength.py": "skforecast/stats/seasonal/tests/test_seasonal.py",
+    "skforecast/utils/_pandas_compat.py": "skforecast/utils/tests/tests_utils/test_pandas_compat.py",
+    "skforecast/utils/_save_load.py": "skforecast/utils/tests/tests_utils",
 }
 HARNESS_TESTS = ".claude/hooks .claude/skills"
 STAMP_FILE = "verify_stamp.json"  # Inside the git dir: per worktree, never committed.
@@ -65,11 +68,31 @@ STAMP_FILE = "verify_stamp.json"  # Inside the git dir: per worktree, never comm
 COMPAT_ADAPTERS = "tools/foundation_compat/adapters.toml"
 COMPAT_CONTRACTS = "tools/foundation_compat/tests/contracts.py"
 COMPAT_COMMAND = "python tools/foundation_compat/run.py --adapter {adapter} --level contract"
+# Sources of the docs page "Supported foundation models", rendered when the docs
+# are built (tools/docs/hooks/foundation_catalog.py): the adapters, their
+# references of the foundation-forecasting skill, the hook and the page. The
+# hook also checks the API page of each adapter and its entry in the nav.
+CATALOG_SOURCES = (
+    "skforecast/foundation/_adapters/", "skforecast/foundation/_model_info.py",
+    "skills/foundation-forecasting/references/", "tools/docs/hooks/foundation_catalog.",
+    "docs/user_guides/foundation-models-catalog.md", "docs/api/FoundationModel.md",
+    "docs/api/adapters/", "mkdocs.yml",
+)
+# The page "Benchmark of foundation models" is rendered from the summaries of
+# the benchmark (tools/docs/hooks/foundation_benchmark.py), with the names and
+# licenses of the catalog: a new adapter needs a result.
+BENCHMARK_SOURCES = CATALOG_SOURCES + (
+    "tools/docs/hooks/foundation_benchmark.py",
+    "benchmarks/foundation_models/results/summary_",
+    "docs/user_guides/foundation-models-benchmark.md",
+)
 
 CHECKS = {
     "ai_context": "python tools/ai/generate_ai_context_files.py --check",
     "harness": f"python -m pytest {HARNESS_TESTS} -q -p no:cacheprovider",
     "docs": "python tools/docs/hooks/page_meta.py",
+    "foundation_catalog": "python tools/docs/hooks/foundation_catalog.py",
+    "foundation_benchmark": "python tools/docs/hooks/foundation_benchmark.py",
 }
 NOTES = {
     "deps": (
@@ -135,7 +158,11 @@ def worktree_tree(root):
     with tempfile.TemporaryDirectory() as tmp:
         tmp_index = os.path.join(tmp, "index")
         if index and os.path.exists(index):
-            shutil.copyfile(index, tmp_index)  # Reuses the cached file stats.
+            # Reuses the cached file stats. copy2 keeps the modification time
+            # of the index, which git compares with that of each file to tell
+            # when those stats cannot be trusted (a file rewritten with the same
+            # size in the same second as its entry).
+            shutil.copy2(index, tmp_index)
         env = {**os.environ, "GIT_INDEX_FILE": tmp_index}
         if git(["add", "-A"], root, env) is None:
             return None
@@ -203,11 +230,16 @@ def tests_for_module(path, root):
 
     if path in EXCEPTIONS:
         return EXCEPTIONS[path], ""
+    for prefix, test_path in EXCEPTIONS.items():
+        if prefix.endswith("/") and path.startswith(prefix):
+            return test_path, ""
     pkg, filename = os.path.split(path)
     if filename == "__init__.py":
         if path == "skforecast/__init__.py":
             return "tests/test_skforecast_version.py", ""
-        return None, "none"  # Exports: covered by the AI context check.
+        # Exports: the AI context check compares them with llms-base.txt, except
+        # those of skforecast/utils/__init__.py, which it does not check.
+        return None, "none"
     if not filename.endswith(".py"):
         return None, "none"
     name = filename[:-3].lstrip("_")
@@ -232,8 +264,8 @@ def tests_for_test_file(path, root):
 def toml_tables(text):
     """
     Return {table name: lines of its body} of a TOML file made of `[name]`
-    tables, without blank lines and comments. Written by hand because `tomllib`
-    needs Python 3.11 and the body is only compared, never interpreted.
+    tables, without blank lines and comments. Written by hand, not with
+    `tomllib`, because the body is only compared, never interpreted.
     """
     tables, name = {}, None
     for line in text.splitlines():
@@ -369,6 +401,10 @@ def build_plan(files, root, base=None):
         checks.append(CHECKS["harness"])
     if {"docs", "notebooks", "docs_hooks"} & by_category.keys():
         checks.append(CHECKS["docs"])
+    if any(p.startswith(CATALOG_SOURCES) for p in files):
+        checks.append(CHECKS["foundation_catalog"])
+    if any(p.startswith(BENCHMARK_SOURCES) for p in files):
+        checks.append(CHECKS["foundation_benchmark"])
     if "notebooks" in by_category:
         # The runner takes paths relative to docs/.
         notebooks = " ".join(p[len("docs/"):] for p in by_category["notebooks"])

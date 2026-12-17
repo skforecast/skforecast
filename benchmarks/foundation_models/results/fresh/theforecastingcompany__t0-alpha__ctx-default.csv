@@ -1,0 +1,9 @@
+case,window,model,context,exog,n_series,n_test,steps,mase,sql,seconds,memory_gb
+wiki_daily,pre,theforecastingcompany/t0-alpha,default,False,40,168,14,0.6983000611532635,0.5749008359476319,5.01,2.27
+wiki_daily,post,theforecastingcompany/t0-alpha,default,False,40,168,14,0.7147458128092051,0.5903032922730775,4.07,2.31
+temperature_daily,pre,theforecastingcompany/t0-alpha,default,False,20,168,14,1.2130834923467622,0.9371946864282105,2.47,2.32
+temperature_daily,post,theforecastingcompany/t0-alpha,default,False,20,168,14,1.316456974989554,1.0327906021399864,2.36,2.33
+demand_spain_daily,pre,theforecastingcompany/t0-alpha,default,False,1,168,14,0.5927240638670183,0.47052816151542476,0.94,2.35
+demand_spain_daily,post,theforecastingcompany/t0-alpha,default,False,1,168,14,0.5721826139172234,0.45085333524135146,0.78,2.37
+temperature_hourly,pre,theforecastingcompany/t0-alpha,default,False,10,672,24,1.6312243581504873,1.2853166381205265,3.27,2.35
+temperature_hourly,post,theforecastingcompany/t0-alpha,default,False,10,672,24,1.7763370648273071,1.4060300435390511,3.11,2.4

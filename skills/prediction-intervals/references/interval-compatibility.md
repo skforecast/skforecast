@@ -19,9 +19,8 @@ not percentiles in `[0, 100]`.
 | Input | Behavior |
 |-------|----------|
 | All values in `[0, 1]`, e.g. `[0.05, 0.95]` | Treated as quantiles (recommended). |
-| Single `float`, e.g. `0.9` | Nominal coverage; expands to symmetric quantiles `[0.05, 0.95]`. |
-| All values in `(1, 100]`, e.g. `[5, 95]` | Legacy percentiles. Converted to quantiles with a `FutureWarning`; removal planned. |
-| Mixed scale, e.g. `[0.05, 95]` | `ValueError` — ambiguous scale. |
+| Single `float`, e.g. `0.9` | Nominal coverage; expands to symmetric quantiles `[0.05, 0.95]`. Not accepted by `ForecasterStats` (`TypeError`): use a list or `alpha`. |
+| A value outside `[0, 1]`: percentiles, e.g. `[5, 95]`, or a mixed scale, e.g. `[0.05, 95]` | `ValueError`. Percentiles were deprecated in 0.23.0 and removed in 0.25.0. |
 
 `predict_quantiles(quantiles=...)` uses the same 0-1 scale.
 
@@ -36,6 +35,7 @@ not percentiles in `[0, 100]`.
 | `ForecasterEquivalentDate` | — | ✓ | — | `'conformal'` |
 | `ForecasterRnn` | — | ✓ | — | `'conformal'` |
 | `ForecasterStats` | — | — | ✓ | N/A (uses `alpha` or `interval`) |
+| `ForecasterFoundation` | — | — | ✓ (quantiles of the model) | N/A |
 | `ForecasterRecursiveClassifier` | — | — | — | N/A (use `predict_proba()`) |
 
 ## Parameter Differences by Forecaster
@@ -165,7 +165,7 @@ because residual variance often depends on the prediction magnitude.
 | Method | Available in | Description |
 |--------|-------------|-------------|
 | `predict_interval()` | All except Classifier | Lower/upper bounds at given quantiles |
-| `predict_quantiles()` | Recursive, Direct, RecursiveMultiSeries, DirectMultiVariate | Arbitrary quantile predictions |
+| `predict_quantiles()` | Recursive, Direct, RecursiveMultiSeries, DirectMultiVariate, Foundation | Arbitrary quantile predictions |
 | `predict_dist()` | Recursive, Direct, RecursiveMultiSeries, DirectMultiVariate | Fit a scipy distribution to bootstrapped predictions |
 | `predict_proba()` | RecursiveClassifier only | Class probabilities |
 
@@ -181,6 +181,8 @@ forecaster.predict_quantiles(
     random_state=123,
 )
 # Returns DataFrame with one column per quantile: q_0.05, q_0.5, q_0.95
+# ForecasterFoundation: the quantiles come from the model, so it has no
+# bootstrapping arguments (n_boot, use_in_sample_residuals, ...)
 ```
 
 ### predict_dist signature
@@ -204,8 +206,7 @@ forecaster.predict_dist(
 | Error | Cause | Fix |
 |-------|-------|-----|
 | "No in-sample residuals stored" | `store_in_sample_residuals=False` in `fit()` | Set `store_in_sample_residuals=True` |
-| `FutureWarning` about percentiles | `interval` passed as percentiles, e.g. `[5, 95]` | Use quantiles, e.g. `interval=[0.05, 0.95]` |
-| `ValueError` about ambiguous scale | `interval` mixes quantile and percentile values, e.g. `[0.05, 95]` | Use a single scale, e.g. `interval=[0.05, 0.95]` |
+| `ValueError` about an interval bound | `interval` passed as percentiles, e.g. `[5, 95]`, or mixing both scales, e.g. `[0.05, 95]` | Use quantiles, e.g. `interval=[0.05, 0.95]` |
 | `method='bootstrapping'` on ForecasterRnn | Bootstrapping not supported | Use `method='conformal'` |
 | `method='bootstrapping'` on ForecasterEquivalentDate | Bootstrapping not supported | Use `method='conformal'` |
 | Using `alpha` on ML forecasters | Only `ForecasterStats` accepts `alpha` | Use `interval=[lo, hi]` instead |

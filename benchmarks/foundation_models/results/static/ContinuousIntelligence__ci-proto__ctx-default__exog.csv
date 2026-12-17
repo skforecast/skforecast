@@ -1,0 +1,11 @@
+case,window,model,context,exog,n_series,n_test,steps,mase,sql,seconds,memory_gb
+bike_sharing_hourly,,ContinuousIntelligence/ci-proto,default,True,1,672,24,0.3431229715650298,0.2723911308388364,1254.92,5.17
+vic_electricity_daily,,ContinuousIntelligence/ci-proto,default,True,1,168,28,0.2777640339412777,0.22106288890209094,24.53,5.01
+bike_sharing_daily,,ContinuousIntelligence/ci-proto,default,True,1,168,28,1.0969567344988542,0.8621019310805923,24.67,2.11
+bdg2_buildings_energy,,ContinuousIntelligence/ci-proto,default,True,40,168,28,1.4030949641735997,1.1375772417940526,525.56,1.9
+h2o_exog_monthly,,ContinuousIntelligence/ci-proto,default,True,1,36,12,0.47347853846035437,0.3738948107976706,3.82,1.81
+bdg2_one_building,,ContinuousIntelligence/ci-proto,default,True,1,168,28,1.5783871760453183,1.2348091957003504,13.61,1.91
+m5_store_daily,,ContinuousIntelligence/ci-proto,default,True,1,168,28,0.430829613245754,0.3403257575580566,28.38,2.23
+turbine_hourly,,ContinuousIntelligence/ci-proto,default,True,1,672,24,2.9782757233411954,2.3721548185486747,1334.86,5.97
+air_quality_pm25_hourly,,ContinuousIntelligence/ci-proto,default,True,1,672,24,2.2580509503098503,1.7701791118069468,1105.68,5.33
+m5_10_stores,,ContinuousIntelligence/ci-proto,default,True,10,168,28,0.5892702976363493,0.4631717166132131,226.43,2.12

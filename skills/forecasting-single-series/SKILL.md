@@ -13,15 +13,18 @@ description: >
 
 Use this workflow when you have **one time series** and want to predict its future values.
 
-- **ForecasterRecursive**: Default choice. Uses its own predictions as inputs for multi-step forecasting. Works with any sklearn-compatible regressor.
+- **ForecasterRecursive**: Default choice of the two. Uses its own predictions as inputs for multi-step forecasting. Works with any sklearn-compatible regressor.
 - **ForecasterDirect**: Trains one model per forecast step. Better when the relationship between lags and target changes across the horizon.
+
+These are the models you train on your data. On a new problem, do not evaluate one alone: compare it with a foundation model (`ForecasterFoundation` with Chronos-3, no training) and a seasonal baseline (`ForecasterEquivalentDate`) on the same folds. See the `choosing-a-forecaster` skill.
 
 ### Related skills
 
-- **Prerequisite**: `choosing-a-forecaster` (decide between Recursive and Direct based on the data)
+- **Prerequisite**: `choosing-a-forecaster` (the first comparison for a new problem, and Recursive or Direct)
 - **Prerequisite**: `autocorrelation-and-lag-selection` (pick the `lags` argument from ACF/PACF analysis)
 - **Prerequisite**: `feature-engineering` (assemble the rolling, calendar, and exogenous features)
 - **Alongside**: `baseline-forecasting` (establish a naive reference to benchmark the model against)
+- **Alongside**: `foundation-forecasting` (the pre-trained candidate to compare the trained model with)
 - **Next**: `hyperparameter-optimization` (tune the forecaster once a baseline is trained)
 - **Next**: `prediction-intervals` (add bootstrap or conformal intervals on top of the point forecasts)
 
@@ -31,7 +34,7 @@ Scan before writing code. Each row lists a rule, the symptom when it is broken, 
 
 | Rule | Symptom | Recovery |
 |------|---------|----------|
-| Set the index frequency before fitting | `ValueError: ... must be a DatetimeIndex with frequency` | Call `data = data.asfreq('h')` (or the correct alias) on `y` and `exog` |
+| Set the index frequency before fitting | `ValueError: ... must be a DatetimeIndex with frequency` | Call `data = data.asfreq('h')` (or the correct alias) on `y` and `exog`. With pandas 3, daily dates converted from UTC with `tz_convert` lose `'D'`: create them with `freq='24h'` |
 | `exog` passed to `predict()` must cover every future step | `exog` length / index error, or the forecast stops short | Slice exog to the full horizon: one row per step, dates matching the forecast |
 | Fit with `store_in_sample_residuals=True` before `predict_interval(method='bootstrapping')` | `No in-sample residuals stored` / empty residuals | Refit: `forecaster.fit(y=y_train, store_in_sample_residuals=True)` |
 | Split chronologically, never shuffle | Over-optimistic metrics, leakage | Use a time-ordered split (`TimeSeriesFold`); do not random-split |

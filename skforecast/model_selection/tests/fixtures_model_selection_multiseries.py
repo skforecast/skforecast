@@ -115,6 +115,10 @@ exog = pd.DataFrame({
 })
 
 THIS_DIR = Path(__file__).parent
+# NOTE: These fixtures were saved with pandas 2: their index is
+# `datetime64[ns]` in every pandas version (pandas 3 creates `datetime64[us]`
+# by default), so the tests that use them create the expected index in
+# nanoseconds.
 series_dict_nans = joblib.load(THIS_DIR/'fixture_sample_multi_series.joblib')
 exog_dict_nans = joblib.load(THIS_DIR/'fixture_sample_multi_series_exog.joblib')
 
@@ -137,10 +141,10 @@ series_long_dt_item_sales = reshape_series_wide_to_long(series_wide_dt_item_sale
 series_dict_dt_item_sales = series_wide_dt_item_sales.copy().to_dict(orient='series')
 series_dict_range_item_sales = series_wide_range_item_sales.copy().to_dict(orient='series')
 exog_wide_dt_item_sales = pd.DataFrame(
-    {'day_of_week': series_wide_dt_item_sales.index.dayofweek}, index = series_wide_dt_item_sales.index
+    {'day_of_week': series_wide_dt_item_sales.index.day_of_week}, index = series_wide_dt_item_sales.index
 )
 exog_wide_range_item_sales = pd.DataFrame(
-    {'day_of_week': series_wide_dt_item_sales.index.dayofweek}, index = series_wide_range_item_sales.index
+    {'day_of_week': series_wide_dt_item_sales.index.day_of_week}, index = series_wide_range_item_sales.index
 )
 exog_long_dt_item_sales = exog_wide_dt_item_sales.copy()
 exog_long_dt_item_sales.index.name = "datetime"

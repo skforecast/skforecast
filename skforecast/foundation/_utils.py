@@ -7,9 +7,14 @@
 
 from __future__ import annotations
 from typing import Any, Callable
+import importlib.metadata
+import pathlib
+import re
 import warnings
 import numpy as np
 import pandas as pd
+from packaging.requirements import Requirement
+from packaging.version import InvalidVersion, Version
 from ..utils import check_preprocess_series
 from ..exceptions import LicenseWarning, MissingValuesWarning
 
@@ -61,6 +66,83 @@ def _validate_model_id_prefix(model_id: str, prefix: str, adapter_name: str) -> 
         )
 
 
+def _get_backend_version(package: str) -> Version | None:
+    """
+    Return the installed version of a backend package.
+
+    Parameters
+    ----------
+    package : str
+        Name of the distribution, e.g. `"chronos-forecasting"`.
+
+    Returns
+    -------
+    version : Version, None
+        Installed version. `None` if it cannot be read or parsed: no package
+        metadata, or a version that does not follow PEP 440.
+
+    """
+
+    try:
+        # Called through the module, so that tests can replace it with
+        # monkeypatch. Metadata without a `Version` field gives `None` (a
+        # `KeyError` in future versions of Python).
+        return Version(importlib.metadata.version(package) or "")
+    except (importlib.metadata.PackageNotFoundError, KeyError, InvalidVersion):
+        return None
+
+
+def _check_backend_version(adapter_cls: type) -> None:
+    """
+    Check that the installed backend of an adapter satisfies the version
+    specifier declared in its `backend_package` attribute.
+
+    Parameters
+    ----------
+    adapter_cls : type
+        Adapter class. Its `backend_package` must be a PEP 508 requirement,
+        e.g. `"tfc-t0[torch]>=0.6"`; its name is used in the error message.
+
+    Returns
+    -------
+    None
+
+    Notes
+    -----
+    Called by the adapters after importing the backend and before loading the
+    weights. An `ImportError` with the upgrade command is raised when the
+    installed version does not satisfy the specifier (also an upper bound, if
+    one is declared).
+
+    Pre-releases, development releases, post-releases and local versions are
+    compared by their release number (`0.6.0rc1`, `0.6.0.dev1` and `0.6.0+cpu`
+    satisfy `>=0.6`), so a pre-release of the minimum is accepted.
+
+    The check is skipped when `backend_package` has no specifier (e.g.
+    `"chronos-forecasting"` or a `name @ git+https://...` requirement), and
+    when the installed version cannot be read or parsed (no package metadata,
+    or a version that does not follow PEP 440): the import of the backend has
+    already succeeded, so the backend is not rejected without evidence.
+
+    """
+
+    requirement = Requirement(adapter_cls.backend_package)
+    if not requirement.specifier:
+        return
+
+    installed = _get_backend_version(requirement.name)
+    if installed is None:
+        return
+
+    if not requirement.specifier.contains(installed.base_version):
+        raise ImportError(
+            f"{adapter_cls.__name__} requires "
+            f"`{requirement.name}{requirement.specifier}`, but "
+            f"{requirement.name} {installed} is installed. Upgrade with "
+            f'`pip install -U "{adapter_cls.backend_package}"`.'
+        )
+
+
 def _validate_supported_quantiles(
     quantiles: list[float] | tuple[float, ...] | None,
     supported_quantiles: list[float],
@@ -77,7 +159,7 @@ def _validate_supported_quantiles(
         Requested quantile levels. `None` means point forecast.
     supported_quantiles : list
         Fixed levels supported by the backend, e.g. the adapter's
-        `SUPPORTED_QUANTILES`.
+        `supported_quantiles`.
     model_name : str
         Backend name used in the raised error message, e.g. `"TimesFM"`.
     tol : float, default 1e-9
@@ -159,6 +241,77 @@ def _match_quantile_indices(
     return indices
 
 
+# Extensions of checkpoint files: a `model` string that ends with one of them
+# is a local path, never a Hugging Face repository id.
+_WEIGHTS_FILE_EXTENSIONS = (".bin", ".ckpt", ".pt", ".pth", ".safetensors")
+
+
+def _looks_like_local_path(model: str | pathlib.PurePath) -> bool:
+    """
+    Check if a location of the weights passed in `model` that does not exist
+    locally was meant as a local path, as opposed to a Hugging Face
+    repository id.
+
+    Parameters
+    ----------
+    model : str, pathlib.PurePath
+        Location of the weights passed in `model`, as given by the user. It
+        does not exist locally.
+
+    Returns
+    -------
+    looks_local : bool
+        `False` only for a string of the form `'owner/name'` (letters,
+        digits, `-`, `_` and `.` on each side) that does not start with `.`
+        and does not end with the extension of a checkpoint file.
+
+    """
+
+    if isinstance(model, pathlib.PurePath):
+        return True
+
+    return (
+        # './name' and '../name' have the form of a repository id.
+        model.startswith(".")
+        # Not 'owner/name': absolute paths, drive letters, backslashes, '~',
+        # nested folders and bare names.
+        or re.fullmatch(r"[\w.-]+/[\w.-]+", model) is None
+        # 'owner/model.pt' has the form of a repository id.
+        or model.lower().endswith(_WEIGHTS_FILE_EXTENSIONS)
+    )
+
+
+def _is_local_path(model_path: str) -> bool:
+    """
+    Check if the location of the weights stored by an adapter is a local
+    path, as opposed to a Hugging Face repository id.
+
+    Local paths are stored as absolute paths. Both POSIX and Windows absolute
+    paths are recognized on every operating system, so that a forecaster
+    saved on another operating system still reports a missing local path
+    instead of passing it to the backend as a repository. It is only valid
+    for the location already stored by `_AdapterBase._set_model` (a relative
+    path such as `'./weights'` is not recognized): use
+    `_looks_like_local_path` for the location given by the user.
+
+    Parameters
+    ----------
+    model_path : str
+        Location of the weights passed in `model`.
+
+    Returns
+    -------
+    is_local : bool
+        `True` if `model_path` is an absolute local path.
+
+    """
+
+    return (
+        pathlib.PurePosixPath(model_path).is_absolute()
+        or pathlib.PureWindowsPath(model_path).is_absolute()
+    )
+
+
 def _apply_set_params(
     instance: Any,
     params: dict[str, Any],
@@ -174,11 +327,14 @@ def _apply_set_params(
     applies only the values that actually change, and invalidates the cached
     artifacts whose trigger keys changed. Value validation is left to each
     adapter (via `validate`) because it is model specific; only the mechanical
-    key check, compare-and-reset, and assignment are shared here.
+    key check, compare-and-reset, and assignment are shared here. Before
+    anything is set, the changed parameters are passed to
+    `instance._update_model_path`, which applies them to the location of the
+    weights passed in `model` (see `_AdapterBase`).
 
     Parameters
     ----------
-    instance : object
+    instance : _AdapterBase
         The adapter whose parameters are being set. Its `get_params` keys
         define the set of valid parameters.
     params : dict
@@ -216,6 +372,7 @@ def _apply_set_params(
         if getattr(instance, key) != value
     }
     if changed:
+        instance._update_model_path(changed)
         for trigger_keys, reset in resets:
             if changed.keys() & trigger_keys:
                 reset()
@@ -275,6 +432,12 @@ _MODEL_LICENSES: dict[str, tuple[str, str | None, bool, str | None]] = {
         None,
     ),
     "autogluon/chronos-2": (
+        "Apache-2.0",
+        None,
+        False,
+        None,
+    ),
+    "amazon/chronos-3": (
         "Apache-2.0",
         None,
         False,
@@ -344,6 +507,26 @@ _MODEL_LICENSES: dict[str, tuple[str, str | None, bool, str | None]] = {
         True,
         "Timestral Modified MIT License (no rights for companies with a monthly "
         "revenue above USD 20 million)",
+    ),
+    # The two checkpoints publish the same LICENSE file.
+    "h2oai/timeh2o": (
+        "h2o-model-non-commercial-licence-v1.0",
+        "https://huggingface.co/h2oai/timeh2o-v1/blob/main/LICENSE",
+        True,
+        "H2O Model Non-Commercial Licence v1.0 (non-commercial and "
+        "non-production use only)",
+    ),
+    "yhatlabs/ChakraTS": (
+        "chakra-nc-1.0",
+        "https://huggingface.co/yhatlabs/ChakraTS-OS-10M/blob/main/LICENSE.md",
+        True,
+        "Chakra Non-Commercial Model License v1.0",
+    ),
+    "ContinuousIntelligence/ci-proto": (
+        "ci-proto-licence",
+        "https://huggingface.co/ContinuousIntelligence/ci-proto/blob/main/LICENCE",
+        False,
+        None,
     ),
 }
 
@@ -654,6 +837,232 @@ def align_context_exog(
     return context_exog_aligned
 
 
+def _is_numeric_exog_dtype(dtype: Any) -> bool:
+    """
+    Return whether a dtype is numeric or boolean. A `category` dtype is
+    classified by the dtype of its categories.
+
+    Parameters
+    ----------
+    dtype : numpy dtype, pandas extension dtype
+        Dtype of an exog column.
+
+    Returns
+    -------
+    is_numeric : bool
+        `True` if the dtype is numeric or boolean.
+
+    """
+
+    if isinstance(dtype, np.dtype):
+        return dtype.kind in "biufc"
+    if isinstance(dtype, pd.CategoricalDtype):
+        return _is_numeric_exog_dtype(dtype.categories.dtype)
+
+    return pd.api.types.is_numeric_dtype(dtype) or pd.api.types.is_bool_dtype(dtype)
+
+
+def _get_non_numeric_exog_dtypes(data: pd.DataFrame | None) -> dict:
+    """
+    Return the columns of an exog entry that are neither numeric nor boolean,
+    with their dtype.
+
+    Parameters
+    ----------
+    data : pandas DataFrame, None
+        Exogenous variables of one series. `None` contributes no columns.
+
+    Returns
+    -------
+    non_numeric_dtypes : dict
+        Dtype of each column that is neither numeric nor boolean, keyed by
+        column name. Empty if every column is numeric or boolean.
+
+    """
+
+    non_numeric_dtypes = {}
+    if data is not None:
+        # NOTE: `dtypes` is read once per DataFrame, since building it takes
+        # most of the time of this function, and the column names are only
+        # read for the columns found.
+        for i, dtype in enumerate(data.dtypes.values):
+            if not _is_numeric_exog_dtype(dtype):
+                non_numeric_dtypes[data.columns[i]] = dtype
+
+    return non_numeric_dtypes
+
+
+def align_exog_dtypes(
+    context_exog: dict[str, pd.DataFrame | None] | None,
+    exog: dict[str, pd.DataFrame | None] | None,
+    series_names_in: list[str],
+    check_dtypes: bool = False,
+) -> tuple[
+    dict[str, pd.DataFrame | None] | None,
+    dict[str, pd.DataFrame | None] | None,
+]:
+    """
+    Cast to float the boolean columns of the historical and future
+    exogenous variables that have become `object` because of missing values
+    and, optionally, check that each column is numeric in both or in neither.
+
+    Parameters
+    ----------
+    context_exog : dict, None
+        Per-series historical exogenous variables as returned by
+        `align_context_exog`: each value is a pandas DataFrame or `None`.
+    exog : dict, None
+        Per-series future exogenous variables as returned by
+        `FoundationModel._prepare_future_exog`: each value is a pandas
+        DataFrame or `None`.
+    series_names_in : list
+        Series to process.
+    check_dtypes : bool, default False
+        If `True`, a `ValueError` is raised if a column that is in the
+        historical and in the future exog of a series is numeric (or
+        boolean) in only one of them, after the cast.
+
+    Returns
+    -------
+    context_exog : dict, None
+        Per-series historical exogenous variables. The same object if no
+        column is cast.
+    exog : dict, None
+        Per-series future exogenous variables. The same object if no column
+        is cast.
+
+    Notes
+    -----
+    A NumPy `bool` column cannot hold missing values: when a timestamp of
+    the context or of the forecast horizon is missing from it, the reindex
+    that fills the row turns the column into `object` (`True`, `False` and
+    NaN), which no adapter reads as numeric. Those columns, and the `object`
+    columns with booleans and missing values passed by the user, are cast to
+    float64 (1.0, 0.0 and NaN). A column cast in one part of a series
+    (history or future) is also cast in the other part if it is boolean
+    there, so that both have the same dtype: adapters that concatenate the
+    history and the future of a covariate would otherwise get an `object`
+    column, with floats and booleans, and read it as categorical.
+
+    The content of the column decides, not its dtype: `object` columns with
+    text, with mixed values or with numbers are left as they are. An `object`
+    column with only missing values is cast only if the same column in the
+    other part of the series (history or future) is numeric or boolean:
+    otherwise it may be a text column without values in that series, which
+    must keep the dtype it has in the other series. The input objects are
+    not modified.
+
+    Adapters decide column by column, from its dtype, whether a covariate is
+    numeric or categorical, and they use its history and its future as a
+    single variable. With `check_dtypes=True`, a column that is numeric (or
+    boolean) in only one of the two raises a `ValueError` that lists the
+    columns of the first 5 series and the number of remaining series: the
+    backend would otherwise fail with an unrelated error or, worse, return
+    a forecast that ignores the covariate. A `category` column counts as
+    numeric if its categories are. The check reuses the dtypes read for the
+    cast, so it adds almost no time.
+
+    """
+
+    exog_parts = [context_exog, exog]
+    is_copied = [False, False]
+    dtype_mismatch_by_series: dict[str, dict] = {}
+    for series_name in series_names_in:
+        frames = [
+            part.get(series_name) if part is not None else None
+            for part in exog_parts
+        ]
+        non_numeric_dtypes = [
+            _get_non_numeric_exog_dtypes(frame) for frame in frames
+        ]
+        if not non_numeric_dtypes[0] and not non_numeric_dtypes[1]:
+            continue
+
+        object_kinds = [
+            {
+                col: pd.api.types.infer_dtype(frame[col].to_numpy(), skipna=True)
+                for col, dtype in dtypes.items()
+                if pd.api.types.is_object_dtype(dtype)
+            }
+            for frame, dtypes in zip(frames, non_numeric_dtypes)
+        ]
+        cols_to_cast = [
+            [
+                col
+                for col, kind in object_kinds[i].items()
+                if kind == "boolean"
+                or (
+                    kind == "empty"
+                    and frames[1 - i] is not None
+                    and col in frames[1 - i].columns
+                    and (
+                        col not in non_numeric_dtypes[1 - i]
+                        or object_kinds[1 - i].get(col) == "boolean"
+                    )
+                )
+            ]
+            for i in (0, 1)
+        ]
+        # A column cast in one part is also cast in the other part if it is
+        # boolean there, so that its history and its future share the dtype:
+        # an adapter that concatenates both would otherwise get an `object`
+        # column (float and bool) and read it as categorical.
+        for i in (0, 1):
+            other_frame = frames[1 - i]
+            if other_frame is not None:
+                cols_to_cast[1 - i] += [
+                    col
+                    for col in cols_to_cast[i]
+                    if col not in cols_to_cast[1 - i]
+                    and col in other_frame.columns
+                    and pd.api.types.is_bool_dtype(other_frame[col].dtype)
+                ]
+        for i in (0, 1):
+            if cols_to_cast[i]:
+                # NOTE: A shallow copy shares the other columns with the
+                # input, and the cast columns are replaced, not modified.
+                frame = frames[i].copy(deep=False)
+                for col in cols_to_cast[i]:
+                    frame[col] = frame[col].to_numpy(
+                        dtype=np.float64, na_value=np.nan
+                    )
+                    non_numeric_dtypes[i].pop(col, None)
+                if not is_copied[i]:
+                    exog_parts[i] = dict(exog_parts[i])
+                    is_copied[i] = True
+                exog_parts[i][series_name] = frames[i] = frame
+
+        if check_dtypes and frames[0] is not None and frames[1] is not None:
+            # Columns of both parts that are numeric in only one of them
+            mismatched_cols = [
+                col
+                for col in non_numeric_dtypes[0].keys() ^ non_numeric_dtypes[1].keys()
+                if col in frames[0].columns and col in frames[1].columns
+            ]
+            if mismatched_cols:
+                dtype_mismatch_by_series[series_name] = {
+                    col: (str(frames[0][col].dtype), str(frames[1][col].dtype))
+                    for col in sorted(mismatched_cols, key=str)
+                }
+
+    if dtype_mismatch_by_series:
+        # NOTE: Only the first series are listed, so that the message stays
+        # readable when many series have the same columns.
+        max_series = 5
+        n_more = len(dtype_mismatch_by_series) - max_series
+        series_repr = str(dict(list(dtype_mismatch_by_series.items())[:max_series]))
+        if n_more > 0:
+            series_repr += f" and {n_more} more"
+        raise ValueError(
+            f"`exog` columns must be numeric (or boolean) both in the "
+            f"historical exog and in the future `exog` of a series, or in "
+            f"neither. Columns with (historical dtype, future dtype) per "
+            f"series: {series_repr}."
+        )
+
+    return exog_parts[0], exog_parts[1]
+
+
 def drop_past_only_exog(
     context_exog: dict[str, pd.DataFrame | None],
     exog: dict[str, pd.DataFrame | pd.Series | None] | None,
@@ -709,6 +1118,110 @@ def drop_past_only_exog(
             context_exog_filtered[series_name] = series_exog[cols_to_keep]
 
     return context_exog_filtered
+
+
+def _check_past_only_exog_type(past_only_exog: Any) -> None:
+    """
+    Check that `past_only_exog` is a string, a list of strings or `None`.
+
+    Parameters
+    ----------
+    past_only_exog : Any
+        Value to check.
+
+    Returns
+    -------
+    None
+
+    """
+
+    is_valid = (
+        past_only_exog is None
+        or isinstance(past_only_exog, str)
+        or (
+            isinstance(past_only_exog, list)
+            and all(isinstance(name, str) for name in past_only_exog)
+        )
+    )
+    if not is_valid:
+        raise TypeError(
+            f"`past_only_exog` must be a string, a list of strings or None. "
+            f"Got {past_only_exog!r}."
+        )
+
+
+def _get_past_only_exog_names(past_only_exog: str | list[str] | None) -> list[str]:
+    """
+    Return the names declared in `past_only_exog` as a list.
+
+    Parameters
+    ----------
+    past_only_exog : str, list, None
+        Names of the exogenous variables declared as past-only covariates.
+
+    Returns
+    -------
+    names : list
+        Declared names, without duplicates and in their original order.
+        Empty if nothing is declared.
+
+    """
+
+    if past_only_exog is None:
+        return []
+    if isinstance(past_only_exog, str):
+        return [past_only_exog]
+
+    return list(dict.fromkeys(past_only_exog))
+
+
+def check_past_only_exog_names(
+    past_only_exog: str | list[str] | None,
+    exog: pd.Series | pd.DataFrame | dict[str, pd.Series | pd.DataFrame | None] | None,
+) -> None:
+    """
+    Check that every name declared in `past_only_exog` is a column of the
+    historical exogenous variables of at least one series.
+
+    Parameters
+    ----------
+    past_only_exog : str, list, None
+        Names of the exogenous variables declared as past-only covariates.
+    exog : pandas Series, pandas DataFrame, dict, None
+        Historical exogenous variables, either shared by all series or as a
+        dict with the exogenous variables of each series.
+
+    Returns
+    -------
+    None
+
+    Notes
+    -----
+    A `ValueError` is raised if a declared name is in the exogenous variables
+    of no series, also when `exog` is `None`: a name that matches nothing is
+    most likely a typo, and the column it was meant for would be treated as
+    known in the future.
+
+    """
+
+    past_only_exog_names = _get_past_only_exog_names(past_only_exog)
+    if not past_only_exog_names:
+        return
+
+    if isinstance(exog, dict):
+        exog_names = set()
+        for series_exog in exog.values():
+            exog_names.update(_extract_exog_columns(series_exog))
+    else:
+        exog_names = _extract_exog_columns(exog)
+
+    unknown_names = [name for name in past_only_exog_names if name not in exog_names]
+    if unknown_names:
+        raise ValueError(
+            f"`past_only_exog` contains names that are not in the historical "
+            f"exog of any series: {unknown_names}. Available exog columns: "
+            f"{sorted(exog_names, key=str)}."
+        )
 
 
 def _left_pad_context(
@@ -796,3 +1309,162 @@ def _left_pad_context(
             padded_exog[series_name] = series_exog
 
     return padded_context, padded_exog
+
+
+def _get_adapter_columns(
+    quantiles: list[float] | tuple[float, ...] | None,
+    point_forecast_source: str,
+    include_point: bool,
+) -> tuple[list[float] | None, int, list[int]]:
+    """
+    Quantile levels to send to the adapter, number of columns it must return
+    and positions of the output columns in its arrays.
+
+    Parameters
+    ----------
+    quantiles : list, tuple, None
+        Quantile levels requested to `FoundationModel.predict`, or `None` for
+        the point forecast only.
+    point_forecast_source : str
+        Value of the adapter's `point_forecast_source`: `"median_quantile"`,
+        `"same_call"` or `"extra_call"`.
+    include_point : bool
+        If `True`, the point forecast is returned before the quantiles.
+        Ignored when `quantiles` is `None`.
+
+    Returns
+    -------
+    adapter_quantiles : list, None
+        Quantile levels to send to the adapter as Python `float`, a new list
+        (the input is not modified), or `None` if `quantiles` is `None`.
+    n_columns : int
+        Number of columns of the array the adapter must return per series.
+    output_idx : list
+        Positions, in the adapter's arrays, of the output columns: the point
+        forecast first (when it comes from this call), then one per requested
+        level, in the requested order.
+
+    Notes
+    -----
+    - `quantiles=None`: the adapter returns one column, the point forecast.
+    - `"median_quantile"`: the adapter returns one column per level sent. With
+    `include_point`, the point forecast is the column of 0.5, which is
+    inserted in its sorted position when it is not requested, so that a
+    sorted request (as from `predict_interval`) stays sorted.
+    - `"same_call"`: the adapter returns the point forecast as the first
+    column, followed by one column per level. Without `include_point`, the
+    first column is dropped.
+    - `"extra_call"`: the adapter returns one column per level. The point
+    forecast is not in this call: `FoundationModel` calls the adapter again
+    with `quantiles=None`.
+
+    The levels are converted to Python `float` because some backends (TabICL,
+    TabPFN-TS) reject any other type, such as `int` or `numpy.float32`. A numpy
+    scalar is converted through its shortest decimal representation, so that
+    `numpy.float32(0.1)` becomes `0.1` and not `0.10000000149011612`, which
+    adapters with a fixed set of levels would reject.
+
+    """
+
+    if quantiles is None:
+        return None, 1, [0]
+
+    adapter_quantiles = [
+        float(str(q)) if isinstance(q, np.floating) else float(q)
+        for q in quantiles
+    ]
+    n_quantiles = len(adapter_quantiles)
+
+    if point_forecast_source == "same_call":
+        point_idx = [0] if include_point else []
+        quantile_idx = list(range(1, n_quantiles + 1))
+        return adapter_quantiles, 1 + n_quantiles, point_idx + quantile_idx
+
+    point_idx = []
+    quantile_idx = list(range(n_quantiles))
+    if include_point and point_forecast_source == "median_quantile":
+        if 0.5 in adapter_quantiles:
+            point_idx = [adapter_quantiles.index(0.5)]
+        else:
+            pos = sum(q < 0.5 for q in adapter_quantiles)
+            adapter_quantiles.insert(pos, 0.5)
+            point_idx = [pos]
+            quantile_idx = [i + (i >= pos) for i in quantile_idx]
+
+    return adapter_quantiles, len(adapter_quantiles), point_idx + quantile_idx
+
+
+def _resolve_torch_device(
+    device: str,
+    mps_fallback_message: str | None = None,
+    stacklevel: int = 2,
+) -> str:
+    """
+    Resolve a device string to a concrete PyTorch device name.
+
+    If `device` is `"auto"`, the best available accelerator is selected
+    in priority order: CUDA > MPS (Apple Silicon) > CPU.
+
+    Parameters
+    ----------
+    device : str
+        Device string. Use `"auto"` for automatic selection, or an
+        explicit name such as `"cuda"`, `"mps"`, or `"cpu"`.
+    mps_fallback_message : str, default None
+        For backends that do not run on MPS. If given and the resolved
+        device is MPS (`"auto"` on Apple Silicon without CUDA, or an
+        explicit `"mps"` or `"mps:<index>"`), this message is issued as a
+        `UserWarning` and `"cpu"` is returned. If `None`, MPS is allowed.
+    stacklevel : int, default 2
+        `stacklevel` of the warning, so that it points to the user's call.
+
+    Returns
+    -------
+    device : str
+        Resolved device name.
+
+    """
+
+    if device == "auto":
+        import torch
+
+        if torch.cuda.is_available():
+            device = "cuda"
+        elif torch.backends.mps.is_available():
+            device = "mps"
+        else:
+            device = "cpu"
+
+    if mps_fallback_message is not None and device.startswith("mps"):
+        warnings.warn(mps_fallback_message, stacklevel=stacklevel)
+        device = "cpu"
+
+    return device
+
+
+def _set_eval_mode(backend: Any) -> None:
+    """
+    Set a backend object loaded by the user to evaluation mode, so that
+    layers such as dropout are deterministic at inference. Fine-tuning
+    usually leaves the model in training mode. The object is changed in
+    place and its mode is not restored.
+
+    Parameters
+    ----------
+    backend : object
+        Backend object passed by the user. The object itself and its `model`
+        attribute (where the PyTorch module of wrappers such as
+        `Chronos2Pipeline` or `TimesFM_2p5_200M_torch` lives) are set to
+        evaluation mode if they are in training mode (`training` is `True`)
+        and have an `eval` method. Other objects are left unchanged.
+
+    Returns
+    -------
+    None
+
+    """
+
+    for obj in (backend, getattr(backend, "model", None)):
+        is_training = getattr(obj, "training", False) is True
+        if is_training and callable(getattr(obj, "eval", None)):
+            obj.eval()

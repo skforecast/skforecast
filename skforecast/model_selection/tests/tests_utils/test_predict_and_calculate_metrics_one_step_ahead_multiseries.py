@@ -1,6 +1,7 @@
 # Unit test _predict_and_calculate_metrics_one_step_ahead_multiseries
 # ==============================================================================
 import re
+import warnings
 import pytest
 import numpy as np
 import pandas as pd
@@ -12,6 +13,7 @@ from sklearn.ensemble import HistGradientBoostingRegressor
 from sklearn.linear_model import LinearRegression, Ridge
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
+from sklearn.preprocessing import FunctionTransformer
 from sklearn.metrics import mean_absolute_percentage_error
 from skforecast.recursive import ForecasterRecursiveMultiSeries
 from skforecast.direct import ForecasterDirectMultiVariate
@@ -19,6 +21,8 @@ from skforecast.model_selection import backtesting_forecaster_multiseries
 from skforecast.model_selection._utils import _predict_and_calculate_metrics_one_step_ahead_multiseries
 from skforecast.model_selection._split import TimeSeriesFold
 from skforecast.metrics import mean_absolute_scaled_error
+from skforecast.exceptions import DataTypeWarning
+from skforecast.utils._pandas_compat import PANDAS_GE_3
 
 # Fixtures
 from ..fixtures_model_selection_multiseries import (
@@ -176,6 +180,32 @@ pytestmark = [
 #         )
 
 
+# NOTE: The estimators and transformers of these tests write in `X` themselves.
+# Whether a scikit-learn estimator with `copy=False` modifies a DataFrame
+# depends on the versions: since scikit-learn 1.10 it does not when pandas uses
+# Copy-on-Write (pandas 3), so `LinearRegression(copy_X=False)`,
+# `StandardScaler(copy=False)` or `SimpleImputer(copy=False)` cannot be used to
+# test the check in every environment.
+class LinearRegressionInPlace(LinearRegression):
+    """
+    LinearRegression that modifies the values of the training matrix in place
+    after training.
+    """
+
+    def fit(self, X, y, sample_weight=None):
+        super().fit(X, y, sample_weight=sample_weight)
+        X.iloc[:, 0] = X.iloc[:, 0] + 1.0
+        return self
+
+
+def _add_one_in_place(X):
+    """
+    Add 1 to the first column of the input DataFrame in place and return it.
+    """
+    X.iloc[:, 0] = X.iloc[:, 0] + 1.0
+    return X
+
+
 @pytest.mark.parametrize(
     "encoding",
     ['ordinal', 'onehot', None],
@@ -183,18 +213,18 @@ pytestmark = [
 )
 @pytest.mark.parametrize(
     "estimator",
-    [LinearRegression(copy_X=False),
-     make_pipeline(StandardScaler(copy=False), Ridge())],
-    ids=['LinearRegression(copy_X=False)', 'pipeline StandardScaler(copy=False)']
+    [LinearRegressionInPlace(),
+     make_pipeline(FunctionTransformer(func=_add_one_in_place), Ridge())],
+    ids=['estimator modifies values', 'pipeline transformer modifies values']
 )
 def test_predict_and_calculate_metrics_one_step_ahead_multiseries_ValueError_when_estimator_modifies_X_train_in_place(
     estimator, encoding
 ):
     """
     Test ValueError is raised with ForecasterRecursiveMultiSeries when the
-    estimator modifies the training matrix in place. A search with
-    `OneStepAheadFold` reuses the matrix for every candidate, so the metrics
-    of the next candidates would be wrong.
+    estimator, or a step of a pipeline, modifies the training matrix in place.
+    A search with `OneStepAheadFold` reuses the matrix for every candidate, so
+    the metrics of the next candidates would be wrong.
     """
     index = pd.date_range(start='2020-01-01', periods=30, freq='D')
     series = {
@@ -635,7 +665,7 @@ def test_predict_and_calculate_metrics_one_step_ahead_multiseries_output_Forecas
                              [27.55737144, 14.83278091, 11.57715035],
                              [27.21146088, 14.01618597,  8.15729678]]),
             columns = ['item_1', 'item_2', 'item_3'],
-            index = pd.date_range(start='2014-07-16', periods=10, freq='D')
+            index = pd.date_range(start='2014-07-16', periods=10, freq='D', unit='ns')
         )
     )
 
@@ -725,7 +755,7 @@ def test_predict_and_calculate_metrics_one_step_ahead_multiseries_output_Forecas
                              [26.24504265],
                              [26.26450239]]),
             columns = ['item_1'],
-            index = pd.date_range(start='2014-07-16', periods=10, freq='D')
+            index = pd.date_range(start='2014-07-16', periods=10, freq='D', unit='ns')
         )
     )
 
@@ -1156,15 +1186,30 @@ def test_predict_and_calculate_metrics_one_step_ahead_multiseries_equivalence_ba
     pd.testing.assert_frame_equal(pred_one_step_ahead, pred_backtesting, check_dtype=False)
 
 
-def test_predict_and_calculate_metrics_one_step_ahead_multiseries_when_index_is_tz_aware_and_utc_anchored():
+@pytest.mark.parametrize(
+    "freq",
+    [
+        pytest.param(
+            "D",
+            marks=pytest.mark.skipif(
+                PANDAS_GE_3, reason="Since pandas 3, `tz_convert` drops 'D'."
+            ),
+        ),
+        "24h",
+    ],
+    ids=lambda freq: f"freq: {freq}"
+)
+def test_predict_and_calculate_metrics_one_step_ahead_multiseries_when_index_is_tz_aware_and_utc_anchored(freq):
     """
     Test the output of _predict_and_calculate_metrics_one_step_ahead_multiseries
     when the series have a timezone-aware index that advances in fixed UTC steps
     (created in UTC and converted to a local timezone) and both the training
-    and the test sets cross a daylight saving change.
+    and the test sets cross a daylight saving change. With 'D' the index keeps
+    its frequency only in pandas 2; '24h' is the frequency that keeps it in
+    both versions.
     """
     index = pd.date_range(
-        start="2025-09-01", periods=250, freq="D", tz="UTC"
+        start="2025-09-01", periods=250, freq=freq, tz="UTC"
     ).tz_convert("Europe/Madrid")
     rng = np.random.default_rng(123)
     series = {
@@ -1268,3 +1313,217 @@ def test_predict_and_calculate_metrics_one_step_ahead_multiseries_differentiatio
         received['y_true'], y_item_1.loc[test_index].to_numpy()
     )
     np.testing.assert_array_almost_equal(received['y_pred'], expected_y_pred)
+
+
+def _multiply_in_place(X):
+    """
+    Multiply the input by 2 in place and return it.
+    """
+    X *= 2.
+    return X
+
+
+def _divide_in_place(X):
+    """
+    Divide the input by 2 in place and return it.
+    """
+    X /= 2.
+    return X
+
+
+@pytest.mark.parametrize(
+    "transformer_series, expected_mae",
+    [(StandardScaler(copy=False), 1.1335822684856576),
+     (FunctionTransformer(func=_multiply_in_place, inverse_func=_divide_in_place),
+      1.1332140328848632)],
+    ids=['StandardScaler(copy=False)', 'in-place FunctionTransformer']
+)
+def test_predict_and_calculate_metrics_one_step_ahead_multiseries_ForecasterDirectMultiVariate_with_in_place_transformer(
+    transformer_series, expected_mae
+):
+    """
+    Test _predict_and_calculate_metrics_one_step_ahead_multiseries with
+    ForecasterDirectMultiVariate, without differentiation, when
+    `transformer_series` writes into its input: `y_test`, a read-only array,
+    is not modified and the metrics are the same when it is called again with
+    the same `y_test`, as a search does with each candidate.
+    """
+    forecaster = ForecasterDirectMultiVariate(
+                     estimator          = Ridge(random_state=678),
+                     level              = 'item_1',
+                     lags               = 3,
+                     steps              = 1,
+                     transformer_series = transformer_series
+                 )
+    (
+        X_train,
+        y_train,
+        X_test,
+        y_test,
+        X_train_encoding,
+        X_test_encoding,
+        sample_weight,
+        fit_kwargs
+    ) = forecaster._train_test_split_one_step_ahead(
+            series             = series_wide_dt_item_sales,
+            exog               = None,
+            initial_train_size = 927,
+        )
+    y_test_copy = np.asarray(y_test).copy()
+
+    expected = pd.DataFrame(
+        {'levels': ['item_1'],
+         'mean_absolute_error': [expected_mae],
+         'n_evaluated': [170]}
+    )
+
+    for _ in range(2):
+        results = _predict_and_calculate_metrics_one_step_ahead_multiseries(
+            forecaster            = forecaster,
+            series                = series_wide_dt_item_sales,
+            X_train               = X_train,
+            y_train               = y_train,
+            X_test                = X_test,
+            y_test                = y_test,
+            X_train_encoding      = X_train_encoding,
+            X_test_encoding       = X_test_encoding,
+            levels                = ['item_1'],
+            metrics               = ['mean_absolute_error'],
+            add_aggregated_metric = False,
+            sample_weight         = sample_weight,
+            fit_kwargs            = fit_kwargs,
+            return_predictions    = False
+        )
+
+        np.testing.assert_array_equal(np.asarray(y_test), y_test_copy)
+        pd.testing.assert_frame_equal(results[0], expected)
+
+
+@pytest.mark.parametrize(
+    "estimator, encoding, categorical_features, fit_kwargs",
+    [
+        (LGBMRegressor(n_estimators=50, verbose=-1, random_state=123),
+         'ordinal', None, None),
+        (XGBRegressor(n_estimators=50, random_state=123),
+         'ordinal', None, None),
+        (HistGradientBoostingRegressor(max_iter=50, random_state=123),
+         'ordinal_category', None, None),
+        # NOTE: `encoding='ordinal_category'` passes the series identifier as
+        # a category column. XGBoost only accepts it with its default
+        # parameters since version 3.3, which requires Python 3.12.
+        (XGBRegressor(n_estimators=50, random_state=123, enable_categorical=True),
+         'ordinal_category', None, None),
+        (LGBMRegressor(n_estimators=50, verbose=-1, random_state=123),
+         'ordinal_category', None, {'categorical_feature': ['exog_cat']}),
+        (CatBoostRegressor(
+             iterations=20, random_seed=123, verbose=0, thread_count=1,
+             allow_writing_files=False
+         ),
+         'ordinal', None, {'cat_features': ['exog_cat']}),
+        (LGBMRegressor(n_estimators=50, verbose=-1, random_state=123),
+         'ordinal', ['exog_cat_2'], None),
+    ],
+    ids=['LGBMRegressor', 'XGBRegressor',
+         'HistGradientBoostingRegressor, ordinal_category',
+         'XGBRegressor, ordinal_category',
+         'LGBMRegressor, categorical_feature by name',
+         'CatBoostRegressor, cat_features by name',
+         'LGBMRegressor, list without the column']
+)
+def test_predict_and_calculate_metrics_one_step_ahead_multiseries_equivalence_backtesting_category_exog_not_in_categorical_features(
+    estimator, encoding, categorical_features, fit_kwargs
+):
+    """
+    Test that the output of _predict_and_calculate_metrics_one_step_ahead_multiseries
+    is equivalent to the output of backtesting_forecaster_multiseries when steps=1
+    and refit=False, with an exogenous variable of dtype category that is not
+    included in `categorical_features` and whose values (10, 20, 30) are not its
+    codes (0, 1, 2). The estimator receives its values in the one-step-ahead
+    validation, as in `fit` and `predict`, also when the user configures the
+    column as categorical on the estimator.
+    """
+    n = len(series_wide_dt_item_sales)
+    np.random.seed(42)
+    exog_cat = pd.DataFrame(
+        {
+            'exog_num': np.random.rand(n),
+            'exog_cat': pd.Categorical(np.random.choice([10, 20, 30], size=n)),
+            'exog_cat_2': pd.Categorical(np.random.choice([1, 0], size=n)),
+        },
+        index=series_wide_dt_item_sales.index
+    )
+
+    forecaster = ForecasterRecursiveMultiSeries(
+                     estimator            = estimator,
+                     lags                 = 5,
+                     encoding             = encoding,
+                     transformer_series   = StandardScaler(),
+                     categorical_features = categorical_features,
+                     fit_kwargs           = fit_kwargs
+                 )
+
+    initial_train_size = 927
+    metrics = ['mean_absolute_error']
+    levels = ['item_1', 'item_2', 'item_3']
+    series = series_dict_dt_item_sales
+
+    cv = TimeSeriesFold(
+             initial_train_size = initial_train_size,
+             steps              = 1,
+             refit              = False,
+         )
+
+    metrics_backtesting, pred_backtesting = backtesting_forecaster_multiseries(
+        series=series,
+        exog=exog_cat,
+        forecaster=forecaster,
+        cv=cv,
+        metric=metrics,
+        levels=levels,
+        add_aggregated_metric=True,
+        show_progress=False,
+        suppress_warnings=True
+    )
+    pred_backtesting = (
+        pred_backtesting
+        .pivot(columns='level', values='pred')
+        .rename_axis(None, axis=0)
+        .rename_axis(None, axis=1)
+        .asfreq('D')
+    )
+
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore', category=DataTypeWarning)
+        (
+            X_train,
+            y_train,
+            X_test,
+            y_test,
+            X_train_encoding,
+            X_test_encoding,
+            sample_weight,
+            fit_kwargs_split
+        ) = forecaster._train_test_split_one_step_ahead(
+                series             = series,
+                exog               = exog_cat,
+                initial_train_size = initial_train_size,
+            )
+
+    metrics_one_step_ahead, pred_one_step_ahead = _predict_and_calculate_metrics_one_step_ahead_multiseries(
+        forecaster=forecaster,
+        series=series,
+        X_train=X_train,
+        y_train=y_train,
+        X_test=X_test,
+        y_test=y_test,
+        X_train_encoding=X_train_encoding,
+        X_test_encoding=X_test_encoding,
+        levels=levels,
+        metrics=metrics,
+        add_aggregated_metric=True,
+        sample_weight=sample_weight,
+        fit_kwargs=fit_kwargs_split
+    )
+
+    pd.testing.assert_frame_equal(metrics_one_step_ahead, metrics_backtesting)
+    pd.testing.assert_frame_equal(pred_one_step_ahead, pred_backtesting, check_dtype=False)

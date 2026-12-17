@@ -1,5 +1,7 @@
 # 06. Moirai-2 (uni2ts)
 
+> **Triaje del 2026-12-09** ([TRIAJE.md](TRIAJE.md), sección 6): `uni2ts` sigue en 2.0.0. La parte de instalación de MOI-P1 la hizo #1500 con otra receta (numpy 2), así que MOI-P1 y D15 hay que reformularlas; el helper de `stacklevel` de MOI-P6 ya existe. MOI-P2 solapa con la fila FOUND-moirai-context-length del roadmap (es el mismo arreglo), y MOI-P6 y MOI-V1, con MAINT-warnings-stacklevel. Este plan no se ha reescrito: describe `0.27.x` en `d9b8f4f` y los backends del 2026-11-06.
+
 - **Rama propuesta**: `fix/moirai-alignment`, creada desde `origin/0.27.x`.
 - **Prioridad**: media (MOI-P1 media; MOI-P2, MOI-P3, MOI-P4, MOI-P6 y MOI-V1 baja).
 - **Adaptadores afectados**: `MoiraiAdapter`. El arreglo compartido de `stacklevel` (MOI-V1: `_warn_if_non_commercial` y `_resolve_torch_device`) está en `02_common.md`, sección 3.5; aquí solo se quita el `stacklevel=7` propio de Moirai.
@@ -66,7 +68,7 @@ Checkpoints en el Hub [probado]:
 - `~/.venvs/fm-review-moirai`: Python 3.12.3, skforecast 0.27.0 editable, uni2ts 2.0.0, torch 2.4.1+cpu, numpy 1.26.4, scipy 1.17.1, pandas 2.3.3, huggingface_hub 2.4.0, gluonts 0.14.3.
 - Máquina: CPU x86_64 con 4 núcleos, sin GPU.
 - Resultados: contrato 5 passed; smoke 5 passed y 1 skipped; unitarios de `test_MoiraiAdapter.py` 36 passed; `test_device_handling.py -k moirai` 12 passed.
-- Evidencia: `evidence/moirai/verification/rerun_tests.log`, `evidence/moirai/requirements-freeze.txt`, `evidence/moirai/env.log`.
+- Evidencia: `evidence/moirai/verification/rerun_tests.log`, `evidence/moirai/requirements-freeze.txt` (borrado en `a1a837b4a`), `evidence/moirai/env.log`.
 
 **Antes de empezar.** Este plan puede quedar desfasado. Comprueba primero si hay versiones o checkpoints nuevos (desde la raíz del repositorio):
 
@@ -79,7 +81,7 @@ gh pr view 216 --repo SalesforceAIResearch/uni2ts --json state,mergedAt
 gh pr view 256 --repo SalesforceAIResearch/uni2ts --json state,mergedAt
 ```
 
-Recrea el entorno de la revisión (`evidence/README.md`). El script reescribe `evidence/moirai/requirements-freeze.txt`: si no quieres cambiar la evidencia, restaura ese fichero después con `git checkout`.
+Recrea el entorno de la revisión (`evidence/README.md`). El script escribe `evidence/moirai/pip-freeze.log`, que git ignora: la evidencia del repositorio no cambia.
 
 ```bash
 UV_OVERRIDE=dev/foundation_adapters_review/evidence/moirai/overrides.txt \
@@ -124,7 +126,7 @@ Fuente: sección 3.6 de `evidence/diagnosis_report.md` y `evidence/moirai/verifi
   - Así incumple los requisitos de skforecast; `pip check` lo reporta. Una predicción básica con Moirai funciona igualmente.
   - Con uv, skforecast en la misma resolución y el override, se eligen gluonts 0.14.3 (`pandas<3`) y pandas 2.3.3.
   - Las docs (SKILL.md línea 58, celda 11 de la guía) dicen solo `pip install uni2ts` y no mencionan el conflicto ni la limitación a Python <= 3.12.
-  - Evidencia: `evidence/moirai/pip_user_path.log`, `evidence/moirai/verification/pip_dry_run.log`, `evidence/moirai/requirements-freeze.txt`.
+  - Evidencia: `evidence/moirai/pip_user_path.log`, `evidence/moirai/verification/pip_dry_run.log`, `evidence/moirai/requirements-freeze.txt` (borrado en `a1a837b4a`).
 - **MOI-F5 (corregido)** [probado] De Moirai-2, Salesforce solo publica `Salesforce/moirai-2.0-R-small`: pesos sin cambios desde 2025-08-06, y después solo commits de README (2025-08-11, 2026-01-16, 2026-01-29).
   - `-base` y `-large` dan 404, pero el docstring de `MoiraiAdapter` dice `Salesforce/moirai-2.0-R-{small,base,large}` (aprox. línea 1714 en d9b8f4f).
   - `_resolve_adapter` acepta cualquier id que empiece por el prefijo `Salesforce/moirai-2` (entrada `"Salesforce/moirai-2"` de `_ADAPTER_REGISTRY`), no solo `moirai-2.0-R-*`.

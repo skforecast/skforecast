@@ -1,6 +1,7 @@
 # Unit test grid_search_forecaster_multiseries
 # ==============================================================================
 import re
+import warnings
 import pytest
 from unittest.mock import patch
 from joblib import Parallel, cpu_count
@@ -12,9 +13,10 @@ import pandas as pd
 from copy import deepcopy
 from sklearn.linear_model import Ridge
 from lightgbm import LGBMRegressor
-from skforecast.recursive import ForecasterRecursiveMultiSeries
+from xgboost import XGBRegressor
+from skforecast.recursive import ForecasterRecursive, ForecasterRecursiveMultiSeries
 from skforecast.direct import ForecasterDirectMultiVariate
-from skforecast.preprocessing import reshape_series_wide_to_long
+from skforecast.preprocessing import RollingFeatures, reshape_series_wide_to_long
 from skforecast.model_selection import grid_search_forecaster_multiseries
 from skforecast.model_selection._split import TimeSeriesFold, OneStepAheadFold
 from sklearn.preprocessing import StandardScaler
@@ -36,10 +38,35 @@ from ..fixtures_model_selection_multiseries import (
     exog_long_dt_item_sales,
     exog_dict_nans
 )
+from ..fixtures_model_selection import y_cat_effect, exog_cat_effect
 
 from tqdm import tqdm
 from functools import partialmethod
 tqdm.__init__ = partialmethod(tqdm.__init__, disable=True)  # hide progress bar
+
+
+def test_grid_search_forecaster_multiseries_TypeError_when_forecaster_not_accepted():
+    """
+    Test TypeError is raised before the search when the forecaster is not
+    accepted by grid_search_forecaster_multiseries, naming the function to
+    use. Before, the error of each candidate was skipped and the results were
+    empty.
+    """
+    forecaster = ForecasterRecursive(estimator=Ridge(), lags=3)
+    cv = TimeSeriesFold(steps=3, initial_train_size=len(series_wide_range) - 12)
+
+    err_msg = re.escape(
+        "`grid_search_forecaster_multiseries` does not accept a "
+        "`ForecasterRecursive`. Use `grid_search_forecaster` instead."
+    )
+    with pytest.raises(TypeError, match=err_msg):
+        grid_search_forecaster_multiseries(
+            forecaster = forecaster,
+            series     = series_wide_range,
+            cv         = cv,
+            param_grid = {'alpha': [0.1, 1]},
+            metric     = 'mean_absolute_error'
+        )
 
 
 def test_output_grid_search_forecaster_multiseries_ForecasterRecursiveMultiSeries_with_mocked():
@@ -245,6 +272,63 @@ def test_output_grid_search_forecaster_multiseries_ForecasterDirectMultiVariate_
         'alpha': np.array([0.01, 0.1, 1., 1., 0.1, 0.01])
         },
         index = pd.Index([0, 1, 2, 3, 4, 5], dtype='int64')
+    )
+
+    pd.testing.assert_frame_equal(results, expected_results)
+
+
+def test_output_grid_search_forecaster_multiseries_ForecasterDirectMultiVariate_lags_dict_with_None_and_window_features():
+    """
+    Test output of grid_search_forecaster_multiseries in ForecasterDirectMultiVariate
+    when `window_features` are used and `lags_grid` has dicts with None for one
+    series, the level ('l2': None) or another series ('l1': None). All the
+    candidates are evaluated, none is discarded.
+    """
+    forecaster = ForecasterDirectMultiVariate(
+                     estimator          = Ridge(random_state=123),
+                     level              = 'l1',
+                     lags               = 2,
+                     window_features    = RollingFeatures(stats=['mean'], window_sizes=3),
+                     steps              = 3,
+                     transformer_series = None
+                 )
+    cv = TimeSeriesFold(
+            initial_train_size = len(series_wide_range) - 12,
+            steps              = 3,
+            refit              = False,
+            fixed_train_size   = False
+         )
+    lags_grid = [{'l1': 2, 'l2': None}, {'l1': None, 'l2': 2}, 2]
+    param_grid = {'alpha': [0.1]}
+
+    results = grid_search_forecaster_multiseries(
+                  forecaster    = forecaster,
+                  series        = series_wide_range,
+                  param_grid    = param_grid,
+                  cv            = cv,
+                  metric        = 'mean_absolute_error',
+                  lags_grid     = lags_grid,
+                  return_best   = False,
+                  verbose       = False,
+                  show_progress = False
+              )
+
+    expected_results = pd.DataFrame({
+        'levels': [['l1'], ['l1'], ['l1']],
+        'lags': [{'l1': np.array([1, 2]), 'l2': None},
+                 np.array([1, 2]),
+                 {'l1': None, 'l2': np.array([1, 2])}],
+        'lags_label': [{'l1': np.array([1, 2]), 'l2': None},
+                       np.array([1, 2]),
+                       {'l1': None, 'l2': np.array([1, 2])}],
+        'params': [{'alpha': 0.1}, {'alpha': 0.1}, {'alpha': 0.1}],
+        'mean_absolute_error': np.array(
+            [0.20149162419120667, 0.20954569170951107, 0.21219224327402056]
+        ),
+        'n_evaluated': [12] * 3,
+        'alpha': np.array([0.1, 0.1, 0.1])
+        },
+        index = pd.Index([0, 1, 2], dtype='int64')
     )
 
     pd.testing.assert_frame_equal(results, expected_results)
@@ -507,6 +591,137 @@ def test_output_grid_search_forecaster_multiseries_ForecasterDirectMultiVariate_
             "alpha": [10.0, 0.1, 1.0, 0.1, 1.0, 10.0],
         },
         index=pd.RangeIndex(start=0, stop=6, step=1),
+    )
+
+    pd.testing.assert_frame_equal(results, expected_results)
+
+
+@pytest.mark.parametrize(
+    "estimator, expected_metric",
+    [
+        (
+            XGBRegressor(n_estimators=10, max_depth=2, random_state=123, verbosity=0),
+            [0.2673461097555846, 1.8144019420146484]
+        ),
+        (
+            HistGradientBoostingRegressor(
+                max_iter=10, max_depth=2, min_samples_leaf=3, random_state=123
+            ),
+            [1.7525082708447246, 3.1045279207624294]
+        ),
+    ],
+    ids=['XGBRegressor', 'HistGradientBoostingRegressor']
+)
+def test_output_grid_search_forecaster_multiseries_one_step_ahead_ForecasterDirectMultiVariate_categorical_set_params(
+    estimator, expected_metric
+):
+    """
+    Test output of grid_search_forecaster_multiseries with OneStepAheadFold and
+    a ForecasterDirectMultiVariate whose estimator configures the categorical
+    features with `set_params` (XGBoost and HistGradientBoosting). The
+    `set_params` of each candidate replaces the estimators of the forecaster
+    with clones, and the categorical configuration of the split must be
+    restored, otherwise the categorical feature is evaluated as numeric. The
+    expected metrics are the ones of `backtesting_forecaster_multiseries` with
+    `steps=1` and `refit=False` (up to 1e-7 with XGBoost).
+    """
+    series = pd.DataFrame(
+        {'l1': y_cat_effect.to_numpy(), 'l2': y_cat_effect.to_numpy()[::-1]},
+        index=y_cat_effect.index
+    )
+    forecaster = ForecasterDirectMultiVariate(
+        estimator=estimator, level='l1', lags=3, steps=1
+    )
+    cv = OneStepAheadFold(initial_train_size=40)
+
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore')
+        results = grid_search_forecaster_multiseries(
+            forecaster    = forecaster,
+            series        = series,
+            exog          = exog_cat_effect,
+            cv            = cv,
+            param_grid    = {'learning_rate': [0.1, 0.3]},
+            metric        = 'mean_absolute_error',
+            return_best   = False,
+            verbose       = False,
+            show_progress = False
+        )
+
+    expected_results = pd.DataFrame(
+        {
+            "levels": [['l1'], ['l1']],
+            "lags": [[1, 2, 3], [1, 2, 3]],
+            "lags_label": [[1, 2, 3], [1, 2, 3]],
+            "params": [{'learning_rate': 0.3}, {'learning_rate': 0.1}],
+            "mean_absolute_error": np.array(expected_metric),
+            "n_evaluated": [20, 20],
+            "learning_rate": np.array([0.3, 0.1]),
+        },
+        index=pd.RangeIndex(start=0, stop=2, step=1),
+    )
+
+    pd.testing.assert_frame_equal(results, expected_results)
+
+
+def test_output_grid_search_forecaster_multiseries_one_step_ahead_categorical_params_of_estimator_in_param_grid():
+    """
+    Test output of grid_search_forecaster_multiseries with OneStepAheadFold
+    when the forecaster has `categorical_features=None` and `param_grid`
+    includes the categorical parameter of the estimator (`categorical_features`
+    of HistGradientBoosting). The forecaster configures nothing, so each
+    candidate must be evaluated with its own value. The expected metrics are
+    the ones of `backtesting_forecaster_multiseries` with `steps=1` and
+    `refit=False`.
+    """
+    series = pd.DataFrame(
+        {'l1': y_cat_effect.to_numpy(), 'l2': y_cat_effect.to_numpy()[::-1]},
+        index=y_cat_effect.index
+    )
+    exog_codes = (
+        exog_cat_effect['exog_cat'].cat.codes.astype(float).to_frame('exog_codes')
+    )
+    forecaster = ForecasterDirectMultiVariate(
+        estimator            = HistGradientBoostingRegressor(
+                                   max_iter=10, max_depth=2, min_samples_leaf=3,
+                                   learning_rate=0.3, random_state=123
+                               ),
+        level                = 'l1',
+        lags                 = 3,
+        steps                = 1,
+        categorical_features = None
+    )
+    cv = OneStepAheadFold(initial_train_size=40)
+
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore')
+        results = grid_search_forecaster_multiseries(
+            forecaster    = forecaster,
+            series        = series,
+            exog          = exog_codes,
+            cv            = cv,
+            param_grid    = {'categorical_features': [None, [6]]},
+            metric        = 'mean_absolute_error',
+            return_best   = False,
+            verbose       = False,
+            show_progress = False
+        )
+
+    expected_results = pd.DataFrame(
+        {
+            "levels": [['l1'], ['l1']],
+            "lags": [[1, 2, 3], [1, 2, 3]],
+            "lags_label": [[1, 2, 3], [1, 2, 3]],
+            "params": [
+                {'categorical_features': [6]}, {'categorical_features': None}
+            ],
+            "mean_absolute_error": np.array(
+                [1.7525082708447246, 2.104037750474501]
+            ),
+            "n_evaluated": [20, 20],
+            "categorical_features": [[6], None],
+        },
+        index=pd.RangeIndex(start=0, stop=2, step=1),
     )
 
     pd.testing.assert_frame_equal(results, expected_results)
@@ -944,11 +1159,12 @@ def test_grid_search_forecaster_multiseries_when_exog_has_NaN_in_test_fold_and_e
      (HistGradientBoostingRegressor(max_iter=5), True, 'auto', max(1, cpu_count() - 1)),
      (HistGradientBoostingRegressor(max_iter=5), False, 'auto', max(1, cpu_count() - 1)),
      (DecisionTreeRegressor(max_depth=2), False, 'auto', 1),
-     (HistGradientBoostingRegressor(max_iter=5), True, 2, 2)],
+     (HistGradientBoostingRegressor(max_iter=5), True, 2, 2),
+     (HistGradientBoostingRegressor(max_iter=5), True, 10, 10)],
     ids=[
         'auto, Ridge', 'auto, HistGradientBoostingRegressor',
         'auto, HistGradientBoostingRegressor, no refit',
-        'auto, DecisionTreeRegressor, no refit', 'int'
+        'auto, DecisionTreeRegressor, no refit', 'int', 'int above folds'
     ]
 )
 def test_grid_search_forecaster_multiseries_n_jobs_auto_resolved_with_the_rules_of_each_candidate(
@@ -959,8 +1175,9 @@ def test_grid_search_forecaster_multiseries_n_jobs_auto_resolved_with_the_rules_
     `select_n_jobs_backtesting` for each candidate and passes the integer to
     `backtesting_forecaster_multiseries`, so the work threshold of a single backtesting does not
     reduce it. Without refit, the rules give one job, except with
-    `HistGradientBoostingRegressor`. `Parallel` is mocked with a
-    sequential one, so no workers are started.
+    `HistGradientBoostingRegressor`. The backtesting starts at most one job
+    per fold (4). `Parallel` is mocked with a sequential one, so no workers
+    are started.
     """
     forecaster = ForecasterRecursiveMultiSeries(estimator=estimator, lags=3)
     cv = TimeSeriesFold(
@@ -995,4 +1212,4 @@ def test_grid_search_forecaster_multiseries_n_jobs_auto_resolved_with_the_rules_
     for call in mock_backtesting.call_args_list:
         assert call.kwargs['n_jobs'] == expected_n_jobs
     for call in mock_parallel.call_args_list:
-        assert call.kwargs == {'n_jobs': expected_n_jobs}
+        assert call.kwargs == {'n_jobs': min(expected_n_jobs, 4)}

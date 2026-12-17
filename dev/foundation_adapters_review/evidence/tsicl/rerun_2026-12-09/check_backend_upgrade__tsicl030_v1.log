@@ -1,0 +1,18 @@
+tsicl=0.3.0 checkpoint=tsicl-v1.ckpt torch=2.9.1+cpu numpy=2.3.5 python=3.12.3
+  smooth_no_exog: first row [34.6114, 35.2894, 35.8102]
+  smooth_exog: first row [34.7984, 35.2573, 35.6369]
+  nan_in_context: first row [34.5258, 35.2069, 35.7388]
+  counts: first row [2.0, 5.0, 8.0]
+  signed: first row [-0.2349, 0.0851, 0.4065]
+  ragged_a: first row [34.6114, 35.2894, 35.8102]
+  ragged_b: first row [-0.2498, 0.0871, 0.4122]
+  counts forecast is integer-valued: True | min: 1.0
+
+== options of tsicl >= 0.3.0 that the adapter leaves at their default
+  TSICL.inference=fast options={'precision': 'fp32', 'compile': False, 'token_budget': 'auto', 'group_ragged': True, 'nan_fill': 'duplicates', 'cov_repair': False}
+  max_context_length=4096 max_target_length=672 past-only covariates kept (_cov_rows)=False
+  smooth: tta='lite' (default) vs tta='none' max_abs_diff=0.000e+00 | integer-valued lite=False none=False | min lite=23.6015 none=23.6015
+  counts: tta='lite' (default) vs tta='none' max_abs_diff=4.967e-01 | integer-valued lite=True none=False | min lite=1.0000 none=0.9096
+  signed: tta='lite' (default) vs tta='none' max_abs_diff=0.000e+00 | integer-valued lite=False none=False | min lite=-1.2898 none=-1.2898
+  smooth: inference='fast' (default) vs 'legacy', tta='none', one series, CPU: max_abs_diff=0.000e+00
+  nan_in_context: inference='fast' (default) vs 'legacy', tta='none', one series, CPU: max_abs_diff=2.095e-01

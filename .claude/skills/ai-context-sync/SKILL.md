@@ -26,7 +26,7 @@ Check signatures, defaults, return values (number and order of unpacked values),
 | A forecasting workflow | `skills/<name>/SKILL.md` and its `references/` |
 | Short index for LLMs | `llms.txt` (root) |
 | New public export | Import line in `tools/ai/llms-base.txt` (the `--check` run compares it with each subpackage `__init__.py`) |
-| New user-facing skill | `skills/<name>/SKILL.md` and `SKILL_ORDER` in the generator (body at or below 500 lines) |
+| New user-facing skill | `skills/<name>/SKILL.md` and `SKILL_ORDER` in the generator (body at or below 500 lines and 6500 tokens, references at or below 5500 tokens: `--tokens` prints the sizes) |
 
 Keep the user-facing skills about using skforecast. Contributor workflows belong in `.claude/skills/`, which the generator ignores.
 
@@ -37,7 +37,7 @@ python tools/ai/generate_ai_context_files.py
 python tools/ai/generate_ai_context_files.py --check
 ```
 
-`--check` validates frontmatter, versions, exports, Python snippets and freshness, but not whether examples in the sources still match the code. Review the diff of `llms-full.txt` to confirm the examples you touched read correctly.
+`--check` validates frontmatter, sizes, versions, exports, Python snippets and freshness, but not whether examples in the sources still match the code. Review the diff of `llms-full.txt` to confirm the examples you touched read correctly.
 
 ## 4. Report
 

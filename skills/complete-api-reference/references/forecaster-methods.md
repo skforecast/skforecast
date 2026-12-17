@@ -10,7 +10,7 @@ Method signatures for every skforecast forecaster, plus the availability matrix.
 - predict_quantiles()
 - predict_dist()
 - set_out_sample_residuals()
-- set_params() and set_lags()
+- set_params(), set_lags() and set_model()
 - Method availability matrix
 
 ## Forecaster Methods: fit()
@@ -271,6 +271,9 @@ forecaster.predict_interval(
     random_state=None,                  # Any, ignored (API compatibility)
 ) -> pd.DataFrame
 
+# ForecasterFoundation: see predict() above (the interval comes from the quantiles
+# of the model, without bootstrapping or conformal arguments)
+
 # ForecasterRecursiveClassifier: No predict_interval(). Use predict_proba() instead.
 ```
 
@@ -330,6 +333,9 @@ forecaster.predict_quantiles(
     suppress_warnings=False,            # bool
     levels=None,                        # Any, ignored (API compatibility)
 ) -> pd.DataFrame
+
+# ForecasterFoundation: see predict() above (the quantiles come from the model,
+# without bootstrapping arguments)
 
 # NOT available in: ForecasterRecursiveClassifier, ForecasterStats,
 #                    ForecasterEquivalentDate, ForecasterRnn
@@ -392,8 +398,8 @@ forecaster.predict_dist(
     levels=None,                        # Any, ignored (API compatibility)
 ) -> pd.DataFrame
 
-# NOT available in: ForecasterRecursiveClassifier, ForecasterStats,
-#                    ForecasterEquivalentDate, ForecasterRnn
+# NOT available in: ForecasterFoundation, ForecasterRecursiveClassifier,
+#                    ForecasterStats, ForecasterEquivalentDate, ForecasterRnn
 ```
 
 ## Forecaster Methods: set_out_sample_residuals()
@@ -423,38 +429,52 @@ forecaster.set_out_sample_residuals(
     random_state=123         # int
 ) -> None
 
-# NOT available in: ForecasterRecursiveClassifier, ForecasterStats
+# NOT available in: ForecasterFoundation, ForecasterRecursiveClassifier,
+#                    ForecasterStats
 ```
 
-## Forecaster Methods: set_params() and set_lags()
+## Forecaster Methods: set_params(), set_lags() and set_model()
 
 ```python
-# set_params — available in all forecasters except ForecasterEquivalentDate
+# set_params: available in all forecasters
 forecaster.set_params(
     params                   # dict[str, object] (required)
 ) -> None
 # ForecasterStats also accepts dict[str, dict] for multiple models
+# ForecasterFoundation: sets the parameters of the adapter
+# ForecasterEquivalentDate: sets `offset`, `n_offsets` and `agg_func`
+# set_params, set_lags and set_window_features leave the forecaster not fitted:
+# call fit() again before predicting
 
-# set_lags — available in all forecasters except ForecasterStats and ForecasterEquivalentDate
+# set_lags: available in all forecasters except ForecasterFoundation,
+# ForecasterStats and ForecasterEquivalentDate
 forecaster.set_lags(
     lags=None                # int | list[int] | np.ndarray | range | None
 ) -> None
 # ForecasterDirectMultiVariate also accepts dict[str, int | list]
 # ForecasterRnn: set_lags() exists but is a no-op for API consistency
+
+# set_model: ForecasterFoundation only. Replaces the `model` of its
+# FoundationModel and keeps the parameters and the fit. Needed after loading
+# a forecaster saved with a model object in `model`, which is not saved
+forecaster.set_model(
+    model                    # object | str | pathlib.Path | None (required)
+) -> None
 ```
 
 ## Method Availability Matrix
 
-| Method | Recursive | Direct | RecursiveMultiSeries | DirectMultiVariate | Rnn | Stats | EquivalentDate | Classifier |
-|--------|:---------:|:------:|:-------------------:|:-----------------:|:---:|:-----:|:--------------:|:----------:|
-| `predict()` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `predict_interval()` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — |
-| `predict_quantiles()` | ✓ | ✓ | ✓ | ✓ | — | — | — | — |
-| `predict_dist()` | ✓ | ✓ | ✓ | ✓ | — | — | — | — |
-| `predict_proba()` | — | — | — | — | — | — | — | ✓ |
-| `set_params()` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — | ✓ |
-| `set_lags()` | ✓ | ✓ | ✓ | ✓ | ✓* | — | — | ✓ |
-| `set_out_sample_residuals()` | ✓ | ✓ | ✓ | ✓ | ✓ | — | ✓ | — |
+| Method | Recursive | Direct | RecursiveMultiSeries | DirectMultiVariate | Foundation | Rnn | Stats | EquivalentDate | Classifier |
+|--------|:---------:|:------:|:-------------------:|:-----------------:|:----------:|:---:|:-----:|:--------------:|:----------:|
+| `predict()` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `predict_interval()` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — |
+| `predict_quantiles()` | ✓ | ✓ | ✓ | ✓ | ✓ | — | — | — | — |
+| `predict_dist()` | ✓ | ✓ | ✓ | ✓ | — | — | — | — | — |
+| `predict_proba()` | — | — | — | — | — | — | — | — | ✓ |
+| `set_params()` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `set_lags()` | ✓ | ✓ | ✓ | ✓ | — | ✓* | — | — | ✓ |
+| `set_model()` | — | — | — | — | ✓ | — | — | — | — |
+| `set_out_sample_residuals()` | ✓ | ✓ | ✓ | ✓ | — | ✓ | — | ✓ | — |
 
 > ✓ = supported, — = not available, ✓* = exists but is a no-op
 

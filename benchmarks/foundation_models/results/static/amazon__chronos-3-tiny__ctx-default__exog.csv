@@ -1,0 +1,11 @@
+case,window,model,context,exog,n_series,n_test,steps,mase,sql,seconds,memory_gb
+bike_sharing_hourly,,amazon/chronos-3-tiny,default,True,1,672,24,0.4043779192901434,0.31174375649158,4.41,1.03
+vic_electricity_daily,,amazon/chronos-3-tiny,default,True,1,168,28,0.29221466724289746,0.22865486187654036,0.84,1.13
+bike_sharing_daily,,amazon/chronos-3-tiny,default,True,1,168,28,1.0834423806982543,0.8615697129638189,0.91,0.92
+bdg2_buildings_energy,,amazon/chronos-3-tiny,default,True,40,168,28,1.410121258622085,1.1307979849954244,4.64,2.79
+h2o_exog_monthly,,amazon/chronos-3-tiny,default,True,1,36,12,0.5293681721010495,0.39743313585619117,0.67,1.56
+bdg2_one_building,,amazon/chronos-3-tiny,default,True,1,168,28,1.4815575493070403,1.1973078143387872,0.69,1.56
+m5_store_daily,,amazon/chronos-3-tiny,default,True,1,168,28,0.40984705265887933,0.3233693891095807,0.61,1.49
+turbine_hourly,,amazon/chronos-3-tiny,default,True,1,672,24,3.0366091728873457,2.3475231734073456,4.28,1.59
+air_quality_pm25_hourly,,amazon/chronos-3-tiny,default,True,1,672,24,2.264586259405314,1.7962623490693475,3.38,0.78
+m5_10_stores,,amazon/chronos-3-tiny,default,True,10,168,28,0.6103515671138098,0.4813989464914674,1.3,0.94

@@ -1,7 +1,7 @@
 # Backend API used by each foundation model adapter
 # ==============================================================================
 # For every entry of `adapters.toml`, the symbols of the backend library that
-# the adapter in `skforecast/foundation/_adapters.py` imports and the arguments
+# the adapter in `skforecast/foundation/_adapters/` imports and the arguments
 # it passes to them. `test_contract.py` compares them with the signatures of
 # the installed backend, so a rename in a new release of the backend is
 # detected without downloading any weights.
@@ -9,8 +9,8 @@
 # Update this file whenever an adapter changes how it calls its backend. To
 # list the calls of the adapters:
 #
-#     grep -n "self._model\.\|self._pipeline\.\|self._forecast_obj\." \
-#         skforecast/foundation/_adapters.py
+#     grep -rn "self._model\.\|self._forecast_obj\." \
+#         skforecast/foundation/_adapters/
 #
 # Keys of each call:
 #
@@ -40,6 +40,21 @@ BACKEND_CONTRACTS = {
             "target": "chronos:Chronos2Pipeline.predict_quantiles",
             "kwargs": ["inputs", "prediction_length", "quantile_levels"],
             "weak_kwargs": ["cross_learning"],
+        },
+    ],
+    "chronos3": [
+        {"target": "chronos:BaseChronosPipeline.from_pretrained"},
+        # `BaseChronosPipeline.from_pretrained` returns a `Chronos3Pipeline` for
+        # the registered checkpoints. Its `predict_quantiles` forwards the
+        # keyword arguments it does not declare to `predict`.
+        {
+            "target": "chronos:Chronos3Pipeline.predict_quantiles",
+            "kwargs": ["inputs", "prediction_length", "quantile_levels"],
+            "weak_kwargs": ["cross_learning"],
+        },
+        {
+            "target": "chronos:Chronos3Pipeline.predict",
+            "kwargs": ["cross_learning"],
         },
     ],
     "timesfm25": [
@@ -110,6 +125,12 @@ BACKEND_CONTRACTS = {
             "target": "tabicl.forecast:TabICLForecaster.predict_df",
             "kwargs": ["context_df", "future_df", "quantiles"],
         },
+        # `TabICLForecaster` forwards `tabicl_config` to `TabICLRegressor`, where
+        # the adapter puts the checkpoint file passed in `model`.
+        {
+            "target": "tabicl:TabICLRegressor",
+            "kwargs": ["model_path", "allow_auto_download"],
+        },
     ],
     "tabpfn": [
         {"target": "tabpfn_time_series:TabPFNMode.LOCAL"},
@@ -128,6 +149,9 @@ BACKEND_CONTRACTS = {
             "target": "tabpfn_time_series:TabPFNTSPipeline.predict_df",
             "kwargs": ["context_df", "future_df", "quantiles"],
         },
+        # `TabPFNTSPipeline` forwards `tabpfn_model_config` to `TabPFNRegressor`,
+        # where the adapter puts the checkpoint file passed in `model`.
+        {"target": "tabpfn:TabPFNRegressor", "kwargs": ["model_path"]},
     ],
     "t0": [
         {"target": "t0:T0Forecaster.from_pretrained"},
@@ -145,7 +169,10 @@ BACKEND_CONTRACTS = {
         },
     ],
     "nori": [
-        {"target": "synthefy_nori:NoriRegressor", "kwargs": ["model"]},
+        {
+            "target": "synthefy_nori:NoriRegressor",
+            "kwargs": ["model", "model_path"],
+        },
         {"target": "synthefy_nori:NoriRegressor.fit", "n_positional": 2},
         {
             "target": "synthefy_nori:NoriRegressor.predict",
@@ -156,7 +183,13 @@ BACKEND_CONTRACTS = {
     "tsicl": [
         {
             "target": "tsicl:TSICL",
-            "kwargs": ["checkpoint_version", "allow_auto_download"],
+            "kwargs": [
+                "checkpoint_version",
+                "allow_auto_download",
+                "precision",
+                "model_path",
+                "hf_repo_id",
+            ],
         },
         {
             "target": "tsicl:TSICL.forecast",
@@ -200,6 +233,48 @@ BACKEND_CONTRACTS = {
             "target": "tirex2:ForecastModel.forecast",
             "n_positional": 1,
             "kwargs": ["prediction_length", "output_type"],
+        },
+    ],
+    "timeh2o": [
+        {
+            "target": "h2ofm:TimeH2O.from_pretrained",
+            "n_positional": 1,
+            "kwargs": ["device", "batch_size"],
+        },
+        {
+            "target": "h2ofm:TimeH2O.forecast_many",
+            "n_positional": 1,
+            "kwargs": ["horizon", "future_covariates", "quantile_levels"],
+        },
+        # The adapter reads `config.variate_attention` in every `predict` call.
+        {"target": "h2ofm:TimeH2O.config"},
+        {"target": "h2ofm.timeh2o:Forecast", "kwargs": ["quantiles"]},
+    ],
+    "chakrats": [
+        {
+            "target": "yhatmodels:ChakraTS.from_pretrained",
+            "n_positional": 1,
+            "kwargs": ["device"],
+        },
+        {
+            "target": "yhatmodels:ChakraTS.forecast",
+            "n_positional": 1,
+            "kwargs": ["h", "quantiles", "past", "known"],
+        },
+    ],
+    "ciproto": [
+        {
+            "target": "continuousintelligence:load_model",
+            "n_positional": 1,
+            "kwargs": ["device", "revision", "tta_overrides"],
+        },
+        {"target": "continuousintelligence:Forecaster.quantiles"},
+        {
+            "target": "continuousintelligence:Forecaster.forecast",
+            "kwargs": [
+                "history", "horizon", "past_covariates", "future_covariates",
+                "categorical_past", "categorical_future", "timestamps", "freq",
+            ],
         },
     ],
 }

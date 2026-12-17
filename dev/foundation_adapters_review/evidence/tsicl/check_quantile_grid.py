@@ -1,4 +1,4 @@
-# Check whether every level of `TSICLAdapter.SUPPORTED_QUANTILES` is accepted by
+# Check whether every level of `TSICLAdapter.supported_quantiles` is accepted by
 # the backend, both directly (`TSICL._get_quantile_indices`) and through
 # FoundationModel.predict.
 #
@@ -21,7 +21,7 @@ print(
     f"torch={torch.__version__} numpy={np.__version__} skforecast={version('skforecast')}"
 )
 
-levels = TSICLAdapter.SUPPORTED_QUANTILES
+levels = TSICLAdapter.supported_quantiles
 model = FoundationModel("taharnbl/TS-ICL", context_length=128, device="cpu")
 model.adapter._load_model()
 backend = model.adapter._model
@@ -32,7 +32,7 @@ for level in levels:
         backend._get_quantile_indices([level])
     except ValueError:
         rejected_direct.append(level)
-print(f"levels in SUPPORTED_QUANTILES: {len(levels)}")
+print(f"levels in supported_quantiles: {len(levels)}")
 print(f"rejected by TSICL._get_quantile_indices: {len(rejected_direct)} -> {rejected_direct}")
 
 rng = np.random.default_rng(0)

@@ -283,12 +283,17 @@ def main() -> int:
     # Progress bars make the logs of the job unreadable.
     env["HF_HUB_DISABLE_PROGRESS_BARS"] = "1"
     env["TQDM_DISABLE"] = "1"
+    # Nobody answers a license prompt in this run: a backend that asks for one
+    # (yhatmodels) fails at once instead of waiting for a browser.
+    env["YHATMODELS_NONINTERACTIVE"] = "1"
 
     with tempfile.TemporaryDirectory(prefix="foundation_compat_") as tmp:
         work_dir = Path(tmp)
         venv_dir = work_dir / "venv"
-        bin_dir = "Scripts" if os.name == "nt" else "bin"
-        venv_python = venv_dir / bin_dir / "python"
+        if os.name == "nt":
+            venv_python = venv_dir / "Scripts" / "python.exe"
+        else:
+            venv_python = venv_dir / "bin" / "python"
 
         subprocess.run(
             ["uv", "venv", str(venv_dir), "--python", args.python], check=True

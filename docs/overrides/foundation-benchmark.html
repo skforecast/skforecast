@@ -1,0 +1,13 @@
+{#-
+  Benchmark of foundation models (docs/user_guides/foundation-models-benchmark.md).
+
+  The standard page plus the styles of its figures, loaded only here. Its
+  content is rendered by tools/docs/hooks/foundation_benchmark.py and its
+  tooltips are added by docs/javascripts/foundation-benchmark.js.
+-#}
+{% extends "main.html" %}
+
+{% block extrahead %}
+  {{ super() }}
+  <link rel="stylesheet" href="{{ 'stylesheets/foundation-benchmark.css' | url }}">
+{% endblock %}

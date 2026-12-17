@@ -1,0 +1,8 @@
+python=3.13.18 tsicl=0.3.0 checkpoint=tsicl-v2.ckpt torch=2.14.1+cu130 numpy=2.5.5 cuda=True
+  device=cpu: inference options={'precision': 'bf16', 'compile': False, 'token_budget': 'auto', 'group_ragged': True, 'nan_fill': 'duplicates', 'cov_repair': False} first row=[34.865, 35.1586, 35.5263]
+  device=cuda: inference options={'precision': 'bf16', 'compile': False, 'token_budget': 'auto', 'group_ragged': True, 'nan_fill': 'duplicates', 'cov_repair': False} first row=[34.8678, 35.1717, 35.5276]
+  cuda vs cpu: max_abs_diff=7.487e-02 (max |value| 36.28); width q0.9-q0.1 mean cpu=0.6251 cuda=0.6234
+  TSICL(precision='fp32'): inference options={'precision': 'fp32', 'compile': False, 'token_budget': 'auto', 'group_ragged': True, 'nan_fill': 'duplicates', 'cov_repair': False}
+  device=cpu: default precision vs fp32 max_abs_diff=9.730e-02
+  device=cuda: default precision vs fp32 max_abs_diff=8.013e-02
+  fp32, cuda vs cpu: max_abs_diff=2.098e-05

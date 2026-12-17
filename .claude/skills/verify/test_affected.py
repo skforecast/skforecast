@@ -6,6 +6,7 @@ Tests of affected.py (scope of the verify skill). Run them with
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -59,7 +60,9 @@ def test_classify(path, category):
          "skforecast/stats/arima/tests/test_auto_arima.py"),
         ("skforecast/experimental/_splitter.py",
          "skforecast/experimental/tests/test_splitter.py"),
-        ("skforecast/foundation/_adapters.py",
+        ("skforecast/foundation/_adapters/_chronos.py",
+         "skforecast/foundation/tests/tests_foundation_models"),
+        ("skforecast/foundation/_adapters/__init__.py",
          "skforecast/foundation/tests/tests_foundation_models"),
         ("skforecast/stats/seasonal/_differencing.py",
          "skforecast/stats/seasonal/tests/test_seasonal.py"),
@@ -128,6 +131,42 @@ def test_build_plan_checks_by_category():
     assert "execute_notebooks.py --check user_guides/backtesting.ipynb" in checks
     assert any("pyproject.toml" in note for note in plan["notes"])
     assert any("release-note" in note for note in plan["notes"])
+
+
+@pytest.mark.parametrize(
+    "path, expected",
+    [
+        ("skforecast/foundation/_adapters/_chronos.py", True),
+        ("skills/foundation-forecasting/references/adapter-chronos.md", True),
+        ("tools/docs/hooks/foundation_catalog.yml", True),
+        ("docs/user_guides/foundation-models-catalog.md", True),
+        ("docs/api/adapters/chronos.md", True),
+        ("docs/api/FoundationModel.md", True),
+        ("mkdocs.yml", True),
+        ("docs/api/ForecasterFoundation.md", False),
+        ("skills/foundation-forecasting/SKILL.md", False),
+        ("tools/docs/hooks/page_meta.yml", False),
+    ],
+)
+def test_build_plan_checks_foundation_catalog(path, expected):
+    plan = affected.build_plan([path], str(PROJECT_DIR))
+    assert any("foundation_catalog.py" in c for c in plan["checks"]) == expected
+
+
+@pytest.mark.parametrize(
+    "path, expected",
+    [
+        ("benchmarks/foundation_models/results/summary_static.csv", True),
+        ("tools/docs/hooks/foundation_benchmark.py", True),
+        ("docs/user_guides/foundation-models-benchmark.md", True),
+        ("skforecast/foundation/_adapters/_chronos.py", True),
+        ("benchmarks/foundation_models/benchmark.py", False),
+        ("docs/user_guides/foundation-forecasting-models.ipynb", False),
+    ],
+)
+def test_build_plan_checks_foundation_benchmark(path, expected):
+    plan = affected.build_plan([path], str(PROJECT_DIR))
+    assert any("foundation_benchmark.py" in c for c in plan["checks"]) == expected
 
 
 def test_build_plan_flags_shared_code():
@@ -210,6 +249,26 @@ def test_stamp_is_invalidated_by_any_change(tmp_path):
     assert affected.matching_stamp(str(tmp_path)) is not None
     (tmp_path / "a.py").write_text("a = 3\n")
     assert affected.matching_stamp(str(tmp_path)) is None
+
+
+def test_stamp_sees_an_edit_with_the_size_and_time_of_the_index(tmp_path):
+    # A tracked file rewritten with the size and the modification time that the
+    # index has for it: git only reads it again while the index is not newer
+    # than the file, so the copy of the index must keep its modification time.
+    past = int(time.time()) - 60
+    (tmp_path / "a.py").write_text("a = 1\n")
+    os.utime(tmp_path / "a.py", (past, past))
+    git(["init", "-q", "-b", "main"], tmp_path)
+    git(["config", "core.trustctime", "false"], tmp_path)  # utime cannot set it
+    git(["add", "."], tmp_path)
+    git(["commit", "-q", "-m", "base"], tmp_path)
+    os.utime(tmp_path / ".git" / "index", (past, past))
+    assert affected.write_stamp(str(tmp_path)) is not None
+
+    (tmp_path / "a.py").write_text("a = 2\n")
+    os.utime(tmp_path / "a.py", (past, past))
+    assert affected.matching_stamp(str(tmp_path)) is None
+    assert git_status(tmp_path) == " M a.py\n"
 
 
 def test_stamp_does_not_touch_the_index(tmp_path):
@@ -362,7 +421,6 @@ def test_foundation_compat_parsers_read_the_files_of_this_repository():
     assert set(contracts) == set(adapters)
 
 
-@pytest.mark.skipif(sys.version_info < (3, 11), reason="run.py needs tomllib")
 def test_foundation_compat_command_is_accepted_by_run_py():
     # `--help` exits with 0 only after the arguments before it are accepted,
     # without creating any environment: an unknown option, level or adapter

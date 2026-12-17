@@ -1,0 +1,19 @@
+python=3.12.3 tsicl=0.3.0 torch=2.9.1+cpu numpy=2.3.5 pandas=3.0.6 skforecast=0.28.0@5ba4674da machine=AMD64 cuda=False
+
+== no_exog_quantiles
+                    level      q_0.1      q_0.5      q_0.9
+2024-01-17 16:00:00    s1  43.192360  43.918427  44.814125
+2024-01-17 16:00:00    s2  17.780064  18.298458  18.753023
+2024-01-17 17:00:00    s1  43.337311  44.361450  45.267841
+s1: shape adapter=(24, 3) direct=(24, 3) max_abs_diff=0.000e+00
+s2: shape adapter=(24, 3) direct=(24, 3) max_abs_diff=0.000e+00
+
+== exog_point
+                    level       pred
+2024-01-17 16:00:00    s1  43.898365
+2024-01-17 16:00:00    s2  18.250149
+2024-01-17 17:00:00    s1  44.511692
+s1: shape adapter=(24, 1) direct=(24, 1) max_abs_diff=0.000e+00
+s2: shape adapter=(24, 1) direct=(24, 1) max_abs_diff=0.000e+00
+
+repeat call max_abs_diff=0.000e+00

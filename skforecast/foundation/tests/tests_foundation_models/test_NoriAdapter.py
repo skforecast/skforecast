@@ -6,7 +6,7 @@ import types
 import pytest
 import numpy as np
 import pandas as pd
-from skforecast.exceptions import IgnoredArgumentWarning
+from skforecast.exceptions import MissingExogWarning
 from skforecast.foundation._adapters import NoriAdapter
 from skforecast.foundation._foundation_model import FoundationModel
 from .fixtures_adapters import (
@@ -14,10 +14,10 @@ from .fixtures_adapters import (
     exog,
     y_dict,
     y_range,
-    FakeNoriRegressor,
     prepare_fit_args,
     prepare_predict_args,
 )
+from .fixtures_nori import FakeNoriRegressor
 
 
 # ==============================================================================
@@ -343,7 +343,7 @@ def test_NoriAdapter_predict_past_only_exog_removed_by_FoundationModel(
         if exog_columns is not None else None
     )
     model.fit(series=y_range, exog=ctx_exog)
-    with pytest.warns(IgnoredArgumentWarning, match="are ignored for series"):
+    with pytest.warns(MissingExogWarning, match="They are ignored"):
         preds = model.predict(steps=5, exog=fut_exog)
 
     assert preds.shape == (5, 2)
@@ -572,3 +572,54 @@ def test_NoriAdapter_predict_ValueError_when_all_context_rows_are_nan():
         adapter.predict(
             steps=4, context=context, context_exog=None, exog=None, quantiles=None
         )
+
+
+# Tests NoriAdapter with the location of the weights in `model`
+# ==============================================================================
+@pytest.mark.parametrize("nori_config", [{"model": "nori-6m"}, {"model_path": "a.pt"}])
+def test_NoriAdapter_ValueError_when_nori_config_also_sets_the_weights(
+    tmp_path, nori_config
+):
+    """
+    Test that NoriAdapter raises a ValueError when `nori_config` sets `model`
+    or `model_path` and `model` holds the location of the weights, at
+    construction and in set_params.
+    """
+    err_msg = re.escape(
+        f"The weights are loaded from the location passed in `model` "
+        f"('my-user/my-nori'), so `nori_config` cannot also set "
+        f"{sorted(nori_config)}. Remove them from `nori_config`."
+    )
+    with pytest.raises(ValueError, match=err_msg):
+        NoriAdapter("Synthefy/Nori", model="my-user/my-nori", nori_config=nori_config)
+    adapter = NoriAdapter("Synthefy/Nori", model="my-user/my-nori")
+    with pytest.raises(ValueError, match=err_msg):
+        adapter.set_params(nori_config=nori_config)
+    assert adapter.nori_config == {}
+
+
+@pytest.mark.parametrize("location", ["file", "repository"], ids=lambda x: x)
+def test_NoriAdapter_load_model_loads_the_weights_from_the_location_passed_in_model(
+    monkeypatch, tmp_path, location
+):
+    """
+    Test that _load_model forwards a checkpoint file passed in `model` as
+    `model_path` (with `model_id` as `model`, which NoriRegressor requires),
+    and a Hugging Face repository as `model`.
+    """
+    fake_backend = types.ModuleType("synthefy_nori")
+    fake_backend.NoriRegressor = FakeNoriRegressor
+    monkeypatch.setitem(sys.modules, "synthefy_nori", fake_backend)
+    if location == "file":
+        checkpoint = tmp_path / "nori.pt"
+        checkpoint.write_bytes(b"")
+        model = str(checkpoint)
+        expected = {"model_path": model, "model": "Synthefy/Nori"}
+    else:
+        model = "my-user/my-nori"
+        expected = {"model": model}
+
+    adapter = NoriAdapter("Synthefy/Nori", model=model)
+    adapter._load_model()
+
+    assert adapter._model.init_kwargs == expected

@@ -1,0 +1,43 @@
+{#-
+  Forecaster finder (docs/quick-start/choose-a-forecaster.md).
+
+  The standard page plus the heading font of the home page and the styles of
+  the finder, loaded only here. The widget is rendered by
+  docs/javascripts/finder.js inside the #sk-finder element of the page, from
+  docs/javascripts/finder-data.json. See tools/docs/forecaster_finder/README.md.
+-#}
+{% extends "main.html" %}
+
+{% block extrahead %}
+  {{ super() }}
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700&display=swap">
+  <link rel="stylesheet" href="{{ 'stylesheets/finder.css' | url }}">
+{% endblock %}
+
+{#- The page hides the navigation sidebar to be wider: this path (Home >
+    Quick start) is the way back to its section. It uses the markup and the
+    styles of `navigation.path` of the theme, which the site does not enable;
+    its partial is not included because it shows nothing here (the home page
+    is inside a section of `nav`, so the theme does not see it as such). -#}
+{% import "partials/path-item.html" as item with context %}
+{% block container %}
+  <div class="md-content" data-md-component="content">
+    <nav class="md-path" aria-label="{{ lang.t('nav') }}">
+      <ol class="md-path__list">
+        <li class="md-path__item">
+          <a href="{{ 'index.html' | url }}" class="md-path__link"><span class="md-ellipsis">Home</span></a>
+        </li>
+        {% for nav_item in page.ancestors | reverse %}
+          {{ item.render(nav_item) }}
+        {% endfor %}
+      </ol>
+    </nav>
+    <article class="md-content__inner md-typeset">
+      {% block content %}
+        {% include "partials/content.html" %}
+      {% endblock %}
+    </article>
+  </div>
+{% endblock %}

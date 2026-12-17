@@ -1,0 +1,5 @@
+data/
+envs/
+logs/
+__pycache__/
+results/static/detail/

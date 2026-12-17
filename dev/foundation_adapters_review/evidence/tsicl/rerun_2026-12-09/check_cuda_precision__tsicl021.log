@@ -1,0 +1,4 @@
+python=3.13.18 tsicl=0.2.1 checkpoint=tsicl-v1.ckpt torch=2.14.1+cu130 numpy=2.5.5 cuda=True
+  device=cpu: inference options=n/a (tsicl < 0.3.0) first row=[34.7935, 35.2469, 35.6224]
+  device=cuda: inference options=n/a (tsicl < 0.3.0) first row=[34.7935, 35.2469, 35.6223]
+  cuda vs cpu: max_abs_diff=1.907e-05 (max |value| 36.6); width q0.9-q0.1 mean cpu=0.8577 cuda=0.8577

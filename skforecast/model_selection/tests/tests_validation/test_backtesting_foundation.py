@@ -10,6 +10,9 @@ from unittest.mock import patch
 from sklearn.linear_model import Ridge
 
 from skforecast.recursive import ForecasterRecursive
+from skforecast.foundation import ForecasterFoundation, FoundationModel
+from skforecast.foundation._adapters import ChronosAdapter
+from skforecast.foundation._adapters._timesfm import TimesFM3Adapter
 from skforecast.model_selection._split import TimeSeriesFold
 from skforecast.model_selection import backtesting_foundation
 from skforecast.exceptions import IgnoredArgumentWarning, MissingValuesWarning
@@ -17,11 +20,20 @@ from skforecast.exceptions import IgnoredArgumentWarning, MissingValuesWarning
 # Fixtures — reuse the FakePipeline-backed forecaster and series fixtures
 # from foundation tests
 from ....foundation.tests.tests_forecaster_foundation.fixtures_forecaster_foundation import (
+    FakePipeline,
+    record_pipeline_inputs,
     make_forecaster,
     y,
     series_wide,
     exog,
 )
+from ....foundation.tests.tests_foundation_models.fixtures_nori import (
+    FakeNoriRegressor,
+)
+from ....foundation.tests.tests_foundation_models.fixtures_timesfm import (
+    FakeTimesFM3Forecaster,
+)
+from ..fixtures_model_selection import predict_shifted
 
 # ---------------------------------------------------------------------------
 # Additional local fixtures
@@ -65,9 +77,8 @@ def test_backtesting_foundation_TypeError_when_wrong_forecaster_type():
         allow_incomplete_fold=True,
     )
     err_msg = re.escape(
-        "`forecaster` must be of type `ForecasterFoundation`. For all "
-        "other types of forecasters use the other functions available in "
-        "the `model_selection` module."
+        "`backtesting_foundation` does not accept a `ForecasterRecursive`. "
+        "Use `backtesting_forecaster` instead."
     )
     with pytest.raises(TypeError, match=err_msg):
         backtesting_foundation(
@@ -78,35 +89,32 @@ def test_backtesting_foundation_TypeError_when_wrong_forecaster_type():
         )
 
 
-def test_backtesting_foundation_warns_IgnoredArgumentWarning_when_quantiles_missing_median():
+@pytest.mark.parametrize(
+    "quantiles",
+    [[], ()],
+    ids=["list", "tuple"],
+)
+def test_backtesting_foundation_ValueError_when_quantiles_is_empty(quantiles):
     """
-    Test that IgnoredArgumentWarning is raised when quantiles does not
-    include 0.5 (median), because it is auto-added for metric computation.
+    Test that ValueError is raised, before any fold is predicted, when
+    `quantiles` holds no level.
     """
     forecaster = make_forecaster()
     cv = TimeSeriesFold(
         steps=3,
         initial_train_size=38,
-        refit=True,
-        fixed_train_size=False,
         verbose=False,
     )
-    with patch(
-        "skforecast.model_selection._validation.deepcopy_forecaster",
-        side_effect=deepcopy,
-    ):
-        with pytest.warns(
-            IgnoredArgumentWarning,
-            match="The median quantile",
-        ):
-            backtesting_foundation(
-                forecaster=forecaster,
-                series=y,
-                cv=cv,
-                metric="mean_absolute_error",
-                quantiles=[0.1, 0.9],
-                show_progress=False,
-            )
+    err_msg = re.escape("`quantiles` must contain at least one quantile level.")
+    with pytest.raises(ValueError, match=err_msg):
+        backtesting_foundation(
+            forecaster=forecaster,
+            series=y,
+            cv=cv,
+            metric="mean_absolute_error",
+            quantiles=quantiles,
+            show_progress=False,
+        )
 
 
 def test_backtesting_foundation_ValueError_when_quantiles_invalid():
@@ -481,11 +489,13 @@ def test_output_backtesting_foundation_single_list_of_metrics():
 # Single-series, prediction intervals and quantiles
 # ===========================================================================
 
-def test_output_backtesting_foundation_single_quantiles_auto_add_median_no_refit():
+def test_output_backtesting_foundation_single_quantiles_without_median_no_refit():
     """
     Test output columns and values for backtesting with quantiles=[0.1, 0.9].
-    The median (0.5) is auto-added. FakePipeline returns quantile level as
-    value, so q_0.1=0.1, q_0.5=0.5, q_0.9=0.9.
+    The median (0.5) is not added as a column: `pred` is the point forecast
+    of `predict` (the median for Chronos) and the metric is computed with it.
+    FakePipeline returns quantile level as value, so pred=0.5, q_0.1=0.1,
+    q_0.9=0.9.
     """
     forecaster = make_forecaster()
     cv = TimeSeriesFold(
@@ -509,14 +519,14 @@ def test_output_backtesting_foundation_single_quantiles_auto_add_median_no_refit
         )
 
     assert backtest_predictions.columns.tolist() == [
-        "level", "fold", "step", "y_true", "q_0.1", "q_0.5", "q_0.9"
+        "level", "fold", "step", "y_true", "pred", "q_0.1", "q_0.9"
     ]
     assert backtest_predictions.shape == (12, 7)
     np.testing.assert_array_almost_equal(
-        backtest_predictions["q_0.1"].values, np.full(12, 0.1)
+        backtest_predictions["pred"].values, np.full(12, 0.5)
     )
     np.testing.assert_array_almost_equal(
-        backtest_predictions["q_0.5"].values, np.full(12, 0.5)
+        backtest_predictions["q_0.1"].values, np.full(12, 0.1)
     )
     np.testing.assert_array_almost_equal(
         backtest_predictions["q_0.9"].values, np.full(12, 0.9)
@@ -528,10 +538,10 @@ def test_output_backtesting_foundation_single_quantiles_auto_add_median_no_refit
     pd.testing.assert_frame_equal(expected_metric, metric)
 
 
-def test_output_backtesting_foundation_single_quantiles_auto_add_median_refit():
+def test_output_backtesting_foundation_single_quantiles_without_median_refit():
     """
     Test output columns and values for backtesting with quantiles=[0.1, 0.9]
-    and refit=True. The median (0.5) is auto-added.
+    and refit=True. The median (0.5) is not added as a column.
     """
     forecaster = make_forecaster()
     cv = TimeSeriesFold(
@@ -555,9 +565,12 @@ def test_output_backtesting_foundation_single_quantiles_auto_add_median_refit():
         )
 
     assert backtest_predictions.columns.tolist() == [
-        "level", "fold", "step", "y_true", "q_0.1", "q_0.5", "q_0.9"
+        "level", "fold", "step", "y_true", "pred", "q_0.1", "q_0.9"
     ]
     assert backtest_predictions.shape == (12, 7)
+    np.testing.assert_array_almost_equal(
+        backtest_predictions["pred"].values, np.full(12, 0.5)
+    )
     np.testing.assert_array_almost_equal(
         backtest_predictions["q_0.1"].values, np.full(12, 0.1)
     )
@@ -569,7 +582,8 @@ def test_output_backtesting_foundation_single_quantiles_auto_add_median_refit():
 def test_output_backtesting_foundation_single_quantiles_no_refit():
     """
     Test output columns and values for backtesting with quantiles=[0.1, 0.5, 0.9].
-    FakePipeline returns quantile level as value, so q_0.1=0.1, q_0.5=0.5, q_0.9=0.9.
+    FakePipeline returns quantile level as value, so pred=0.5, q_0.1=0.1,
+    q_0.5=0.5, q_0.9=0.9.
     """
     forecaster = make_forecaster()
     cv = TimeSeriesFold(
@@ -593,9 +607,12 @@ def test_output_backtesting_foundation_single_quantiles_no_refit():
         )
 
     assert backtest_predictions.columns.tolist() == [
-        "level", "fold", "step", "y_true", "q_0.1", "q_0.5", "q_0.9"
+        "level", "fold", "step", "y_true", "pred", "q_0.1", "q_0.5", "q_0.9"
     ]
-    assert backtest_predictions.shape == (12, 7)
+    assert backtest_predictions.shape == (12, 8)
+    np.testing.assert_array_almost_equal(
+        backtest_predictions["pred"].values, np.full(12, 0.5)
+    )
     np.testing.assert_array_almost_equal(
         backtest_predictions["q_0.1"].values, np.full(12, 0.1)
     )
@@ -638,8 +655,11 @@ def test_output_backtesting_foundation_single_quantiles_refit():
         )
 
     assert backtest_predictions.columns.tolist() == [
-        "level", "fold", "step", "y_true", "q_0.1", "q_0.5", "q_0.9"
+        "level", "fold", "step", "y_true", "pred", "q_0.1", "q_0.5", "q_0.9"
     ]
+    np.testing.assert_array_almost_equal(
+        backtest_predictions["pred"].values, np.full(12, 0.5)
+    )
     np.testing.assert_array_almost_equal(
         backtest_predictions["q_0.1"].values, np.full(12, 0.1)
     )
@@ -889,11 +909,11 @@ def test_output_backtesting_foundation_multiseries_levels_filter():
 # Multi-series, intervals and quantiles
 # ===========================================================================
 
-def test_output_backtesting_foundation_multiseries_quantiles_auto_add_median():
+def test_output_backtesting_foundation_multiseries_quantiles_without_median():
     """
     Test backtesting with quantiles=[0.1, 0.9] in multi-series mode.
-    The median (0.5) is auto-added. Output DataFrame must have columns
-    level, fold, q_0.1, q_0.5, q_0.9.
+    The median (0.5) is not added. Output DataFrame must have columns
+    level, fold, step, y_true, pred, q_0.1, q_0.9.
     """
     forecaster = make_forecaster()
     cv = TimeSeriesFold(
@@ -918,9 +938,12 @@ def test_output_backtesting_foundation_multiseries_quantiles_auto_add_median():
         )
 
     assert backtest_predictions.columns.tolist() == [
-        "level", "fold", "step", "y_true", "q_0.1", "q_0.5", "q_0.9"
+        "level", "fold", "step", "y_true", "pred", "q_0.1", "q_0.9"
     ]
     assert backtest_predictions.shape == (24, 7)
+    np.testing.assert_array_almost_equal(
+        backtest_predictions["pred"].values, np.full(24, 0.5)
+    )
     np.testing.assert_array_almost_equal(
         backtest_predictions["q_0.1"].values, np.full(24, 0.1)
     )
@@ -985,7 +1008,8 @@ def test_output_backtesting_foundation_multiseries_interval_metrics_when_quantil
 def test_output_backtesting_foundation_multiseries_quantiles():
     """
     Test backtesting with quantiles=[0.1, 0.5, 0.9] in multi-series mode.
-    Output DataFrame must have columns level, fold, q_0.1, q_0.5, q_0.9.
+    Output DataFrame must have columns level, fold, step, y_true, pred,
+    q_0.1, q_0.5, q_0.9.
     """
     forecaster = make_forecaster()
     cv = TimeSeriesFold(
@@ -1010,9 +1034,9 @@ def test_output_backtesting_foundation_multiseries_quantiles():
         )
 
     assert backtest_predictions.columns.tolist() == [
-        "level", "fold", "step", "y_true", "q_0.1", "q_0.5", "q_0.9"
+        "level", "fold", "step", "y_true", "pred", "q_0.1", "q_0.5", "q_0.9"
     ]
-    assert backtest_predictions.shape == (24, 7)
+    assert backtest_predictions.shape == (24, 8)
     np.testing.assert_array_almost_equal(
         backtest_predictions["q_0.1"].values, np.full(24, 0.1)
     )
@@ -1455,6 +1479,35 @@ def test_output_backtesting_foundation_fold_skipped_when_no_levels_to_predict():
     pd.testing.assert_frame_equal(backtest_predictions, expected_predictions)
 
 
+def test_output_backtesting_foundation_level_dtype_when_fold_skipped_single_series():
+    """
+    Test that, with a single series, a skipped fold does not change the dtype
+    of the `level` column: it is the text dtype of pandas (`object` in pandas
+    2, `str` in pandas 3), as when no fold is skipped.
+    """
+    cv = TimeSeriesFold(
+        steps=3,
+        initial_train_size=38,
+        refit=False,
+        verbose=False,
+    )
+    with patch(
+        "skforecast.model_selection._validation.deepcopy_forecaster",
+        side_effect=deepcopy,
+    ):
+        _, backtest_predictions = backtesting_foundation(
+            forecaster=make_forecaster(),
+            series=series_dict_hetero["s2"],
+            cv=cv,
+            metric="mean_absolute_error",
+            verbose=False,
+            show_progress=False,
+        )
+
+    assert backtest_predictions["fold"].unique().tolist() == [0, 2, 3]
+    assert backtest_predictions["level"].dtype == pd.Series(["s2"]).dtype
+
+
 def test_output_backtesting_foundation_all_folds_skipped():
     """
     Test that, when the requested level ends before every test window, every
@@ -1504,7 +1557,8 @@ def test_output_backtesting_foundation_series_skipped_when_context_window_all_na
     20..37 and `context_length=10`, so its fold 0 context is entirely NaN),
     that it is predicted in the later folds once its context has values, and
     that a MissingValuesWarning names it, also when the fold is skipped
-    because it was the only level to predict.
+    because it was the only level to predict. The series is skipped before
+    calling `predict`, which therefore does not warn about it.
     """
     _s5_values = np.arange(100, 150, dtype=float)
     _s5_values[20:38] = np.nan
@@ -1522,7 +1576,7 @@ def test_output_backtesting_foundation_series_skipped_when_context_window_all_na
     warn_msg = re.escape(
         "  - No observed values in the context window: 's5' (folds 0)."
     )
-    with pytest.warns(MissingValuesWarning, match=warn_msg):
+    with pytest.warns(MissingValuesWarning, match=warn_msg) as record:
         metric, backtest_predictions = backtesting_foundation(
             forecaster=forecaster,
             series=series_dict_nan_context,
@@ -1533,6 +1587,10 @@ def test_output_backtesting_foundation_series_skipped_when_context_window_all_na
             show_progress=False,
         )
 
+    assert not any(
+        "have no observed values in their context" in str(w.message)
+        for w in record
+    )
     expected_metric = pd.DataFrame(
         {"levels": ["s1", "s5"], "mean_absolute_error": [43.0, 144.5]}
     )
@@ -1770,8 +1828,8 @@ def test_output_backtesting_foundation_single_step_y_true_and_n_evaluated(quanti
     """
     Test the columns `step` and `y_true` of the predictions and `n_evaluated`
     of the metrics with a single series, `gap`, overlapping folds and an
-    incomplete last fold. With `quantiles` there is no `pred`, the metrics
-    use the median `q_0.5`, and so does `n_evaluated`. The date without a
+    incomplete last fold. With `quantiles`, `pred` comes before the quantile
+    columns and the metrics, and `n_evaluated`, use it. The date without a
     true value is left out of the metrics: the metric is the one calculated
     by hand without it.
     """
@@ -1801,7 +1859,9 @@ def test_output_backtesting_foundation_single_step_y_true_and_n_evaluated(quanti
             show_progress = False,
         )
 
-    prediction_columns = ["pred"] if quantiles is None else ["q_0.1", "q_0.5", "q_0.9"]
+    prediction_columns = (
+        ["pred"] if quantiles is None else ["pred", "q_0.1", "q_0.5", "q_0.9"]
+    )
     assert backtest_predictions.columns.tolist() == [
         "level", "fold", "step", "y_true", *prediction_columns
     ]
@@ -1817,9 +1877,8 @@ def test_output_backtesting_foundation_single_step_y_true_and_n_evaluated(quanti
         ~backtest_predictions.index.duplicated(keep="last")
     ]
     predictions_metrics = predictions_metrics.loc[predictions_metrics["y_true"].notna()]
-    point_column = "pred" if quantiles is None else "q_0.5"
     expected_mae = np.mean(
-        np.abs(predictions_metrics["y_true"] - predictions_metrics[point_column])
+        np.abs(predictions_metrics["y_true"] - predictions_metrics["pred"])
     )
     assert metric.loc[0, "mean_absolute_error"] == pytest.approx(expected_mae)
 
@@ -1828,8 +1887,8 @@ def test_output_backtesting_foundation_multiseries_step_y_true_and_n_evaluated()
     """
     Test the columns `step` and `y_true` of the predictions and `n_evaluated`
     of the metrics in multi-series mode, with `gap` and a series with missing
-    values in the test set: their predictions are NaN, and `n_evaluated` is
-    the sum over the levels in the aggregated rows.
+    values in the test set: their predictions (`pred` and the quantiles) are
+    NaN, and `n_evaluated` is the sum over the levels in the aggregated rows.
     """
     series = series_wide.copy()
     series.iloc[[42, 43], 1] = np.nan
@@ -1855,7 +1914,7 @@ def test_output_backtesting_foundation_multiseries_step_y_true_and_n_evaluated()
         )
 
     assert backtest_predictions.columns.tolist() == [
-        "level", "fold", "step", "y_true", "q_0.1", "q_0.5", "q_0.9"
+        "level", "fold", "step", "y_true", "pred", "q_0.1", "q_0.5", "q_0.9"
     ]
     assert backtest_predictions["step"].min() == 3
     assert backtest_predictions["step"].max() == 6
@@ -1866,10 +1925,429 @@ def test_output_backtesting_foundation_multiseries_step_y_true_and_n_evaluated()
     np.testing.assert_array_equal(backtest_predictions["y_true"], expected_y_true)
     is_not_observed = backtest_predictions["y_true"].isna()
     assert is_not_observed.sum() == 2
-    assert backtest_predictions.loc[is_not_observed, ["q_0.1", "q_0.5", "q_0.9"]].isna().all().all()
+    assert (
+        backtest_predictions.loc[is_not_observed, ["pred", "q_0.1", "q_0.5", "q_0.9"]]
+        .isna().all().all()
+    )
 
     # 10 dates predicted per series (12 test dates, 2 of gap); 2 missing in series_2.
     assert metric.set_index("levels")["n_evaluated"].to_dict() == {
         "series_1": 10, "series_2": 8, "average": 18, "weighted_average": 18,
         "pooling": 18
     }
+
+
+def test_output_backtesting_foundation_MissingValuesWarning_when_predicted_dates_not_in_series():
+    """
+    Test that the predicted dates that are not in the series get NaN in
+    `y_true` and `step` and are left out of the metrics, with a
+    MissingValuesWarning. `predict` is patched so that the dates of the last
+    two folds are one hour later.
+    """
+    forecaster = make_forecaster()
+    cv = TimeSeriesFold(steps=3, initial_train_size=38, refit=False)
+
+    warn_msg = re.escape(
+        "The index of the series does not contain 6 of the predicted "
+        "dates (the first is 2023-09-30 01:00:00)"
+    )
+    with (
+        patch.object(
+            ForecasterFoundation, "predict",
+            predict_shifted(ForecasterFoundation.predict, start=y.index[44])
+        ),
+        patch(
+            "skforecast.model_selection._validation.deepcopy_forecaster",
+            side_effect=deepcopy,
+        ),
+    ):
+        with pytest.warns(MissingValuesWarning, match=warn_msg):
+            metric, backtest_predictions = backtesting_foundation(
+                forecaster    = forecaster,
+                series        = y,
+                cv            = cv,
+                metric        = "mean_absolute_error",
+                verbose       = False,
+                show_progress = False,
+            )
+
+    expected_metric = pd.DataFrame(
+        {"mean_absolute_error": [40.0], "n_evaluated": [6]}
+    )
+
+    pd.testing.assert_frame_equal(metric, expected_metric)
+    np.testing.assert_array_equal(
+        backtest_predictions["step"], np.array([1., 2., 3.] * 2 + [np.nan] * 6)
+    )
+    np.testing.assert_array_equal(
+        backtest_predictions["y_true"],
+        np.array([38., 39., 40., 41., 42., 43.] + [np.nan] * 6)
+    )
+
+
+# ===========================================================================
+# Columns declared in past_only_exog
+# ===========================================================================
+
+@pytest.mark.parametrize(
+    "past_only_exog, expected_future_covariates",
+    [(None, ["feat_a", "feat_b"]), ("feat_b", ["feat_a"])],
+    ids=lambda value: f"{value}",
+)
+def test_backtesting_foundation_past_only_exog_never_passed_as_future_covariate(
+    monkeypatch, past_only_exog, expected_future_covariates
+):
+    """
+    Test that, in every fold and for every series, a column declared in
+    `past_only_exog` reaches the backend as a past covariate only, while the
+    undeclared columns are also passed as future covariates. Without a
+    declaration every column is a future covariate. The exog passed by the
+    user is not modified.
+    """
+    calls = record_pipeline_inputs(monkeypatch)
+    forecaster = ForecasterFoundation(
+        estimator=FoundationModel(
+            "autogluon/chronos-2-small", context_length=24,
+            past_only_exog=past_only_exog,
+        )
+    )
+    exog_two_columns = {
+        name: series_exog.assign(feat_b=series_exog["feat_a"] * 10)
+        for name, series_exog in exog_dict.items()
+    }
+    cv = TimeSeriesFold(steps=3, initial_train_size=38, refit=False, verbose=False)
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        metric, backtest_predictions = backtesting_foundation(
+            forecaster=forecaster,
+            series=series_dict,
+            exog=exog_two_columns,
+            cv=cv,
+            metric="mean_absolute_error",
+            add_aggregated_metric=False,
+            verbose=False,
+            show_progress=False,
+        )
+
+    assert len(calls) == 4
+    for inputs in calls:
+        assert len(inputs) == 2
+        for series_input in inputs:
+            assert sorted(series_input["past_covariates"]) == ["feat_a", "feat_b"]
+            assert (
+                sorted(series_input["future_covariates"]) == expected_future_covariates
+            )
+    assert backtest_predictions.shape == (24, 5)
+    assert list(exog_two_columns["series_1"].columns) == ["feat_a", "feat_b"]
+
+
+@pytest.mark.parametrize(
+    "exog_backtesting, available_names",
+    [(exog_dict, ["feat_a"]), (None, [])],
+    ids=["exog_without_the_name", "no_exog"],
+)
+def test_backtesting_foundation_ValueError_when_past_only_exog_not_in_exog(
+    exog_backtesting, available_names
+):
+    """
+    Test that backtesting_foundation raises ValueError before predicting any
+    fold when a name declared in `past_only_exog` is not a column of the
+    exog of any series, also when no exog is passed.
+    """
+    forecaster = make_forecaster(past_only_exog="typo")
+    cv = TimeSeriesFold(steps=3, initial_train_size=38, refit=False, verbose=False)
+
+    err_msg = re.escape(
+        f"`past_only_exog` contains names that are not in the historical "
+        f"exog of any series: ['typo']. Available exog columns: "
+        f"{available_names}."
+    )
+    with pytest.raises(ValueError, match=err_msg):
+        backtesting_foundation(
+            forecaster=forecaster,
+            series=series_dict,
+            exog=exog_backtesting,
+            cv=cv,
+            metric="mean_absolute_error",
+            verbose=False,
+            show_progress=False,
+        )
+
+
+def test_output_backtesting_foundation_bool_exog_when_series_ends_inside_test_window(
+    monkeypatch
+):
+    """
+    Test backtesting_foundation with a bool exog column, a backend that only
+    accepts numeric covariates (TimesFM 3.0) and a series that ends inside a
+    test window. The future exog of that series lacks the timestamps after
+    its end, so the bool column becomes object when it is aligned to the
+    forecast horizon: it must reach the backend as numeric values, with NaN
+    in the missing timestamps.
+    """
+    received = []
+
+    class RecordingForecaster(FakeTimesFM3Forecaster):
+
+        def predict_batch(self, contexts, horizon, **kwargs):
+            received.append(kwargs["past_future_covariates"])
+            return super().predict_batch(contexts, horizon, **kwargs)
+
+    def load_model(self):
+        if self._model is None:
+            self._model = RecordingForecaster()
+
+    monkeypatch.setattr(TimesFM3Adapter, "_load_model", load_model)
+    index = pd.date_range("2020-01-01", periods=20, freq="D")
+    series = {
+        "s1": pd.Series(np.arange(20, dtype=float), index=index, name="s1"),
+        "s2": pd.Series(np.arange(17, dtype=float), index=index[:17], name="s2"),
+    }
+    exog_bool = pd.DataFrame({"promo": np.arange(20) % 2 == 0}, index=index)
+    forecaster = ForecasterFoundation(
+        estimator=FoundationModel("google/timesfm-3.0-pytorch", context_length=8)
+    )
+    cv = TimeSeriesFold(steps=4, initial_train_size=12, verbose=False)
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", MissingValuesWarning)
+        metric, backtest_predictions = backtesting_foundation(
+            forecaster=forecaster,
+            series=series,
+            exog=exog_bool,
+            cv=cv,
+            metric="mean_absolute_error",
+            verbose=False,
+            show_progress=False,
+        )
+
+    promo = [1.0, 0.0] * 6
+    expected = [
+        [promo, promo],
+        [promo, promo[:9] + [np.nan] * 3],
+    ]
+    assert len(received) == 2
+    for fold_received, fold_expected in zip(received, expected):
+        for covariates, covariates_expected in zip(fold_received, fold_expected):
+            assert covariates.dtype == np.float32
+            np.testing.assert_array_equal(
+                covariates, np.array([covariates_expected], dtype=np.float32)
+            )
+    assert backtest_predictions["level"].tolist() == ["s1", "s2"] * 8
+    assert backtest_predictions["pred"].isna().tolist() == (
+        [False] * 10 + [False, True] * 3
+    )
+    assert exog_bool["promo"].dtype == bool
+
+
+# ===========================================================================
+# Point forecast with quantiles
+# ===========================================================================
+
+@pytest.mark.parametrize(
+    "series",
+    [y, series_dict],
+    ids=["single_series", "multiseries"],
+)
+def test_output_backtesting_foundation_metric_same_with_and_without_quantiles_when_point_is_mean(
+    series
+):
+    """
+    Test that, with an adapter whose point forecast is not the 0.5 quantile
+    (Nori with the default `point_estimate='mean'`, whose fake backend
+    returns the mean of the context), `pred` and the metric are the same with
+    and without `quantiles`, and the quantile columns follow `pred`.
+    """
+    forecaster = ForecasterFoundation(estimator=FoundationModel("Synthefy/Nori"))
+    forecaster.estimator.adapter._model = FakeNoriRegressor()
+    cv = TimeSeriesFold(
+        steps=3,
+        initial_train_size=38,
+        verbose=False,
+    )
+    metric, backtest_predictions = backtesting_foundation(
+        forecaster=forecaster,
+        series=series,
+        cv=cv,
+        metric="mean_absolute_error",
+        show_progress=False,
+    )
+    metric_quantiles, backtest_predictions_quantiles = backtesting_foundation(
+        forecaster=forecaster,
+        series=series,
+        cv=cv,
+        metric="mean_absolute_error",
+        quantiles=[0.1, 0.9],
+        show_progress=False,
+    )
+
+    assert backtest_predictions_quantiles.columns.tolist() == [
+        "level", "fold", "step", "y_true", "pred", "q_0.1", "q_0.9"
+    ]
+    assert not np.allclose(backtest_predictions["pred"].to_numpy(), 0.5)
+    pd.testing.assert_frame_equal(
+        backtest_predictions_quantiles[backtest_predictions.columns],
+        backtest_predictions,
+    )
+    np.testing.assert_array_equal(
+        backtest_predictions_quantiles["q_0.1"].to_numpy(), 0.1
+    )
+    np.testing.assert_array_equal(
+        backtest_predictions_quantiles["q_0.9"].to_numpy(), 0.9
+    )
+    pd.testing.assert_frame_equal(
+        metric_quantiles.drop(columns=["coverage", "interval_width"]), metric
+    )
+
+
+@pytest.mark.parametrize(
+    "quantiles, expected_columns",
+    [
+        ([0.9, 0.1], ["q_0.9", "q_0.1"]),
+        ((0.1, 0.9), ["q_0.1", "q_0.9"]),
+    ],
+    ids=["unsorted_list", "tuple"],
+)
+def test_output_backtesting_foundation_quantiles_in_requested_order_without_median(
+    quantiles, expected_columns
+):
+    """
+    Test that the quantile columns follow `pred` in the requested order,
+    also when `quantiles` is a tuple, without adding the 0.5 quantile and
+    without warnings, and that the interval metrics use the 2 quantiles.
+    """
+    forecaster = make_forecaster()
+    cv = TimeSeriesFold(
+        steps=3,
+        initial_train_size=38,
+        verbose=False,
+    )
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        metric, backtest_predictions = backtesting_foundation(
+            forecaster=forecaster,
+            series=y,
+            cv=cv,
+            metric="mean_absolute_error",
+            quantiles=quantiles,
+            show_progress=False,
+        )
+
+    assert backtest_predictions.columns.tolist() == [
+        "level", "fold", "step", "y_true", "pred", *expected_columns
+    ]
+    expected_metric = pd.DataFrame({
+        "mean_absolute_error": [43.0],
+        "coverage": [0.0],
+        "interval_width": [0.8000000000000002],
+        "n_evaluated": [12],
+    })
+    pd.testing.assert_frame_equal(metric, expected_metric)
+
+
+def test_output_backtesting_foundation_no_interval_metrics_when_single_quantile():
+    """
+    Test that, with a single quantile level, the predictions have `pred` and
+    that level, and the metrics have no interval metrics, since the 0.5
+    quantile is not added to be used as the other bound.
+    """
+    forecaster = make_forecaster()
+    cv = TimeSeriesFold(
+        steps=3,
+        initial_train_size=38,
+        verbose=False,
+    )
+    metric, backtest_predictions = backtesting_foundation(
+        forecaster=forecaster,
+        series=y,
+        cv=cv,
+        metric="mean_absolute_error",
+        quantiles=[0.9],
+        show_progress=False,
+    )
+
+    assert backtest_predictions.columns.tolist() == [
+        "level", "fold", "step", "y_true", "pred", "q_0.9"
+    ]
+    expected_metric = pd.DataFrame({
+        "mean_absolute_error": [43.0],
+        "n_evaluated": [12],
+    })
+    pd.testing.assert_frame_equal(metric, expected_metric)
+
+
+def test_output_backtesting_foundation_quantiles_when_first_fold_skipped():
+    """
+    Test that, when the first fold is skipped (the only level has no value
+    in its test window), the empty frame of that fold keeps the columns of
+    the others, `pred` before the quantiles, so the output keeps that order.
+    """
+    values = np.arange(50, dtype=float)
+    values[38:41] = np.nan
+    series = {
+        "s1": pd.Series(np.arange(50, dtype=float), index=_index, name="s1"),
+        "s2": pd.Series(values, index=_index, name="s2"),
+    }
+    forecaster = make_forecaster()
+    cv = TimeSeriesFold(
+        steps=3,
+        initial_train_size=38,
+        verbose=False,
+    )
+    metric, backtest_predictions = backtesting_foundation(
+        forecaster=forecaster,
+        series=series,
+        cv=cv,
+        levels="s2",
+        metric="mean_absolute_error",
+        quantiles=[0.1, 0.9],
+        add_aggregated_metric=False,
+        show_progress=False,
+    )
+
+    assert backtest_predictions.columns.tolist() == [
+        "level", "fold", "step", "y_true", "pred", "q_0.1", "q_0.9"
+    ]
+    assert backtest_predictions["fold"].unique().tolist() == [1, 2, 3]
+    assert backtest_predictions["level"].dtype == pd.Series(["s2"]).dtype
+    np.testing.assert_array_equal(backtest_predictions["pred"].to_numpy(), 0.5)
+    assert metric.loc[0, "n_evaluated"] == 9
+    assert metric.loc[0, "mean_absolute_error"] == pytest.approx(
+        np.mean(np.abs(values[41:50] - 0.5))
+    )
+
+
+def test_backtesting_foundation_loads_the_weights_from_the_location_in_model(
+    monkeypatch
+):
+    """
+    Test that backtesting_foundation predicts with the weights loaded from
+    the location passed in `model`, not from `model_id`.
+    """
+
+    loaded_from = []
+
+    def load_pipeline(self):
+        if self._model is None:
+            loaded_from.append(self._weights_source())
+            self._model = FakePipeline()
+
+    monkeypatch.setattr(ChronosAdapter, "_load_pipeline", load_pipeline)
+
+    forecaster = ForecasterFoundation(
+        estimator=FoundationModel(
+            "autogluon/chronos-2-small", model="my-user/my-chronos"
+        )
+    )
+    cv = TimeSeriesFold(steps=5, initial_train_size=40)
+    backtesting_foundation(
+        forecaster=forecaster,
+        series=y,
+        cv=cv,
+        metric="mean_absolute_error",
+        show_progress=False,
+    )
+
+    assert len(loaded_from) > 0
+    assert set(loaded_from) == {"my-user/my-chronos"}

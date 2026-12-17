@@ -5,7 +5,10 @@ import pytest
 import numpy as np
 import pandas as pd
 from sklearn.exceptions import NotFittedError
+from sklearn.compose import TransformedTargetRegressor
 from sklearn.linear_model import LinearRegression
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import FunctionTransformer
 from sklearn.preprocessing import StandardScaler
 from lightgbm import LGBMRegressor
 from catboost import CatBoostRegressor
@@ -373,3 +376,53 @@ def test_predict_bootstrapping_catboost_readonly_array_does_not_raise():
         assert results.shape == (5, 10)
         assert list(results.columns) == [f"pred_boot_{i}" for i in range(10)]
         assert not results.isna().to_numpy().any()
+
+
+@pytest.mark.parametrize(
+    "use_binned_residuals",
+    [False, True],
+    ids=lambda binned: f"use_binned_residuals: {binned}"
+)
+@pytest.mark.parametrize(
+    "wrapper",
+    [
+        make_pipeline,
+        lambda estimator: make_pipeline(FunctionTransformer(), estimator),
+        lambda estimator: TransformedTargetRegressor(regressor=estimator),
+    ],
+    ids=["Pipeline", "Pipeline with identity transformer", "TransformedTargetRegressor"]
+)
+def test_predict_bootstrapping_output_when_catboost_in_wrapper_that_does_not_copy_X(
+    wrapper, use_binned_residuals
+):
+    """
+    Test that predict_bootstrapping with a CatBoostRegressor inside a wrapper
+    that passes the prediction matrix to it without a copy (a Pipeline without
+    a transformer that copies, TransformedTargetRegressor) returns the output
+    of the same forecaster with the CatBoostRegressor alone. CatBoost leaves
+    the matrix read-only and it is filled in place at each step, which raised
+    `ValueError: assignment destination is read-only`.
+    """
+    results = {}
+    for name in ("wrapper", "alone"):
+        estimator = CatBoostRegressor(
+            iterations=10, random_seed=123, verbose=0, thread_count=1,
+            allow_writing_files=False
+        )
+        if name == "wrapper":
+            estimator = wrapper(estimator)
+        forecaster = ForecasterRecursive(
+                         estimator = estimator,
+                         lags      = 3
+                     )
+        forecaster.fit(y=y, exog=exog, store_in_sample_residuals=True)
+        results[name] = forecaster.predict_bootstrapping(
+                            steps                   = 5,
+                            n_boot                  = 10,
+                            exog                    = exog_predict,
+                            use_in_sample_residuals = True,
+                            use_binned_residuals    = use_binned_residuals
+                        )
+
+    assert results["wrapper"].shape == (5, 10)
+    pd.testing.assert_frame_equal(results["wrapper"], results["alone"])

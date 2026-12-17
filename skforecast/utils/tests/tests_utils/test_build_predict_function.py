@@ -6,16 +6,19 @@ import numpy as np
 import pandas as pd
 import pytest
 from catboost import CatBoostRegressor
+from sklearn.base import clone
+from sklearn.compose import TransformedTargetRegressor
 from sklearn.datasets import make_regression
 from sklearn.ensemble import (
     ExtraTreesRegressor,
     GradientBoostingRegressor,
     HistGradientBoostingRegressor,
     RandomForestRegressor,
+    VotingRegressor,
 )
 from sklearn.linear_model import Lasso, LinearRegression, Ridge
 from sklearn.pipeline import make_pipeline
-from sklearn.preprocessing import StandardScaler
+from sklearn.preprocessing import FunctionTransformer, StandardScaler
 from sklearn.tree import DecisionTreeRegressor, ExtraTreeRegressor
 from threadpoolctl import threadpool_info
 from lightgbm import LGBMRegressor
@@ -539,6 +542,116 @@ def test_build_predict_function_catboost_without_cat_features():
     expected = estimator.predict(X).ravel()
     result = predict_fn(X)
     np.testing.assert_allclose(result, expected)
+
+
+class EstimatorThatLeavesXReadOnly:
+    """
+    Estimator whose `predict` leaves the array it receives read-only, as
+    CatBoost does with an F-contiguous array, and returns zeros.
+    """
+
+    def predict(self, X):
+        X.flags.writeable = False
+        return np.zeros(X.shape[0])
+
+
+def test_build_predict_function_X_writeable_when_predict_leaves_it_read_only():
+    """
+    Test that the generic fallback restores the writeable flag of `X` when the
+    `predict` method of the estimator leaves it read-only, so that the array
+    can be filled in place again.
+    """
+    X = np.ones((3, 2), order="F")
+
+    predict_fn = _build_predict_function(EstimatorThatLeavesXReadOnly())
+    result = predict_fn(X)
+
+    assert X.flags.writeable
+    np.testing.assert_array_equal(result, np.zeros(3))
+    X[:, 0] = 2.0
+    np.testing.assert_array_equal(predict_fn(X), np.zeros(3))
+    assert X.flags.writeable
+
+
+def _catboost_regressor():
+    return CatBoostRegressor(
+        n_estimators=10, random_state=42, verbose=0, thread_count=1,
+        allow_writing_files=False
+    )
+
+
+@pytest.mark.parametrize("n_rows", [1, 20], ids=lambda n_rows: f"rows: {n_rows}")
+@pytest.mark.parametrize(
+    "estimator",
+    [
+        _catboost_regressor(),
+        make_pipeline(_catboost_regressor()),
+        make_pipeline(FunctionTransformer(), _catboost_regressor()),
+        TransformedTargetRegressor(regressor=_catboost_regressor()),
+        TransformedTargetRegressor(regressor=make_pipeline(_catboost_regressor())),
+        VotingRegressor(
+            [("catboost", _catboost_regressor()), ("linear", LinearRegression())]
+        ),
+    ],
+    ids=[
+        "CatBoostRegressor",
+        "Pipeline",
+        "Pipeline with identity transformer",
+        "TransformedTargetRegressor",
+        "TransformedTargetRegressor of a Pipeline",
+        "VotingRegressor",
+    ],
+)
+def test_build_predict_function_X_writeable_when_catboost_alone_or_in_wrapper(
+    estimator, n_rows, regression_data
+):
+    """
+    Test that `X` is writeable after predicting with a CatBoostRegressor, alone
+    or inside a wrapper that passes `X` to it without a copy. CatBoost borrows
+    an F-contiguous array and leaves it read-only, and the recursive prediction
+    loops fill the same array in place at each step. The predictions are those
+    of `estimator.predict` and the values of `X` do not change.
+    """
+    X, y = regression_data
+    estimator = clone(estimator).fit(X, y)
+    X_predict = np.array(X[:n_rows], order="F")
+    X_original = X_predict.copy()
+    expected = estimator.predict(X_original.copy(order="F")).ravel()
+
+    predict_fn = _build_predict_function(estimator)
+    for _ in range(2):
+        result = predict_fn(X_predict)
+
+        assert X_predict.flags.writeable
+        np.testing.assert_array_equal(result, expected)
+        np.testing.assert_array_equal(X_predict, X_original)
+        # In-place write, as the recursive prediction loops do.
+        X_predict[:, 0] = X_original[:, 0]
+
+
+def test_build_predict_function_generic_fallback_keeps_X_read_only_when_it_arrives_read_only(
+    regression_data
+):
+    """
+    Test that the generic fallback does not change the writeable flag of an
+    array that arrives read-only: the flag is only restored when it changes
+    during `predict`. Making writeable a view of a read-only array raises a
+    ValueError.
+    """
+    X, y = regression_data
+    estimator = make_pipeline(StandardScaler(), LinearRegression()).fit(X, y)
+    X_base = np.array(X[:20], order="F")
+    X_base.flags.writeable = False
+    X_view = X_base[:, :]
+
+    predict_fn = _build_predict_function(estimator)
+    result = predict_fn(X_view)
+    result_read_only = _build_predict_function(EstimatorThatLeavesXReadOnly())(X_view)
+
+    assert not X_view.flags.writeable
+    assert not X_base.flags.writeable
+    np.testing.assert_allclose(result, estimator.predict(X[:20]))
+    np.testing.assert_array_equal(result_read_only, np.zeros(20))
 
 
 def test_build_predict_function_linear_models_NaN_predictions_when_allow_nan_predictions_True(

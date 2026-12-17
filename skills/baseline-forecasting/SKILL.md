@@ -3,7 +3,7 @@ name: baseline-forecasting
 description: >
   Builds and evaluates simple baseline forecasts with ForecasterEquivalentDate
   (equivalent-date / seasonal-naive / moving-average) to benchmark machine
-  learning models. Covers offset (int vs pandas DateOffset), n_offsets with
+  learning and foundation models. Covers offset (int vs pandas DateOffset), n_offsets with
   agg_func, backtesting a baseline, comparing against ML with MASE, conformal
   intervals, and grid_search_equivalent_date. Use when the user wants a baseline,
   a naive or seasonal reference, or to check whether a model beats a simple rule.
@@ -20,12 +20,13 @@ Use this skill to build a **simple, explainable baseline** with
 beats it. A baseline predicts each future step from an equivalent past date
 (e.g. same weekday last week), optionally aggregating several past occurrences.
 
-Always establish a baseline **before** trusting an ML model: if the ML forecaster
-cannot beat the naive baseline, the added complexity is not justified.
+Always establish a baseline **before** trusting a model, machine learning or
+foundation: if it cannot beat the naive baseline, the added complexity is not
+justified.
 
 ### Related skills
 
-- **Prerequisite**: `choosing-a-forecaster` (decide whether a baseline or an ML model fits the problem)
+- **Prerequisite**: `choosing-a-forecaster` (the first comparison: LightGBM, Chronos-3 and this baseline)
 - **Alongside**: `forecasting-single-series` (train the ML model you are benchmarking against)
 - **Next**: `metric-selection` (use MASE to compare the model against the naive baseline)
 - **Next**: `hyperparameter-optimization` (route: baselines are tuned with `grid_search_equivalent_date`, not the generic search)
@@ -40,7 +41,7 @@ Scan before writing code. Each row lists a rule, the symptom when it is broken, 
 | Set the index frequency before fitting | `ValueError: ... DatetimeIndex with frequency` | Call `y = y.asfreq('D')` (or the correct alias) |
 | A pandas `DateOffset` offset requires a `DatetimeIndex` with frequency | `TypeError: ... the index must be a pandas DatetimeIndex with frequency` | Use a `DatetimeIndex` with `asfreq`, or use an integer `offset` for a `RangeIndex` |
 | `offset * n_offsets` must be smaller than the training window | `ValueError: ... offset ... is larger than the available data` (or configs silently skipped in search) | Reduce `offset`/`n_offsets`, or increase `initial_train_size` |
-| Baselines have no `estimator`, `lags`, or `exog` | Error from `grid_search_forecaster` (baselines lack `set_lags`) | Tune with `grid_search_equivalent_date`; do not pass `exog` |
+| Baselines have no `estimator`, `lags`, or `exog` | `TypeError` from `grid_search_forecaster` that names `grid_search_equivalent_date` | Tune with `grid_search_equivalent_date`; do not pass `exog` |
 
 ## Overview
 
@@ -83,6 +84,15 @@ forecaster = ForecasterEquivalentDate(offset=7)
 forecaster = ForecasterEquivalentDate(offset=pd.offsets.Week(1))
 ```
 
+With a timezone-aware index that crosses a daylight saving time change, use an
+integer `offset` (same results with pandas 2 and 3). On hourly data,
+`pd.offsets.Day(n)` is `n * 24` hours with pandas 2 but a calendar day with
+pandas 3 (different predictions after the change, or a `ValueError` for the
+hour skipped in spring or repeated in autumn), and `pd.DateOffset(days=n)` can
+fail or repeat hours: use `offset=24 * n` or `pd.offsets.Hour(24 * n)`. On
+daily data, `offset=n` works with both versions (`pd.offsets.Day(n)` fails
+with pandas 3 on `freq='24h'` and with pandas 2 on dates in local time).
+
 ## `n_offsets` and `agg_func`
 
 Set `n_offsets > 1` to combine several equivalent dates, aggregated by
@@ -121,6 +131,40 @@ metric_baseline, _ = backtesting_forecaster(
 
 See `metric-selection` for why MASE is the natural yardstick against a naive
 baseline.
+
+## Several series and categorical targets
+
+`ForecasterEquivalentDate` takes one numeric series. With **several series**,
+backtest one baseline per series with the same `cv` and average the metric:
+
+```python
+import pandas as pd
+
+# series: dict with one pandas Series per series
+metric_baseline = pd.concat([
+    backtesting_forecaster(
+        forecaster    = ForecasterEquivalentDate(offset=7),
+        y             = y_i,
+        cv            = cv,
+        metric        = "mean_absolute_scaled_error",
+        show_progress = False,
+    )[0]
+    for y_i in series.values()
+])["mean_absolute_scaled_error"].mean()
+```
+
+With a **categorical target** (`ForecasterRecursiveClassifier`), the baseline is a
+seasonal rule: the category observed one season before. Compare it on the dates
+the classifier was backtested on, with `steps` no longer than the season so that
+the rule only uses values known when the forecast is made:
+
+```python
+from sklearn.metrics import balanced_accuracy_score
+
+# predictions: second output of backtesting_forecaster for the classifier
+rule = y.shift(7).loc[predictions.index]
+metric_rule = balanced_accuracy_score(y.loc[predictions.index], rule)
+```
 
 ## Selecting a configuration
 

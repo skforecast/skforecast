@@ -6,10 +6,14 @@ import numpy as np
 import pandas as pd
 from sklearn.exceptions import NotFittedError
 from sklearn.compose import ColumnTransformer
+from sklearn.compose import TransformedTargetRegressor
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import FunctionTransformer
 from sklearn.preprocessing import StandardScaler
 from sklearn.preprocessing import OneHotEncoder
 from sklearn.linear_model import LinearRegression
 from lightgbm import LGBMRegressor
+from catboost import CatBoostRegressor
 
 from skforecast.exceptions import IgnoredArgumentWarning
 from skforecast.exceptions import UnknownLevelWarning
@@ -21,7 +25,9 @@ from .fixtures_forecaster_recursive_multiseries import (
     series_wide_dt,
     series_dict_range,
     exog_wide_range,
+    exog_wide_dt,
     exog_pred_wide_range,
+    exog_pred_wide_dt,
     series_dict_unordered,
     expected_df_to_long_format
 )
@@ -1199,3 +1205,63 @@ def test_predict_bootstrapping_output_when_encoding_onehot_and_series_not_in_alp
     )
 
     pd.testing.assert_frame_equal(results, expected)
+
+
+@pytest.mark.parametrize(
+    "encoding",
+    ["ordinal", "onehot", None],
+    ids=lambda encoding: f"encoding: {encoding}"
+)
+@pytest.mark.parametrize(
+    "wrapper",
+    [
+        make_pipeline,
+        lambda estimator: make_pipeline(FunctionTransformer(), estimator),
+        lambda estimator: TransformedTargetRegressor(regressor=estimator),
+    ],
+    ids=["Pipeline", "Pipeline with identity transformer", "TransformedTargetRegressor"]
+)
+def test_predict_bootstrapping_output_when_catboost_in_wrapper_that_does_not_copy_X(
+    wrapper, encoding
+):
+    """
+    Test that predict_bootstrapping with a CatBoostRegressor inside a wrapper
+    that passes the prediction matrix to it without a copy (a Pipeline without
+    a transformer that copies, TransformedTargetRegressor) returns the output
+    of the same forecaster with the CatBoostRegressor alone, with and without
+    binned residuals. CatBoost leaves the matrix read-only and it is filled in
+    place at each step, which raised
+    `ValueError: assignment destination is read-only`.
+    """
+    results = {}
+    for name in ("wrapper", "alone"):
+        estimator = CatBoostRegressor(
+            iterations=10, random_seed=123, verbose=0, thread_count=1,
+            allow_writing_files=False
+        )
+        if name == "wrapper":
+            estimator = wrapper(estimator)
+        forecaster = ForecasterRecursiveMultiSeries(
+                         estimator = estimator,
+                         lags      = 3,
+                         encoding  = encoding
+                     )
+        forecaster.fit(
+            series=series_wide_dt, exog=exog_wide_dt[['exog_1']],
+            store_in_sample_residuals=True
+        )
+        for use_binned_residuals in (False, True):
+            results[name, use_binned_residuals] = forecaster.predict_bootstrapping(
+                steps                   = 5,
+                n_boot                  = 10,
+                exog                    = exog_pred_wide_dt[['exog_1']],
+                use_in_sample_residuals = True,
+                use_binned_residuals    = use_binned_residuals
+            )
+
+    for use_binned_residuals in (False, True):
+        assert results["wrapper", use_binned_residuals].shape == (10, 11)
+        pd.testing.assert_frame_equal(
+            results["wrapper", use_binned_residuals],
+            results["alone", use_binned_residuals]
+        )

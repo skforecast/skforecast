@@ -1,0 +1,13 @@
+case,window,reason,run
+wiki_daily,pre,more than 1800 seconds,ContinuousIntelligence__ci-proto__ctx-default
+wiki_daily,post,more than 1800 seconds,ContinuousIntelligence__ci-proto__ctx-default
+temperature_hourly,pre,more than 1800 seconds,ContinuousIntelligence__ci-proto__ctx-default
+temperature_hourly,post,more than 1800 seconds,ContinuousIntelligence__ci-proto__ctx-default
+wiki_daily,pre,more than 1800 seconds,Synthefy__Nori__ctx-default
+wiki_daily,post,more than 1800 seconds,Synthefy__Nori__ctx-default
+temperature_daily,pre,more than 1800 seconds,Synthefy__Nori__ctx-default
+temperature_daily,post,more than 1800 seconds,Synthefy__Nori__ctx-default
+temperature_hourly,pre,more than 1800 seconds,Synthefy__Nori__ctx-default
+temperature_hourly,post,more than 1800 seconds,Synthefy__Nori__ctx-default
+wiki_daily,pre,more than 1800 seconds,priorlabs__tabpfn-ts__ctx-default
+wiki_daily,post,more than 1800 seconds,priorlabs__tabpfn-ts__ctx-default

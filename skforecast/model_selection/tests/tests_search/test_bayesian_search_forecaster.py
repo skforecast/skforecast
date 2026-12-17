@@ -7,6 +7,7 @@ from joblib import Parallel, cpu_count
 import os
 import numpy as np
 import pandas as pd
+from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 from sklearn.ensemble import RandomForestRegressor, HistGradientBoostingRegressor
 from sklearn.tree import DecisionTreeRegressor
@@ -16,10 +17,18 @@ from sklearn.metrics import (
 )
 from xgboost import XGBRegressor
 from skforecast.exceptions import (
-    LongTrainingWarning, MissingValuesWarning, OneStepAheadValidationWarning
+    IgnoredArgumentWarning,
+    LongTrainingWarning,
+    MissingValuesWarning,
+    OneStepAheadValidationWarning
 )
 from skforecast.metrics import mean_absolute_scaled_error, root_mean_squared_scaled_error
-from skforecast.recursive import ForecasterRecursive, ForecasterRecursiveClassifier
+from skforecast.recursive import (
+    ForecasterRecursive,
+    ForecasterRecursiveClassifier,
+    ForecasterRecursiveMultiSeries,
+    ForecasterEquivalentDate
+)
 from skforecast.direct import ForecasterDirect
 from skforecast.model_selection import backtesting_forecaster
 from skforecast.model_selection import bayesian_search_forecaster
@@ -38,6 +47,44 @@ from ..fixtures_model_selection import exog_feature_selection
 
 optuna.logging.set_verbosity(optuna.logging.WARNING)
 tqdm.__init__ = partialmethod(tqdm.__init__, disable=True)  # hide progress bar
+
+
+@pytest.mark.parametrize(
+    "forecaster, err_msg",
+    [
+        (ForecasterRecursiveMultiSeries(estimator=Ridge(), lags=3),
+         "`bayesian_search_forecaster` does not accept a "
+         "`ForecasterRecursiveMultiSeries`. Use "
+         "`bayesian_search_forecaster_multiseries` instead."),
+        (ForecasterEquivalentDate(offset=7),
+         "`bayesian_search_forecaster` does not accept a "
+         "`ForecasterEquivalentDate`, and `ForecasterEquivalentDate` has no "
+         "bayesian search. Use `grid_search_equivalent_date` instead."),
+    ],
+    ids=lambda value: type(value).__name__ if not isinstance(value, str) else ""
+)
+def test_bayesian_search_forecaster_TypeError_when_forecaster_not_accepted(forecaster, err_msg):
+    """
+    Test TypeError is raised before the search when the forecaster is not
+    accepted by bayesian_search_forecaster, naming the function to use.
+    Before, the error of each trial was skipped and the results were empty,
+    and `ForecasterEquivalentDate` was searched although its search function
+    is `grid_search_equivalent_date`.
+    """
+    cv = TimeSeriesFold(steps=3, initial_train_size=len(y) - 12)
+
+    def search_space(trial):
+        return {'alpha': trial.suggest_float('alpha', 0.1, 1)}
+
+    with pytest.raises(TypeError, match=re.escape(err_msg)):
+        bayesian_search_forecaster(
+            forecaster   = forecaster,
+            y            = y,
+            cv           = cv,
+            search_space = search_space,
+            metric       = 'mean_absolute_error',
+            n_trials     = 2
+        )
 
 
 def test_TypeError_bayesian_search_forecaster_when_cv_not_valid():
@@ -1577,6 +1624,92 @@ def test_bayesian_search_forecaster_xgboost_categorical_no_ValueError_on_cache_h
 
 
 @pytest.mark.parametrize(
+    "model, param_name, categorical_param, expected_param, expected_metric",
+    [
+        (
+            XGBRegressor(n_estimators=10, random_state=123, verbosity=0),
+            'xgbregressor__n_estimators',
+            'feature_types',
+            None,
+            [0.2531033019, 0.2531033019, 0.2602298796,
+             0.2602298796, 0.2702176203, 0.3187309939]
+        ),
+        (
+            HistGradientBoostingRegressor(
+                max_iter=10, min_samples_leaf=3, random_state=123
+            ),
+            'histgradientboostingregressor__max_iter',
+            'categorical_features',
+            'from_dtype',
+            [0.2399583849, 0.2399583849, 0.2453077593,
+             0.2461604064, 0.2461604064, 0.2742500290]
+        ),
+    ],
+    ids=['XGBRegressor', 'HistGradientBoostingRegressor']
+)
+def test_bayesian_search_forecaster_OneStepAheadFold_when_Pipeline_and_categorical_features(
+    model, param_name, categorical_param, expected_param, expected_metric
+):
+    """
+    Test output of bayesian_search_forecaster with OneStepAheadFold when the
+    estimator is a Pipeline whose last step is XGBRegressor or
+    HistGradientBoostingRegressor, exog has a categorical feature and the
+    search space includes several lags (cached splits). Native categorical
+    features are not configured inside a Pipeline, so no param of its last
+    step is captured, restored or modified: every trial is evaluated, with
+    the same results as when the categorical feature is passed already
+    encoded as a numeric column.
+    """
+    exog_cat = pd.DataFrame(
+        {'exog_cat': pd.Categorical(['f', 'g', 'h', 'g', 'f'] * 10)},
+        index=y.index
+    )
+    exog_encoded = pd.DataFrame(
+        {'exog_cat': [0., 1., 2., 1., 0.] * 10}, index=y.index
+    )
+
+    def search_space(trial):
+        return {
+            'lags': trial.suggest_categorical('lags', [3, 5]),
+            param_name: trial.suggest_int(param_name, 5, 10),
+        }
+
+    results = {}
+    for key, exog_search in [('categorical', exog_cat), ('encoded', exog_encoded)]:
+        forecaster = ForecasterRecursive(
+            estimator = make_pipeline(StandardScaler(), model),
+            lags      = 3
+        )
+        with warnings.catch_warnings():
+            warnings.simplefilter('ignore')
+            results[key], _ = bayesian_search_forecaster(
+                forecaster    = forecaster,
+                y             = y,
+                exog          = exog_search,
+                cv            = OneStepAheadFold(initial_train_size=35),
+                search_space  = search_space,
+                metric        = 'mean_absolute_error',
+                n_trials      = 6,
+                random_state  = 123,
+                return_best   = True,
+                verbose       = False,
+                show_progress = False
+            )
+
+        last_step_params = forecaster.estimator[-1].get_params()
+        assert last_step_params[categorical_param] == expected_param
+
+    assert results['categorical']['lags'].map(len).to_list() == [3, 3, 3, 3, 3, 5]
+    # NOTE: The predictions of XGBoost are float32. Since scikit-learn 1.10,
+    # the regression metrics are calculated with the dtype of `y_pred` instead
+    # of float64, so the metric is only exact up to the float32 precision.
+    np.testing.assert_allclose(
+        results['categorical']['mean_absolute_error'], expected_metric, rtol=1e-6
+    )
+    pd.testing.assert_frame_equal(results['categorical'], results['encoded'])
+
+
+@pytest.mark.parametrize(
     "cv",
     [
         TimeSeriesFold(steps=3, initial_train_size=len(y) - 12, refit=False),
@@ -1953,11 +2086,12 @@ def test_bayesian_search_forecaster_MissingValuesWarning_n_evaluated_single_seri
      (HistGradientBoostingRegressor(max_iter=5), True, 'auto', max(1, cpu_count() - 1)),
      (HistGradientBoostingRegressor(max_iter=5), False, 'auto', max(1, cpu_count() - 1)),
      (DecisionTreeRegressor(max_depth=2), False, 'auto', 1),
-     (HistGradientBoostingRegressor(max_iter=5), True, 2, 2)],
+     (HistGradientBoostingRegressor(max_iter=5), True, 2, 2),
+     (HistGradientBoostingRegressor(max_iter=5), True, 10, 10)],
     ids=[
         'auto, Ridge', 'auto, HistGradientBoostingRegressor',
         'auto, HistGradientBoostingRegressor, no refit',
-        'auto, DecisionTreeRegressor, no refit', 'int'
+        'auto, DecisionTreeRegressor, no refit', 'int', 'int above folds'
     ]
 )
 def test_bayesian_search_forecaster_n_jobs_auto_resolved_with_the_rules_of_each_candidate(
@@ -1968,8 +2102,9 @@ def test_bayesian_search_forecaster_n_jobs_auto_resolved_with_the_rules_of_each_
     `select_n_jobs_backtesting` for each candidate and passes the integer to
     `backtesting_forecaster`, so the work threshold of a single backtesting does not
     reduce it. Without refit, the rules give one job, except with
-    `HistGradientBoostingRegressor`. `Parallel` is mocked with a
-    sequential one, so no workers are started.
+    `HistGradientBoostingRegressor`. The backtesting starts at most one job
+    per fold (4). `Parallel` is mocked with a sequential one, so no workers
+    are started.
     """
     forecaster = ForecasterRecursive(estimator=estimator, lags=3)
     cv = TimeSeriesFold(
@@ -2005,7 +2140,7 @@ def test_bayesian_search_forecaster_n_jobs_auto_resolved_with_the_rules_of_each_
     for call in mock_backtesting.call_args_list:
         assert call.kwargs['n_jobs'] == expected_n_jobs
     for call in mock_parallel.call_args_list:
-        assert call.kwargs == {'n_jobs': expected_n_jobs}
+        assert call.kwargs == {'n_jobs': min(expected_n_jobs, 4)}
 
 
 class RidgeWarnsInPredict(Ridge):
@@ -2020,13 +2155,12 @@ class RidgeWarnsInPredict(Ridge):
         return super().predict(X)
 
 
-def test_bayesian_search_forecaster_warnings_of_folds_in_processes_with_trials_in_threads():
+def test_bayesian_search_forecaster_warnings_of_folds_in_processes_collected_with_their_trial():
     """
     Test that the warnings raised in the folds that run in worker processes
-    (`n_jobs=2`), shown again in the thread of each trial (`n_jobs` of
-    `study.optimize`), are collected with their trial: the warning raised in
-    the trials with `alpha` greater than 0.5 is shown once with the number of
-    those trials.
+    (`n_jobs=2`), shown again in the main process, are collected with their
+    trial: the warning raised in the trials with `alpha` greater than 0.5 is
+    shown once with the number of those trials.
     """
     def search_space(trial):
         return {'alpha': trial.suggest_float('alpha', 0.01, 1.0)}
@@ -2034,17 +2168,16 @@ def test_bayesian_search_forecaster_warnings_of_folds_in_processes_with_trials_i
     with warnings.catch_warnings(record=True) as record:
         warnings.simplefilter("always")
         _, study = bayesian_search_forecaster(
-            forecaster            = ForecasterRecursive(RidgeWarnsInPredict(), lags=3),
-            y                     = y,
-            cv                    = TimeSeriesFold(steps=2, initial_train_size=40, refit=False),
-            search_space          = search_space,
-            metric                = 'mean_absolute_error',
-            n_trials              = 8,
-            random_state          = 123,
-            return_best           = False,
-            n_jobs                = 2,
-            show_progress         = False,
-            kwargs_study_optimize = {'n_jobs': 2}
+            forecaster    = ForecasterRecursive(RidgeWarnsInPredict(), lags=3),
+            y             = y,
+            cv            = TimeSeriesFold(steps=2, initial_train_size=40, refit=False),
+            search_space  = search_space,
+            metric        = 'mean_absolute_error',
+            n_trials      = 8,
+            random_state  = 123,
+            return_best   = False,
+            n_jobs        = 2,
+            show_progress = False
         )
 
     n_large_alpha = sum(trial.params['alpha'] > 0.5 for trial in study.trials)
@@ -2053,3 +2186,100 @@ def test_bayesian_search_forecaster_warnings_of_folds_in_processes_with_trials_i
     assert messages == [
         f"Large alpha in predict (in {n_large_alpha} of 8 trials). Details of the fold."
     ]
+
+
+def test_bayesian_search_forecaster_IgnoredArgumentWarning_when_n_jobs_in_kwargs_study_optimize():
+    """
+    Test that the `n_jobs` of `kwargs_study_optimize` is ignored with an
+    `IgnoredArgumentWarning`, and the results are those of the search without
+    it.
+    """
+    def search(**kwargs):
+        results, _ = bayesian_search_forecaster(
+            forecaster    = ForecasterRecursive(Ridge(random_state=123), lags=3),
+            y             = y,
+            cv            = TimeSeriesFold(steps=2, initial_train_size=40, refit=False),
+            search_space  = lambda trial: {'alpha': trial.suggest_float('alpha', 0.01, 1.0)},
+            metric        = 'mean_absolute_error',
+            n_trials      = 5,
+            random_state  = 123,
+            return_best   = False,
+            show_progress = False,
+            **kwargs
+        )
+        return results
+
+    warn_msg = re.escape(
+        "`n_jobs` of `kwargs_study_optimize` is ignored (2): the trials of a "
+        "Bayesian search are evaluated one at a time, since they share the "
+        "forecaster."
+    )
+    with pytest.warns(IgnoredArgumentWarning, match=warn_msg):
+        results = search(kwargs_study_optimize={'n_jobs': 2})
+
+    pd.testing.assert_frame_equal(results, search())
+
+
+def test_bayesian_search_forecaster_IgnoredArgumentWarning_of_n_jobs_before_the_trials():
+    """
+    Test that the `IgnoredArgumentWarning` of the `n_jobs` of
+    `kwargs_study_optimize` is raised before the trials, so it is also shown
+    when the search is stopped by an error.
+    """
+    def search_space(trial):
+        raise RuntimeError("Search stopped.")
+
+    with (
+        pytest.warns(IgnoredArgumentWarning, match="`n_jobs` of `kwargs_study_optimize`"),
+        pytest.raises(RuntimeError, match="Search stopped.")
+    ):
+        bayesian_search_forecaster(
+            forecaster            = ForecasterRecursive(Ridge(random_state=123), lags=3),
+            y                     = y,
+            cv                    = TimeSeriesFold(steps=2, initial_train_size=40, refit=False),
+            search_space          = search_space,
+            metric                = 'mean_absolute_error',
+            n_trials              = 5,
+            return_best           = False,
+            show_progress         = False,
+            kwargs_study_optimize = {'n_jobs': 2}
+        )
+
+
+def test_ValueError_bayesian_search_forecaster_when_n_jobs_is_0():
+    """
+    Test ValueError is raised in bayesian_search_forecaster when `n_jobs` is 0
+    with `TimeSeriesFold`, before any trial is evaluated (instead of failing
+    every trial with the same error).
+    """
+    forecaster = ForecasterRecursive(estimator=Ridge(random_state=123), lags=2)
+    cv = TimeSeriesFold(
+             steps              = 3,
+             initial_train_size = len(y) - 12,
+             refit              = False,
+             fixed_train_size   = False
+         )
+
+    def search_space(trial):  # pragma: no cover
+        return {'alpha': trial.suggest_float('alpha', 1e-2, 1.0)}
+
+    err_msg = re.escape("`n_jobs` must be a non-zero integer or 'auto'. Got 0.")
+    with (
+        patch("skforecast.model_selection._search.backtesting_forecaster") as mock_backtesting,
+        pytest.raises(ValueError, match=err_msg)
+    ):
+        bayesian_search_forecaster(
+            forecaster    = forecaster,
+            y             = y,
+            cv            = cv,
+            search_space  = search_space,
+            metric        = 'mean_absolute_error',
+            n_trials      = 2,
+            random_state  = 123,
+            return_best   = False,
+            n_jobs        = 0,
+            verbose       = False,
+            show_progress = False
+        )
+
+    mock_backtesting.assert_not_called()

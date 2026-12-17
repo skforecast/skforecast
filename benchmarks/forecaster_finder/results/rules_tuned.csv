@@ -1,0 +1,4 @@
+cell,datasets,untuned < foundation,tuned < foundation,tuned within 5% of foundation or better,tuning improved LightGBM,tuning made it worse by more than 5%,tuned >= naive,untuned >= naive,median foundation,median untuned,median tuned
+"one series, known in advance",7,0,0,0,1,5,2,1,0.595,0.761,0.926
+"one series, nothing known in advance",16,1,1,2,9,5,4,4,0.614,0.9,0.793
+several series,10,1,1,2,8,1,1,2,0.736,0.902,0.9

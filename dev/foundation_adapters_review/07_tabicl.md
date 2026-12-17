@@ -1,5 +1,7 @@
 # 07. TabICL (tabicl)
 
+> **Triaje del 2026-12-09** ([TRIAJE.md](TRIAJE.md), sección 7): `tabicl` 2.2.1 no cambia `tabicl.forecast` y ninguna propuesta está hecha. Necesitan reescritura TAB-P1 (hay código parecido en `skforecast/utils/_warnings.py`), TAB-P3 (D-VER) y TPF-P5 (el aviso solo sale con pandas 2). TAB-P1 y TAB-P6 solapan con la fila BUG-06 del roadmap, y TPF-P5, con MAINT-numpy-timedelta-warning, que es el mismo cambio. Este plan no se ha reescrito: describe `0.27.x` en `d9b8f4f` y los backends del 2026-11-06.
+
 - **Rama propuesta**: `fix/tabicl-alignment`, creada desde `origin/0.27.x`.
 - **Prioridad**: media, la que asigna la revisión. El adaptador está alineado con tabicl 2.2.0 [probado]. Los problemas son de otro tipo: warnings del backend ocultos con `show_progress=False`, niveles de cuantil `int` o `numpy.float32` rechazados, ningún mínimo declarado (2.0.2 falla) y textos desfasados [probado].
 - **Adaptadores afectados**: `TabICLAdapter`. Este PR crea también dos helpers comunes en `skforecast/foundation/_utils.py`, que `TabPFNAdapter` adoptará en `08_tabpfn.md`.
@@ -28,7 +30,7 @@ Base de la revisión: commit `d9b8f4f` de `origin/0.27.x`, con skforecast 0.27.0
 | main upstream | | 2 commits sin release tras v2.2.0: `c91f00d` (2026-10-09) y `d83091b` (2026-10-27); HEAD `d83091b` [probado]. No son 20: esos 20 commits son v2.1.1..v2.2.0 [probado] |
 | Mínimo real | | 2.0.3: con 2.0.2 falla el constructor [probado, evidence/tabicl/verification/old_backend_2.0.2.log, evidence/tabicl/verification/old_backend_2.0.3.log, evidence/tabicl/verification/old_backend_2.0.3_smoke.log] |
 | Requisitos de tabicl 2.2.0 | | `requires_python >=3.10` y `torch>=2.2`. El extra `forecast` pide `pandas>=2.1.2`, `statsmodels>=0.14.5` y `matplotlib>=3.10.3`, y ya no incluye gluonts [documentado, evidence/tabicl/pypi_tabicl.log, evidence/tabicl/verification/pypi_tabicl.log] (de 2.0.2 a 2.1.1 el `pyproject.toml` pedía `gluonts>=0.16.0`; retirado en 2.2.0 por el PR #108, `CHANGES.md` de v2.2.0) [verificado en código, tags v2.0.2 a v2.2.0 del clon upstream de "Antes de empezar"; evidence/tabicl/upstream_issues.log]. Son compatibles con las dependencias de skforecast [verificado en código] |
-| Entorno de revisión | Python 3.12.3, tabicl 2.2.0, torch 2.15.0+cpu, numpy 2.5.4, pandas 2.3.3, scikit-learn 1.9.1, huggingface-hub 2.4.0, statsmodels 0.15.0, matplotlib 3.11.2, einops 0.8.2; Linux x86_64, 4 CPU, sin GPU [probado, evidence/tabicl/requirements-freeze.txt, evidence/tabicl/env.log] | |
+| Entorno de revisión | Python 3.12.3, tabicl 2.2.0, torch 2.15.0+cpu, numpy 2.5.4, pandas 2.3.3, scikit-learn 1.9.1, huggingface-hub 2.4.0, statsmodels 0.15.0, matplotlib 3.11.2, einops 0.8.2; Linux x86_64, 4 CPU, sin GPU [probado, evidence/tabicl/requirements-freeze.txt (borrado en `a1a837b4a`), evidence/tabicl/env.log] | |
 
 ### Checkpoints en el Hub
 
@@ -68,7 +70,7 @@ gh api search/issues -X GET -f q="repo:soda-inria/tabicl fourier"
 bash dev/foundation_adapters_review/evidence/common/make_env.sh tabicl "tabicl[forecast]" 3.12
 ```
 
-`make_env.sh` sobrescribe `evidence/tabicl/requirements-freeze.txt`; no incluir ese cambio en el PR salvo que se quiera actualizar la evidencia [verificado en código].
+`make_env.sh` escribe `evidence/tabicl/pip-freeze.log`, que git ignora, así que no entra en el PR [verificado en código].
 
 Si apareció una versión nueva de tabicl o un checkpoint nuevo:
 

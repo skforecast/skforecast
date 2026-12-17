@@ -414,7 +414,8 @@ def backtesting_gif_creator(
         Whether to plot the last window of the time series. If True, window_size 
         must be specified in the cv object. 
     filename : str, default "backtesting.gif"
-        Name of the output GIF file.
+        Name of the output GIF file. The extension '.gif' is added if it is
+        missing, or replaces any other extension.
     figsize : tuple, default (9, 4)
         Size of the figure.
     plt_style : str, default "ggplot"
@@ -423,7 +424,7 @@ def backtesting_gif_creator(
     colors : dict, default None
         Dictionary with colors for the different elements of the plot. Must 
         contain the following keys: ['train', 'last_window', 'gap', 'test', 'v_lines'].
-        Defaults colors are {"train": "#329239", "last_window": "#f7931a",
+        Default colors are {"train": "#329239", "last_window": "#f7931a",
         "gap": "#4d4d4d", "test": "#0d579b", "v_lines": "#252525"}
     title_template : str, default "Backtesting — Fold {fold_num} (refit: {refit})"
         Template for the title of each plot.
@@ -435,7 +436,7 @@ def backtesting_gif_creator(
     Returns
     -------
     filename_path : Path
-        Path to the output GIF file.
+        Absolute path to the output GIF file.
 
     """
 
@@ -524,6 +525,23 @@ def backtesting_gif_creator(
 
         x_index = data.index
 
+        # A window covers each of its observations up to the next one, so the
+        # last observation of the series needs a position one step after it.
+        if isinstance(x_index, pd.DatetimeIndex) and x_index.freq is not None:
+            x_after_last = x_index[-1] + x_index.freq
+        elif len(x_index) > 1:
+            x_after_last = x_index[-1] + (x_index[-1] - x_index[-2])
+        else:
+            x_after_last = x_index[-1]
+
+        def _window_end(position: int):
+            # x coordinate where a window ending before `position` finishes
+            return x_index[position] if position < len(x_index) else x_after_last
+
+        # Same x-axis limits in every frame, including the step after the series
+        x_margin = 0.05 * (x_after_last - x_index[0])
+        x_lim = (x_index[0] - x_margin, x_after_last + x_margin)
+
         def _draw_fold(ax, fold, title: str):
             ax.clear()
 
@@ -594,7 +612,7 @@ def backtesting_gif_creator(
             test_start, test_end = fold[4]
             ax.axvspan(
                 x_index[test_start],
-                x_index[test_end - 1],
+                _window_end(test_end),
                 y_min_relative,
                 y_max_relative,
                 facecolor=colors["test"],
@@ -617,6 +635,7 @@ def backtesting_gif_creator(
             vline(ax, train_end)
             vline(ax, test_start)
 
+            ax.set_xlim(x_lim)
             ax.set_ylim(y_min_plot, y_max_plot)
             ax.set_title(title)
             ax.legend(loc="upper left")
@@ -652,10 +671,9 @@ def backtesting_gif_creator(
         )
 
         # Save GIF
+        filename_path = Path(os.path.join(os.getcwd(), filename)).with_suffix('.gif')
         writer = PillowWriter(fps=max(1, int(fps)))
-        ani.save(Path(filename).with_suffix('.gif'), writer=writer, dpi=dpi)
+        ani.save(filename_path, writer=writer, dpi=dpi)
         plt.close(fig)
 
-    filename_path = os.path.join(os.getcwd(), filename)
-
-    return Path(filename_path)
+    return filename_path

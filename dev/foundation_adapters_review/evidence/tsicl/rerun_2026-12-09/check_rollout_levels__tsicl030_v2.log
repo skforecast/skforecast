@@ -1,0 +1,6 @@
+python=3.12.3 tsicl=0.3.0 checkpoint=tsicl-v2.ckpt torch=2.9.1+cpu numpy=2.3.5
+max_target_length=720 steps=820
+  q_0.5 with quantiles=[0.1, 0.5, 0.9] vs quantiles=[0.5]: first block max_abs_diff=0.000e+00 | after step 720 max_abs_diff=0.000e+00
+  q_0.5 with quantiles=[0.5, 0.9] vs quantiles=[0.5]: first block max_abs_diff=0.000e+00 | after step 720 max_abs_diff=0.000e+00
+  q_0.5 with quantiles=[0.05, 0.5] vs quantiles=[0.5]: first block max_abs_diff=0.000e+00 | after step 720 max_abs_diff=0.000e+00
+  point forecast (quantiles=None) vs q_0.5 of [0.5]: max_abs_diff=0.000e+00

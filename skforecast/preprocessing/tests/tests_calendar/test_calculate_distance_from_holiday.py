@@ -1,5 +1,6 @@
 # Unit test calculate_distance_from_holiday
 # ==============================================================================
+import warnings
 import pytest
 import numpy as np
 import pandas as pd
@@ -132,6 +133,169 @@ def test_calculate_distance_from_holiday_no_freq_warns_and_falls_back_to_hours()
         result = calculate_distance_from_holiday(df, holiday_column="is_holiday")
 
     assert list(result.columns) == ["time_to_holiday", "time_since_holiday"]
+
+
+def test_calculate_distance_from_holiday_fewer_than_3_dates_without_freq_warns():
+    """
+    Test that an index without frequency and with fewer than three dates, from
+    which no frequency can be inferred, raises the UserWarning and gives the
+    distances in hours.
+    """
+    idx = pd.DatetimeIndex(["2022-01-01", "2022-01-02"])
+    df = pd.DataFrame({"is_holiday": [False, True]}, index=idx)
+
+    with pytest.warns(UserWarning, match="Could not determine the frequency"):
+        result = calculate_distance_from_holiday(df, holiday_column="is_holiday")
+
+    np.testing.assert_array_equal(
+        result["time_to_holiday"].to_numpy(dtype=float), [24, 0]
+    )
+    np.testing.assert_array_equal(
+        result["time_since_holiday"].to_numpy(dtype=float), [0, 0]
+    )
+
+
+@pytest.mark.parametrize("drop_freq", [True, False], ids=lambda x: f"drop_freq: {x}")
+@pytest.mark.parametrize(
+    "freq, start, tz, expected_to, expected_since",
+    [
+        ("D", "2024-03-28", "Europe/Madrid", [1, 0, 2, 1, 0, 0], [0, 0, 1, 2, 0, 1]),
+        ("D", "2024-03-07", "America/New_York", [1, 0, 2, 1, 0, 0], [0, 0, 1, 2, 0, 1]),
+        ("W", "2024-03-10", "Europe/Madrid", [7, 0, 14, 7, 0, 0], [0, 0, 7, 14, 0, 7]),
+        ("D", "2024-10-25", "Europe/Madrid", [1, 0, 2, 1, 0, 0], [0, 0, 1, 2, 0, 1]),
+        ("W", "2024-10-13", "Europe/Madrid", [7, 0, 14, 7, 0, 0], [0, 0, 7, 14, 0, 7]),
+    ],
+    ids=lambda x: f"{x}" if isinstance(x, str) else ""
+)
+def test_calculate_distance_from_holiday_index_in_fixed_utc_steps_without_freq(
+    freq, start, tz, expected_to, expected_since, drop_freq
+):
+    """
+    Test that the distances are in days, without warnings, when the index is
+    timezone-aware, advances in fixed UTC steps (dates created in UTC and
+    converted to a local timezone) and contains a daylight saving change. The
+    index has no frequency (pandas 3 `tz_convert` drops it, pandas 2 keeps
+    it) and in local time none, or an hourly one, is inferred. Across the
+    change of autumn, the local time of the dates goes back one hour, so
+    counting the days between the local dates would give one day less.
+    """
+    idx = pd.date_range(start, periods=6, freq=freq, tz="UTC").tz_convert(tz)
+    if drop_freq:
+        idx = pd.DatetimeIndex(idx.to_list())
+    df = pd.DataFrame(
+        {"is_holiday": [False, True, False, False, True, False]}, index=idx
+    )
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        result = calculate_distance_from_holiday(df, holiday_column="is_holiday")
+
+    np.testing.assert_array_equal(
+        result["time_to_holiday"].to_numpy(dtype=float), expected_to
+    )
+    np.testing.assert_array_equal(
+        result["time_since_holiday"].to_numpy(dtype=float), expected_since
+    )
+
+
+@pytest.mark.parametrize("drop_freq", [True, False], ids=lambda x: f"drop_freq: {x}")
+@pytest.mark.parametrize(
+    "freq, start, tz, expected_to, expected_since",
+    [
+        ("D", "2024-03-28", "Europe/Madrid", [1, 0, 2, 1, 0, 0], [0, 0, 1, 2, 0, 1]),
+        ("W", "2024-03-10", "Europe/Madrid", [7, 0, 14, 7, 0, 0], [0, 0, 7, 14, 0, 7]),
+        (
+            "MS", "2024-01-01", "America/New_York",
+            [31, 0, 61, 30, 0, 0], [0, 0, 29, 60, 0, 31]
+        ),
+    ],
+    ids=lambda x: f"{x}" if isinstance(x, str) else ""
+)
+def test_calculate_distance_from_holiday_index_in_local_steps_over_daylight_saving(
+    freq, start, tz, expected_to, expected_since, drop_freq
+):
+    """
+    Test that the distances are whole calendar days when the index is
+    timezone-aware, advances in local calendar steps (dates at local midnight)
+    and contains the daylight saving change of spring, whose day has 23 hours:
+    the elapsed time between two dates is one hour short of a whole number of
+    days.
+    """
+    idx = pd.date_range(start, periods=6, freq=freq, tz=tz)
+    if drop_freq:
+        idx = pd.DatetimeIndex(idx.to_list())
+    df = pd.DataFrame(
+        {"is_holiday": [False, True, False, False, True, False]}, index=idx
+    )
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        result = calculate_distance_from_holiday(df, holiday_column="is_holiday")
+
+    np.testing.assert_array_equal(
+        result["time_to_holiday"].to_numpy(dtype=float), expected_to
+    )
+    np.testing.assert_array_equal(
+        result["time_since_holiday"].to_numpy(dtype=float), expected_since
+    )
+
+
+@pytest.mark.parametrize(
+    "steps, start",
+    [("local", "2024-03-28"), ("local", "2024-10-25"),
+     ("utc", "2024-03-28"), ("utc", "2024-10-25")],
+    ids=lambda x: f"{x}"
+)
+def test_calculate_distance_from_holiday_date_column_timezone_aware_over_daylight_saving(
+    steps, start
+):
+    """
+    Test that the distances are whole calendar days when `date_column` is
+    timezone-aware and contains a daylight saving change, with dates in local
+    calendar steps (the day of the change of spring has 23 hours) and with
+    dates in fixed UTC steps (after the change of autumn, their local time is
+    one hour earlier).
+    """
+    if steps == "local":
+        dates = pd.date_range(start, periods=6, freq="D", tz="Europe/Madrid")
+    else:
+        dates = pd.date_range(start, periods=6, freq="D", tz="UTC")
+        dates = dates.tz_convert("Europe/Madrid")
+    df = pd.DataFrame(
+        {"date": dates, "is_holiday": [False, True, False, False, True, False]}
+    )
+
+    result = calculate_distance_from_holiday(
+        df, holiday_column="is_holiday", date_column="date"
+    )
+
+    np.testing.assert_array_equal(
+        result["time_to_holiday"].to_numpy(dtype=float), [1, 0, 2, 1, 0, 0]
+    )
+    np.testing.assert_array_equal(
+        result["time_since_holiday"].to_numpy(dtype=float), [0, 0, 1, 2, 0, 1]
+    )
+
+
+def test_calculate_distance_from_holiday_hourly_timezone_aware_index_over_daylight_saving():
+    """
+    Test that the distances in hours are the elapsed time when the index is
+    hourly, timezone-aware and contains the daylight saving change of spring,
+    where the local time jumps from 01:00 to 03:00.
+    """
+    idx = pd.date_range("2024-03-31", periods=6, freq="h", tz="Europe/Madrid")
+    df = pd.DataFrame(
+        {"is_holiday": [False, True, False, False, True, False]}, index=idx
+    )
+
+    result = calculate_distance_from_holiday(df, holiday_column="is_holiday")
+
+    np.testing.assert_array_equal(
+        result["time_to_holiday"].to_numpy(dtype=float), [1, 0, 2, 1, 0, 0]
+    )
+    np.testing.assert_array_equal(
+        result["time_since_holiday"].to_numpy(dtype=float), [0, 0, 1, 2, 0, 1]
+    )
 
 
 def test_calculate_distance_from_holiday_TypeError_when_invalid_index_type():
@@ -413,8 +577,7 @@ def test_calculate_distance_from_holiday_warns_and_fills_nan_in_dataframe():
         result = calculate_distance_from_holiday(df, holiday_column="is_holiday")
 
     df_filled = df.copy()
-    with pd.option_context("future.no_silent_downcasting", True):
-        df_filled["is_holiday"] = df_filled["is_holiday"].fillna(False).astype(bool)
+    df_filled["is_holiday"] = [True, False, False, True, False]
     expected = calculate_distance_from_holiday(df_filled, holiday_column="is_holiday")
     pd.testing.assert_frame_equal(result, expected)
 
@@ -440,30 +603,75 @@ def test_calculate_distance_from_holiday_warns_and_fills_nan_in_series():
 
 
 @pytest.mark.parametrize(
-    "freq_str, expected_unit",
+    "freq, expected_unit",
     [
         # Daily and coarser → "D"
-        ("D", "D"), ("B", "D"), ("W", "D"), ("W-MON", "D"), ("W-FRI", "D"),
-        ("ME", "D"), ("MS", "D"), ("BME", "D"), ("QE", "D"), ("QS", "D"),
-        ("YE", "D"), ("YS", "D"),
+        ("D", "D"), ("-1D", "D"), ("B", "D"), ("C", "D"), ("W", "D"),
+        ("W-MON", "D"), ("2W-MON", "D"), ("ME", "D"), ("MS", "D"), ("BME", "D"),
+        ("SME", "D"), ("SMS", "D"), ("QE", "D"), ("QS", "D"), ("BQE", "D"),
+        ("BQS", "D"), ("YE", "D"), ("YS", "D"), ("BYE", "D"), ("BYS", "D"),
+        ("WOM-1MON", "D"), ("RE-N-DEC-MON", "D"), ("REQ-N-DEC-MON-1", "D"),
+        (pd.offsets.LastWeekOfMonth(weekday=0), "D"), (pd.offsets.Easter(), "D"),
         # Sub-daily
-        ("h", "h"), ("H", "h"),
-        ("min", "m"), ("T", "m"),
-        ("s", "s"), ("S", "s"),
+        ("h", "h"), ("2h", "h"), ("24h", "h"), ("bh", "h"), ("cbh", "h"),
+        ("min", "m"), ("15min", "m"), ("s", "s"), ("30s", "s"),
         ("ms", "ms"), ("us", "us"), ("ns", "ns"),
-        # Multiplier prefixes
-        ("2h", "h"), ("15min", "m"), ("30s", "s"), ("2W-MON", "D"),
-        # Unknown → fallback to hours
-        ("invalid_xyz", "h"),
+        # Generic DateOffset
+        (pd.DateOffset(hours=3), "h"), (pd.DateOffset(days=1, minutes=30), "m"),
+        (pd.DateOffset(milliseconds=5), "ms"), (pd.DateOffset(days=2), "D"),
+        (pd.DateOffset(months=1), "D"),
     ],
+    ids=lambda x: f"{x}",
 )
-def test_freq_to_timedelta_unit(freq_str, expected_unit):
+def test_freq_to_timedelta_unit(freq, expected_unit):
     """
     Direct unit tests for the private `_freq_to_timedelta_unit` helper.
-    Covers daily/coarser → 'D', sub-daily units, multiplier prefixes,
-    weekday suffixes, and unknown freq fallback to hours.
+    Sub-daily frequencies, including business hours, keep their unit; any
+    other frequency (semi-month, business quarter and year, week of month,
+    52-53 week fiscal year, negative...) maps to days. A generic DateOffset
+    takes the finest sub-daily unit of its arguments.
     """
-    assert _freq_to_timedelta_unit(freq_str) == expected_unit
+    freq = pd.tseries.frequencies.to_offset(freq)
+    assert _freq_to_timedelta_unit(freq) == expected_unit
+
+
+@pytest.mark.parametrize(
+    "freq, expected_to, expected_since",
+    [
+        ("SME", [31, 15, 0, 0], [0, 0, 0, 13]),
+        ("SMS", [31, 17, 0, 0], [0, 0, 0, 14]),
+        ("BQE", [183, 92, 0, 0], [0, 0, 0, 92]),
+        ("BQS", [181, 91, 0, 0], [0, 0, 0, 92]),
+        ("BYE", [728, 364, 0, 0], [0, 0, 0, 368]),
+        ("BYS", [731, 364, 0, 0], [0, 0, 0, 364]),
+        ("WOM-1MON", [56, 28, 0, 0], [0, 0, 0, 35]),
+        ("RE-N-DEC-MON", [728, 364, 0, 0], [0, 0, 0, 364]),
+        ("-1D", [0, 0, 0, 1], [2, 1, 0, 0]),
+        (pd.DateOffset(minutes=30), [60, 30, 0, 0], [0, 0, 0, 30]),
+    ],
+    ids=lambda x: f"{x}",
+)
+def test_calculate_distance_from_holiday_unit_with_frequencies_that_gave_hours(
+    freq, expected_to, expected_since
+):
+    """
+    Test that the distances are counted in days with the calendar frequencies
+    that returned hours (issue #1507): semi-month, business quarter and year,
+    week of month, 52-53 week fiscal year and a descending daily index. A
+    generic DateOffset of 30 minutes counts minutes.
+    """
+    idx = pd.date_range("2021-01-01", periods=4, freq=freq)
+    s = pd.Series([False, False, True, False], index=idx, name="is_holiday")
+    result = calculate_distance_from_holiday(s)
+
+    expected = pd.DataFrame(
+        {
+            "time_to_holiday": pd.Series(expected_to, index=idx, dtype="Int64"),
+            "time_since_holiday": pd.Series(expected_since, index=idx, dtype="Int64"),
+        }
+    )
+
+    pd.testing.assert_frame_equal(result, expected)
 
 
 @pytest.mark.parametrize("freq", ["min", "s", "ms", "us", "ns"])

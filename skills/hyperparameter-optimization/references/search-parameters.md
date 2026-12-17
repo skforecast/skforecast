@@ -122,10 +122,14 @@ Being accepted is not the same as being worth searching:
 | Model | Worth searching |
 |-------|-----------------|
 | All models | `context_length` |
-| Amazon Chronos-2 | `cross_learning` |
+| Amazon Chronos-2, Chronos-3 | `cross_learning` |
 | TabICL, Prior Labs TabPFN-TS | `point_estimate`, `temporal_features` |
 | Synthefy Nori | `point_estimate`, `add_calendar_features`, `n_fourier_terms` |
-| Moirai-2, T0 | `context_length` only |
+| Moirai 2.0, T0 | `context_length` only |
+
+`point_estimate` sets the point forecast of every method: `predict`, `pred` of
+`predict_interval` and the metrics of `backtesting_foundation`, with or without
+`quantiles`.
 
 Do not search `device`, `device_map`, `torch_dtype`, `mode`, `show_progress`,
 `allow_auto_download` or `max_horizon`: they are accepted but cannot improve
@@ -133,16 +137,16 @@ accuracy. `model_id` and `checkpoint_version` do, but they select a different
 pre-trained model — compare those with separate searches.
 
 Cost warning: `model_id` and device/dtype arguments force a full model reload,
-and `context_length` does too on TimesFM 2.5 (but not TimesFM 3.0), Moirai-2, TabICL and TabPFN-TS.
+and `context_length` does too on TabICL and TabPFN-TS.
 Full matrix: the `foundation-forecasting` skill
-(`references/adapter-parameters.md`).
+(`references/adapters-common.md`).
 
 ```python
 from skforecast.foundation import FoundationModel, ForecasterFoundation
 from skforecast.model_selection import bayesian_search_foundation, TimeSeriesFold
 
 forecaster = ForecasterFoundation(
-    estimator=FoundationModel(model_id='autogluon/chronos-2-small', device_map='auto')
+    estimator=FoundationModel(model_id='amazon/chronos-3-small', device_map='auto')
 )
 cv = TimeSeriesFold(steps=24, initial_train_size=len(series) - 200, refit=False)
 
@@ -343,6 +347,8 @@ results, study = bayesian_search_forecaster(
     kwargs_study_optimize={
         'timeout': 600,  # seconds
         'gc_after_trial': True,
+        # 'n_jobs' is ignored with an IgnoredArgumentWarning: the trials are
+        # evaluated one at a time, since they share the forecaster.
     },
 )
 # Access the best trial with study.best_trial

@@ -5,7 +5,7 @@ import pytest
 import numpy as np
 import pandas as pd
 from numpy import where as np_where
-from ...utils import _get_source_with_imports
+from ..._save_load import _get_source_with_imports
 
 MIN_WEIGHT = 0.5
 month = 3

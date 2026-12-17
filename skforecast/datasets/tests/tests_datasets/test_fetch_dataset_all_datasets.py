@@ -44,6 +44,9 @@ EXPECTED_DATASETS = {
     'expenditures_australia': (505, 1, 'MS'),
     'public_transport_madrid': (715, 5, 'D'),
     'turbine_emission': (36733, 11, 'h'),
+    'europe_electricity_load': (61367, 10, 'h'),
+    'demo_multi_series': (1074, 2, None),
+    'demo_multi_series_exog': (1830, 5, None),
 }
 
 # Datasets whose dates are not complete: setting the frequency introduces rows

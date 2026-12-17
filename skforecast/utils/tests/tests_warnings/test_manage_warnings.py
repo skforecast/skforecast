@@ -2,7 +2,7 @@
 # ==============================================================================
 import pytest
 import warnings
-from skforecast.utils.utils import manage_warnings
+from skforecast.utils import manage_warnings
 from skforecast.exceptions import IgnoredArgumentWarning
 
 

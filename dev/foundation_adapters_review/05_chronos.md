@@ -1,5 +1,7 @@
 # 05. Chronos-2 (chronos-forecasting)
 
+> **Triaje del 2026-12-09** ([TRIAJE.md](TRIAJE.md), sección 5): `chronos-forecasting` 3.0.0 (2026-12-04) exige transformers >=5 y ya no traduce `torch_dtype`, que el adaptador sigue enviando (por probar); Chronos-3 queda fuera del adaptador. Hay que replantear D12 y repetir la evidencia del backend real. CHR-P8 solapa con la fila FOUND-adapter-helpers del roadmap. Este plan no se ha reescrito: describe `0.27.x` en `d9b8f4f` y los backends del 2026-11-06.
+
 - **Rama propuesta**: `fix/chronos-alignment`, creada desde `origin/0.27.x`.
 - **Prioridad**: media. El adaptador funciona con la última versión del backend; los cambios declaran un mínimo de versión que hoy falta, corrigen una covariable mal codificada y precisan textos.
 - **Adaptador**: `ChronosAdapter`.
@@ -23,7 +25,7 @@ Base de la revisión: commit `d9b8f4f` de la rama de revisión creada desde `ori
 |---|---|---|---|
 | chronos-forecasting | 2.3.2 | 2.3.2, publicada en PyPI el 2026-09-08 (2.3.0 el 2026-06-18, 2.2.0 el 2025-12-08, 2.1.0 el 2025-11-21) [documentado] | `evidence/chronos/pypi_info.log` |
 | main upstream | | 2 commits sin publicar: `10afa9e` (memoria en `Chronos2Dataset`, solo `dataset.py`) y `1224faf` (`predict_df`, `df_utils.py`); ninguno toca la API que usa el adaptador [verificado en código] | `evidence/chronos/verification/verification.md` |
-| Python | 3.12.3 en los entornos de la revisión; 3.12.16 en el CI | `requires_python >=3.10` en 2.0.0 a 2.3.x [documentado] | `evidence/chronos/pypi_info.log`, `evidence/chronos/requirements-freeze.txt` |
+| Python | 3.12.3 en los entornos de la revisión; 3.12.16 en el CI | `requires_python >=3.10` en 2.0.0 a 2.3.x [documentado] | `evidence/chronos/pypi_info.log`, `evidence/chronos/requirements-freeze.txt` (borrado en `a1a837b4a`) |
 | torch | 2.15.0+cpu | `torch>=2.2,<3` desde 2.1.0 (2.0.0: `>=2.0`) [documentado] | `evidence/chronos/pypi_info.log` |
 | transformers | 5.22.1 (entorno principal), 4.57.6 (entorno con 2.1.0 y 2.2.0) | 2.3.x: `transformers>=4.41,<6`; 2.2.x: `<5`; 2.0.0: `>=4.49,<5` [documentado] | `evidence/chronos/pypi_info.log` |
 | Otras dependencias de 2.3.x | accelerate 1.15.0, numpy 2.5.4, pandas 2.3.3, huggingface-hub 2.4.0 | `accelerate>=1.1.0,<2`, `numpy<3`, `pandas>=2.0,<4`; scikit-learn desaparece en 2.3.0 [documentado] | `evidence/chronos/pypi_info.log` |

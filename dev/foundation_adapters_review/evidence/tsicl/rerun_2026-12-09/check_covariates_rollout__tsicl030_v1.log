@@ -1,0 +1,23 @@
+python=3.12.3 tsicl=0.3.0 torch=2.9.1+cpu numpy=2.3.5 pandas=3.0.6 skforecast=0.28.0@5ba4674da machine=AMD64 cuda=False
+
+== E1 past-only covariates
+past-only vs no exog: max_abs_diff=0.000e+00 identical=True
+past+future vs no exog: max_abs_diff=1.354e+00 identical=False
+MAE no exog=0.4426 past-only=0.4426 past+future=0.2855
+
+== E2 mixed covariates: 'drv' past-only, 'aux' known in the future
+mixed (drv past-only + aux future) vs aux only: max_abs_diff=0.000e+00 identical=True
+
+== E3 different context lengths in the same call, future exog
+s1 joint (same length) vs alone: max_abs_diff=1.907e-06 identical=False
+s1 joint (s2 shorter) vs alone: max_abs_diff=0.000e+00 identical=True
+s1 joint (s2 shorter) vs no exog: max_abs_diff=1.354e+00 identical=False
+
+== E4 NaN in the exog of another series of the same call
+s1 joint (s2 exog with NaN) vs alone: max_abs_diff=1.907e-06 identical=False
+
+== E5 rollout (max_target_len=672)
+steps=700 exog=False: rows=700 finite=True
+steps=1344 exog=False: rows=1344 finite=True
+steps=700 exog=True: rows=700 finite=True
+steps=1344 exog=True: rows=1344 finite=True

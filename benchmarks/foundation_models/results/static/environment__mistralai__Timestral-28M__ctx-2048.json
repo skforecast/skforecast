@@ -1,0 +1,21 @@
+{
+  "date": "2026-12-12",
+  "python": "3.12.13",
+  "platform": "macOS-27.2.1-arm64-arm-64bit",
+  "processor": "arm",
+  "cpu_count": 10,
+  "memory_gb": 17,
+  "skforecast": "0.28.0",
+  "numpy": "2.5.5",
+  "pandas": "3.1.2",
+  "torch": "2.15.0",
+  "timestral": "1.0.0",
+  "adapter": "TimestralAdapter",
+  "context_length": 2048,
+  "weights_repo_id": "mistralai/Timestral-28M",
+  "device": "cpu",
+  "weights_revision": "49b26409ac87b5935539a5d8ffe7f397b720db47",
+  "weights_last_modified": "2026-10-19",
+  "max_memory_gb": 12.0,
+  "max_seconds": 1800.0
+}

@@ -1,0 +1,3 @@
+python=3.13.18 tsicl=0.3.0 checkpoint=tsicl-v1.ckpt torch=2.14.1+cu130 numpy=2.5.5 cuda=True threads=16
+  device=cpu precision=bf16 (default): 8 series, context 512, 24 steps: min 5.092 s, median 6.027 s
+  device=cpu precision=fp32 (fp32): 8 series, context 512, 24 steps: min 0.943 s, median 1.077 s

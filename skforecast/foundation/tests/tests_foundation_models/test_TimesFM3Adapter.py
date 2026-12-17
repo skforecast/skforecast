@@ -11,9 +11,9 @@ from skforecast.foundation._adapters import TimesFM3Adapter
 from skforecast.exceptions import LicenseWarning
 from .fixtures_adapters import (
     y, y_wide, y_dict,
-    FakeTimesFM3Forecaster,
     prepare_fit_args, prepare_predict_args
 )
+from .fixtures_timesfm import FakeTimesFM3Forecaster
 
 
 # Helpers
@@ -53,7 +53,7 @@ def test_TimesFM3Adapter_init_default_params():
     assert TimesFM3Adapter.supports_heterogeneous_covariates is False
     assert TimesFM3Adapter.supports_nan_in_series is True
     assert "allow_exog" not in vars(adapter)
-    assert TimesFM3Adapter.SUPPORTED_QUANTILES == [
+    assert TimesFM3Adapter.supported_quantiles == [
         0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9
     ]
 
@@ -331,7 +331,7 @@ def test_TimesFM3Adapter_fit_output_multi_series(series_input):
 def test_TimesFM3Adapter_predict_ValueError_for_unsupported_quantile(bad_quantile):
     """
     Test predict raises ValueError for quantile levels not in
-    SUPPORTED_QUANTILES.
+    supported_quantiles.
     """
     adapter = make_adapter()
     ctx, ctx_exog = prepare_fit_args(y)
@@ -373,9 +373,9 @@ def test_TimesFM3Adapter_predict_point_forecast_single_series():
 
 def test_TimesFM3Adapter_predict_quantile_forecast_single_series():
     """
-    Test quantile forecast on a single series: shape (steps, n_quantiles),
-    values matching FakeTimesFM3Forecaster output (q_level at each quantile
-    index).
+    Test quantile forecast on a single series: shape (steps, 1 + n_quantiles),
+    the point forecast first (0.0), and values matching FakeTimesFM3Forecaster
+    output (q_level at each quantile index).
     """
     quantiles = [0.1, 0.5, 0.9]
     adapter = make_adapter()
@@ -389,14 +389,16 @@ def test_TimesFM3Adapter_predict_quantile_forecast_single_series():
     )
 
     arr = raw["sales"]
-    assert arr.shape == (5, 3)
-    for i, q in enumerate(quantiles):
+    assert arr.shape == (5, 4)
+    np.testing.assert_array_equal(arr[:, 0], np.zeros(5))
+    for i, q in enumerate(quantiles, start=1):
         np.testing.assert_array_almost_equal(arr[:, i], np.full(5, q))
 
 
 def test_TimesFM3Adapter_predict_all_supported_quantiles():
     """
-    Test that all 9 supported quantile levels are accepted without error.
+    Test that all 9 supported quantile levels are accepted without error,
+    returned after the point forecast.
     """
     adapter = make_adapter()
     ctx, ctx_exog = prepare_fit_args(y)
@@ -405,15 +407,16 @@ def test_TimesFM3Adapter_predict_all_supported_quantiles():
     ctx_p, ctx_exog_p, exog_p = prepare_predict_args(adapter, steps=3)
     raw = adapter.predict(
         steps=3, context=ctx_p, context_exog=ctx_exog_p,
-        exog=exog_p, quantiles=TimesFM3Adapter.SUPPORTED_QUANTILES,
+        exog=exog_p, quantiles=TimesFM3Adapter.supported_quantiles,
     )
-    assert raw["sales"].shape == (3, 9)
+    assert raw["sales"].shape == (3, 10)
 
 
 def test_TimesFM3Adapter_predict_point_and_quantile_multi_series():
     """
     Test point and quantile forecasts on multi-series input: one array per
-    series with the correct shape and values.
+    series with the correct shape and values, the point forecast first in
+    the quantile forecast.
     """
     adapter = make_adapter()
     ctx, ctx_exog = prepare_fit_args(y_dict)
@@ -433,7 +436,8 @@ def test_TimesFM3Adapter_predict_point_and_quantile_multi_series():
     for name in ["s1", "s2"]:
         assert raw_point[name].shape == (4, 1)
         np.testing.assert_array_equal(raw_point[name][:, 0], np.zeros(4))
-        assert raw_quantile[name].shape == (4, 3)
+        assert raw_quantile[name].shape == (4, 4)
+        np.testing.assert_array_equal(raw_quantile[name][:, 0], np.zeros(4))
 
 
 def test_TimesFM3Adapter_predict_no_horizon_ceiling():
@@ -716,15 +720,15 @@ def test_TimesFM3Adapter_predict_quantile_index_mapping_uses_model_quantile_grid
 
     # FakeTimesFM3Forecaster fills column i with reversed_grid[i], so
     # matching by value (not by a fixed *10 formula) must select column 8
-    # for 0.1 and column 0 for 0.9.
-    np.testing.assert_array_almost_equal(raw["sales"][:, 0], np.full(3, 0.1))
-    np.testing.assert_array_almost_equal(raw["sales"][:, 1], np.full(3, 0.9))
+    # for 0.1 and column 0 for 0.9. The point forecast comes first.
+    np.testing.assert_array_almost_equal(raw["sales"][:, 1], np.full(3, 0.1))
+    np.testing.assert_array_almost_equal(raw["sales"][:, 2], np.full(3, 0.9))
 
 
 def test_TimesFM3Adapter_predict_ValueError_when_quantile_missing_from_model_grid():
     """
     Test that predict raises ValueError when a requested quantile (valid
-    against SUPPORTED_QUANTILES) has no match in the model's own quantile
+    against supported_quantiles) has no match in the model's own quantile
     grid within tolerance.
     """
     incomplete_grid = [0.1, 0.2, 0.3, 0.4, 0.6, 0.7, 0.8, 0.9]  # missing 0.5
@@ -870,3 +874,41 @@ def test_TimesFM3Adapter_load_model_ImportError_when_timesfm_not_installed_no_Li
             del sys.modules["timesfm"]
         else:
             sys.modules["timesfm"] = original
+
+
+# Tests TimesFM3Adapter._load_model with the location of the weights in `model`
+# ==============================================================================
+@pytest.mark.parametrize("location", ["folder", "repository"], ids=lambda x: x)
+def test_TimesFM3Adapter_load_model_loads_the_weights_from_the_location_passed_in_model(
+    monkeypatch, tmp_path, location
+):
+    """
+    Test that _load_model loads the weights from the local folder or the
+    Hugging Face repository passed in `model` instead of `model_id`, with the
+    LicenseWarning of the base model, `model_id`.
+    """
+    if location == "folder":
+        weights = tmp_path / "weights"
+        weights.mkdir()
+        model = str(weights)
+    else:
+        model = "my-user/my-finetuned-model"
+
+    loaded_from = []
+
+    class RecordingForecaster(FakeTimesFM3Forecaster):
+        @classmethod
+        def from_pretrained(cls, source, device=None, **kwargs):
+            loaded_from.append(source)
+            return cls()
+
+    mock_timesfm = types.ModuleType("timesfm")
+    mock_timesfm.TimesFM3Forecaster = RecordingForecaster
+    monkeypatch.setitem(sys.modules, "timesfm", mock_timesfm)
+
+    adapter = TimesFM3Adapter("google/timesfm-3.0-pytorch", model=model, device="cpu")
+    with pytest.warns(LicenseWarning, match="google/timesfm-3.0-pytorch"):
+        adapter._load_model()
+
+    assert loaded_from == [model]
+    assert isinstance(adapter._model, RecordingForecaster)

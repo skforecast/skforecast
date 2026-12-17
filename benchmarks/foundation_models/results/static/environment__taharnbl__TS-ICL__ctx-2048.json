@@ -1,0 +1,21 @@
+{
+  "date": "2026-12-12",
+  "python": "3.12.13",
+  "platform": "macOS-27.2.1-arm64-arm-64bit",
+  "processor": "arm",
+  "cpu_count": 10,
+  "memory_gb": 17,
+  "skforecast": "0.28.0",
+  "numpy": "2.3.5",
+  "pandas": "3.0.6",
+  "torch": "2.9.1",
+  "tsicl": "0.3.0",
+  "adapter": "TSICLAdapter",
+  "context_length": 2048,
+  "weights_repo_id": "taharnbl/TS-ICL",
+  "device": "cpu",
+  "weights_revision": "9e2469fded6df5bc8a54164019c94be1288d8b55",
+  "weights_last_modified": "2026-12-08",
+  "max_memory_gb": 12.0,
+  "max_seconds": 1800.0
+}

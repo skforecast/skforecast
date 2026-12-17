@@ -15,7 +15,7 @@ import warnings
 
 from .. import __version__
 from ..exceptions import UnknownLevelWarning
-from ..utils import get_style_repr_html
+from ..utils import _escape_control_chars, _escape_html, get_style_repr_html
 
 
 def ks_2samp_from_ecdf(
@@ -267,14 +267,18 @@ class PopulationDriftDetector:
             "`chunk_size` must be a positive integer, a string compatible with "
             "pandas frequencies (e.g., 'D', 'W', 'MS'), or None."
         )
-        if not (isinstance(chunk_size, (int, str, pd.DateOffset, type(None)))):
+        if not (isinstance(chunk_size, (int, str, pd.offsets.BaseOffset, type(None)))):
             raise TypeError(f"{error_msg} Got {type(chunk_size)}.")
         
         if isinstance(chunk_size, str):
             try:
                 chunk_size = pd.tseries.frequencies.to_offset(chunk_size)
-            except ValueError:
-                raise ValueError(f"{error_msg} Got {type(chunk_size)}.")
+            except ValueError as exc:
+                # NOTE: The error of pandas names the alias to use when the one
+                # given was removed (for example, 'M' in pandas 3: use 'ME').
+                raise ValueError(
+                    f"{error_msg} Got '{chunk_size}'. Error from pandas: {exc}"
+                ) from exc
         
         if isinstance(chunk_size, int) and chunk_size <= 0:
             raise ValueError(f"{error_msg} Got {chunk_size}.")
@@ -317,7 +321,7 @@ class PopulationDriftDetector:
         """
         
         # Convert chunk_size to readable string for DateOffset objects
-        if isinstance(self.chunk_size, pd.DateOffset):
+        if isinstance(self.chunk_size, pd.offsets.BaseOffset):
             chunk_size_display = self.chunk_size.freqstr
         else:
             chunk_size_display = self.chunk_size
@@ -335,7 +339,7 @@ class PopulationDriftDetector:
             f"Skforecast version          = {self.skforecast_version} "
         )
 
-        return info
+        return _escape_control_chars(info)
     
     def _repr_html_(self) -> str:  # pragma: no cover
         """
@@ -345,9 +349,9 @@ class PopulationDriftDetector:
 
         style, unique_id = get_style_repr_html(self.is_fitted)
         
-        # Convert chunk_size to string representation safe for HTML
-        # pd.DateOffset objects like <MonthBegin> contain < > which are interpreted as HTML tags
-        if isinstance(self.chunk_size, pd.DateOffset):
+        # A pandas offset is shown by its frequency string (for example, `MS`)
+        # instead of its representation (`<MonthBegin>`).
+        if isinstance(self.chunk_size, pd.offsets.BaseOffset):
             chunk_size_display = self.chunk_size.freqstr
         else:
             chunk_size_display = self.chunk_size
@@ -358,18 +362,18 @@ class PopulationDriftDetector:
             <details open>
                 <summary>General Information</summary>
                 <ul>
-                    <li><strong>Chunk size:</strong> {chunk_size_display}</li>
-                    <li><strong>Threshold:</strong> {self.threshold}</li>
-                    <li><strong>Threshold method:</strong> {self.threshold_method}</li>
-                    <li><strong>Max out of range proportion:</strong> {self.max_out_of_range_proportion}</li>
-                    <li><strong>Is fitted:</strong> {self.is_fitted}</li>
-                    <li><strong>Skforecast version:</strong> {self.skforecast_version}</li>
+                    <li><strong>Chunk size:</strong> {_escape_html(chunk_size_display)}</li>
+                    <li><strong>Threshold:</strong> {_escape_html(self.threshold)}</li>
+                    <li><strong>Threshold method:</strong> {_escape_html(self.threshold_method)}</li>
+                    <li><strong>Max out of range proportion:</strong> {_escape_html(self.max_out_of_range_proportion)}</li>
+                    <li><strong>Is fitted:</strong> {_escape_html(self.is_fitted)}</li>
+                    <li><strong>Skforecast version:</strong> {_escape_html(self.skforecast_version)}</li>
                 </ul>
             </details>
             <details>
                 <summary>Fitted features</summary>
                 <ul>
-                    {self.ref_features_}
+                    {_escape_html(self.ref_features_)}
                 </ul>
             </details>
             <p>
@@ -423,7 +427,7 @@ class PopulationDriftDetector:
         """
         
         if self.chunk_size is not None:
-            if isinstance(self.chunk_size, pd.offsets.DateOffset) and not isinstance(X.index, pd.DatetimeIndex):
+            if isinstance(self.chunk_size, pd.offsets.BaseOffset) and not isinstance(X.index, pd.DatetimeIndex):
                 raise ValueError(
                     "`chunk_size` is a pandas frequency but `X` does not have a DatetimeIndex."
                 )
@@ -531,7 +535,7 @@ class PopulationDriftDetector:
                 # This may not perfectly align with bins used in predict if new data
                 # extends the range, but it provides a reasonable approximation
                 # for efficiency.
-                bins_edges = np.histogram_bin_edges(ref.astype("float64", copy=False), bins='doane')
+                bins_edges = np.histogram_bin_edges(ref.to_numpy(dtype="float64"), bins='doane')
                 ref_hist = np.histogram(ref, bins=bins_edges)[0] / len(ref)
 
                 self.ref_bins_edges_[feature] = bins_edges

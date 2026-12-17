@@ -1,10 +1,12 @@
 # Unit test predict ForecasterFoundation
 # ==============================================================================
 import re
+import warnings
 import pytest
 import numpy as np
 import pandas as pd
 from sklearn.exceptions import NotFittedError
+from skforecast.exceptions import MissingExogWarning, MissingValuesWarning
 
 # Fixtures
 from .fixtures_forecaster_foundation import (
@@ -15,6 +17,8 @@ from .fixtures_forecaster_foundation import (
     exog_lw,
     exog_predict,
     exog_predict_lw,
+    df_exog,
+    df_exog_predict,
     series_df,
     lw_df,
     lw_dict,
@@ -214,3 +218,98 @@ def test_predict_does_not_modify_input():
     forecaster.predict(steps=5, exog=exog_predict)
     pd.testing.assert_series_equal(y, y_copy)
     pd.testing.assert_frame_equal(exog_predict, exog_copy)
+
+
+# Tests predict with columns declared in past_only_exog
+# ==============================================================================
+@pytest.mark.parametrize(
+    "method, kwargs",
+    [
+        ("predict", {}),
+        ("predict_interval", {"interval": [0.1, 0.9]}),
+        ("predict_quantiles", {"quantiles": [0.1, 0.5, 0.9]}),
+    ],
+    ids=lambda value: f"{value}",
+)
+def test_predict_methods_drop_future_values_of_past_only_exog(method, kwargs):
+    """
+    Test that, in every predict method, a column declared in `past_only_exog`
+    reaches the backend as a past-only covariate when the future exog has
+    all the columns, without a warning.
+    """
+    forecaster = make_forecaster(past_only_exog="feat_b")
+    forecaster.fit(series=y, exog=df_exog)
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        predictions = getattr(forecaster, method)(
+            steps=5, exog=df_exog_predict, **kwargs
+        )
+
+    inputs = forecaster.estimator.adapter._model.last_inputs[0]
+    assert sorted(inputs["past_covariates"]) == ["feat_a", "feat_b"]
+    assert sorted(inputs["future_covariates"]) == ["feat_a"]
+    assert len(predictions) == 5
+
+
+def test_predict_MissingExogWarning_when_exog_column_not_declared_and_not_passed():
+    """
+    Test that predicting without the future values of a column that is not
+    declared in `past_only_exog` issues a MissingExogWarning that names it,
+    and not the declared column.
+    """
+    forecaster = make_forecaster(past_only_exog="feat_b")
+    forecaster.fit(series=y, exog=df_exog)
+
+    warn_msg = re.escape(
+        "`exog` has no future values for historical exog columns of series "
+        "{'y': ['feat_a']}. They are treated as past-only covariates. Pass "
+        "their future values in `exog` or, if they are not known in advance, "
+        "declare the columns in `past_only_exog`."
+    )
+    with pytest.warns(MissingExogWarning, match=warn_msg):
+        forecaster.predict(steps=5)
+
+
+# Tests predict with a series without observed values in its context
+# ==============================================================================
+@pytest.mark.parametrize(
+    "method, kwargs",
+    [
+        ("predict", {}),
+        ("predict_interval", {"interval": [0.1, 0.9]}),
+        ("predict_quantiles", {"quantiles": [0.1, 0.5, 0.9]}),
+    ],
+    ids=lambda value: f"{value}",
+)
+def test_predict_methods_output_NaN_and_MissingValuesWarning_when_context_has_no_observations(
+    method, kwargs
+):
+    """
+    Test that, in every predict method, a series whose last `context_length`
+    observations are all NaN is not sent to the backend, its rows are
+    returned with NaN in every prediction column, and a MissingValuesWarning
+    that points to the line of the user's call names it.
+    """
+    series = series_df.copy()
+    series.loc[series.index[-10:], "s2"] = np.nan
+    forecaster = make_forecaster(context_length=10)
+    forecaster.fit(series=series)
+
+    warn_msg = re.escape(
+        "Series ['s2'] have no observed values in their context: the "
+        "observations used as context (the last `context_length`=10 at most) "
+        "are all NaN. They are not sent to the model and their predictions "
+        "are NaN."
+    )
+    with pytest.warns(MissingValuesWarning, match=warn_msg) as record:
+        predictions = getattr(forecaster, method)(steps=5, **kwargs)
+
+    assert len(record) == 1
+    assert record[0].filename == __file__
+    assert len(forecaster.estimator.adapter._model.last_inputs) == 1
+    value_columns = [col for col in predictions.columns if col != "level"]
+    assert predictions["level"].tolist() == ["s1", "s2"] * 5
+    is_s2 = predictions["level"] == "s2"
+    assert predictions.loc[is_s2, value_columns].isna().all(axis=None)
+    assert predictions.loc[~is_s2, value_columns].notna().all(axis=None)

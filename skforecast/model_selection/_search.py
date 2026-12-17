@@ -27,6 +27,7 @@ from ..model_selection._validation import (
 )
 from ..metrics import add_y_train_argument, _get_metric
 from ..model_selection._utils import (
+    check_model_selection_forecaster,
     check_one_step_ahead_input,
     initialize_lags_grid,
     _initialize_levels_model_selection_multiseries,
@@ -45,12 +46,14 @@ from ..model_selection._utils import (
     _drop_series_too_short_refit,
     _SearchWarnings,
     _skip_trial,
+    _warn_n_jobs_study_optimize,
     _optimize_study,
     select_n_jobs_backtesting,
     N_EVALUATED_NAME,
     LEVELS_NOT_PREDICTED_WARNING
 )
 from ..exceptions import MissingValuesWarning
+from ..foundation._utils import check_past_only_exog_names
 from ..utils import (
     initialize_lags, 
     date_to_index_position, 
@@ -59,6 +62,7 @@ from ..utils import (
     manage_warnings,
     deepcopy_forecaster,
     _get_estimator_categorical_set_params,
+    _resolve_n_jobs,
     _restore_estimator_categorical_set_params
 )
 
@@ -88,7 +92,7 @@ def grid_search_forecaster(
     
     Parameters
     ----------
-    forecaster : ForecasterRecursive, ForecasterDirect
+    forecaster : ForecasterRecursive, ForecasterDirect, ForecasterRecursiveClassifier
         Forecaster model.
     y : pandas Series
         Training time series.
@@ -133,8 +137,10 @@ def grid_search_forecaster(
     return_best : bool, default True
         Refit the `forecaster` using the best found parameters on the whole data.
     n_jobs : int, 'auto', default 'auto'
-        The number of jobs to run in parallel. If `-1`, then the number of jobs is 
-        set to the number of cores. If 'auto', `n_jobs` is set using the function
+        The number of jobs to run in parallel, never more than the number of
+        folds. If negative, the rule of joblib is used: `cpu_count() + 1 + n_jobs`
+        jobs (`-1` uses all the cores, `-2` all but one), at least 1. It cannot be
+        `0`. If 'auto', `n_jobs` is set using the function
         skforecast.model_selection._utils.select_n_jobs_backtesting. Ignored for
         `OneStepAheadFold`.
     verbose : bool, default False
@@ -173,6 +179,11 @@ def grid_search_forecaster(
     
     """
     
+    check_model_selection_forecaster(
+        forecaster    = forecaster,
+        function_name = 'grid_search_forecaster'
+    )
+
     param_grid = list(ParameterGrid(param_grid))
 
     results = _evaluate_grid_hyperparameters(
@@ -221,7 +232,7 @@ def random_search_forecaster(
     
     Parameters
     ----------
-    forecaster : ForecasterRecursive, ForecasterDirect
+    forecaster : ForecasterRecursive, ForecasterDirect, ForecasterRecursiveClassifier
         Forecaster model.
     y : pandas Series
         Training time series.
@@ -271,8 +282,10 @@ def random_search_forecaster(
     return_best : bool, default True
         Refit the `forecaster` using the best found parameters on the whole data.
     n_jobs : int, 'auto', default 'auto'
-        The number of jobs to run in parallel. If `-1`, then the number of jobs is 
-        set to the number of cores. If 'auto', `n_jobs` is set using the function
+        The number of jobs to run in parallel, never more than the number of
+        folds. If negative, the rule of joblib is used: `cpu_count() + 1 + n_jobs`
+        jobs (`-1` uses all the cores, `-2` all but one), at least 1. It cannot be
+        `0`. If 'auto', `n_jobs` is set using the function
         skforecast.model_selection._utils.select_n_jobs_backtesting. Ignored for
         `OneStepAheadFold`.
     verbose : bool, default False
@@ -310,6 +323,11 @@ def random_search_forecaster(
         - additional n columns with param = value.
     
     """
+
+    check_model_selection_forecaster(
+        forecaster    = forecaster,
+        function_name = 'random_search_forecaster'
+    )
 
     param_grid = _sample_param_grid(
                      param_distributions = param_distributions,
@@ -363,7 +381,7 @@ def _evaluate_grid_hyperparameters(
     
     Parameters
     ----------
-    forecaster : ForecasterRecursive, ForecasterDirect
+    forecaster : ForecasterRecursive, ForecasterDirect, ForecasterRecursiveClassifier
         Forecaster model.
     y : pandas Series
         Training time series.
@@ -408,8 +426,10 @@ def _evaluate_grid_hyperparameters(
     return_best : bool, default True
         Refit the `forecaster` using the best found parameters on the whole data.
     n_jobs : int, 'auto', default 'auto'
-        The number of jobs to run in parallel. If `-1`, then the number of jobs is 
-        set to the number of cores. If 'auto', `n_jobs` is set using the function
+        The number of jobs to run in parallel, never more than the number of
+        folds. If negative, the rule of joblib is used: `cpu_count() + 1 + n_jobs`
+        jobs (`-1` uses all the cores, `-2` all but one), at least 1. It cannot be
+        `0`. If 'auto', `n_jobs` is set using the function
         skforecast.model_selection._utils.select_n_jobs_backtesting. Ignored for
         `OneStepAheadFold`.
     verbose : bool, default False
@@ -461,6 +481,12 @@ def _evaluate_grid_hyperparameters(
             f"`cv` must be an instance of `TimeSeriesFold` or `OneStepAheadFold`. "
             f"Got {type(cv)}."
         )
+
+    # NOTE: An invalid `n_jobs` would make every candidate fail with the same
+    # error, so it is checked once here instead of skipping each candidate.
+    # With `OneStepAheadFold`, `n_jobs` is ignored.
+    if cv_name == 'TimeSeriesFold' and n_jobs != 'auto':
+        _resolve_n_jobs(n_jobs)
     
     if cv_name == 'OneStepAheadFold':
 
@@ -547,6 +573,9 @@ def _evaluate_grid_hyperparameters(
                         y                  = y,
                         exog               = exog
                     )
+                    estimator_cat_params = _get_estimator_categorical_set_params(
+                        forecaster_search
+                    )
                 except Exception as e:
                     split_error = e
 
@@ -565,6 +594,20 @@ def _evaluate_grid_hyperparameters(
                     continue
                 try:
                     forecaster_search.set_params(params)
+                    if (
+                        cv_name == 'OneStepAheadFold'
+                        and forecaster_search.categorical_features is not None
+                    ):
+                        # NOTE: The split configures the categorical features of
+                        # the estimator through `set_params`, and the `set_params`
+                        # of the forecaster replaces the estimators of
+                        # `ForecasterDirect` and `ForecasterDirectMultiVariate`
+                        # with clones without that configuration. With
+                        # `categorical_features=None` the split configures
+                        # nothing, and the candidates can set those parameters.
+                        _restore_estimator_categorical_set_params(
+                            forecaster_search, estimator_cat_params
+                        )
                     if cv_name == 'TimeSeriesFold':
 
                         # NOTE: `n_jobs='auto'` is resolved with the rules of
@@ -721,7 +764,7 @@ def bayesian_search_forecaster(
     
     Parameters
     ----------
-    forecaster : ForecasterRecursive, ForecasterDirect
+    forecaster : ForecasterRecursive, ForecasterDirect, ForecasterRecursiveClassifier
         Forecaster model.
     y : pandas Series
         Training time series.
@@ -774,8 +817,10 @@ def bayesian_search_forecaster(
     return_best : bool, default True
         Refit the `forecaster` using the best found parameters on the whole data.
     n_jobs : int, 'auto', default 'auto'
-        The number of jobs to run in parallel. If `-1`, then the number of jobs is 
-        set to the number of cores. If 'auto', `n_jobs` is set using the function
+        The number of jobs to run in parallel, never more than the number of
+        folds. If negative, the rule of joblib is used: `cpu_count() + 1 + n_jobs`
+        jobs (`-1` uses all the cores, `-2` all but one), at least 1. It cannot be
+        `0`. If 'auto', `n_jobs` is set using the function
         skforecast.model_selection._utils.select_n_jobs_backtesting. Ignored for
         `OneStepAheadFold`.
     verbose : bool, default False
@@ -805,7 +850,8 @@ def bayesian_search_forecaster(
         Additional keyword arguments (key, value mappings) to pass to study.optimize().
         The trials whose evaluation raises an error are marked as failed and
         skipped, also when `catch` is passed (its errors are kept). An error in
-        `search_space` stops the search.
+        `search_space` stops the search. `n_jobs` is ignored with an
+        `IgnoredArgumentWarning`: the trials are evaluated one at a time.
 
     Returns
     -------
@@ -830,12 +876,23 @@ def bayesian_search_forecaster(
     
     """
 
+    check_model_selection_forecaster(
+        forecaster    = forecaster,
+        function_name = 'bayesian_search_forecaster'
+    )
+
     cv_name = type(cv).__name__
     if cv_name not in ['TimeSeriesFold', 'OneStepAheadFold']:
         raise TypeError(
             f"`cv` must be an instance of `TimeSeriesFold` or `OneStepAheadFold`. "
             f"Got {type(cv)}."
         )
+
+    # NOTE: An invalid `n_jobs` would make every candidate fail with the same
+    # error, so it is checked once here instead of skipping each candidate.
+    # With `OneStepAheadFold`, `n_jobs` is ignored.
+    if cv_name == 'TimeSeriesFold' and n_jobs != 'auto':
+        _resolve_n_jobs(n_jobs)
 
     if return_best and exog is not None and (len(exog) != len(y)):
         raise ValueError(
@@ -1046,6 +1103,7 @@ def bayesian_search_forecaster(
             )
 
     kwargs_study_optimize = kwargs_study_optimize.copy() if kwargs_study_optimize is not None else {}
+    _warn_n_jobs_study_optimize(kwargs_study_optimize)
     if show_progress:
         kwargs_study_optimize['show_progress_bar'] = True
     else:
@@ -1093,10 +1151,7 @@ def bayesian_search_forecaster(
     n_evaluated_list = []
     for trial in study.get_trials(states=[TrialState.COMPLETE]):
         estimator_params = {k: v for k, v in trial.params.items() if k != 'lags'}
-        lags = trial.params.get(
-            'lags',
-            forecaster_search.lags if hasattr(forecaster_search, 'lags') else None
-        )
+        lags = trial.params.get('lags', forecaster_search.lags)
         params_list.append(estimator_params)
         lags_list.append(initialize_lags(forecaster_name=forecaster_name, lags=lags)[0])
         trial_number_list.append(trial.number)
@@ -1194,7 +1249,7 @@ def grid_search_forecaster_multiseries(
     
     Parameters
     ----------
-    forecaster : ForecasterRecursiveMultiSeries, ForecasterDirectMultiVariate
+    forecaster : ForecasterRecursiveMultiSeries, ForecasterDirectMultiVariate, ForecasterRnn
         Forecaster model.
     series : pandas DataFrame, dict
         Training time series.
@@ -1251,8 +1306,10 @@ def grid_search_forecaster_multiseries(
     return_best : bool, default True
         Refit the `forecaster` using the best found parameters on the whole data.
     n_jobs : int, 'auto', default 'auto'
-        The number of jobs to run in parallel. If `-1`, then the number of jobs is 
-        set to the number of cores. If 'auto', `n_jobs` is set using the function
+        The number of jobs to run in parallel, never more than the number of
+        folds. If negative, the rule of joblib is used: `cpu_count() + 1 + n_jobs`
+        jobs (`-1` uses all the cores, `-2` all but one), at least 1. It cannot be
+        `0`. If 'auto', `n_jobs` is set using the function
         skforecast.model_selection._utils.select_n_jobs_backtesting. Ignored for
         `OneStepAheadFold`.
     verbose : bool, default False
@@ -1291,6 +1348,11 @@ def grid_search_forecaster_multiseries(
         - additional n columns with param = value.
     
     """
+
+    check_model_selection_forecaster(
+        forecaster    = forecaster,
+        function_name = 'grid_search_forecaster_multiseries'
+    )
 
     param_grid = list(ParameterGrid(param_grid))
 
@@ -1344,7 +1406,7 @@ def random_search_forecaster_multiseries(
     
     Parameters
     ----------
-    forecaster : ForecasterRecursiveMultiSeries, ForecasterDirectMultiVariate
+    forecaster : ForecasterRecursiveMultiSeries, ForecasterDirectMultiVariate, ForecasterRnn
         Forecaster model.
     series : pandas DataFrame, dict
         Training time series.
@@ -1406,8 +1468,10 @@ def random_search_forecaster_multiseries(
     return_best : bool, default True
         Refit the `forecaster` using the best found parameters on the whole data.
     n_jobs : int, 'auto', default 'auto'
-        The number of jobs to run in parallel. If `-1`, then the number of jobs is 
-        set to the number of cores. If 'auto', `n_jobs` is set using the function
+        The number of jobs to run in parallel, never more than the number of
+        folds. If negative, the rule of joblib is used: `cpu_count() + 1 + n_jobs`
+        jobs (`-1` uses all the cores, `-2` all but one), at least 1. It cannot be
+        `0`. If 'auto', `n_jobs` is set using the function
         skforecast.model_selection._utils.select_n_jobs_backtesting. Ignored for
         `OneStepAheadFold`.
     verbose : bool, default False
@@ -1447,6 +1511,11 @@ def random_search_forecaster_multiseries(
     
     """
   
+    check_model_selection_forecaster(
+        forecaster    = forecaster,
+        function_name = 'random_search_forecaster_multiseries'
+    )
+
     param_grid = _sample_param_grid(
                      param_distributions = param_distributions,
                      n_iter              = n_iter,
@@ -1503,7 +1572,7 @@ def _evaluate_grid_hyperparameters_multiseries(
     
     Parameters
     ----------
-    forecaster : ForecasterRecursiveMultiSeries, ForecasterDirectMultiVariate
+    forecaster : ForecasterRecursiveMultiSeries, ForecasterDirectMultiVariate, ForecasterRnn
         Forecaster model.
     series : pandas DataFrame, dict
         Training time series.
@@ -1560,8 +1629,10 @@ def _evaluate_grid_hyperparameters_multiseries(
     return_best : bool, default True
         Refit the `forecaster` using the best found parameters on the whole data.
     n_jobs : int, 'auto', default 'auto'
-        The number of jobs to run in parallel. If `-1`, then the number of jobs is 
-        set to the number of cores. If 'auto', `n_jobs` is set using the function
+        The number of jobs to run in parallel, never more than the number of
+        folds. If negative, the rule of joblib is used: `cpu_count() + 1 + n_jobs`
+        jobs (`-1` uses all the cores, `-2` all but one), at least 1. It cannot be
+        `0`. If 'auto', `n_jobs` is set using the function
         skforecast.model_selection._utils.select_n_jobs_backtesting. Ignored for
         `OneStepAheadFold`.
     verbose : bool, default False
@@ -1629,6 +1700,12 @@ def _evaluate_grid_hyperparameters_multiseries(
             f"`cv` must be an instance of `TimeSeriesFold` or `OneStepAheadFold`. "
             f"Got {type(cv)}."
         )
+
+    # NOTE: An invalid `n_jobs` would make every candidate fail with the same
+    # error, so it is checked once here instead of skipping each candidate.
+    # With `OneStepAheadFold`, `n_jobs` is ignored.
+    if cv_name == 'TimeSeriesFold' and n_jobs != 'auto':
+        _resolve_n_jobs(n_jobs)
     
     if cv_name == 'OneStepAheadFold':
 
@@ -1749,6 +1826,9 @@ def _evaluate_grid_hyperparameters_multiseries(
                         exog               = exog,
                         levels             = levels
                     )
+                    estimator_cat_params = _get_estimator_categorical_set_params(
+                        forecaster_search
+                    )
                 except Exception as e:
                     split_error = e
 
@@ -1768,6 +1848,15 @@ def _evaluate_grid_hyperparameters_multiseries(
                     continue
                 try:
                     forecaster_search.set_params(params)
+                    if (
+                        cv_name == 'OneStepAheadFold'
+                        and forecaster_search.categorical_features is not None
+                    ):
+                        # NOTE: Same restore of the categorical configuration
+                        # as in grid search.
+                        _restore_estimator_categorical_set_params(
+                            forecaster_search, estimator_cat_params
+                        )
             
                     if cv_name == 'TimeSeriesFold':
 
@@ -1968,7 +2057,7 @@ def bayesian_search_forecaster_multiseries(
     
     Parameters
     ----------
-    forecaster : ForecasterRecursiveMultiSeries, ForecasterDirectMultiVariate
+    forecaster : ForecasterRecursiveMultiSeries, ForecasterDirectMultiVariate, ForecasterRnn
         Forecaster model.
     series : pandas DataFrame, dict
         Training time series.
@@ -2033,8 +2122,10 @@ def bayesian_search_forecaster_multiseries(
     return_best : bool, default True
         Refit the `forecaster` using the best found parameters on the whole data.
     n_jobs : int, 'auto', default 'auto'
-        The number of jobs to run in parallel. If `-1`, then the number of jobs is 
-        set to the number of cores. If 'auto', `n_jobs` is set using the function
+        The number of jobs to run in parallel, never more than the number of
+        folds. If negative, the rule of joblib is used: `cpu_count() + 1 + n_jobs`
+        jobs (`-1` uses all the cores, `-2` all but one), at least 1. It cannot be
+        `0`. If 'auto', `n_jobs` is set using the function
         skforecast.model_selection._utils.select_n_jobs_backtesting. Ignored for
         `OneStepAheadFold`.
     verbose : bool, default False
@@ -2064,7 +2155,8 @@ def bayesian_search_forecaster_multiseries(
         Additional keyword arguments (key, value mappings) to pass to study.optimize().
         The trials whose evaluation raises an error are marked as failed and
         skipped, also when `catch` is passed (its errors are kept). An error in
-        `search_space` stops the search.
+        `search_space` stops the search. `n_jobs` is ignored with an
+        `IgnoredArgumentWarning`: the trials are evaluated one at a time.
 
     Returns
     -------
@@ -2090,12 +2182,23 @@ def bayesian_search_forecaster_multiseries(
     
     """
 
+    check_model_selection_forecaster(
+        forecaster    = forecaster,
+        function_name = 'bayesian_search_forecaster_multiseries'
+    )
+
     cv_name = type(cv).__name__
     if cv_name not in ['TimeSeriesFold', 'OneStepAheadFold']:
         raise TypeError(
             f"`cv` must be an instance of `TimeSeriesFold` or `OneStepAheadFold`. "
             f"Got {type(cv)}."
         )
+
+    # NOTE: An invalid `n_jobs` would make every candidate fail with the same
+    # error, so it is checked once here instead of skipping each candidate.
+    # With `OneStepAheadFold`, `n_jobs` is ignored.
+    if cv_name == 'TimeSeriesFold' and n_jobs != 'auto':
+        _resolve_n_jobs(n_jobs)
 
     forecaster_search = deepcopy_forecaster(forecaster)
     forecaster_name = forecaster_search.__skforecast_tags__['forecaster_name']
@@ -2398,6 +2501,7 @@ def bayesian_search_forecaster_multiseries(
             )
     
     kwargs_study_optimize = kwargs_study_optimize.copy() if kwargs_study_optimize is not None else {}
+    _warn_n_jobs_study_optimize(kwargs_study_optimize)
     if show_progress:
         kwargs_study_optimize['show_progress_bar'] = True
     else:
@@ -2628,17 +2732,21 @@ def bayesian_search_foundation(
         Tunable parameters per model:
 
         - All models: `context_length` (int or categorical list).
-        - Amazon Chronos-2: `cross_learning` (bool).
+        - Amazon Chronos-2 and Chronos-3: `cross_learning` (bool).
         - Soda-INRIA TabICL, Prior Labs TabPFN-TS: `point_estimate` (str),
         `temporal_features` (list).
         - Synthefy Nori: `point_estimate` (str), `add_calendar_features`
         (bool), `n_fourier_terms` (int).
 
+        `past_only_exog` cannot be included in the search space: it is
+        taken from the forecaster and applies to every trial.
+
         Note: changing `model_id`, device arguments, or `torch_dtype` forces a
         full model reload and is expensive. Changing `context_length` also
-        forces a reload on TimesFM 2.5, Moirai-2, TabICL and TabPFN-TS (TimesFM
-        3.0 is unaffected, since `context_length` does not affect its loaded
-        model).
+        forces a reload on TabICL and TabPFN-TS (on TimesFM 2.5 it only
+        recompiles the loaded model, on Moirai 2.0 it only rebuilds the inference
+        wrapper, and TimesFM 3.0 is unaffected, since `context_length` does not
+        affect its loaded model).
     metric : str, Callable, list
         Metric used to quantify the goodness of fit of the model.
 
@@ -2673,7 +2781,10 @@ def bayesian_search_foundation(
         Level(s) at which the forecaster is optimized. If `None`, all levels
         present in `series` are used.
     exog : pandas Series, pandas DataFrame, dict, default None
-        Exogenous variables.
+        Exogenous variables. The columns declared in `past_only_exog` of
+        the forecaster are used only as historical values in every fold. A
+        declared name that is not a column of the exog of any series raises
+        a `ValueError` before the search starts.
     n_trials : int, default 20
         Number of parameter settings (configurations) sampled during the search.
         With the default `TPESampler`, the first `n_startup_trials` (10 by
@@ -2716,7 +2827,8 @@ def bayesian_search_foundation(
         Additional keyword arguments passed to `study.optimize()`.
         The trials whose evaluation raises an error are marked as failed and
         skipped, also when `catch` is passed (its errors are kept). An error in
-        `search_space` stops the search.
+        `search_space` stops the search. `n_jobs` is ignored with an
+        `IgnoredArgumentWarning`: the trials are evaluated one at a time.
 
     Returns
     -------
@@ -2738,17 +2850,23 @@ def bayesian_search_foundation(
 
     """
 
-    if type(forecaster).__name__ != "ForecasterFoundation":
-        raise TypeError(
-            f"`forecaster` must be a `ForecasterFoundation` instance. "
-            f"Got {type(forecaster).__name__}."
-        )
+    check_model_selection_forecaster(
+        forecaster    = forecaster,
+        function_name = 'bayesian_search_foundation'
+    )
 
     if type(cv).__name__ != "TimeSeriesFold":
         raise TypeError(
             f"`cv` must be a `TimeSeriesFold` instance. Got {type(cv).__name__}. "
             f"`OneStepAheadFold` is not supported for `ForecasterFoundation`."
         )
+
+    # NOTE: Checked before the search: inside it, the error of the
+    # backtesting would only skip every trial. `exog` is checked as passed;
+    # the backtesting checks it again once it is restricted to the series.
+    forecaster.estimator._check_model_restored()
+    if forecaster.allow_exog:
+        check_past_only_exog_names(forecaster.past_only_exog, exog)
 
     forecaster_search = deepcopy_forecaster(forecaster)
 
@@ -2894,6 +3012,7 @@ def bayesian_search_foundation(
     kwargs_study_optimize = (
         kwargs_study_optimize.copy() if kwargs_study_optimize is not None else {}
     )
+    _warn_n_jobs_study_optimize(kwargs_study_optimize)
     if show_progress:
         kwargs_study_optimize["show_progress_bar"] = True
     else:
@@ -3050,10 +3169,11 @@ def grid_search_stats(
     return_best : bool, default True
         Refit the `forecaster` using the best found parameters on the whole data.
     n_jobs : int, 'auto', default 'auto'
-        The number of jobs to run in parallel. If `-1`, then the number of jobs is 
-        set to the number of cores. If 'auto', `n_jobs` is set using the function
-        skforecast.model_selection._utils.select_n_jobs_backtesting. Ignored for
-        `OneStepAheadFold`.
+        The number of jobs to run in parallel, never more than the number of
+        folds. If negative, the rule of joblib is used: `cpu_count() + 1 + n_jobs`
+        jobs (`-1` uses all the cores, `-2` all but one), at least 1. It cannot be
+        `0`. If 'auto', `n_jobs` is set using the function
+        skforecast.model_selection._utils.select_n_jobs_backtesting.
     verbose : bool, default False
         Print number of folds used for cv or backtesting.
     show_progress : bool, default True
@@ -3083,6 +3203,11 @@ def grid_search_stats(
         - additional n columns with param = value.
     
     """
+
+    check_model_selection_forecaster(
+        forecaster    = forecaster,
+        function_name = 'grid_search_stats'
+    )
 
     param_grid = list(ParameterGrid(param_grid))
 
@@ -3169,10 +3294,11 @@ def random_search_stats(
     return_best : bool, default True
         Refit the `forecaster` using the best found parameters on the whole data.
     n_jobs : int, 'auto', default 'auto'
-        The number of jobs to run in parallel. If `-1`, then the number of jobs is 
-        set to the number of cores. If 'auto', `n_jobs` is set using the function
-        skforecast.model_selection._utils.select_n_jobs_backtesting. Ignored for
-        `OneStepAheadFold`.
+        The number of jobs to run in parallel, never more than the number of
+        folds. If negative, the rule of joblib is used: `cpu_count() + 1 + n_jobs`
+        jobs (`-1` uses all the cores, `-2` all but one), at least 1. It cannot be
+        `0`. If 'auto', `n_jobs` is set using the function
+        skforecast.model_selection._utils.select_n_jobs_backtesting.
     verbose : bool, default False
         Print number of folds used for cv or backtesting.
     show_progress : bool, default True
@@ -3202,6 +3328,11 @@ def random_search_stats(
         - additional n columns with param = value.
     
     """
+
+    check_model_selection_forecaster(
+        forecaster    = forecaster,
+        function_name = 'random_search_stats'
+    )
 
     param_grid = _sample_param_grid(
                      param_distributions = param_distributions,
@@ -3287,10 +3418,11 @@ def _evaluate_grid_hyperparameters_stats(
     return_best : bool, default True
         Refit the `forecaster` using the best found parameters on the whole data.
     n_jobs : int, 'auto', default 'auto'
-        The number of jobs to run in parallel. If `-1`, then the number of jobs is 
-        set to the number of cores. If 'auto', `n_jobs` is set using the function
-        skforecast.model_selection._utils.select_n_jobs_backtesting. Ignored for
-        `OneStepAheadFold`.
+        The number of jobs to run in parallel, never more than the number of
+        folds. If negative, the rule of joblib is used: `cpu_count() + 1 + n_jobs`
+        jobs (`-1` uses all the cores, `-2` all but one), at least 1. It cannot be
+        `0`. If 'auto', `n_jobs` is set using the function
+        skforecast.model_selection._utils.select_n_jobs_backtesting.
     verbose : bool, default False
         Print number of folds used for cv or backtesting.
     show_progress : bool, default True
@@ -3320,13 +3452,6 @@ def _evaluate_grid_hyperparameters_stats(
         - additional n columns with param = value.
 
     """
-    
-    if type(forecaster).__name__  != 'ForecasterStats':
-        raise TypeError(
-            "`forecaster` must be of type `ForecasterStats`, for all other "
-            "types of forecasters use the functions available in the "
-            "`model_selection` module."
-        )
 
     if forecaster.n_estimators != 1:
         raise ValueError(
@@ -3341,6 +3466,11 @@ def _evaluate_grid_hyperparameters_stats(
             f"`exog` must have same number of samples as `y`. "
             f"length `exog`: ({len(exog)}), length `y`: ({len(y)})"
         )
+
+    # NOTE: An invalid `n_jobs` would make every candidate fail with the same
+    # error, so it is checked once here instead of skipping each candidate.
+    if n_jobs != 'auto':
+        _resolve_n_jobs(n_jobs)
 
     forecaster_search = deepcopy_forecaster(forecaster)
 
@@ -3539,8 +3669,10 @@ def grid_search_equivalent_date(
     return_best : bool, default True
         Refit the `forecaster` using the best found configuration on the whole data.
     n_jobs : int, 'auto', default 'auto'
-        The number of jobs to run in parallel. If `-1`, then the number of jobs is
-        set to the number of cores. If 'auto', `n_jobs` is set using the function
+        The number of jobs to run in parallel, never more than the number of
+        folds. If negative, the rule of joblib is used: `cpu_count() + 1 + n_jobs`
+        jobs (`-1` uses all the cores, `-2` all but one), at least 1. It cannot be
+        `0`. If 'auto', `n_jobs` is set using the function
         skforecast.model_selection._utils.select_n_jobs_backtesting.
     verbose : bool, default False
         Print number of folds used for cv or backtesting.
@@ -3573,17 +3705,20 @@ def grid_search_equivalent_date(
 
     """
 
-    if type(forecaster).__name__ != 'ForecasterEquivalentDate':
-        raise TypeError(
-            "`forecaster` must be of type `ForecasterEquivalentDate`, for all "
-            "other types of forecasters use the functions available in the "
-            "`model_selection` module."
-        )
+    check_model_selection_forecaster(
+        forecaster    = forecaster,
+        function_name = 'grid_search_equivalent_date'
+    )
 
     if type(cv).__name__ != 'TimeSeriesFold':
         raise TypeError(
             f"`cv` must be an instance of `TimeSeriesFold`. Got {type(cv).__name__}."
         )
+
+    # NOTE: An invalid `n_jobs` would make every candidate fail with the same
+    # error, so it is checked once here instead of skipping each candidate.
+    if n_jobs != 'auto':
+        _resolve_n_jobs(n_jobs)
 
     if isinstance(param_grid, dict):
         if 'alias' in param_grid:

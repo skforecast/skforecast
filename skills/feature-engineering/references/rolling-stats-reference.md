@@ -183,7 +183,7 @@ Used only in `transform_batch()` method (not in recursive prediction):
 
 ## How the forecaster uses `window_features`
 
-When the forecaster builds the training matrix, it calls `wf.transform_batch(y)` on each instance once. The returned DataFrame is appended to the lag matrix as additional predictors. At prediction time, the forecaster slices the last `max_size_window_features` values of the running history and calls `wf.transform(...)` (numpy fast path) for each step.
+When the forecaster builds the training matrix, it calls `wf.transform_batch(y)` on each instance once. The returned DataFrame is appended to the lag matrix as additional predictors. At prediction time, the forecaster calls `wf.transform(...)` (numpy fast path) for each step with the last `window_size` values of the running history (see below), which can be more than the window the instance needs.
 
 **Effective `window_size`:**
 
@@ -202,7 +202,7 @@ Consequences:
 
 **Lags-free mode:** `lags=None, window_features=...` is supported. `window_size` falls back to `max_size_window_features`. At least one of the two must be non-`None` — passing both as `None` raises `ValueError` from `set_lags` / `set_window_features`.
 
-**Runtime mutation:** `forecaster.set_window_features(new_wf)` (analogous to `set_lags`) replaces the configuration after init and recomputes `window_size`, `window_features_names`, `window_features_class_names`, and the differentiator's window size. Useful in manual hyperparameter loops where the forecaster instance is reused across configurations.
+**Runtime mutation:** `forecaster.set_window_features(new_wf)` (analogous to `set_lags`) replaces the configuration after init and recomputes `window_size`, `window_features_names`, `window_features_class_names`, and the differentiator's window size. The forecaster is left as not fitted (`is_fitted=False`, as with `set_params`), so call `fit` again before predicting. Useful in manual hyperparameter loops where the forecaster instance is reused across configurations.
 
 ## Custom window feature classes (protocol)
 
@@ -219,13 +219,16 @@ Consequences:
 
 | Attribute | Type | Purpose |
 |-----------|------|---------|
-| `max_window_size` | `int` | Largest window the class needs — drives the forecaster's `window_size`. |
+| `window_sizes` | `int \| list[int]` | Window(s) the class needs (each ≥ 1); the largest one drives the forecaster's `window_size`. |
 | `features_names` | `list[str]` | Output column / feature names (must match `transform_batch` columns and the order produced by `transform`). |
 
-**Validation enforced by the forecaster** (see `_create_window_features`):
+**Validation enforced by the forecaster** (at init and in `_create_window_features`):
+- `window_sizes` must be an int ≥ 1 or a non-empty list of them, and `features_names` a list of str (`TypeError`/`ValueError` otherwise).
 - `transform_batch` must return a `pd.DataFrame` (`TypeError` otherwise).
-- The DataFrame length must equal `len(y) - max_window_size` (`ValueError` otherwise).
-- The DataFrame index must equal the forecaster's `train_index` (`ValueError` otherwise).
+- The forecaster keeps its last `len(y) - window_size` rows (`window_size` of the forecaster, see above); fewer rows raise `ValueError`. Rows aligned with `y.index[window_sizes:]` are enough.
+- The index of those rows must equal the forecaster's `train_index` (`ValueError` otherwise).
+
+**Input of `transform`:** the forecaster passes `window_size` rows (the maximum of the lags and all window features, plus the differentiation in recursive forecasters), so `transform` must first keep the last `window_sizes` rows. `transform` must accept two input shapes: 1D `(window_size,)`, one window, with output `(n_features,)`; and 2D `(window_size, n_samples)`, one window per column, with output `(n_samples, n_features)`. `ForecasterRecursiveMultiSeries` passes 2D input also in `predict` (one column per series), and `ForecasterRecursive` in its bootstrapping (one column per sample).
 
 **Minimal custom example:**
 
@@ -237,18 +240,20 @@ class LastDeltaFeature:
     """Feature: difference between the last and the first value of the window."""
 
     def __init__(self, window_size: int):
-        self.max_window_size = window_size
+        self.window_sizes = window_size
         self.features_names = [f'last_minus_first_{window_size}']
 
     def transform_batch(self, y: pd.Series) -> pd.DataFrame:
         # closed='left' to avoid leakage — last point excluded
-        last = y.shift(1).rolling(self.max_window_size).apply(lambda w: w[-1], raw=True)
-        first = y.shift(1).rolling(self.max_window_size).apply(lambda w: w[0], raw=True)
-        out = (last - first).iloc[self.max_window_size:]
+        last = y.shift(1).rolling(self.window_sizes).apply(lambda w: w[-1], raw=True)
+        first = y.shift(1).rolling(self.window_sizes).apply(lambda w: w[0], raw=True)
+        out = (last - first).iloc[self.window_sizes:]
         return out.to_frame(name=self.features_names[0])
 
     def transform(self, X: np.ndarray) -> np.ndarray:
-        # X shape: (window_length,) or (window_length, n_samples)
+        # The forecaster passes `window_size` rows: keep the last `window_sizes`
+        X = X[-self.window_sizes:]
+        # X shape: (window_sizes,) or (window_sizes, n_samples)
         if X.ndim == 1:
             return np.array([X[-1] - X[0]])
         return (X[-1, :] - X[0, :]).reshape(-1, 1)

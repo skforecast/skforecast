@@ -1,0 +1,60 @@
+model_id=autogluon/chronos-2-small adapter=ChronosAdapter backend=chronos-forecasting 2.3.2
+  float [0.1, 0.5, 0.9]: OK columns=['q_0.1', 'q_0.5', 'q_0.9']
+  numpy.float64: OK columns=['q_0.1', 'q_0.5', 'q_0.9']
+  numpy.float32: OK columns=['q_0.10000000149011612', 'q_0.5', 'q_0.8999999761581421']
+  int and float [0, 0.5, 1]: OK columns=['q_0', 'q_0.5', 'q_1']
+  float [0.0, 0.5, 1.0]: OK columns=['q_0.0', 'q_0.5', 'q_1.0']
+model_id=google/timesfm-2.5-200m-pytorch adapter=TimesFM25Adapter backend=timesfm 3.0.2
+  float [0.1, 0.5, 0.9]: OK columns=['q_0.1', 'q_0.5', 'q_0.9']
+  numpy.float64: OK columns=['q_0.1', 'q_0.5', 'q_0.9']
+  numpy.float32: OK columns=['q_0.10000000149011612', 'q_0.5', 'q_0.8999999761581421']
+  int and float [0, 0.5, 1]: ValueError: TimesFM only supports quantile levels [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]. Got 0. Quantile interpolation is not supported.
+  float [0.0, 0.5, 1.0]: ValueError: TimesFM only supports quantile levels [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]. Got 0.0. Quantile interpolation is not supported.
+model_id=google/timesfm-3.0-pytorch adapter=TimesFM3Adapter backend=timesfm 3.0.2
+  float [0.1, 0.5, 0.9]: OK columns=['q_0.1', 'q_0.5', 'q_0.9']
+  numpy.float64: OK columns=['q_0.1', 'q_0.5', 'q_0.9']
+  numpy.float32: OK columns=['q_0.10000000149011612', 'q_0.5', 'q_0.8999999761581421']
+  int and float [0, 0.5, 1]: ValueError: TimesFM only supports quantile levels [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]. Got 0. Quantile interpolation is not supported.
+  float [0.0, 0.5, 1.0]: ValueError: TimesFM only supports quantile levels [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]. Got 0.0. Quantile interpolation is not supported.
+model_id=soda-inria/tabicl adapter=TabICLAdapter backend=tabicl 2.2.0
+  float [0.1, 0.5, 0.9]: OK columns=['q_0.1', 'q_0.5', 'q_0.9']
+  numpy.float64: OK columns=['q_0.1', 'q_0.5', 'q_0.9']
+  numpy.float32: ValueError: Quantiles must be a list of floats
+  int and float [0, 0.5, 1]: ValueError: Quantiles must be a list of floats
+  float [0.0, 0.5, 1.0]: OK columns=['q_0.0', 'q_0.5', 'q_1.0']
+model_id=Synthefy/Nori adapter=NoriAdapter backend=synthefy-nori 0.23.0
+  float [0.1, 0.5, 0.9]: OK columns=['q_0.1', 'q_0.5', 'q_0.9']
+  numpy.float64: OK columns=['q_0.1', 'q_0.5', 'q_0.9']
+  numpy.float32: OK columns=['q_0.10000000149011612', 'q_0.5', 'q_0.8999999761581421']
+  int and float [0, 0.5, 1]: ValueError: NoriAdapter quantiles must lie strictly in (0, 1). Got [0, 0.5, 1].
+  float [0.0, 0.5, 1.0]: ValueError: NoriAdapter quantiles must lie strictly in (0, 1). Got [0.0, 0.5, 1.0].
+model_id=taharnbl/TS-ICL adapter=TSICLAdapter backend=tsicl 0.2.1
+  float [0.1, 0.5, 0.9]: OK columns=['q_0.1', 'q_0.5', 'q_0.9']
+  numpy.float64: OK columns=['q_0.1', 'q_0.5', 'q_0.9']
+  numpy.float32: OK columns=['q_0.10000000149011612', 'q_0.5', 'q_0.8999999761581421']
+  int and float [0, 0.5, 1]: ValueError: Misspecified arg `quantile_levels=[0, 50.0, 100]`, should be a subset of [0.01, 0.02, ..., 0.99]
+  float [0.0, 0.5, 1.0]: ValueError: Misspecified arg `quantile_levels=[0.0, 50.0, 100.0]`, should be a subset of [0.01, 0.02, ..., 0.99]
+model_id=mistralai/Timestral-5M adapter=TimestralAdapter backend=timestral 1.0.0
+  float [0.1, 0.5, 0.9]: OK columns=['q_0.1', 'q_0.5', 'q_0.9']
+  numpy.float64: OK columns=['q_0.1', 'q_0.5', 'q_0.9']
+  numpy.float32: OK columns=['q_0.10000000149011612', 'q_0.5', 'q_0.8999999761581421']
+  int and float [0, 0.5, 1]: ValueError: Timestral only supports quantile levels [0.01, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95
+  float [0.0, 0.5, 1.0]: ValueError: Timestral only supports quantile levels [0.01, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95
+model_id=h2oai/timeh2o-v1-tiny adapter=TimeH2OAdapter backend=h2ofm 0.43.1
+  float [0.1, 0.5, 0.9]: OK columns=['q_0.1', 'q_0.5', 'q_0.9']
+  numpy.float64: OK columns=['q_0.1', 'q_0.5', 'q_0.9']
+  numpy.float32: OK columns=['q_0.10000000149011612', 'q_0.5', 'q_0.8999999761581421']
+  int and float [0, 0.5, 1]: ValueError: quantile_levels must be non-empty and strictly between 0 and 1, got [0.0, 0.5, 1.0]
+  float [0.0, 0.5, 1.0]: ValueError: quantile_levels must be non-empty and strictly between 0 and 1, got [0.0, 0.5, 1.0]
+model_id=yhatlabs/ChakraTS-OS-10M adapter=ChakraTSAdapter backend=yhatmodels 0.1.3
+  float [0.1, 0.5, 0.9]: OK columns=['q_0.1', 'q_0.5', 'q_0.9']
+  numpy.float64: OK columns=['q_0.1', 'q_0.5', 'q_0.9']
+  numpy.float32: OK columns=['q_0.10000000149011612', 'q_0.5', 'q_0.8999999761581421']
+  int and float [0, 0.5, 1]: ValueError: ChakraTS only supports quantile levels [0.01, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95,
+  float [0.0, 0.5, 1.0]: ValueError: ChakraTS only supports quantile levels [0.01, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95,
+model_id=taharnbl/TS-ICL adapter=TSICLAdapter backend=tsicl 0.3.0
+  float [0.1, 0.5, 0.9]: OK columns=['q_0.1', 'q_0.5', 'q_0.9']
+  numpy.float64: OK columns=['q_0.1', 'q_0.5', 'q_0.9']
+  numpy.float32: OK columns=['q_0.10000000149011612', 'q_0.5', 'q_0.8999999761581421']
+  int and float [0, 0.5, 1]: ValueError: Misspecified arg `quantile_levels=[0, 0.5, 1]`: 0.0 is not one of the model's levels [0.01, 0.02, ..., 0.99]
+  float [0.0, 0.5, 1.0]: ValueError: Misspecified arg `quantile_levels=[0.0, 0.5, 1.0]`: 0.0 is not one of the model's levels [0.01, 0.02, ..., 0.99]

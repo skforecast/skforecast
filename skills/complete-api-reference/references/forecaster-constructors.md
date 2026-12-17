@@ -148,6 +148,7 @@ ForecasterRnn(
     transformer_exog=MinMaxScaler(feature_range=(0, 1)),    # transformer | None
     fit_kwargs=None,                   # dict, extra kwargs passed to model.fit() (plus series_val / exog_val)
     binner_kwargs=None,                # dict, kwargs for QuantileBinner (binned residuals)
+    warm_start=False,                  # bool, True continues from the weights of the previous fit
     forecaster_id=None,                # str | int, optional identifier
 )
 ```
@@ -156,14 +157,21 @@ ForecasterRnn(
 
 ```python
 FoundationModel(
-    model_id,                  # str (required), e.g. 'autogluon/chronos-2-small'
+    model_id,                  # str (required), e.g. 'amazon/chronos-3-small'
+    model=None,                # object | str | Path, keyword-only: backend already
+                               #   loaded by the user (e.g. fine-tuned) or location of
+                               #   its weights (local path or 'owner/name' repository),
+                               #   used instead of the weights of model_id; shared
+                               #   with clones, not in get_params
+    past_only_exog=None,       # str | list[str], keyword-only: exog columns whose
+                               #   future values are not known in advance
     **kwargs,                  # Forwarded to the resolved adapter. Common keys:
                                #   context_length : int
                                #   device_map / device : 'auto' | 'cuda' | 'mps' | 'cpu'
-                               #   torch_dtype : object (Chronos-2, T0)
-                               #   cross_learning : bool (Chronos-2 only)
+                               #   torch_dtype : object (Chronos-2, Chronos-3, T0)
+                               #   cross_learning : bool (Chronos-2 and Chronos-3 only)
                                #   max_horizon, forecast_config_kwargs (TimesFM 2.5 only)
-                               #   predict_kwargs (Chronos-2, TimesFM 3.0, Timestral, TiRex-2)
+                               #   predict_kwargs (Chronos-2, Chronos-3, TimesFM 3.0, Timestral, TiRex-2, TimeH2O, ChakraTS)
                                #   point_estimate, tabicl_config, temporal_features, show_progress (TabICL)
                                #   mode, point_estimate, tabpfn_model_config, temporal_features, show_progress (TabPFN-TS)
                                #   (T0 uses only context_length, device_map, torch_dtype)
@@ -171,6 +179,9 @@ FoundationModel(
                                #   checkpoint_version, allow_auto_download (TS-ICL)
                                #   (Timestral uses only context_length, device, predict_kwargs)
                                #   (TiRex-2 uses only context_length, device, predict_kwargs)
+                               #   (TimeH2O uses only context_length, device, batch_size, predict_kwargs)
+                               #   (ChakraTS uses only context_length, device, predict_kwargs)
+                               #   (ci-proto uses only context_length, device, revision)
 )
 
 ForecasterFoundation(

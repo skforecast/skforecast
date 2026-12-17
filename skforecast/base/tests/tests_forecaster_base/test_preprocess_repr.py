@@ -104,3 +104,46 @@ def test_preprocess_repr_as_html_truncation_uses_styled_ellipsis():
     assert '...' not in exog_html
     assert 'exog_0' in exog_html
     assert 'exog_59' in exog_html
+
+
+def test_preprocess_repr_as_html_escapes_special_characters():
+    """
+    Test _preprocess_repr with as_html=True escapes the special characters of
+    HTML in every value returned, and leaves them as they are otherwise.
+    """
+    name = "<b>a & b</b>"
+    forecaster = ForecasterRecursiveMultiSeries(
+        LinearRegression(), lags=2
+    )
+    kwargs = {
+        'estimator': LinearRegression(),
+        'training_range_': {name: pd.Index(['2000-01-01', '2000-10-01'])},
+        'series_names_in_': [name, 'series_2'],
+        'exog_names_in_': [name, 'exog_2'],
+        'transformer_series': {name: StandardScaler()},
+    }
+
+    results = forecaster._preprocess_repr(**kwargs, as_html=True)
+    expected = [
+        "&#x27;&lt;b&gt;a &amp; b&lt;/b&gt;&#x27;: "
+        "[&#x27;2000-01-01&#x27;, &#x27;2000-10-01&#x27;]",
+        "&lt;b&gt;a &amp; b&lt;/b&gt;, series_2",
+        "&lt;b&gt;a &amp; b&lt;/b&gt;, exog_2",
+        "&#x27;&lt;b&gt;a &amp; b&lt;/b&gt;&#x27;: StandardScaler()",
+    ]
+
+    assert results[0].startswith("{&#x27;copy_X&#x27;: True")
+    for r, e in zip(results[1:], expected):
+        assert r == e
+
+    results = forecaster._preprocess_repr(**kwargs)
+    expected = [
+        "'<b>a & b</b>': ['2000-01-01', '2000-10-01']",
+        "<b>a & b</b>, series_2",
+        "<b>a & b</b>, exog_2",
+        "'<b>a & b</b>': StandardScaler()",
+    ]
+
+    assert results[0].startswith("{'copy_X': True")
+    for r, e in zip(results[1:], expected):
+        assert r == e

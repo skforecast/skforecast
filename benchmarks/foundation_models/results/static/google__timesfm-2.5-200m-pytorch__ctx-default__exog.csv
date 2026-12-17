@@ -1,0 +1,11 @@
+case,window,model,context,exog,n_series,n_test,steps,mase,sql,seconds,memory_gb
+bike_sharing_hourly,,google/timesfm-2.5-200m-pytorch,default,True,1,672,24,0.4967246350197011,0.3987183120912628,2.87,1.52
+vic_electricity_daily,,google/timesfm-2.5-200m-pytorch,default,True,1,168,28,0.3281139398227346,0.2553347411536684,1.09,2.14
+bike_sharing_daily,,google/timesfm-2.5-200m-pytorch,default,True,1,168,28,1.5462679232255356,1.2025926881490343,1.06,2.14
+bdg2_buildings_energy,,google/timesfm-2.5-200m-pytorch,default,True,40,168,28,1.3880382282171801,1.0995275357367413,13.98,2.14
+h2o_exog_monthly,,google/timesfm-2.5-200m-pytorch,default,True,1,36,12,0.8906159906100952,0.7184563796884506,1.4,2.14
+bdg2_one_building,,google/timesfm-2.5-200m-pytorch,default,True,1,168,28,1.5116925728148813,1.1476159120997,1.09,2.14
+m5_store_daily,,google/timesfm-2.5-200m-pytorch,default,True,1,168,28,0.43910230029784547,0.34553253277133944,1.09,2.14
+turbine_hourly,,google/timesfm-2.5-200m-pytorch,default,True,1,672,24,3.299080757537557,2.559389002131819,2.28,2.14
+air_quality_pm25_hourly,,google/timesfm-2.5-200m-pytorch,default,True,1,672,24,2.9676477279284037,2.2886778920263997,2.29,2.14
+m5_10_stores,,google/timesfm-2.5-200m-pytorch,default,True,10,168,28,0.6182978863842421,0.4882293208082972,4.12,2.14

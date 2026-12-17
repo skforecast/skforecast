@@ -86,8 +86,7 @@ def test_warn_skipped_candidates_search_max_errors_and_candidates():
 def test_warn_skipped_candidates_search_trials_identified_by_number():
     """
     Test that the trials of a Bayesian search are identified by their number
-    and listed in order, whatever the order in which they are skipped (the
-    trials of Optuna can run in threads).
+    and listed in order, whatever the order in which they are skipped.
     """
     error = ValueError("Window 80.")
     skipped = [

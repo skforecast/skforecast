@@ -1,0 +1,9 @@
+python=3.12.3 tsicl=0.3.0 torch=2.9.1+cpu numpy=2.3.5 pandas=3.0.6 skforecast=0.28.0@5ba4674da machine=AMD64
+
+requires_equal_length_context=False
+  with exog: s1 joint vs alone=0.000e+00  s2 joint vs alone=0.000e+00
+  no exog  : s1 joint vs alone=0.000e+00  s2 joint vs alone=0.000e+00
+
+requires_equal_length_context=True
+  with exog: s1 joint vs alone=0.000e+00  s2 joint vs alone=0.000e+00
+  no exog  : s1 joint vs alone=0.000e+00  s2 joint vs alone=0.000e+00

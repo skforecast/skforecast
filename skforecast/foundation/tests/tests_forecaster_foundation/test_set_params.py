@@ -2,6 +2,7 @@
 # ==============================================================================
 import re
 import pytest
+from skforecast.exceptions import IgnoredArgumentWarning
 from skforecast.foundation import ForecasterFoundation, FoundationModel
 
 # Fixtures
@@ -100,10 +101,52 @@ def test_set_params_does_not_mutate_original_estimator():
 
 def test_set_params_device_map_resets_pipeline():
     """
-    Changing device_map resets the cached _pipeline to None.
+    Changing device_map resets the cached pipeline to None, with an
+    IgnoredArgumentWarning that points to the code of the user, since the
+    pipeline was passed by the user in `model`.
     """
     forecaster = make_forecaster()
-    assert forecaster.estimator.adapter._pipeline is not None
+    assert forecaster.estimator.adapter._model is not None
 
-    forecaster.set_params({"device_map": "cpu"})
-    assert forecaster.estimator.adapter._pipeline is None
+    with pytest.warns(IgnoredArgumentWarning, match="has been discarded") as record:
+        forecaster.set_params({"device_map": "cpu"})
+
+    assert record[0].filename == __file__
+    assert forecaster.estimator.adapter._model is None
+
+
+def test_set_params_past_only_exog_updated_and_kept_when_other_params_change():
+    """
+    Test that set_params updates `past_only_exog`, resets the fitted state,
+    and that setting other parameters keeps the declaration.
+    """
+    forecaster = make_forecaster()
+    forecaster.fit(series=y)
+
+    forecaster.set_params({"past_only_exog": "feat_a"})
+
+    assert forecaster.past_only_exog == "feat_a"
+    assert forecaster.is_fitted is False
+
+    forecaster.set_params({"context_length": 64})
+    assert forecaster.past_only_exog == "feat_a"
+    assert forecaster.context_length == 64
+
+
+def test_set_params_IgnoredArgumentWarning_when_adapter_ignores_past_only_exog():
+    """
+    Test that declaring `past_only_exog` through the forecaster issues the
+    warning of the adapters that cannot use past-only covariates (TabICL).
+    """
+    forecaster = ForecasterFoundation(
+        estimator=FoundationModel("soda-inria/tabicl")
+    )
+
+    warn_msg = re.escape(
+        "TabICLAdapter does not use past-only covariates. The columns "
+        "declared in `past_only_exog`, ['feat_a'], are not used."
+    )
+    with pytest.warns(IgnoredArgumentWarning, match=warn_msg):
+        forecaster.set_params({"past_only_exog": "feat_a"})
+
+    assert forecaster.past_only_exog == "feat_a"

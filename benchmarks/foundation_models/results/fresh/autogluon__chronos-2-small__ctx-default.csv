@@ -1,0 +1,9 @@
+case,window,model,context,exog,n_series,n_test,steps,mase,sql,seconds,memory_gb
+wiki_daily,pre,autogluon/chronos-2-small,default,False,40,168,14,0.7522498739923604,0.6150935982011092,3.77,1.67
+wiki_daily,post,autogluon/chronos-2-small,default,False,40,168,14,0.7516892790691598,0.6170766369596491,2.36,1.79
+temperature_daily,pre,autogluon/chronos-2-small,default,False,20,168,14,1.2183965381884954,0.9439215318374468,1.68,1.8
+temperature_daily,post,autogluon/chronos-2-small,default,False,20,168,14,1.3198450516066793,1.0307156309271817,1.56,1.81
+demand_spain_daily,pre,autogluon/chronos-2-small,default,False,1,168,14,0.554831260516538,0.46243945578817114,0.87,1.81
+demand_spain_daily,post,autogluon/chronos-2-small,default,False,1,168,14,0.6866998097100232,0.53077006543115,0.76,1.82
+temperature_hourly,pre,autogluon/chronos-2-small,default,False,10,672,24,1.6722877935728468,1.315623480085358,2.24,1.86
+temperature_hourly,post,autogluon/chronos-2-small,default,False,10,672,24,1.7374851997351732,1.3769775818815595,2.03,1.87
