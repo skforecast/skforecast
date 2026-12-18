@@ -114,7 +114,6 @@ publicada (P1.1 de la sección 11) y hay que pasar `/release-note consolidate`.
 | ID | Qué | Cuándo | Esfuerzo | Estado | Detalle |
 |---|---|---|---|---|---|
 | REL-conda-forge-028 | Feedstock de conda-forge: Python >=3.11, numpy >=2.0, pandas >=2.3,<4.0, scipy >=1.13, numba >=0.60, statsmodels >=0.14.6, matplotlib >=3.8.4 | Al abrir el bot la PR de la 0.28.0 | XS | Pendiente: el 2026-12-17 el bot aún no la ha abierto. La receta no incluye hoy statsmodels ni matplotlib | R28 "DEP-python310" y "DEP-numpy2-pandas23" |
-| REL-skforecast-ai-python311 | Abrir un issue en `skforecast/skforecast-ai` para subir su mínimo a Python 3.11 y, después, actualizar `docs/skforecast-ai/skforecast-ai.md` (líneas 3 y 30 dicen 3.10) | Ya: la 0.28.0 está publicada | XS | Pendiente | R28 "DEP-python310" |
 | REL-probabl-hotlink-notice | Borrar `docs/img/diagram-direct-multi-step-forecasting.png`, que ya no usa ninguna página y se conserva solo porque lo incrusta el tutorial de `probabl-ai/forecasting` | Cuando dejen de enlazarlo, o en la versión siguiente si no responden (propuesta, por valorar) | XS | A la espera de su respuesta: Javier les avisó el 2026-12-17 | [probabl-ai/forecasting#23](https://github.com/probabl-ai/forecasting/issues/23) |
 | MAINT-sklearn110-tests | Quitar `C` de `LogisticRegression` en los tests: scikit-learn 1.10 lo deprecó (se quita en la 1.14) y da `FutureWarning` en dos búsquedas de `ForecasterRecursiveClassifier` (`test_grid_search_forecaster.py` y `test_bayesian_search_forecaster.py`) | No bloquea ninguna versión: solo es un aviso | XS | Comprobado el 2026-12-17 con scikit-learn 1.10.0. Propuesta: `max_iter` en lugar de `C`. Lo de `penalty` está hecho en #1611 | Esta fila |
 | DEP-029-removals | Quitar las deprecaciones de la 0.27.0: DEP-cv-differentiation (#1423) y DEP-datasets-version (#1440) | En la 0.29.0 (lo anuncian los avisos de deprecación) | S | | #1423, #1440 |
@@ -652,6 +651,11 @@ Se vacía al publicar la versión siguiente.
   2026-12-17. Cómo comparar resultados, en `.claude/rules/benchmarks.md`. Lo que queda, en
   PERF-bootstrapping-pyarrow. Los estudios previos de noviembre se leen con
   `git show 053ddd492:dev/roadmap_detalle/MAINT-bench-pandas3.md`.
+- REL-skforecast-ai-python311: sin PR (commit directo en `0.28.x`, solo documentación y
+  roadmap). skforecast-ai 0.6.0, publicada en PyPI el 2026-12-18, exige Python >=3.11 y
+  skforecast >=0.28.0 (skforecast/skforecast-ai#151), así que el issue que pedía la fila ya
+  no hace falta. `docs/skforecast-ai/skforecast-ai.md` dice ahora Python 3.11 (badge e
+  instalación) y skforecast 0.28.0 para el servidor MCP.
 
 Lo hecho para la 0.28.0 (publicada el 2026-12-17) se lee en
 `git show v0.28.0:dev/ROADMAP.md`, sección 13. Cuando otra parte del roadmap o un detalle
