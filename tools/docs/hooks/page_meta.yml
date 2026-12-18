@@ -234,8 +234,8 @@ user_guides/time-series-differentiation.ipynb:
 user_guides/handling-missing-values.ipynb:
   title: Missing values in time series forecasting
   description: >-
-    Missing values in time series forecasting with Python: NaN tolerant
-    estimators, dropping rows with NaN, or imputation plus weights in skforecast.
+    Missing values in time series forecasting with Python: what each skforecast
+    forecaster does with NaN, and when to keep, drop or impute the gaps.
 
 user_guides/sktime-pipelines.ipynb:
   title: sktime and skforecast equivalent pipelines

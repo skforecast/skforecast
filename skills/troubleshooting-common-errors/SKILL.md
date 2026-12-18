@@ -104,22 +104,31 @@ exog.index = exog.index.as_unit('ns')
 
 With pandas 3 they are accepted, and outputs keep the resolution of the input: `pd.testing.assert_index_equal` fails between `[us]` and `[ns]` indexes even if the dates are the same.
 
-### "ValueError: y contains NaN values"
+### "ValueError: Input X contains NaN" in `fit`, or "ValueError: `y` has missing values."
+
+The series has missing values.
+
+- ML forecasters drop the rows with a NaN target and, by default, keep the
+  rows with NaN predictors: an estimator that does not accept NaN (linear
+  models, SVR, KNN...) fails in `fit` with scikit-learn's
+  `Input X contains NaN`. Any of the three fixes works.
+- `ForecasterStats` raises `` `y` has missing values. `` and `ForecasterRnn`
+  `series '<name>' has missing values.`: only Fix 3 applies.
 
 ```python
-# Fix 1 (recommended for NaN-tolerant estimators): keep NaN rows
+# Fix 1: an estimator that accepts NaN (rows with NaN predictors are kept)
 forecaster = ForecasterRecursive(
     estimator=LGBMRegressor(verbose=-1),  # LightGBM handles NaN natively
     lags=14,
-    dropna_from_series=False,  # Default — NaN rows kept in training matrices
+    dropna_from_series=False,  # Default
 )
 forecaster.fit(y=data['target'], suppress_warnings=True)
 
-# Fix 2: drop rows with NaN from training matrices
+# Fix 2: any estimator, dropping the rows with NaN predictors
 forecaster = ForecasterRecursive(
-    estimator=RandomForestRegressor(),
+    estimator=Ridge(),
     lags=14,
-    dropna_from_series=True,  # Drop NaN rows before fitting
+    dropna_from_series=True,
 )
 
 # Fix 3: impute missing values before fitting
