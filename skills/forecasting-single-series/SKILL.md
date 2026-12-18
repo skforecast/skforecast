@@ -137,7 +137,7 @@ predictions = forecaster.predict(exog=exog_test)
 ## Common Mistakes
 
 1. **Missing frequency on index**: Always call `data.asfreq('h')` (or `'D'`, `'MS'`, etc.).
-2. **NaN in data**: Forecasters reject NaN by default. Use `dropna_from_series=True` to drop incomplete rows, or keep `dropna_from_series=False` (default) with NaN-tolerant estimators (LightGBM, CatBoost, HistGradientBoosting, XGBoost hist). Alternatively, impute missing values first.
+2. **NaN in data**: ML forecasters train with NaN in `y`: rows with a NaN target are always dropped, and rows with NaN predictors are kept by default (`dropna_from_series=False`), which needs a NaN-tolerant estimator (LightGBM, XGBoost, CatBoost, HistGradientBoosting, RandomForest). With other estimators use `dropna_from_series=True`, or impute missing values first. `ForecasterStats` raises a `ValueError`: impute first.
 3. **Exog not covering forecast horizon**: The exogenous DataFrame for `predict()` must have rows for every future step.
 4. **Random train/test split**: Time series must be split chronologically, never shuffled.
 5. **Forgetting `store_in_sample_residuals=True`**: Required before calling `predict_interval()` with `method='bootstrapping'` on a standalone forecaster. During backtesting, residuals are computed automatically.

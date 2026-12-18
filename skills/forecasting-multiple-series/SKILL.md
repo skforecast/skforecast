@@ -156,7 +156,7 @@ exog_dict = reshape_exog_long_to_dict(exog_long, freq='D')
 
 ## Common Mistakes
 
-1. **Mismatched series lengths**: ForecasterRecursiveMultiSeries handles different-length series if `dropna_from_series=True`.
+1. **Mismatched series lengths**: No setting is needed. ForecasterRecursiveMultiSeries leaves out the NaN at the start and at the end of each series. `dropna_from_series` only matters for NaN inside a series: `True` drops the rows with NaN predictors, `False` (default) keeps them for NaN-tolerant estimators.
 2. **Wrong encoding for categorical regressor**: Use `encoding='ordinal_category'` with regressors that natively handle categoricals (LightGBM, CatBoost), passed directly to the forecaster, not inside a scikit-learn `Pipeline`.
 3. **Exog keys not matching the series names**: Any exog format (wide, long or dict) can be combined with any series format. A wide exog is shared by all series and aligned with each one by date; a dict or long exog must use the series names as keys, otherwise those series get NaN exog values (`MissingExogWarning`). With a `RangeIndex`, the `exog` of `predict` must not start before the first step predicted (`ValueError`): its index has to continue the one of the series, not start again at 0.
 4. **Forgetting `levels` parameter**: By default `predict()` forecasts all series. Use `levels` to limit predictions.
