@@ -91,6 +91,7 @@ CHECKS = {
     "ai_context": "python tools/ai/generate_ai_context_files.py --check",
     "harness": f"python -m pytest {HARNESS_TESTS} -q -p no:cacheprovider",
     "docs": "python tools/docs/hooks/page_meta.py",
+    "docs_runner": "python -m pytest tools/docs/execute_notebooks -q -p no:cacheprovider",
     "foundation_catalog": "python tools/docs/hooks/foundation_catalog.py",
     "foundation_benchmark": "python tools/docs/hooks/foundation_benchmark.py",
 }
@@ -210,6 +211,8 @@ def classify(path):
         return "harness"
     if path.startswith("tools/docs/hooks/"):
         return "docs_hooks"
+    if path.startswith("tools/docs/execute_notebooks/"):
+        return "docs_runner"
     if path.startswith("tools/foundation_compat/"):
         return "foundation_compat"
     if path == "pyproject.toml":
@@ -401,6 +404,8 @@ def build_plan(files, root, base=None):
         checks.append(CHECKS["harness"])
     if {"docs", "notebooks", "docs_hooks"} & by_category.keys():
         checks.append(CHECKS["docs"])
+    if "docs_runner" in by_category:
+        checks.append(CHECKS["docs_runner"])
     if any(p.startswith(CATALOG_SOURCES) for p in files):
         checks.append(CHECKS["foundation_catalog"])
     if any(p.startswith(BENCHMARK_SOURCES) for p in files):
