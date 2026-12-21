@@ -7119,7 +7119,7 @@ Test dates  : 1983-02-01 00:00:00 --- 1990-01-01 00:00:00  (n=84)
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<p>An ARIMA model is used as estimator within a <a href="../api/ForecasterStats.html"><code>ForecasterStats</code></a> object, allowing us to take advantage of the skforecast functionalities such as backtesting and hyperparameter tuning.</p>
+<p>An ARIMA model is used as estimator within a <a href="../api/ForecasterStats.html"><code>ForecasterStats</code></a> object, allowing us to take advantage of the skforecast functionalities such as backtesting and hyperparameter tuning. The series must not have missing values, otherwise <code>fit</code> raises a <code>ValueError</code>: see <a href="../user_guides/handling-missing-values.html#statistical-models-and-deep-learning">Handling missing values in time series</a>.</p>
 </div>
 </div>
 </div>

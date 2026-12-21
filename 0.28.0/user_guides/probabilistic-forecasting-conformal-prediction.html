@@ -6652,7 +6652,7 @@ span.linenos.special { color: #000000; background-color: #ffffc0; padding-left: 
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
 <p>Conformal prediction is a framework for constructing prediction intervals that are guaranteed to contain the true value with a specified probability (coverage probability), under the assumption that the data are exchangeable. It works by combining the predictions of a point-forecasting model with its past residuals (differences between the actual values and the predictions). These residuals help estimate the uncertainty in the forecast and determine the margin that is added to and subtracted from the point forecast to build the interval. Skforecast implements <a href="https://mapie.readthedocs.io/en/stable/content/conformal-prediction/regression/#2-the-split-method">Split Conformal Prediction (SCP)</a>.</p>
 <figure class="skf-figure">
-<img alt="Hand-drawn diagram: conformal prediction turns the point prediction of a model into a prediction interval built around it" height="643" loading="lazy" src="../img/conformal-regression.png" style="width: 450px;" width="1251"/>
+<img alt="Hand-drawn diagram: conformal prediction turns the point prediction of a model into a prediction interval built around it" height="643" loading="lazy" src="../img/conformal-regression.png" style="width: 450px; height: auto;" width="1251"/>
 <figcaption>Conformal regression turns point predictions into prediction intervals. Source: Introduction To Conformal Prediction With Python: A Short Guide For Quantifying Uncertainty Of Machine Learning Models by Christoph Molnar, <a href="https://leanpub.com/conformal-prediction" target="_blank" rel="noopener">leanpub.com/conformal-prediction</a></figcaption>
 </figure>
 </div>
@@ -7225,10 +7225,11 @@ Dates test       : 2012-10-02 00:00:00 --- 2012-10-20 23:00:00  (n=456)
 <span class="n">set_dark_theme</span><span class="p">()</span>
 <span class="n">plt</span><span class="o">.</span><span class="n">rcParams</span><span class="p">[</span><span class="s1">'lines.linewidth'</span><span class="p">]</span> <span class="o">=</span> <span class="mf">0.5</span>
 <span class="n">fig</span><span class="p">,</span> <span class="n">ax</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">subplots</span><span class="p">(</span><span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mi">8</span><span class="p">,</span> <span class="mi">3</span><span class="p">))</span>
-<span class="n">ax</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">data_train</span><span class="p">[</span><span class="s1">'users'</span><span class="p">],</span> <span class="n">label</span><span class="o">=</span><span class="s1">'Train'</span><span class="p">)</span>
-<span class="n">ax</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">data_cal</span><span class="p">[</span><span class="s1">'users'</span><span class="p">],</span> <span class="n">label</span><span class="o">=</span><span class="s1">'Calibration'</span><span class="p">)</span>
-<span class="n">ax</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">data_test</span><span class="p">[</span><span class="s1">'users'</span><span class="p">],</span> <span class="n">label</span><span class="o">=</span><span class="s1">'Test'</span><span class="p">)</span>
+<span class="n">data_train</span><span class="p">[</span><span class="s1">'users'</span><span class="p">]</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">ax</span><span class="o">=</span><span class="n">ax</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s1">'Train'</span><span class="p">)</span>
+<span class="n">data_cal</span><span class="p">[</span><span class="s1">'users'</span><span class="p">]</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">ax</span><span class="o">=</span><span class="n">ax</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s1">'Calibration'</span><span class="p">)</span>
+<span class="n">data_test</span><span class="p">[</span><span class="s1">'users'</span><span class="p">]</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">ax</span><span class="o">=</span><span class="n">ax</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s1">'Test'</span><span class="p">)</span>
 <span class="n">ax</span><span class="o">.</span><span class="n">set_title</span><span class="p">(</span><span class="s1">'Number of users'</span><span class="p">)</span>
+<span class="n">ax</span><span class="o">.</span><span class="n">set_xlabel</span><span class="p">(</span><span class="s1">''</span><span class="p">)</span>
 <span class="n">ax</span><span class="o">.</span><span class="n">legend</span><span class="p">();</span>
 </pre></div>
 <div class="clipboard-copy-txt" id="cell-5"># Plot partitions
@@ -7236,10 +7237,11 @@ Dates test       : 2012-10-02 00:00:00 --- 2012-10-20 23:00:00  (n=456)
 set_dark_theme()
 plt.rcParams['lines.linewidth'] = 0.5
 fig, ax = plt.subplots(figsize=(8, 3))
-ax.plot(data_train['users'], label='Train')
-ax.plot(data_cal['users'], label='Calibration')
-ax.plot(data_test['users'], label='Test')
+data_train['users'].plot(ax=ax, label='Train')
+data_cal['users'].plot(ax=ax, label='Calibration')
+data_test['users'].plot(ax=ax, label='Test')
 ax.set_title('Number of users')
+ax.set_xlabel('')
 ax.legend();</div>
 </div>
 </div>
@@ -7252,7 +7254,7 @@ ax.legend();</div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedImage jp-OutputArea-output" tabindex="0">
-<img alt="No description has been provided for this image" class="" src="../assets/notebook-images/probabilistic-forecasting-conformal-prediction-8b6245101786.png" width="767" height="305" loading="lazy"/>
+<img alt="No description has been provided for this image" class="" src="../assets/notebook-images/probabilistic-forecasting-conformal-prediction-fcf740d8b33d.png" width="756" height="324" loading="lazy"/>
 </div>
 </div>
 </div>
@@ -7359,7 +7361,7 @@ forecaster</div>
 <div class="jp-OutputPrompt jp-OutputArea-prompt">Out[6]:</div>
 <div class="jp-RenderedHTMLCommon jp-RenderedHTML jp-OutputArea-output jp-OutputArea-executeResult" data-mime-type="text/html" tabindex="0">
 <style>
-        .container-57da50b8778f46e6ae60c21be4bd80de {
+        .container-d08a0acd09ab4796a2c8e2e81d6c7307 {
             font-family: 'Arial', sans-serif;
             font-size: 0.9em;
             color: #333333;
@@ -7370,7 +7372,7 @@ forecaster</div>
             max-width: 600px;
             #margin: auto;
         }
-        .container-57da50b8778f46e6ae60c21be4bd80de h2 {
+        .container-d08a0acd09ab4796a2c8e2e81d6c7307 h2 {
             font-size: 1.5em;
             color: #222222;
             border-bottom: 2px solid #ddd;
@@ -7378,11 +7380,11 @@ forecaster</div>
             margin-bottom: 15px;
             margin-top: 5px;
         }
-        .container-57da50b8778f46e6ae60c21be4bd80de details {
+        .container-d08a0acd09ab4796a2c8e2e81d6c7307 details {
             margin: 10px 0;
             border-color: #b3dbfd;
         }
-        .container-57da50b8778f46e6ae60c21be4bd80de summary {
+        .container-d08a0acd09ab4796a2c8e2e81d6c7307 summary {
             font-weight: bold;
             font-size: 1.1em;
             color: #000000;
@@ -7392,38 +7394,38 @@ forecaster</div>
             padding: 5px;
             border-radius: 5px;
         }
-        .container-57da50b8778f46e6ae60c21be4bd80de summary:hover {
+        .container-d08a0acd09ab4796a2c8e2e81d6c7307 summary:hover {
             color: #000000;
             background-color: #e0e0e0;
         }
-        .container-57da50b8778f46e6ae60c21be4bd80de ul {
+        .container-d08a0acd09ab4796a2c8e2e81d6c7307 ul {
             font-family: 'Courier New', monospace;
             list-style-type: none;
             padding-left: 20px;
             margin: 10px 0;
             line-height: normal;
         }
-        .container-57da50b8778f46e6ae60c21be4bd80de li {
+        .container-d08a0acd09ab4796a2c8e2e81d6c7307 li {
             margin: 5px 0;
             font-family: 'Courier New', monospace;
         }
-        .container-57da50b8778f46e6ae60c21be4bd80de li strong {
+        .container-d08a0acd09ab4796a2c8e2e81d6c7307 li strong {
             font-weight: bold;
             color: #444444;
         }
-        .container-57da50b8778f46e6ae60c21be4bd80de li::before {
+        .container-d08a0acd09ab4796a2c8e2e81d6c7307 li::before {
             content: "- ";
             color: #666666;
         }
-        .container-57da50b8778f46e6ae60c21be4bd80de a {
+        .container-d08a0acd09ab4796a2c8e2e81d6c7307 a {
             color: #001633;
             text-decoration: none;
         }
-        .container-57da50b8778f46e6ae60c21be4bd80de a:hover {
+        .container-d08a0acd09ab4796a2c8e2e81d6c7307 a:hover {
             color: #359ccb; 
         }
     </style>
-<div class="container-57da50b8778f46e6ae60c21be4bd80de">
+<div class="container-d08a0acd09ab4796a2c8e2e81d6c7307">
 <p style="font-size: 1.5em; font-weight: bold; margin-block-start: 0.83em; margin-block-end: 0.83em;">ForecasterRecursive</p>
 <details open="">
 <summary>General Information</summary>
@@ -7439,10 +7441,10 @@ forecaster</div>
 <li><strong>Weight function included:</strong> False</li>
 <li><strong>Differentiation order:</strong> None</li>
 <li><strong>Drop NaN from series:</strong> False</li>
-<li><strong>Creation date:</strong> 2026-12-17 14:37:59</li>
-<li><strong>Last fit date:</strong> 2026-12-17 14:37:59</li>
+<li><strong>Creation date:</strong> 2026-12-21 14:34:52</li>
+<li><strong>Last fit date:</strong> 2026-12-21 14:34:53</li>
 <li><strong>Skforecast version:</strong> 0.28.0</li>
-<li><strong>Python version:</strong> 3.13.18</li>
+<li><strong>Python version:</strong> 3.14.3</li>
 <li><strong>Forecaster id:</strong> None</li>
 </ul>
 </details>
@@ -7549,7 +7551,7 @@ _, predictions_cal = backtesting_forecaster(
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedHTMLCommon jp-RenderedHTML jp-OutputArea-output" data-mime-type="text/html" tabindex="0">
-<div style="display:flex;align-items:center;gap:0.6em;margin:0.15em 0"><span>100%</span><span style="flex:0 1 18em;height:1em;background:rgba(128,128,128,0.25);border-radius:2px;overflow:hidden"><span style="display:block;width:100%;height:100%;background:#388e3c"></span></span><span>93/93 [00:01&lt;00:00, 79.81it/s]</span></div>
+<div style="display:flex;align-items:center;gap:0.6em;margin:0.15em 0"><span>100%</span><span style="flex:0 1 18em;height:1em;background:rgba(128,128,128,0.25);border-radius:2px;overflow:hidden"><span style="display:block;width:100%;height:100%;background:#388e3c"></span></span><span>93/93 [00:00&lt;00:00, 337.58it/s]</span></div>
 </div>
 </div>
 </div>
@@ -8019,7 +8021,7 @@ predictions.head(5)</div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedHTMLCommon jp-RenderedHTML jp-OutputArea-output" data-mime-type="text/html" tabindex="0">
-<div style="display:flex;align-items:center;gap:0.6em;margin:0.15em 0"><span>100%</span><span style="flex:0 1 18em;height:1em;background:rgba(128,128,128,0.25);border-radius:2px;overflow:hidden"><span style="display:block;width:100%;height:100%;background:#388e3c"></span></span><span>19/19 [00:00&lt;00:00, 68.06it/s]</span></div>
+<div style="display:flex;align-items:center;gap:0.6em;margin:0.15em 0"><span>100%</span><span style="flex:0 1 18em;height:1em;background:rgba(128,128,128,0.25);border-radius:2px;overflow:hidden"><span style="display:block;width:100%;height:100%;background:#388e3c"></span></span><span>19/19 [00:00&lt;00:00, 300.65it/s]</span></div>
 </div>
 </div>
 <div class="jp-OutputArea-child jp-OutputArea-executeResult">
@@ -8359,7 +8361,7 @@ _, predictions_no_bin = backtesting_forecaster(
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedHTMLCommon jp-RenderedHTML jp-OutputArea-output" data-mime-type="text/html" tabindex="0">
-<div style="display:flex;align-items:center;gap:0.6em;margin:0.15em 0"><span>100%</span><span style="flex:0 1 18em;height:1em;background:rgba(128,128,128,0.25);border-radius:2px;overflow:hidden"><span style="display:block;width:100%;height:100%;background:#388e3c"></span></span><span>19/19 [00:00&lt;00:00, 76.09it/s]</span></div>
+<div style="display:flex;align-items:center;gap:0.6em;margin:0.15em 0"><span>100%</span><span style="flex:0 1 18em;height:1em;background:rgba(128,128,128,0.25);border-radius:2px;overflow:hidden"><span style="display:block;width:100%;height:100%;background:#388e3c"></span></span><span>19/19 [00:00&lt;00:00, 289.08it/s]</span></div>
 </div>
 </div>
 </div>

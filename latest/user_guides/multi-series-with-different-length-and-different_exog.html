@@ -7215,7 +7215,7 @@ exog_dict_test    = {k: v.loc[end_train:,] for k, v in exog_dict.items()}</div>
 
 <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">s</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">series_dict</span><span class="o">.</span><span class="n">values</span><span class="p">()):</span>
     <span class="n">axs</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">s</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="n">s</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="n">colors</span><span class="p">[</span><span class="n">i</span><span class="p">])</span>
-    <span class="n">axs</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="o">.</span><span class="n">legend</span><span class="p">(</span><span class="n">loc</span><span class="o">=</span><span class="s1">'upper right'</span><span class="p">,</span> <span class="n">fontsize</span><span class="o">=</span><span class="mi">8</span><span class="p">)</span>
+    <span class="n">axs</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="o">.</span><span class="n">legend</span><span class="p">(</span><span class="n">loc</span><span class="o">=</span><span class="s1">'center left'</span><span class="p">,</span> <span class="n">bbox_to_anchor</span><span class="o">=</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mf">0.5</span><span class="p">),</span> <span class="n">fontsize</span><span class="o">=</span><span class="mi">8</span><span class="p">)</span>
     <span class="n">axs</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="o">.</span><span class="n">tick_params</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="s1">'both'</span><span class="p">,</span> <span class="n">labelsize</span><span class="o">=</span><span class="mi">8</span><span class="p">)</span>
     <span class="n">axs</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="o">.</span><span class="n">axvline</span><span class="p">(</span>
         <span class="n">pd</span><span class="o">.</span><span class="n">to_datetime</span><span class="p">(</span><span class="n">end_train</span><span class="p">),</span> <span class="n">color</span><span class="o">=</span><span class="s1">'white'</span><span class="p">,</span> <span class="n">linestyle</span><span class="o">=</span><span class="s1">'--'</span><span class="p">,</span> <span class="n">linewidth</span><span class="o">=</span><span class="mi">1</span>
@@ -7232,7 +7232,7 @@ fig, axs = plt.subplots(5, 1, figsize=(8, 4), sharex=True)
 
 for i, s in enumerate(series_dict.values()):
     axs[i].plot(s, label=s.name, color=colors[i])
-    axs[i].legend(loc='upper right', fontsize=8)
+    axs[i].legend(loc='center left', bbox_to_anchor=(1, 0.5), fontsize=8)
     axs[i].tick_params(axis='both', labelsize=8)
     axs[i].axvline(
         pd.to_datetime(end_train), color='white', linestyle='--', linewidth=1
@@ -7251,7 +7251,7 @@ plt.tight_layout()</div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedImage jp-OutputArea-output" tabindex="0">
-<img alt="No description has been provided for this image" class="" src="../assets/notebook-images/multi-series-with-different-length-and-different_exog-5cddd7ba689e.png" width="790" height="397" loading="lazy"/>
+<img alt="No description has been provided for this image" class="" src="../assets/notebook-images/multi-series-with-different-length-and-different_exog-bfa3557f30e4.png" width="790" height="397" loading="lazy"/>
 </div>
 </div>
 </div>
@@ -7477,7 +7477,7 @@ forecaster</div>
 <div class="jp-OutputPrompt jp-OutputArea-prompt">Out[9]:</div>
 <div class="jp-RenderedHTMLCommon jp-RenderedHTML jp-OutputArea-output jp-OutputArea-executeResult" data-mime-type="text/html" tabindex="0">
 <style>
-        .container-b660d9cf211248a1b478446fd5822a04 {
+        .container-85855a3fdc4e421aa07de15e16ceb4c0 {
             font-family: 'Arial', sans-serif;
             font-size: 0.9em;
             color: #333333;
@@ -7488,7 +7488,7 @@ forecaster</div>
             max-width: 600px;
             #margin: auto;
         }
-        .container-b660d9cf211248a1b478446fd5822a04 h2 {
+        .container-85855a3fdc4e421aa07de15e16ceb4c0 h2 {
             font-size: 1.5em;
             color: #222222;
             border-bottom: 2px solid #ddd;
@@ -7496,11 +7496,11 @@ forecaster</div>
             margin-bottom: 15px;
             margin-top: 5px;
         }
-        .container-b660d9cf211248a1b478446fd5822a04 details {
+        .container-85855a3fdc4e421aa07de15e16ceb4c0 details {
             margin: 10px 0;
             border-color: #b3dbfd;
         }
-        .container-b660d9cf211248a1b478446fd5822a04 summary {
+        .container-85855a3fdc4e421aa07de15e16ceb4c0 summary {
             font-weight: bold;
             font-size: 1.1em;
             color: #000000;
@@ -7510,38 +7510,38 @@ forecaster</div>
             padding: 5px;
             border-radius: 5px;
         }
-        .container-b660d9cf211248a1b478446fd5822a04 summary:hover {
+        .container-85855a3fdc4e421aa07de15e16ceb4c0 summary:hover {
             color: #000000;
             background-color: #e0e0e0;
         }
-        .container-b660d9cf211248a1b478446fd5822a04 ul {
+        .container-85855a3fdc4e421aa07de15e16ceb4c0 ul {
             font-family: 'Courier New', monospace;
             list-style-type: none;
             padding-left: 20px;
             margin: 10px 0;
             line-height: normal;
         }
-        .container-b660d9cf211248a1b478446fd5822a04 li {
+        .container-85855a3fdc4e421aa07de15e16ceb4c0 li {
             margin: 5px 0;
             font-family: 'Courier New', monospace;
         }
-        .container-b660d9cf211248a1b478446fd5822a04 li strong {
+        .container-85855a3fdc4e421aa07de15e16ceb4c0 li strong {
             font-weight: bold;
             color: #444444;
         }
-        .container-b660d9cf211248a1b478446fd5822a04 li::before {
+        .container-85855a3fdc4e421aa07de15e16ceb4c0 li::before {
             content: "- ";
             color: #666666;
         }
-        .container-b660d9cf211248a1b478446fd5822a04 a {
+        .container-85855a3fdc4e421aa07de15e16ceb4c0 a {
             color: #001633;
             text-decoration: none;
         }
-        .container-b660d9cf211248a1b478446fd5822a04 a:hover {
+        .container-85855a3fdc4e421aa07de15e16ceb4c0 a:hover {
             color: #359ccb; 
         }
     </style>
-<div class="container-b660d9cf211248a1b478446fd5822a04">
+<div class="container-85855a3fdc4e421aa07de15e16ceb4c0">
 <p style="font-size: 1.5em; font-weight: bold; margin-block-start: 0.83em; margin-block-end: 0.83em;">ForecasterRecursiveMultiSeries</p>
 <details open="">
 <summary>General Information</summary>
@@ -7558,10 +7558,10 @@ forecaster</div>
 <li><strong>Series weights:</strong> None</li>
 <li><strong>Differentiation order:</strong> None</li>
 <li><strong>Drop NaN from series:</strong> False</li>
-<li><strong>Creation date:</strong> 2026-12-17 14:36:53</li>
-<li><strong>Last fit date:</strong> 2026-12-17 14:36:53</li>
+<li><strong>Creation date:</strong> 2026-12-21 14:33:36</li>
+<li><strong>Last fit date:</strong> 2026-12-21 14:33:37</li>
 <li><strong>Skforecast version:</strong> 0.28.0</li>
-<li><strong>Python version:</strong> 3.13.18</li>
+<li><strong>Python version:</strong> 3.14.3</li>
 <li><strong>Forecaster id:</strong> None</li>
 </ul>
 </details>
@@ -7801,7 +7801,7 @@ predictions.head(9)</div>
 <li><p>If set to <code>True</code>, rows with <code>NaN</code> values in <code>X_train</code> are dropped, and the corresponding rows in y_train are removed as well. A warning is also issued.</p>
 </li>
 </ul>
-<p>Regardless of this setting, any <code>NaN</code> values in <code>y_train</code> are always dropped, along with the corresponding rows in <code>X_train</code>, as the target variable cannot contain missing values.</p>
+<p>Regardless of this setting, any <code>NaN</code> values in <code>y_train</code> are always dropped, along with the corresponding rows in <code>X_train</code>, as the target variable cannot contain missing values. For how to choose between these options, see <a href="../user_guides/handling-missing-values.html">Handling missing values in time series</a>.</p>
 </div>
 </div>
 </div>
@@ -7842,7 +7842,7 @@ predictions.head(9)</div>
 
 <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">s</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">series_dict_nan</span><span class="o">.</span><span class="n">values</span><span class="p">()):</span>
     <span class="n">axs</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">s</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="n">s</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="n">colors</span><span class="p">[</span><span class="n">i</span><span class="p">])</span>
-    <span class="n">axs</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="o">.</span><span class="n">legend</span><span class="p">(</span><span class="n">loc</span><span class="o">=</span><span class="s1">'upper right'</span><span class="p">,</span> <span class="n">fontsize</span><span class="o">=</span><span class="mi">8</span><span class="p">)</span>
+    <span class="n">axs</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="o">.</span><span class="n">legend</span><span class="p">(</span><span class="n">loc</span><span class="o">=</span><span class="s1">'center left'</span><span class="p">,</span> <span class="n">bbox_to_anchor</span><span class="o">=</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mf">0.5</span><span class="p">),</span> <span class="n">fontsize</span><span class="o">=</span><span class="mi">8</span><span class="p">)</span>
     <span class="n">axs</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="o">.</span><span class="n">tick_params</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="s1">'both'</span><span class="p">,</span> <span class="n">labelsize</span><span class="o">=</span><span class="mi">8</span><span class="p">)</span>
     <span class="n">axs</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="o">.</span><span class="n">axvline</span><span class="p">(</span><span class="n">pd</span><span class="o">.</span><span class="n">to_datetime</span><span class="p">(</span><span class="n">end_train</span><span class="p">),</span> <span class="n">color</span><span class="o">=</span><span class="s1">'white'</span><span class="p">,</span> <span class="n">linestyle</span><span class="o">=</span><span class="s1">'--'</span><span class="p">,</span> <span class="n">linewidth</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>  <span class="c1"># End train</span>
 
@@ -7867,7 +7867,7 @@ fig, axs = plt.subplots(2, 1, figsize=(8, 2.5), sharex=True)
 
 for i, s in enumerate(series_dict_nan.values()):
     axs[i].plot(s, label=s.name, color=colors[i])
-    axs[i].legend(loc='upper right', fontsize=8)
+    axs[i].legend(loc='center left', bbox_to_anchor=(1, 0.5), fontsize=8)
     axs[i].tick_params(axis='both', labelsize=8)
     axs[i].axvline(pd.to_datetime(end_train), color='white', linestyle='--', linewidth=1)  # End train
 
@@ -7884,7 +7884,7 @@ plt.tight_layout()</div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedImage jp-OutputArea-output" tabindex="0">
-<img alt="No description has been provided for this image" class="" src="../assets/notebook-images/multi-series-with-different-length-and-different_exog-4141ebe4adfd.png" width="790" height="250" loading="lazy"/>
+<img alt="No description has been provided for this image" class="" src="../assets/notebook-images/multi-series-with-different-length-and-different_exog-0882013f2389.png" width="790" height="250" loading="lazy"/>
 </div>
 </div>
 </div>
@@ -8270,7 +8270,7 @@ forecaster</div>
 <div class="jp-OutputPrompt jp-OutputArea-prompt">Out[15]:</div>
 <div class="jp-RenderedHTMLCommon jp-RenderedHTML jp-OutputArea-output jp-OutputArea-executeResult" data-mime-type="text/html" tabindex="0">
 <style>
-        .container-b4b751c3675a47a4b872f11410d580df {
+        .container-d6d7d7cf67164797b900f11ab25c0d29 {
             font-family: 'Arial', sans-serif;
             font-size: 0.9em;
             color: #333333;
@@ -8281,7 +8281,7 @@ forecaster</div>
             max-width: 600px;
             #margin: auto;
         }
-        .container-b4b751c3675a47a4b872f11410d580df h2 {
+        .container-d6d7d7cf67164797b900f11ab25c0d29 h2 {
             font-size: 1.5em;
             color: #222222;
             border-bottom: 2px solid #ddd;
@@ -8289,11 +8289,11 @@ forecaster</div>
             margin-bottom: 15px;
             margin-top: 5px;
         }
-        .container-b4b751c3675a47a4b872f11410d580df details {
+        .container-d6d7d7cf67164797b900f11ab25c0d29 details {
             margin: 10px 0;
             border-color: #b3dbfd;
         }
-        .container-b4b751c3675a47a4b872f11410d580df summary {
+        .container-d6d7d7cf67164797b900f11ab25c0d29 summary {
             font-weight: bold;
             font-size: 1.1em;
             color: #000000;
@@ -8303,38 +8303,38 @@ forecaster</div>
             padding: 5px;
             border-radius: 5px;
         }
-        .container-b4b751c3675a47a4b872f11410d580df summary:hover {
+        .container-d6d7d7cf67164797b900f11ab25c0d29 summary:hover {
             color: #000000;
             background-color: #e0e0e0;
         }
-        .container-b4b751c3675a47a4b872f11410d580df ul {
+        .container-d6d7d7cf67164797b900f11ab25c0d29 ul {
             font-family: 'Courier New', monospace;
             list-style-type: none;
             padding-left: 20px;
             margin: 10px 0;
             line-height: normal;
         }
-        .container-b4b751c3675a47a4b872f11410d580df li {
+        .container-d6d7d7cf67164797b900f11ab25c0d29 li {
             margin: 5px 0;
             font-family: 'Courier New', monospace;
         }
-        .container-b4b751c3675a47a4b872f11410d580df li strong {
+        .container-d6d7d7cf67164797b900f11ab25c0d29 li strong {
             font-weight: bold;
             color: #444444;
         }
-        .container-b4b751c3675a47a4b872f11410d580df li::before {
+        .container-d6d7d7cf67164797b900f11ab25c0d29 li::before {
             content: "- ";
             color: #666666;
         }
-        .container-b4b751c3675a47a4b872f11410d580df a {
+        .container-d6d7d7cf67164797b900f11ab25c0d29 a {
             color: #001633;
             text-decoration: none;
         }
-        .container-b4b751c3675a47a4b872f11410d580df a:hover {
+        .container-d6d7d7cf67164797b900f11ab25c0d29 a:hover {
             color: #359ccb; 
         }
     </style>
-<div class="container-b4b751c3675a47a4b872f11410d580df">
+<div class="container-d6d7d7cf67164797b900f11ab25c0d29">
 <p style="font-size: 1.5em; font-weight: bold; margin-block-start: 0.83em; margin-block-end: 0.83em;">ForecasterRecursiveMultiSeries</p>
 <details open="">
 <summary>General Information</summary>
@@ -8351,10 +8351,10 @@ forecaster</div>
 <li><strong>Series weights:</strong> None</li>
 <li><strong>Differentiation order:</strong> None</li>
 <li><strong>Drop NaN from series:</strong> True</li>
-<li><strong>Creation date:</strong> 2026-12-17 14:36:54</li>
-<li><strong>Last fit date:</strong> 2026-12-17 14:36:54</li>
+<li><strong>Creation date:</strong> 2026-12-21 14:33:37</li>
+<li><strong>Last fit date:</strong> 2026-12-21 14:33:37</li>
 <li><strong>Skforecast version:</strong> 0.28.0</li>
-<li><strong>Python version:</strong> 3.13.18</li>
+<li><strong>Python version:</strong> 3.14.3</li>
 <li><strong>Forecaster id:</strong> None</li>
 </ul>
 </details>
@@ -8505,7 +8505,7 @@ backtest_predictions</div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedHTMLCommon jp-RenderedHTML jp-OutputArea-output" data-mime-type="text/html" tabindex="0">
-<div style="display:flex;align-items:center;gap:0.6em;margin:0.15em 0"><span>100%</span><span style="flex:0 1 18em;height:1em;background:rgba(128,128,128,0.25);border-radius:2px;overflow:hidden"><span style="display:block;width:100%;height:100%;background:#388e3c"></span></span><span>7/7 [00:00&lt;00:00, 109.84it/s]</span></div>
+<div style="display:flex;align-items:center;gap:0.6em;margin:0.15em 0"><span>100%</span><span style="flex:0 1 18em;height:1em;background:rgba(128,128,128,0.25);border-radius:2px;overflow:hidden"><span style="display:block;width:100%;height:100%;background:#388e3c"></span></span><span>7/7 [00:00&lt;00:00, 363.09it/s]</span></div>
 </div>
 </div>
 <div class="jp-OutputArea-child">
@@ -8758,7 +8758,7 @@ backtest_predictions</div>
         <span class="n">label</span> <span class="o">=</span> <span class="s1">'prediction'</span><span class="p">,</span> 
         <span class="n">color</span> <span class="o">=</span> <span class="s2">"white"</span>
     <span class="p">)</span>
-    <span class="n">axs</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="o">.</span><span class="n">legend</span><span class="p">(</span><span class="n">loc</span><span class="o">=</span><span class="s1">'upper right'</span><span class="p">,</span> <span class="n">fontsize</span><span class="o">=</span><span class="mi">8</span><span class="p">)</span>
+    <span class="n">axs</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="o">.</span><span class="n">legend</span><span class="p">(</span><span class="n">loc</span><span class="o">=</span><span class="s1">'center left'</span><span class="p">,</span> <span class="n">bbox_to_anchor</span><span class="o">=</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mf">0.5</span><span class="p">),</span> <span class="n">fontsize</span><span class="o">=</span><span class="mi">8</span><span class="p">)</span>
     <span class="n">axs</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="o">.</span><span class="n">tick_params</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="s1">'both'</span><span class="p">,</span> <span class="n">labelsize</span><span class="o">=</span><span class="mi">8</span><span class="p">)</span>
 
 <span class="n">fig</span><span class="o">.</span><span class="n">suptitle</span><span class="p">(</span><span class="s1">'Backtest Predictions'</span><span class="p">,</span> <span class="n">fontsize</span><span class="o">=</span><span class="mi">15</span><span class="p">)</span>
@@ -8778,7 +8778,7 @@ for i, s in enumerate(series_dict.keys()):
         label = 'prediction', 
         color = "white"
     )
-    axs[i].legend(loc='upper right', fontsize=8)
+    axs[i].legend(loc='center left', bbox_to_anchor=(1, 0.5), fontsize=8)
     axs[i].tick_params(axis='both', labelsize=8)
 
 fig.suptitle('Backtest Predictions', fontsize=15)
@@ -8794,7 +8794,7 @@ plt.tight_layout()</div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedImage jp-OutputArea-output" tabindex="0">
-<img alt="No description has been provided for this image" class="" src="../assets/notebook-images/multi-series-with-different-length-and-different_exog-c48cd8b73609.png" width="790" height="397" loading="lazy"/>
+<img alt="No description has been provided for this image" class="" src="../assets/notebook-images/multi-series-with-different-length-and-different_exog-560da7ac9d67.png" width="790" height="397" loading="lazy"/>
 </div>
 </div>
 </div>
@@ -8939,7 +8939,7 @@ results.head(4)</div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedHTMLCommon jp-RenderedHTML jp-OutputArea-output" data-mime-type="text/html" tabindex="0">
-<div style="display:flex;align-items:center;gap:0.6em;margin:0.15em 0"><span>Best trial: 1. Best value: 595.235: 100%</span><span style="flex:0 1 18em;height:1em;background:rgba(128,128,128,0.25);border-radius:2px;overflow:hidden"><span style="display:block;width:100%;height:100%;background:#388e3c"></span></span><span>5/5 [00:00&lt;00:00,  5.42it/s]</span></div>
+<div style="display:flex;align-items:center;gap:0.6em;margin:0.15em 0"><span>Best trial: 1. Best value: 595.235: 100%</span><span style="flex:0 1 18em;height:1em;background:rgba(128,128,128,0.25);border-radius:2px;overflow:hidden"><span style="display:block;width:100%;height:100%;background:#388e3c"></span></span><span>5/5 [00:00&lt;00:00,  6.62it/s]</span></div>
 </div>
 </div>
 <div class="jp-OutputArea-child jp-OutputArea-executeResult">

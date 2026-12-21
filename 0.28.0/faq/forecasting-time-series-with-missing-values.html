@@ -6628,14 +6628,12 @@ span.linenos.special { color: #000000; background-color: #ffffc0; padding-left: 
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<div class="admonition note" name="html-admonition" style="background: rgba(255,145,0,.1); padding-top: 0px; padding-bottom: 6px; border-radius: 8px; border-left: 8px solid #ff9100; border-color: #ff9100; padding-left: 10px; padding-right: 10px">
+<div class="admonition note" name="html-admonition" style="background: rgba(0,191,191,.1); padding-top: 0px; padding-bottom: 6px; border-radius: 8px; border-left: 8px solid #00bfa5; border-color: #00bfa5; padding-left: 10px; padding-right: 10px;">
 <p class="title">
-<i style="font-size: 18px; color:#ff9100;"></i>
-<b style="color: #ff9100;">⚠️ New in skforecast 0.22.0</b>
+<i style="font-size: 18px; color:#00bfa5;"></i>
+<b style="color: #00bfa5;">💡 Tip</b>
 </p>
-<p>Since version 0.22.0, skforecast includes the <code>dropna_from_series</code> parameter in all main forecasters. When set to <code>True</code>, rows with NaN values are automatically dropped from the training matrices before fitting, allowing you to train directly on series with missing values, so no imputation is needed.</p>
-<p>For a complete guide on all available strategies, see: <a href="../user_guides/handling-missing-values.html">Handling missing values in time series</a>.</p>
-<p>The imputation + weighted forecasting approach described in this document remains a valid and complementary strategy, especially when you want to use <strong>all</strong> observations rather than discarding them.</p>
+<p>Imputing is not the only way to work with missing values, and it is often not needed: several forecasters train or predict with the gaps as they are. <a href="../user_guides/handling-missing-values.html">Handling missing values in time series</a> explains what each forecaster does and the options available. This document shows one of them in detail: imputing the gaps and giving no weight to the imputed observations.</p>
 </div>
 </div>
 </div>
@@ -6649,7 +6647,7 @@ span.linenos.special { color: #000000; background-color: #ffffc0; padding-left: 
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
 <p>In many real use cases of forecasting, although historical data are available, it is common for the time series to be incomplete. The presence of missing values in the data is a major problem since most forecasting algorithms require the time series to be complete in order to train a model.</p>
 <p>A commonly employed strategy to overcome this problem is to impute missing values before training the model, for example, using a moving average. However, the quality of the imputations may not be good, impairing the training of the model. One way to improve the imputation strategy is to combine it with <a href="../user_guides/weighted-time-series-forecasting.html">weighted time series forecasting</a>. The latter consists of reducing the weight of the imputed observations and thus their influence during model training.</p>
-<p>This document shows two examples of how <strong>skforecast</strong> makes it easy to apply this strategy.</p>
+<p>This document shows how to apply this strategy with <strong>skforecast</strong>.</p>
 </div>
 </div>
 </div>
@@ -6723,7 +6721,7 @@ from skforecast.model_selection import backtesting_forecaster</div>
 <i style="font-size: 18px; color:#00b8d4;"></i>
 <b style="color: #00b8d4;">✏️ Note</b>
 </p>
-<p>In this document, a forecaster of type <code>ForecasterRecursive</code> is used. The same strategy can be applied with any forecaster from skforecast.</p>
+<p>In this document, a forecaster of type <code>ForecasterRecursive</code> is used. The same strategy can be applied with the other machine learning forecasters, which also have the argument <code>weight_func</code>.</p>
 </div>
 </div>
 </div>
@@ -6899,7 +6897,7 @@ for gap in gaps:
 <div class="highlight-ipynb hl-python"><pre><span></span><span class="c1"># Split data into train-test</span>
 <span class="c1"># ==============================================================================</span>
 <span class="n">data</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="s1">'2020-06-01'</span><span class="p">:</span> <span class="s1">'2021-06-01'</span><span class="p">]</span>
-<span class="n">end_train</span> <span class="o">=</span> <span class="s1">'2021-03-01'</span>
+<span class="n">end_train</span> <span class="o">=</span> <span class="s1">'2021-03-01 23:59:00'</span>
 <span class="n">data_train</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">loc</span><span class="p">[:</span> <span class="n">end_train</span><span class="p">,</span> <span class="p">:]</span>
 <span class="n">data_test</span>  <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">end_train</span><span class="p">:,</span> <span class="p">:]</span>
 
@@ -6909,7 +6907,7 @@ for gap in gaps:
 <div class="clipboard-copy-txt" id="cell-4"># Split data into train-test
 # ==============================================================================
 data = data.loc['2020-06-01': '2021-06-01']
-end_train = '2021-03-01'
+end_train = '2021-03-01 23:59:00'
 data_train = data.loc[: end_train, :]
 data_test  = data.loc[end_train:, :]
 
@@ -6927,7 +6925,7 @@ print(f"Dates test  : {data_test.index.min()} --- {data_test.index.max()}  (n={l
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
 <pre>Dates train : 2020-06-01 00:00:00 --- 2021-03-01 00:00:00  (n=274)
-Dates test  : 2021-03-01 00:00:00 --- 2021-06-01 00:00:00  (n=93)
+Dates test  : 2021-03-02 00:00:00 --- 2021-06-01 00:00:00  (n=92)
 </pre>
 </div>
 </div>
@@ -7009,7 +7007,7 @@ ax.legend(by_label.values(), by_label.keys(), loc='lower right');</div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedImage jp-OutputArea-output" tabindex="0">
-<img alt="No description has been provided for this image" class="" src="../assets/notebook-images/forecasting-time-series-with-missing-values-da9ebe9f21b2.png" width="765" height="345" loading="lazy"/>
+<img alt="No description has been provided for this image" class="" src="../assets/notebook-images/forecasting-time-series-with-missing-values-326f4baa2b54.png" width="765" height="345" loading="lazy"/>
 </div>
 </div>
 </div>
@@ -7086,7 +7084,7 @@ data_test  = data.loc[end_train:, :]</div>
 <li><p>Weight of 1 otherwise.</p>
 </li>
 </ul>
-<p>If an observation has a weight of 0, it has no influence at all during model training.</p>
+<p>If an observation has a weight of 0, it has no influence at all during model training. This has the same purpose as removing those observations with <code>dropna_from_series=True</code>. What the weights add is the possibility of an intermediate value, for example 0.5, so that the imputed observations count less than the observed ones instead of not counting at all.</p>
 </div>
 </div>
 </div>
@@ -7130,16 +7128,21 @@ data_test  = data.loc[end_train:, :]</div>
 <span class="c1"># ==============================================================================</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">custom_weights</span><span class="p">(</span><span class="n">index</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""</span>
-<span class="sd">    Return 0 if index is in any gap.</span>
+<span class="sd">    Return 0 if the date is in a gap or in the 14 days after it, 1 otherwise.</span>
 <span class="sd">    """</span>
     <span class="n">gaps</span> <span class="o">=</span> <span class="p">[</span>
         <span class="p">[</span><span class="s1">'2020-09-01'</span><span class="p">,</span> <span class="s1">'2020-10-10'</span><span class="p">],</span>
         <span class="p">[</span><span class="s1">'2020-11-08'</span><span class="p">,</span> <span class="s1">'2020-12-15'</span><span class="p">],</span>
     <span class="p">]</span>
 
-    <span class="c1"># Gaps are shifted forward by the window size so imputed values are not used as lags</span>
+    <span class="c1"># Each gap is extended by the window size (14 days), so that the imputed</span>
+    <span class="c1"># values are used neither as target nor as lags</span>
     <span class="n">missing_dates</span> <span class="o">=</span> <span class="p">[</span>
-        <span class="n">pd</span><span class="o">.</span><span class="n">date_range</span><span class="p">(</span><span class="n">start</span><span class="o">=</span><span class="n">gap</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">end</span><span class="o">=</span><span class="n">gap</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="n">freq</span><span class="o">=</span><span class="s1">'D'</span><span class="p">)</span><span class="o">.</span><span class="n">shift</span><span class="p">(</span><span class="mi">14</span><span class="p">,</span> <span class="n">freq</span><span class="o">=</span><span class="s1">'D'</span><span class="p">)</span>
+        <span class="n">pd</span><span class="o">.</span><span class="n">date_range</span><span class="p">(</span>
+            <span class="n">start</span> <span class="o">=</span> <span class="n">gap</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span>
+            <span class="n">end</span>   <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">Timestamp</span><span class="p">(</span><span class="n">gap</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span> <span class="o">+</span> <span class="n">pd</span><span class="o">.</span><span class="n">Timedelta</span><span class="p">(</span><span class="n">days</span><span class="o">=</span><span class="mi">14</span><span class="p">),</span>
+            <span class="n">freq</span>  <span class="o">=</span> <span class="s1">'D'</span>
+        <span class="p">)</span>
         <span class="k">for</span> <span class="n">gap</span> <span class="ow">in</span> <span class="n">gaps</span>
     <span class="p">]</span>
     <span class="n">missing_dates</span> <span class="o">=</span> <span class="n">missing_dates</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">missing_dates</span><span class="p">[</span><span class="mi">1</span><span class="p">:])</span>
@@ -7151,16 +7154,21 @@ data_test  = data.loc[end_train:, :]</div>
 # ==============================================================================
 def custom_weights(index):
     """
-    Return 0 if index is in any gap.
+    Return 0 if the date is in a gap or in the 14 days after it, 1 otherwise.
     """
     gaps = [
         ['2020-09-01', '2020-10-10'],
         ['2020-11-08', '2020-12-15'],
     ]
 
-    # Gaps are shifted forward by the window size so imputed values are not used as lags
+    # Each gap is extended by the window size (14 days), so that the imputed
+    # values are used neither as target nor as lags
     missing_dates = [
-        pd.date_range(start=gap[0], end=gap[1], freq='D').shift(14, freq='D')
+        pd.date_range(
+            start = gap[0],
+            end   = pd.Timestamp(gap[1]) + pd.Timedelta(days=14),
+            freq  = 'D'
+        )
         for gap in gaps
     ]
     missing_dates = missing_dates[0].append(missing_dates[1:])
@@ -7268,7 +7276,7 @@ metric</div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedHTMLCommon jp-RenderedHTML jp-OutputArea-output" data-mime-type="text/html" tabindex="0">
-<div style="display:flex;align-items:center;gap:0.6em;margin:0.15em 0"><span>100%</span><span style="flex:0 1 18em;height:1em;background:rgba(128,128,128,0.25);border-radius:2px;overflow:hidden"><span style="display:block;width:100%;height:100%;background:#388e3c"></span></span><span>14/14 [00:02&lt;00:00,  6.23it/s]</span></div>
+<div style="display:flex;align-items:center;gap:0.6em;margin:0.15em 0"><span>100%</span><span style="flex:0 1 18em;height:1em;background:rgba(128,128,128,0.25);border-radius:2px;overflow:hidden"><span style="display:block;width:100%;height:100%;background:#388e3c"></span></span><span>14/14 [00:00&lt;00:00, 36.70it/s]</span></div>
 </div>
 </div>
 <div class="jp-OutputArea-child jp-OutputArea-executeResult">
@@ -7299,7 +7307,7 @@ metric</div>
 <tbody>
 <tr>
 <th>0</th>
-<td>1904.830714</td>
+<td>2019.257871</td>
 <td>92</td>
 </tr>
 </tbody>
@@ -7377,28 +7385,28 @@ predictions.head(4)</div>
 <td>0</td>
 <td>1</td>
 <td>11344.0</td>
-<td>10524.159747</td>
+<td>9170.019557</td>
 </tr>
 <tr>
 <th>2021-03-03</th>
 <td>0</td>
 <td>2</td>
 <td>11973.0</td>
-<td>10087.283682</td>
+<td>8725.546437</td>
 </tr>
 <tr>
 <th>2021-03-04</th>
 <td>0</td>
 <td>3</td>
 <td>12095.0</td>
-<td>8882.926166</td>
+<td>9930.724452</td>
 </tr>
 <tr>
 <th>2021-03-05</th>
 <td>0</td>
 <td>4</td>
 <td>12859.0</td>
-<td>9474.810215</td>
+<td>9844.891235</td>
 </tr>
 </tbody>
 </table>

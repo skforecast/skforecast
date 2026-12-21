@@ -1233,10 +1233,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#key-takeaways" class="md-nav__link">
+  <a href="#in-short" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Key takeaways
+        In short
       
     </span>
   </a>
@@ -1292,6 +1292,17 @@
     <span class="md-ellipsis">
       
         Summary: accuracy and computation time
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-to-keep-in-mind-with-each-family" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What to keep in mind with each family
       
     </span>
   </a>
@@ -6661,9 +6672,56 @@ span.linenos.special { color: #000000; background-color: #ffffc0; padding-left: 
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h1 id="comparing-forecasting-models">Comparing forecasting models<a class="anchor-link" href="#comparing-forecasting-models">¶</a></h1><p>Which model should you use to forecast your time series: machine learning, a statistical model, a foundation model or a neural network? This guide answers the question with data. The main model families available in skforecast are evaluated with <strong>the same backtesting on three datasets</strong> with different characteristics:</p>
-<p>For a quick starting point for your own data, <a href="../quick-start/choose-a-forecaster.html">Which forecaster should I use?</a> gives you the forecasters to compare first and a script that runs as it is.</p>
-<table>
+<h1 id="comparing-forecasting-models">Comparing forecasting models<a class="anchor-link" href="#comparing-forecasting-models">¶</a></h1><p>Machine learning, a statistical model, a foundation model or a neural network: which one should you use to forecast your time series? This guide evaluates the main model families of skforecast on three datasets, each one a common situation. In each dataset, <strong>all the models are evaluated with the same backtesting</strong>, and the code can be reused to compare them on your own data.</p>
+<figure class="skf-figure">
+<img alt="Bar chart of the MASE of seven forecasting models in three datasets: Chronos-3 has the lowest error in the three, followed by LightGBM" height="800" src="../img/comparing-forecasting-models-mase.png" style="width: 1100px; max-width: 100%; height: auto; padding: 0; background: none;" width="2200"/>
+<figcaption>Error of each model in the three datasets (MASE, lower is better). The dashed line is the seasonal naive baseline. In brackets, the time of the whole backtesting, on CPU.</figcaption>
+</figure>
+</div>
+</div>
+</div>
+</div>
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=203033c1">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
+</div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
+<h2 id="in-short">In short<a class="anchor-link" href="#in-short">¶</a></h2><table>
+<thead>
+<tr>
+<th style="text-align:left">Your data...</th>
+<th style="text-align:left">What happened in this guide</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><a href="#which-model-wins-with-exogenous-variables">Depends on exogenous variables</a></td>
+<td style="text-align:left">Chronos-3 and LightGBM make the most of the temperature and the holidays: a third of the error of the baseline or less. ETS, which cannot use exogenous variables, does not beat the baseline.</td>
+</tr>
+<tr>
+<td style="text-align:left"><a href="#what-if-the-series-is-short">Is one short series</a></td>
+<td style="text-align:left">Chronos-3, which needs no training data, is the most accurate model. The models trained on the series are close to the baseline, and the neural network is worse than it.</td>
+</tr>
+<tr>
+<td style="text-align:left"><a href="#many-series-one-global-model-or-one-model-per-series">Has many series</a></td>
+<td style="text-align:left">One global model for the 50 series is more accurate than one ARIMA or one ETS per series, and Ridge, LightGBM and Chronos-3 are also several times faster.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Start with two candidates.</strong> Chronos-3 has the lowest error in the three datasets without any training, and this is not specific to them: it also has it in most cases of the <a href="../quick-start/choose-a-forecaster.html#how-we-tested">study with many more datasets</a> behind <a href="../quick-start/choose-a-forecaster.html">Which forecaster should I use?</a>. The other candidate is a machine learning model: all these datasets are public, so a foundation model may have seen them when it was pre-trained, and a model trained with variables that capture what you know about your problem can do better than these figures. Compare both with a baseline on your own data: that page gives you the script.</p>
+<p>The order of the other models is less stable. Three datasets, with short test periods and one configuration per model, show why a family does well or badly, not a ranking, and small differences are not meaningful. In that study, for example, ARIMA has a lower error than LightGBM in most of the monthly and quarterly series, the opposite of what happens with the monthly series of this guide: with such data, add a statistical model to the candidates.</p>
+</div>
+</div>
+</div>
+</div>
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=44cc9c34">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
+</div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
+<h2 id="how-the-models-are-compared">How the models are compared<a class="anchor-link" href="#how-the-models-are-compared">¶</a></h2><table>
 <thead>
 <tr>
 <th style="text-align:left">Family</th>
@@ -6704,72 +6762,12 @@ span.linenos.special { color: #000000; background-color: #ffffc0; padding-left: 
 </tr>
 </tbody>
 </table>
-<p>For each model, the guide reports the accuracy of the point forecast, the calibration of its 80% prediction interval and the computation time.</p>
-</div>
-</div>
-</div>
-</div>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=203033c1">
-<div class="jp-Cell-inputWrapper" tabindex="0">
-<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
-</div>
-<div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
-</div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h2 id="key-takeaways">Key takeaways<a class="anchor-link" href="#key-takeaways">¶</a></h2><table>
-<thead>
-<tr>
-<th style="text-align:left">Family</th>
-<th style="text-align:left">Where it stood out in this guide</th>
-<th style="text-align:left">What to keep in mind</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td style="text-align:left"><strong>Machine learning</strong> (LightGBM, Ridge)</td>
-<td style="text-align:left">LightGBM is the most accurate of the models trained on your data in the three datasets. As a global model, it learns the patterns shared by many series in seconds.</td>
-<td style="text-align:left">Its accuracy depends on the features (lags, calendar, exogenous variables) and the hyperparameters. Its intervals need out-of-sample residuals to be well calibrated.</td>
-</tr>
-<tr>
-<td style="text-align:left"><strong>Foundation</strong> (Chronos-3)</td>
-<td style="text-align:left">The most accurate model in the three datasets. Its intervals need no calibration and cover somewhat more than the nominal 80%.</td>
-<td style="text-align:left">More compute at prediction time (a GPU is recommended in production). Results on public datasets may be optimistic.</td>
-</tr>
-<tr>
-<td style="text-align:left"><strong>Statistical</strong> (AutoARIMA, AutoETS)</td>
-<td style="text-align:left">Simple, interpretable and with parametric intervals.</td>
-<td style="text-align:left">Behind LightGBM and Chronos-3 in the three datasets: ETS cannot use exogenous variables, and a model per series cannot learn the patterns shared by many series. Fitting one model per series is also slow.</td>
-</tr>
-<tr>
-<td style="text-align:left"><strong>Deep learning</strong> (LSTM)</td>
-<td style="text-align:left">Competitive when it learns from many series at once, although its accuracy varies with the random seed.</td>
-<td style="text-align:left">Needs plenty of data and tuning: with a single series it is at the level of the baseline or below. Training it again in each fold makes its backtesting the slowest.</td>
-</tr>
-<tr>
-<td style="text-align:left"><strong>Baseline</strong> (seasonal naive)</td>
-<td style="text-align:left">The reference: a model that does not beat it is not adding value.</td>
-<td style="text-align:left"></td>
-</tr>
-</tbody>
-</table>
-<p><strong>In short</strong>: start with two candidates, a machine learning model with good features and a foundation model, which forecasts without training, and always compare them with a baseline on your own data.</p>
-</div>
-</div>
-</div>
-</div>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=44cc9c34">
-<div class="jp-Cell-inputWrapper" tabindex="0">
-<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
-</div>
-<div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
-</div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h2 id="how-the-models-are-compared">How the models are compared<a class="anchor-link" href="#how-the-models-are-compared">¶</a></h2><ul>
-<li><p><strong>Same evaluation</strong>: in each dataset, all the models are evaluated on the same test period with the same <a href="../api/model_selection.html#skforecast.model_selection._split.TimeSeriesFold"><code>TimeSeriesFold</code></a>, each family with its own <a href="backtesting.html">backtesting</a> function. Every model uses all the observations before each fold (<code>refit=True</code> with an expanding window): the models that are trained are fitted again in each fold, and Chronos-3, which is not trained, receives those observations as context. Chronos-3 is used in its small version (<code>amazon/chronos-3-small</code>), which runs fast on CPU. The other foundation models are compared in <a href="foundation-models-benchmark.html">Benchmark of foundation models</a>.</p>
+<ul>
+<li><p><strong>Same evaluation</strong>: in each dataset, all the models are evaluated on the same test period with the same <a href="../api/model_selection.html#skforecast.model_selection._split.TimeSeriesFold"><code>TimeSeriesFold</code></a>, each family with its own <a href="backtesting.html">backtesting</a> function. Every model uses all the observations before each fold (<code>refit=True</code> with an expanding window): the models that are trained are fitted again in each fold, and Chronos-3, which is not trained, receives those observations as context. The other foundation models are compared in <a href="foundation-models-benchmark.html">Benchmark of foundation models</a>.</p>
 </li>
-<li><p><strong>No tuning on the test set</strong>: each model uses a reasonable configuration (lags, features, hyperparameters, network size), fixed in advance and not searched on the test period. It is not the best possible configuration for each dataset: tuning it on a validation period, as shown in <a href="hyperparameter-tuning-and-lags-selection.html">hyperparameter tuning</a>, can improve any of the models.</p>
+<li><p><strong>No tuning on the test set</strong>: each model uses a reasonable configuration (lags, features, hyperparameters, network size), fixed in advance. It is not the best possible one: <a href="hyperparameter-tuning-and-lags-selection.html">tuning it</a> on a validation period can improve any of the models.</p>
 </li>
-<li><p><strong>Prediction intervals of 80%</strong>: each family uses its natural method. Conformal prediction with the out-of-sample residuals of a backtest before the test period for Ridge and LightGBM in the first two datasets, conformal prediction with in-sample residuals for the global models of the store sales dataset, the seasonal naive and the LSTM, the parametric intervals of ARIMA and ETS and the 0.1 and 0.9 quantiles of Chronos-3. See <a href="probabilistic-forecasting-overview.html">probabilistic forecasting</a>.</p>
-</li>
-<li><p><strong>Metrics</strong>: MAE, MASE (the MAE divided by the MAE of the one-step naive forecast on the observations before each fold: lower is better and, being scale free, it can be compared across datasets and series), coverage of the interval (the closer to 80%, the better calibrated) and the time of the whole backtesting, on CPU. The first time ARIMA and ETS run in a new environment, numba compiles them once (a few seconds); the times shown were measured after that compilation.</p>
+<li><p><strong>Metrics</strong>: <a href="../faq/mase-rmsse-scaled-error-metrics.html">MASE</a> (the error divided by that of a naive forecast: lower is better and, being scale free, it can be compared across datasets and series) and the time of the whole backtesting, on CPU. The first time ARIMA and ETS run in a new environment, numba compiles them once (a few seconds); the times shown were measured after that compilation.</p>
 </li>
 </ul>
 </div>
@@ -6829,7 +6827,7 @@ span.linenos.special { color: #000000; background-color: #ffffc0; padding-left: 
     <span class="n">backtesting_stats</span><span class="p">,</span>
     <span class="n">backtesting_foundation</span><span class="p">,</span>
 <span class="p">)</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">skforecast.plot</span><span class="w"> </span><span class="kn">import</span> <span class="n">set_dark_theme</span><span class="p">,</span> <span class="n">plot_prediction_intervals</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">skforecast.plot</span><span class="w"> </span><span class="kn">import</span> <span class="n">set_dark_theme</span>
 
 <span class="n">set_dark_theme</span><span class="p">()</span>
 <span class="n">warnings</span><span class="o">.</span><span class="n">filterwarnings</span><span class="p">(</span><span class="s2">"ignore"</span><span class="p">,</span> <span class="n">message</span><span class="o">=</span><span class="s2">"Skipping variable loading for optimizer"</span><span class="p">)</span>
@@ -6869,7 +6867,7 @@ from skforecast.model_selection import (
     backtesting_stats,
     backtesting_foundation,
 )
-from skforecast.plot import set_dark_theme, plot_prediction_intervals
+from skforecast.plot import set_dark_theme
 
 set_dark_theme()
 warnings.filterwarnings("ignore", message="Skipping variable loading for optimizer")</div>
@@ -6885,7 +6883,7 @@ warnings.filterwarnings("ignore", message="Skipping variable loading for optimiz
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<p>The metrics and the backtesting predictions of every model are stored in two dictionaries. The predictions have the same column names (<code>y_true</code>, <code>pred</code>, <code>lower_bound</code>, <code>upper_bound</code> and, for several series, <code>level</code>), and the metrics include the coverage of the interval. Two small functions gather the metrics in a table and plot the predictions.</p>
+<p>The metrics and the backtesting predictions of every model are stored in two dictionaries. Two small functions gather the metrics in a table and plot the predictions.</p>
 </div>
 </div>
 </div>
@@ -6917,16 +6915,14 @@ warnings.filterwarnings("ignore", message="Skipping variable loading for optimiz
 
 <span class="k">def</span><span class="w"> </span><span class="nf">summarize</span><span class="p">(</span><span class="n">metrics</span><span class="p">,</span> <span class="n">elapsed</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""</span>
-<span class="sd">    MAE, MASE, interval coverage and time of each model, from the metrics of its</span>
-<span class="sd">    backtesting. With several series, the last row pools all their predictions.</span>
+<span class="sd">    MASE and time of each model, from the metrics of its backtesting. With several</span>
+<span class="sd">    series, the last row pools all their predictions.</span>
 <span class="sd">    """</span>
     <span class="n">results</span> <span class="o">=</span> <span class="p">{}</span>
     <span class="k">for</span> <span class="n">model</span><span class="p">,</span> <span class="n">metric</span> <span class="ow">in</span> <span class="n">metrics</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
         <span class="n">metric</span> <span class="o">=</span> <span class="n">metric</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
         <span class="n">results</span><span class="p">[</span><span class="n">model</span><span class="p">]</span> <span class="o">=</span> <span class="p">{</span>
-            <span class="s2">"MAE"</span><span class="p">:</span> <span class="n">metric</span><span class="p">[</span><span class="s2">"mean_absolute_error"</span><span class="p">],</span>
             <span class="s2">"MASE"</span><span class="p">:</span> <span class="n">metric</span><span class="p">[</span><span class="s2">"mean_absolute_scaled_error"</span><span class="p">],</span>
-            <span class="s2">"Coverage (80%)"</span><span class="p">:</span> <span class="n">metric</span><span class="p">[</span><span class="s2">"coverage"</span><span class="p">],</span>
             <span class="s2">"Time (s)"</span><span class="p">:</span> <span class="n">elapsed</span><span class="p">[</span><span class="n">model</span><span class="p">],</span>
         <span class="p">}</span>
 
@@ -6935,7 +6931,7 @@ warnings.filterwarnings("ignore", message="Skipping variable loading for optimiz
 
 <span class="k">def</span><span class="w"> </span><span class="nf">plot_predictions</span><span class="p">(</span><span class="n">predictions</span><span class="p">,</span> <span class="n">level</span><span class="p">,</span> <span class="n">title</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">"""</span>
-<span class="sd">    One panel per model with its backtesting predictions and interval.</span>
+<span class="sd">    One panel per model with its backtesting predictions.</span>
 <span class="sd">    """</span>
     <span class="n">fig</span><span class="p">,</span> <span class="n">axes</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">subplots</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mi">11</span><span class="p">,</span> <span class="mf">4.5</span><span class="p">),</span> <span class="n">sharex</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">sharey</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
     <span class="k">for</span> <span class="n">ax</span><span class="p">,</span> <span class="n">model</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">axes</span><span class="o">.</span><span class="n">flat</span><span class="p">,</span> <span class="n">models</span><span class="p">):</span>
@@ -6944,15 +6940,10 @@ warnings.filterwarnings("ignore", message="Skipping variable loading for optimiz
         <span class="k">if</span> <span class="s2">"level"</span> <span class="ow">in</span> <span class="n">pred</span><span class="o">.</span><span class="n">columns</span><span class="p">:</span>
             <span class="n">pred</span> <span class="o">=</span> <span class="n">pred</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">pred</span><span class="p">[</span><span class="s2">"level"</span><span class="p">]</span> <span class="o">==</span> <span class="n">level</span><span class="p">]</span>
         
-        <span class="n">plot_prediction_intervals</span><span class="p">(</span>
-            <span class="n">predictions</span>         <span class="o">=</span> <span class="n">pred</span><span class="p">,</span>
-            <span class="n">y_true</span>              <span class="o">=</span> <span class="n">pred</span><span class="p">[</span><span class="s2">"y_true"</span><span class="p">],</span>
-            <span class="n">title</span>               <span class="o">=</span> <span class="n">model</span><span class="p">,</span>
-            <span class="n">kwargs_fill_between</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"color"</span><span class="p">:</span> <span class="s2">"white"</span><span class="p">,</span> <span class="s2">"alpha"</span><span class="p">:</span> <span class="mf">0.25</span><span class="p">,</span> <span class="s2">"zorder"</span><span class="p">:</span> <span class="mi">1</span><span class="p">},</span>
-            <span class="n">ax</span>                  <span class="o">=</span> <span class="n">ax</span>
-        <span class="p">)</span>
-        <span class="n">ax</span><span class="o">.</span><span class="n">get_legend</span><span class="p">()</span><span class="o">.</span><span class="n">remove</span><span class="p">()</span>
-    
+        <span class="n">pred</span><span class="p">[</span><span class="s2">"y_true"</span><span class="p">]</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">ax</span><span class="o">=</span><span class="n">ax</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s2">"real value"</span><span class="p">)</span>
+        <span class="n">pred</span><span class="p">[</span><span class="s2">"pred"</span><span class="p">]</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">ax</span><span class="o">=</span><span class="n">ax</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s2">"prediction"</span><span class="p">)</span>
+        <span class="n">ax</span><span class="o">.</span><span class="n">set_title</span><span class="p">(</span><span class="n">model</span><span class="p">)</span>
+
     <span class="n">handles</span><span class="p">,</span> <span class="n">labels</span> <span class="o">=</span> <span class="n">axes</span><span class="o">.</span><span class="n">flat</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">get_legend_handles_labels</span><span class="p">()</span>
     <span class="n">axes</span><span class="o">.</span><span class="n">flat</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">axis</span><span class="p">(</span><span class="s2">"off"</span><span class="p">)</span>
     <span class="n">axes</span><span class="o">.</span><span class="n">flat</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">legend</span><span class="p">(</span><span class="n">handles</span><span class="p">,</span> <span class="n">labels</span><span class="p">,</span> <span class="n">loc</span><span class="o">=</span><span class="s2">"center"</span><span class="p">,</span> <span class="n">frameon</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
@@ -6968,16 +6959,14 @@ models = ["Seasonal naive", "Ridge", "LightGBM", "Chronos-3", "ARIMA", "ETS", "L
 
 def summarize(metrics, elapsed):
     """
-    MAE, MASE, interval coverage and time of each model, from the metrics of its
-    backtesting. With several series, the last row pools all their predictions.
+    MASE and time of each model, from the metrics of its backtesting. With several
+    series, the last row pools all their predictions.
     """
     results = {}
     for model, metric in metrics.items():
         metric = metric.iloc[-1]
         results[model] = {
-            "MAE": metric["mean_absolute_error"],
             "MASE": metric["mean_absolute_scaled_error"],
-            "Coverage (80%)": metric["coverage"],
             "Time (s)": elapsed[model],
         }
 
@@ -6986,7 +6975,7 @@ def summarize(metrics, elapsed):
 
 def plot_predictions(predictions, level, title):
     """
-    One panel per model with its backtesting predictions and interval.
+    One panel per model with its backtesting predictions.
     """
     fig, axes = plt.subplots(2, 4, figsize=(11, 4.5), sharex=True, sharey=True)
     for ax, model in zip(axes.flat, models):
@@ -6995,15 +6984,10 @@ def plot_predictions(predictions, level, title):
         if "level" in pred.columns:
             pred = pred.loc[pred["level"] == level]
         
-        plot_prediction_intervals(
-            predictions         = pred,
-            y_true              = pred["y_true"],
-            title               = model,
-            kwargs_fill_between = {"color": "white", "alpha": 0.25, "zorder": 1},
-            ax                  = ax
-        )
-        ax.get_legend().remove()
-    
+        pred["y_true"].plot(ax=ax, label="real value")
+        pred["pred"].plot(ax=ax, label="prediction")
+        ax.set_title(model)
+
     handles, labels = axes.flat[0].get_legend_handles_labels()
     axes.flat[-1].axis("off")
     axes.flat[-1].legend(handles, labels, loc="center", frameon=False)
@@ -7021,7 +7005,7 @@ def plot_predictions(predictions, level, title):
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h2 id="which-model-wins-with-exogenous-variables">Which model wins with exogenous variables?<a class="anchor-link" href="#which-model-wins-with-exogenous-variables">¶</a></h2><p>Daily electricity demand in Victoria (Australia) from 2012 to 2014, with the maximum and mean temperature and the holidays as exogenous variables. The demand has a weekly and a yearly seasonality and depends strongly on the temperature. The last 56 days are predicted in 2 folds of 28 days.</p>
+<h2 id="which-model-wins-with-exogenous-variables">Which model wins with exogenous variables?<a class="anchor-link" href="#which-model-wins-with-exogenous-variables">¶</a></h2><p>Daily electricity demand in Victoria (Australia) from 2012 to 2014, with the maximum and mean temperature and the holidays as exogenous variables, taken as known in advance. The demand has a weekly and a yearly seasonality and depends strongly on the temperature. The last 56 days are predicted in 2 folds of 28 days.</p>
 </div>
 </div>
 </div>
@@ -7200,9 +7184,9 @@ data.head(3)</div>
          <span class="n">verbose</span>            <span class="o">=</span> <span class="kc">False</span>
      <span class="p">)</span>
 
-<span class="n">fig</span><span class="p">,</span> <span class="n">ax</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">subplots</span><span class="p">(</span><span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mi">7</span><span class="p">,</span> <span class="mf">2.5</span><span class="p">))</span>
-<span class="n">ax</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">y</span><span class="o">.</span><span class="n">iloc</span><span class="p">[:</span><span class="n">n_train</span><span class="p">],</span> <span class="n">label</span><span class="o">=</span><span class="s2">"train"</span><span class="p">)</span>
-<span class="n">ax</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">y</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="n">n_train</span><span class="p">:],</span> <span class="n">label</span><span class="o">=</span><span class="s2">"test"</span><span class="p">)</span>
+<span class="n">fig</span><span class="p">,</span> <span class="n">ax</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">subplots</span><span class="p">(</span><span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mi">11</span><span class="p">,</span> <span class="mi">3</span><span class="p">))</span>
+<span class="n">y</span><span class="o">.</span><span class="n">iloc</span><span class="p">[:</span><span class="n">n_train</span><span class="p">]</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">ax</span><span class="o">=</span><span class="n">ax</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s2">"train"</span><span class="p">)</span>
+<span class="n">y</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="n">n_train</span><span class="p">:]</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">ax</span><span class="o">=</span><span class="n">ax</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s2">"test"</span><span class="p">)</span>
 <span class="n">ax</span><span class="o">.</span><span class="n">set_title</span><span class="p">(</span><span class="s2">"Daily electricity demand (GWh)"</span><span class="p">)</span>
 <span class="n">ax</span><span class="o">.</span><span class="n">legend</span><span class="p">();</span>
 </pre></div>
@@ -7223,9 +7207,9 @@ cv = TimeSeriesFold(
          verbose            = False
      )
 
-fig, ax = plt.subplots(figsize=(7, 2.5))
-ax.plot(y.iloc[:n_train], label="train")
-ax.plot(y.iloc[n_train:], label="test")
+fig, ax = plt.subplots(figsize=(11, 3))
+y.iloc[:n_train].plot(ax=ax, label="train")
+y.iloc[n_train:].plot(ax=ax, label="test")
 ax.set_title("Daily electricity demand (GWh)")
 ax.legend();</div>
 </div>
@@ -7247,7 +7231,7 @@ Test dates  : 2014-11-06 --- 2014-12-31  (n=56)
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedImage jp-OutputArea-output" tabindex="0">
-<img alt="No description has been provided for this image" class="" src="../assets/notebook-images/comparing-forecasting-models-7bdf18c795fc.png" width="663" height="264" loading="lazy"/>
+<img alt="No description has been provided for this image" class="" src="../assets/notebook-images/comparing-forecasting-models-6b80ac6dabe2.png" width="1008" height="324" loading="lazy"/>
 </div>
 </div>
 </div>
@@ -7279,14 +7263,11 @@ Test dates  : 2014-11-06 --- 2014-12-31  (n=56)
 <span class="n">start</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">perf_counter</span><span class="p">()</span>
 <span class="n">forecaster</span> <span class="o">=</span> <span class="n">ForecasterEquivalentDate</span><span class="p">(</span><span class="n">offset</span><span class="o">=</span><span class="mi">7</span><span class="p">)</span>
 <span class="n">metrics</span><span class="p">[</span><span class="s2">"Seasonal naive"</span><span class="p">],</span> <span class="n">predictions</span><span class="p">[</span><span class="s2">"Seasonal naive"</span><span class="p">]</span> <span class="o">=</span> <span class="n">backtesting_forecaster</span><span class="p">(</span>
-    <span class="n">forecaster</span>           <span class="o">=</span> <span class="n">forecaster</span><span class="p">,</span>
-    <span class="n">y</span>                    <span class="o">=</span> <span class="n">y</span><span class="p">,</span>
-    <span class="n">cv</span>                   <span class="o">=</span> <span class="n">cv</span><span class="p">,</span>
-    <span class="n">metric</span>               <span class="o">=</span> <span class="p">[</span><span class="s2">"mean_absolute_error"</span><span class="p">,</span> <span class="s2">"mean_absolute_scaled_error"</span><span class="p">],</span>
-    <span class="n">interval</span>             <span class="o">=</span> <span class="p">[</span><span class="mf">0.1</span><span class="p">,</span> <span class="mf">0.9</span><span class="p">],</span>
-    <span class="n">interval_method</span>      <span class="o">=</span> <span class="s2">"conformal"</span><span class="p">,</span>
-    <span class="n">use_binned_residuals</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-    <span class="n">show_progress</span>        <span class="o">=</span> <span class="kc">False</span>
+    <span class="n">forecaster</span>    <span class="o">=</span> <span class="n">forecaster</span><span class="p">,</span>
+    <span class="n">y</span>             <span class="o">=</span> <span class="n">y</span><span class="p">,</span>
+    <span class="n">cv</span>            <span class="o">=</span> <span class="n">cv</span><span class="p">,</span>
+    <span class="n">metric</span>        <span class="o">=</span> <span class="s2">"mean_absolute_scaled_error"</span><span class="p">,</span>
+    <span class="n">show_progress</span> <span class="o">=</span> <span class="kc">False</span>
 <span class="p">)</span>
 <span class="n">elapsed</span><span class="p">[</span><span class="s2">"Seasonal naive"</span><span class="p">]</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">perf_counter</span><span class="p">()</span> <span class="o">-</span> <span class="n">start</span>
 </pre></div>
@@ -7297,14 +7278,11 @@ metrics, predictions, elapsed = {}, {}, {}
 start = time.perf_counter()
 forecaster = ForecasterEquivalentDate(offset=7)
 metrics["Seasonal naive"], predictions["Seasonal naive"] = backtesting_forecaster(
-    forecaster           = forecaster,
-    y                    = y,
-    cv                   = cv,
-    metric               = ["mean_absolute_error", "mean_absolute_scaled_error"],
-    interval             = [0.1, 0.9],
-    interval_method      = "conformal",
-    use_binned_residuals = False,
-    show_progress        = False
+    forecaster    = forecaster,
+    y             = y,
+    cv            = cv,
+    metric        = "mean_absolute_scaled_error",
+    show_progress = False
 )
 elapsed["Seasonal naive"] = time.perf_counter() - start</div>
 </div>
@@ -7332,15 +7310,8 @@ elapsed["Seasonal naive"] = time.perf_counter() - start</div>
 </clipboard-copy>
 </div>
 <div class="highlight-ipynb hl-python"><pre><span></span><span class="c1"># Machine learning: Ridge and LightGBM with lags, rolling mean, calendar features</span>
-<span class="c1"># and exogenous variables. Intervals use the out-of-sample residuals of a backtest</span>
-<span class="c1"># over the year before the test period.</span>
+<span class="c1"># and exogenous variables</span>
 <span class="c1"># ==============================================================================</span>
-<span class="n">cv_calibration</span> <span class="o">=</span> <span class="n">TimeSeriesFold</span><span class="p">(</span>
-                     <span class="n">steps</span>              <span class="o">=</span> <span class="mi">28</span><span class="p">,</span>
-                     <span class="n">initial_train_size</span> <span class="o">=</span> <span class="n">n_train</span> <span class="o">-</span> <span class="mi">365</span><span class="p">,</span>
-                     <span class="n">refit</span>              <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-                     <span class="n">verbose</span>            <span class="o">=</span> <span class="kc">False</span>
-                 <span class="p">)</span>
 <span class="n">estimators</span> <span class="o">=</span> <span class="p">{</span>
     <span class="s2">"Ridge"</span><span class="p">:</span> <span class="n">Ridge</span><span class="p">(),</span>
     <span class="s2">"LightGBM"</span><span class="p">:</span> <span class="n">LGBMRegressor</span><span class="p">(</span>
@@ -7352,9 +7323,7 @@ elapsed["Seasonal naive"] = time.perf_counter() - start</div>
                 <span class="p">),</span>
 <span class="p">}</span>
 <span class="k">for</span> <span class="n">model</span><span class="p">,</span> <span class="n">estimator</span> <span class="ow">in</span> <span class="n">estimators</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
-
     <span class="n">start</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">perf_counter</span><span class="p">()</span>
-
     <span class="n">forecaster</span> <span class="o">=</span> <span class="n">ForecasterRecursive</span><span class="p">(</span>
                      <span class="n">estimator</span>         <span class="o">=</span> <span class="n">estimator</span><span class="p">,</span>
                      <span class="n">lags</span>              <span class="o">=</span> <span class="mi">7</span><span class="p">,</span>
@@ -7363,46 +7332,19 @@ elapsed["Seasonal naive"] = time.perf_counter() - start</div>
                      <span class="n">transformer_y</span>     <span class="o">=</span> <span class="n">StandardScaler</span><span class="p">(),</span>
                      <span class="n">transformer_exog</span>  <span class="o">=</span> <span class="n">StandardScaler</span><span class="p">()</span>
                  <span class="p">)</span>
-    
-    <span class="n">_</span><span class="p">,</span> <span class="n">pred_calibration</span> <span class="o">=</span> <span class="n">backtesting_forecaster</span><span class="p">(</span>
+    <span class="n">metrics</span><span class="p">[</span><span class="n">model</span><span class="p">],</span> <span class="n">predictions</span><span class="p">[</span><span class="n">model</span><span class="p">]</span> <span class="o">=</span> <span class="n">backtesting_forecaster</span><span class="p">(</span>
         <span class="n">forecaster</span>    <span class="o">=</span> <span class="n">forecaster</span><span class="p">,</span>
-        <span class="n">y</span>             <span class="o">=</span> <span class="n">y</span><span class="o">.</span><span class="n">iloc</span><span class="p">[:</span><span class="n">n_train</span><span class="p">],</span>
-        <span class="n">exog</span>          <span class="o">=</span> <span class="n">exog</span><span class="o">.</span><span class="n">iloc</span><span class="p">[:</span><span class="n">n_train</span><span class="p">],</span>
-        <span class="n">cv</span>            <span class="o">=</span> <span class="n">cv_calibration</span><span class="p">,</span>
-        <span class="n">metric</span>        <span class="o">=</span> <span class="s2">"mean_absolute_error"</span><span class="p">,</span>
+        <span class="n">y</span>             <span class="o">=</span> <span class="n">y</span><span class="p">,</span>
+        <span class="n">exog</span>          <span class="o">=</span> <span class="n">exog</span><span class="p">,</span>
+        <span class="n">cv</span>            <span class="o">=</span> <span class="n">cv</span><span class="p">,</span>
+        <span class="n">metric</span>        <span class="o">=</span> <span class="s2">"mean_absolute_scaled_error"</span><span class="p">,</span>
         <span class="n">show_progress</span> <span class="o">=</span> <span class="kc">False</span>
     <span class="p">)</span>
-    
-    <span class="n">forecaster</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">y</span><span class="o">=</span><span class="n">y</span><span class="o">.</span><span class="n">iloc</span><span class="p">[:</span><span class="n">n_train</span><span class="p">],</span> <span class="n">exog</span><span class="o">=</span><span class="n">exog</span><span class="o">.</span><span class="n">iloc</span><span class="p">[:</span><span class="n">n_train</span><span class="p">])</span>
-    <span class="n">forecaster</span><span class="o">.</span><span class="n">set_out_sample_residuals</span><span class="p">(</span>
-        <span class="n">y_true</span> <span class="o">=</span> <span class="n">pred_calibration</span><span class="p">[</span><span class="s2">"y_true"</span><span class="p">],</span>
-        <span class="n">y_pred</span> <span class="o">=</span> <span class="n">pred_calibration</span><span class="p">[</span><span class="s2">"pred"</span><span class="p">]</span>
-    <span class="p">)</span>
-    <span class="n">metrics</span><span class="p">[</span><span class="n">model</span><span class="p">],</span> <span class="n">predictions</span><span class="p">[</span><span class="n">model</span><span class="p">]</span> <span class="o">=</span> <span class="n">backtesting_forecaster</span><span class="p">(</span>
-        <span class="n">forecaster</span>              <span class="o">=</span> <span class="n">forecaster</span><span class="p">,</span>
-        <span class="n">y</span>                       <span class="o">=</span> <span class="n">y</span><span class="p">,</span>
-        <span class="n">exog</span>                    <span class="o">=</span> <span class="n">exog</span><span class="p">,</span>
-        <span class="n">cv</span>                      <span class="o">=</span> <span class="n">cv</span><span class="p">,</span>
-        <span class="n">metric</span>                  <span class="o">=</span> <span class="p">[</span><span class="s2">"mean_absolute_error"</span><span class="p">,</span> <span class="s2">"mean_absolute_scaled_error"</span><span class="p">],</span>
-        <span class="n">interval</span>                <span class="o">=</span> <span class="p">[</span><span class="mf">0.1</span><span class="p">,</span> <span class="mf">0.9</span><span class="p">],</span>
-        <span class="n">interval_method</span>         <span class="o">=</span> <span class="s2">"conformal"</span><span class="p">,</span>
-        <span class="n">use_in_sample_residuals</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-        <span class="n">use_binned_residuals</span>    <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-        <span class="n">show_progress</span>           <span class="o">=</span> <span class="kc">False</span>
-    <span class="p">)</span>
-    
     <span class="n">elapsed</span><span class="p">[</span><span class="n">model</span><span class="p">]</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">perf_counter</span><span class="p">()</span> <span class="o">-</span> <span class="n">start</span>
 </pre></div>
 <div class="clipboard-copy-txt" id="cell-6"># Machine learning: Ridge and LightGBM with lags, rolling mean, calendar features
-# and exogenous variables. Intervals use the out-of-sample residuals of a backtest
-# over the year before the test period.
+# and exogenous variables
 # ==============================================================================
-cv_calibration = TimeSeriesFold(
-                     steps              = 28,
-                     initial_train_size = n_train - 365,
-                     refit              = False,
-                     verbose            = False
-                 )
 estimators = {
     "Ridge": Ridge(),
     "LightGBM": LGBMRegressor(
@@ -7414,9 +7356,7 @@ estimators = {
                 ),
 }
 for model, estimator in estimators.items():
-
     start = time.perf_counter()
-
     forecaster = ForecasterRecursive(
                      estimator         = estimator,
                      lags              = 7,
@@ -7425,34 +7365,14 @@ for model, estimator in estimators.items():
                      transformer_y     = StandardScaler(),
                      transformer_exog  = StandardScaler()
                  )
-    
-    _, pred_calibration = backtesting_forecaster(
+    metrics[model], predictions[model] = backtesting_forecaster(
         forecaster    = forecaster,
-        y             = y.iloc[:n_train],
-        exog          = exog.iloc[:n_train],
-        cv            = cv_calibration,
-        metric        = "mean_absolute_error",
+        y             = y,
+        exog          = exog,
+        cv            = cv,
+        metric        = "mean_absolute_scaled_error",
         show_progress = False
     )
-    
-    forecaster.fit(y=y.iloc[:n_train], exog=exog.iloc[:n_train])
-    forecaster.set_out_sample_residuals(
-        y_true = pred_calibration["y_true"],
-        y_pred = pred_calibration["pred"]
-    )
-    metrics[model], predictions[model] = backtesting_forecaster(
-        forecaster              = forecaster,
-        y                       = y,
-        exog                    = exog,
-        cv                      = cv,
-        metric                  = ["mean_absolute_error", "mean_absolute_scaled_error"],
-        interval                = [0.1, 0.9],
-        interval_method         = "conformal",
-        use_in_sample_residuals = False,
-        use_binned_residuals    = False,
-        show_progress           = False
-    )
-    
     elapsed[model] = time.perf_counter() - start</div>
 </div>
 </div>
@@ -7490,8 +7410,7 @@ for model, estimator in estimators.items():
     <span class="n">y</span>                 <span class="o">=</span> <span class="n">y</span><span class="p">,</span>
     <span class="n">exog</span>              <span class="o">=</span> <span class="n">exog</span><span class="p">,</span>
     <span class="n">cv</span>                <span class="o">=</span> <span class="n">cv</span><span class="p">,</span>
-    <span class="n">metric</span>            <span class="o">=</span> <span class="p">[</span><span class="s2">"mean_absolute_error"</span><span class="p">,</span> <span class="s2">"mean_absolute_scaled_error"</span><span class="p">],</span>
-    <span class="n">interval</span>          <span class="o">=</span> <span class="p">[</span><span class="mf">0.1</span><span class="p">,</span> <span class="mf">0.9</span><span class="p">],</span>
+    <span class="n">metric</span>            <span class="o">=</span> <span class="s2">"mean_absolute_scaled_error"</span><span class="p">,</span>
     <span class="n">show_progress</span>     <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
     <span class="n">suppress_warnings</span> <span class="o">=</span> <span class="kc">True</span>
 <span class="p">)</span>
@@ -7503,8 +7422,7 @@ for model, estimator in estimators.items():
     <span class="n">forecaster</span>        <span class="o">=</span> <span class="n">forecaster</span><span class="p">,</span>
     <span class="n">y</span>                 <span class="o">=</span> <span class="n">y</span><span class="p">,</span>
     <span class="n">cv</span>                <span class="o">=</span> <span class="n">cv</span><span class="p">,</span>
-    <span class="n">metric</span>            <span class="o">=</span> <span class="p">[</span><span class="s2">"mean_absolute_error"</span><span class="p">,</span> <span class="s2">"mean_absolute_scaled_error"</span><span class="p">],</span>
-    <span class="n">interval</span>          <span class="o">=</span> <span class="p">[</span><span class="mf">0.1</span><span class="p">,</span> <span class="mf">0.9</span><span class="p">],</span>
+    <span class="n">metric</span>            <span class="o">=</span> <span class="s2">"mean_absolute_scaled_error"</span><span class="p">,</span>
     <span class="n">show_progress</span>     <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
     <span class="n">suppress_warnings</span> <span class="o">=</span> <span class="kc">True</span>
 <span class="p">)</span>
@@ -7522,8 +7440,7 @@ metrics["ARIMA"], predictions["ARIMA"] = backtesting_stats(
     y                 = y,
     exog              = exog,
     cv                = cv,
-    metric            = ["mean_absolute_error", "mean_absolute_scaled_error"],
-    interval          = [0.1, 0.9],
+    metric            = "mean_absolute_scaled_error",
     show_progress     = False,
     suppress_warnings = True
 )
@@ -7535,8 +7452,7 @@ metrics["ETS"], predictions["ETS"] = backtesting_stats(
     forecaster        = forecaster,
     y                 = y,
     cv                = cv,
-    metric            = ["mean_absolute_error", "mean_absolute_scaled_error"],
-    interval          = [0.1, 0.9],
+    metric            = "mean_absolute_scaled_error",
     show_progress     = False,
     suppress_warnings = True
 )
@@ -7572,18 +7488,14 @@ elapsed["ETS"] = time.perf_counter() - start</div>
                  <span class="n">estimator</span> <span class="o">=</span> <span class="n">FoundationModel</span><span class="p">(</span><span class="s2">"amazon/chronos-3-small"</span><span class="p">,</span> <span class="n">device_map</span><span class="o">=</span><span class="s2">"cpu"</span><span class="p">)</span>
              <span class="p">)</span>
 
-<span class="n">metrics</span><span class="p">[</span><span class="s2">"Chronos-3"</span><span class="p">],</span> <span class="n">pred</span> <span class="o">=</span> <span class="n">backtesting_foundation</span><span class="p">(</span>
+<span class="n">metrics</span><span class="p">[</span><span class="s2">"Chronos-3"</span><span class="p">],</span> <span class="n">predictions</span><span class="p">[</span><span class="s2">"Chronos-3"</span><span class="p">]</span> <span class="o">=</span> <span class="n">backtesting_foundation</span><span class="p">(</span>
     <span class="n">forecaster</span>        <span class="o">=</span> <span class="n">forecaster</span><span class="p">,</span>
     <span class="n">series</span>            <span class="o">=</span> <span class="n">y</span><span class="p">,</span>
     <span class="n">exog</span>              <span class="o">=</span> <span class="n">exog</span><span class="p">,</span>
     <span class="n">cv</span>                <span class="o">=</span> <span class="n">cv</span><span class="p">,</span>
-    <span class="n">metric</span>            <span class="o">=</span> <span class="p">[</span><span class="s2">"mean_absolute_error"</span><span class="p">,</span> <span class="s2">"mean_absolute_scaled_error"</span><span class="p">],</span>
-    <span class="n">quantiles</span>         <span class="o">=</span> <span class="p">[</span><span class="mf">0.1</span><span class="p">,</span> <span class="mf">0.9</span><span class="p">],</span>
+    <span class="n">metric</span>            <span class="o">=</span> <span class="s2">"mean_absolute_scaled_error"</span><span class="p">,</span>
     <span class="n">show_progress</span>     <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
     <span class="n">suppress_warnings</span> <span class="o">=</span> <span class="kc">True</span>  <span class="c1"># `refit` does not apply to a model that is not trained</span>
-<span class="p">)</span>
-<span class="n">predictions</span><span class="p">[</span><span class="s2">"Chronos-3"</span><span class="p">]</span> <span class="o">=</span> <span class="n">pred</span><span class="o">.</span><span class="n">rename</span><span class="p">(</span>
-    <span class="n">columns</span><span class="o">=</span><span class="p">{</span><span class="s2">"q_0.1"</span><span class="p">:</span> <span class="s2">"lower_bound"</span><span class="p">,</span> <span class="s2">"q_0.9"</span><span class="p">:</span> <span class="s2">"upper_bound"</span><span class="p">}</span>
 <span class="p">)</span>
 <span class="n">elapsed</span><span class="p">[</span><span class="s2">"Chronos-3"</span><span class="p">]</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">perf_counter</span><span class="p">()</span> <span class="o">-</span> <span class="n">start</span>
 </pre></div>
@@ -7594,18 +7506,14 @@ forecaster = ForecasterFoundation(
                  estimator = FoundationModel("amazon/chronos-3-small", device_map="cpu")
              )
 
-metrics["Chronos-3"], pred = backtesting_foundation(
+metrics["Chronos-3"], predictions["Chronos-3"] = backtesting_foundation(
     forecaster        = forecaster,
     series            = y,
     exog              = exog,
     cv                = cv,
-    metric            = ["mean_absolute_error", "mean_absolute_scaled_error"],
-    quantiles         = [0.1, 0.9],
+    metric            = "mean_absolute_scaled_error",
     show_progress     = False,
     suppress_warnings = True  # `refit` does not apply to a model that is not trained
-)
-predictions["Chronos-3"] = pred.rename(
-    columns={"q_0.1": "lower_bound", "q_0.9": "upper_bound"}
 )
 elapsed["Chronos-3"] = time.perf_counter() - start</div>
 </div>
@@ -7619,7 +7527,7 @@ elapsed["Chronos-3"] = time.perf_counter() - start</div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedHTMLCommon jp-RenderedHTML jp-OutputArea-output" data-mime-type="text/html" tabindex="0">
-<div style="display:flex;align-items:center;gap:0.6em;margin:0.15em 0"><span>Loading weights: 100%</span><span style="flex:0 1 18em;height:1em;background:rgba(128,128,128,0.25);border-radius:2px;overflow:hidden"><span style="display:block;width:100%;height:100%;background:#388e3c"></span></span><span>304/304 [00:00&lt;00:00, 1295.17it/s]</span></div>
+<div style="display:flex;align-items:center;gap:0.6em;margin:0.15em 0"><span>Loading weights: 100%</span><span style="flex:0 1 18em;height:1em;background:rgba(128,128,128,0.25);border-radius:2px;overflow:hidden"><span style="display:block;width:100%;height:100%;background:#388e3c"></span></span><span>304/304 [00:00&lt;00:00, 1366.39it/s]</span></div>
 </div>
 </div>
 </div>
@@ -7666,14 +7574,12 @@ elapsed["Chronos-3"] = time.perf_counter() - start</div>
              <span class="p">)</span>
 
 <span class="n">metrics</span><span class="p">[</span><span class="s2">"LSTM"</span><span class="p">],</span> <span class="n">predictions</span><span class="p">[</span><span class="s2">"LSTM"</span><span class="p">]</span> <span class="o">=</span> <span class="n">backtesting_forecaster_multiseries</span><span class="p">(</span>
-    <span class="n">forecaster</span>           <span class="o">=</span> <span class="n">forecaster</span><span class="p">,</span>
-    <span class="n">series</span>               <span class="o">=</span> <span class="n">data</span><span class="p">[[</span><span class="s2">"demand"</span><span class="p">]],</span>
-    <span class="n">exog</span>                 <span class="o">=</span> <span class="n">exog</span><span class="p">,</span>
-    <span class="n">cv</span>                   <span class="o">=</span> <span class="n">cv</span><span class="p">,</span>
-    <span class="n">metric</span>               <span class="o">=</span> <span class="p">[</span><span class="s2">"mean_absolute_error"</span><span class="p">,</span> <span class="s2">"mean_absolute_scaled_error"</span><span class="p">],</span>
-    <span class="n">interval</span>             <span class="o">=</span> <span class="p">[</span><span class="mf">0.1</span><span class="p">,</span> <span class="mf">0.9</span><span class="p">],</span>
-    <span class="n">use_binned_residuals</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-    <span class="n">show_progress</span>        <span class="o">=</span> <span class="kc">False</span>
+    <span class="n">forecaster</span>    <span class="o">=</span> <span class="n">forecaster</span><span class="p">,</span>
+    <span class="n">series</span>        <span class="o">=</span> <span class="n">data</span><span class="p">[[</span><span class="s2">"demand"</span><span class="p">]],</span>
+    <span class="n">exog</span>          <span class="o">=</span> <span class="n">exog</span><span class="p">,</span>
+    <span class="n">cv</span>            <span class="o">=</span> <span class="n">cv</span><span class="p">,</span>
+    <span class="n">metric</span>        <span class="o">=</span> <span class="s2">"mean_absolute_scaled_error"</span><span class="p">,</span>
+    <span class="n">show_progress</span> <span class="o">=</span> <span class="kc">False</span>
 <span class="p">)</span>
 <span class="n">elapsed</span><span class="p">[</span><span class="s2">"LSTM"</span><span class="p">]</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">perf_counter</span><span class="p">()</span> <span class="o">-</span> <span class="n">start</span>
 </pre></div>
@@ -7699,14 +7605,12 @@ forecaster = ForecasterRnn(
              )
 
 metrics["LSTM"], predictions["LSTM"] = backtesting_forecaster_multiseries(
-    forecaster           = forecaster,
-    series               = data[["demand"]],
-    exog                 = exog,
-    cv                   = cv,
-    metric               = ["mean_absolute_error", "mean_absolute_scaled_error"],
-    interval             = [0.1, 0.9],
-    use_binned_residuals = False,
-    show_progress        = False
+    forecaster    = forecaster,
+    series        = data[["demand"]],
+    exog          = exog,
+    cv            = cv,
+    metric        = "mean_absolute_scaled_error",
+    show_progress = False
 )
 elapsed["LSTM"] = time.perf_counter() - start</div>
 </div>
@@ -7778,69 +7682,53 @@ results_electricity.style.format(precision=2).highlight_min(subset=["MASE"], col
 <div class="jp-OutputPrompt jp-OutputArea-prompt">Out[10]:</div>
 <div class="jp-RenderedHTMLCommon jp-RenderedHTML jp-OutputArea-output jp-OutputArea-executeResult" data-mime-type="text/html" tabindex="0">
 <style type="text/css">
-#T_17d67_row0_col1 {
+#T_c4dfc_row0_col0 {
   background-color: green;
 }
 </style>
-<table id="T_17d67">
+<table id="T_c4dfc">
 <thead>
 <tr>
 <th class="blank level0"> </th>
-<th class="col_heading level0 col0" id="T_17d67_level0_col0">MAE</th>
-<th class="col_heading level0 col1" id="T_17d67_level0_col1">MASE</th>
-<th class="col_heading level0 col2" id="T_17d67_level0_col2">Coverage (80%)</th>
-<th class="col_heading level0 col3" id="T_17d67_level0_col3">Time (s)</th>
+<th class="col_heading level0 col0" id="T_c4dfc_level0_col0">MASE</th>
+<th class="col_heading level0 col1" id="T_c4dfc_level0_col1">Time (s)</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<th class="row_heading level0 row0" id="T_17d67_level0_row0">Chronos-3</th>
-<td class="data row0 col0" id="T_17d67_row0_col0">4.00</td>
-<td class="data row0 col1" id="T_17d67_row0_col1">0.26</td>
-<td class="data row0 col2" id="T_17d67_row0_col2">0.89</td>
-<td class="data row0 col3" id="T_17d67_row0_col3">3.04</td>
+<th class="row_heading level0 row0" id="T_c4dfc_level0_row0">Chronos-3</th>
+<td class="data row0 col0" id="T_c4dfc_row0_col0">0.26</td>
+<td class="data row0 col1" id="T_c4dfc_row0_col1">3.32</td>
 </tr>
 <tr>
-<th class="row_heading level0 row1" id="T_17d67_level0_row1">LightGBM</th>
-<td class="data row1 col0" id="T_17d67_row1_col0">5.42</td>
-<td class="data row1 col1" id="T_17d67_row1_col1">0.35</td>
-<td class="data row1 col2" id="T_17d67_row1_col2">0.93</td>
-<td class="data row1 col3" id="T_17d67_row1_col3">2.91</td>
+<th class="row_heading level0 row1" id="T_c4dfc_level0_row1">LightGBM</th>
+<td class="data row1 col0" id="T_c4dfc_row1_col0">0.35</td>
+<td class="data row1 col1" id="T_c4dfc_row1_col1">1.35</td>
 </tr>
 <tr>
-<th class="row_heading level0 row2" id="T_17d67_level0_row2">Ridge</th>
-<td class="data row2 col0" id="T_17d67_row2_col0">8.68</td>
-<td class="data row2 col1" id="T_17d67_row2_col1">0.56</td>
-<td class="data row2 col2" id="T_17d67_row2_col2">0.91</td>
-<td class="data row2 col3" id="T_17d67_row2_col3">0.04</td>
+<th class="row_heading level0 row2" id="T_c4dfc_level0_row2">Ridge</th>
+<td class="data row2 col0" id="T_c4dfc_row2_col0">0.56</td>
+<td class="data row2 col1" id="T_c4dfc_row2_col1">0.06</td>
 </tr>
 <tr>
-<th class="row_heading level0 row3" id="T_17d67_level0_row3">ARIMA</th>
-<td class="data row3 col0" id="T_17d67_row3_col0">11.53</td>
-<td class="data row3 col1" id="T_17d67_row3_col1">0.74</td>
-<td class="data row3 col2" id="T_17d67_row3_col2">0.88</td>
-<td class="data row3 col3" id="T_17d67_row3_col3">0.52</td>
+<th class="row_heading level0 row3" id="T_c4dfc_level0_row3">ARIMA</th>
+<td class="data row3 col0" id="T_c4dfc_row3_col0">0.74</td>
+<td class="data row3 col1" id="T_c4dfc_row3_col1">0.57</td>
 </tr>
 <tr>
-<th class="row_heading level0 row4" id="T_17d67_level0_row4">LSTM</th>
-<td class="data row4 col0" id="T_17d67_row4_col0">15.68</td>
-<td class="data row4 col1" id="T_17d67_row4_col1">1.01</td>
-<td class="data row4 col2" id="T_17d67_row4_col2">0.77</td>
-<td class="data row4 col3" id="T_17d67_row4_col3">25.06</td>
+<th class="row_heading level0 row4" id="T_c4dfc_level0_row4">LSTM</th>
+<td class="data row4 col0" id="T_c4dfc_row4_col0">1.02</td>
+<td class="data row4 col1" id="T_c4dfc_row4_col1">25.33</td>
 </tr>
 <tr>
-<th class="row_heading level0 row5" id="T_17d67_level0_row5">Seasonal naive</th>
-<td class="data row5 col0" id="T_17d67_row5_col0">16.97</td>
-<td class="data row5 col1" id="T_17d67_row5_col1">1.09</td>
-<td class="data row5 col2" id="T_17d67_row5_col2">0.68</td>
-<td class="data row5 col3" id="T_17d67_row5_col3">0.09</td>
+<th class="row_heading level0 row5" id="T_c4dfc_level0_row5">Seasonal naive</th>
+<td class="data row5 col0" id="T_c4dfc_row5_col0">1.09</td>
+<td class="data row5 col1" id="T_c4dfc_row5_col1">0.00</td>
 </tr>
 <tr>
-<th class="row_heading level0 row6" id="T_17d67_level0_row6">ETS</th>
-<td class="data row6 col0" id="T_17d67_row6_col0">17.23</td>
-<td class="data row6 col1" id="T_17d67_row6_col1">1.11</td>
-<td class="data row6 col2" id="T_17d67_row6_col2">0.96</td>
-<td class="data row6 col3" id="T_17d67_row6_col3">0.64</td>
+<th class="row_heading level0 row6" id="T_c4dfc_level0_row6">ETS</th>
+<td class="data row6 col0" id="T_c4dfc_row6_col0">1.11</td>
+<td class="data row6 col1" id="T_c4dfc_row6_col1">0.57</td>
 </tr>
 </tbody>
 </table>
@@ -7886,7 +7774,7 @@ plot_predictions(predictions, level="demand", title="Daily electricity demand (G
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedImage jp-OutputArea-output" tabindex="0">
-<img alt="No description has been provided for this image" class="" src="../assets/notebook-images/comparing-forecasting-models-14e6ca38b4d8.png" width="1090" height="446" loading="lazy"/>
+<img alt="No description has been provided for this image" class="" src="../assets/notebook-images/comparing-forecasting-models-68a7e8b1f26b.png" width="1090" height="446" loading="lazy"/>
 </div>
 </div>
 </div>
@@ -7903,8 +7791,6 @@ plot_predictions(predictions, level="demand", title="Daily electricity demand (G
 <li><p>Chronos-3 is the most accurate model, using the temperature and the holidays as covariates. LightGBM, with lags, calendar features and the same variables, comes next.</p>
 </li>
 <li><p>The features carry most of the information: the models that cannot use the temperature (ETS) or that learn from a single series with little data (LSTM) are at the level of the baseline.</p>
-</li>
-<li><p>With out-of-sample residuals, the intervals of the machine learning models reach the nominal coverage or exceed it. The interval of ETS, which does not use the temperature, is very wide.</p>
 </li>
 </ul>
 </div>
@@ -7956,10 +7842,11 @@ plot_predictions(predictions, level="demand", title="Daily electricity demand (G
          <span class="n">verbose</span>            <span class="o">=</span> <span class="kc">False</span>
      <span class="p">)</span>
 
-<span class="n">fig</span><span class="p">,</span> <span class="n">ax</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">subplots</span><span class="p">(</span><span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mi">7</span><span class="p">,</span> <span class="mf">2.5</span><span class="p">))</span>
-<span class="n">ax</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">y</span><span class="o">.</span><span class="n">iloc</span><span class="p">[:</span><span class="n">n_train</span><span class="p">],</span> <span class="n">label</span><span class="o">=</span><span class="s2">"train"</span><span class="p">)</span>
-<span class="n">ax</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">y</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="n">n_train</span><span class="p">:],</span> <span class="n">label</span><span class="o">=</span><span class="s2">"test"</span><span class="p">)</span>
+<span class="n">fig</span><span class="p">,</span> <span class="n">ax</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">subplots</span><span class="p">(</span><span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mi">11</span><span class="p">,</span> <span class="mi">3</span><span class="p">))</span>
+<span class="n">y</span><span class="o">.</span><span class="n">iloc</span><span class="p">[:</span><span class="n">n_train</span><span class="p">]</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">ax</span><span class="o">=</span><span class="n">ax</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s2">"train"</span><span class="p">)</span>
+<span class="n">y</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="n">n_train</span><span class="p">:]</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">ax</span><span class="o">=</span><span class="n">ax</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s2">"test"</span><span class="p">)</span>
 <span class="n">ax</span><span class="o">.</span><span class="n">set_title</span><span class="p">(</span><span class="s2">"Monthly expenditure (h2o)"</span><span class="p">)</span>
+<span class="n">ax</span><span class="o">.</span><span class="n">set_xlabel</span><span class="p">(</span><span class="s2">""</span><span class="p">)</span>
 <span class="n">ax</span><span class="o">.</span><span class="n">legend</span><span class="p">();</span>
 </pre></div>
 <div class="clipboard-copy-txt" id="cell-12"># Download data, split into train-test and backtesting partitions
@@ -7978,10 +7865,11 @@ cv = TimeSeriesFold(
          verbose            = False
      )
 
-fig, ax = plt.subplots(figsize=(7, 2.5))
-ax.plot(y.iloc[:n_train], label="train")
-ax.plot(y.iloc[n_train:], label="test")
+fig, ax = plt.subplots(figsize=(11, 3))
+y.iloc[:n_train].plot(ax=ax, label="train")
+y.iloc[n_train:].plot(ax=ax, label="test")
 ax.set_title("Monthly expenditure (h2o)")
+ax.set_xlabel("")
 ax.legend();</div>
 </div>
 </div>
@@ -8023,7 +7911,7 @@ Test dates  : 2005-07-01 --- 2008-06-01  (n=36)
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedImage jp-OutputArea-output" tabindex="0">
-<img alt="No description has been provided for this image" class="" src="../assets/notebook-images/comparing-forecasting-models-4db54d9dacdc.png" width="655" height="264" loading="lazy"/>
+<img alt="No description has been provided for this image" class="" src="../assets/notebook-images/comparing-forecasting-models-97e78c584198.png" width="1003" height="305" loading="lazy"/>
 </div>
 </div>
 </div>
@@ -8055,14 +7943,11 @@ Test dates  : 2005-07-01 --- 2008-06-01  (n=36)
 <span class="n">start</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">perf_counter</span><span class="p">()</span>
 <span class="n">forecaster</span> <span class="o">=</span> <span class="n">ForecasterEquivalentDate</span><span class="p">(</span><span class="n">offset</span><span class="o">=</span><span class="mi">12</span><span class="p">)</span>
 <span class="n">metrics</span><span class="p">[</span><span class="s2">"Seasonal naive"</span><span class="p">],</span> <span class="n">predictions</span><span class="p">[</span><span class="s2">"Seasonal naive"</span><span class="p">]</span> <span class="o">=</span> <span class="n">backtesting_forecaster</span><span class="p">(</span>
-    <span class="n">forecaster</span>           <span class="o">=</span> <span class="n">forecaster</span><span class="p">,</span>
-    <span class="n">y</span>                    <span class="o">=</span> <span class="n">y</span><span class="p">,</span>
-    <span class="n">cv</span>                   <span class="o">=</span> <span class="n">cv</span><span class="p">,</span>
-    <span class="n">metric</span>               <span class="o">=</span> <span class="p">[</span><span class="s2">"mean_absolute_error"</span><span class="p">,</span> <span class="s2">"mean_absolute_scaled_error"</span><span class="p">],</span>
-    <span class="n">interval</span>             <span class="o">=</span> <span class="p">[</span><span class="mf">0.1</span><span class="p">,</span> <span class="mf">0.9</span><span class="p">],</span>
-    <span class="n">interval_method</span>      <span class="o">=</span> <span class="s2">"conformal"</span><span class="p">,</span>
-    <span class="n">use_binned_residuals</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-    <span class="n">show_progress</span>        <span class="o">=</span> <span class="kc">False</span>
+    <span class="n">forecaster</span>    <span class="o">=</span> <span class="n">forecaster</span><span class="p">,</span>
+    <span class="n">y</span>             <span class="o">=</span> <span class="n">y</span><span class="p">,</span>
+    <span class="n">cv</span>            <span class="o">=</span> <span class="n">cv</span><span class="p">,</span>
+    <span class="n">metric</span>        <span class="o">=</span> <span class="s2">"mean_absolute_scaled_error"</span><span class="p">,</span>
+    <span class="n">show_progress</span> <span class="o">=</span> <span class="kc">False</span>
 <span class="p">)</span>
 <span class="n">elapsed</span><span class="p">[</span><span class="s2">"Seasonal naive"</span><span class="p">]</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">perf_counter</span><span class="p">()</span> <span class="o">-</span> <span class="n">start</span>
 </pre></div>
@@ -8073,14 +7958,11 @@ metrics, predictions, elapsed = {}, {}, {}
 start = time.perf_counter()
 forecaster = ForecasterEquivalentDate(offset=12)
 metrics["Seasonal naive"], predictions["Seasonal naive"] = backtesting_forecaster(
-    forecaster           = forecaster,
-    y                    = y,
-    cv                   = cv,
-    metric               = ["mean_absolute_error", "mean_absolute_scaled_error"],
-    interval             = [0.1, 0.9],
-    interval_method      = "conformal",
-    use_binned_residuals = False,
-    show_progress        = False
+    forecaster    = forecaster,
+    y             = y,
+    cv            = cv,
+    metric        = "mean_absolute_scaled_error",
+    show_progress = False
 )
 elapsed["Seasonal naive"] = time.perf_counter() - start</div>
 </div>
@@ -8107,15 +7989,8 @@ elapsed["Seasonal naive"] = time.perf_counter() - start</div>
 </div>
 </clipboard-copy>
 </div>
-<div class="highlight-ipynb hl-python"><pre><span></span><span class="c1"># Machine learning: Ridge and LightGBM with 24 lags and the month. Intervals use</span>
-<span class="c1"># the out-of-sample residuals of a backtest over the 3 years before the test period.</span>
+<div class="highlight-ipynb hl-python"><pre><span></span><span class="c1"># Machine learning: Ridge and LightGBM with 24 lags and the month</span>
 <span class="c1"># ==============================================================================</span>
-<span class="n">cv_calibration</span> <span class="o">=</span> <span class="n">TimeSeriesFold</span><span class="p">(</span>
-                     <span class="n">steps</span>              <span class="o">=</span> <span class="mi">12</span><span class="p">,</span>
-                     <span class="n">initial_train_size</span> <span class="o">=</span> <span class="n">n_train</span> <span class="o">-</span> <span class="mi">36</span><span class="p">,</span>
-                     <span class="n">refit</span>              <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-                     <span class="n">verbose</span>            <span class="o">=</span> <span class="kc">False</span>
-                 <span class="p">)</span>
 <span class="n">estimators</span> <span class="o">=</span> <span class="p">{</span>
     <span class="s2">"Ridge"</span><span class="p">:</span> <span class="n">Ridge</span><span class="p">(),</span>
     <span class="s2">"LightGBM"</span><span class="p">:</span> <span class="n">LGBMRegressor</span><span class="p">(</span>
@@ -8132,45 +8007,19 @@ elapsed["Seasonal naive"] = time.perf_counter() - start</div>
                      <span class="n">estimator</span>         <span class="o">=</span> <span class="n">estimator</span><span class="p">,</span>
                      <span class="n">lags</span>              <span class="o">=</span> <span class="mi">24</span><span class="p">,</span>
                      <span class="n">calendar_features</span> <span class="o">=</span> <span class="n">CalendarFeatures</span><span class="p">(</span><span class="n">features</span><span class="o">=</span><span class="p">[</span><span class="s2">"month"</span><span class="p">]),</span>
-                     <span class="n">transformer_y</span>     <span class="o">=</span> <span class="n">StandardScaler</span><span class="p">(),</span>
-                     <span class="n">binner_kwargs</span>     <span class="o">=</span> <span class="p">{</span><span class="s2">"n_bins"</span><span class="p">:</span> <span class="mi">3</span><span class="p">}</span>  <span class="c1"># Few calibration residuals to store by bin</span>
+                     <span class="n">transformer_y</span>     <span class="o">=</span> <span class="n">StandardScaler</span><span class="p">()</span>
                  <span class="p">)</span>
-    
-    <span class="n">_</span><span class="p">,</span> <span class="n">pred_calibration</span> <span class="o">=</span> <span class="n">backtesting_forecaster</span><span class="p">(</span>
-        <span class="n">forecaster</span>    <span class="o">=</span> <span class="n">forecaster</span><span class="p">,</span>
-        <span class="n">y</span>             <span class="o">=</span> <span class="n">y</span><span class="o">.</span><span class="n">iloc</span><span class="p">[:</span><span class="n">n_train</span><span class="p">],</span>
-        <span class="n">cv</span>            <span class="o">=</span> <span class="n">cv_calibration</span><span class="p">,</span>
-        <span class="n">metric</span>        <span class="o">=</span> <span class="s2">"mean_absolute_error"</span><span class="p">,</span>
-        <span class="n">show_progress</span> <span class="o">=</span> <span class="kc">False</span>
-    <span class="p">)</span>
-
-    <span class="n">forecaster</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">y</span><span class="o">=</span><span class="n">y</span><span class="o">.</span><span class="n">iloc</span><span class="p">[:</span><span class="n">n_train</span><span class="p">])</span>
-    <span class="n">forecaster</span><span class="o">.</span><span class="n">set_out_sample_residuals</span><span class="p">(</span>
-        <span class="n">y_true</span> <span class="o">=</span> <span class="n">pred_calibration</span><span class="p">[</span><span class="s2">"y_true"</span><span class="p">],</span>
-        <span class="n">y_pred</span> <span class="o">=</span> <span class="n">pred_calibration</span><span class="p">[</span><span class="s2">"pred"</span><span class="p">]</span>
-    <span class="p">)</span>
     <span class="n">metrics</span><span class="p">[</span><span class="n">model</span><span class="p">],</span> <span class="n">predictions</span><span class="p">[</span><span class="n">model</span><span class="p">]</span> <span class="o">=</span> <span class="n">backtesting_forecaster</span><span class="p">(</span>
-        <span class="n">forecaster</span>              <span class="o">=</span> <span class="n">forecaster</span><span class="p">,</span>
-        <span class="n">y</span>                       <span class="o">=</span> <span class="n">y</span><span class="p">,</span>
-        <span class="n">cv</span>                      <span class="o">=</span> <span class="n">cv</span><span class="p">,</span>
-        <span class="n">metric</span>                  <span class="o">=</span> <span class="p">[</span><span class="s2">"mean_absolute_error"</span><span class="p">,</span> <span class="s2">"mean_absolute_scaled_error"</span><span class="p">],</span>
-        <span class="n">interval</span>                <span class="o">=</span> <span class="p">[</span><span class="mf">0.1</span><span class="p">,</span> <span class="mf">0.9</span><span class="p">],</span>
-        <span class="n">interval_method</span>         <span class="o">=</span> <span class="s2">"conformal"</span><span class="p">,</span>
-        <span class="n">use_in_sample_residuals</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-        <span class="n">use_binned_residuals</span>    <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-        <span class="n">show_progress</span>           <span class="o">=</span> <span class="kc">False</span>
+        <span class="n">forecaster</span>    <span class="o">=</span> <span class="n">forecaster</span><span class="p">,</span>
+        <span class="n">y</span>             <span class="o">=</span> <span class="n">y</span><span class="p">,</span>
+        <span class="n">cv</span>            <span class="o">=</span> <span class="n">cv</span><span class="p">,</span>
+        <span class="n">metric</span>        <span class="o">=</span> <span class="s2">"mean_absolute_scaled_error"</span><span class="p">,</span>
+        <span class="n">show_progress</span> <span class="o">=</span> <span class="kc">False</span>
     <span class="p">)</span>
     <span class="n">elapsed</span><span class="p">[</span><span class="n">model</span><span class="p">]</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">perf_counter</span><span class="p">()</span> <span class="o">-</span> <span class="n">start</span>
 </pre></div>
-<div class="clipboard-copy-txt" id="cell-14"># Machine learning: Ridge and LightGBM with 24 lags and the month. Intervals use
-# the out-of-sample residuals of a backtest over the 3 years before the test period.
+<div class="clipboard-copy-txt" id="cell-14"># Machine learning: Ridge and LightGBM with 24 lags and the month
 # ==============================================================================
-cv_calibration = TimeSeriesFold(
-                     steps              = 12,
-                     initial_train_size = n_train - 36,
-                     refit              = False,
-                     verbose            = False
-                 )
 estimators = {
     "Ridge": Ridge(),
     "LightGBM": LGBMRegressor(
@@ -8187,33 +8036,14 @@ for model, estimator in estimators.items():
                      estimator         = estimator,
                      lags              = 24,
                      calendar_features = CalendarFeatures(features=["month"]),
-                     transformer_y     = StandardScaler(),
-                     binner_kwargs     = {"n_bins": 3}  # Few calibration residuals to store by bin
+                     transformer_y     = StandardScaler()
                  )
-    
-    _, pred_calibration = backtesting_forecaster(
-        forecaster    = forecaster,
-        y             = y.iloc[:n_train],
-        cv            = cv_calibration,
-        metric        = "mean_absolute_error",
-        show_progress = False
-    )
-
-    forecaster.fit(y=y.iloc[:n_train])
-    forecaster.set_out_sample_residuals(
-        y_true = pred_calibration["y_true"],
-        y_pred = pred_calibration["pred"]
-    )
     metrics[model], predictions[model] = backtesting_forecaster(
-        forecaster              = forecaster,
-        y                       = y,
-        cv                      = cv,
-        metric                  = ["mean_absolute_error", "mean_absolute_scaled_error"],
-        interval                = [0.1, 0.9],
-        interval_method         = "conformal",
-        use_in_sample_residuals = False,
-        use_binned_residuals    = False,
-        show_progress           = False
+        forecaster    = forecaster,
+        y             = y,
+        cv            = cv,
+        metric        = "mean_absolute_scaled_error",
+        show_progress = False
     )
     elapsed[model] = time.perf_counter() - start</div>
 </div>
@@ -8252,8 +8082,7 @@ for model, estimator in estimators.items():
         <span class="n">forecaster</span>        <span class="o">=</span> <span class="n">ForecasterStats</span><span class="p">(</span><span class="n">estimator</span><span class="o">=</span><span class="n">estimator</span><span class="p">),</span>
         <span class="n">y</span>                 <span class="o">=</span> <span class="n">y</span><span class="p">,</span>
         <span class="n">cv</span>                <span class="o">=</span> <span class="n">cv</span><span class="p">,</span>
-        <span class="n">metric</span>            <span class="o">=</span> <span class="p">[</span><span class="s2">"mean_absolute_error"</span><span class="p">,</span> <span class="s2">"mean_absolute_scaled_error"</span><span class="p">],</span>
-        <span class="n">interval</span>          <span class="o">=</span> <span class="p">[</span><span class="mf">0.1</span><span class="p">,</span> <span class="mf">0.9</span><span class="p">],</span>
+        <span class="n">metric</span>            <span class="o">=</span> <span class="s2">"mean_absolute_scaled_error"</span><span class="p">,</span>
         <span class="n">show_progress</span>     <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
         <span class="n">suppress_warnings</span> <span class="o">=</span> <span class="kc">True</span>
     <span class="p">)</span>
@@ -8271,8 +8100,7 @@ for model, estimator in statistical.items():
         forecaster        = ForecasterStats(estimator=estimator),
         y                 = y,
         cv                = cv,
-        metric            = ["mean_absolute_error", "mean_absolute_scaled_error"],
-        interval          = [0.1, 0.9],
+        metric            = "mean_absolute_scaled_error",
         show_progress     = False,
         suppress_warnings = True
     )
@@ -8308,17 +8136,13 @@ for model, estimator in statistical.items():
                  <span class="n">estimator</span> <span class="o">=</span> <span class="n">FoundationModel</span><span class="p">(</span><span class="s2">"amazon/chronos-3-small"</span><span class="p">,</span> <span class="n">device_map</span><span class="o">=</span><span class="s2">"cpu"</span><span class="p">)</span>
              <span class="p">)</span>
 
-<span class="n">metrics</span><span class="p">[</span><span class="s2">"Chronos-3"</span><span class="p">],</span> <span class="n">pred</span> <span class="o">=</span> <span class="n">backtesting_foundation</span><span class="p">(</span>
+<span class="n">metrics</span><span class="p">[</span><span class="s2">"Chronos-3"</span><span class="p">],</span> <span class="n">predictions</span><span class="p">[</span><span class="s2">"Chronos-3"</span><span class="p">]</span> <span class="o">=</span> <span class="n">backtesting_foundation</span><span class="p">(</span>
     <span class="n">forecaster</span>        <span class="o">=</span> <span class="n">forecaster</span><span class="p">,</span>
     <span class="n">series</span>            <span class="o">=</span> <span class="n">y</span><span class="p">,</span>
     <span class="n">cv</span>                <span class="o">=</span> <span class="n">cv</span><span class="p">,</span>
-    <span class="n">metric</span>            <span class="o">=</span> <span class="p">[</span><span class="s2">"mean_absolute_error"</span><span class="p">,</span> <span class="s2">"mean_absolute_scaled_error"</span><span class="p">],</span>
-    <span class="n">quantiles</span>         <span class="o">=</span> <span class="p">[</span><span class="mf">0.1</span><span class="p">,</span> <span class="mf">0.9</span><span class="p">],</span>
+    <span class="n">metric</span>            <span class="o">=</span> <span class="s2">"mean_absolute_scaled_error"</span><span class="p">,</span>
     <span class="n">show_progress</span>     <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
     <span class="n">suppress_warnings</span> <span class="o">=</span> <span class="kc">True</span>  <span class="c1"># `refit` does not apply to a model that is not trained</span>
-<span class="p">)</span>
-<span class="n">predictions</span><span class="p">[</span><span class="s2">"Chronos-3"</span><span class="p">]</span> <span class="o">=</span> <span class="n">pred</span><span class="o">.</span><span class="n">rename</span><span class="p">(</span>
-    <span class="n">columns</span><span class="o">=</span><span class="p">{</span><span class="s2">"q_0.1"</span><span class="p">:</span> <span class="s2">"lower_bound"</span><span class="p">,</span> <span class="s2">"q_0.9"</span><span class="p">:</span> <span class="s2">"upper_bound"</span><span class="p">}</span>
 <span class="p">)</span>
 <span class="n">elapsed</span><span class="p">[</span><span class="s2">"Chronos-3"</span><span class="p">]</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">perf_counter</span><span class="p">()</span> <span class="o">-</span> <span class="n">start</span>
 </pre></div>
@@ -8329,17 +8153,13 @@ forecaster = ForecasterFoundation(
                  estimator = FoundationModel("amazon/chronos-3-small", device_map="cpu")
              )
 
-metrics["Chronos-3"], pred = backtesting_foundation(
+metrics["Chronos-3"], predictions["Chronos-3"] = backtesting_foundation(
     forecaster        = forecaster,
     series            = y,
     cv                = cv,
-    metric            = ["mean_absolute_error", "mean_absolute_scaled_error"],
-    quantiles         = [0.1, 0.9],
+    metric            = "mean_absolute_scaled_error",
     show_progress     = False,
     suppress_warnings = True  # `refit` does not apply to a model that is not trained
-)
-predictions["Chronos-3"] = pred.rename(
-    columns={"q_0.1": "lower_bound", "q_0.9": "upper_bound"}
 )
 elapsed["Chronos-3"] = time.perf_counter() - start</div>
 </div>
@@ -8353,7 +8173,7 @@ elapsed["Chronos-3"] = time.perf_counter() - start</div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedHTMLCommon jp-RenderedHTML jp-OutputArea-output" data-mime-type="text/html" tabindex="0">
-<div style="display:flex;align-items:center;gap:0.6em;margin:0.15em 0"><span>Loading weights: 100%</span><span style="flex:0 1 18em;height:1em;background:rgba(128,128,128,0.25);border-radius:2px;overflow:hidden"><span style="display:block;width:100%;height:100%;background:#388e3c"></span></span><span>304/304 [00:00&lt;00:00, 1115.05it/s]</span></div>
+<div style="display:flex;align-items:center;gap:0.6em;margin:0.15em 0"><span>Loading weights: 100%</span><span style="flex:0 1 18em;height:1em;background:rgba(128,128,128,0.25);border-radius:2px;overflow:hidden"><span style="display:block;width:100%;height:100%;background:#388e3c"></span></span><span>304/304 [00:00&lt;00:00, 1404.29it/s]</span></div>
 </div>
 </div>
 </div>
@@ -8399,13 +8219,11 @@ elapsed["Chronos-3"] = time.perf_counter() - start</div>
              <span class="p">)</span>
 
 <span class="n">metrics</span><span class="p">[</span><span class="s2">"LSTM"</span><span class="p">],</span> <span class="n">predictions</span><span class="p">[</span><span class="s2">"LSTM"</span><span class="p">]</span> <span class="o">=</span> <span class="n">backtesting_forecaster_multiseries</span><span class="p">(</span>
-    <span class="n">forecaster</span>           <span class="o">=</span> <span class="n">forecaster</span><span class="p">,</span>
-    <span class="n">series</span>               <span class="o">=</span> <span class="n">y</span><span class="o">.</span><span class="n">to_frame</span><span class="p">(),</span>
-    <span class="n">cv</span>                   <span class="o">=</span> <span class="n">cv</span><span class="p">,</span>
-    <span class="n">metric</span>               <span class="o">=</span> <span class="p">[</span><span class="s2">"mean_absolute_error"</span><span class="p">,</span> <span class="s2">"mean_absolute_scaled_error"</span><span class="p">],</span>
-    <span class="n">interval</span>             <span class="o">=</span> <span class="p">[</span><span class="mf">0.1</span><span class="p">,</span> <span class="mf">0.9</span><span class="p">],</span>
-    <span class="n">use_binned_residuals</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-    <span class="n">show_progress</span>        <span class="o">=</span> <span class="kc">False</span>
+    <span class="n">forecaster</span>    <span class="o">=</span> <span class="n">forecaster</span><span class="p">,</span>
+    <span class="n">series</span>        <span class="o">=</span> <span class="n">y</span><span class="o">.</span><span class="n">to_frame</span><span class="p">(),</span>
+    <span class="n">cv</span>            <span class="o">=</span> <span class="n">cv</span><span class="p">,</span>
+    <span class="n">metric</span>        <span class="o">=</span> <span class="s2">"mean_absolute_scaled_error"</span><span class="p">,</span>
+    <span class="n">show_progress</span> <span class="o">=</span> <span class="kc">False</span>
 <span class="p">)</span>
 <span class="n">elapsed</span><span class="p">[</span><span class="s2">"LSTM"</span><span class="p">]</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">perf_counter</span><span class="p">()</span> <span class="o">-</span> <span class="n">start</span>
 </pre></div>
@@ -8430,13 +8248,11 @@ forecaster = ForecasterRnn(
              )
 
 metrics["LSTM"], predictions["LSTM"] = backtesting_forecaster_multiseries(
-    forecaster           = forecaster,
-    series               = y.to_frame(),
-    cv                   = cv,
-    metric               = ["mean_absolute_error", "mean_absolute_scaled_error"],
-    interval             = [0.1, 0.9],
-    use_binned_residuals = False,
-    show_progress        = False
+    forecaster    = forecaster,
+    series        = y.to_frame(),
+    cv            = cv,
+    metric        = "mean_absolute_scaled_error",
+    show_progress = False
 )
 elapsed["LSTM"] = time.perf_counter() - start</div>
 </div>
@@ -8515,69 +8331,53 @@ results_short.style.format(precision=3).highlight_min(subset=["MASE"], color="gr
 <div class="jp-OutputPrompt jp-OutputArea-prompt">Out[18]:</div>
 <div class="jp-RenderedHTMLCommon jp-RenderedHTML jp-OutputArea-output jp-OutputArea-executeResult" data-mime-type="text/html" tabindex="0">
 <style type="text/css">
-#T_bb6d4_row0_col1 {
+#T_9cf89_row0_col0 {
   background-color: green;
 }
 </style>
-<table id="T_bb6d4">
+<table id="T_9cf89">
 <thead>
 <tr>
 <th class="blank level0"> </th>
-<th class="col_heading level0 col0" id="T_bb6d4_level0_col0">MAE</th>
-<th class="col_heading level0 col1" id="T_bb6d4_level0_col1">MASE</th>
-<th class="col_heading level0 col2" id="T_bb6d4_level0_col2">Coverage (80%)</th>
-<th class="col_heading level0 col3" id="T_bb6d4_level0_col3">Time (s)</th>
+<th class="col_heading level0 col0" id="T_9cf89_level0_col0">MASE</th>
+<th class="col_heading level0 col1" id="T_9cf89_level0_col1">Time (s)</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<th class="row_heading level0 row0" id="T_bb6d4_level0_row0">Chronos-3</th>
-<td class="data row0 col0" id="T_bb6d4_row0_col0">0.051</td>
-<td class="data row0 col1" id="T_bb6d4_row0_col1">0.539</td>
-<td class="data row0 col2" id="T_bb6d4_row0_col2">0.917</td>
-<td class="data row0 col3" id="T_bb6d4_row0_col3">1.175</td>
+<th class="row_heading level0 row0" id="T_9cf89_level0_row0">Chronos-3</th>
+<td class="data row0 col0" id="T_9cf89_row0_col0">0.539</td>
+<td class="data row0 col1" id="T_9cf89_row0_col1">1.056</td>
 </tr>
 <tr>
-<th class="row_heading level0 row1" id="T_bb6d4_level0_row1">LightGBM</th>
-<td class="data row1 col0" id="T_bb6d4_row1_col0">0.061</td>
-<td class="data row1 col1" id="T_bb6d4_row1_col1">0.642</td>
-<td class="data row1 col2" id="T_bb6d4_row1_col2">0.972</td>
-<td class="data row1 col3" id="T_bb6d4_row1_col3">0.559</td>
+<th class="row_heading level0 row1" id="T_9cf89_level0_row1">LightGBM</th>
+<td class="data row1 col0" id="T_9cf89_row1_col0">0.642</td>
+<td class="data row1 col1" id="T_9cf89_row1_col1">0.347</td>
 </tr>
 <tr>
-<th class="row_heading level0 row2" id="T_bb6d4_level0_row2">ETS</th>
-<td class="data row2 col0" id="T_bb6d4_row2_col0">0.065</td>
-<td class="data row2 col1" id="T_bb6d4_row2_col1">0.681</td>
-<td class="data row2 col2" id="T_bb6d4_row2_col2">0.806</td>
-<td class="data row2 col3" id="T_bb6d4_row2_col3">0.142</td>
+<th class="row_heading level0 row2" id="T_9cf89_level0_row2">ETS</th>
+<td class="data row2 col0" id="T_9cf89_row2_col0">0.681</td>
+<td class="data row2 col1" id="T_9cf89_row2_col1">0.143</td>
 </tr>
 <tr>
-<th class="row_heading level0 row3" id="T_bb6d4_level0_row3">Seasonal naive</th>
-<td class="data row3 col0" id="T_bb6d4_row3_col0">0.067</td>
-<td class="data row3 col1" id="T_bb6d4_row3_col1">0.704</td>
-<td class="data row3 col2" id="T_bb6d4_row3_col2">0.750</td>
-<td class="data row3 col3" id="T_bb6d4_row3_col3">0.003</td>
+<th class="row_heading level0 row3" id="T_9cf89_level0_row3">Seasonal naive</th>
+<td class="data row3 col0" id="T_9cf89_row3_col0">0.704</td>
+<td class="data row3 col1" id="T_9cf89_row3_col1">0.002</td>
 </tr>
 <tr>
-<th class="row_heading level0 row4" id="T_bb6d4_level0_row4">Ridge</th>
-<td class="data row4 col0" id="T_bb6d4_row4_col0">0.068</td>
-<td class="data row4 col1" id="T_bb6d4_row4_col1">0.722</td>
-<td class="data row4 col2" id="T_bb6d4_row4_col2">0.778</td>
-<td class="data row4 col3" id="T_bb6d4_row4_col3">0.017</td>
+<th class="row_heading level0 row4" id="T_9cf89_level0_row4">Ridge</th>
+<td class="data row4 col0" id="T_9cf89_row4_col0">0.722</td>
+<td class="data row4 col1" id="T_9cf89_row4_col1">0.015</td>
 </tr>
 <tr>
-<th class="row_heading level0 row5" id="T_bb6d4_level0_row5">ARIMA</th>
-<td class="data row5 col0" id="T_bb6d4_row5_col0">0.071</td>
-<td class="data row5 col1" id="T_bb6d4_row5_col1">0.751</td>
-<td class="data row5 col2" id="T_bb6d4_row5_col2">0.639</td>
-<td class="data row5 col3" id="T_bb6d4_row5_col3">0.390</td>
+<th class="row_heading level0 row5" id="T_9cf89_level0_row5">ARIMA</th>
+<td class="data row5 col0" id="T_9cf89_row5_col0">0.751</td>
+<td class="data row5 col1" id="T_9cf89_row5_col1">0.394</td>
 </tr>
 <tr>
-<th class="row_heading level0 row6" id="T_bb6d4_level0_row6">LSTM</th>
-<td class="data row6 col0" id="T_bb6d4_row6_col0">0.084</td>
-<td class="data row6 col1" id="T_bb6d4_row6_col1">0.892</td>
-<td class="data row6 col2" id="T_bb6d4_row6_col2">0.694</td>
-<td class="data row6 col3" id="T_bb6d4_row6_col3">17.588</td>
+<th class="row_heading level0 row6" id="T_9cf89_level0_row6">LSTM</th>
+<td class="data row6 col0" id="T_9cf89_row6_col0">0.899</td>
+<td class="data row6 col1" id="T_9cf89_row6_col1">14.465</td>
 </tr>
 </tbody>
 </table>
@@ -8623,7 +8423,7 @@ plot_predictions(predictions, level="y", title="Monthly expenditure (h2o)")</div
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedImage jp-OutputArea-output" tabindex="0">
-<img alt="No description has been provided for this image" class="" src="../assets/notebook-images/comparing-forecasting-models-7a50495a0a26.png" width="1090" height="446" loading="lazy"/>
+<img alt="No description has been provided for this image" class="" src="../assets/notebook-images/comparing-forecasting-models-d6b318806e74.png" width="1090" height="446" loading="lazy"/>
 </div>
 </div>
 </div>
@@ -8637,9 +8437,9 @@ plot_predictions(predictions, level="y", title="Monthly expenditure (h2o)")</div
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
 <ul>
-<li><p>With little history, the pre-trained knowledge of Chronos-3 makes the difference: it is the most accurate model.</p>
+<li><p>Chronos-3, which does not have to learn from the 168 training observations, is the most accurate model.</p>
 </li>
-<li><p>LightGBM, with lags and the month as features, comes next. Ridge, ETS and ARIMA are at the level of the seasonal naive.</p>
+<li><p>The models trained on the series are close to the seasonal naive: LightGBM and ETS somewhat better, Ridge and ARIMA somewhat worse, with differences too small to rank them.</p>
 </li>
 <li><p>The LSTM is the least accurate model: a neural network needs more data than a single short series provides.</p>
 </li>
@@ -8850,14 +8650,11 @@ Test dates      : 2017-09-11 --- 2017-12-31  (n=112)
 <span class="n">metric_series</span><span class="p">,</span> <span class="n">pred_series</span> <span class="o">=</span> <span class="p">[],</span> <span class="p">[]</span>
 <span class="k">for</span> <span class="n">level</span> <span class="ow">in</span> <span class="n">series</span><span class="o">.</span><span class="n">columns</span><span class="p">:</span>
     <span class="n">metric</span><span class="p">,</span> <span class="n">pred</span> <span class="o">=</span> <span class="n">backtesting_forecaster</span><span class="p">(</span>
-        <span class="n">forecaster</span>           <span class="o">=</span> <span class="n">ForecasterEquivalentDate</span><span class="p">(</span><span class="n">offset</span><span class="o">=</span><span class="mi">7</span><span class="p">),</span>
-        <span class="n">y</span>                    <span class="o">=</span> <span class="n">series</span><span class="p">[</span><span class="n">level</span><span class="p">],</span>
-        <span class="n">cv</span>                   <span class="o">=</span> <span class="n">cv</span><span class="p">,</span>
-        <span class="n">metric</span>               <span class="o">=</span> <span class="p">[</span><span class="s2">"mean_absolute_error"</span><span class="p">,</span> <span class="s2">"mean_absolute_scaled_error"</span><span class="p">],</span>
-        <span class="n">interval</span>             <span class="o">=</span> <span class="p">[</span><span class="mf">0.1</span><span class="p">,</span> <span class="mf">0.9</span><span class="p">],</span>
-        <span class="n">interval_method</span>      <span class="o">=</span> <span class="s2">"conformal"</span><span class="p">,</span>
-        <span class="n">use_binned_residuals</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-        <span class="n">show_progress</span>        <span class="o">=</span> <span class="kc">False</span>
+        <span class="n">forecaster</span>    <span class="o">=</span> <span class="n">ForecasterEquivalentDate</span><span class="p">(</span><span class="n">offset</span><span class="o">=</span><span class="mi">7</span><span class="p">),</span>
+        <span class="n">y</span>             <span class="o">=</span> <span class="n">series</span><span class="p">[</span><span class="n">level</span><span class="p">],</span>
+        <span class="n">cv</span>            <span class="o">=</span> <span class="n">cv</span><span class="p">,</span>
+        <span class="n">metric</span>        <span class="o">=</span> <span class="s2">"mean_absolute_scaled_error"</span><span class="p">,</span>
+        <span class="n">show_progress</span> <span class="o">=</span> <span class="kc">False</span>
     <span class="p">)</span>
     <span class="n">metric_series</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">metric</span><span class="p">)</span>
     <span class="n">pred_series</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">pred</span><span class="o">.</span><span class="n">assign</span><span class="p">(</span><span class="n">level</span><span class="o">=</span><span class="n">level</span><span class="p">))</span>
@@ -8878,8 +8675,7 @@ Test dates      : 2017-09-11 --- 2017-12-31  (n=112)
             <span class="n">forecaster</span>        <span class="o">=</span> <span class="n">ForecasterStats</span><span class="p">(</span><span class="n">estimator</span><span class="o">=</span><span class="n">estimator</span><span class="p">),</span>
             <span class="n">y</span>                 <span class="o">=</span> <span class="n">series</span><span class="p">[</span><span class="n">level</span><span class="p">],</span>
             <span class="n">cv</span>                <span class="o">=</span> <span class="n">cv</span><span class="p">,</span>
-            <span class="n">metric</span>            <span class="o">=</span> <span class="p">[</span><span class="s2">"mean_absolute_error"</span><span class="p">,</span> <span class="s2">"mean_absolute_scaled_error"</span><span class="p">],</span>
-            <span class="n">interval</span>          <span class="o">=</span> <span class="p">[</span><span class="mf">0.1</span><span class="p">,</span> <span class="mf">0.9</span><span class="p">],</span>
+            <span class="n">metric</span>            <span class="o">=</span> <span class="s2">"mean_absolute_scaled_error"</span><span class="p">,</span>
             <span class="n">show_progress</span>     <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
             <span class="n">suppress_warnings</span> <span class="o">=</span> <span class="kc">True</span>
         <span class="p">)</span>
@@ -8899,14 +8695,11 @@ start = time.perf_counter()
 metric_series, pred_series = [], []
 for level in series.columns:
     metric, pred = backtesting_forecaster(
-        forecaster           = ForecasterEquivalentDate(offset=7),
-        y                    = series[level],
-        cv                   = cv,
-        metric               = ["mean_absolute_error", "mean_absolute_scaled_error"],
-        interval             = [0.1, 0.9],
-        interval_method      = "conformal",
-        use_binned_residuals = False,
-        show_progress        = False
+        forecaster    = ForecasterEquivalentDate(offset=7),
+        y             = series[level],
+        cv            = cv,
+        metric        = "mean_absolute_scaled_error",
+        show_progress = False
     )
     metric_series.append(metric)
     pred_series.append(pred.assign(level=level))
@@ -8927,8 +8720,7 @@ for model, estimator in statistical.items():
             forecaster        = ForecasterStats(estimator=estimator),
             y                 = series[level],
             cv                = cv,
-            metric            = ["mean_absolute_error", "mean_absolute_scaled_error"],
-            interval          = [0.1, 0.9],
+            metric            = "mean_absolute_scaled_error",
             show_progress     = False,
             suppress_warnings = True
         )
@@ -8975,13 +8767,11 @@ for model, estimator in statistical.items():
              <span class="p">)</span>
 
 <span class="n">metrics</span><span class="p">[</span><span class="s2">"Ridge"</span><span class="p">],</span> <span class="n">predictions</span><span class="p">[</span><span class="s2">"Ridge"</span><span class="p">]</span> <span class="o">=</span> <span class="n">backtesting_forecaster_multiseries</span><span class="p">(</span>
-    <span class="n">forecaster</span>           <span class="o">=</span> <span class="n">forecaster</span><span class="p">,</span>
-    <span class="n">series</span>               <span class="o">=</span> <span class="n">series_dict</span><span class="p">,</span>
-    <span class="n">cv</span>                   <span class="o">=</span> <span class="n">cv</span><span class="p">,</span>
-    <span class="n">metric</span>               <span class="o">=</span> <span class="p">[</span><span class="s2">"mean_absolute_error"</span><span class="p">,</span> <span class="s2">"mean_absolute_scaled_error"</span><span class="p">],</span>
-    <span class="n">interval</span>             <span class="o">=</span> <span class="p">[</span><span class="mf">0.1</span><span class="p">,</span> <span class="mf">0.9</span><span class="p">],</span>
-    <span class="n">use_binned_residuals</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-    <span class="n">show_progress</span>        <span class="o">=</span> <span class="kc">False</span>
+    <span class="n">forecaster</span>    <span class="o">=</span> <span class="n">forecaster</span><span class="p">,</span>
+    <span class="n">series</span>        <span class="o">=</span> <span class="n">series_dict</span><span class="p">,</span>
+    <span class="n">cv</span>            <span class="o">=</span> <span class="n">cv</span><span class="p">,</span>
+    <span class="n">metric</span>        <span class="o">=</span> <span class="s2">"mean_absolute_scaled_error"</span><span class="p">,</span>
+    <span class="n">show_progress</span> <span class="o">=</span> <span class="kc">False</span>
 <span class="p">)</span>
 <span class="n">elapsed</span><span class="p">[</span><span class="s2">"Ridge"</span><span class="p">]</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">perf_counter</span><span class="p">()</span> <span class="o">-</span> <span class="n">start</span>
 
@@ -9001,13 +8791,11 @@ for model, estimator in statistical.items():
              <span class="p">)</span>
 
 <span class="n">metrics</span><span class="p">[</span><span class="s2">"LightGBM"</span><span class="p">],</span> <span class="n">predictions</span><span class="p">[</span><span class="s2">"LightGBM"</span><span class="p">]</span> <span class="o">=</span> <span class="n">backtesting_forecaster_multiseries</span><span class="p">(</span>
-    <span class="n">forecaster</span>           <span class="o">=</span> <span class="n">forecaster</span><span class="p">,</span>
-    <span class="n">series</span>               <span class="o">=</span> <span class="n">series_dict</span><span class="p">,</span>
-    <span class="n">cv</span>                   <span class="o">=</span> <span class="n">cv</span><span class="p">,</span>
-    <span class="n">metric</span>               <span class="o">=</span> <span class="p">[</span><span class="s2">"mean_absolute_error"</span><span class="p">,</span> <span class="s2">"mean_absolute_scaled_error"</span><span class="p">],</span>
-    <span class="n">interval</span>             <span class="o">=</span> <span class="p">[</span><span class="mf">0.1</span><span class="p">,</span> <span class="mf">0.9</span><span class="p">],</span>
-    <span class="n">use_binned_residuals</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-    <span class="n">show_progress</span>        <span class="o">=</span> <span class="kc">False</span>
+    <span class="n">forecaster</span>    <span class="o">=</span> <span class="n">forecaster</span><span class="p">,</span>
+    <span class="n">series</span>        <span class="o">=</span> <span class="n">series_dict</span><span class="p">,</span>
+    <span class="n">cv</span>            <span class="o">=</span> <span class="n">cv</span><span class="p">,</span>
+    <span class="n">metric</span>        <span class="o">=</span> <span class="s2">"mean_absolute_scaled_error"</span><span class="p">,</span>
+    <span class="n">show_progress</span> <span class="o">=</span> <span class="kc">False</span>
 <span class="p">)</span>
 <span class="n">elapsed</span><span class="p">[</span><span class="s2">"LightGBM"</span><span class="p">]</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">perf_counter</span><span class="p">()</span> <span class="o">-</span> <span class="n">start</span>
 </pre></div>
@@ -9024,13 +8812,11 @@ forecaster = ForecasterRecursiveMultiSeries(
              )
 
 metrics["Ridge"], predictions["Ridge"] = backtesting_forecaster_multiseries(
-    forecaster           = forecaster,
-    series               = series_dict,
-    cv                   = cv,
-    metric               = ["mean_absolute_error", "mean_absolute_scaled_error"],
-    interval             = [0.1, 0.9],
-    use_binned_residuals = False,
-    show_progress        = False
+    forecaster    = forecaster,
+    series        = series_dict,
+    cv            = cv,
+    metric        = "mean_absolute_scaled_error",
+    show_progress = False
 )
 elapsed["Ridge"] = time.perf_counter() - start
 
@@ -9050,13 +8836,11 @@ forecaster = ForecasterRecursiveMultiSeries(
              )
 
 metrics["LightGBM"], predictions["LightGBM"] = backtesting_forecaster_multiseries(
-    forecaster           = forecaster,
-    series               = series_dict,
-    cv                   = cv,
-    metric               = ["mean_absolute_error", "mean_absolute_scaled_error"],
-    interval             = [0.1, 0.9],
-    use_binned_residuals = False,
-    show_progress        = False
+    forecaster    = forecaster,
+    series        = series_dict,
+    cv            = cv,
+    metric        = "mean_absolute_scaled_error",
+    show_progress = False
 )
 elapsed["LightGBM"] = time.perf_counter() - start</div>
 </div>
@@ -9090,17 +8874,13 @@ elapsed["LightGBM"] = time.perf_counter() - start</div>
                  <span class="n">estimator</span> <span class="o">=</span> <span class="n">FoundationModel</span><span class="p">(</span><span class="s2">"amazon/chronos-3-small"</span><span class="p">,</span> <span class="n">device_map</span><span class="o">=</span><span class="s2">"cpu"</span><span class="p">)</span>
              <span class="p">)</span>
 
-<span class="n">metrics</span><span class="p">[</span><span class="s2">"Chronos-3"</span><span class="p">],</span> <span class="n">pred</span> <span class="o">=</span> <span class="n">backtesting_foundation</span><span class="p">(</span>
+<span class="n">metrics</span><span class="p">[</span><span class="s2">"Chronos-3"</span><span class="p">],</span> <span class="n">predictions</span><span class="p">[</span><span class="s2">"Chronos-3"</span><span class="p">]</span> <span class="o">=</span> <span class="n">backtesting_foundation</span><span class="p">(</span>
     <span class="n">forecaster</span>        <span class="o">=</span> <span class="n">forecaster</span><span class="p">,</span>
     <span class="n">series</span>            <span class="o">=</span> <span class="n">series_dict</span><span class="p">,</span>
     <span class="n">cv</span>                <span class="o">=</span> <span class="n">cv</span><span class="p">,</span>
-    <span class="n">metric</span>            <span class="o">=</span> <span class="p">[</span><span class="s2">"mean_absolute_error"</span><span class="p">,</span> <span class="s2">"mean_absolute_scaled_error"</span><span class="p">],</span>
-    <span class="n">quantiles</span>         <span class="o">=</span> <span class="p">[</span><span class="mf">0.1</span><span class="p">,</span> <span class="mf">0.9</span><span class="p">],</span>
+    <span class="n">metric</span>            <span class="o">=</span> <span class="s2">"mean_absolute_scaled_error"</span><span class="p">,</span>
     <span class="n">show_progress</span>     <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
     <span class="n">suppress_warnings</span> <span class="o">=</span> <span class="kc">True</span>  <span class="c1"># `refit` does not apply to a model that is not trained</span>
-<span class="p">)</span>
-<span class="n">predictions</span><span class="p">[</span><span class="s2">"Chronos-3"</span><span class="p">]</span> <span class="o">=</span> <span class="n">pred</span><span class="o">.</span><span class="n">rename</span><span class="p">(</span>
-    <span class="n">columns</span><span class="o">=</span><span class="p">{</span><span class="s2">"q_0.1"</span><span class="p">:</span> <span class="s2">"lower_bound"</span><span class="p">,</span> <span class="s2">"q_0.9"</span><span class="p">:</span> <span class="s2">"upper_bound"</span><span class="p">}</span>
 <span class="p">)</span>
 <span class="n">elapsed</span><span class="p">[</span><span class="s2">"Chronos-3"</span><span class="p">]</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">perf_counter</span><span class="p">()</span> <span class="o">-</span> <span class="n">start</span>
 </pre></div>
@@ -9111,17 +8891,13 @@ forecaster = ForecasterFoundation(
                  estimator = FoundationModel("amazon/chronos-3-small", device_map="cpu")
              )
 
-metrics["Chronos-3"], pred = backtesting_foundation(
+metrics["Chronos-3"], predictions["Chronos-3"] = backtesting_foundation(
     forecaster        = forecaster,
     series            = series_dict,
     cv                = cv,
-    metric            = ["mean_absolute_error", "mean_absolute_scaled_error"],
-    quantiles         = [0.1, 0.9],
+    metric            = "mean_absolute_scaled_error",
     show_progress     = False,
     suppress_warnings = True  # `refit` does not apply to a model that is not trained
-)
-predictions["Chronos-3"] = pred.rename(
-    columns={"q_0.1": "lower_bound", "q_0.9": "upper_bound"}
 )
 elapsed["Chronos-3"] = time.perf_counter() - start</div>
 </div>
@@ -9135,7 +8911,7 @@ elapsed["Chronos-3"] = time.perf_counter() - start</div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedHTMLCommon jp-RenderedHTML jp-OutputArea-output" data-mime-type="text/html" tabindex="0">
-<div style="display:flex;align-items:center;gap:0.6em;margin:0.15em 0"><span>Loading weights: 100%</span><span style="flex:0 1 18em;height:1em;background:rgba(128,128,128,0.25);border-radius:2px;overflow:hidden"><span style="display:block;width:100%;height:100%;background:#388e3c"></span></span><span>304/304 [00:00&lt;00:00, 1228.91it/s]</span></div>
+<div style="display:flex;align-items:center;gap:0.6em;margin:0.15em 0"><span>Loading weights: 100%</span><span style="flex:0 1 18em;height:1em;background:rgba(128,128,128,0.25);border-radius:2px;overflow:hidden"><span style="display:block;width:100%;height:100%;background:#388e3c"></span></span><span>304/304 [00:00&lt;00:00, 1638.05it/s]</span></div>
 </div>
 </div>
 </div>
@@ -9181,13 +8957,11 @@ elapsed["Chronos-3"] = time.perf_counter() - start</div>
              <span class="p">)</span>
 
 <span class="n">metrics</span><span class="p">[</span><span class="s2">"LSTM"</span><span class="p">],</span> <span class="n">predictions</span><span class="p">[</span><span class="s2">"LSTM"</span><span class="p">]</span> <span class="o">=</span> <span class="n">backtesting_forecaster_multiseries</span><span class="p">(</span>
-    <span class="n">forecaster</span>           <span class="o">=</span> <span class="n">forecaster</span><span class="p">,</span>
-    <span class="n">series</span>               <span class="o">=</span> <span class="n">series</span><span class="p">,</span>
-    <span class="n">cv</span>                   <span class="o">=</span> <span class="n">cv</span><span class="p">,</span>
-    <span class="n">metric</span>               <span class="o">=</span> <span class="p">[</span><span class="s2">"mean_absolute_error"</span><span class="p">,</span> <span class="s2">"mean_absolute_scaled_error"</span><span class="p">],</span>
-    <span class="n">interval</span>             <span class="o">=</span> <span class="p">[</span><span class="mf">0.1</span><span class="p">,</span> <span class="mf">0.9</span><span class="p">],</span>
-    <span class="n">use_binned_residuals</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-    <span class="n">show_progress</span>        <span class="o">=</span> <span class="kc">False</span>
+    <span class="n">forecaster</span>    <span class="o">=</span> <span class="n">forecaster</span><span class="p">,</span>
+    <span class="n">series</span>        <span class="o">=</span> <span class="n">series</span><span class="p">,</span>
+    <span class="n">cv</span>            <span class="o">=</span> <span class="n">cv</span><span class="p">,</span>
+    <span class="n">metric</span>        <span class="o">=</span> <span class="s2">"mean_absolute_scaled_error"</span><span class="p">,</span>
+    <span class="n">show_progress</span> <span class="o">=</span> <span class="kc">False</span>
 <span class="p">)</span>
 <span class="n">elapsed</span><span class="p">[</span><span class="s2">"LSTM"</span><span class="p">]</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">perf_counter</span><span class="p">()</span> <span class="o">-</span> <span class="n">start</span>
 </pre></div>
@@ -9212,13 +8986,11 @@ forecaster = ForecasterRnn(
              )
 
 metrics["LSTM"], predictions["LSTM"] = backtesting_forecaster_multiseries(
-    forecaster           = forecaster,
-    series               = series,
-    cv                   = cv,
-    metric               = ["mean_absolute_error", "mean_absolute_scaled_error"],
-    interval             = [0.1, 0.9],
-    use_binned_residuals = False,
-    show_progress        = False
+    forecaster    = forecaster,
+    series        = series,
+    cv            = cv,
+    metric        = "mean_absolute_scaled_error",
+    show_progress = False
 )
 elapsed["LSTM"] = time.perf_counter() - start</div>
 </div>
@@ -9304,69 +9076,53 @@ results_many.style.format(precision=2).highlight_min(subset=["MASE"], color="gre
 <div class="jp-OutputPrompt jp-OutputArea-prompt">Out[25]:</div>
 <div class="jp-RenderedHTMLCommon jp-RenderedHTML jp-OutputArea-output jp-OutputArea-executeResult" data-mime-type="text/html" tabindex="0">
 <style type="text/css">
-#T_92550_row0_col1 {
+#T_2307a_row0_col0 {
   background-color: green;
 }
 </style>
-<table id="T_92550">
+<table id="T_2307a">
 <thead>
 <tr>
 <th class="blank level0"> </th>
-<th class="col_heading level0 col0" id="T_92550_level0_col0">MAE</th>
-<th class="col_heading level0 col1" id="T_92550_level0_col1">MASE</th>
-<th class="col_heading level0 col2" id="T_92550_level0_col2">Coverage (80%)</th>
-<th class="col_heading level0 col3" id="T_92550_level0_col3">Time (s)</th>
+<th class="col_heading level0 col0" id="T_2307a_level0_col0">MASE</th>
+<th class="col_heading level0 col1" id="T_2307a_level0_col1">Time (s)</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<th class="row_heading level0 row0" id="T_92550_level0_row0">Chronos-3</th>
-<td class="data row0 col0" id="T_92550_row0_col0">5.77</td>
-<td class="data row0 col1" id="T_92550_row0_col1">0.61</td>
-<td class="data row0 col2" id="T_92550_row0_col2">0.87</td>
-<td class="data row0 col3" id="T_92550_row0_col3">9.11</td>
+<th class="row_heading level0 row0" id="T_2307a_level0_row0">Chronos-3</th>
+<td class="data row0 col0" id="T_2307a_row0_col0">0.61</td>
+<td class="data row0 col1" id="T_2307a_row0_col1">8.94</td>
 </tr>
 <tr>
-<th class="row_heading level0 row1" id="T_92550_level0_row1">LightGBM</th>
-<td class="data row1 col0" id="T_92550_row1_col0">6.41</td>
-<td class="data row1 col1" id="T_92550_row1_col1">0.67</td>
-<td class="data row1 col2" id="T_92550_row1_col2">0.74</td>
-<td class="data row1 col3" id="T_92550_row1_col3">3.73</td>
+<th class="row_heading level0 row1" id="T_2307a_level0_row1">LightGBM</th>
+<td class="data row1 col0" id="T_2307a_row1_col0">0.67</td>
+<td class="data row1 col1" id="T_2307a_row1_col1">3.21</td>
 </tr>
 <tr>
-<th class="row_heading level0 row2" id="T_92550_level0_row2">LSTM</th>
-<td class="data row2 col0" id="T_92550_row2_col0">6.43</td>
-<td class="data row2 col1" id="T_92550_row2_col1">0.67</td>
-<td class="data row2 col2" id="T_92550_row2_col2">0.75</td>
-<td class="data row2 col3" id="T_92550_row2_col3">91.84</td>
+<th class="row_heading level0 row2" id="T_2307a_level0_row2">LSTM</th>
+<td class="data row2 col0" id="T_2307a_row2_col0">0.67</td>
+<td class="data row2 col1" id="T_2307a_row2_col1">94.76</td>
 </tr>
 <tr>
-<th class="row_heading level0 row3" id="T_92550_level0_row3">Ridge</th>
-<td class="data row3 col0" id="T_92550_row3_col0">6.81</td>
-<td class="data row3 col1" id="T_92550_row3_col1">0.72</td>
-<td class="data row3 col2" id="T_92550_row3_col2">0.75</td>
-<td class="data row3 col3" id="T_92550_row3_col3">0.20</td>
+<th class="row_heading level0 row3" id="T_2307a_level0_row3">Ridge</th>
+<td class="data row3 col0" id="T_2307a_row3_col0">0.72</td>
+<td class="data row3 col1" id="T_2307a_row3_col1">0.23</td>
 </tr>
 <tr>
-<th class="row_heading level0 row4" id="T_92550_level0_row4">ETS</th>
-<td class="data row4 col0" id="T_92550_row4_col0">7.54</td>
-<td class="data row4 col1" id="T_92550_row4_col1">0.78</td>
-<td class="data row4 col2" id="T_92550_row4_col2">0.79</td>
-<td class="data row4 col3" id="T_92550_row4_col3">40.24</td>
+<th class="row_heading level0 row4" id="T_2307a_level0_row4">ETS</th>
+<td class="data row4 col0" id="T_2307a_row4_col0">0.78</td>
+<td class="data row4 col1" id="T_2307a_row4_col1">38.78</td>
 </tr>
 <tr>
-<th class="row_heading level0 row5" id="T_92550_level0_row5">ARIMA</th>
-<td class="data row5 col0" id="T_92550_row5_col0">8.52</td>
-<td class="data row5 col1" id="T_92550_row5_col1">0.89</td>
-<td class="data row5 col2" id="T_92550_row5_col2">0.73</td>
-<td class="data row5 col3" id="T_92550_row5_col3">31.25</td>
+<th class="row_heading level0 row5" id="T_2307a_level0_row5">ARIMA</th>
+<td class="data row5 col0" id="T_2307a_row5_col0">0.89</td>
+<td class="data row5 col1" id="T_2307a_row5_col1">30.70</td>
 </tr>
 <tr>
-<th class="row_heading level0 row6" id="T_92550_level0_row6">Seasonal naive</th>
-<td class="data row6 col0" id="T_92550_row6_col0">9.53</td>
-<td class="data row6 col1" id="T_92550_row6_col1">0.99</td>
-<td class="data row6 col2" id="T_92550_row6_col2">0.73</td>
-<td class="data row6 col3" id="T_92550_row6_col3">0.49</td>
+<th class="row_heading level0 row6" id="T_2307a_level0_row6">Seasonal naive</th>
+<td class="data row6 col0" id="T_2307a_row6_col0">0.99</td>
+<td class="data row6 col1" id="T_2307a_row6_col1">0.05</td>
 </tr>
 </tbody>
 </table>
@@ -9414,7 +9170,7 @@ plot_predictions(predictions, level=level, title=f"Daily sales: {level}")</div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedImage jp-OutputArea-output" tabindex="0">
-<img alt="No description has been provided for this image" class="" src="../assets/notebook-images/comparing-forecasting-models-53a4efa1b6f0.png" width="1090" height="446" loading="lazy"/>
+<img alt="No description has been provided for this image" class="" src="../assets/notebook-images/comparing-forecasting-models-ffc577cc9aa7.png" width="1090" height="446" loading="lazy"/>
 </div>
 </div>
 </div>
@@ -9428,11 +9184,11 @@ plot_predictions(predictions, level=level, title=f"Daily sales: {level}")</div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
 <ul>
-<li><p>When the series share the same patterns, the global models learn them from all the series at once: Chronos-3, LightGBM, the LSTM and Ridge are clearly more accurate than one AutoARIMA or one AutoETS per series.</p>
+<li><p>When the series share the same patterns, the global models learn them from all the series at once: Chronos-3, LightGBM, the LSTM and Ridge are more accurate than one AutoETS per series, the best of the two local models. AutoARIMA is further behind for another reason: in most of the series, its automatic selection does not apply a seasonal difference and its forecast loses the weekly pattern after two weeks (the flat line of the figure).</p>
 </li>
-<li><p>Chronos-3 is the most accurate model. The accuracy of the LSTM varies with the random seed: with other seeds, it is at the level of Ridge.</p>
+<li><p>Chronos-3 is the most accurate model. With other random seeds, the LSTM is at the level of Ridge.</p>
 </li>
-<li><p>Ridge, LightGBM and Chronos-3 are also much cheaper: they forecast all the series in a few seconds, while fitting one statistical model per series takes several times longer. The LSTM, which is trained again in each fold, is the slowest. The coverage of all the intervals is close to the nominal level.</p>
+<li><p>Ridge, LightGBM and Chronos-3 are also much cheaper: they forecast all the series in a few seconds, while fitting one statistical model per series takes several times longer, and the LSTM even more.</p>
 </li>
 </ul>
 </div>
@@ -9445,7 +9201,7 @@ plot_predictions(predictions, level=level, title=f"Daily sales: {level}")</div>
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h2 id="summary-accuracy-and-computation-time">Summary: accuracy and computation time<a class="anchor-link" href="#summary-accuracy-and-computation-time">¶</a></h2><p>The bars show the MASE of each model in the three datasets (lower is better), colored by family. The dashed line marks the seasonal naive: a model to its left adds value over the baseline. The time of the whole backtesting, on CPU, is shown in brackets.</p>
+<h2 id="summary-accuracy-and-computation-time">Summary: accuracy and computation time<a class="anchor-link" href="#summary-accuracy-and-computation-time">¶</a></h2><p>The figure at the beginning of the guide is built from the results of the three datasets: the bars show the MASE of each model, colored by family, and a model to the left of the dashed line adds value over the seasonal naive.</p>
 </div>
 </div>
 </div>
@@ -9521,6 +9277,9 @@ plot_predictions(predictions, level=level, title=f"Daily sales: {level}")</div>
 <span class="p">)</span>
 <span class="n">fig</span><span class="o">.</span><span class="n">suptitle</span><span class="p">(</span><span class="s2">"MASE by dataset (dashed line: seasonal naive; in brackets, backtesting time)"</span><span class="p">)</span>
 <span class="n">fig</span><span class="o">.</span><span class="n">tight_layout</span><span class="p">(</span><span class="n">rect</span><span class="o">=</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mf">0.07</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">))</span>
+
+<span class="c1"># Image shown at the beginning of the guide</span>
+<span class="n">fig</span><span class="o">.</span><span class="n">savefig</span><span class="p">(</span><span class="s2">"../img/comparing-forecasting-models-mase.png"</span><span class="p">,</span> <span class="n">dpi</span><span class="o">=</span><span class="mi">200</span><span class="p">)</span>
 </pre></div>
 <div class="clipboard-copy-txt" id="cell-27"># Accuracy (MASE) and cost (backtesting time) of each model in each dataset
 # ==============================================================================
@@ -9574,7 +9333,10 @@ fig.legend(
     handles, colors.keys(), loc="lower center", ncol=len(colors), frameon=False, fontsize=9
 )
 fig.suptitle("MASE by dataset (dashed line: seasonal naive; in brackets, backtesting time)")
-fig.tight_layout(rect=(0, 0.07, 1, 1))</div>
+fig.tight_layout(rect=(0, 0.07, 1, 1))
+
+# Image shown at the beginning of the guide
+fig.savefig("../img/comparing-forecasting-models-mase.png", dpi=200)</div>
 </div>
 </div>
 </div>
@@ -9586,7 +9348,7 @@ fig.tight_layout(rect=(0, 0.07, 1, 1))</div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedImage jp-OutputArea-output" tabindex="0">
-<img alt="No description has been provided for this image" class="" src="../assets/notebook-images/comparing-forecasting-models-f02f3c5e1235.png" width="1090" height="405" loading="lazy"/>
+<img alt="No description has been provided for this image" class="" src="../assets/notebook-images/comparing-forecasting-models-3706ad105808.png" width="1090" height="405" loading="lazy"/>
 </div>
 </div>
 </div>
@@ -9658,20 +9420,36 @@ arm | 10 CPU cores
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<div class="admonition note" name="html-admonition" style="background: rgba(255,145,0,.1); padding-top: 0px; padding-bottom: 6px; border-radius: 8px; border-left: 8px solid #ff9100; border-color: #ff9100; padding-left: 10px; padding-right: 10px;">
-<p class="title">
-<i style="font-size: 18px; color:#ff9100;"></i>
-<b style="color: #ff9100;"> <span style="color: #ff9100;">⚠</span> Warning</b>
-</p>
-<p>These results come from three datasets and one configuration per model; they show trends, not a universal ranking. Keep in mind that:</p>
-<ul>
-<li>The datasets are public, so they may be part of the data used to pre-train the foundation models, which would make their results optimistic.</li>
-<li>A machine learning model with good domain features and careful tuning can beat any of these results on a given dataset.</li>
-<li>The test periods are short and each model is run once (with a single seed for the LSTM), so small differences in accuracy or coverage between models are not meaningful.</li>
-<li>Foundation models are slower at prediction time and usually need a GPU in production. The times above were measured on CPU.</li>
-</ul>
-<p>Before choosing a model for your data, compare the candidates with <a href="backtesting.html">backtesting</a> on your own series, as done here.</p>
-</div>
+<h2 id="what-to-keep-in-mind-with-each-family">What to keep in mind with each family<a class="anchor-link" href="#what-to-keep-in-mind-with-each-family">¶</a></h2><table>
+<thead>
+<tr>
+<th style="text-align:left">Family</th>
+<th style="text-align:left">Keep in mind</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><strong>Machine learning</strong> (LightGBM, Ridge)</td>
+<td style="text-align:left">Its accuracy depends on the features (lags, calendar, exogenous variables) and the hyperparameters.</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>Foundation</strong> (Chronos-3)</td>
+<td style="text-align:left">It forecasts without training. Its cost is in every prediction: seconds here, with its small version on CPU, but it grows with the size of the model and the number of series, where a GPU is recommended.</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>Statistical</strong> (AutoARIMA, AutoETS)</td>
+<td style="text-align:left">Simple and interpretable. One model is fitted for each series, so it cannot learn the patterns shared by many series and it is slow with many of them. ETS cannot use exogenous variables.</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>Deep learning</strong> (LSTM)</td>
+<td style="text-align:left">Needs plenty of data and tuning, and its accuracy varies with the random seed. Training it again in each fold makes its backtesting the slowest.</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>Baseline</strong> (seasonal naive)</td>
+<td style="text-align:left">The reference: a model that does not beat it is not adding value.</td>
+</tr>
+</tbody>
+</table>
 </div>
 </div>
 </div>
@@ -9688,7 +9466,7 @@ arm | 10 CPU cores
 <li><a href="foundation-forecasting-models.html">Forecasting with foundation models</a>, and <a href="foundation-models-benchmark.html">Benchmark of foundation models</a> to choose which other models to try.</li>
 <li><a href="forecasting-statistical-models.html">Statistical models</a>: ARIMA, ETS and ARAR.</li>
 <li><a href="forecasting-with-deep-learning-rnn-lstm.html">Deep learning</a> with recurrent neural networks.</li>
-<li><a href="hyperparameter-tuning-and-lags-selection.html">Hyperparameter tuning</a> and <a href="probabilistic-forecasting-overview.html">probabilistic forecasting</a>.</li>
+<li><a href="hyperparameter-tuning-and-lags-selection.html">Hyperparameter tuning</a> to improve any of the models, and <a href="probabilistic-forecasting-overview.html">probabilistic forecasting</a> to get prediction intervals from each family.</li>
 </ul>
 </div>
 </div>

@@ -7180,7 +7180,7 @@ exog_dict_test = {
 
 <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">s</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">series_dict</span><span class="o">.</span><span class="n">values</span><span class="p">()):</span>
     <span class="n">axs</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">s</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="n">s</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="n">colors</span><span class="p">[</span><span class="n">i</span><span class="p">])</span>
-    <span class="n">axs</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="o">.</span><span class="n">legend</span><span class="p">(</span><span class="n">loc</span><span class="o">=</span><span class="s1">'upper right'</span><span class="p">,</span> <span class="n">fontsize</span><span class="o">=</span><span class="mi">8</span><span class="p">)</span>
+    <span class="n">axs</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="o">.</span><span class="n">legend</span><span class="p">(</span><span class="n">loc</span><span class="o">=</span><span class="s1">'center left'</span><span class="p">,</span> <span class="n">bbox_to_anchor</span><span class="o">=</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mf">0.5</span><span class="p">),</span> <span class="n">fontsize</span><span class="o">=</span><span class="mi">8</span><span class="p">)</span>
     <span class="n">axs</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="o">.</span><span class="n">tick_params</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="s1">'both'</span><span class="p">,</span> <span class="n">labelsize</span><span class="o">=</span><span class="mi">8</span><span class="p">)</span>
     <span class="n">axs</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="o">.</span><span class="n">axvline</span><span class="p">(</span>
         <span class="n">pd</span><span class="o">.</span><span class="n">to_datetime</span><span class="p">(</span><span class="n">end_train</span><span class="p">),</span> <span class="n">color</span><span class="o">=</span><span class="s1">'white'</span><span class="p">,</span> <span class="n">linestyle</span><span class="o">=</span><span class="s1">'--'</span><span class="p">,</span> <span class="n">linewidth</span><span class="o">=</span><span class="mi">1</span>
@@ -7197,7 +7197,7 @@ fig, axs = plt.subplots(5, 1, figsize=(8, 4), sharex=True)
 
 for i, s in enumerate(series_dict.values()):
     axs[i].plot(s, label=s.name, color=colors[i])
-    axs[i].legend(loc='upper right', fontsize=8)
+    axs[i].legend(loc='center left', bbox_to_anchor=(1, 0.5), fontsize=8)
     axs[i].tick_params(axis='both', labelsize=8)
     axs[i].axvline(
         pd.to_datetime(end_train), color='white', linestyle='--', linewidth=1
@@ -7216,7 +7216,7 @@ plt.tight_layout()</div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedImage jp-OutputArea-output" tabindex="0">
-<img alt="No description has been provided for this image" class="" src="../assets/notebook-images/foundation-forecasting-with-heterogeneous-series-5cddd7ba689e.png" width="790" height="397" loading="lazy"/>
+<img alt="No description has been provided for this image" class="" src="../assets/notebook-images/foundation-forecasting-with-heterogeneous-series-bfa3557f30e4.png" width="790" height="397" loading="lazy"/>
 </div>
 </div>
 </div>
@@ -7354,7 +7354,7 @@ forecaster</div>
 <div class="jp-OutputPrompt jp-OutputArea-prompt">Out[5]:</div>
 <div class="jp-RenderedHTMLCommon jp-RenderedHTML jp-OutputArea-output jp-OutputArea-executeResult" data-mime-type="text/html" tabindex="0">
 <style>
-        .container-429cd8790cd841c691c2ff3651bcd682 {
+        .container-b7cbf1b334244b17b4925f9fc59c2dbe {
             font-family: 'Arial', sans-serif;
             font-size: 0.9em;
             color: #333333;
@@ -7365,7 +7365,7 @@ forecaster</div>
             max-width: 600px;
             #margin: auto;
         }
-        .container-429cd8790cd841c691c2ff3651bcd682 h2 {
+        .container-b7cbf1b334244b17b4925f9fc59c2dbe h2 {
             font-size: 1.5em;
             color: #222222;
             border-bottom: 2px solid #ddd;
@@ -7373,11 +7373,11 @@ forecaster</div>
             margin-bottom: 15px;
             margin-top: 5px;
         }
-        .container-429cd8790cd841c691c2ff3651bcd682 details {
+        .container-b7cbf1b334244b17b4925f9fc59c2dbe details {
             margin: 10px 0;
             border-color: #b3dbfd;
         }
-        .container-429cd8790cd841c691c2ff3651bcd682 summary {
+        .container-b7cbf1b334244b17b4925f9fc59c2dbe summary {
             font-weight: bold;
             font-size: 1.1em;
             color: #000000;
@@ -7387,38 +7387,38 @@ forecaster</div>
             padding: 5px;
             border-radius: 5px;
         }
-        .container-429cd8790cd841c691c2ff3651bcd682 summary:hover {
+        .container-b7cbf1b334244b17b4925f9fc59c2dbe summary:hover {
             color: #000000;
             background-color: #e0e0e0;
         }
-        .container-429cd8790cd841c691c2ff3651bcd682 ul {
+        .container-b7cbf1b334244b17b4925f9fc59c2dbe ul {
             font-family: 'Courier New', monospace;
             list-style-type: none;
             padding-left: 20px;
             margin: 10px 0;
             line-height: normal;
         }
-        .container-429cd8790cd841c691c2ff3651bcd682 li {
+        .container-b7cbf1b334244b17b4925f9fc59c2dbe li {
             margin: 5px 0;
             font-family: 'Courier New', monospace;
         }
-        .container-429cd8790cd841c691c2ff3651bcd682 li strong {
+        .container-b7cbf1b334244b17b4925f9fc59c2dbe li strong {
             font-weight: bold;
             color: #444444;
         }
-        .container-429cd8790cd841c691c2ff3651bcd682 li::before {
+        .container-b7cbf1b334244b17b4925f9fc59c2dbe li::before {
             content: "- ";
             color: #666666;
         }
-        .container-429cd8790cd841c691c2ff3651bcd682 a {
+        .container-b7cbf1b334244b17b4925f9fc59c2dbe a {
             color: #001633;
             text-decoration: none;
         }
-        .container-429cd8790cd841c691c2ff3651bcd682 a:hover {
+        .container-b7cbf1b334244b17b4925f9fc59c2dbe a:hover {
             color: #359ccb; 
         }
     </style>
-<div class="container-429cd8790cd841c691c2ff3651bcd682">
+<div class="container-b7cbf1b334244b17b4925f9fc59c2dbe">
 <p style="font-size: 1.5em; font-weight: bold; margin-block-start: 0.83em; margin-block-end: 0.83em;">ForecasterFoundation</p>
 <details open="">
 <summary>General Information</summary>
@@ -7428,8 +7428,8 @@ forecaster</div>
 <li><strong>Window size:</strong> 32768</li>
 <li><strong>Series names:</strong> id_1000, id_1001, id_1002, id_1003, id_1004</li>
 <li><strong>Exogenous included:</strong> True</li>
-<li><strong>Creation date:</strong> 2026-12-16 16:38:13</li>
-<li><strong>Last fit date:</strong> 2026-12-16 16:38:13</li>
+<li><strong>Creation date:</strong> 2026-12-21 14:33:44</li>
+<li><strong>Last fit date:</strong> 2026-12-21 14:33:44</li>
 <li><strong>Skforecast version:</strong> 0.28.0</li>
 <li><strong>Python version:</strong> 3.14.3</li>
 <li><strong>Forecaster id:</strong> None</li>
@@ -7524,7 +7524,7 @@ predictions.head(10)</div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedHTMLCommon jp-RenderedHTML jp-OutputArea-output" data-mime-type="text/html" tabindex="0">
-<div style="display:flex;align-items:center;gap:0.6em;margin:0.15em 0"><span>Loading weights: 100%</span><span style="flex:0 1 18em;height:1em;background:rgba(128,128,128,0.25);border-radius:2px;overflow:hidden"><span style="display:block;width:100%;height:100%;background:#388e3c"></span></span><span>304/304 [00:00&lt;00:00, 1189.72it/s]</span></div>
+<div style="display:flex;align-items:center;gap:0.6em;margin:0.15em 0"><span>Loading weights: 100%</span><span style="flex:0 1 18em;height:1em;background:rgba(128,128,128,0.25);border-radius:2px;overflow:hidden"><span style="display:block;width:100%;height:100%;background:#388e3c"></span></span><span>304/304 [00:00&lt;00:00, 1501.57it/s]</span></div>
 </div>
 </div>
 <div class="jp-OutputArea-child jp-OutputArea-executeResult">
@@ -7626,7 +7626,7 @@ predictions.head(10)</div>
 <li><p><strong>Future values of the exogenous variables</strong>. They must cover the dates forecast for each series, which are not the same for all. That is why <code>exog_dict_test</code> starts after the last training date of each series. If it started on 2016-08-01 for all of them, the values of <code>id_1002</code> would be filled with NaN, with a <code>MissingValuesWarning</code>, and that information would be lost.</p>
 </li>
 </ul>
-<h3 id="missing-values">Missing values<a class="anchor-link" href="#missing-values">¶</a></h3><p>The gap of <code>id_1003</code> is sent to the model as it is, because skforecast does not impute values. What happens next depends on the model: some treat the gap as missing data, others interpolate it or leave those dates out. The details of each model in <a href="foundation-models-catalog.html">Supported foundation models</a> say which one applies. If you prefer to fill the gaps yourself, do it before calling <code>fit</code>.</p>
+<h3 id="missing-values">Missing values<a class="anchor-link" href="#missing-values">¶</a></h3><p>The gap of <code>id_1003</code> is sent to the model as it is, because skforecast does not impute values. What happens next depends on the model: some treat the gap as missing data, others interpolate it or leave those dates out. The details of each model in <a href="foundation-models-catalog.html">Supported foundation models</a> say which one applies. If you prefer to fill the gaps yourself, do it before calling <code>fit</code>. For what the other forecasters do with missing values, see <a href="../user_guides/handling-missing-values.html">Handling missing values in time series</a>.</p>
 <p>Two cases are worth knowing:</p>
 <ul>
 <li><p><strong>The gap is at the end of the series</strong>. The forecast starts after the last date of the index, even if its value is missing, and not after the last observed value. This is also the case of the series that end earlier in a wide DataFrame.</p>
@@ -7867,7 +7867,7 @@ metrics_levels</div>
         <span class="n">label</span> <span class="o">=</span> <span class="s1">'prediction'</span><span class="p">,</span> 
         <span class="n">color</span> <span class="o">=</span> <span class="s2">"white"</span>
     <span class="p">)</span>
-    <span class="n">axs</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="o">.</span><span class="n">legend</span><span class="p">(</span><span class="n">loc</span><span class="o">=</span><span class="s1">'upper right'</span><span class="p">,</span> <span class="n">fontsize</span><span class="o">=</span><span class="mi">8</span><span class="p">)</span>
+    <span class="n">axs</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="o">.</span><span class="n">legend</span><span class="p">(</span><span class="n">loc</span><span class="o">=</span><span class="s1">'center left'</span><span class="p">,</span> <span class="n">bbox_to_anchor</span><span class="o">=</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mf">0.5</span><span class="p">),</span> <span class="n">fontsize</span><span class="o">=</span><span class="mi">8</span><span class="p">)</span>
     <span class="n">axs</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="o">.</span><span class="n">tick_params</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="s1">'both'</span><span class="p">,</span> <span class="n">labelsize</span><span class="o">=</span><span class="mi">8</span><span class="p">)</span>
 
 <span class="n">fig</span><span class="o">.</span><span class="n">suptitle</span><span class="p">(</span><span class="s1">'Backtest Predictions'</span><span class="p">,</span> <span class="n">fontsize</span><span class="o">=</span><span class="mi">15</span><span class="p">)</span>
@@ -7887,7 +7887,7 @@ for i, s in enumerate(series_dict.keys()):
         label = 'prediction', 
         color = "white"
     )
-    axs[i].legend(loc='upper right', fontsize=8)
+    axs[i].legend(loc='center left', bbox_to_anchor=(1, 0.5), fontsize=8)
     axs[i].tick_params(axis='both', labelsize=8)
 
 fig.suptitle('Backtest Predictions', fontsize=15)
@@ -7903,7 +7903,7 @@ plt.tight_layout()</div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedImage jp-OutputArea-output" tabindex="0">
-<img alt="No description has been provided for this image" class="" src="../assets/notebook-images/foundation-forecasting-with-heterogeneous-series-c607fcdfe40f.png" width="790" height="397" loading="lazy"/>
+<img alt="No description has been provided for this image" class="" src="../assets/notebook-images/foundation-forecasting-with-heterogeneous-series-b12adc66b81c.png" width="790" height="397" loading="lazy"/>
 </div>
 </div>
 </div>

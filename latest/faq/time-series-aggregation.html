@@ -6901,7 +6901,7 @@ print(f"Frequency: {data.index.freq}")</div>
 <p>Suppose that values are available for 10:10, 10:30, 10:45, 11:00, 11:12, and 11:30. To obtain the hourly average, the value assigned to 11:00 must be calculated using the values for 10:10, 10:30, and 10:45; and the value assigned to 12:00 must be calculated using the value for 11:00, 11:12 and 11:30. The 11:00 average does not include the 11:00 point value because in reality the value is not available at that exact time.</p>
 <p>In this case, the correct arguments are <code>closed='left'</code> and <code>label='right'</code>.</p>
 <figure class="skf-figure">
-<img alt="Timeline of an hourly aggregation: the values observed at 10:10, 10:30 and 10:45 are aggregated into the value labelled 11:00, and those observed at 11:00, 11:12 and 11:30 into the value labelled 12:00" height="404" loading="lazy" src="../img/diagram-resampling-datetime.png" style="width: 500px;" width="949"/>
+<img alt="Timeline of an hourly aggregation: the values observed at 10:10, 10:30 and 10:45 are aggregated into the value labelled 11:00, and those observed at 11:00, 11:12 and 11:30 into the value labelled 12:00" height="404" loading="lazy" src="../img/diagram-resampling-datetime.png" style="width: 500px; height: auto;" width="949"/>
 <figcaption>Diagram of data aggregation using the resample method without including future information.</figcaption>
 </figure>
 <p>For example, the code in the next cell converts the data from half-hourly to hourly frequency. Since there are multiple columns, an aggregation function must be specified for each column. In this case, the <code>sum</code> is calculated for the <code>Demand</code> column and the <code>average</code> is calculated for the rest.</p>

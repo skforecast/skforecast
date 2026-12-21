@@ -6,7 +6,7 @@
       <meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">
       
-        <meta name="description" content="Missing values in time series forecasting with Python: NaN tolerant estimators, dropping rows with NaN, or imputation plus weights in skforecast.">
+        <meta name="description" content="Missing values in time series forecasting with Python: what each skforecast forecaster does with NaN, and when to keep, drop or impute the gaps.">
       
       
         <meta name="author" content="Joaquin Amat Rodrigo and Javier Escobar Ortiz">
@@ -89,14 +89,14 @@
       <meta property="og:site_name" content="skforecast">
       <meta property="og:url" content="https://skforecast.org/latest/user_guides/handling-missing-values.html">
       <meta property="og:title" content="Missing values in time series forecasting">
-      <meta property="og:description" content="Missing values in time series forecasting with Python: NaN tolerant estimators, dropping rows with NaN, or imputation plus weights in skforecast.">
+      <meta property="og:description" content="Missing values in time series forecasting with Python: what each skforecast forecaster does with NaN, and when to keep, drop or impute the gaps.">
       <meta property="og:image" content="https://skforecast.org/latest/img/social-card-home.png">
       <meta property="og:image:width" content="1200">
       <meta property="og:image:height" content="630">
       <meta property="og:image:alt" content="skforecast, time series forecasting in Python">
       <meta name="twitter:card" content="summary_large_image">
       <meta name="twitter:title" content="Missing values in time series forecasting">
-      <meta name="twitter:description" content="Missing values in time series forecasting with Python: NaN tolerant estimators, dropping rows with NaN, or imputation plus weights in skforecast.">
+      <meta name="twitter:description" content="Missing values in time series forecasting with Python: what each skforecast forecaster does with NaN, and when to keep, drop or impute the gaps.">
       <meta name="twitter:image" content="https://skforecast.org/latest/img/social-card-home.png">
     
   
@@ -2281,10 +2281,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#forecasters-supporting-dropna_from_series" class="md-nav__link">
+  <a href="#in-short" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Forecasters supporting dropna_from_series
+        In short
       
     </span>
   </a>
@@ -2292,10 +2292,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#types-of-missing-values-in-time-series" class="md-nav__link">
+  <a href="#where-the-gaps-are" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Types of missing values in time series
+        Where the gaps are
       
     </span>
   </a>
@@ -2314,10 +2314,71 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#option-1-nan-tolerant-estimators" class="md-nav__link">
+  <a href="#machine-learning-forecasters" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Option 1: NaN-tolerant estimators
+        Machine learning forecasters
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Machine learning forecasters">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#keep-the-rows-with-missing-predictors" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Keep the rows with missing predictors
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#drop-the-rows-with-missing-predictors" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Drop the rows with missing predictors
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#impute-the-gaps" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Impute the gaps
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#gaps-at-the-end-of-the-series-or-in-the-exogenous-variables" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Gaps at the end of the series or in the exogenous variables
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#foundation-models" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Foundation models
       
     </span>
   </a>
@@ -2325,10 +2386,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#option-2-drop-rows-with-nan" class="md-nav__link">
+  <a href="#statistical-models-and-deep-learning" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Option 2: Drop rows with NaN
+        Statistical models and deep learning
       
     </span>
   </a>
@@ -2336,10 +2397,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#option-3-imputation-weighted-forecasting" class="md-nav__link">
+  <a href="#gaps-in-the-test-period" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Option 3: Imputation + Weighted forecasting
+        Gaps in the test period
       
     </span>
   </a>
@@ -2347,10 +2408,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#comparison-of-strategies" class="md-nav__link">
+  <a href="#comparison" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Comparison of strategies
+        Comparison
       
     </span>
   </a>
@@ -2358,10 +2419,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#recommendations" class="md-nav__link">
+  <a href="#which-option-to-use" class="md-nav__link">
     <span class="md-ellipsis">
       
-        Recommendations
+        Which option to use
       
     </span>
   </a>
@@ -6677,72 +6738,52 @@ span.linenos.special { color: #000000; background-color: #ffffc0; padding-left: 
 </div>
 </div>
 </div>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=4258d346">
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=mv000001">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<p>Missing values are one of the most common problems in real-world time series data. Gaps can appear due to sensor failures, data pipeline outages, holidays, or simply because certain periods were not recorded. Most machine learning estimators cannot handle <code>NaN</code> values during training, so dealing with them is a necessary step before building a forecasting model. However, some estimators — such as LightGBM, XGBoost (hist tree method), CatBoost, and scikit-learn's <code>HistGradientBoostingRegressor</code> — can natively handle <code>NaN</code> values, treating them as a special split direction during tree construction.</p>
-<p>Skforecast provides built-in support for training forecasters when the time series (<code>y</code>, <code>series</code>) or exogenous variables (<code>exog</code>) contain interspersed missing values. The key parameter is <strong><code>dropna_from_series</code></strong>, available in the main forecaster classes. Combined with NaN-tolerant estimators, this gives users full flexibility to choose between dropping incomplete rows or letting the model learn from them.</p>
+<p>Real time series often have gaps: a sensor fails, a data pipeline stops for some days or a period was never recorded. What happens with those missing values depends on the forecaster. Some skforecast forecasters train and predict with the gaps as they are, and others need them to be filled first.</p>
+<p>This guide explains what each forecaster does with missing values (<code>NaN</code>) in the series and in the exogenous variables, when training, predicting and backtesting, and how to choose what to do about them.</p>
 </div>
 </div>
 </div>
 </div>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=fc839038">
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=mv000002">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h2 id="forecasters-supporting-dropna_from_series">Forecasters supporting dropna_from_series<a class="anchor-link" href="#forecasters-supporting-dropna_from_series">¶</a></h2><table>
+<h2 id="in-short">In short<a class="anchor-link" href="#in-short">¶</a></h2><table>
 <thead>
 <tr>
 <th style="text-align:left">Forecaster</th>
-<th style="text-align:left">Module</th>
-<th style="text-align:center"><code>dropna_from_series</code></th>
+<th style="text-align:left">With missing values in the series</th>
+<th style="text-align:left">What you have to do</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td style="text-align:left"><code>ForecasterRecursive</code></td>
-<td style="text-align:left"><code>skforecast.recursive</code></td>
-<td style="text-align:center">✅</td>
+<td style="text-align:left"><a href="#machine-learning-forecasters">Machine learning forecasters</a>: <code>ForecasterRecursive</code>, <code>ForecasterDirect</code>, <code>ForecasterRecursiveMultiSeries</code>, <code>ForecasterDirectMultiVariate</code>, <code>ForecasterRecursiveClassifier</code></td>
+<td style="text-align:left">They train. The observations that cannot be used are removed from the training data.</td>
+<td style="text-align:left">Choose between keeping, dropping or imputing the observations affected by a gap, depending on the estimator.</td>
 </tr>
 <tr>
-<td style="text-align:left"><code>ForecasterRecursiveMultiSeries</code></td>
-<td style="text-align:left"><code>skforecast.recursive</code></td>
-<td style="text-align:center">✅</td>
+<td style="text-align:left"><a href="#foundation-models">Foundation models</a>: <code>ForecasterFoundation</code></td>
+<td style="text-align:left">It predicts. The gaps are sent to the model as they are.</td>
+<td style="text-align:left">Nothing.</td>
 </tr>
 <tr>
-<td style="text-align:left"><code>ForecasterRecursiveClassifier</code></td>
-<td style="text-align:left"><code>skforecast.recursive</code></td>
-<td style="text-align:center">✅</td>
+<td style="text-align:left"><a href="#statistical-models-and-deep-learning">Statistical models and deep learning</a>: <code>ForecasterStats</code>, <code>ForecasterRnn</code></td>
+<td style="text-align:left">They raise a <code>ValueError</code>.</td>
+<td style="text-align:left">Impute the gaps before training.</td>
 </tr>
 <tr>
-<td style="text-align:left"><code>ForecasterDirect</code></td>
-<td style="text-align:left"><code>skforecast.direct</code></td>
-<td style="text-align:center">✅</td>
-</tr>
-<tr>
-<td style="text-align:left"><code>ForecasterDirectMultiVariate</code></td>
-<td style="text-align:left"><code>skforecast.direct</code></td>
-<td style="text-align:center">✅</td>
-</tr>
-<tr>
-<td style="text-align:left"><code>ForecasterRnn</code></td>
-<td style="text-align:left"><code>skforecast.deep_learning</code></td>
-<td style="text-align:center">❌ (ignored)</td>
-</tr>
-<tr>
-<td style="text-align:left"><code>ForecasterStats</code></td>
-<td style="text-align:left"><code>skforecast.recursive</code></td>
-<td style="text-align:center">❌ (not applicable)</td>
-</tr>
-<tr>
-<td style="text-align:left"><code>ForecasterEquivalentDate</code></td>
-<td style="text-align:left"><code>skforecast.recursive</code></td>
-<td style="text-align:center">❌ (not applicable)</td>
+<td style="text-align:left">Baseline: <code>ForecasterEquivalentDate</code></td>
+<td style="text-align:left">It trains. A prediction is <code>NaN</code> when the value it copies is missing.</td>
+<td style="text-align:left">Impute the gaps, or aggregate several periods with <code>n_offsets</code> and <code>agg_func=np.nanmean</code>.</td>
 </tr>
 </tbody>
 </table>
@@ -6750,38 +6791,41 @@ span.linenos.special { color: #000000; background-color: #ffffc0; padding-left: 
 </div>
 </div>
 </div>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=34a92b70">
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=mv000003">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h2 id="types-of-missing-values-in-time-series">Types of missing values in time series<a class="anchor-link" href="#types-of-missing-values-in-time-series">¶</a></h2><p>Before deciding which strategy to use, it is useful to distinguish between different types of missing values:</p>
+<h2 id="where-the-gaps-are">Where the gaps are<a class="anchor-link" href="#where-the-gaps-are">¶</a></h2><p>The position of a gap decides what it affects:</p>
 <ul>
-<li><p><strong>Leading / trailing NaNs</strong>: missing values at the beginning or end of the series. These are usually handled by trimming the series.</p>
+<li><p><strong>Dates that are not in the index.</strong> A gap is not always a <code>NaN</code>: the rows may simply not exist. Forecasters need an index with a frequency, so complete it first, for example with <code>data.asfreq('D')</code>. The dates added have <code>NaN</code>.</p>
 </li>
-<li><p><strong>Interspersed NaNs</strong>: missing values scattered within the recorded period. These are the main focus of this guide.</p>
+<li><p><strong>At the start of the series.</strong> <code>ForecasterRecursiveMultiSeries</code> leaves out the missing values at the start and at the end of each series, so series of different lengths need no special treatment. In the other forecasters they are treated like any other gap.</p>
 </li>
-<li><p><strong>Gaps as missing timestamps</strong>: the DatetimeIndex has no entry for the missing periods. In this case, the index must first be completed (e.g., with <code>asfreq</code>) so that the gaps become explicit <code>NaN</code> values.</p>
+<li><p><strong>In the middle of the series.</strong> They affect training: an observation cannot be a target if it is missing, and its predictors are incomplete if the gap is among its lags. This is the main case of this guide.</p>
+</li>
+<li><p><strong>At the end of the series.</strong> They also affect prediction, because the last values of the series are the lags of the first steps. See <a href="#gaps-at-the-end-of-the-series-or-in-the-exogenous-variables">Gaps at the end of the series or in the exogenous variables</a>.</p>
+</li>
+<li><p><strong>In the test period of a backtesting.</strong> The dates without an observed value cannot be evaluated. See <a href="#gaps-in-the-test-period">Gaps in the test period</a>.</p>
 </li>
 </ul>
-<p>When the forecaster builds its training matrices (lags, window features, exogenous), any <code>NaN</code> in the original data can propagate into the rows of <code>X_train</code> and <code>y_train</code>. The <code>dropna_from_series</code> parameter controls what happens next.</p>
 </div>
 </div>
 </div>
 </div>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=517e1e1e">
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=mv000004">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h2 id="libraries-and-data">Libraries and data<a class="anchor-link" href="#libraries-and-data">¶</a></h2>
+<h2 id="libraries-and-data">Libraries and data<a class="anchor-link" href="#libraries-and-data">¶</a></h2><p>The examples use the daily users of the bicycle rental service of Madrid during one year. Two gaps of about 40 days are created in the training data.</p>
 </div>
 </div>
 </div>
 </div><div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs">
-<div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs" id="cell-id=452f59a5">
+<div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs" id="cell-id=mv000005">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -6801,29 +6845,35 @@ span.linenos.special { color: #000000; background-color: #ffffc0; padding-left: 
 </div>
 <div class="highlight-ipynb hl-python"><pre><span></span><span class="c1"># Libraries</span>
 <span class="c1"># ==============================================================================</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib.pyplot</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">plt</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">lightgbm</span><span class="w"> </span><span class="kn">import</span> <span class="n">LGBMRegressor</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">sklearn.ensemble</span><span class="w"> </span><span class="kn">import</span> <span class="n">HistGradientBoostingRegressor</span>
-
 <span class="kn">from</span><span class="w"> </span><span class="nn">skforecast.datasets</span><span class="w"> </span><span class="kn">import</span> <span class="n">fetch_dataset</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">skforecast.recursive</span><span class="w"> </span><span class="kn">import</span> <span class="n">ForecasterRecursive</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">skforecast.model_selection</span><span class="w"> </span><span class="kn">import</span> <span class="n">backtesting_forecaster</span><span class="p">,</span> <span class="n">TimeSeriesFold</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">skforecast.plot</span><span class="w"> </span><span class="kn">import</span> <span class="n">set_dark_theme</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">skforecast.recursive</span><span class="w"> </span><span class="kn">import</span> <span class="n">ForecasterRecursive</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">skforecast.foundation</span><span class="w"> </span><span class="kn">import</span> <span class="n">FoundationModel</span><span class="p">,</span> <span class="n">ForecasterFoundation</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">skforecast.model_selection</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">TimeSeriesFold</span><span class="p">,</span>
+    <span class="n">backtesting_forecaster</span><span class="p">,</span>
+    <span class="n">backtesting_foundation</span>
+<span class="p">)</span>
 </pre></div>
 <div class="clipboard-copy-txt" id="cell-1"># Libraries
 # ==============================================================================
-import pandas as pd
 import numpy as np
+import pandas as pd
 import matplotlib.pyplot as plt
 from lightgbm import LGBMRegressor
-from sklearn.ensemble import HistGradientBoostingRegressor
-
 from skforecast.datasets import fetch_dataset
+from skforecast.plot import set_dark_theme
 from skforecast.recursive import ForecasterRecursive
-from skforecast.model_selection import backtesting_forecaster, TimeSeriesFold
-from skforecast.plot import set_dark_theme</div>
+from skforecast.foundation import FoundationModel, ForecasterFoundation
+from skforecast.model_selection import (
+    TimeSeriesFold,
+    backtesting_forecaster,
+    backtesting_foundation
+)</div>
 </div>
 </div>
 </div>
@@ -7021,7 +7071,7 @@ Percentage of NaN values: 21.31%
 </div>
 <div class="highlight-ipynb hl-python"><pre><span></span><span class="c1"># Split train-test</span>
 <span class="c1"># ==============================================================================</span>
-<span class="n">end_train</span> <span class="o">=</span> <span class="s1">'2021-03-01'</span>
+<span class="n">end_train</span> <span class="o">=</span> <span class="s1">'2021-03-01 23:59:00'</span>
 <span class="n">data_train</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">loc</span><span class="p">[:</span><span class="n">end_train</span><span class="p">]</span>
 <span class="n">data_test</span>  <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">end_train</span><span class="p">:]</span>
 
@@ -7034,7 +7084,7 @@ Percentage of NaN values: 21.31%
 </pre></div>
 <div class="clipboard-copy-txt" id="cell-4"># Split train-test
 # ==============================================================================
-end_train = '2021-03-01'
+end_train = '2021-03-01 23:59:00'
 data_train = data.loc[:end_train]
 data_test  = data.loc[end_train:]
 
@@ -7056,7 +7106,7 @@ print(
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
 <pre>Dates train : 2020-06-01 00:00:00 --- 2021-03-01 00:00:00  (n=274)
-Dates test  : 2021-03-01 00:00:00 --- 2021-06-01 00:00:00  (n=93)
+Dates test  : 2021-03-02 00:00:00 --- 2021-06-01 00:00:00  (n=92)
 </pre>
 </div>
 </div>
@@ -7101,7 +7151,7 @@ Dates test  : 2021-03-01 00:00:00 --- 2021-06-01 00:00:00  (n=93)
 <span class="n">handles</span><span class="p">,</span> <span class="n">labels</span> <span class="o">=</span> <span class="n">ax</span><span class="o">.</span><span class="n">get_legend_handles_labels</span><span class="p">()</span>
 <span class="n">by_label</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="nb">zip</span><span class="p">(</span><span class="n">labels</span><span class="p">,</span> <span class="n">handles</span><span class="p">))</span>
 <span class="n">ax</span><span class="o">.</span><span class="n">legend</span><span class="p">(</span><span class="n">by_label</span><span class="o">.</span><span class="n">values</span><span class="p">(),</span> <span class="n">by_label</span><span class="o">.</span><span class="n">keys</span><span class="p">())</span>
-<span class="n">ax</span><span class="o">.</span><span class="n">set_title</span><span class="p">(</span><span class="s1">'Number of daily users (BiciMAD) — with gaps'</span><span class="p">);</span>
+<span class="n">ax</span><span class="o">.</span><span class="n">set_title</span><span class="p">(</span><span class="s1">'Number of daily users (BiciMAD), with gaps'</span><span class="p">);</span>
 </pre></div>
 <div class="clipboard-copy-txt" id="cell-5"># Plot time series with gaps
 # ==============================================================================
@@ -7122,7 +7172,7 @@ for gap in gaps:
 handles, labels = ax.get_legend_handles_labels()
 by_label = dict(zip(labels, handles))
 ax.legend(by_label.values(), by_label.keys())
-ax.set_title('Number of daily users (BiciMAD) — with gaps');</div>
+ax.set_title('Number of daily users (BiciMAD), with gaps');</div>
 </div>
 </div>
 </div>
@@ -7134,60 +7184,32 @@ ax.set_title('Number of daily users (BiciMAD) — with gaps');</div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedImage jp-OutputArea-output" tabindex="0">
-<img alt="No description has been provided for this image" class="" src="../assets/notebook-images/handling-missing-values-9eff2f9787a1.png" width="776" height="387" loading="lazy"/>
+<img alt="No description has been provided for this image" class="" src="../assets/notebook-images/handling-missing-values-80d77a738c48.png" width="776" height="387" loading="lazy"/>
 </div>
 </div>
 </div>
 </div>
 </div>
 </div>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=653cfe7b">
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=mv000006">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h2 id="option-1-nan-tolerant-estimators">Option 1: NaN-tolerant estimators<a class="anchor-link" href="#option-1-nan-tolerant-estimators">¶</a></h2><p>Some estimators can natively handle <code>NaN</code> values during training. In this case, you can keep <code>dropna_from_series=False</code> (the default) and let the estimator deal with the missing values internally.</p>
-<p>Estimators that support <code>NaN</code> values include:</p>
+<h2 id="machine-learning-forecasters">Machine learning forecasters<a class="anchor-link" href="#machine-learning-forecasters">¶</a></h2><p>These forecasters turn the series into a training matrix: each row has one observation as target, and its lags, window features and exogenous variables as predictors. A missing value of the series therefore affects several rows: the one where it is the target and those where it is a lag. With the 14 lags of this example, each gap affects its own dates and the 14 days after it.</p>
 <ul>
-<li><strong>LightGBM</strong> (<code>LGBMRegressor</code>, <code>LGBMClassifier</code>)</li>
-<li><strong>CatBoost</strong> (<code>CatBoostRegressor</code>, <code>CatBoostClassifier</code>)</li>
-<li><strong>HistGradientBoosting</strong> (<code>HistGradientBoostingRegressor</code>, <code>HistGradientBoostingClassifier</code>)</li>
-<li><strong>XGBoost</strong> (<code>XGBRegressor</code>, <code>XGBClassifier</code>) when using the <code>hist</code> tree method.</li>
+<li><p>The rows <strong>with a missing target</strong> are always removed, since there is nothing to learn from them.</p>
+</li>
+<li><p>The rows <strong>with an observed target and missing predictors</strong> are kept by default. With <code>dropna_from_series=True</code> they are removed too.</p>
+</li>
 </ul>
-<p><strong>Pros:</strong></p>
-<ul>
-<li>No training samples are lost, all rows are used during fitting.</li>
-<li>No imputation needed.</li>
-<li>The estimator learns to handle the missingness pattern.</li>
-</ul>
-<p><strong>Cons:</strong></p>
-<ul>
-<li>Only works with estimators that support <code>NaN</code> values.</li>
-<li>The model implicitly treats <code>NaN</code> as a special split value, which may not always be optimal.</li>
-</ul>
+<p>When the forecaster is trained, a <code>MissingValuesWarning</code> gives the number of rows of each kind.</p>
 </div>
 </div>
 </div>
-</div>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=3fcca8e9">
-<div class="jp-Cell-inputWrapper" tabindex="0">
-<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
-</div>
-<div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
-</div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<div class="admonition note" name="html-admonition" style="background: rgba(0,184,212,.1); padding-top: 0px; padding-bottom: 6px; border-radius: 8px; border-left: 8px solid #00b8d4; border-color: #00b8d4; padding-left: 10px; padding-right: 10px;">
-<p class="title">
-<i style="font-size: 18px; color:#00b8d4;"></i>
-<b style="color: #00b8d4;">✏️ Note</b>
-</p>
-<p>When <code>dropna_from_series=False</code> and the training matrices contain NaN values, skforecast will issue a <code>MissingValuesWarning</code> to inform the user. This warning can be safely ignored by setting <code>suppress_warnings=True</code> when using an estimator that supports NaN values.</p>
-</div>
-</div>
-</div>
-</div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs">
-<div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs" id="cell-id=db3610fa">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell">
+<div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=mv000007">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7205,32 +7227,64 @@ ax.set_title('Number of daily users (BiciMAD) — with gaps');</div>
 </div>
 </clipboard-copy>
 </div>
-<div class="highlight-ipynb hl-python"><pre><span></span><span class="c1"># Option 1a: LGBMRegressor (NaN-tolerant) with dropna_from_series=False</span>
+<div class="highlight-ipynb hl-python"><pre><span></span><span class="c1"># Train with the gaps: the warning counts the rows affected</span>
 <span class="c1"># ==============================================================================</span>
 <span class="n">forecaster</span> <span class="o">=</span> <span class="n">ForecasterRecursive</span><span class="p">(</span>
-                 <span class="n">estimator</span>          <span class="o">=</span> <span class="n">LGBMRegressor</span><span class="p">(</span><span class="n">random_state</span><span class="o">=</span><span class="mi">123</span><span class="p">,</span> <span class="n">verbose</span><span class="o">=-</span><span class="mi">1</span><span class="p">),</span>
-                 <span class="n">lags</span>               <span class="o">=</span> <span class="mi">14</span><span class="p">,</span>
-                 <span class="n">dropna_from_series</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+                 <span class="n">estimator</span> <span class="o">=</span> <span class="n">LGBMRegressor</span><span class="p">(</span><span class="n">random_state</span><span class="o">=</span><span class="mi">123</span><span class="p">,</span> <span class="n">verbose</span><span class="o">=-</span><span class="mi">1</span><span class="p">),</span>
+                 <span class="n">lags</span>      <span class="o">=</span> <span class="mi">14</span>
              <span class="p">)</span>
 
-<span class="n">forecaster</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">y</span><span class="o">=</span><span class="n">data_train</span><span class="p">[</span><span class="s1">'users'</span><span class="p">],</span> <span class="n">suppress_warnings</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="n">forecaster</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">y</span><span class="o">=</span><span class="n">data_train</span><span class="p">[</span><span class="s1">'users'</span><span class="p">])</span>
 </pre></div>
-<div class="clipboard-copy-txt" id="cell-6"># Option 1a: LGBMRegressor (NaN-tolerant) with dropna_from_series=False
+<div class="clipboard-copy-txt" id="cell-6"># Train with the gaps: the warning counts the rows affected
 # ==============================================================================
 forecaster = ForecasterRecursive(
-                 estimator          = LGBMRegressor(random_state=123, verbose=-1),
-                 lags               = 14,
-                 dropna_from_series = False,
+                 estimator = LGBMRegressor(random_state=123, verbose=-1),
+                 lags      = 14
              )
 
-forecaster.fit(y=data_train['users'], suppress_warnings=True)</div>
+forecaster.fit(y=data_train['users'])</div>
 </div>
 </div>
+</div>
+</div>
+<div class="jp-Cell-outputWrapper">
+<div class="jp-Collapser jp-OutputCollapser jp-Cell-outputCollapser">
+</div>
+<div class="jp-OutputArea jp-Cell-outputArea">
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedHTMLCommon jp-RenderedHTML jp-OutputArea-output" data-mime-type="text/html" tabindex="0">
+<pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace"><span style="color: #ffaf00; text-decoration-color: #ffaf00">╭──────────────────────────────── MissingValuesWarning ────────────────────────────────╮</span>
+<span style="color: #ffaf00; text-decoration-color: #ffaf00">│</span> Some rows of the training matrix have missing values. 78 of 260 rows are dropped     <span style="color: #ffaf00; text-decoration-color: #ffaf00">│</span>
+<span style="color: #ffaf00; text-decoration-color: #ffaf00">│</span> (NaN target) and 28 are kept with NaN predictors (lags, window features or exog).    <span style="color: #ffaf00; text-decoration-color: #ffaf00">│</span>
+<span style="color: #ffaf00; text-decoration-color: #ffaf00">│</span> They come from interspersed NaNs in `y` or `exog`. The estimator must support NaN.   <span style="color: #ffaf00; text-decoration-color: #ffaf00">│</span>
+<span style="color: #ffaf00; text-decoration-color: #ffaf00">│</span> To drop those rows, set `forecaster.dropna_from_series = True`.                      <span style="color: #ffaf00; text-decoration-color: #ffaf00">│</span>
+<span style="color: #ffaf00; text-decoration-color: #ffaf00">│</span>                                                                                      <span style="color: #ffaf00; text-decoration-color: #ffaf00">│</span>
+<span style="color: #ffaf00; text-decoration-color: #ffaf00">│</span> Category : skforecast.exceptions.MissingValuesWarning                                <span style="color: #ffaf00; text-decoration-color: #ffaf00">│</span>
+<span style="color: #ffaf00; text-decoration-color: #ffaf00">│</span> Location : skforecast/recursive/_forecaster_recursive.py:1010                        <span style="color: #ffaf00; text-decoration-color: #ffaf00">│</span>
+<span style="color: #ffaf00; text-decoration-color: #ffaf00">│</span> Suppress : warnings.simplefilter('ignore', category=MissingValuesWarning)            <span style="color: #ffaf00; text-decoration-color: #ffaf00">│</span>
+<span style="color: #ffaf00; text-decoration-color: #ffaf00">╰──────────────────────────────────────────────────────────────────────────────────────╯</span>
+</pre>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=mv000008">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
+</div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
+<p>Of the 260 rows, the 78 with a missing target are removed and 28 are kept with missing predictors. Those 28 rows are the only difference between the first two options below. The third one is to fill the gaps before training. The warning can be silenced with <code>suppress_warnings=True</code>.</p>
+<h3 id="keep-the-rows-with-missing-predictors">Keep the rows with missing predictors<a class="anchor-link" href="#keep-the-rows-with-missing-predictors">¶</a></h3><p>This is the default behavior (<code>dropna_from_series=False</code>). No observed value is discarded, and the estimator learns what to do when a lag is missing. It needs an estimator that accepts missing values: LightGBM, XGBoost, CatBoost, and <code>HistGradientBoosting</code>, <code>RandomForest</code>, <code>ExtraTrees</code> and <code>DecisionTree</code> of scikit-learn. Other estimators, such as the linear models, raise an error when they are trained.</p>
 </div>
 </div>
 </div>
 </div><div class="jp-Cell jp-CodeCell jp-Notebook-cell">
-<div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=5e624194">
+<div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=mv000009">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7248,47 +7302,39 @@ forecaster.fit(y=data_train['users'], suppress_warnings=True)</div>
 </div>
 </clipboard-copy>
 </div>
-<div class="highlight-ipynb hl-python"><pre><span></span><span class="c1"># Backtesting</span>
+<div class="highlight-ipynb hl-python"><pre><span></span><span class="c1"># Backtesting: rows with missing predictors kept (default)</span>
 <span class="c1"># ==============================================================================</span>
 <span class="n">cv</span> <span class="o">=</span> <span class="n">TimeSeriesFold</span><span class="p">(</span>
          <span class="n">steps</span>              <span class="o">=</span> <span class="mi">7</span><span class="p">,</span>
          <span class="n">initial_train_size</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">data_train</span><span class="p">),</span>
-         <span class="n">refit</span>              <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-         <span class="n">fixed_train_size</span>   <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+         <span class="n">refit</span>              <span class="o">=</span> <span class="kc">False</span>
      <span class="p">)</span>
 
-<span class="n">metric_lgbm</span><span class="p">,</span> <span class="n">predictions_lgbm</span> <span class="o">=</span> <span class="n">backtesting_forecaster</span><span class="p">(</span>
-                                    <span class="n">forecaster</span>        <span class="o">=</span> <span class="n">forecaster</span><span class="p">,</span>
-                                    <span class="n">y</span>                 <span class="o">=</span> <span class="n">data</span><span class="p">[</span><span class="s1">'users'</span><span class="p">],</span>
-                                    <span class="n">cv</span>                <span class="o">=</span> <span class="n">cv</span><span class="p">,</span>
-                                    <span class="n">metric</span>            <span class="o">=</span> <span class="s1">'mean_absolute_error'</span><span class="p">,</span>
-                                    <span class="n">verbose</span>           <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-                                    <span class="n">show_progress</span>     <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
-                                    <span class="n">suppress_warnings</span> <span class="o">=</span> <span class="kc">True</span>
-                                <span class="p">)</span>
-
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s1">'Backtest MAE (LGBMRegressor, dropna=False): </span><span class="si">{</span><span class="n">metric_lgbm</span><span class="o">.</span><span class="n">at</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="s2">"mean_absolute_error"</span><span class="p">]</span><span class="si">:</span><span class="s1">.2f</span><span class="si">}</span><span class="s1">'</span><span class="p">)</span>
+<span class="n">metric_keep</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">backtesting_forecaster</span><span class="p">(</span>
+                     <span class="n">forecaster</span>        <span class="o">=</span> <span class="n">forecaster</span><span class="p">,</span>
+                     <span class="n">y</span>                 <span class="o">=</span> <span class="n">data</span><span class="p">[</span><span class="s1">'users'</span><span class="p">],</span>
+                     <span class="n">cv</span>                <span class="o">=</span> <span class="n">cv</span><span class="p">,</span>
+                     <span class="n">metric</span>            <span class="o">=</span> <span class="s1">'mean_absolute_error'</span><span class="p">,</span>
+                     <span class="n">suppress_warnings</span> <span class="o">=</span> <span class="kc">True</span>
+                 <span class="p">)</span>
+<span class="n">metric_keep</span>
 </pre></div>
-<div class="clipboard-copy-txt" id="cell-7"># Backtesting
+<div class="clipboard-copy-txt" id="cell-7"># Backtesting: rows with missing predictors kept (default)
 # ==============================================================================
 cv = TimeSeriesFold(
          steps              = 7,
          initial_train_size = len(data_train),
-         refit              = False,
-         fixed_train_size   = False,
+         refit              = False
      )
 
-metric_lgbm, predictions_lgbm = backtesting_forecaster(
-                                    forecaster        = forecaster,
-                                    y                 = data['users'],
-                                    cv                = cv,
-                                    metric            = 'mean_absolute_error',
-                                    verbose           = False,
-                                    show_progress     = True,
-                                    suppress_warnings = True
-                                )
-
-print(f'Backtest MAE (LGBMRegressor, dropna=False): {metric_lgbm.at[0, "mean_absolute_error"]:.2f}')</div>
+metric_keep, _ = backtesting_forecaster(
+                     forecaster        = forecaster,
+                     y                 = data['users'],
+                     cv                = cv,
+                     metric            = 'mean_absolute_error',
+                     suppress_warnings = True
+                 )
+metric_keep</div>
 </div>
 </div>
 </div>
@@ -7300,32 +7346,61 @@ print(f'Backtest MAE (LGBMRegressor, dropna=False): {metric_lgbm.at[0, "mean_abs
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedHTMLCommon jp-RenderedHTML jp-OutputArea-output" data-mime-type="text/html" tabindex="0">
-<div style="display:flex;align-items:center;gap:0.6em;margin:0.15em 0"><span>100%</span><span style="flex:0 1 18em;height:1em;background:rgba(128,128,128,0.25);border-radius:2px;overflow:hidden"><span style="display:block;width:100%;height:100%;background:#388e3c"></span></span><span>14/14 [00:00&lt;00:00, 455.73it/s]</span></div>
+<div style="display:flex;align-items:center;gap:0.6em;margin:0.15em 0"><span>100%</span><span style="flex:0 1 18em;height:1em;background:rgba(128,128,128,0.25);border-radius:2px;overflow:hidden"><span style="display:block;width:100%;height:100%;background:#388e3c"></span></span><span>14/14 [00:00&lt;00:00, 766.79it/s]</span></div>
 </div>
 </div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
-<pre>Backtest MAE (LGBMRegressor, dropna=False): 2733.24
-</pre>
+<div class="jp-OutputArea-child jp-OutputArea-executeResult">
+<div class="jp-OutputPrompt jp-OutputArea-prompt">Out[7]:</div>
+<div class="jp-RenderedHTMLCommon jp-RenderedHTML jp-OutputArea-output jp-OutputArea-executeResult" data-mime-type="text/html" tabindex="0">
+<div>
+<style scoped="">
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+<thead>
+<tr style="text-align: right;">
+<th></th>
+<th>mean_absolute_error</th>
+<th>n_evaluated</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th>0</th>
+<td>2733.242718</td>
+<td>92</td>
+</tr>
+</tbody>
+</table>
 </div>
 </div>
 </div>
 </div>
 </div>
 </div>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=d8738d84">
+</div>
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=mv00000a">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<p>The gaps of this example are in the training set. When the test set also has missing values, the dates without an observed value are left out of the backtesting metrics, and the column <code>n_evaluated</code> of <code>metric</code> gives the number of points evaluated.</p>
+<h3 id="drop-the-rows-with-missing-predictors">Drop the rows with missing predictors<a class="anchor-link" href="#drop-the-rows-with-missing-predictors">¶</a></h3><p>With <code>dropna_from_series=True</code> the model is trained only with complete rows, so any estimator can be used. The cost is the observed values that are discarded: the 14 days after each gap in this example, and more with longer lags or window features.</p>
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs">
-<div class="jp-Cell jp-CodeCell jp-Notebook-cell jp-mod-noOutputs" id="cell-id=4c091360">
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell">
+<div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=mv00000b">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7343,32 +7418,106 @@ print(f'Backtest MAE (LGBMRegressor, dropna=False): {metric_lgbm.at[0, "mean_abs
 </div>
 </clipboard-copy>
 </div>
-<div class="highlight-ipynb hl-python"><pre><span></span><span class="c1"># Option 1b: HistGradientBoostingRegressor (NaN-tolerant) with dropna_from_series=False</span>
+<div class="highlight-ipynb hl-python"><pre><span></span><span class="c1"># Backtesting: rows with missing predictors dropped</span>
 <span class="c1"># ==============================================================================</span>
 <span class="n">forecaster</span> <span class="o">=</span> <span class="n">ForecasterRecursive</span><span class="p">(</span>
-                 <span class="n">estimator</span>          <span class="o">=</span> <span class="n">HistGradientBoostingRegressor</span><span class="p">(</span><span class="n">random_state</span><span class="o">=</span><span class="mi">123</span><span class="p">),</span>
+                 <span class="n">estimator</span>          <span class="o">=</span> <span class="n">LGBMRegressor</span><span class="p">(</span><span class="n">random_state</span><span class="o">=</span><span class="mi">123</span><span class="p">,</span> <span class="n">verbose</span><span class="o">=-</span><span class="mi">1</span><span class="p">),</span>
                  <span class="n">lags</span>               <span class="o">=</span> <span class="mi">14</span><span class="p">,</span>
-                 <span class="n">dropna_from_series</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+                 <span class="n">dropna_from_series</span> <span class="o">=</span> <span class="kc">True</span>
              <span class="p">)</span>
 
-<span class="n">forecaster</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">y</span><span class="o">=</span><span class="n">data_train</span><span class="p">[</span><span class="s1">'users'</span><span class="p">],</span> <span class="n">suppress_warnings</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="n">metric_drop</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">backtesting_forecaster</span><span class="p">(</span>
+                     <span class="n">forecaster</span>        <span class="o">=</span> <span class="n">forecaster</span><span class="p">,</span>
+                     <span class="n">y</span>                 <span class="o">=</span> <span class="n">data</span><span class="p">[</span><span class="s1">'users'</span><span class="p">],</span>
+                     <span class="n">cv</span>                <span class="o">=</span> <span class="n">cv</span><span class="p">,</span>
+                     <span class="n">metric</span>            <span class="o">=</span> <span class="s1">'mean_absolute_error'</span><span class="p">,</span>
+                     <span class="n">suppress_warnings</span> <span class="o">=</span> <span class="kc">True</span>
+                 <span class="p">)</span>
+<span class="n">metric_drop</span>
 </pre></div>
-<div class="clipboard-copy-txt" id="cell-8"># Option 1b: HistGradientBoostingRegressor (NaN-tolerant) with dropna_from_series=False
+<div class="clipboard-copy-txt" id="cell-8"># Backtesting: rows with missing predictors dropped
 # ==============================================================================
 forecaster = ForecasterRecursive(
-                 estimator          = HistGradientBoostingRegressor(random_state=123),
+                 estimator          = LGBMRegressor(random_state=123, verbose=-1),
                  lags               = 14,
-                 dropna_from_series = False,
+                 dropna_from_series = True
              )
 
-forecaster.fit(y=data_train['users'], suppress_warnings=True)</div>
+metric_drop, _ = backtesting_forecaster(
+                     forecaster        = forecaster,
+                     y                 = data['users'],
+                     cv                = cv,
+                     metric            = 'mean_absolute_error',
+                     suppress_warnings = True
+                 )
+metric_drop</div>
 </div>
 </div>
+</div>
+</div>
+<div class="jp-Cell-outputWrapper">
+<div class="jp-Collapser jp-OutputCollapser jp-Cell-outputCollapser">
+</div>
+<div class="jp-OutputArea jp-Cell-outputArea">
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedHTMLCommon jp-RenderedHTML jp-OutputArea-output" data-mime-type="text/html" tabindex="0">
+<div style="display:flex;align-items:center;gap:0.6em;margin:0.15em 0"><span>100%</span><span style="flex:0 1 18em;height:1em;background:rgba(128,128,128,0.25);border-radius:2px;overflow:hidden"><span style="display:block;width:100%;height:100%;background:#388e3c"></span></span><span>14/14 [00:00&lt;00:00, 613.46it/s]</span></div>
+</div>
+</div>
+<div class="jp-OutputArea-child jp-OutputArea-executeResult">
+<div class="jp-OutputPrompt jp-OutputArea-prompt">Out[8]:</div>
+<div class="jp-RenderedHTMLCommon jp-RenderedHTML jp-OutputArea-output jp-OutputArea-executeResult" data-mime-type="text/html" tabindex="0">
+<div>
+<style scoped="">
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+<thead>
+<tr style="text-align: right;">
+<th></th>
+<th>mean_absolute_error</th>
+<th>n_evaluated</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th>0</th>
+<td>2088.145273</td>
+<td>92</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=mv00000c">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
+</div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
+<h3 id="impute-the-gaps">Impute the gaps<a class="anchor-link" href="#impute-the-gaps">¶</a></h3><p>The third option is to fill the gaps before training, here with a linear interpolation. The forecaster receives a complete series, so any estimator can be used, and also the forecasters that do not accept missing values. The risk is that the model learns from values that were never observed, more so when the gaps are long, as in this example.</p>
+<p>To reduce that risk, the imputed observations can be given a lower weight during training: see <a href="../faq/forecasting-time-series-with-missing-values.html">Forecasting time series with missing values</a>.</p>
 </div>
 </div>
 </div>
 </div><div class="jp-Cell jp-CodeCell jp-Notebook-cell">
-<div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=4fe39fae">
+<div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=mv00000d">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7386,33 +7535,39 @@ forecaster.fit(y=data_train['users'], suppress_warnings=True)</div>
 </div>
 </clipboard-copy>
 </div>
-<div class="highlight-ipynb hl-python"><pre><span></span><span class="c1"># Backtesting</span>
+<div class="highlight-ipynb hl-python"><pre><span></span><span class="c1"># Backtesting: gaps filled with a linear interpolation</span>
 <span class="c1"># ==============================================================================</span>
-<span class="n">metric_hgbr</span><span class="p">,</span> <span class="n">predictions_hgbr</span> <span class="o">=</span> <span class="n">backtesting_forecaster</span><span class="p">(</span>
-                                    <span class="n">forecaster</span>        <span class="o">=</span> <span class="n">forecaster</span><span class="p">,</span>
-                                    <span class="n">y</span>                 <span class="o">=</span> <span class="n">data</span><span class="p">[</span><span class="s1">'users'</span><span class="p">],</span>
-                                    <span class="n">cv</span>                <span class="o">=</span> <span class="n">cv</span><span class="p">,</span>
-                                    <span class="n">metric</span>            <span class="o">=</span> <span class="s1">'mean_absolute_error'</span><span class="p">,</span>
-                                    <span class="n">verbose</span>           <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-                                    <span class="n">show_progress</span>     <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
-                                    <span class="n">suppress_warnings</span> <span class="o">=</span> <span class="kc">True</span>
-                                <span class="p">)</span>
+<span class="n">users_imputed</span> <span class="o">=</span> <span class="n">data</span><span class="p">[</span><span class="s1">'users'</span><span class="p">]</span><span class="o">.</span><span class="n">interpolate</span><span class="p">(</span><span class="n">method</span><span class="o">=</span><span class="s1">'linear'</span><span class="p">)</span>
 
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s1">'Backtest MAE (HistGradientBoosting, dropna=False): </span><span class="si">{</span><span class="n">metric_hgbr</span><span class="o">.</span><span class="n">at</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="s2">"mean_absolute_error"</span><span class="p">]</span><span class="si">:</span><span class="s1">.2f</span><span class="si">}</span><span class="s1">'</span><span class="p">)</span>
+<span class="n">forecaster</span> <span class="o">=</span> <span class="n">ForecasterRecursive</span><span class="p">(</span>
+                 <span class="n">estimator</span> <span class="o">=</span> <span class="n">LGBMRegressor</span><span class="p">(</span><span class="n">random_state</span><span class="o">=</span><span class="mi">123</span><span class="p">,</span> <span class="n">verbose</span><span class="o">=-</span><span class="mi">1</span><span class="p">),</span>
+                 <span class="n">lags</span>      <span class="o">=</span> <span class="mi">14</span>
+             <span class="p">)</span>
+
+<span class="n">metric_imputed</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">backtesting_forecaster</span><span class="p">(</span>
+                        <span class="n">forecaster</span> <span class="o">=</span> <span class="n">forecaster</span><span class="p">,</span>
+                        <span class="n">y</span>          <span class="o">=</span> <span class="n">users_imputed</span><span class="p">,</span>
+                        <span class="n">cv</span>         <span class="o">=</span> <span class="n">cv</span><span class="p">,</span>
+                        <span class="n">metric</span>     <span class="o">=</span> <span class="s1">'mean_absolute_error'</span>
+                    <span class="p">)</span>
+<span class="n">metric_imputed</span>
 </pre></div>
-<div class="clipboard-copy-txt" id="cell-9"># Backtesting
+<div class="clipboard-copy-txt" id="cell-9"># Backtesting: gaps filled with a linear interpolation
 # ==============================================================================
-metric_hgbr, predictions_hgbr = backtesting_forecaster(
-                                    forecaster        = forecaster,
-                                    y                 = data['users'],
-                                    cv                = cv,
-                                    metric            = 'mean_absolute_error',
-                                    verbose           = False,
-                                    show_progress     = True,
-                                    suppress_warnings = True
-                                )
+users_imputed = data['users'].interpolate(method='linear')
 
-print(f'Backtest MAE (HistGradientBoosting, dropna=False): {metric_hgbr.at[0, "mean_absolute_error"]:.2f}')</div>
+forecaster = ForecasterRecursive(
+                 estimator = LGBMRegressor(random_state=123, verbose=-1),
+                 lags      = 14
+             )
+
+metric_imputed, _ = backtesting_forecaster(
+                        forecaster = forecaster,
+                        y          = users_imputed,
+                        cv         = cv,
+                        metric     = 'mean_absolute_error'
+                    )
+metric_imputed</div>
 </div>
 </div>
 </div>
@@ -7424,43 +7579,83 @@ print(f'Backtest MAE (HistGradientBoosting, dropna=False): {metric_hgbr.at[0, "m
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedHTMLCommon jp-RenderedHTML jp-OutputArea-output" data-mime-type="text/html" tabindex="0">
-<div style="display:flex;align-items:center;gap:0.6em;margin:0.15em 0"><span>100%</span><span style="flex:0 1 18em;height:1em;background:rgba(128,128,128,0.25);border-radius:2px;overflow:hidden"><span style="display:block;width:100%;height:100%;background:#388e3c"></span></span><span>14/14 [00:00&lt;00:00, 75.60it/s]</span></div>
+<div style="display:flex;align-items:center;gap:0.6em;margin:0.15em 0"><span>100%</span><span style="flex:0 1 18em;height:1em;background:rgba(128,128,128,0.25);border-radius:2px;overflow:hidden"><span style="display:block;width:100%;height:100%;background:#388e3c"></span></span><span>14/14 [00:00&lt;00:00, 574.98it/s]</span></div>
 </div>
 </div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
-<pre>Backtest MAE (HistGradientBoosting, dropna=False): 2785.25
-</pre>
+<div class="jp-OutputArea-child jp-OutputArea-executeResult">
+<div class="jp-OutputPrompt jp-OutputArea-prompt">Out[9]:</div>
+<div class="jp-RenderedHTMLCommon jp-RenderedHTML jp-OutputArea-output jp-OutputArea-executeResult" data-mime-type="text/html" tabindex="0">
+<div>
+<style scoped="">
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+<thead>
+<tr style="text-align: right;">
+<th></th>
+<th>mean_absolute_error</th>
+<th>n_evaluated</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th>0</th>
+<td>2674.302687</td>
+<td>92</td>
+</tr>
+</tbody>
+</table>
 </div>
 </div>
 </div>
 </div>
 </div>
 </div>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=08ded67d">
+</div>
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=mv00000e">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h2 id="option-2-drop-rows-with-nan">Option 2: Drop rows with NaN<a class="anchor-link" href="#option-2-drop-rows-with-nan">¶</a></h2><p>The simplest approach: set <code>dropna_from_series=True</code> and the forecaster will automatically remove any row in the training matrices (<code>X_train</code>, <code>y_train</code>) that contains <code>NaN</code> values before fitting the model. This means that observations that fall within or near the gaps (depending on the lag window) are simply discarded.</p>
-<p><strong>Pros:</strong></p>
+<h3 id="gaps-at-the-end-of-the-series-or-in-the-exogenous-variables">Gaps at the end of the series or in the exogenous variables<a class="anchor-link" href="#gaps-at-the-end-of-the-series-or-in-the-exogenous-variables">¶</a></h3><p>The options above are about training. When predicting, the last values of the series (the last window) are the lags of the first steps, and the exogenous variables of the forecast horizon are predictors too. If any of them is missing, a <code>MissingValuesWarning</code> is issued and the result depends on the estimator:</p>
 <ul>
-<li>No imputation needed, works out of the box.</li>
-<li>Compatible with any scikit-learn compatible estimator.</li>
-<li>Clean training data, the model only learns from real observations.</li>
+<li><p>An estimator that accepts missing values predicts as usual.</p>
+</li>
+<li><p>The linear models of scikit-learn raise a <code>ValueError</code> that names the predictors with missing values, the step and the date. Other estimators raise their own error.</p>
+</li>
+<li><p>With <code>differentiation</code>, a <code>ValueError</code> is raised with any estimator if one of the last values of the series is missing, because the predictions are reverted to the original scale from them.</p>
+</li>
+<li><p><code>ForecasterRecursiveMultiSeries</code> leaves out the missing values at the end of each series, so a series that ends with a gap ends earlier than the others and is not predicted together with them.</p>
+</li>
 </ul>
-<p><strong>Cons:</strong></p>
-<ul>
-<li>Some training samples are lost (the rows whose lag window overlaps with a gap).</li>
-<li>Not suitable if the series has too many gaps, as the remaining training data may be insufficient.</li>
-</ul>
+<p><code>dropna_from_series</code> does not help in these cases, since it only acts on the training data: fill the gaps, or use an estimator that accepts missing values.</p>
+</div>
+</div>
+</div>
+</div>
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=mv00000f">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
+</div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
+<h2 id="foundation-models">Foundation models<a class="anchor-link" href="#foundation-models">¶</a></h2><p><a href="../user_guides/foundation-forecasting-models.html">Foundation models</a> are not trained with the series: they read its last values, the context, and forecast from them. skforecast sends the context to the model with its gaps, wherever they are, and does not impute anything, so there is nothing to configure. The missing values of the exogenous variables are sent in the same way. The example uses Chronos-3 small, which needs the package <code>chronos-forecasting</code> (version 3.0 or later).</p>
 </div>
 </div>
 </div>
 </div><div class="jp-Cell jp-CodeCell jp-Notebook-cell">
-<div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=0559b5e7">
+<div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=mv000010">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7478,27 +7673,33 @@ print(f'Backtest MAE (HistGradientBoosting, dropna=False): {metric_hgbr.at[0, "m
 </div>
 </clipboard-copy>
 </div>
-<div class="highlight-ipynb hl-python"><pre><span></span><span class="c1"># Option 2: dropna_from_series=True</span>
+<div class="highlight-ipynb hl-python"><pre><span></span><span class="c1"># Foundation model: the series is passed with its gaps</span>
 <span class="c1"># ==============================================================================</span>
-<span class="n">forecaster</span> <span class="o">=</span> <span class="n">ForecasterRecursive</span><span class="p">(</span>
-                 <span class="n">estimator</span>          <span class="o">=</span> <span class="n">LGBMRegressor</span><span class="p">(</span><span class="n">random_state</span><span class="o">=</span><span class="mi">123</span><span class="p">,</span> <span class="n">verbose</span><span class="o">=-</span><span class="mi">1</span><span class="p">),</span>
-                 <span class="n">lags</span>               <span class="o">=</span> <span class="mi">14</span><span class="p">,</span>
-                 <span class="n">dropna_from_series</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+<span class="n">forecaster</span> <span class="o">=</span> <span class="n">ForecasterFoundation</span><span class="p">(</span>
+                 <span class="n">estimator</span> <span class="o">=</span> <span class="n">FoundationModel</span><span class="p">(</span><span class="n">model_id</span><span class="o">=</span><span class="s2">"amazon/chronos-3-small"</span><span class="p">)</span>
              <span class="p">)</span>
 
-<span class="n">forecaster</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">y</span><span class="o">=</span><span class="n">data_train</span><span class="p">[</span><span class="s1">'users'</span><span class="p">])</span>
-<span class="n">forecaster</span>
+<span class="n">metric_foundation</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">backtesting_foundation</span><span class="p">(</span>
+                           <span class="n">forecaster</span> <span class="o">=</span> <span class="n">forecaster</span><span class="p">,</span>
+                           <span class="n">series</span>     <span class="o">=</span> <span class="n">data</span><span class="p">[</span><span class="s1">'users'</span><span class="p">],</span>
+                           <span class="n">cv</span>         <span class="o">=</span> <span class="n">cv</span><span class="p">,</span>
+                           <span class="n">metric</span>     <span class="o">=</span> <span class="s1">'mean_absolute_error'</span>
+                       <span class="p">)</span>
+<span class="n">metric_foundation</span>
 </pre></div>
-<div class="clipboard-copy-txt" id="cell-10"># Option 2: dropna_from_series=True
+<div class="clipboard-copy-txt" id="cell-10"># Foundation model: the series is passed with its gaps
 # ==============================================================================
-forecaster = ForecasterRecursive(
-                 estimator          = LGBMRegressor(random_state=123, verbose=-1),
-                 lags               = 14,
-                 dropna_from_series = True,
+forecaster = ForecasterFoundation(
+                 estimator = FoundationModel(model_id="amazon/chronos-3-small")
              )
 
-forecaster.fit(y=data_train['users'])
-forecaster</div>
+metric_foundation, _ = backtesting_foundation(
+                           forecaster = forecaster,
+                           series     = data['users'],
+                           cv         = cv,
+                           metric     = 'mean_absolute_error'
+                       )
+metric_foundation</div>
 </div>
 </div>
 </div>
@@ -7510,155 +7711,103 @@ forecaster</div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedHTMLCommon jp-RenderedHTML jp-OutputArea-output" data-mime-type="text/html" tabindex="0">
-<pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace"><span style="color: #ffaf00; text-decoration-color: #ffaf00">╭──────────────────────────────── MissingValuesWarning ────────────────────────────────╮</span>
-<span style="color: #ffaf00; text-decoration-color: #ffaf00">│</span> Some rows of the training matrix have missing values. 106 of 260 rows are dropped:   <span style="color: #ffaf00; text-decoration-color: #ffaf00">│</span>
-<span style="color: #ffaf00; text-decoration-color: #ffaf00">│</span> 78 with a NaN target and 28 with NaN predictors (lags, window features or exog).     <span style="color: #ffaf00; text-decoration-color: #ffaf00">│</span>
-<span style="color: #ffaf00; text-decoration-color: #ffaf00">│</span> They come from interspersed NaNs in `y` or `exog`. To keep the rows with NaN         <span style="color: #ffaf00; text-decoration-color: #ffaf00">│</span>
-<span style="color: #ffaf00; text-decoration-color: #ffaf00">│</span> predictors, set `forecaster.dropna_from_series = False` (the estimator must support  <span style="color: #ffaf00; text-decoration-color: #ffaf00">│</span>
-<span style="color: #ffaf00; text-decoration-color: #ffaf00">│</span> NaN).                                                                                <span style="color: #ffaf00; text-decoration-color: #ffaf00">│</span>
-<span style="color: #ffaf00; text-decoration-color: #ffaf00">│</span>                                                                                      <span style="color: #ffaf00; text-decoration-color: #ffaf00">│</span>
-<span style="color: #ffaf00; text-decoration-color: #ffaf00">│</span> Category : skforecast.exceptions.MissingValuesWarning                                <span style="color: #ffaf00; text-decoration-color: #ffaf00">│</span>
-<span style="color: #ffaf00; text-decoration-color: #ffaf00">│</span> Location : skforecast/recursive/_forecaster_recursive.py:1010                        <span style="color: #ffaf00; text-decoration-color: #ffaf00">│</span>
-<span style="color: #ffaf00; text-decoration-color: #ffaf00">│</span> Suppress : warnings.simplefilter('ignore', category=MissingValuesWarning)            <span style="color: #ffaf00; text-decoration-color: #ffaf00">│</span>
-<span style="color: #ffaf00; text-decoration-color: #ffaf00">╰──────────────────────────────────────────────────────────────────────────────────────╯</span>
-</pre>
+<div style="display:flex;align-items:center;gap:0.6em;margin:0.15em 0"><span>100%</span><span style="flex:0 1 18em;height:1em;background:rgba(128,128,128,0.25);border-radius:2px;overflow:hidden"><span style="display:block;width:100%;height:100%;background:#388e3c"></span></span><span>14/14 [00:12&lt;00:00,  3.44it/s]</span></div>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedHTMLCommon jp-RenderedHTML jp-OutputArea-output" data-mime-type="text/html" tabindex="0">
+<div style="display:flex;align-items:center;gap:0.6em;margin:0.15em 0"><span>Loading weights: 100%</span><span style="flex:0 1 18em;height:1em;background:rgba(128,128,128,0.25);border-radius:2px;overflow:hidden"><span style="display:block;width:100%;height:100%;background:#388e3c"></span></span><span>304/304 [00:00&lt;00:00, 1157.03it/s]</span></div>
 </div>
 </div>
 <div class="jp-OutputArea-child jp-OutputArea-executeResult">
 <div class="jp-OutputPrompt jp-OutputArea-prompt">Out[10]:</div>
 <div class="jp-RenderedHTMLCommon jp-RenderedHTML jp-OutputArea-output jp-OutputArea-executeResult" data-mime-type="text/html" tabindex="0">
-<style>
-        .container-58711eacb82e4da5a66367be555e9a18 {
-            font-family: 'Arial', sans-serif;
-            font-size: 0.9em;
-            color: #333333;
-            border: 1px solid #ddd;
-            background-color: #f0f8ff;
-            padding: 5px 15px;
-            border-radius: 8px;
-            max-width: 600px;
-            #margin: auto;
-        }
-        .container-58711eacb82e4da5a66367be555e9a18 h2 {
-            font-size: 1.5em;
-            color: #222222;
-            border-bottom: 2px solid #ddd;
-            padding-bottom: 5px;
-            margin-bottom: 15px;
-            margin-top: 5px;
-        }
-        .container-58711eacb82e4da5a66367be555e9a18 details {
-            margin: 10px 0;
-            border-color: #b3dbfd;
-        }
-        .container-58711eacb82e4da5a66367be555e9a18 summary {
-            font-weight: bold;
-            font-size: 1.1em;
-            color: #000000;
-            cursor: pointer;
-            margin-bottom: 5px;
-            background-color: #b3dbfd;
-            padding: 5px;
-            border-radius: 5px;
-        }
-        .container-58711eacb82e4da5a66367be555e9a18 summary:hover {
-            color: #000000;
-            background-color: #e0e0e0;
-        }
-        .container-58711eacb82e4da5a66367be555e9a18 ul {
-            font-family: 'Courier New', monospace;
-            list-style-type: none;
-            padding-left: 20px;
-            margin: 10px 0;
-            line-height: normal;
-        }
-        .container-58711eacb82e4da5a66367be555e9a18 li {
-            margin: 5px 0;
-            font-family: 'Courier New', monospace;
-        }
-        .container-58711eacb82e4da5a66367be555e9a18 li strong {
-            font-weight: bold;
-            color: #444444;
-        }
-        .container-58711eacb82e4da5a66367be555e9a18 li::before {
-            content: "- ";
-            color: #666666;
-        }
-        .container-58711eacb82e4da5a66367be555e9a18 a {
-            color: #001633;
-            text-decoration: none;
-        }
-        .container-58711eacb82e4da5a66367be555e9a18 a:hover {
-            color: #359ccb; 
-        }
-    </style>
-<div class="container-58711eacb82e4da5a66367be555e9a18">
-<p style="font-size: 1.5em; font-weight: bold; margin-block-start: 0.83em; margin-block-end: 0.83em;">ForecasterRecursive</p>
-<details open="">
-<summary>General Information</summary>
-<ul>
-<li><strong>Estimator:</strong> LGBMRegressor</li>
-<li><strong>Lags:</strong> [ 1  2  3  4  5  6  7  8  9 10 11 12 13 14]</li>
-<li><strong>Window features:</strong> None</li>
-<li><strong>Calendar features:</strong> None</li>
-<li><strong>Window size:</strong> 14</li>
-<li><strong>Series name:</strong> users</li>
-<li><strong>Exogenous included:</strong> False</li>
-<li><strong>Categorical features:</strong> auto</li>
-<li><strong>Weight function included:</strong> False</li>
-<li><strong>Differentiation order:</strong> None</li>
-<li><strong>Drop NaN from series:</strong> True</li>
-<li><strong>Creation date:</strong> 2026-12-17 14:35:41</li>
-<li><strong>Last fit date:</strong> 2026-12-17 14:35:41</li>
-<li><strong>Skforecast version:</strong> 0.28.0</li>
-<li><strong>Python version:</strong> 3.13.18</li>
-<li><strong>Forecaster id:</strong> None</li>
-</ul>
-</details>
-<details>
-<summary>Exogenous Variables</summary>
-<p style="margin: 0.2em 0 0.2em 1.5em;">None</p>
-</details>
-<details>
-<summary>Data Transformations</summary>
-<ul>
-<li><strong>Transformer for y:</strong> None</li>
-<li><strong>Transformer for exog:</strong> None</li>
-</ul>
-</details>
-<details>
-<summary>Training Information</summary>
-<ul>
-<li><strong>Training range:</strong> [Timestamp('2020-06-01 00:00:00'), Timestamp('2021-03-01 00:00:00')]</li>
-<li><strong>Training index type:</strong> DatetimeIndex</li>
-<li><strong>Training index frequency:</strong> D</li>
-</ul>
-</details>
-<details>
-<summary>Estimator Parameters</summary>
-<ul>
-                    {'boosting_type': 'gbdt', 'class_weight': None, 'colsample_bytree': 1.0, 'importance_type': 'split', 'learning_rate': 0.1, 'max_depth': -1, 'min_child_samples': 20, 'min_child_weight': 0.001, 'min_split_gain': 0.0, 'n_estimators': 100, 'n_jobs': None, 'num_leaves': 31, 'objective': None, 'random_state': 123, 'reg_alpha': 0.0, 'reg_lambda': 0.0, 'subsample': 1.0, 'subsample_for_bin': 200000, 'subsample_freq': 0, 'verbose': -1}
-                </ul>
-</details>
-<details>
-<summary>Fit Kwargs</summary>
-<ul>
-                    {}
-                </ul>
-</details>
-<p>
-<a href="https://skforecast.org/0.28.0/api/forecasterrecursive.html">📖 <strong>API Reference</strong></a>
-                  
-                <a href="https://skforecast.org/0.28.0/user_guides/autoregressive-forecaster.html">📝 <strong>User Guide</strong></a>
-</p>
+<div>
+<style scoped="">
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+<thead>
+<tr style="text-align: right;">
+<th></th>
+<th>mean_absolute_error</th>
+<th>n_evaluated</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th>0</th>
+<td>1232.054348</td>
+<td>92</td>
+</tr>
+</tbody>
+</table>
 </div>
 </div>
 </div>
+</div>
+</div>
+</div>
+</div>
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=mv000011">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
+</div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
+<p>What happens with a gap depends on the model: most treat it as missing data, some leave those dates out and others interpolate them. The details of each model in <a href="foundation-models-catalog.html">Supported foundation models</a> say which one applies.</p>
+<p>The cases that need attention (a gap at the end of the series, or longer than the context) are explained in <a href="../user_guides/foundation-forecasting-with-heterogeneous-series.html#missing-values">Foundation models with series of different lengths, exogenous variables and missing values</a>, with an example of several series.</p>
+</div>
+</div>
+</div>
+</div>
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=mv000012">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
+</div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
+<h2 id="statistical-models-and-deep-learning">Statistical models and deep learning<a class="anchor-link" href="#statistical-models-and-deep-learning">¶</a></h2><p><code>ForecasterStats</code> and <code>ForecasterRnn</code> do not accept missing values in the series: <code>fit</code> raises a <code>ValueError</code> that says that the series has missing values. Fill the gaps first, as in <a href="#impute-the-gaps">Impute the gaps</a>, and pass the imputed series.</p>
+<p>The baseline <code>ForecasterEquivalentDate</code> accepts them, but a prediction is <code>NaN</code> when the value that it copies from the past is missing. Fill the gaps, or aggregate several past periods with <code>n_offsets</code> and <code>agg_func=np.nanmean</code>.</p>
+</div>
+</div>
+</div>
+</div>
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=mv000013">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
+</div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
+<h2 id="gaps-in-the-test-period">Gaps in the test period<a class="anchor-link" href="#gaps-in-the-test-period">¶</a></h2><p>The gaps of this example are in the training data. When the test period also has missing values, the dates without an observed value are left out of the backtesting metrics, and the column <code>n_evaluated</code> gives the number of dates evaluated (92 in the tables above, where the test period has no gaps).</p>
+<p>In a hyperparameter search, the results include <code>n_evaluated</code> too, and a <code>MissingValuesWarning</code> lists the candidates evaluated on fewer dates than the rest, whose metrics are not comparable. See <a href="../user_guides/backtesting.html">Backtesting</a> for the columns of the predictions and of the metrics.</p>
+</div>
+</div>
+</div>
+</div>
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=mv000014">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
+</div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
+<h2 id="comparison">Comparison<a class="anchor-link" href="#comparison">¶</a></h2>
 </div>
 </div>
 </div>
 </div><div class="jp-Cell jp-CodeCell jp-Notebook-cell">
-<div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=9cdefc0e">
+<div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=mv000015">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7676,218 +7825,31 @@ forecaster</div>
 </div>
 </clipboard-copy>
 </div>
-<div class="highlight-ipynb hl-python"><pre><span></span><span class="c1"># Backtesting</span>
+<div class="highlight-ipynb hl-python"><pre><span></span><span class="c1"># Backtesting error of each option</span>
 <span class="c1"># ==============================================================================</span>
-<span class="n">cv</span> <span class="o">=</span> <span class="n">TimeSeriesFold</span><span class="p">(</span>
-         <span class="n">steps</span>              <span class="o">=</span> <span class="mi">7</span><span class="p">,</span>
-         <span class="n">initial_train_size</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">data_train</span><span class="p">),</span>
-         <span class="n">refit</span>              <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-         <span class="n">fixed_train_size</span>   <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-     <span class="p">)</span>
-
-<span class="n">metric_dropna</span><span class="p">,</span> <span class="n">predictions_dropna</span> <span class="o">=</span> <span class="n">backtesting_forecaster</span><span class="p">(</span>
-                                        <span class="n">forecaster</span>    <span class="o">=</span> <span class="n">forecaster</span><span class="p">,</span>
-                                        <span class="n">y</span>             <span class="o">=</span> <span class="n">data</span><span class="p">[</span><span class="s1">'users'</span><span class="p">],</span>
-                                        <span class="n">cv</span>            <span class="o">=</span> <span class="n">cv</span><span class="p">,</span>
-                                        <span class="n">metric</span>        <span class="o">=</span> <span class="s1">'mean_absolute_error'</span><span class="p">,</span>
-                                        <span class="n">verbose</span>       <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-                                        <span class="n">show_progress</span> <span class="o">=</span> <span class="kc">True</span>
-                                    <span class="p">)</span>
-
-<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s1">'Backtest MAE (dropna_from_series=True): </span><span class="si">{</span><span class="n">metric_dropna</span><span class="o">.</span><span class="n">at</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="s2">"mean_absolute_error"</span><span class="p">]</span><span class="si">:</span><span class="s1">.2f</span><span class="si">}</span><span class="s1">'</span><span class="p">)</span>
-</pre></div>
-<div class="clipboard-copy-txt" id="cell-11"># Backtesting
-# ==============================================================================
-cv = TimeSeriesFold(
-         steps              = 7,
-         initial_train_size = len(data_train),
-         refit              = False,
-         fixed_train_size   = False,
-     )
-
-metric_dropna, predictions_dropna = backtesting_forecaster(
-                                        forecaster    = forecaster,
-                                        y             = data['users'],
-                                        cv            = cv,
-                                        metric        = 'mean_absolute_error',
-                                        verbose       = False,
-                                        show_progress = True
-                                    )
-
-print(f'Backtest MAE (dropna_from_series=True): {metric_dropna.at[0, "mean_absolute_error"]:.2f}')</div>
-</div>
-</div>
-</div>
-</div>
-<div class="jp-Cell-outputWrapper">
-<div class="jp-Collapser jp-OutputCollapser jp-Cell-outputCollapser">
-</div>
-<div class="jp-OutputArea jp-Cell-outputArea">
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedHTMLCommon jp-RenderedHTML jp-OutputArea-output" data-mime-type="text/html" tabindex="0">
-<pre style="white-space:pre;overflow-x:auto;line-height:normal;font-family:Menlo,'DejaVu Sans Mono',consolas,'Courier New',monospace"><span style="color: #ffaf00; text-decoration-color: #ffaf00">╭──────────────────────────────── MissingValuesWarning ────────────────────────────────╮</span>
-<span style="color: #ffaf00; text-decoration-color: #ffaf00">│</span> Some rows of the training matrix have missing values. 106 of 260 rows are dropped:   <span style="color: #ffaf00; text-decoration-color: #ffaf00">│</span>
-<span style="color: #ffaf00; text-decoration-color: #ffaf00">│</span> 78 with a NaN target and 28 with NaN predictors (lags, window features or exog).     <span style="color: #ffaf00; text-decoration-color: #ffaf00">│</span>
-<span style="color: #ffaf00; text-decoration-color: #ffaf00">│</span> They come from interspersed NaNs in `y` or `exog`. To keep the rows with NaN         <span style="color: #ffaf00; text-decoration-color: #ffaf00">│</span>
-<span style="color: #ffaf00; text-decoration-color: #ffaf00">│</span> predictors, set `forecaster.dropna_from_series = False` (the estimator must support  <span style="color: #ffaf00; text-decoration-color: #ffaf00">│</span>
-<span style="color: #ffaf00; text-decoration-color: #ffaf00">│</span> NaN).                                                                                <span style="color: #ffaf00; text-decoration-color: #ffaf00">│</span>
-<span style="color: #ffaf00; text-decoration-color: #ffaf00">│</span>                                                                                      <span style="color: #ffaf00; text-decoration-color: #ffaf00">│</span>
-<span style="color: #ffaf00; text-decoration-color: #ffaf00">│</span> Category : skforecast.exceptions.MissingValuesWarning                                <span style="color: #ffaf00; text-decoration-color: #ffaf00">│</span>
-<span style="color: #ffaf00; text-decoration-color: #ffaf00">│</span> Location : skforecast/recursive/_forecaster_recursive.py:1010                        <span style="color: #ffaf00; text-decoration-color: #ffaf00">│</span>
-<span style="color: #ffaf00; text-decoration-color: #ffaf00">│</span> Suppress : warnings.simplefilter('ignore', category=MissingValuesWarning)            <span style="color: #ffaf00; text-decoration-color: #ffaf00">│</span>
-<span style="color: #ffaf00; text-decoration-color: #ffaf00">╰──────────────────────────────────────────────────────────────────────────────────────╯</span>
-</pre>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedHTMLCommon jp-RenderedHTML jp-OutputArea-output" data-mime-type="text/html" tabindex="0">
-<div style="display:flex;align-items:center;gap:0.6em;margin:0.15em 0"><span>100%</span><span style="flex:0 1 18em;height:1em;background:rgba(128,128,128,0.25);border-radius:2px;overflow:hidden"><span style="display:block;width:100%;height:100%;background:#388e3c"></span></span><span>14/14 [00:00&lt;00:00, 355.66it/s]</span></div>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
-<pre>Backtest MAE (dropna_from_series=True): 2088.15
-</pre>
-</div>
-</div>
-</div>
-</div>
-</div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell">
-<div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=4ab5aed8">
-<div class="jp-Cell-inputWrapper" tabindex="0">
-<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
-</div>
-<div class="jp-InputArea jp-Cell-inputArea">
-<div class="jp-InputPrompt jp-InputArea-prompt">In [12]:</div><div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
-<div class="CodeMirror cm-s-jupyter">
-<div class="zeroclipboard-container">
-<clipboard-copy ,="" aria-label="Copy to Clipboard" for="cell-12">
-<div>
-<span class="notice" hidden="">Copied!</span>
-<svg aria-hidden="true" class="clipboard-copy-icon" data-view-component="true" height="20" version="1.1" viewbox="0 0 16 16" width="20">
-<path d="M0 6.75C0 5.784.784 5 1.75 5h1.5a.75.75 0 010 1.5h-1.5a.25.25 0 00-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 00.25-.25v-1.5a.75.75 0 011.5 0v1.5A1.75 1.75 0 019.25 16h-7.5A1.75 1.75 0 010 14.25v-7.5z" fill="currentColor" fill-rule="evenodd"></path>
-<path d="M5 1.75C5 .784 5.784 0 6.75 0h7.5C15.216 0 16 .784 16 1.75v7.5A1.75 1.75 0 0114.25 11h-7.5A1.75 1.75 0 015 9.25v-7.5zm1.75-.25a.25.25 0 00-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 00.25-.25v-7.5a.25.25 0 00-.25-.25h-7.5z" fill="currentColor" fill-rule="evenodd"></path>
-</svg>
-</div>
-</clipboard-copy>
-</div>
-<div class="highlight-ipynb hl-python"><pre><span></span><span class="c1"># Plot predictions</span>
-<span class="c1"># ==============================================================================</span>
-<span class="n">fig</span><span class="p">,</span> <span class="n">ax</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">subplots</span><span class="p">(</span><span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mi">8</span><span class="p">,</span> <span class="mf">3.5</span><span class="p">))</span>
-<span class="n">data_test</span><span class="p">[</span><span class="s1">'users'</span><span class="p">]</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">ax</span><span class="o">=</span><span class="n">ax</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s1">'test'</span><span class="p">,</span> <span class="n">linewidth</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
-<span class="n">predictions_dropna</span><span class="p">[</span><span class="s1">'pred'</span><span class="p">]</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">ax</span><span class="o">=</span><span class="n">ax</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s1">'predictions (dropna)'</span><span class="p">,</span> <span class="n">linewidth</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
-<span class="n">ax</span><span class="o">.</span><span class="n">set_title</span><span class="p">(</span><span class="s1">'Predictions — dropna_from_series=True'</span><span class="p">)</span>
-<span class="n">ax</span><span class="o">.</span><span class="n">legend</span><span class="p">();</span>
-</pre></div>
-<div class="clipboard-copy-txt" id="cell-12"># Plot predictions
-# ==============================================================================
-fig, ax = plt.subplots(figsize=(8, 3.5))
-data_test['users'].plot(ax=ax, label='test', linewidth=1)
-predictions_dropna['pred'].plot(ax=ax, label='predictions (dropna)', linewidth=1)
-ax.set_title('Predictions — dropna_from_series=True')
-ax.legend();</div>
-</div>
-</div>
-</div>
-</div>
-<div class="jp-Cell-outputWrapper">
-<div class="jp-Collapser jp-OutputCollapser jp-Cell-outputCollapser">
-</div>
-<div class="jp-OutputArea jp-Cell-outputArea">
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedImage jp-OutputArea-output" tabindex="0">
-<img alt="No description has been provided for this image" class="" src="../assets/notebook-images/handling-missing-values-3e28ca4ab5db.png" width="776" height="387" loading="lazy"/>
-</div>
-</div>
-</div>
-</div>
-</div>
-</div>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=ead3bd63">
-<div class="jp-Cell-inputWrapper" tabindex="0">
-<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
-</div>
-<div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
-</div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h2 id="option-3-imputation-weighted-forecasting">Option 3: Imputation + Weighted forecasting<a class="anchor-link" href="#option-3-imputation-weighted-forecasting">¶</a></h2><p>A complementary strategy is to <strong>impute</strong> the missing values (e.g., using interpolation) and then <strong>down-weight</strong> the imputed observations during training using the <code>weight_func</code> parameter. This way, the model uses all available data but gives less importance to the imputed values.</p>
-<p>This approach is particularly useful when:</p>
-<ul>
-<li>You want to use <strong>all</strong> observations (including those near the gaps) rather than discarding them.</li>
-<li>The estimator does <strong>not</strong> support <code>NaN</code> values natively.</li>
-<li>The gaps are large and dropping rows would leave too little training data.</li>
-</ul>
-<p>A detailed example of this strategy is available in the FAQ: <a href="../faq/forecasting-time-series-with-missing-values.html">Forecasting time series with missing values</a>.</p>
-</div>
-</div>
-</div>
-</div>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=4169d751">
-<div class="jp-Cell-inputWrapper" tabindex="0">
-<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
-</div>
-<div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
-</div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h2 id="comparison-of-strategies">Comparison of strategies<a class="anchor-link" href="#comparison-of-strategies">¶</a></h2>
-</div>
-</div>
-</div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell">
-<div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=914a11e3">
-<div class="jp-Cell-inputWrapper" tabindex="0">
-<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
-</div>
-<div class="jp-InputArea jp-Cell-inputArea">
-<div class="jp-InputPrompt jp-InputArea-prompt">In [13]:</div><div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
-<div class="CodeMirror cm-s-jupyter">
-<div class="zeroclipboard-container">
-<clipboard-copy ,="" aria-label="Copy to Clipboard" for="cell-13">
-<div>
-<span class="notice" hidden="">Copied!</span>
-<svg aria-hidden="true" class="clipboard-copy-icon" data-view-component="true" height="20" version="1.1" viewbox="0 0 16 16" width="20">
-<path d="M0 6.75C0 5.784.784 5 1.75 5h1.5a.75.75 0 010 1.5h-1.5a.25.25 0 00-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 00.25-.25v-1.5a.75.75 0 011.5 0v1.5A1.75 1.75 0 019.25 16h-7.5A1.75 1.75 0 010 14.25v-7.5z" fill="currentColor" fill-rule="evenodd"></path>
-<path d="M5 1.75C5 .784 5.784 0 6.75 0h7.5C15.216 0 16 .784 16 1.75v7.5A1.75 1.75 0 0114.25 11h-7.5A1.75 1.75 0 015 9.25v-7.5zm1.75-.25a.25.25 0 00-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 00.25-.25v-7.5a.25.25 0 00-.25-.25h-7.5z" fill="currentColor" fill-rule="evenodd"></path>
-</svg>
-</div>
-</clipboard-copy>
-</div>
-<div class="highlight-ipynb hl-python"><pre><span></span><span class="c1"># Comparison table</span>
-<span class="c1"># ==============================================================================</span>
-<span class="n">comparison</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">({</span>
-    <span class="s1">'Strategy'</span><span class="p">:</span> <span class="p">[</span>
-        <span class="s1">'dropna_from_series=True (LightGBM)'</span><span class="p">,</span>
-        <span class="s1">'NaN-tolerant estimator: LightGBM (dropna=False)'</span><span class="p">,</span>
-        <span class="s1">'NaN-tolerant estimator: HistGradientBoosting (dropna=False)'</span><span class="p">,</span>
-    <span class="p">],</span>
-    <span class="s1">'MAE'</span><span class="p">:</span> <span class="p">[</span>
-        <span class="n">metric_dropna</span><span class="o">.</span><span class="n">at</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="s1">'mean_absolute_error'</span><span class="p">],</span>
-        <span class="n">metric_lgbm</span><span class="o">.</span><span class="n">at</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="s1">'mean_absolute_error'</span><span class="p">],</span>
-        <span class="n">metric_hgbr</span><span class="o">.</span><span class="n">at</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="s1">'mean_absolute_error'</span><span class="p">],</span>
+<span class="n">comparison</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">concat</span><span class="p">(</span>
+    <span class="p">[</span><span class="n">metric_keep</span><span class="p">,</span> <span class="n">metric_drop</span><span class="p">,</span> <span class="n">metric_imputed</span><span class="p">,</span> <span class="n">metric_foundation</span><span class="p">],</span>
+    <span class="n">keys</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="s1">'LightGBM, rows with missing predictors kept'</span><span class="p">,</span>
+        <span class="s1">'LightGBM, rows with missing predictors dropped'</span><span class="p">,</span>
+        <span class="s1">'LightGBM, gaps imputed'</span><span class="p">,</span>
+        <span class="s1">'Chronos-3 small, series with its gaps'</span>
     <span class="p">]</span>
-<span class="p">})</span>
-
-<span class="n">comparison</span><span class="o">.</span><span class="n">sort_values</span><span class="p">(</span><span class="s1">'MAE'</span><span class="p">)</span><span class="o">.</span><span class="n">style</span><span class="o">.</span><span class="n">format</span><span class="p">({</span><span class="s1">'MAE'</span><span class="p">:</span> <span class="s1">'</span><span class="si">{:.2f}</span><span class="s1">'</span><span class="p">})</span><span class="o">.</span><span class="n">hide</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="s1">'index'</span><span class="p">)</span>
+<span class="p">)</span><span class="o">.</span><span class="n">droplevel</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
+<span class="n">comparison</span>
 </pre></div>
-<div class="clipboard-copy-txt" id="cell-13"># Comparison table
+<div class="clipboard-copy-txt" id="cell-11"># Backtesting error of each option
 # ==============================================================================
-comparison = pd.DataFrame({
-    'Strategy': [
-        'dropna_from_series=True (LightGBM)',
-        'NaN-tolerant estimator: LightGBM (dropna=False)',
-        'NaN-tolerant estimator: HistGradientBoosting (dropna=False)',
-    ],
-    'MAE': [
-        metric_dropna.at[0, 'mean_absolute_error'],
-        metric_lgbm.at[0, 'mean_absolute_error'],
-        metric_hgbr.at[0, 'mean_absolute_error'],
+comparison = pd.concat(
+    [metric_keep, metric_drop, metric_imputed, metric_foundation],
+    keys = [
+        'LightGBM, rows with missing predictors kept',
+        'LightGBM, rows with missing predictors dropped',
+        'LightGBM, gaps imputed',
+        'Chronos-3 small, series with its gaps'
     ]
-})
-
-comparison.sort_values('MAE').style.format({'MAE': '{:.2f}'}).hide(axis='index')</div>
+).droplevel(1)
+comparison</div>
 </div>
 </div>
 </div>
@@ -7897,29 +7859,50 @@ comparison.sort_values('MAE').style.format({'MAE': '{:.2f}'}).hide(axis='index')
 </div>
 <div class="jp-OutputArea jp-Cell-outputArea">
 <div class="jp-OutputArea-child jp-OutputArea-executeResult">
-<div class="jp-OutputPrompt jp-OutputArea-prompt">Out[13]:</div>
+<div class="jp-OutputPrompt jp-OutputArea-prompt">Out[11]:</div>
 <div class="jp-RenderedHTMLCommon jp-RenderedHTML jp-OutputArea-output jp-OutputArea-executeResult" data-mime-type="text/html" tabindex="0">
-<style type="text/css">
+<div>
+<style scoped="">
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
 </style>
-<table id="T_7e9c3">
+<table border="1" class="dataframe">
 <thead>
-<tr>
-<th class="col_heading level0 col0" id="T_7e9c3_level0_col0">Strategy</th>
-<th class="col_heading level0 col1" id="T_7e9c3_level0_col1">MAE</th>
+<tr style="text-align: right;">
+<th></th>
+<th>mean_absolute_error</th>
+<th>n_evaluated</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td class="data row0 col0" id="T_7e9c3_row0_col0">dropna_from_series=True (LightGBM)</td>
-<td class="data row0 col1" id="T_7e9c3_row0_col1">2088.15</td>
+<th>LightGBM, rows with missing predictors kept</th>
+<td>2733.242718</td>
+<td>92</td>
 </tr>
 <tr>
-<td class="data row1 col0" id="T_7e9c3_row1_col0">NaN-tolerant estimator: LightGBM (dropna=False)</td>
-<td class="data row1 col1" id="T_7e9c3_row1_col1">2733.24</td>
+<th>LightGBM, rows with missing predictors dropped</th>
+<td>2088.145273</td>
+<td>92</td>
 </tr>
 <tr>
-<td class="data row2 col0" id="T_7e9c3_row2_col0">NaN-tolerant estimator: HistGradientBoosting (dropna=False)</td>
-<td class="data row2 col1" id="T_7e9c3_row2_col1">2785.25</td>
+<th>LightGBM, gaps imputed</th>
+<td>2674.302687</td>
+<td>92</td>
+</tr>
+<tr>
+<th>Chronos-3 small, series with its gaps</th>
+<td>1232.054348</td>
+<td>92</td>
 </tr>
 </tbody>
 </table>
@@ -7929,47 +7912,68 @@ comparison.sort_values('MAE').style.format({'MAE': '{:.2f}'}).hide(axis='index')
 </div>
 </div>
 </div>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=c19c5942">
+</div>
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=mv000016">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h2 id="recommendations">Recommendations<a class="anchor-link" href="#recommendations">¶</a></h2><table>
+<p>The three options with LightGBM use almost the same training data: they differ in 28 rows, or in the values imputed in the gaps. The order between them in this table is not a general result: it changes when the same gaps are placed at other dates. Choose first by what each option requires and, if more than one fits, compare them with backtesting on your own data.</p>
+<p>The foundation model has the lowest error, without training and without any decision about the gaps. This example favors it: the series is short (nine months of training data) and LightGBM is used with its default hyperparameters and no other predictors than the lags. A model trained with more history and with features of the domain can still win.</p>
+</div>
+</div>
+</div>
+</div>
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=mv000017">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
+</div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
+<h2 id="which-option-to-use">Which option to use<a class="anchor-link" href="#which-option-to-use">¶</a></h2><table>
 <thead>
 <tr>
-<th style="text-align:left">Scenario</th>
-<th style="text-align:left">Recommended strategy</th>
+<th style="text-align:left">Your case</th>
+<th style="text-align:left">What to do</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td style="text-align:left">Using LightGBM, CatBoost, XGBoost (hist), or HistGradientBoosting</td>
-<td style="text-align:left"><code>dropna_from_series=False</code> (Option 1): let the estimator handle NaNs. No data loss.</td>
+<td style="text-align:left">The estimator accepts missing values (LightGBM, XGBoost, CatBoost, <code>HistGradientBoosting</code>...)</td>
+<td style="text-align:left">The default, <code>dropna_from_series=False</code>, or <code>dropna_from_series=True</code>: both work.</td>
 </tr>
 <tr>
-<td style="text-align:left">Estimator does not support NaN (RandomForest, LinearRegression, SVR...)</td>
-<td style="text-align:left"><code>dropna_from_series=True</code> (Option 2): drop incomplete rows before fitting.</td>
+<td style="text-align:left">The estimator does not accept them (linear models, SVR, KNN...)</td>
+<td style="text-align:left"><code>dropna_from_series=True</code>.</td>
 </tr>
 <tr>
-<td style="text-align:left">Few or small gaps in the series</td>
-<td style="text-align:left"><code>dropna_from_series=True</code> (Option 2): simple and the data loss is negligible.</td>
+<td style="text-align:left">The gaps reach the end of the series or the future exogenous variables, and the estimator does not accept missing values</td>
+<td style="text-align:left">Fill them: <code>dropna_from_series</code> only acts on the training data.</td>
 </tr>
 <tr>
-<td style="text-align:left">Large gaps, need to preserve all training data</td>
-<td style="text-align:left">Imputation + <code>weight_func</code> (Option 3): see the <a href="../faq/forecasting-time-series-with-missing-values.html">FAQ guide</a>.</td>
+<td style="text-align:left"><code>ForecasterStats</code> or <code>ForecasterRnn</code></td>
+<td style="text-align:left">Fill the gaps before training.</td>
 </tr>
 <tr>
-<td style="text-align:left">Estimator does not support NaN and gaps are large</td>
-<td style="text-align:left">Imputation + <code>weight_func</code> (Option 3): necessary to fill NaNs before training.</td>
+<td style="text-align:left"><code>ForecasterFoundation</code></td>
+<td style="text-align:left">Nothing: pass the series with its gaps.</td>
 </tr>
 <tr>
-<td style="text-align:left">Multi-series with different lengths</td>
-<td style="text-align:left"><code>ForecasterRecursiveMultiSeries</code> with <code>dropna_from_series=True</code>.</td>
+<td style="text-align:left">Series of different lengths in <code>ForecasterRecursiveMultiSeries</code></td>
+<td style="text-align:left">Nothing: the missing values at the start and at the end of each series are left out.</td>
 </tr>
 </tbody>
 </table>
-<p>If you are using a NaN-tolerant estimator such as LightGBM, keeping <code>dropna_from_series=False</code> (the default) is the recommended approach. The model retains all training samples and learns to handle the missingness pattern internally. Use <code>dropna_from_series=True</code> as the universal fallback when the estimator cannot handle NaN values, or when you want to ensure the model only sees complete observations. In this example, however, dropping the incomplete rows gives a lower error (MAE 2088.15 against 2733.24), so it is worth comparing both options with backtesting.</p>
+<p>More about this topic:</p>
+<ul>
+<li><p><a href="../faq/how-forecasters-create-training-matrices.html#missing-values">How forecasters create the training matrices</a>: the rows that each forecaster removes.</p>
+</li>
+<li><p><a href="../faq/forecasting-time-series-with-missing-values.html">Forecasting time series with missing values</a>: imputation with a lower weight for the imputed observations.</p>
+</li>
+<li><p><a href="../user_guides/multi-series-with-different-length-and-different_exog.html">Global models with series of different lengths and different exogenous variables</a> and its <a href="../user_guides/foundation-forecasting-with-heterogeneous-series.html">equivalent for foundation models</a>.</p>
+</li>
+</ul>
 </div>
 </div>
 </div>

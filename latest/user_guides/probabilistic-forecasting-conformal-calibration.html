@@ -6630,7 +6630,7 @@ span.linenos.special { color: #000000; background-color: #ffffc0; padding-left: 
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
 <p>Conformal prediction is a framework for constructing prediction intervals that are guaranteed to contain the true value with a specified probability (coverage probability). This guarantee is marginal (it holds on average over many predictions, not for each individual one) and assumes that the data are exchangeable. In addition to generating prediction intervals from point forecasts, conformal methods can also calibrate intervals produced by other techniques, such as quantile regression or bootstrapped residuals. In such cases, the conformal method adjusts the intervals, either expanding or shrinking them, to ensure they achieve the desired coverage.</p>
 <figure class="skf-figure">
-<img alt="Hand-drawn diagram: conformal prediction takes the interval between the lower and upper predictions of a quantile regression and turns it into a calibrated prediction interval, in this example a wider one" height="511" loading="lazy" src="../img/conformal-interval-calibration.png" style="width: 450px;" width="1059"/>
+<img alt="Hand-drawn diagram: conformal prediction takes the interval between the lower and upper predictions of a quantile regression and turns it into a calibrated prediction interval, in this example a wider one" height="511" loading="lazy" src="../img/conformal-interval-calibration.png" style="width: 450px; height: auto;" width="1059"/>
 <figcaption>Conformal calibration of prediction intervals. Source: <a href="https://leanpub.com/conformal-prediction" target="_blank" rel="noopener">Introduction To Conformal Prediction With Python: A Short Guide For Quantifying Uncertainty Of Machine Learning Models</a> by Christoph Molnar</figcaption>
 </figure>
 <p>Skforecast provides this functionality through the <a href="https://skforecast.org/latest/api/preprocessing#skforecast.preprocessing._preprocessing.ConformalIntervalCalibrator"><code>ConformalIntervalCalibrator</code></a> transformer that can be used for single series forecasting models as well as global forecasting models.</p>
@@ -6927,7 +6927,7 @@ calibrator</div>
 <div class="jp-OutputPrompt jp-OutputArea-prompt">Out[3]:</div>
 <div class="jp-RenderedHTMLCommon jp-RenderedHTML jp-OutputArea-output jp-OutputArea-executeResult" data-mime-type="text/html" tabindex="0">
 <style>
-        .container-7d3b7e6e16274765b43c5d6b956f1ad4 {
+        .container-2a6675b99fb546c3b98d0269f8fd1c63 {
             font-family: 'Arial', sans-serif;
             font-size: 0.9em;
             color: #333333;
@@ -6938,7 +6938,7 @@ calibrator</div>
             max-width: 600px;
             #margin: auto;
         }
-        .container-7d3b7e6e16274765b43c5d6b956f1ad4 h2 {
+        .container-2a6675b99fb546c3b98d0269f8fd1c63 h2 {
             font-size: 1.5em;
             color: #222222;
             border-bottom: 2px solid #ddd;
@@ -6946,11 +6946,11 @@ calibrator</div>
             margin-bottom: 15px;
             margin-top: 5px;
         }
-        .container-7d3b7e6e16274765b43c5d6b956f1ad4 details {
+        .container-2a6675b99fb546c3b98d0269f8fd1c63 details {
             margin: 10px 0;
             border-color: #b3dbfd;
         }
-        .container-7d3b7e6e16274765b43c5d6b956f1ad4 summary {
+        .container-2a6675b99fb546c3b98d0269f8fd1c63 summary {
             font-weight: bold;
             font-size: 1.1em;
             color: #000000;
@@ -6960,38 +6960,38 @@ calibrator</div>
             padding: 5px;
             border-radius: 5px;
         }
-        .container-7d3b7e6e16274765b43c5d6b956f1ad4 summary:hover {
+        .container-2a6675b99fb546c3b98d0269f8fd1c63 summary:hover {
             color: #000000;
             background-color: #e0e0e0;
         }
-        .container-7d3b7e6e16274765b43c5d6b956f1ad4 ul {
+        .container-2a6675b99fb546c3b98d0269f8fd1c63 ul {
             font-family: 'Courier New', monospace;
             list-style-type: none;
             padding-left: 20px;
             margin: 10px 0;
             line-height: normal;
         }
-        .container-7d3b7e6e16274765b43c5d6b956f1ad4 li {
+        .container-2a6675b99fb546c3b98d0269f8fd1c63 li {
             margin: 5px 0;
             font-family: 'Courier New', monospace;
         }
-        .container-7d3b7e6e16274765b43c5d6b956f1ad4 li strong {
+        .container-2a6675b99fb546c3b98d0269f8fd1c63 li strong {
             font-weight: bold;
             color: #444444;
         }
-        .container-7d3b7e6e16274765b43c5d6b956f1ad4 li::before {
+        .container-2a6675b99fb546c3b98d0269f8fd1c63 li::before {
             content: "- ";
             color: #666666;
         }
-        .container-7d3b7e6e16274765b43c5d6b956f1ad4 a {
+        .container-2a6675b99fb546c3b98d0269f8fd1c63 a {
             color: #001633;
             text-decoration: none;
         }
-        .container-7d3b7e6e16274765b43c5d6b956f1ad4 a:hover {
+        .container-2a6675b99fb546c3b98d0269f8fd1c63 a:hover {
             color: #359ccb; 
         }
     </style>
-<div class="container-7d3b7e6e16274765b43c5d6b956f1ad4">
+<div class="container-2a6675b99fb546c3b98d0269f8fd1c63">
 <p style="font-size: 1.5em; font-weight: bold; margin-block-start: 0.83em; margin-block-end: 0.83em;">ConformalIntervalCalibrator</p>
 <details open="">
 <summary>General Information</summary>
@@ -7381,20 +7381,22 @@ Dates test       : 2012-10-02 00:00:00 --- 2012-10-20 23:00:00  (n=456)
 <span class="c1"># ==============================================================================</span>
 <span class="n">plt</span><span class="o">.</span><span class="n">rcParams</span><span class="p">[</span><span class="s1">'lines.linewidth'</span><span class="p">]</span> <span class="o">=</span> <span class="mf">0.5</span>
 <span class="n">fig</span><span class="p">,</span> <span class="n">ax</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">subplots</span><span class="p">(</span><span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mi">8</span><span class="p">,</span> <span class="mi">3</span><span class="p">))</span>
-<span class="n">ax</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">data_train</span><span class="p">[</span><span class="s1">'users'</span><span class="p">],</span> <span class="n">label</span><span class="o">=</span><span class="s1">'Train'</span><span class="p">)</span>
-<span class="n">ax</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">data_cal</span><span class="p">[</span><span class="s1">'users'</span><span class="p">],</span> <span class="n">label</span><span class="o">=</span><span class="s1">'Calibration'</span><span class="p">)</span>
-<span class="n">ax</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">data_test</span><span class="p">[</span><span class="s1">'users'</span><span class="p">],</span> <span class="n">label</span><span class="o">=</span><span class="s1">'Test'</span><span class="p">)</span>
+<span class="n">data_train</span><span class="p">[</span><span class="s1">'users'</span><span class="p">]</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">ax</span><span class="o">=</span><span class="n">ax</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s1">'Train'</span><span class="p">)</span>
+<span class="n">data_cal</span><span class="p">[</span><span class="s1">'users'</span><span class="p">]</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">ax</span><span class="o">=</span><span class="n">ax</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s1">'Calibration'</span><span class="p">)</span>
+<span class="n">data_test</span><span class="p">[</span><span class="s1">'users'</span><span class="p">]</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">ax</span><span class="o">=</span><span class="n">ax</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s1">'Test'</span><span class="p">)</span>
 <span class="n">ax</span><span class="o">.</span><span class="n">set_title</span><span class="p">(</span><span class="s1">'Number of users'</span><span class="p">)</span>
+<span class="n">ax</span><span class="o">.</span><span class="n">set_xlabel</span><span class="p">(</span><span class="s1">''</span><span class="p">)</span>
 <span class="n">ax</span><span class="o">.</span><span class="n">legend</span><span class="p">();</span>
 </pre></div>
 <div class="clipboard-copy-txt" id="cell-7"># Plot partitions
 # ==============================================================================
 plt.rcParams['lines.linewidth'] = 0.5
 fig, ax = plt.subplots(figsize=(8, 3))
-ax.plot(data_train['users'], label='Train')
-ax.plot(data_cal['users'], label='Calibration')
-ax.plot(data_test['users'], label='Test')
+data_train['users'].plot(ax=ax, label='Train')
+data_cal['users'].plot(ax=ax, label='Calibration')
+data_test['users'].plot(ax=ax, label='Test')
 ax.set_title('Number of users')
+ax.set_xlabel('')
 ax.legend();</div>
 </div>
 </div>
@@ -7407,7 +7409,7 @@ ax.legend();</div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedImage jp-OutputArea-output" tabindex="0">
-<img alt="No description has been provided for this image" class="" src="../assets/notebook-images/probabilistic-forecasting-conformal-calibration-8b6245101786.png" width="767" height="305" loading="lazy"/>
+<img alt="No description has been provided for this image" class="" src="../assets/notebook-images/probabilistic-forecasting-conformal-calibration-fcf740d8b33d.png" width="756" height="324" loading="lazy"/>
 </div>
 </div>
 </div>
@@ -7594,7 +7596,7 @@ predictions_test.head(5)</div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedHTMLCommon jp-RenderedHTML jp-OutputArea-output" data-mime-type="text/html" tabindex="0">
-<div style="display:flex;align-items:center;gap:0.6em;margin:0.15em 0"><span>100%</span><span style="flex:0 1 18em;height:1em;background:rgba(128,128,128,0.25);border-radius:2px;overflow:hidden"><span style="display:block;width:100%;height:100%;background:#388e3c"></span></span><span>19/19 [00:00&lt;00:00, 21.43it/s]</span></div>
+<div style="display:flex;align-items:center;gap:0.6em;margin:0.15em 0"><span>100%</span><span style="flex:0 1 18em;height:1em;background:rgba(128,128,128,0.25);border-radius:2px;overflow:hidden"><span style="display:block;width:100%;height:100%;background:#388e3c"></span></span><span>19/19 [00:00&lt;00:00, 72.35it/s]</span></div>
 </div>
 </div>
 <div class="jp-OutputArea-child jp-OutputArea-executeResult">
@@ -7944,7 +7946,7 @@ predictions_cal.head(5)</div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedHTMLCommon jp-RenderedHTML jp-OutputArea-output" data-mime-type="text/html" tabindex="0">
-<div style="display:flex;align-items:center;gap:0.6em;margin:0.15em 0"><span>100%</span><span style="flex:0 1 18em;height:1em;background:rgba(128,128,128,0.25);border-radius:2px;overflow:hidden"><span style="display:block;width:100%;height:100%;background:#388e3c"></span></span><span>93/93 [00:03&lt;00:00, 30.35it/s]</span></div>
+<div style="display:flex;align-items:center;gap:0.6em;margin:0.15em 0"><span>100%</span><span style="flex:0 1 18em;height:1em;background:rgba(128,128,128,0.25);border-radius:2px;overflow:hidden"><span style="display:block;width:100%;height:100%;background:#388e3c"></span></span><span>93/93 [00:01&lt;00:00, 77.28it/s]</span></div>
 </div>
 </div>
 <div class="jp-OutputArea-child jp-OutputArea-executeResult">
@@ -8078,7 +8080,7 @@ calibrator</div>
 <div class="jp-OutputPrompt jp-OutputArea-prompt">Out[12]:</div>
 <div class="jp-RenderedHTMLCommon jp-RenderedHTML jp-OutputArea-output jp-OutputArea-executeResult" data-mime-type="text/html" tabindex="0">
 <style>
-        .container-01adde29debf4bd798e99cb1da600f46 {
+        .container-9fdf1ef4dce8430193ece9362dfdbbcc {
             font-family: 'Arial', sans-serif;
             font-size: 0.9em;
             color: #333333;
@@ -8089,7 +8091,7 @@ calibrator</div>
             max-width: 600px;
             #margin: auto;
         }
-        .container-01adde29debf4bd798e99cb1da600f46 h2 {
+        .container-9fdf1ef4dce8430193ece9362dfdbbcc h2 {
             font-size: 1.5em;
             color: #222222;
             border-bottom: 2px solid #ddd;
@@ -8097,11 +8099,11 @@ calibrator</div>
             margin-bottom: 15px;
             margin-top: 5px;
         }
-        .container-01adde29debf4bd798e99cb1da600f46 details {
+        .container-9fdf1ef4dce8430193ece9362dfdbbcc details {
             margin: 10px 0;
             border-color: #b3dbfd;
         }
-        .container-01adde29debf4bd798e99cb1da600f46 summary {
+        .container-9fdf1ef4dce8430193ece9362dfdbbcc summary {
             font-weight: bold;
             font-size: 1.1em;
             color: #000000;
@@ -8111,38 +8113,38 @@ calibrator</div>
             padding: 5px;
             border-radius: 5px;
         }
-        .container-01adde29debf4bd798e99cb1da600f46 summary:hover {
+        .container-9fdf1ef4dce8430193ece9362dfdbbcc summary:hover {
             color: #000000;
             background-color: #e0e0e0;
         }
-        .container-01adde29debf4bd798e99cb1da600f46 ul {
+        .container-9fdf1ef4dce8430193ece9362dfdbbcc ul {
             font-family: 'Courier New', monospace;
             list-style-type: none;
             padding-left: 20px;
             margin: 10px 0;
             line-height: normal;
         }
-        .container-01adde29debf4bd798e99cb1da600f46 li {
+        .container-9fdf1ef4dce8430193ece9362dfdbbcc li {
             margin: 5px 0;
             font-family: 'Courier New', monospace;
         }
-        .container-01adde29debf4bd798e99cb1da600f46 li strong {
+        .container-9fdf1ef4dce8430193ece9362dfdbbcc li strong {
             font-weight: bold;
             color: #444444;
         }
-        .container-01adde29debf4bd798e99cb1da600f46 li::before {
+        .container-9fdf1ef4dce8430193ece9362dfdbbcc li::before {
             content: "- ";
             color: #666666;
         }
-        .container-01adde29debf4bd798e99cb1da600f46 a {
+        .container-9fdf1ef4dce8430193ece9362dfdbbcc a {
             color: #001633;
             text-decoration: none;
         }
-        .container-01adde29debf4bd798e99cb1da600f46 a:hover {
+        .container-9fdf1ef4dce8430193ece9362dfdbbcc a:hover {
             color: #359ccb; 
         }
     </style>
-<div class="container-01adde29debf4bd798e99cb1da600f46">
+<div class="container-9fdf1ef4dce8430193ece9362dfdbbcc">
 <p style="font-size: 1.5em; font-weight: bold; margin-block-start: 0.83em; margin-block-end: 0.83em;">ConformalIntervalCalibrator</p>
 <details open="">
 <summary>General Information</summary>
@@ -8774,7 +8776,8 @@ Dates test       : 2016-10-01 00:00:00 --- 2016-10-31 23:00:00  (n=744)
 <span class="n">colors</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">rcParams</span><span class="p">[</span><span class="s1">'axes.prop_cycle'</span><span class="p">]</span><span class="o">.</span><span class="n">by_key</span><span class="p">()[</span><span class="s1">'color'</span><span class="p">]</span>
 <span class="n">fig</span><span class="p">,</span> <span class="n">axs</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">subplots</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mi">7</span><span class="p">,</span> <span class="mi">5</span><span class="p">),</span> <span class="n">sharex</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">col</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">series</span><span class="p">):</span>
-    <span class="n">axs</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">data</span><span class="p">[</span><span class="n">col</span><span class="p">],</span> <span class="n">label</span><span class="o">=</span><span class="n">col</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="n">colors</span><span class="p">[</span><span class="n">i</span><span class="p">])</span>
+    <span class="n">data</span><span class="p">[</span><span class="n">col</span><span class="p">]</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">ax</span><span class="o">=</span><span class="n">axs</span><span class="p">[</span><span class="n">i</span><span class="p">],</span> <span class="n">label</span><span class="o">=</span><span class="n">col</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="n">colors</span><span class="p">[</span><span class="n">i</span><span class="p">])</span>
+    <span class="n">axs</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="o">.</span><span class="n">set_xlabel</span><span class="p">(</span><span class="s1">''</span><span class="p">)</span>
     <span class="n">axs</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="o">.</span><span class="n">legend</span><span class="p">(</span><span class="n">loc</span><span class="o">=</span><span class="s1">'lower left'</span><span class="p">,</span> <span class="n">fontsize</span><span class="o">=</span><span class="mi">8</span><span class="p">)</span>
     <span class="n">axs</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="o">.</span><span class="n">tick_params</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="s1">'both'</span><span class="p">,</span> <span class="n">labelsize</span><span class="o">=</span><span class="mi">8</span><span class="p">)</span>
     <span class="n">axs</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="o">.</span><span class="n">axvline</span><span class="p">(</span><span class="n">pd</span><span class="o">.</span><span class="n">to_datetime</span><span class="p">(</span><span class="n">end_train</span><span class="p">),</span> <span class="n">color</span><span class="o">=</span><span class="s1">'white'</span><span class="p">,</span> <span class="n">linestyle</span><span class="o">=</span><span class="s1">'--'</span><span class="p">,</span> <span class="n">linewidth</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>  <span class="c1"># End train</span>
@@ -8788,7 +8791,8 @@ Dates test       : 2016-10-01 00:00:00 --- 2016-10-31 23:00:00  (n=744)
 colors = plt.rcParams['axes.prop_cycle'].by_key()['color']
 fig, axs = plt.subplots(3, 1, figsize=(7, 5), sharex=True)
 for i, col in enumerate(series):
-    axs[i].plot(data[col], label=col, color=colors[i])
+    data[col].plot(ax=axs[i], label=col, color=colors[i])
+    axs[i].set_xlabel('')
     axs[i].legend(loc='lower left', fontsize=8)
     axs[i].tick_params(axis='both', labelsize=8)
     axs[i].axvline(pd.to_datetime(end_train), color='white', linestyle='--', linewidth=1)  # End train
@@ -8807,7 +8811,7 @@ plt.show()</div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedImage jp-OutputArea-output" tabindex="0">
-<img alt="No description has been provided for this image" class="" src="../assets/notebook-images/probabilistic-forecasting-conformal-calibration-3af4f280b513.png" width="688" height="490" loading="lazy"/>
+<img alt="No description has been provided for this image" class="" src="../assets/notebook-images/probabilistic-forecasting-conformal-calibration-50079ef1625a.png" width="690" height="490" loading="lazy"/>
 </div>
 </div>
 </div>
@@ -8956,7 +8960,7 @@ _, predictions_test = backtesting_forecaster_multiseries(
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedHTMLCommon jp-RenderedHTML jp-OutputArea-output" data-mime-type="text/html" tabindex="0">
-<div style="display:flex;align-items:center;gap:0.6em;margin:0.15em 0"><span>100%</span><span style="flex:0 1 18em;height:1em;background:rgba(128,128,128,0.25);border-radius:2px;overflow:hidden"><span style="display:block;width:100%;height:100%;background:#388e3c"></span></span><span>31/31 [00:00&lt;00:00, 130.48it/s]</span></div>
+<div style="display:flex;align-items:center;gap:0.6em;margin:0.15em 0"><span>100%</span><span style="flex:0 1 18em;height:1em;background:rgba(128,128,128,0.25);border-radius:2px;overflow:hidden"><span style="display:block;width:100%;height:100%;background:#388e3c"></span></span><span>31/31 [00:00&lt;00:00, 344.85it/s]</span></div>
 </div>
 </div>
 </div>
@@ -9139,7 +9143,7 @@ _, predictions_cal = backtesting_forecaster_multiseries(
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedHTMLCommon jp-RenderedHTML jp-OutputArea-output" data-mime-type="text/html" tabindex="0">
-<div style="display:flex;align-items:center;gap:0.6em;margin:0.15em 0"><span>100%</span><span style="flex:0 1 18em;height:1em;background:rgba(128,128,128,0.25);border-radius:2px;overflow:hidden"><span style="display:block;width:100%;height:100%;background:#388e3c"></span></span><span>30/30 [00:00&lt;00:00, 127.91it/s]</span></div>
+<div style="display:flex;align-items:center;gap:0.6em;margin:0.15em 0"><span>100%</span><span style="flex:0 1 18em;height:1em;background:rgba(128,128,128,0.25);border-radius:2px;overflow:hidden"><span style="display:block;width:100%;height:100%;background:#388e3c"></span></span><span>30/30 [00:00&lt;00:00, 353.22it/s]</span></div>
 </div>
 </div>
 </div>
@@ -9193,7 +9197,7 @@ calibrator</div>
 <div class="jp-OutputPrompt jp-OutputArea-prompt">Out[22]:</div>
 <div class="jp-RenderedHTMLCommon jp-RenderedHTML jp-OutputArea-output jp-OutputArea-executeResult" data-mime-type="text/html" tabindex="0">
 <style>
-        .container-695eec53cc0e4e11a213e7de136c6072 {
+        .container-3becb9cd08f448218909884dc614c253 {
             font-family: 'Arial', sans-serif;
             font-size: 0.9em;
             color: #333333;
@@ -9204,7 +9208,7 @@ calibrator</div>
             max-width: 600px;
             #margin: auto;
         }
-        .container-695eec53cc0e4e11a213e7de136c6072 h2 {
+        .container-3becb9cd08f448218909884dc614c253 h2 {
             font-size: 1.5em;
             color: #222222;
             border-bottom: 2px solid #ddd;
@@ -9212,11 +9216,11 @@ calibrator</div>
             margin-bottom: 15px;
             margin-top: 5px;
         }
-        .container-695eec53cc0e4e11a213e7de136c6072 details {
+        .container-3becb9cd08f448218909884dc614c253 details {
             margin: 10px 0;
             border-color: #b3dbfd;
         }
-        .container-695eec53cc0e4e11a213e7de136c6072 summary {
+        .container-3becb9cd08f448218909884dc614c253 summary {
             font-weight: bold;
             font-size: 1.1em;
             color: #000000;
@@ -9226,38 +9230,38 @@ calibrator</div>
             padding: 5px;
             border-radius: 5px;
         }
-        .container-695eec53cc0e4e11a213e7de136c6072 summary:hover {
+        .container-3becb9cd08f448218909884dc614c253 summary:hover {
             color: #000000;
             background-color: #e0e0e0;
         }
-        .container-695eec53cc0e4e11a213e7de136c6072 ul {
+        .container-3becb9cd08f448218909884dc614c253 ul {
             font-family: 'Courier New', monospace;
             list-style-type: none;
             padding-left: 20px;
             margin: 10px 0;
             line-height: normal;
         }
-        .container-695eec53cc0e4e11a213e7de136c6072 li {
+        .container-3becb9cd08f448218909884dc614c253 li {
             margin: 5px 0;
             font-family: 'Courier New', monospace;
         }
-        .container-695eec53cc0e4e11a213e7de136c6072 li strong {
+        .container-3becb9cd08f448218909884dc614c253 li strong {
             font-weight: bold;
             color: #444444;
         }
-        .container-695eec53cc0e4e11a213e7de136c6072 li::before {
+        .container-3becb9cd08f448218909884dc614c253 li::before {
             content: "- ";
             color: #666666;
         }
-        .container-695eec53cc0e4e11a213e7de136c6072 a {
+        .container-3becb9cd08f448218909884dc614c253 a {
             color: #001633;
             text-decoration: none;
         }
-        .container-695eec53cc0e4e11a213e7de136c6072 a:hover {
+        .container-3becb9cd08f448218909884dc614c253 a:hover {
             color: #359ccb; 
         }
     </style>
-<div class="container-695eec53cc0e4e11a213e7de136c6072">
+<div class="container-3becb9cd08f448218909884dc614c253">
 <p style="font-size: 1.5em; font-weight: bold; margin-block-start: 0.83em; margin-block-end: 0.83em;">ConformalIntervalCalibrator</p>
 <details open="">
 <summary>General Information</summary>
@@ -9265,9 +9269,9 @@ calibrator</div>
 <li><strong>Nominal coverage:</strong> 0.8</li>
 <li><strong>Coverage in fit data:</strong> {'HUFL': 0.9694444444444444, 'HULL': 0.9833333333333333, 'MULL': 0.9680555555555556}</li>
 <li><strong>Symmetric interval:</strong> True</li>
-<li><strong>Symmetric correction factor:</strong> {'HUFL': -2.7878517209858784, 'HULL': -1.9653641691177979, 'MULL': -1.4805341783220145}</li>
-<li><strong>Asymmetric correction factor lower:</strong> {'HUFL': -2.0905251693407094, 'HULL': -1.3830638561975075, 'MULL': -0.9309778691563384}</li>
-<li><strong>Asymmetric correction factor upper:</strong> {'HUFL': -3.570236837690131, 'HULL': -2.578652435761746, 'MULL': -1.9755760820759833}</li>
+<li><strong>Symmetric correction factor:</strong> {'HUFL': -2.787851720986404, 'HULL': -1.9653641691187107, 'MULL': -1.4805341783221313}</li>
+<li><strong>Asymmetric correction factor lower:</strong> {'HUFL': -2.0905251693410363, 'HULL': -1.3830638561977426, 'MULL': -0.9309778691566639}</li>
+<li><strong>Asymmetric correction factor upper:</strong> {'HUFL': -3.570236837689287, 'HULL': -2.5786524357616645, 'MULL': -1.9755760820757546}</li>
 <li><strong>Fitted series:</strong> ['HUFL', 'HULL', 'MULL']</li>
 </ul>
 </details>

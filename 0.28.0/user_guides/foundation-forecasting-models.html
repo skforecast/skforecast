@@ -6859,7 +6859,7 @@ span.linenos.special { color: #000000; background-color: #ffffc0; padding-left: 
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
 <figure class="skf-figure">
-<img alt="Two line charts of Chronos-3, TimesFM 3.0 and TimeH2O with contexts of 250, 1,000 and 4,000 observations. In the three models the error drops from 250 to 1,000 observations and much less from 1,000 to 4,000. The time per forecast is higher with 4,000 observations than with 250, above all in TimeH2O" height="640" loading="lazy" src="../img/error_and_time_vs_context_length.png" style="width: 800px; max-width: 100%; padding: 0; background: none;" width="1600"/>
+<img alt="Two line charts of Chronos-3, TimesFM 3.0 and TimeH2O with contexts of 250, 1,000 and 4,000 observations. In the three models the error drops from 250 to 1,000 observations and much less from 1,000 to 4,000. The time per forecast is higher with 4,000 observations than with 250, above all in TimeH2O" height="640" loading="lazy" src="../img/error_and_time_vs_context_length.png" style="width: 800px; height: auto; max-width: 100%; padding: 0; background: none;" width="1600"/>
 <figcaption>Error and time per forecast of three models with different context lengths. Hourly electricity demand, forecasts of 24 hours in four months of 2014, on CPU.</figcaption>
 </figure>
 </div>
@@ -8314,7 +8314,7 @@ predictions_intervals.head(3)</div>
 <h3 id="backtesting">Backtesting<a class="anchor-link" href="#backtesting">¶</a></h3><p>Backtesting with foundation models works differently than with traditional machine learning forecasters. Since the model's weights are frozen and never updated, the concept of <strong>refitting</strong> does not apply. The <code>refit</code> and <code>fixed_train_size</code> arguments in <code>TimeSeriesFold</code> are ignored internally.</p>
 <p>Instead, what changes across folds is the <strong>context window</strong>. As backtesting progresses, the amount of historical data available grows. At each fold, the model receives the most recent observations up to the fold boundary. This process has two phases: first, the context <strong>expands</strong> as more historical data becomes available with each fold; once the available history exceeds the model's <code>context_length</code>, the context <strong>stops growing</strong> and instead <strong>slides forward</strong>, always using the last <code>context_length</code> observations before the fold boundary.</p>
 <figure class="skf-figure">
-<img alt="Animation of backtesting with a foundation model over 11 folds: the context, shaded in green and labelled Train, grows with each fold up to the start of the test window, shaded in blue, which moves forward" height="480" loading="lazy" src="../img/time-series-backtesting-forecasting-foundation.gif" style="width: 650px; max-width: 100%;" width="1080"/>
+<img alt="Animation of backtesting with a foundation model over 11 folds: the context, shaded in green and labelled Train, grows with each fold up to the start of the test window, shaded in blue, which moves forward" height="480" loading="lazy" src="../img/time-series-backtesting-forecasting-foundation.gif" style="width: 650px; height: auto; max-width: 100%;" width="1080"/>
 <figcaption>Backtesting with expanding context window.</figcaption>
 </figure>
 <p>To learn more about backtesting, visit the <a href="../user_guides/backtesting.html">backtesting user guide</a>.</p>

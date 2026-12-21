@@ -2474,6 +2474,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="MASE and RMSSE in backtesting">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#mase-scaled-with-the-seasonal-naive-forecast" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        MASE scaled with the seasonal naive forecast
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -5337,6 +5354,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="MASE and RMSSE in backtesting">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#mase-scaled-with-the-seasonal-naive-forecast" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        MASE scaled with the seasonal naive forecast
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -6786,6 +6820,40 @@ span.linenos.special { color: #000000; background-color: #ffffc0; padding-left: 
 </div>
 </div>
 </div>
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=mase-rmsse-01a">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
+</div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
+<figure class="skf-figure">
+<img alt="Two panels. Above, the history with its naive forecast and the true values with the predictions. Below, the error of each forecast as bars, with a mean of 2.43 for the naive forecast and 1.33 for the predictions: MASE = 1.33 / 2.43 = 0.55" height="940" src="../img/mase-rmsse-scaled-error-metrics.png" style="width: 700px; max-width: 100%; height: auto; padding: 0; background: none;" width="1400"/>
+<figcaption>MASE of three predictions: the mean of their errors divided by the mean error of the naive forecast in the history</figcaption>
+</figure>
+</div>
+</div>
+</div>
+</div>
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=mase-rmsse-01b">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
+</div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
+<p>In the history, in blue, the naive forecast (dashed gray line) predicts each value with the previous one. In the predicted steps, the predictions, in red, are compared with the true values, in white. The lower panel shows the error of each forecast, its distance to the values it is compared with. MASE divides the mean height of the red bars by the mean height of the gray ones, and RMSSE does the same with the squared heights, followed by a square root.</p>
+<p>How to read them:</p>
+<ul>
+<li><p><strong>Lower is better.</strong> Below 1, the errors are smaller than those of the naive forecast in the history (0.5 means half). Above 1, they are larger.</p>
+</li>
+<li><p>The error of the naive forecast in the history, called the scale, is an error <strong>one step ahead</strong>. Predicting several steps ahead is harder, so with long horizons a value above 1 does not mean that the model is useless. The <a href="#mase-and-rmsse-in-backtesting">backtesting example</a> shows how to judge it.</p>
+</li>
+<li><p>Skforecast always scales with the naive forecast, also when the series is seasonal. Other libraries allow scaling with the seasonal naive forecast (the value of the previous season), so the values of two libraries are only comparable when both use the same scale (see <a href="#mase-scaled-with-the-seasonal-naive-forecast">MASE scaled with the seasonal naive forecast</a>).</p>
+</li>
+</ul>
+</div>
+</div>
+</div>
+</div>
 <div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=mase-rmsse-02">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
@@ -6799,16 +6867,7 @@ $$</p>
 <p>$$
 \text{RMSSE} = \sqrt{\frac{\dfrac{1}{h} \sum_{t=n+1}^{n+h} (y_t - \hat{y}_t)^2}{\dfrac{1}{n-1} \sum_{i=2}^{n} (y_i - y_{i-1})^2}}
 $$</p>
-<p>The numerator is the error of the forecast: its mean absolute error in MASE and its mean squared error in RMSSE. The denominator is the same error for the <strong>naive forecast</strong> in the history, where each value is predicted with the previous one.</p>
-<p>How to read them:</p>
-<ul>
-<li><p><strong>Lower is better.</strong> Below 1, the errors are smaller than those of the naive forecast in the history (0.5 means half). Above 1, they are larger.</p>
-</li>
-<li><p>The denominator, called the scale, is the error of a naive forecast <strong>one step ahead</strong>. Predicting several steps ahead is harder, so with long horizons a value above 1 does not mean that the model is useless. The <a href="#mase-and-rmsse-in-backtesting">backtesting example</a> shows how to judge it.</p>
-</li>
-<li><p>Skforecast always scales with the naive forecast, also when the series is seasonal. Other libraries allow scaling with the seasonal naive forecast (the value of the previous season), so the values of two libraries are only comparable when both use the same scale.</p>
-</li>
-</ul>
+<p>The numerator is the error of the forecast: its mean absolute error in MASE and its mean squared error in RMSSE. The denominator (the scale) is the same error for the <strong>naive forecast</strong> in the history, where each value is predicted with the previous one.</p>
 </div>
 </div>
 </div>
@@ -6894,104 +6953,6 @@ RMSSE: 0.5045
 </div>
 </div>
 </div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell">
-<div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=mase-rmsse-05">
-<div class="jp-Cell-inputWrapper" tabindex="0">
-<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
-</div>
-<div class="jp-InputArea jp-Cell-inputArea">
-<div class="jp-InputPrompt jp-InputArea-prompt">In [2]:</div><div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
-<div class="CodeMirror cm-s-jupyter">
-<div class="zeroclipboard-container">
-<clipboard-copy ,="" aria-label="Copy to Clipboard" for="cell-2">
-<div>
-<span class="notice" hidden="">Copied!</span>
-<svg aria-hidden="true" class="clipboard-copy-icon" data-view-component="true" height="20" version="1.1" viewbox="0 0 16 16" width="20">
-<path d="M0 6.75C0 5.784.784 5 1.75 5h1.5a.75.75 0 010 1.5h-1.5a.25.25 0 00-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 00.25-.25v-1.5a.75.75 0 011.5 0v1.5A1.75 1.75 0 019.25 16h-7.5A1.75 1.75 0 010 14.25v-7.5z" fill="currentColor" fill-rule="evenodd"></path>
-<path d="M5 1.75C5 .784 5.784 0 6.75 0h7.5C15.216 0 16 .784 16 1.75v7.5A1.75 1.75 0 0114.25 11h-7.5A1.75 1.75 0 015 9.25v-7.5zm1.75-.25a.25.25 0 00-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 00.25-.25v-7.5a.25.25 0 00-.25-.25h-7.5z" fill="currentColor" fill-rule="evenodd"></path>
-</svg>
-</div>
-</clipboard-copy>
-</div>
-<div class="highlight-ipynb hl-python"><pre><span></span><span class="c1"># Errors of the naive forecast in the history and errors of the predictions</span>
-<span class="c1"># ==============================================================================</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib.pyplot</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">plt</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">skforecast.plot</span><span class="w"> </span><span class="kn">import</span> <span class="n">set_dark_theme</span>
-
-<span class="n">set_dark_theme</span><span class="p">()</span>
-<span class="n">t_train</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">y_train</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>
-<span class="n">t_test</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">y_train</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">y_train</span><span class="p">)</span> <span class="o">+</span> <span class="nb">len</span><span class="p">(</span><span class="n">y_true</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>
-
-<span class="n">fig</span><span class="p">,</span> <span class="n">ax</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">subplots</span><span class="p">(</span><span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mi">7</span><span class="p">,</span> <span class="mf">3.5</span><span class="p">))</span>
-<span class="n">ax</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">t_train</span><span class="p">,</span> <span class="n">y_train</span><span class="p">,</span> <span class="n">marker</span><span class="o">=</span><span class="s1">'o'</span><span class="p">,</span> <span class="n">markersize</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s1">'History'</span><span class="p">)</span>
-<span class="n">ax</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">t_test</span><span class="p">,</span> <span class="n">y_true</span><span class="p">,</span> <span class="n">marker</span><span class="o">=</span><span class="s1">'o'</span><span class="p">,</span> <span class="n">markersize</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s1">'True values'</span><span class="p">)</span>
-<span class="n">ax</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">t_test</span><span class="p">,</span> <span class="n">y_pred</span><span class="p">,</span> <span class="n">marker</span><span class="o">=</span><span class="s1">'o'</span><span class="p">,</span> <span class="n">markersize</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span> <span class="n">linestyle</span><span class="o">=</span><span class="s1">''</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s1">'Predictions'</span><span class="p">)</span>
-<span class="n">ax</span><span class="o">.</span><span class="n">vlines</span><span class="p">(</span>
-    <span class="n">t_train</span><span class="p">[</span><span class="mi">1</span><span class="p">:],</span> <span class="n">y_train</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">],</span> <span class="n">y_train</span><span class="p">[</span><span class="mi">1</span><span class="p">:],</span> <span class="n">color</span><span class="o">=</span><span class="s1">'gray'</span><span class="p">,</span> <span class="n">linewidth</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span>
-    <span class="n">label</span><span class="o">=</span><span class="sa">f</span><span class="s1">'Naive forecast errors (mean: </span><span class="si">{</span><span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">naive_errors</span><span class="p">))</span><span class="si">:</span><span class="s1">.2f</span><span class="si">}</span><span class="s1">)'</span>
-<span class="p">)</span>
-<span class="n">ax</span><span class="o">.</span><span class="n">vlines</span><span class="p">(</span>
-    <span class="n">t_test</span><span class="p">,</span> <span class="n">y_true</span><span class="p">,</span> <span class="n">y_pred</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="s1">'white'</span><span class="p">,</span> <span class="n">linewidth</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span>
-    <span class="n">label</span><span class="o">=</span><span class="sa">f</span><span class="s1">'Prediction errors (mean: </span><span class="si">{</span><span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">errors</span><span class="p">))</span><span class="si">:</span><span class="s1">.2f</span><span class="si">}</span><span class="s1">)'</span>
-<span class="p">)</span>
-<span class="n">ax</span><span class="o">.</span><span class="n">set_title</span><span class="p">(</span>
-    <span class="sa">f</span><span class="s1">'MASE = </span><span class="si">{</span><span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">errors</span><span class="p">))</span><span class="si">:</span><span class="s1">.2f</span><span class="si">}</span><span class="s1"> / </span><span class="si">{</span><span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">naive_errors</span><span class="p">))</span><span class="si">:</span><span class="s1">.2f</span><span class="si">}</span><span class="s1"> = </span><span class="si">{</span><span class="n">mase</span><span class="si">:</span><span class="s1">.2f</span><span class="si">}</span><span class="s1">'</span>
-<span class="p">)</span>
-<span class="n">ax</span><span class="o">.</span><span class="n">legend</span><span class="p">(</span><span class="n">fontsize</span><span class="o">=</span><span class="mi">8</span><span class="p">);</span>
-</pre></div>
-<div class="clipboard-copy-txt" id="cell-2"># Errors of the naive forecast in the history and errors of the predictions
-# ==============================================================================
-import matplotlib.pyplot as plt
-from skforecast.plot import set_dark_theme
-
-set_dark_theme()
-t_train = np.arange(1, len(y_train) + 1)
-t_test = np.arange(len(y_train) + 1, len(y_train) + len(y_true) + 1)
-
-fig, ax = plt.subplots(figsize=(7, 3.5))
-ax.plot(t_train, y_train, marker='o', markersize=4, label='History')
-ax.plot(t_test, y_true, marker='o', markersize=4, label='True values')
-ax.plot(t_test, y_pred, marker='o', markersize=4, linestyle='', label='Predictions')
-ax.vlines(
-    t_train[1:], y_train[:-1], y_train[1:], color='gray', linewidth=3,
-    label=f'Naive forecast errors (mean: {np.mean(np.abs(naive_errors)):.2f})'
-)
-ax.vlines(
-    t_test, y_true, y_pred, color='white', linewidth=3,
-    label=f'Prediction errors (mean: {np.mean(np.abs(errors)):.2f})'
-)
-ax.set_title(
-    f'MASE = {np.mean(np.abs(errors)):.2f} / {np.mean(np.abs(naive_errors)):.2f} = {mase:.2f}'
-)
-ax.legend(fontsize=8);</div>
-</div>
-</div>
-</div>
-</div>
-<div class="jp-Cell-outputWrapper">
-<div class="jp-Collapser jp-OutputCollapser jp-Cell-outputCollapser">
-</div>
-<div class="jp-OutputArea jp-Cell-outputArea">
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedImage jp-OutputArea-output" tabindex="0">
-<img alt="No description has been provided for this image" class="" src="../assets/notebook-images/mase-rmsse-scaled-error-metrics-cfe3d18de201.png" width="651" height="345" loading="lazy"/>
-</div>
-</div>
-</div>
-</div>
-</div>
-</div>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=mase-rmsse-06">
-<div class="jp-Cell-inputWrapper" tabindex="0">
-<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
-</div>
-<div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
-</div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<p>Each gray segment is an error of the naive forecast in the history: the distance between a value and the previous one. Each white segment is an error of the predictions. MASE divides the mean length of the white segments by the mean length of the gray ones, and RMSSE does the same with the squared lengths, followed by a square root.</p>
-</div>
-</div>
-</div>
 </div>
 <div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=mase-rmsse-07">
 <div class="jp-Cell-inputWrapper" tabindex="0">
@@ -7009,10 +6970,10 @@ ax.legend(fontsize=8);</div>
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
 <div class="jp-InputArea jp-Cell-inputArea">
-<div class="jp-InputPrompt jp-InputArea-prompt">In [3]:</div><div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
+<div class="jp-InputPrompt jp-InputArea-prompt">In [2]:</div><div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="CodeMirror cm-s-jupyter">
 <div class="zeroclipboard-container">
-<clipboard-copy ,="" aria-label="Copy to Clipboard" for="cell-3">
+<clipboard-copy ,="" aria-label="Copy to Clipboard" for="cell-2">
 <div>
 <span class="notice" hidden="">Copied!</span>
 <svg aria-hidden="true" class="clipboard-copy-icon" data-view-component="true" height="20" version="1.1" viewbox="0 0 16 16" width="20">
@@ -7032,7 +6993,7 @@ ax.legend(fontsize=8);</div>
 <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"MASE : </span><span class="si">{</span><span class="n">mase</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"RMSSE: </span><span class="si">{</span><span class="n">rmsse</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 </pre></div>
-<div class="clipboard-copy-txt" id="cell-3"># MASE and RMSSE with skforecast
+<div class="clipboard-copy-txt" id="cell-2"># MASE and RMSSE with skforecast
 # ==============================================================================
 from skforecast.metrics import mean_absolute_scaled_error, root_mean_squared_scaled_error
 
@@ -7055,6 +7016,194 @@ print(f"RMSSE: {rmsse:.4f}")</div>
 <pre>MASE : 0.5490
 RMSSE: 0.5045
 </pre>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=mase-rmsse-06">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
+</div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
+<p>The figure at the beginning of the page is drawn with the same values.</p>
+</div>
+</div>
+</div>
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell">
+<div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=mase-rmsse-05">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea">
+<div class="jp-InputPrompt jp-InputArea-prompt">In [3]:</div><div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
+<div class="CodeMirror cm-s-jupyter">
+<div class="zeroclipboard-container">
+<clipboard-copy ,="" aria-label="Copy to Clipboard" for="cell-3">
+<div>
+<span class="notice" hidden="">Copied!</span>
+<svg aria-hidden="true" class="clipboard-copy-icon" data-view-component="true" height="20" version="1.1" viewbox="0 0 16 16" width="20">
+<path d="M0 6.75C0 5.784.784 5 1.75 5h1.5a.75.75 0 010 1.5h-1.5a.25.25 0 00-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 00.25-.25v-1.5a.75.75 0 011.5 0v1.5A1.75 1.75 0 019.25 16h-7.5A1.75 1.75 0 010 14.25v-7.5z" fill="currentColor" fill-rule="evenodd"></path>
+<path d="M5 1.75C5 .784 5.784 0 6.75 0h7.5C15.216 0 16 .784 16 1.75v7.5A1.75 1.75 0 0114.25 11h-7.5A1.75 1.75 0 015 9.25v-7.5zm1.75-.25a.25.25 0 00-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 00.25-.25v-7.5a.25.25 0 00-.25-.25h-7.5z" fill="currentColor" fill-rule="evenodd"></path>
+</svg>
+</div>
+</clipboard-copy>
+</div>
+<div class="highlight-ipynb hl-python"><pre><span></span><span class="c1"># Figure: values and forecasts (above) and error of each forecast (below)</span>
+<span class="c1"># ==============================================================================</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib.pyplot</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">plt</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">skforecast.plot</span><span class="w"> </span><span class="kn">import</span> <span class="n">set_dark_theme</span>
+
+<span class="n">set_dark_theme</span><span class="p">(</span>
+    <span class="n">custom_style</span><span class="o">=</span><span class="p">{</span>
+        <span class="s1">'lines.linewidth'</span><span class="p">:</span> <span class="mi">2</span><span class="p">,</span> <span class="s1">'lines.markersize'</span><span class="p">:</span> <span class="mi">7</span><span class="p">,</span> <span class="s1">'lines.markeredgewidth'</span><span class="p">:</span> <span class="mf">1.5</span><span class="p">,</span>
+        <span class="s1">'lines.markeredgecolor'</span><span class="p">:</span> <span class="s1">'#001633'</span><span class="p">,</span> <span class="s1">'xtick.labelsize'</span><span class="p">:</span> <span class="mi">8</span><span class="p">,</span> <span class="s1">'ytick.labelsize'</span><span class="p">:</span> <span class="mi">8</span>
+    <span class="p">}</span>
+<span class="p">)</span>
+<span class="n">t_train</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">y_train</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>
+<span class="n">t_test</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">y_train</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">y_train</span><span class="p">)</span> <span class="o">+</span> <span class="nb">len</span><span class="p">(</span><span class="n">y_true</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>
+<span class="n">mean_naive</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">naive_errors</span><span class="p">))</span>
+<span class="n">mean_pred</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">errors</span><span class="p">))</span>
+<span class="n">gray</span> <span class="o">=</span> <span class="s1">'#8492a6'</span>
+<span class="n">text_style</span> <span class="o">=</span> <span class="p">{</span><span class="s1">'fontsize'</span><span class="p">:</span> <span class="mi">8</span><span class="p">,</span> <span class="s1">'color'</span><span class="p">:</span> <span class="s1">'#9aa7b8'</span><span class="p">}</span>
+
+<span class="n">fig</span><span class="p">,</span> <span class="p">(</span><span class="n">ax_values</span><span class="p">,</span> <span class="n">ax_errors</span><span class="p">)</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">subplots</span><span class="p">(</span>
+    <span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mi">7</span><span class="p">,</span> <span class="mf">4.7</span><span class="p">),</span> <span class="n">sharex</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">gridspec_kw</span><span class="o">=</span><span class="p">{</span><span class="s1">'height_ratios'</span><span class="p">:</span> <span class="p">[</span><span class="mi">3</span><span class="p">,</span> <span class="mi">2</span><span class="p">]}</span>
+<span class="p">)</span>
+<span class="k">for</span> <span class="n">ax</span> <span class="ow">in</span> <span class="p">(</span><span class="n">ax_values</span><span class="p">,</span> <span class="n">ax_errors</span><span class="p">):</span>
+    <span class="n">ax</span><span class="o">.</span><span class="n">axvspan</span><span class="p">(</span><span class="mf">8.5</span><span class="p">,</span> <span class="mf">11.7</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="s1">'#0b2447'</span><span class="p">,</span> <span class="n">zorder</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>  <span class="c1"># Predicted steps</span>
+<span class="n">ax_values</span><span class="o">.</span><span class="n">set_xlim</span><span class="p">(</span><span class="mf">0.3</span><span class="p">,</span> <span class="mf">11.7</span><span class="p">)</span>
+
+<span class="c1"># Values: each forecast next to the values it is compared with</span>
+<span class="n">ax_values</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">t_train</span><span class="p">,</span> <span class="n">y_train</span><span class="p">,</span> <span class="n">marker</span><span class="o">=</span><span class="s1">'o'</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="s1">'C0'</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s1">'History'</span><span class="p">)</span>
+<span class="n">ax_values</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span>
+    <span class="n">t_train</span><span class="p">[</span><span class="mi">1</span><span class="p">:],</span> <span class="n">y_train</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">],</span> <span class="n">marker</span><span class="o">=</span><span class="s1">'o'</span><span class="p">,</span> <span class="n">markersize</span><span class="o">=</span><span class="mi">6</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="n">gray</span><span class="p">,</span> <span class="n">linewidth</span><span class="o">=</span><span class="mf">1.5</span><span class="p">,</span>
+    <span class="n">linestyle</span><span class="o">=</span><span class="s1">'--'</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s1">'Naive forecast (previous value)'</span>
+<span class="p">)</span>
+<span class="n">ax_values</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">t_test</span><span class="p">,</span> <span class="n">y_true</span><span class="p">,</span> <span class="n">marker</span><span class="o">=</span><span class="s1">'o'</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="s1">'0.9'</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s1">'True values'</span><span class="p">)</span>
+<span class="n">ax_values</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">t_test</span><span class="p">,</span> <span class="n">y_pred</span><span class="p">,</span> <span class="n">marker</span><span class="o">=</span><span class="s1">'o'</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="s1">'C1'</span><span class="p">,</span> <span class="n">label</span><span class="o">=</span><span class="s1">'Predictions'</span><span class="p">)</span>
+<span class="n">ax_values</span><span class="o">.</span><span class="n">text</span><span class="p">(</span><span class="mf">0.5</span><span class="p">,</span> <span class="mf">25.6</span><span class="p">,</span> <span class="s1">'History'</span><span class="p">,</span> <span class="n">weight</span><span class="o">=</span><span class="s1">'bold'</span><span class="p">,</span> <span class="o">**</span><span class="n">text_style</span><span class="p">)</span>
+<span class="n">ax_values</span><span class="o">.</span><span class="n">text</span><span class="p">(</span><span class="mf">8.65</span><span class="p">,</span> <span class="mf">25.6</span><span class="p">,</span> <span class="s1">'Predicted steps'</span><span class="p">,</span> <span class="n">weight</span><span class="o">=</span><span class="s1">'bold'</span><span class="p">,</span> <span class="o">**</span><span class="n">text_style</span><span class="p">)</span>
+<span class="n">ax_values</span><span class="o">.</span><span class="n">set_ylim</span><span class="p">(</span><span class="mf">8.5</span><span class="p">,</span> <span class="mi">27</span><span class="p">)</span>
+<span class="n">ax_values</span><span class="o">.</span><span class="n">set_yticks</span><span class="p">([</span><span class="mi">10</span><span class="p">,</span> <span class="mi">15</span><span class="p">,</span> <span class="mi">20</span><span class="p">,</span> <span class="mi">25</span><span class="p">])</span>
+<span class="n">ax_values</span><span class="o">.</span><span class="n">legend</span><span class="p">(</span>
+    <span class="n">loc</span><span class="o">=</span><span class="s1">'lower left'</span><span class="p">,</span> <span class="n">bbox_to_anchor</span><span class="o">=</span><span class="p">(</span><span class="o">-</span><span class="mf">0.01</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="n">ncol</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span> <span class="n">frameon</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">fontsize</span><span class="o">=</span><span class="mi">8</span><span class="p">,</span>
+    <span class="n">handlelength</span><span class="o">=</span><span class="mf">1.8</span><span class="p">,</span> <span class="n">columnspacing</span><span class="o">=</span><span class="mf">1.4</span>
+<span class="p">)</span>
+
+<span class="c1"># Errors: distance between each forecast and the values it is compared with</span>
+<span class="n">ax_errors</span><span class="o">.</span><span class="n">bar</span><span class="p">(</span><span class="n">t_train</span><span class="p">[</span><span class="mi">1</span><span class="p">:],</span> <span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">naive_errors</span><span class="p">),</span> <span class="n">width</span><span class="o">=</span><span class="mf">0.45</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="n">gray</span><span class="p">)</span>
+<span class="n">ax_errors</span><span class="o">.</span><span class="n">bar</span><span class="p">(</span><span class="n">t_test</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">errors</span><span class="p">),</span> <span class="n">width</span><span class="o">=</span><span class="mf">0.45</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="s1">'C1'</span><span class="p">)</span>
+<span class="n">ax_errors</span><span class="o">.</span><span class="n">hlines</span><span class="p">(</span><span class="n">mean_naive</span><span class="p">,</span> <span class="mf">1.6</span><span class="p">,</span> <span class="mf">8.4</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="s1">'0.9'</span><span class="p">,</span> <span class="n">linestyle</span><span class="o">=</span><span class="s1">'--'</span><span class="p">,</span> <span class="n">linewidth</span><span class="o">=</span><span class="mf">1.2</span><span class="p">)</span>
+<span class="n">ax_errors</span><span class="o">.</span><span class="n">hlines</span><span class="p">(</span><span class="n">mean_pred</span><span class="p">,</span> <span class="mf">8.6</span><span class="p">,</span> <span class="mf">11.4</span><span class="p">,</span> <span class="n">color</span><span class="o">=</span><span class="s1">'0.9'</span><span class="p">,</span> <span class="n">linestyle</span><span class="o">=</span><span class="s1">'--'</span><span class="p">,</span> <span class="n">linewidth</span><span class="o">=</span><span class="mf">1.2</span><span class="p">)</span>
+<span class="k">for</span> <span class="n">x</span><span class="p">,</span> <span class="n">mean</span> <span class="ow">in</span> <span class="p">[(</span><span class="mf">1.6</span><span class="p">,</span> <span class="n">mean_naive</span><span class="p">),</span> <span class="p">(</span><span class="mf">8.6</span><span class="p">,</span> <span class="n">mean_pred</span><span class="p">)]:</span>
+    <span class="n">ax_errors</span><span class="o">.</span><span class="n">text</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">mean</span> <span class="o">+</span> <span class="mf">0.2</span><span class="p">,</span> <span class="sa">f</span><span class="s1">'mean </span><span class="si">{</span><span class="n">mean</span><span class="si">:</span><span class="s1">.2f</span><span class="si">}</span><span class="s1">'</span><span class="p">,</span> <span class="n">fontsize</span><span class="o">=</span><span class="mi">8</span><span class="p">,</span> <span class="n">weight</span><span class="o">=</span><span class="s1">'bold'</span><span class="p">)</span>
+<span class="n">ax_errors</span><span class="o">.</span><span class="n">text</span><span class="p">(</span>
+    <span class="mf">0.5</span><span class="p">,</span> <span class="mf">5.3</span><span class="p">,</span> <span class="s1">'Error of the naive forecast (distance to the history)'</span><span class="p">,</span> <span class="o">**</span><span class="n">text_style</span>
+<span class="p">)</span>
+<span class="n">ax_errors</span><span class="o">.</span><span class="n">text</span><span class="p">(</span>
+    <span class="mf">8.65</span><span class="p">,</span> <span class="mf">5.3</span><span class="p">,</span> <span class="s1">'Error of the predictions</span><span class="se">\n</span><span class="s1">(distance to the true values)'</span><span class="p">,</span> <span class="n">va</span><span class="o">=</span><span class="s1">'center'</span><span class="p">,</span>
+    <span class="o">**</span><span class="n">text_style</span>
+<span class="p">)</span>
+<span class="n">ax_errors</span><span class="o">.</span><span class="n">set_ylim</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mf">6.2</span><span class="p">)</span>
+<span class="n">ax_errors</span><span class="o">.</span><span class="n">set_yticks</span><span class="p">([</span><span class="mi">0</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">4</span><span class="p">])</span>
+<span class="n">ax_errors</span><span class="o">.</span><span class="n">set_xticks</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">12</span><span class="p">))</span>
+<span class="n">ax_errors</span><span class="o">.</span><span class="n">set_xlabel</span><span class="p">(</span><span class="s1">'Time step'</span><span class="p">,</span> <span class="n">fontsize</span><span class="o">=</span><span class="mi">8</span><span class="p">)</span>
+<span class="n">ax_errors</span><span class="o">.</span><span class="n">set_ylabel</span><span class="p">(</span><span class="s1">'Absolute error'</span><span class="p">,</span> <span class="n">fontsize</span><span class="o">=</span><span class="mi">8</span><span class="p">)</span>
+
+<span class="n">fig</span><span class="o">.</span><span class="n">suptitle</span><span class="p">(</span>
+    <span class="sa">f</span><span class="s1">'MASE = </span><span class="si">{</span><span class="n">mean_pred</span><span class="si">:</span><span class="s1">.2f</span><span class="si">}</span><span class="s1"> / </span><span class="si">{</span><span class="n">mean_naive</span><span class="si">:</span><span class="s1">.2f</span><span class="si">}</span><span class="s1"> = </span><span class="si">{</span><span class="n">mase</span><span class="si">:</span><span class="s1">.2f</span><span class="si">}</span><span class="s1">'</span><span class="p">,</span> <span class="n">x</span><span class="o">=</span><span class="mf">0.075</span><span class="p">,</span> <span class="n">y</span><span class="o">=</span><span class="mf">0.965</span><span class="p">,</span>
+    <span class="n">ha</span><span class="o">=</span><span class="s1">'left'</span><span class="p">,</span> <span class="n">fontsize</span><span class="o">=</span><span class="mi">13</span><span class="p">,</span> <span class="n">weight</span><span class="o">=</span><span class="s1">'bold'</span>
+<span class="p">)</span>
+<span class="n">fig</span><span class="o">.</span><span class="n">tight_layout</span><span class="p">(</span><span class="n">rect</span><span class="o">=</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mf">0.97</span><span class="p">))</span>
+
+<span class="c1"># Image shown at the beginning of the page</span>
+<span class="n">fig</span><span class="o">.</span><span class="n">savefig</span><span class="p">(</span><span class="s1">'../img/mase-rmsse-scaled-error-metrics.png'</span><span class="p">,</span> <span class="n">dpi</span><span class="o">=</span><span class="mi">200</span><span class="p">)</span>
+</pre></div>
+<div class="clipboard-copy-txt" id="cell-3"># Figure: values and forecasts (above) and error of each forecast (below)
+# ==============================================================================
+import matplotlib.pyplot as plt
+from skforecast.plot import set_dark_theme
+
+set_dark_theme(
+    custom_style={
+        'lines.linewidth': 2, 'lines.markersize': 7, 'lines.markeredgewidth': 1.5,
+        'lines.markeredgecolor': '#001633', 'xtick.labelsize': 8, 'ytick.labelsize': 8
+    }
+)
+t_train = np.arange(1, len(y_train) + 1)
+t_test = np.arange(len(y_train) + 1, len(y_train) + len(y_true) + 1)
+mean_naive = np.mean(np.abs(naive_errors))
+mean_pred = np.mean(np.abs(errors))
+gray = '#8492a6'
+text_style = {'fontsize': 8, 'color': '#9aa7b8'}
+
+fig, (ax_values, ax_errors) = plt.subplots(
+    2, 1, figsize=(7, 4.7), sharex=True, gridspec_kw={'height_ratios': [3, 2]}
+)
+for ax in (ax_values, ax_errors):
+    ax.axvspan(8.5, 11.7, color='#0b2447', zorder=0)  # Predicted steps
+ax_values.set_xlim(0.3, 11.7)
+
+# Values: each forecast next to the values it is compared with
+ax_values.plot(t_train, y_train, marker='o', color='C0', label='History')
+ax_values.plot(
+    t_train[1:], y_train[:-1], marker='o', markersize=6, color=gray, linewidth=1.5,
+    linestyle='--', label='Naive forecast (previous value)'
+)
+ax_values.plot(t_test, y_true, marker='o', color='0.9', label='True values')
+ax_values.plot(t_test, y_pred, marker='o', color='C1', label='Predictions')
+ax_values.text(0.5, 25.6, 'History', weight='bold', **text_style)
+ax_values.text(8.65, 25.6, 'Predicted steps', weight='bold', **text_style)
+ax_values.set_ylim(8.5, 27)
+ax_values.set_yticks([10, 15, 20, 25])
+ax_values.legend(
+    loc='lower left', bbox_to_anchor=(-0.01, 1), ncol=4, frameon=False, fontsize=8,
+    handlelength=1.8, columnspacing=1.4
+)
+
+# Errors: distance between each forecast and the values it is compared with
+ax_errors.bar(t_train[1:], np.abs(naive_errors), width=0.45, color=gray)
+ax_errors.bar(t_test, np.abs(errors), width=0.45, color='C1')
+ax_errors.hlines(mean_naive, 1.6, 8.4, color='0.9', linestyle='--', linewidth=1.2)
+ax_errors.hlines(mean_pred, 8.6, 11.4, color='0.9', linestyle='--', linewidth=1.2)
+for x, mean in [(1.6, mean_naive), (8.6, mean_pred)]:
+    ax_errors.text(x, mean + 0.2, f'mean {mean:.2f}', fontsize=8, weight='bold')
+ax_errors.text(
+    0.5, 5.3, 'Error of the naive forecast (distance to the history)', **text_style
+)
+ax_errors.text(
+    8.65, 5.3, 'Error of the predictions\n(distance to the true values)', va='center',
+    **text_style
+)
+ax_errors.set_ylim(0, 6.2)
+ax_errors.set_yticks([0, 2, 4])
+ax_errors.set_xticks(np.arange(1, 12))
+ax_errors.set_xlabel('Time step', fontsize=8)
+ax_errors.set_ylabel('Absolute error', fontsize=8)
+
+fig.suptitle(
+    f'MASE = {mean_pred:.2f} / {mean_naive:.2f} = {mase:.2f}', x=0.075, y=0.965,
+    ha='left', fontsize=13, weight='bold'
+)
+fig.tight_layout(rect=(0, 0, 1, 0.97))
+
+# Image shown at the beginning of the page
+fig.savefig('../img/mase-rmsse-scaled-error-metrics.png', dpi=200)</div>
+</div>
+</div>
+</div>
+</div>
+<div class="jp-Cell-outputWrapper">
+<div class="jp-Collapser jp-OutputCollapser jp-Cell-outputCollapser">
+</div>
+<div class="jp-OutputArea jp-Cell-outputArea">
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedImage jp-OutputArea-output" tabindex="0">
+<img alt="No description has been provided for this image" class="" src="../assets/notebook-images/mase-rmsse-scaled-error-metrics-8824a015530a.png" width="690" height="458" loading="lazy"/>
 </div>
 </div>
 </div>
@@ -7334,18 +7483,18 @@ pd.concat(results).droplevel(1)</div>
 </div>
 </div>
 </div>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=mase-rmsse-14">
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=mase-rmsse-13a">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h2 id="comparing-several-series">Comparing several series<a class="anchor-link" href="#comparing-several-series">¶</a></h2><p>The three series of this example change by different amounts from one day to the next (the output below is the error of their naive forecast), so the same MAE is not equally good in all of them. Their MASE values are comparable, and they can be averaged.</p>
+<h3 id="mase-scaled-with-the-seasonal-naive-forecast">MASE scaled with the seasonal naive forecast<a class="anchor-link" href="#mase-scaled-with-the-seasonal-naive-forecast">¶</a></h3><p>The M4 competition and libraries such as utilsforecast divide by the error of the seasonal naive forecast in the history, $|y_i - y_{i-m}|$ with $m$ the length of the season. To compare with values published with that scale, calculate it with a <a href="../user_guides/backtesting.html#backtesting-with-custom-metric">custom metric</a>, which can be passed together with the metrics requested by name.</p>
 </div>
 </div>
 </div>
 </div><div class="jp-Cell jp-CodeCell jp-Notebook-cell">
-<div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=mase-rmsse-15">
+<div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=mase-rmsse-13b">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7363,13 +7512,165 @@ pd.concat(results).droplevel(1)</div>
 </div>
 </clipboard-copy>
 </div>
+<div class="highlight-ipynb hl-python"><pre><span></span><span class="c1"># MASE scaled with the seasonal naive forecast, as a custom metric</span>
+<span class="c1"># ==============================================================================</span>
+<span class="c1"># `m` is the length of the season (12 in monthly data). Backtesting only passes</span>
+<span class="c1"># `y_true`, `y_pred` and `y_train`, so change its default value for other data.</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">seasonal_mase</span><span class="p">(</span><span class="n">y_true</span><span class="p">,</span> <span class="n">y_pred</span><span class="p">,</span> <span class="n">y_train</span><span class="p">,</span> <span class="n">m</span><span class="o">=</span><span class="mi">12</span><span class="p">):</span>
+    <span class="n">y_train</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">y_train</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+    <span class="n">scale</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">nanmean</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">y_train</span><span class="p">[</span><span class="n">m</span><span class="p">:]</span> <span class="o">-</span> <span class="n">y_train</span><span class="p">[:</span><span class="o">-</span><span class="n">m</span><span class="p">]))</span>
+    <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">y_true</span><span class="p">)</span> <span class="o">-</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">y_pred</span><span class="p">)))</span> <span class="o">/</span> <span class="n">scale</span>
+
+
+<span class="n">results</span> <span class="o">=</span> <span class="p">{}</span>
+<span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">forecaster</span> <span class="ow">in</span> <span class="n">forecasters</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+    <span class="n">results</span><span class="p">[</span><span class="n">name</span><span class="p">],</span> <span class="n">predictions</span> <span class="o">=</span> <span class="n">backtesting_forecaster</span><span class="p">(</span>
+                                     <span class="n">forecaster</span>    <span class="o">=</span> <span class="n">forecaster</span><span class="p">,</span>
+                                     <span class="n">y</span>             <span class="o">=</span> <span class="n">y</span><span class="p">,</span>
+                                     <span class="n">cv</span>            <span class="o">=</span> <span class="n">cv</span><span class="p">,</span>
+                                     <span class="n">metric</span>        <span class="o">=</span> <span class="p">[</span><span class="s1">'mean_absolute_scaled_error'</span><span class="p">,</span> <span class="n">seasonal_mase</span><span class="p">],</span>
+                                     <span class="n">show_progress</span> <span class="o">=</span> <span class="kc">False</span>
+                                 <span class="p">)</span>
+
+<span class="n">pd</span><span class="o">.</span><span class="n">concat</span><span class="p">(</span><span class="n">results</span><span class="p">)</span><span class="o">.</span><span class="n">droplevel</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
+</pre></div>
+<div class="clipboard-copy-txt" id="cell-7"># MASE scaled with the seasonal naive forecast, as a custom metric
+# ==============================================================================
+# `m` is the length of the season (12 in monthly data). Backtesting only passes
+# `y_true`, `y_pred` and `y_train`, so change its default value for other data.
+def seasonal_mase(y_true, y_pred, y_train, m=12):
+    y_train = np.asarray(y_train, dtype=float)
+    scale = np.nanmean(np.abs(y_train[m:] - y_train[:-m]))
+    return np.mean(np.abs(np.asarray(y_true) - np.asarray(y_pred))) / scale
+
+
+results = {}
+for name, forecaster in forecasters.items():
+    results[name], predictions = backtesting_forecaster(
+                                     forecaster    = forecaster,
+                                     y             = y,
+                                     cv            = cv,
+                                     metric        = ['mean_absolute_scaled_error', seasonal_mase],
+                                     show_progress = False
+                                 )
+
+pd.concat(results).droplevel(1)</div>
+</div>
+</div>
+</div>
+</div>
+<div class="jp-Cell-outputWrapper">
+<div class="jp-Collapser jp-OutputCollapser jp-Cell-outputCollapser">
+</div>
+<div class="jp-OutputArea jp-Cell-outputArea">
+<div class="jp-OutputArea-child jp-OutputArea-executeResult">
+<div class="jp-OutputPrompt jp-OutputArea-prompt">Out[7]:</div>
+<div class="jp-RenderedHTMLCommon jp-RenderedHTML jp-OutputArea-output jp-OutputArea-executeResult" data-mime-type="text/html" tabindex="0">
+<div>
+<style scoped="">
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+<thead>
+<tr style="text-align: right;">
+<th></th>
+<th>mean_absolute_scaled_error</th>
+<th>seasonal_mase</th>
+<th>n_evaluated</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th>LightGBM</th>
+<td>0.641172</td>
+<td>1.024536</td>
+<td>36</td>
+</tr>
+<tr>
+<th>Seasonal naive</th>
+<td>0.704202</td>
+<td>1.127558</td>
+<td>36</td>
+</tr>
+<tr>
+<th>Naive</th>
+<td>2.124495</td>
+<td>3.390356</td>
+<td>36</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=mase-rmsse-13c">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
+</div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
+<p><code>seasonal_mase</code> divides the MAE of every forecaster by the same number, so it ranks the forecasters of a series as the MAE does. Only the level changes:</p>
+<ul>
+<li><p>The seasonal naive forecast goes from 0.70 to 1.13, not to 1. The scale is its error in the history, and in the three years of the backtesting its errors are 13% larger.</p>
+</li>
+<li><p>The LightGBM model obtains 1.02. As with the naive scale, the reference is the baseline in the same folds, not 1: the model is still about 9% better than the seasonal naive forecast.</p>
+</li>
+</ul>
+<p>A custom metric receives in <code>y_train</code> the observations before the first fold, so it uses a single scale, whereas the metrics of skforecast calculate the scale again in each fold.</p>
+</div>
+</div>
+</div>
+</div>
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=mase-rmsse-14">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
+</div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
+<h2 id="comparing-several-series">Comparing several series<a class="anchor-link" href="#comparing-several-series">¶</a></h2><p>The three series of this example change by different amounts from one day to the next (the output below is the error of their naive forecast), so the same MAE is not equally good in all of them. Their MASE values are comparable, and they can be averaged.</p>
+</div>
+</div>
+</div>
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell">
+<div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=mase-rmsse-15">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea">
+<div class="jp-InputPrompt jp-InputArea-prompt">In [8]:</div><div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
+<div class="CodeMirror cm-s-jupyter">
+<div class="zeroclipboard-container">
+<clipboard-copy ,="" aria-label="Copy to Clipboard" for="cell-8">
+<div>
+<span class="notice" hidden="">Copied!</span>
+<svg aria-hidden="true" class="clipboard-copy-icon" data-view-component="true" height="20" version="1.1" viewbox="0 0 16 16" width="20">
+<path d="M0 6.75C0 5.784.784 5 1.75 5h1.5a.75.75 0 010 1.5h-1.5a.25.25 0 00-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 00.25-.25v-1.5a.75.75 0 011.5 0v1.5A1.75 1.75 0 019.25 16h-7.5A1.75 1.75 0 010 14.25v-7.5z" fill="currentColor" fill-rule="evenodd"></path>
+<path d="M5 1.75C5 .784 5.784 0 6.75 0h7.5C15.216 0 16 .784 16 1.75v7.5A1.75 1.75 0 0114.25 11h-7.5A1.75 1.75 0 015 9.25v-7.5zm1.75-.25a.25.25 0 00-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 00.25-.25v-7.5a.25.25 0 00-.25-.25h-7.5z" fill="currentColor" fill-rule="evenodd"></path>
+</svg>
+</div>
+</clipboard-copy>
+</div>
 <div class="highlight-ipynb hl-python"><pre><span></span><span class="c1"># Data: daily sales of three items and error of their naive forecast</span>
 <span class="c1"># ==============================================================================</span>
 <span class="n">data_items</span> <span class="o">=</span> <span class="n">fetch_dataset</span><span class="p">(</span><span class="n">name</span><span class="o">=</span><span class="s1">'items_sales'</span><span class="p">,</span> <span class="n">verbose</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
 <span class="n">series</span> <span class="o">=</span> <span class="p">{</span><span class="n">item</span><span class="p">:</span> <span class="n">data_items</span><span class="p">[</span><span class="n">item</span><span class="p">]</span> <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">data_items</span><span class="o">.</span><span class="n">columns</span><span class="p">}</span>
 <span class="n">data_items</span><span class="o">.</span><span class="n">diff</span><span class="p">()</span><span class="o">.</span><span class="n">abs</span><span class="p">()</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span>
 </pre></div>
-<div class="clipboard-copy-txt" id="cell-7"># Data: daily sales of three items and error of their naive forecast
+<div class="clipboard-copy-txt" id="cell-8"># Data: daily sales of three items and error of their naive forecast
 # ==============================================================================
 data_items = fetch_dataset(name='items_sales', verbose=False)
 series = {item: data_items[item] for item in data_items.columns}
@@ -7383,7 +7684,7 @@ data_items.diff().abs().mean()</div>
 </div>
 <div class="jp-OutputArea jp-Cell-outputArea">
 <div class="jp-OutputArea-child jp-OutputArea-executeResult">
-<div class="jp-OutputPrompt jp-OutputArea-prompt">Out[7]:</div>
+<div class="jp-OutputPrompt jp-OutputArea-prompt">Out[8]:</div>
 <div class="jp-RenderedText jp-OutputArea-output jp-OutputArea-executeResult" data-mime-type="text/plain" tabindex="0">
 <pre>item_1    1.514053
 item_2    2.387923
@@ -7400,10 +7701,10 @@ dtype: float64</pre>
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
 <div class="jp-InputArea jp-Cell-inputArea">
-<div class="jp-InputPrompt jp-InputArea-prompt">In [8]:</div><div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
+<div class="jp-InputPrompt jp-InputArea-prompt">In [9]:</div><div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="CodeMirror cm-s-jupyter">
 <div class="zeroclipboard-container">
-<clipboard-copy ,="" aria-label="Copy to Clipboard" for="cell-8">
+<clipboard-copy ,="" aria-label="Copy to Clipboard" for="cell-9">
 <div>
 <span class="notice" hidden="">Copied!</span>
 <svg aria-hidden="true" class="clipboard-copy-icon" data-view-component="true" height="20" version="1.1" viewbox="0 0 16 16" width="20">
@@ -7432,7 +7733,7 @@ dtype: float64</pre>
                               <span class="p">)</span>
 <span class="n">metrics_levels</span>
 </pre></div>
-<div class="clipboard-copy-txt" id="cell-8"># Backtesting of a global model: metrics by series and aggregated
+<div class="clipboard-copy-txt" id="cell-9"># Backtesting of a global model: metrics by series and aggregated
 # ==============================================================================
 forecaster = ForecasterRecursiveMultiSeries(
                  estimator = LGBMRegressor(random_state=123, verbose=-1),
@@ -7459,7 +7760,7 @@ metrics_levels</div>
 </div>
 <div class="jp-OutputArea jp-Cell-outputArea">
 <div class="jp-OutputArea-child jp-OutputArea-executeResult">
-<div class="jp-OutputPrompt jp-OutputArea-prompt">Out[8]:</div>
+<div class="jp-OutputPrompt jp-OutputArea-prompt">Out[9]:</div>
 <div class="jp-RenderedHTMLCommon jp-RenderedHTML jp-OutputArea-output jp-OutputArea-executeResult" data-mime-type="text/html" tabindex="0">
 <div>
 <style scoped="">
@@ -7628,6 +7929,8 @@ metrics_levels</div>
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
 <h2 id="references">References<a class="anchor-link" href="#references">¶</a></h2><ul>
 <li><p>Hyndman, R. J., &amp; Koehler, A. B. (2006). Another look at measures of forecast accuracy. International Journal of Forecasting, 22(4), 679-688. <a href="https://doi.org/10.1016/j.ijforecast.2006.03.001">https://doi.org/10.1016/j.ijforecast.2006.03.001</a></p>
+</li>
+<li><p>Makridakis, S., Spiliotis, E., &amp; Assimakopoulos, V. (2020). The M4 Competition: 100,000 time series and 61 forecasting methods. International Journal of Forecasting, 36(1), 54-74. <a href="https://doi.org/10.1016/j.ijforecast.2019.04.014">https://doi.org/10.1016/j.ijforecast.2019.04.014</a></p>
 </li>
 <li><p>Hyndman, R. J., &amp; Athanasopoulos, G. (2021). Forecasting: principles and practice (3rd ed.), section 5.8, Evaluating point forecast accuracy. <a href="https://otexts.com/fpp3/accuracy.html">https://otexts.com/fpp3/accuracy.html</a></p>
 </li>

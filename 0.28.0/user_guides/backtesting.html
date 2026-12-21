@@ -6853,20 +6853,20 @@ span.linenos.special { color: #000000; background-color: #ffffc0; padding-left: 
 <p>In backtesting, the point from which forecasts are made (the forecast origin) moves forward in time, which is why it is also known as rolling origin evaluation, time series cross-validation or walk-forward validation. The strategies below differ in whether, and how, the model is retrained as the origin advances.</p>
 <h2 id="backtesting-without-refit">Backtesting without refit<a class="anchor-link" href="#backtesting-without-refit">¶</a></h2><p>Backtesting without refit is a strategy where the <strong>model is trained only once</strong> and used sequentially without updating it, following the temporal order of the data. This approach is advantageous as it is much faster than other methods that require retraining the model each time. However, the model may lose its predictive power over time as it does not incorporate the latest information available.</p>
 <figure class="skf-figure">
-<img alt="Animation of backtesting without refit: the model is trained once and the test window moves forward fold by fold" height="480" loading="lazy" src="../img/time-series-backtesting-forecasting-no-refit.gif" style="width: 650px;" width="1080"/>
+<img alt="Animation of backtesting without refit: the model is trained once and the test window moves forward fold by fold" height="480" loading="lazy" src="../img/time-series-backtesting-forecasting-no-refit.gif" style="width: 650px; height: auto;" width="1080"/>
 <figcaption>Backtesting without refit</figcaption>
 </figure>
 <p><em>Note: The argument needed to achieve this configuration is <code>refit=False</code>.</em></p>
 <h2 id="backtesting-with-refit-and-increasing-training-size">Backtesting with refit and increasing training size<a class="anchor-link" href="#backtesting-with-refit-and-increasing-training-size">¶</a></h2><p>In this strategy, the <strong>model is trained before making predictions each time</strong>, and all available data up to that point is used in the training process. This differs from standard cross-validation, where the data is randomly distributed between training and validation sets.</p>
 <p>The training set grows with each fold while the temporal order of the data is preserved. This scheme is also known as backtesting with an expanding window.</p>
 <figure class="skf-figure">
-<img alt="Animation of backtesting with refit and an expanding training window" height="480" loading="lazy" src="../img/time-series-backtesting-forecasting-with-refit.gif" style="width: 650px;" width="1080"/>
+<img alt="Animation of backtesting with refit and an expanding training window" height="480" loading="lazy" src="../img/time-series-backtesting-forecasting-with-refit.gif" style="width: 650px; height: auto;" width="1080"/>
 <figcaption>Backtesting with refit and increasing training size (expanding window)</figcaption>
 </figure>
 <p><em>Note: The arguments needed to achieve this configuration are <code>refit=True</code> and <code>fixed_train_size=False</code>.</em></p>
 <h2 id="backtesting-with-refit-and-fixed-training-size">Backtesting with refit and fixed training size<a class="anchor-link" href="#backtesting-with-refit-and-fixed-training-size">¶</a></h2><p>In this approach, the <strong>model is trained with a fixed-size window of the most recent observations</strong>, which moves forward with each fold (rolling or sliding window). It is useful when old data is no longer representative of the series, and it keeps the cost of each training constant.</p>
 <figure class="skf-figure">
-<img alt="Animation of backtesting with refit and a fixed-size training window that slides forward" height="480" loading="lazy" src="../img/time-series-backtesting-forecasting-refit-fixed-train-size.gif" style="width: 650px;" width="1080"/>
+<img alt="Animation of backtesting with refit and a fixed-size training window that slides forward" height="480" loading="lazy" src="../img/time-series-backtesting-forecasting-refit-fixed-train-size.gif" style="width: 650px; height: auto;" width="1080"/>
 <figcaption>Backtesting with refit and fixed training size (rolling origin)</figcaption>
 </figure>
 <p><em>Note: The arguments needed to achieve this configuration are <code>refit=True</code> and <code>fixed_train_size=True</code>.</em></p>
@@ -6880,20 +6880,20 @@ span.linenos.special { color: #000000; background-color: #ffffc0; padding-left: 
 <p>This strategy usually achieves a good balance between the computational cost of retraining and avoiding model degradation.</p>
 </div>
 <figure class="skf-figure">
-<img alt="Animation of backtesting with intermittent refit: the model is retrained every four folds" height="480" loading="lazy" src="../img/time-series-backtesting-forecasting-intermittent-refit.gif" style="width: 650px;" width="1080"/>
+<img alt="Animation of backtesting with intermittent refit: the model is retrained every four folds" height="480" loading="lazy" src="../img/time-series-backtesting-forecasting-intermittent-refit.gif" style="width: 650px; height: auto;" width="1080"/>
 <figcaption>Backtesting with intermittent refit</figcaption>
 </figure>
 <p><em>Note: The argument needed to achieve this configuration is <code>refit=n</code>, where $n$ is an integer. This configuration also allows the use of <code>fixed_train_size</code>.</em></p>
 <h2 id="backtesting-including-gap">Backtesting including gap<a class="anchor-link" href="#backtesting-including-gap">¶</a></h2><p>This approach introduces a <strong>time gap between the training and test sets</strong>, replicating a scenario where predictions cannot be made immediately after the end of the training data.</p>
 <p>For example, consider the goal of predicting the 24 hours of day D+1, but the predictions need to be made at 11:00 to allow sufficient flexibility. At 11:00 on day D, the task is to forecast hours [12 - 23] of the same day and hours [0 - 23] of day D+1. Thus, a total of 36 hours into the future must be predicted, with only the last 24 hours to be stored (<code>steps=24</code>, <code>gap=12</code>).</p>
 <figure class="skf-figure">
-<img alt="Animation of backtesting with a gap between the end of the training set and the start of the test set" height="480" loading="lazy" src="../img/time-series-backtesting-forecasting-with-gap.gif" style="width: 650px;" width="1080"/>
+<img alt="Animation of backtesting with a gap between the end of the training set and the start of the test set" height="480" loading="lazy" src="../img/time-series-backtesting-forecasting-with-gap.gif" style="width: 650px; height: auto;" width="1080"/>
 <figcaption>Backtesting with refit and gap</figcaption>
 </figure>
 <p><em>Note: After setting the desired values for <code>refit</code> and <code>fixed_train_size</code>, the argument needed to achieve this configuration is <code>gap=n</code>, where $n$ is an integer.</em></p>
 <h2 id="backtesting-with-fold-stride">Backtesting with fold stride<a class="anchor-link" href="#backtesting-with-fold-stride">¶</a></h2><p>This method involves <strong>controlling how far the test set moves forward between folds</strong>. For example, you might want to forecast the next 30 days but generate a new forecast every 7 days. In this setup, each test window is 30 days long (<code>steps=30</code>), while the stride between folds is one week (<code>fold_stride=7</code>). This means forecasts overlap, and the same observations are predicted multiple times, which provides a richer view of model consistency and stability across different forecast origins.</p>
 <figure class="skf-figure">
-<img alt="Animation of backtesting with fold stride: the test windows overlap because the stride is shorter than the forecast horizon" height="480" loading="lazy" src="../img/time-series-backtesting-forecasting-fold-stride.gif" style="width: 650px;" width="1080"/>
+<img alt="Animation of backtesting with fold stride: the test windows overlap because the stride is shorter than the forecast horizon" height="480" loading="lazy" src="../img/time-series-backtesting-forecasting-fold-stride.gif" style="width: 650px; height: auto;" width="1080"/>
 <figcaption>Backtesting with fold stride</figcaption>
 </figure>
 <p><em>Note: The argument needed to achieve this configuration is <code>fold_stride=n</code>, where $n$ is an integer.</em></p>
