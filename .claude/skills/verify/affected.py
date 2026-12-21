@@ -92,6 +92,10 @@ CHECKS = {
     "harness": f"python -m pytest {HARNESS_TESTS} -q -p no:cacheprovider",
     "docs": "python tools/docs/hooks/page_meta.py",
     "docs_runner": "python -m pytest tools/docs/execute_notebooks -q -p no:cacheprovider",
+    "docs_links": (
+        "python -m pytest tools/docs/test_check_published_links.py -q "
+        "-p no:cacheprovider"
+    ),
     "foundation_catalog": "python tools/docs/hooks/foundation_catalog.py",
     "foundation_benchmark": "python tools/docs/hooks/foundation_benchmark.py",
 }
@@ -213,6 +217,8 @@ def classify(path):
         return "docs_hooks"
     if path.startswith("tools/docs/execute_notebooks/"):
         return "docs_runner"
+    if path.endswith("check_published_links.py") and path.startswith("tools/docs/"):
+        return "docs_links"
     if path.startswith("tools/foundation_compat/"):
         return "foundation_compat"
     if path == "pyproject.toml":
@@ -406,6 +412,8 @@ def build_plan(files, root, base=None):
         checks.append(CHECKS["docs"])
     if "docs_runner" in by_category:
         checks.append(CHECKS["docs_runner"])
+    if "docs_links" in by_category:
+        checks.append(CHECKS["docs_links"])
     if any(p.startswith(CATALOG_SOURCES) for p in files):
         checks.append(CHECKS["foundation_catalog"])
     if any(p.startswith(BENCHMARK_SOURCES) for p in files):
