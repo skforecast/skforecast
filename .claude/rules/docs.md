@@ -38,6 +38,16 @@ Googlebot only reads the first 2 MB of the HTML of a page; the text after that p
 - Say each thing once; link to the API reference or another section instead of repeating parameter descriptions. Prefer a short sentence to an admonition, and a few takeaways and links to long lists.
 - Overview and introduction pages are even lighter: explain the idea at the level of the concept, name the most flexible option and link to the detailed guide. Do not add capability matrices or every exception.
 
+## Put the answer first
+
+Learned when the foundation model pages were rewritten (guide, catalog and benchmark):
+
+- One page answers one question (how to use it, what exists, which one is better and at what cost). When a guide answers several, split it or link to the page that answers the others.
+- The conclusion goes before the method: the main figure or table at the top, the findings by the situation of the reader ("Your data...") with a link to each section, and how it was measured after them. If the code of the figure is at the end of a notebook, that cell saves it in `docs/img/` and the first cell shows it (`<figure class="skf-figure">`, with alt text, real size and `height: auto` in its style: VS Code and other notebook viewers do not add it, and stretch the image).
+- A few datasets show why a model does well or badly, they do not rank models: do not write "the best model" from them. Link to the studies with many datasets ("How we tested" in `quick-start/choose-a-forecaster.md`, `foundation-models-benchmark.md`) and put the caveat next to the claim, not at the end of the page.
+- One error metric across the page; other figures (time, coverage) only where they are the point.
+- Lists, counts and results copied by hand from another page or from the code go stale: link to their source or generate them.
+
 ## Foundation models before RNN
 
 `ForecasterFoundation` carries more weight than `ForecasterRnn` wherever both appear (docs, READMEs, skills, `llms-base.txt`):
