@@ -155,6 +155,7 @@ Filters: a bar joined to the table, with chips that look like buttons
 
 .md-typeset .skf-fm-chip input:focus-visible + span,
 .md-typeset .skf-fm-clear:focus-visible,
+.md-typeset .skf-fm-id:focus-visible,
 .md-typeset .skf-fm-picker select:focus-visible,
 .md-typeset .skf-fm a:focus-visible {
   outline: 2px solid var(--orange);
@@ -390,7 +391,79 @@ Model shown: a picker joined to the section of the model
   margin-top: 1rem;
 }
 
+/* The model_id of the checkpoints: a panel above the script that uses them,
+   with a button per model_id that copies it */
+.md-typeset .skf-fm-ids {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.4rem 0.8rem;
+  margin: 1em 0;
+  padding: 0.6rem 0.8rem 0.7rem;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--orange);
+  border-radius: 8px;
+  background: var(--panel);
+  font-size: 0.7rem;
+}
+
+.md-typeset .skf-fm-ids code {
+  padding: 0;
+  background: none;
+  color: inherit;
+}
+
+.md-typeset .skf-fm-hint {
+  color: var(--ink-2);
+}
+
+.md-typeset .skf-fm-id-list {
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.md-typeset .skf-fm-id {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 1.6rem;
+  max-width: 100%;
+  padding: 0.1rem 0.6rem;
+  border: 1px solid var(--control);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 0.75rem;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.12s, border-color 0.12s;
+}
+
+.md-typeset .skf-fm-id code {
+  font-size: inherit;
+  overflow-wrap: anywhere;
+}
+
+/* Same icon as the copy button of the code blocks */
+.md-typeset .skf-fm-id::after {
+  content: "";
+  flex: none;
+  width: 0.8rem;
+  height: 0.8rem;
+  background: var(--ink-2);
+  -webkit-mask: var(--md-clipboard-icon) center / contain no-repeat;
+  mask: var(--md-clipboard-icon) center / contain no-repeat;
+}
+
+.md-typeset .skf-fm-id:hover {
+  border-color: var(--orange);
+  background: var(--orange-soft);
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .md-typeset .skf-fm-id,
   .md-typeset .skf-fm-chip span {
     transition: none;
   }

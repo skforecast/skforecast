@@ -6772,7 +6772,7 @@ span.linenos.special { color: #000000; background-color: #ffffc0; padding-left: 
 <p><strong>Zero-Shot Prediction</strong></p>
 <p>Machine learning models require a training phase. You must fit the model on your historical target data so the algorithm can learn the optimal weights and parameters for your specific time series. Foundation models, however, are capable of zero-shot inference. Because their highly generalized weights are already frozen from the massive pre-training phase, they can generate accurate forecasts on your data immediately, leveraging their pre-existing latent representations rather than learning your dataset from scratch.</p>
 <p><strong>The Role of the <code>fit</code> Method</strong></p>
-<p>Machine learning models must be trained: calling <code>.fit()</code> optimizes the model's internal parameters by minimizing a loss function on your historical data. Foundation models, by contrast, arrive pre-trained: their weights are fixed and are never updated. Calling <code>.fit()</code> on a foundation model is not a training step; it simply stores the historical context (observations, frequency, and any scaling factors) needed at inference time. In some implementations, calling <code>.fit()</code> is entirely optional before prediction.</p>
+<p>Machine learning models must be trained: calling <code>.fit()</code> optimizes the model's internal parameters by minimizing a loss function on your historical data. Foundation models, by contrast, arrive pre-trained: their weights are fixed and are never updated. Calling <code>.fit()</code> on a foundation model is not a training step; it simply stores the historical context (the last observations of the series and of the exogenous variables) needed at inference time. In some implementations, calling <code>.fit()</code> is entirely optional before prediction.</p>
 <p><strong>Context Window vs. Engineered Lags</strong></p>
 <p>Machine learning models rely on explicitly engineered features; they require creating a tabular dataset where past values are used as columns to predict the target (see <a href="../introduction-forecasting/introduction-forecasting.html#machine-learning-for-forecasting">Machine learning for forecasting</a> in the introduction to forecasting). Foundation models rely on a <strong>context window</strong>. You pass a raw, sequential chunk of recent historical data (e.g., the last 512 observations) directly into the model at inference time. The attention mechanism inside the model automatically decides which past data points are most relevant.</p>
 </div>
@@ -6845,8 +6845,8 @@ span.linenos.special { color: #000000; background-color: #ffffc0; padding-left: 
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
 <h2 id="impact-of-the-context-length">Impact of the context length<a class="anchor-link" href="#impact-of-the-context-length">¶</a></h2><p>Because foundation forecasting models are highly generalized, they lack intrinsic knowledge of your specific dataset. To compensate, they rely on a <strong>context window</strong>, a specific period of recent historical data, to adapt to your unique scenario at inference time. This context acts as the model's short-term memory, allowing it to calculate the current trajectory of your data and identify whether the series is trending upward, accelerating, or flattening out.</p>
-<p>The length of this context window is critical for capturing seasonality and recurring events. To accurately predict a pattern, such as a weekly sales spike or a yearly cycle, the model must actually observe that pattern within the provided history. For instance, if your data has a 365-day seasonality, providing 400 days of context allows the model to recognize and project the cycle, whereas a 30-day window would cause the model to miss the pattern entirely, resulting in a flat or inaccurate forecast.</p>
-<p>However, increasing the context length to improve accuracy introduces a significant <strong>computational trade-off</strong>. Most foundation models are built on Transformer architectures, where the cost of the attention mechanism grows quadratically ($O(N^2)$) with the length of the input sequence. Many models reduce it by grouping the observations into patches, but a longer context still takes more time and memory, often for a small gain in accuracy.</p>
+<p>The length of this context window is critical for capturing seasonality and recurring events. To accurately predict a pattern, such as a weekly sales spike or a yearly cycle, the model must actually observe that pattern within the provided history. For instance, if your data has a 365-day seasonality, providing 400 days of context allows the model to recognize and project the cycle, whereas with a 30-day window the model cannot see it and loses accuracy, although it can still use shorter patterns, such as the weekly one.</p>
+<p>However, increasing the context length to improve accuracy introduces a significant <strong>computational trade-off</strong>. Most foundation models are built on Transformer architectures, where the cost of the attention mechanism grows quadratically ($O(N^2)$) with the length of the input sequence. Many models reduce it by grouping the observations into patches, but a longer context usually takes more time and memory, often for a small gain in accuracy, unless it lets the model see a seasonality that a shorter one does not cover.</p>
 <p>Ultimately, effectively utilizing foundation models requires carefully evaluating this trade-off. The best practice is to analyze the context size and select the <strong>shortest possible window that still achieves high predictive performance</strong>. Striking this balance ensures accurate, pattern-aware forecasts while preventing the unnecessary waste of computational resources.</p>
 </div>
 </div>
@@ -6859,8 +6859,8 @@ span.linenos.special { color: #000000; background-color: #ffffc0; padding-left: 
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
 <figure class="skf-figure">
-<img alt="Two line charts of Chronos-3, TimesFM 3.0 and TimeH2O with contexts of 250, 1,000 and 4,000 observations. In the three models the error drops from 250 to 1,000 observations and much less from 1,000 to 4,000. The time per forecast is higher with 4,000 observations than with 250, above all in TimeH2O" height="640" loading="lazy" src="../img/error_and_time_vs_context_length.png" style="width: 800px; height: auto; max-width: 100%; padding: 0; background: none;" width="1600"/>
-<figcaption>Error and time per forecast of three models with different context lengths. Hourly electricity demand, forecasts of 24 hours in four months of 2014, on CPU.</figcaption>
+<img alt="Left, line chart of the error of Chronos-3, TimesFM 3.0 and TimeH2O with contexts from 250 to 15,000 hours, as a percentage of that with 250 hours: it falls to 76 to 81 percent with 1,000 hours and to 70 to 72 percent with 7,000. With 10,000 hours, over a year, it falls to 64 percent in Chronos-3 and TimesFM 3.0, and stays at 70 percent in TimeH2O. Right, bar chart of the prediction time of Chronos-3: 0.13 seconds with 250 hours, 0.31 with 1,000 and with 4,000, 0.74 with 10,000 and 1.10 with 15,000" height="640" loading="lazy" src="../img/error_and_time_vs_context_length.png" style="width: 800px; height: auto; max-width: 100%; padding: 0; background: none;" width="1600"/>
+<figcaption>The error falls quickly at first, then slows down, and in two of the three models it drops again when the context covers a whole year. Hourly electricity demand in four months of 2014. The prediction time is that of one forecast of 24 hours, on CPU.</figcaption>
 </figure>
 </div>
 </div>
@@ -7926,7 +7926,7 @@ forecaster = ForecasterFoundation(estimator=estimator)</div>
 While <code>.fit()</code> is used here to store the historical context and metadata, it is not strictly required. Foundation models can generate forecasts by passing the context directly to <code>.predict()</code> via the <code>context</code> parameter. However, calling <code>.fit()</code> first simplifies subsequent calls to <code>.predict()</code>, <code>.predict_interval()</code>, and <code>.predict_quantiles()</code>.
 </p>
 <p>
-To forecast again when new data arrive, pass the recent history in <code>context</code>: there is no need to call <code>.fit()</code> again. Create the forecaster once and reuse it, since the first prediction loads the model. See <a href="../user_guides/forecaster-in-production.html">Using forecaster models in production</a>.
+To forecast again when new data arrive, pass the recent history in <code>context</code>: there is no need to call <code>.fit()</code> again. Create the forecaster once and reuse it, since the first prediction downloads the weights (only once, they stay in a local cache) and loads the model. See <a href="../user_guides/forecaster-in-production.html">Using forecaster models in production</a>.
 </p>
 </div>
 </div>
@@ -7978,7 +7978,7 @@ forecaster</div>
 <div class="jp-OutputPrompt jp-OutputArea-prompt">Out[6]:</div>
 <div class="jp-RenderedHTMLCommon jp-RenderedHTML jp-OutputArea-output jp-OutputArea-executeResult" data-mime-type="text/html" tabindex="0">
 <style>
-        .container-36096be71ded4983aa447dc35a29f533 {
+        .container-3182eb72676c41eab6ffbada59ec18ca {
             font-family: 'Arial', sans-serif;
             font-size: 0.9em;
             color: #333333;
@@ -7989,7 +7989,7 @@ forecaster</div>
             max-width: 600px;
             #margin: auto;
         }
-        .container-36096be71ded4983aa447dc35a29f533 h2 {
+        .container-3182eb72676c41eab6ffbada59ec18ca h2 {
             font-size: 1.5em;
             color: #222222;
             border-bottom: 2px solid #ddd;
@@ -7997,11 +7997,11 @@ forecaster</div>
             margin-bottom: 15px;
             margin-top: 5px;
         }
-        .container-36096be71ded4983aa447dc35a29f533 details {
+        .container-3182eb72676c41eab6ffbada59ec18ca details {
             margin: 10px 0;
             border-color: #b3dbfd;
         }
-        .container-36096be71ded4983aa447dc35a29f533 summary {
+        .container-3182eb72676c41eab6ffbada59ec18ca summary {
             font-weight: bold;
             font-size: 1.1em;
             color: #000000;
@@ -8011,38 +8011,38 @@ forecaster</div>
             padding: 5px;
             border-radius: 5px;
         }
-        .container-36096be71ded4983aa447dc35a29f533 summary:hover {
+        .container-3182eb72676c41eab6ffbada59ec18ca summary:hover {
             color: #000000;
             background-color: #e0e0e0;
         }
-        .container-36096be71ded4983aa447dc35a29f533 ul {
+        .container-3182eb72676c41eab6ffbada59ec18ca ul {
             font-family: 'Courier New', monospace;
             list-style-type: none;
             padding-left: 20px;
             margin: 10px 0;
             line-height: normal;
         }
-        .container-36096be71ded4983aa447dc35a29f533 li {
+        .container-3182eb72676c41eab6ffbada59ec18ca li {
             margin: 5px 0;
             font-family: 'Courier New', monospace;
         }
-        .container-36096be71ded4983aa447dc35a29f533 li strong {
+        .container-3182eb72676c41eab6ffbada59ec18ca li strong {
             font-weight: bold;
             color: #444444;
         }
-        .container-36096be71ded4983aa447dc35a29f533 li::before {
+        .container-3182eb72676c41eab6ffbada59ec18ca li::before {
             content: "- ";
             color: #666666;
         }
-        .container-36096be71ded4983aa447dc35a29f533 a {
+        .container-3182eb72676c41eab6ffbada59ec18ca a {
             color: #001633;
             text-decoration: none;
         }
-        .container-36096be71ded4983aa447dc35a29f533 a:hover {
+        .container-3182eb72676c41eab6ffbada59ec18ca a:hover {
             color: #359ccb; 
         }
     </style>
-<div class="container-36096be71ded4983aa447dc35a29f533">
+<div class="container-3182eb72676c41eab6ffbada59ec18ca">
 <p style="font-size: 1.5em; font-weight: bold; margin-block-start: 0.83em; margin-block-end: 0.83em;">ForecasterFoundation</p>
 <details open="">
 <summary>General Information</summary>
@@ -8052,8 +8052,8 @@ forecaster</div>
 <li><strong>Window size:</strong> 500</li>
 <li><strong>Series names:</strong> Demand</li>
 <li><strong>Exogenous included:</strong> True</li>
-<li><strong>Creation date:</strong> 2026-12-16 17:20:33</li>
-<li><strong>Last fit date:</strong> 2026-12-16 17:20:33</li>
+<li><strong>Creation date:</strong> 2026-12-22 11:55:22</li>
+<li><strong>Last fit date:</strong> 2026-12-22 11:55:23</li>
 <li><strong>Skforecast version:</strong> 0.28.0</li>
 <li><strong>Python version:</strong> 3.14.3</li>
 <li><strong>Forecaster id:</strong> None</li>
@@ -8149,7 +8149,7 @@ predictions.head(3)</div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedHTMLCommon jp-RenderedHTML jp-OutputArea-output" data-mime-type="text/html" tabindex="0">
-<div style="display:flex;align-items:center;gap:0.6em;margin:0.15em 0"><span>Loading weights: 100%</span><span style="flex:0 1 18em;height:1em;background:rgba(128,128,128,0.25);border-radius:2px;overflow:hidden"><span style="display:block;width:100%;height:100%;background:#388e3c"></span></span><span>304/304 [00:00&lt;00:00, 3391.87it/s]</span></div>
+<div style="display:flex;align-items:center;gap:0.6em;margin:0.15em 0"><span>Loading weights: 100%</span><span style="flex:0 1 18em;height:1em;background:rgba(128,128,128,0.25);border-radius:2px;overflow:hidden"><span style="display:block;width:100%;height:100%;background:#388e3c"></span></span><span>304/304 [00:00&lt;00:00, 1339.25it/s]</span></div>
 </div>
 </div>
 <div class="jp-OutputArea-child jp-OutputArea-executeResult">
@@ -8396,7 +8396,7 @@ backtest_predictions.head(4)</div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedHTMLCommon jp-RenderedHTML jp-OutputArea-output" data-mime-type="text/html" tabindex="0">
-<div style="display:flex;align-items:center;gap:0.6em;margin:0.15em 0"><span>100%</span><span style="flex:0 1 18em;height:1em;background:rgba(128,128,128,0.25);border-radius:2px;overflow:hidden"><span style="display:block;width:100%;height:100%;background:#388e3c"></span></span><span>30/30 [00:06&lt;00:00,  4.57it/s]</span></div>
+<div style="display:flex;align-items:center;gap:0.6em;margin:0.15em 0"><span>100%</span><span style="flex:0 1 18em;height:1em;background:rgba(128,128,128,0.25);border-radius:2px;overflow:hidden"><span style="display:block;width:100%;height:100%;background:#388e3c"></span></span><span>30/30 [00:06&lt;00:00,  4.62it/s]</span></div>
 </div>
 </div>
 <div class="jp-OutputArea-child">
@@ -8571,6 +8571,23 @@ ax.legend();</div>
 </div>
 </div>
 </div>
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=7798a7ca">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
+</div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
+<div class="admonition note" name="html-admonition" style="background: rgba(255,145,0,.1); padding-top: 0px; padding-bottom: 6px; border-radius: 8px; border-left: 8px solid #ff9100; border-color: #ff9100; padding-left: 10px; padding-right: 10px">
+<p class="title">
+<i style="font-size: 18px; color:#ff9100; border-color: #ff1744;"></i>
+<b style="color: #ff9100;"> <span style="color: #ff9100;">⚠</span> Warning: Data Leakage</b>
+</p>
+<p>The data of this guide are public, so the models may have seen them during their pre-training. Their errors may therefore be lower here than with private or new data. The <a href="../user_guides/foundation-models-benchmark.html#details">benchmark of foundation models</a> tests this effect with recent data.</p>
+</div>
+</div>
+</div>
+</div>
+</div>
 <div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=7c1e9a52">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
@@ -8586,6 +8603,7 @@ ax.legend();</div>
                 <span class="n">past_only_exog</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"Temperature"</span><span class="p">]</span>
             <span class="p">)</span>
 <span class="n">forecaster</span> <span class="o">=</span> <span class="n">ForecasterFoundation</span><span class="p">(</span><span class="n">estimator</span><span class="o">=</span><span class="n">estimator</span><span class="p">)</span>
+
 <span class="n">forecaster</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span>
     <span class="n">series</span> <span class="o">=</span> <span class="n">data_train</span><span class="p">[</span><span class="s2">"Demand"</span><span class="p">],</span>
     <span class="n">exog</span>   <span class="o">=</span> <span class="n">data_train</span><span class="p">[[</span><span class="s2">"Temperature"</span><span class="p">,</span> <span class="s2">"Holiday"</span><span class="p">]]</span>
@@ -8948,7 +8966,7 @@ predictions_items.head()</div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedHTMLCommon jp-RenderedHTML jp-OutputArea-output" data-mime-type="text/html" tabindex="0">
-<div style="display:flex;align-items:center;gap:0.6em;margin:0.15em 0"><span>Loading weights: 100%</span><span style="flex:0 1 18em;height:1em;background:rgba(128,128,128,0.25);border-radius:2px;overflow:hidden"><span style="display:block;width:100%;height:100%;background:#388e3c"></span></span><span>304/304 [00:00&lt;00:00, 8784.06it/s]</span></div>
+<div style="display:flex;align-items:center;gap:0.6em;margin:0.15em 0"><span>Loading weights: 100%</span><span style="flex:0 1 18em;height:1em;background:rgba(128,128,128,0.25);border-radius:2px;overflow:hidden"><span style="display:block;width:100%;height:100%;background:#388e3c"></span></span><span>304/304 [00:00&lt;00:00, 2127.59it/s]</span></div>
 </div>
 </div>
 <div class="jp-OutputArea-child jp-OutputArea-executeResult">
@@ -9242,271 +9260,7 @@ predictions_intervals.head()</div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
 <p>As described in the <a href="#impact-of-the-context-length"><em>Impact of the context length</em></a> section, the context length has a direct effect on both the model's predictive accuracy and the computation time required to generate forecasts. Furthermore, because the context must be sent to the model every time a prediction is made, it also increases the amount of data transferred when the model is deployed in production. It is therefore important to identify the optimal context length that strikes a good balance between predictive accuracy and inference time.</p>
-<p>The following code shows how to evaluate the impact of the context length on the predictive accuracy and inference time of a foundation model. The example uses Amazon Chronos-3, but the same approach can be applied to any other foundation model supported by skforecast.</p>
-</div>
-</div>
-</div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell">
-<div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=9a21df02">
-<div class="jp-Cell-inputWrapper" tabindex="0">
-<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
-</div>
-<div class="jp-InputArea jp-Cell-inputArea">
-<div class="jp-InputPrompt jp-InputArea-prompt">In [18]:</div><div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
-<div class="CodeMirror cm-s-jupyter">
-<div class="zeroclipboard-container">
-<clipboard-copy ,="" aria-label="Copy to Clipboard" for="cell-18">
-<div>
-<span class="notice" hidden="">Copied!</span>
-<svg aria-hidden="true" class="clipboard-copy-icon" data-view-component="true" height="20" version="1.1" viewbox="0 0 16 16" width="20">
-<path d="M0 6.75C0 5.784.784 5 1.75 5h1.5a.75.75 0 010 1.5h-1.5a.25.25 0 00-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 00.25-.25v-1.5a.75.75 0 011.5 0v1.5A1.75 1.75 0 019.25 16h-7.5A1.75 1.75 0 010 14.25v-7.5z" fill="currentColor" fill-rule="evenodd"></path>
-<path d="M5 1.75C5 .784 5.784 0 6.75 0h7.5C15.216 0 16 .784 16 1.75v7.5A1.75 1.75 0 0114.25 11h-7.5A1.75 1.75 0 015 9.25v-7.5zm1.75-.25a.25.25 0 00-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 00.25-.25v-7.5a.25.25 0 00-.25-.25h-7.5z" fill="currentColor" fill-rule="evenodd"></path>
-</svg>
-</div>
-</clipboard-copy>
-</div>
-<div class="highlight-ipynb hl-python"><pre><span></span><span class="c1"># Influence of the context length in the forecasting accuracy and speed</span>
-<span class="c1"># ==============================================================================</span>
-<span class="n">model_id</span> <span class="o">=</span> <span class="s1">'amazon/chronos-3-small'</span>
-<span class="n">context_lengths</span> <span class="o">=</span> <span class="p">[</span><span class="mi">100</span><span class="p">,</span> <span class="mi">500</span><span class="p">,</span> <span class="mi">1000</span><span class="p">,</span> <span class="mi">5000</span><span class="p">]</span>
-
-<span class="k">if</span> <span class="n">get_model_info</span><span class="p">(</span><span class="n">model_id</span><span class="p">)</span><span class="o">.</span><span class="n">allow_exog</span><span class="p">:</span>
-    <span class="n">exog</span> <span class="o">=</span> <span class="n">data</span><span class="p">[[</span><span class="s2">"Temperature"</span><span class="p">,</span> <span class="s2">"Holiday"</span><span class="p">]]</span>
-<span class="k">else</span><span class="p">:</span>
-    <span class="n">exog</span> <span class="o">=</span> <span class="kc">None</span>
-
-<span class="n">cv</span> <span class="o">=</span> <span class="n">TimeSeriesFold</span><span class="p">(</span>
-         <span class="n">steps</span>              <span class="o">=</span> <span class="mi">24</span><span class="p">,</span>
-         <span class="n">initial_train_size</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">loc</span><span class="p">[:</span><span class="n">end_train</span><span class="p">]),</span>
-         <span class="n">refit</span>              <span class="o">=</span> <span class="kc">False</span>
-     <span class="p">)</span>
-
-<span class="n">results_metrics</span> <span class="o">=</span> <span class="p">[]</span>
-<span class="n">results_elapsed_time</span> <span class="o">=</span> <span class="p">[]</span>
-<span class="k">for</span> <span class="n">context_length</span> <span class="ow">in</span> <span class="n">context_lengths</span><span class="p">:</span>
-
-    <span class="n">estimator</span> <span class="o">=</span> <span class="n">FoundationModel</span><span class="p">(</span><span class="n">model_id</span><span class="o">=</span><span class="n">model_id</span><span class="p">,</span> <span class="n">context_length</span><span class="o">=</span><span class="n">context_length</span><span class="p">)</span>
-    <span class="n">forecaster</span> <span class="o">=</span> <span class="n">ForecasterFoundation</span><span class="p">(</span><span class="n">estimator</span><span class="o">=</span><span class="n">estimator</span><span class="p">)</span>
-
-    <span class="n">start</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">perf_counter</span><span class="p">()</span>
-    <span class="n">metrics</span><span class="p">,</span> <span class="n">backtest_predictions</span> <span class="o">=</span> <span class="n">backtesting_foundation</span><span class="p">(</span>
-        <span class="n">forecaster</span>        <span class="o">=</span> <span class="n">forecaster</span><span class="p">,</span>
-        <span class="n">series</span>            <span class="o">=</span> <span class="n">data</span><span class="p">[</span><span class="s1">'Demand'</span><span class="p">],</span>
-        <span class="n">exog</span>              <span class="o">=</span> <span class="n">exog</span><span class="p">,</span>
-        <span class="n">cv</span>                <span class="o">=</span> <span class="n">cv</span><span class="p">,</span>
-        <span class="n">metric</span>            <span class="o">=</span> <span class="s1">'mean_absolute_error'</span><span class="p">,</span>
-        <span class="n">suppress_warnings</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
-        <span class="n">show_progress</span>     <span class="o">=</span> <span class="kc">False</span>
-    <span class="p">)</span>
-    <span class="n">elapsed_time</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">perf_counter</span><span class="p">()</span> <span class="o">-</span> <span class="n">start</span>
-
-    <span class="n">results_metrics</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">metrics</span><span class="o">.</span><span class="n">at</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="s1">'mean_absolute_error'</span><span class="p">])</span>
-    <span class="n">results_elapsed_time</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">elapsed_time</span><span class="p">)</span>
-
-<span class="n">results</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span>
-    <span class="p">{</span>
-        <span class="s1">'metric'</span><span class="p">:</span> <span class="n">results_metrics</span><span class="p">,</span>
-        <span class="s1">'elapsed_time'</span><span class="p">:</span> <span class="n">results_elapsed_time</span>
-    <span class="p">},</span>
-    <span class="n">index</span><span class="o">=</span><span class="n">context_lengths</span>
-<span class="p">)</span>
-<span class="n">results</span>
-</pre></div>
-<div class="clipboard-copy-txt" id="cell-18"># Influence of the context length in the forecasting accuracy and speed
-# ==============================================================================
-model_id = 'amazon/chronos-3-small'
-context_lengths = [100, 500, 1000, 5000]
-
-if get_model_info(model_id).allow_exog:
-    exog = data[["Temperature", "Holiday"]]
-else:
-    exog = None
-
-cv = TimeSeriesFold(
-         steps              = 24,
-         initial_train_size = len(data.loc[:end_train]),
-         refit              = False
-     )
-
-results_metrics = []
-results_elapsed_time = []
-for context_length in context_lengths:
-
-    estimator = FoundationModel(model_id=model_id, context_length=context_length)
-    forecaster = ForecasterFoundation(estimator=estimator)
-
-    start = time.perf_counter()
-    metrics, backtest_predictions = backtesting_foundation(
-        forecaster        = forecaster,
-        series            = data['Demand'],
-        exog              = exog,
-        cv                = cv,
-        metric            = 'mean_absolute_error',
-        suppress_warnings = True,
-        show_progress     = False
-    )
-    elapsed_time = time.perf_counter() - start
-
-    results_metrics.append(metrics.at[0, 'mean_absolute_error'])
-    results_elapsed_time.append(elapsed_time)
-
-results = pd.DataFrame(
-    {
-        'metric': results_metrics,
-        'elapsed_time': results_elapsed_time
-    },
-    index=context_lengths
-)
-results</div>
-</div>
-</div>
-</div>
-</div>
-<div class="jp-Cell-outputWrapper">
-<div class="jp-Collapser jp-OutputCollapser jp-Cell-outputCollapser">
-</div>
-<div class="jp-OutputArea jp-Cell-outputArea">
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedHTMLCommon jp-RenderedHTML jp-OutputArea-output" data-mime-type="text/html" tabindex="0">
-<div style="display:flex;align-items:center;gap:0.6em;margin:0.15em 0"><span>Loading weights: 100%</span><span style="flex:0 1 18em;height:1em;background:rgba(128,128,128,0.25);border-radius:2px;overflow:hidden"><span style="display:block;width:100%;height:100%;background:#388e3c"></span></span><span>304/304 [00:00&lt;00:00, 9605.32it/s]</span></div>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedHTMLCommon jp-RenderedHTML jp-OutputArea-output" data-mime-type="text/html" tabindex="0">
-<div style="display:flex;align-items:center;gap:0.6em;margin:0.15em 0"><span>Loading weights: 100%</span><span style="flex:0 1 18em;height:1em;background:rgba(128,128,128,0.25);border-radius:2px;overflow:hidden"><span style="display:block;width:100%;height:100%;background:#388e3c"></span></span><span>304/304 [00:00&lt;00:00, 4525.77it/s]</span></div>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedHTMLCommon jp-RenderedHTML jp-OutputArea-output" data-mime-type="text/html" tabindex="0">
-<div style="display:flex;align-items:center;gap:0.6em;margin:0.15em 0"><span>Loading weights: 100%</span><span style="flex:0 1 18em;height:1em;background:rgba(128,128,128,0.25);border-radius:2px;overflow:hidden"><span style="display:block;width:100%;height:100%;background:#388e3c"></span></span><span>304/304 [00:00&lt;00:00, 9458.89it/s]</span></div>
-</div>
-</div>
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedHTMLCommon jp-RenderedHTML jp-OutputArea-output" data-mime-type="text/html" tabindex="0">
-<div style="display:flex;align-items:center;gap:0.6em;margin:0.15em 0"><span>Loading weights: 100%</span><span style="flex:0 1 18em;height:1em;background:rgba(128,128,128,0.25);border-radius:2px;overflow:hidden"><span style="display:block;width:100%;height:100%;background:#388e3c"></span></span><span>304/304 [00:00&lt;00:00, 10596.08it/s]</span></div>
-</div>
-</div>
-<div class="jp-OutputArea-child jp-OutputArea-executeResult">
-<div class="jp-OutputPrompt jp-OutputArea-prompt">Out[18]:</div>
-<div class="jp-RenderedHTMLCommon jp-RenderedHTML jp-OutputArea-output jp-OutputArea-executeResult" data-mime-type="text/html" tabindex="0">
-<div>
-<style scoped="">
-    .dataframe tbody tr th:only-of-type {
-        vertical-align: middle;
-    }
-
-    .dataframe tbody tr th {
-        vertical-align: top;
-    }
-
-    .dataframe thead th {
-        text-align: right;
-    }
-</style>
-<table border="1" class="dataframe">
-<thead>
-<tr style="text-align: right;">
-<th></th>
-<th>metric</th>
-<th>elapsed_time</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<th>100</th>
-<td>188.797770</td>
-<td>3.885940</td>
-</tr>
-<tr>
-<th>500</th>
-<td>108.423431</td>
-<td>7.169721</td>
-</tr>
-<tr>
-<th>1000</th>
-<td>109.127462</td>
-<td>11.701435</td>
-</tr>
-<tr>
-<th>5000</th>
-<td>111.203473</td>
-<td>14.314524</td>
-</tr>
-</tbody>
-</table>
-</div>
-</div>
-</div>
-</div>
-</div>
-</div>
-</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell">
-<div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=b7021f94">
-<div class="jp-Cell-inputWrapper" tabindex="0">
-<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
-</div>
-<div class="jp-InputArea jp-Cell-inputArea">
-<div class="jp-InputPrompt jp-InputArea-prompt">In [19]:</div><div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
-<div class="CodeMirror cm-s-jupyter">
-<div class="zeroclipboard-container">
-<clipboard-copy ,="" aria-label="Copy to Clipboard" for="cell-19">
-<div>
-<span class="notice" hidden="">Copied!</span>
-<svg aria-hidden="true" class="clipboard-copy-icon" data-view-component="true" height="20" version="1.1" viewbox="0 0 16 16" width="20">
-<path d="M0 6.75C0 5.784.784 5 1.75 5h1.5a.75.75 0 010 1.5h-1.5a.25.25 0 00-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 00.25-.25v-1.5a.75.75 0 011.5 0v1.5A1.75 1.75 0 019.25 16h-7.5A1.75 1.75 0 010 14.25v-7.5z" fill="currentColor" fill-rule="evenodd"></path>
-<path d="M5 1.75C5 .784 5.784 0 6.75 0h7.5C15.216 0 16 .784 16 1.75v7.5A1.75 1.75 0 0114.25 11h-7.5A1.75 1.75 0 015 9.25v-7.5zm1.75-.25a.25.25 0 00-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 00.25-.25v-7.5a.25.25 0 00-.25-.25h-7.5z" fill="currentColor" fill-rule="evenodd"></path>
-</svg>
-</div>
-</clipboard-copy>
-</div>
-<div class="highlight-ipynb hl-python"><pre><span></span><span class="c1"># Plot results</span>
-<span class="c1"># ==============================================================================</span>
-<span class="n">set_dark_theme</span><span class="p">()</span>
-<span class="n">fig</span><span class="p">,</span> <span class="n">axs</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">subplots</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mi">8</span><span class="p">,</span> <span class="mi">3</span><span class="p">))</span>
-<span class="n">results</span><span class="p">[</span><span class="s1">'metric'</span><span class="p">]</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">ax</span><span class="o">=</span><span class="n">axs</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">marker</span><span class="o">=</span><span class="s1">'o'</span><span class="p">,</span> <span class="n">title</span><span class="o">=</span><span class="s1">'Mean absolute error'</span><span class="p">)</span>
-<span class="n">results</span><span class="p">[</span><span class="s1">'elapsed_time'</span><span class="p">]</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">ax</span><span class="o">=</span><span class="n">axs</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="n">marker</span><span class="o">=</span><span class="s1">'o'</span><span class="p">,</span> <span class="n">title</span><span class="o">=</span><span class="s1">'Elapsed time (s)'</span><span class="p">)</span>
-<span class="k">for</span> <span class="n">ax</span> <span class="ow">in</span> <span class="n">axs</span><span class="p">:</span>
-    <span class="n">ax</span><span class="o">.</span><span class="n">set_xlabel</span><span class="p">(</span><span class="s1">'context length'</span><span class="p">)</span>
-<span class="n">fig</span><span class="o">.</span><span class="n">tight_layout</span><span class="p">();</span>
-</pre></div>
-<div class="clipboard-copy-txt" id="cell-19"># Plot results
-# ==============================================================================
-set_dark_theme()
-fig, axs = plt.subplots(1, 2, figsize=(8, 3))
-results['metric'].plot(ax=axs[0], marker='o', title='Mean absolute error')
-results['elapsed_time'].plot(ax=axs[1], marker='o', title='Elapsed time (s)')
-for ax in axs:
-    ax.set_xlabel('context length')
-fig.tight_layout();</div>
-</div>
-</div>
-</div>
-</div>
-<div class="jp-Cell-outputWrapper">
-<div class="jp-Collapser jp-OutputCollapser jp-Cell-outputCollapser">
-</div>
-<div class="jp-OutputArea jp-Cell-outputArea">
-<div class="jp-OutputArea-child">
-<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
-<div class="jp-RenderedImage jp-OutputArea-output" tabindex="0">
-<img alt="No description has been provided for this image" class="" src="../assets/notebook-images/foundation-forecasting-models-aa5bade2a636.png" width="788" height="290" loading="lazy"/>
-</div>
-</div>
-</div>
-</div>
-</div>
-</div>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=feea7a99">
-<div class="jp-Cell-inputWrapper" tabindex="0">
-<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
-</div>
-<div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
-</div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<p>The previous example was illustrative, showing how context length can affect results, but it is not the best search strategy. Skforecast allows optimizing context length along with other <code>FoundationModel</code> parameters using <strong>Bayesian search</strong>.</p>
+<p>The following code shows how to evaluate the impact of the context length on the predictive accuracy and inference time of a foundation model. The context length is chosen with the validation period (November), so that the test period (December) is kept to check the choice. The example uses Amazon Chronos-3, but the same approach can be applied to any other foundation model supported by skforecast.</p>
 </div>
 </div>
 </div>
@@ -9516,10 +9270,10 @@ fig.tight_layout();</div>
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
 <div class="jp-InputArea jp-Cell-inputArea">
-<div class="jp-InputPrompt jp-InputArea-prompt">In [20]:</div><div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
+<div class="jp-InputPrompt jp-InputArea-prompt">In [18]:</div><div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
 <div class="CodeMirror cm-s-jupyter">
 <div class="zeroclipboard-container">
-<clipboard-copy ,="" aria-label="Copy to Clipboard" for="cell-20">
+<clipboard-copy ,="" aria-label="Copy to Clipboard" for="cell-18">
 <div>
 <span class="notice" hidden="">Copied!</span>
 <svg aria-hidden="true" class="clipboard-copy-icon" data-view-component="true" height="20" version="1.1" viewbox="0 0 16 16" width="20">
@@ -9543,7 +9297,7 @@ fig.tight_layout();</div>
 <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Train val  : </span><span class="si">{</span><span class="n">data_val</span><span class="o">.</span><span class="n">index</span><span class="o">.</span><span class="n">min</span><span class="p">()</span><span class="si">}</span><span class="s2"> --- </span><span class="si">{</span><span class="n">data_val</span><span class="o">.</span><span class="n">index</span><span class="o">.</span><span class="n">max</span><span class="p">()</span><span class="si">}</span><span class="s2">  (n=</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">data_val</span><span class="p">)</span><span class="si">}</span><span class="s2">)"</span><span class="p">)</span>
 <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Test dates : </span><span class="si">{</span><span class="n">data_test</span><span class="o">.</span><span class="n">index</span><span class="o">.</span><span class="n">min</span><span class="p">()</span><span class="si">}</span><span class="s2"> --- </span><span class="si">{</span><span class="n">data_test</span><span class="o">.</span><span class="n">index</span><span class="o">.</span><span class="n">max</span><span class="p">()</span><span class="si">}</span><span class="s2">  (n=</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">data_test</span><span class="p">)</span><span class="si">}</span><span class="s2">)"</span><span class="p">)</span>
 </pre></div>
-<div class="clipboard-copy-txt" id="cell-20"># Split data into train-validation-test
+<div class="clipboard-copy-txt" id="cell-18"># Split data into train-validation-test
 # ==============================================================================
 data = data.loc['2012-01-01 00:00:00':'2014-12-30 23:00:00', :].copy()
 end_train = '2014-10-30 23:59:00'
@@ -9577,6 +9331,293 @@ Test dates : 2014-12-01 00:00:00 --- 2014-12-30 23:00:00  (n=720)
 </div>
 </div>
 </div><div class="jp-Cell jp-CodeCell jp-Notebook-cell">
+<div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=9a21df02">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea">
+<div class="jp-InputPrompt jp-InputArea-prompt">In [19]:</div><div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
+<div class="CodeMirror cm-s-jupyter">
+<div class="zeroclipboard-container">
+<clipboard-copy ,="" aria-label="Copy to Clipboard" for="cell-19">
+<div>
+<span class="notice" hidden="">Copied!</span>
+<svg aria-hidden="true" class="clipboard-copy-icon" data-view-component="true" height="20" version="1.1" viewbox="0 0 16 16" width="20">
+<path d="M0 6.75C0 5.784.784 5 1.75 5h1.5a.75.75 0 010 1.5h-1.5a.25.25 0 00-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 00.25-.25v-1.5a.75.75 0 011.5 0v1.5A1.75 1.75 0 019.25 16h-7.5A1.75 1.75 0 010 14.25v-7.5z" fill="currentColor" fill-rule="evenodd"></path>
+<path d="M5 1.75C5 .784 5.784 0 6.75 0h7.5C15.216 0 16 .784 16 1.75v7.5A1.75 1.75 0 0114.25 11h-7.5A1.75 1.75 0 015 9.25v-7.5zm1.75-.25a.25.25 0 00-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 00.25-.25v-7.5a.25.25 0 00-.25-.25h-7.5z" fill="currentColor" fill-rule="evenodd"></path>
+</svg>
+</div>
+</clipboard-copy>
+</div>
+<div class="highlight-ipynb hl-python"><pre><span></span><span class="c1"># Influence of the context length in the forecasting accuracy and speed</span>
+<span class="c1"># ==============================================================================</span>
+<span class="n">model_id</span> <span class="o">=</span> <span class="s1">'amazon/chronos-3-small'</span>
+<span class="n">context_lengths</span> <span class="o">=</span> <span class="p">[</span><span class="mi">100</span><span class="p">,</span> <span class="mi">500</span><span class="p">,</span> <span class="mi">1000</span><span class="p">,</span> <span class="mi">5000</span><span class="p">,</span> <span class="mi">10000</span><span class="p">,</span> <span class="mi">20000</span><span class="p">]</span>
+
+<span class="k">if</span> <span class="n">get_model_info</span><span class="p">(</span><span class="n">model_id</span><span class="p">)</span><span class="o">.</span><span class="n">allow_exog</span><span class="p">:</span>
+    <span class="n">exog</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">loc</span><span class="p">[:</span><span class="n">end_validation</span><span class="p">,</span> <span class="p">[</span><span class="s1">'Temperature'</span><span class="p">,</span> <span class="s1">'Holiday'</span><span class="p">]]</span>
+<span class="k">else</span><span class="p">:</span>
+    <span class="n">exog</span> <span class="o">=</span> <span class="kc">None</span>
+
+<span class="n">cv</span> <span class="o">=</span> <span class="n">TimeSeriesFold</span><span class="p">(</span>
+         <span class="n">steps</span>              <span class="o">=</span> <span class="mi">24</span><span class="p">,</span>
+         <span class="n">initial_train_size</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">loc</span><span class="p">[:</span><span class="n">end_train</span><span class="p">]),</span>
+         <span class="n">refit</span>              <span class="o">=</span> <span class="kc">False</span>
+     <span class="p">)</span>
+
+<span class="n">results_metrics</span> <span class="o">=</span> <span class="p">[]</span>
+<span class="n">results_elapsed_time</span> <span class="o">=</span> <span class="p">[]</span>
+<span class="k">for</span> <span class="n">context_length</span> <span class="ow">in</span> <span class="n">context_lengths</span><span class="p">:</span>
+
+    <span class="n">estimator</span> <span class="o">=</span> <span class="n">FoundationModel</span><span class="p">(</span><span class="n">model_id</span><span class="o">=</span><span class="n">model_id</span><span class="p">,</span> <span class="n">context_length</span><span class="o">=</span><span class="n">context_length</span><span class="p">)</span>
+    <span class="n">forecaster</span> <span class="o">=</span> <span class="n">ForecasterFoundation</span><span class="p">(</span><span class="n">estimator</span><span class="o">=</span><span class="n">estimator</span><span class="p">)</span>
+
+    <span class="n">start</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">perf_counter</span><span class="p">()</span>
+    <span class="n">metrics</span><span class="p">,</span> <span class="n">backtest_predictions</span> <span class="o">=</span> <span class="n">backtesting_foundation</span><span class="p">(</span>
+        <span class="n">forecaster</span>        <span class="o">=</span> <span class="n">forecaster</span><span class="p">,</span>
+        <span class="n">series</span>            <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">loc</span><span class="p">[:</span><span class="n">end_validation</span><span class="p">,</span> <span class="s1">'Demand'</span><span class="p">],</span>
+        <span class="n">exog</span>              <span class="o">=</span> <span class="n">exog</span><span class="p">,</span>
+        <span class="n">cv</span>                <span class="o">=</span> <span class="n">cv</span><span class="p">,</span>
+        <span class="n">metric</span>            <span class="o">=</span> <span class="s1">'mean_absolute_error'</span><span class="p">,</span>
+        <span class="n">suppress_warnings</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+        <span class="n">show_progress</span>     <span class="o">=</span> <span class="kc">False</span>
+    <span class="p">)</span>
+    <span class="n">elapsed_time</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">perf_counter</span><span class="p">()</span> <span class="o">-</span> <span class="n">start</span>
+
+    <span class="n">results_metrics</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">metrics</span><span class="o">.</span><span class="n">at</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="s1">'mean_absolute_error'</span><span class="p">])</span>
+    <span class="n">results_elapsed_time</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">elapsed_time</span><span class="p">)</span>
+
+<span class="n">results</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">(</span>
+    <span class="p">{</span>
+        <span class="s1">'metric'</span><span class="p">:</span> <span class="n">results_metrics</span><span class="p">,</span>
+        <span class="s1">'elapsed_time'</span><span class="p">:</span> <span class="n">results_elapsed_time</span>
+    <span class="p">},</span>
+    <span class="n">index</span><span class="o">=</span><span class="n">context_lengths</span>
+<span class="p">)</span>
+<span class="n">results</span>
+</pre></div>
+<div class="clipboard-copy-txt" id="cell-19"># Influence of the context length in the forecasting accuracy and speed
+# ==============================================================================
+model_id = 'amazon/chronos-3-small'
+context_lengths = [100, 500, 1000, 5000, 10000, 20000]
+
+if get_model_info(model_id).allow_exog:
+    exog = data.loc[:end_validation, ['Temperature', 'Holiday']]
+else:
+    exog = None
+
+cv = TimeSeriesFold(
+         steps              = 24,
+         initial_train_size = len(data.loc[:end_train]),
+         refit              = False
+     )
+
+results_metrics = []
+results_elapsed_time = []
+for context_length in context_lengths:
+
+    estimator = FoundationModel(model_id=model_id, context_length=context_length)
+    forecaster = ForecasterFoundation(estimator=estimator)
+
+    start = time.perf_counter()
+    metrics, backtest_predictions = backtesting_foundation(
+        forecaster        = forecaster,
+        series            = data.loc[:end_validation, 'Demand'],
+        exog              = exog,
+        cv                = cv,
+        metric            = 'mean_absolute_error',
+        suppress_warnings = True,
+        show_progress     = False
+    )
+    elapsed_time = time.perf_counter() - start
+
+    results_metrics.append(metrics.at[0, 'mean_absolute_error'])
+    results_elapsed_time.append(elapsed_time)
+
+results = pd.DataFrame(
+    {
+        'metric': results_metrics,
+        'elapsed_time': results_elapsed_time
+    },
+    index=context_lengths
+)
+results</div>
+</div>
+</div>
+</div>
+</div>
+<div class="jp-Cell-outputWrapper">
+<div class="jp-Collapser jp-OutputCollapser jp-Cell-outputCollapser">
+</div>
+<div class="jp-OutputArea jp-Cell-outputArea">
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedHTMLCommon jp-RenderedHTML jp-OutputArea-output" data-mime-type="text/html" tabindex="0">
+<div style="display:flex;align-items:center;gap:0.6em;margin:0.15em 0"><span>Loading weights: 100%</span><span style="flex:0 1 18em;height:1em;background:rgba(128,128,128,0.25);border-radius:2px;overflow:hidden"><span style="display:block;width:100%;height:100%;background:#388e3c"></span></span><span>304/304 [00:00&lt;00:00, 10552.23it/s]</span></div>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedHTMLCommon jp-RenderedHTML jp-OutputArea-output" data-mime-type="text/html" tabindex="0">
+<div style="display:flex;align-items:center;gap:0.6em;margin:0.15em 0"><span>Loading weights: 100%</span><span style="flex:0 1 18em;height:1em;background:rgba(128,128,128,0.25);border-radius:2px;overflow:hidden"><span style="display:block;width:100%;height:100%;background:#388e3c"></span></span><span>304/304 [00:00&lt;00:00, 11566.82it/s]</span></div>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedHTMLCommon jp-RenderedHTML jp-OutputArea-output" data-mime-type="text/html" tabindex="0">
+<div style="display:flex;align-items:center;gap:0.6em;margin:0.15em 0"><span>Loading weights: 100%</span><span style="flex:0 1 18em;height:1em;background:rgba(128,128,128,0.25);border-radius:2px;overflow:hidden"><span style="display:block;width:100%;height:100%;background:#388e3c"></span></span><span>304/304 [00:00&lt;00:00, 12088.94it/s]</span></div>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedHTMLCommon jp-RenderedHTML jp-OutputArea-output" data-mime-type="text/html" tabindex="0">
+<div style="display:flex;align-items:center;gap:0.6em;margin:0.15em 0"><span>Loading weights: 100%</span><span style="flex:0 1 18em;height:1em;background:rgba(128,128,128,0.25);border-radius:2px;overflow:hidden"><span style="display:block;width:100%;height:100%;background:#388e3c"></span></span><span>304/304 [00:00&lt;00:00, 9605.69it/s]</span></div>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedHTMLCommon jp-RenderedHTML jp-OutputArea-output" data-mime-type="text/html" tabindex="0">
+<div style="display:flex;align-items:center;gap:0.6em;margin:0.15em 0"><span>Loading weights: 100%</span><span style="flex:0 1 18em;height:1em;background:rgba(128,128,128,0.25);border-radius:2px;overflow:hidden"><span style="display:block;width:100%;height:100%;background:#388e3c"></span></span><span>304/304 [00:00&lt;00:00, 7722.45it/s]</span></div>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedHTMLCommon jp-RenderedHTML jp-OutputArea-output" data-mime-type="text/html" tabindex="0">
+<div style="display:flex;align-items:center;gap:0.6em;margin:0.15em 0"><span>Loading weights: 100%</span><span style="flex:0 1 18em;height:1em;background:rgba(128,128,128,0.25);border-radius:2px;overflow:hidden"><span style="display:block;width:100%;height:100%;background:#388e3c"></span></span><span>304/304 [00:00&lt;00:00, 2661.48it/s]</span></div>
+</div>
+</div>
+<div class="jp-OutputArea-child jp-OutputArea-executeResult">
+<div class="jp-OutputPrompt jp-OutputArea-prompt">Out[19]:</div>
+<div class="jp-RenderedHTMLCommon jp-RenderedHTML jp-OutputArea-output jp-OutputArea-executeResult" data-mime-type="text/html" tabindex="0">
+<div>
+<style scoped="">
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+<thead>
+<tr style="text-align: right;">
+<th></th>
+<th>metric</th>
+<th>elapsed_time</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<th>100</th>
+<td>194.535505</td>
+<td>3.367192</td>
+</tr>
+<tr>
+<th>500</th>
+<td>108.615209</td>
+<td>6.779260</td>
+</tr>
+<tr>
+<th>1000</th>
+<td>106.815405</td>
+<td>11.881878</td>
+</tr>
+<tr>
+<th>5000</th>
+<td>102.127837</td>
+<td>14.830624</td>
+</tr>
+<tr>
+<th>10000</th>
+<td>72.816922</td>
+<td>30.858826</td>
+</tr>
+<tr>
+<th>20000</th>
+<td>72.076183</td>
+<td>63.553783</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell">
+<div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=b7021f94">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea">
+<div class="jp-InputPrompt jp-InputArea-prompt">In [20]:</div><div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
+<div class="CodeMirror cm-s-jupyter">
+<div class="zeroclipboard-container">
+<clipboard-copy ,="" aria-label="Copy to Clipboard" for="cell-20">
+<div>
+<span class="notice" hidden="">Copied!</span>
+<svg aria-hidden="true" class="clipboard-copy-icon" data-view-component="true" height="20" version="1.1" viewbox="0 0 16 16" width="20">
+<path d="M0 6.75C0 5.784.784 5 1.75 5h1.5a.75.75 0 010 1.5h-1.5a.25.25 0 00-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 00.25-.25v-1.5a.75.75 0 011.5 0v1.5A1.75 1.75 0 019.25 16h-7.5A1.75 1.75 0 010 14.25v-7.5z" fill="currentColor" fill-rule="evenodd"></path>
+<path d="M5 1.75C5 .784 5.784 0 6.75 0h7.5C15.216 0 16 .784 16 1.75v7.5A1.75 1.75 0 0114.25 11h-7.5A1.75 1.75 0 015 9.25v-7.5zm1.75-.25a.25.25 0 00-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 00.25-.25v-7.5a.25.25 0 00-.25-.25h-7.5z" fill="currentColor" fill-rule="evenodd"></path>
+</svg>
+</div>
+</clipboard-copy>
+</div>
+<div class="highlight-ipynb hl-python"><pre><span></span><span class="c1"># Plot results</span>
+<span class="c1"># ==============================================================================</span>
+<span class="n">set_dark_theme</span><span class="p">()</span>
+<span class="n">fig</span><span class="p">,</span> <span class="n">axs</span> <span class="o">=</span> <span class="n">plt</span><span class="o">.</span><span class="n">subplots</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="n">figsize</span><span class="o">=</span><span class="p">(</span><span class="mi">8</span><span class="p">,</span> <span class="mi">3</span><span class="p">))</span>
+<span class="n">results</span><span class="p">[</span><span class="s1">'metric'</span><span class="p">]</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">ax</span><span class="o">=</span><span class="n">axs</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">marker</span><span class="o">=</span><span class="s1">'o'</span><span class="p">,</span> <span class="n">title</span><span class="o">=</span><span class="s1">'Mean absolute error'</span><span class="p">)</span>
+<span class="n">results</span><span class="p">[</span><span class="s1">'elapsed_time'</span><span class="p">]</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span><span class="n">ax</span><span class="o">=</span><span class="n">axs</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="n">marker</span><span class="o">=</span><span class="s1">'o'</span><span class="p">,</span> <span class="n">title</span><span class="o">=</span><span class="s1">'Elapsed time (s)'</span><span class="p">)</span>
+<span class="k">for</span> <span class="n">ax</span> <span class="ow">in</span> <span class="n">axs</span><span class="p">:</span>
+    <span class="n">ax</span><span class="o">.</span><span class="n">set_xlabel</span><span class="p">(</span><span class="s1">'context length'</span><span class="p">)</span>
+<span class="n">fig</span><span class="o">.</span><span class="n">tight_layout</span><span class="p">();</span>
+</pre></div>
+<div class="clipboard-copy-txt" id="cell-20"># Plot results
+# ==============================================================================
+set_dark_theme()
+fig, axs = plt.subplots(1, 2, figsize=(8, 3))
+results['metric'].plot(ax=axs[0], marker='o', title='Mean absolute error')
+results['elapsed_time'].plot(ax=axs[1], marker='o', title='Elapsed time (s)')
+for ax in axs:
+    ax.set_xlabel('context length')
+fig.tight_layout();</div>
+</div>
+</div>
+</div>
+</div>
+<div class="jp-Cell-outputWrapper">
+<div class="jp-Collapser jp-OutputCollapser jp-Cell-outputCollapser">
+</div>
+<div class="jp-OutputArea jp-Cell-outputArea">
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedImage jp-OutputArea-output" tabindex="0">
+<img alt="No description has been provided for this image" class="" src="../assets/notebook-images/foundation-forecasting-models-d6766b81302b.png" width="788" height="290" loading="lazy"/>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=feea7a99">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
+</div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
+<p>The error does not decrease steadily: it barely changes between 500 and 5,000 observations, drops with 10,000 and hardly improves with 20,000. The reason is in the data. Electricity demand has a yearly pattern, and a year of hourly data has 8,760 observations, so only the contexts longer than that contain the same weeks of the previous year. When choosing the values to try, include at least one that covers the longest seasonality of the series, if the model accepts it.</p>
+<p>Instead of trying values by hand, skforecast can search for the context length, along with other <code>FoundationModel</code> parameters, using <strong>Bayesian search</strong>. The search space must include the values that cover that seasonality.</p>
+</div>
+</div>
+</div>
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell">
 <div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=22c2304d">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
@@ -9603,13 +9644,13 @@ Test dates : 2014-12-01 00:00:00 --- 2014-12-30 23:00:00  (n=720)
          <span class="n">refit</span>              <span class="o">=</span> <span class="kc">False</span>
      <span class="p">)</span>
 
-<span class="n">estimator</span> <span class="o">=</span> <span class="n">FoundationModel</span><span class="p">(</span><span class="n">model_id</span><span class="o">=</span><span class="s2">"amazon/chronos-3-small"</span><span class="p">,</span> <span class="n">context_length</span><span class="o">=</span><span class="mi">150</span><span class="p">)</span>
+<span class="n">estimator</span> <span class="o">=</span> <span class="n">FoundationModel</span><span class="p">(</span><span class="n">model_id</span><span class="o">=</span><span class="s2">"amazon/chronos-3-small"</span><span class="p">,</span> <span class="n">context_length</span><span class="o">=</span><span class="mi">500</span><span class="p">)</span>
 <span class="n">forecaster</span> <span class="o">=</span> <span class="n">ForecasterFoundation</span><span class="p">(</span><span class="n">estimator</span><span class="o">=</span><span class="n">estimator</span><span class="p">)</span>
 
 <span class="c1"># Search space</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">search_space</span><span class="p">(</span><span class="n">trial</span><span class="p">):</span>
     <span class="n">search_space</span>  <span class="o">=</span> <span class="p">{</span>
-        <span class="s1">'context_length'</span><span class="p">:</span> <span class="n">trial</span><span class="o">.</span><span class="n">suggest_int</span><span class="p">(</span><span class="s1">'context_length'</span><span class="p">,</span> <span class="mi">100</span><span class="p">,</span> <span class="mi">5000</span><span class="p">,</span> <span class="n">step</span><span class="o">=</span><span class="mi">100</span><span class="p">),</span>
+        <span class="s1">'context_length'</span><span class="p">:</span> <span class="n">trial</span><span class="o">.</span><span class="n">suggest_int</span><span class="p">(</span><span class="s1">'context_length'</span><span class="p">,</span> <span class="mi">500</span><span class="p">,</span> <span class="mi">15000</span><span class="p">,</span> <span class="n">step</span><span class="o">=</span><span class="mi">500</span><span class="p">),</span>
     <span class="p">}</span>
     
     <span class="k">return</span> <span class="n">search_space</span>
@@ -9621,7 +9662,7 @@ Test dates : 2014-12-01 00:00:00 --- 2014-12-30 23:00:00  (n=720)
                      <span class="n">search_space</span> <span class="o">=</span> <span class="n">search_space</span><span class="p">,</span>
                      <span class="n">cv</span>           <span class="o">=</span> <span class="n">cv</span><span class="p">,</span>
                      <span class="n">metric</span>       <span class="o">=</span> <span class="s1">'mean_absolute_error'</span><span class="p">,</span>
-                     <span class="n">n_trials</span>     <span class="o">=</span> <span class="mi">20</span>
+                     <span class="n">n_trials</span>     <span class="o">=</span> <span class="mi">10</span>
                  <span class="p">)</span>
 
 <span class="n">results</span>
@@ -9634,13 +9675,13 @@ cv = TimeSeriesFold(
          refit              = False
      )
 
-estimator = FoundationModel(model_id="amazon/chronos-3-small", context_length=150)
+estimator = FoundationModel(model_id="amazon/chronos-3-small", context_length=500)
 forecaster = ForecasterFoundation(estimator=estimator)
 
 # Search space
 def search_space(trial):
     search_space  = {
-        'context_length': trial.suggest_int('context_length', 100, 5000, step=100),
+        'context_length': trial.suggest_int('context_length', 500, 15000, step=500),
     }
     
     return search_space
@@ -9652,7 +9693,7 @@ results, study = bayesian_search_foundation(
                      search_space = search_space,
                      cv           = cv,
                      metric       = 'mean_absolute_error',
-                     n_trials     = 20
+                     n_trials     = 10
                  )
 
 results</div>
@@ -9667,13 +9708,13 @@ results</div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedHTMLCommon jp-RenderedHTML jp-OutputArea-output" data-mime-type="text/html" tabindex="0">
-<div style="display:flex;align-items:center;gap:0.6em;margin:0.15em 0"><span>Best trial: 6. Best value: 102.128: 100%</span><span style="flex:0 1 18em;height:1em;background:rgba(128,128,128,0.25);border-radius:2px;overflow:hidden"><span style="display:block;width:100%;height:100%;background:#388e3c"></span></span><span>20/20 [03:32&lt;00:00, 12.15s/it]</span></div>
+<div style="display:flex;align-items:center;gap:0.6em;margin:0.15em 0"><span>Best trial: 6. Best value: 70.7187: 100%</span><span style="flex:0 1 18em;height:1em;background:rgba(128,128,128,0.25);border-radius:2px;overflow:hidden"><span style="display:block;width:100%;height:100%;background:#388e3c"></span></span><span>10/10 [04:11&lt;00:00, 25.40s/it]</span></div>
 </div>
 </div>
 <div class="jp-OutputArea-child">
 <div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
 <div class="jp-RenderedHTMLCommon jp-RenderedHTML jp-OutputArea-output" data-mime-type="text/html" tabindex="0">
-<div style="display:flex;align-items:center;gap:0.6em;margin:0.15em 0"><span>Loading weights: 100%</span><span style="flex:0 1 18em;height:1em;background:rgba(128,128,128,0.25);border-radius:2px;overflow:hidden"><span style="display:block;width:100%;height:100%;background:#388e3c"></span></span><span>304/304 [00:00&lt;00:00, 9550.43it/s]</span></div>
+<div style="display:flex;align-items:center;gap:0.6em;margin:0.15em 0"><span>Loading weights: 100%</span><span style="flex:0 1 18em;height:1em;background:rgba(128,128,128,0.25);border-radius:2px;overflow:hidden"><span style="display:block;width:100%;height:100%;background:#388e3c"></span></span><span>304/304 [00:00&lt;00:00, 2804.98it/s]</span></div>
 </div>
 </div>
 <div class="jp-OutputArea-child jp-OutputArea-executeResult">
@@ -9708,189 +9749,231 @@ results</div>
 <tbody>
 <tr>
 <th>0</th>
-<td>17</td>
+<td>6</td>
 <td>[Demand]</td>
-<td>{'context_length': 5000}</td>
-<td>102.127837</td>
+<td>{'context_length': 15000}</td>
+<td>70.718730</td>
 <td>744</td>
-<td>5000</td>
+<td>15000</td>
 </tr>
 <tr>
 <th>1</th>
-<td>6</td>
+<td>4</td>
 <td>[Demand]</td>
-<td>{'context_length': 5000}</td>
-<td>102.127837</td>
+<td>{'context_length': 11000}</td>
+<td>72.203436</td>
 <td>744</td>
-<td>5000</td>
+<td>11000</td>
 </tr>
 <tr>
 <th>2</th>
-<td>12</td>
+<td>0</td>
 <td>[Demand]</td>
-<td>{'context_length': 5000}</td>
-<td>102.127837</td>
+<td>{'context_length': 10500}</td>
+<td>72.940919</td>
 <td>744</td>
-<td>5000</td>
+<td>10500</td>
 </tr>
 <tr>
 <th>3</th>
-<td>11</td>
+<td>7</td>
 <td>[Demand]</td>
-<td>{'context_length': 5000}</td>
-<td>102.127837</td>
+<td>{'context_length': 10500}</td>
+<td>72.940919</td>
 <td>744</td>
-<td>5000</td>
+<td>10500</td>
 </tr>
 <tr>
 <th>4</th>
-<td>10</td>
+<td>3</td>
 <td>[Demand]</td>
-<td>{'context_length': 5000}</td>
-<td>102.127837</td>
+<td>{'context_length': 8500}</td>
+<td>81.337055</td>
 <td>744</td>
-<td>5000</td>
+<td>8500</td>
 </tr>
 <tr>
 <th>5</th>
-<td>18</td>
+<td>8</td>
 <td>[Demand]</td>
-<td>{'context_length': 4400}</td>
-<td>107.567099</td>
+<td>{'context_length': 7500}</td>
+<td>87.056939</td>
 <td>744</td>
-<td>4400</td>
+<td>7500</td>
 </tr>
 <tr>
 <th>6</th>
-<td>16</td>
+<td>5</td>
 <td>[Demand]</td>
-<td>{'context_length': 4300}</td>
-<td>107.694998</td>
+<td>{'context_length': 6500}</td>
+<td>90.573138</td>
 <td>744</td>
-<td>4300</td>
+<td>6500</td>
 </tr>
 <tr>
 <th>7</th>
-<td>14</td>
+<td>9</td>
 <td>[Demand]</td>
-<td>{'context_length': 4300}</td>
-<td>107.694998</td>
+<td>{'context_length': 6000}</td>
+<td>94.368064</td>
 <td>744</td>
-<td>4300</td>
+<td>6000</td>
 </tr>
 <tr>
 <th>8</th>
-<td>13</td>
+<td>1</td>
 <td>[Demand]</td>
-<td>{'context_length': 4300}</td>
-<td>107.694998</td>
+<td>{'context_length': 4500}</td>
+<td>107.430178</td>
 <td>744</td>
-<td>4300</td>
+<td>4500</td>
 </tr>
 <tr>
 <th>9</th>
-<td>19</td>
-<td>[Demand]</td>
-<td>{'context_length': 3900}</td>
-<td>108.684839</td>
-<td>744</td>
-<td>3900</td>
-</tr>
-<tr>
-<th>10</th>
-<td>4</td>
-<td>[Demand]</td>
-<td>{'context_length': 3600}</td>
-<td>109.542381</td>
-<td>744</td>
-<td>3600</td>
-</tr>
-<tr>
-<th>11</th>
-<td>0</td>
-<td>[Demand]</td>
-<td>{'context_length': 3500}</td>
-<td>115.648184</td>
-<td>744</td>
-<td>3500</td>
-</tr>
-<tr>
-<th>12</th>
-<td>7</td>
-<td>[Demand]</td>
-<td>{'context_length': 3500}</td>
-<td>115.648184</td>
-<td>744</td>
-<td>3500</td>
-</tr>
-<tr>
-<th>13</th>
-<td>3</td>
-<td>[Demand]</td>
-<td>{'context_length': 2800}</td>
-<td>116.670599</td>
-<td>744</td>
-<td>2800</td>
-</tr>
-<tr>
-<th>14</th>
 <td>2</td>
 <td>[Demand]</td>
-<td>{'context_length': 1200}</td>
-<td>117.227044</td>
+<td>{'context_length': 3500}</td>
+<td>115.648184</td>
 <td>744</td>
-<td>1200</td>
-</tr>
-<tr>
-<th>15</th>
-<td>8</td>
-<td>[Demand]</td>
-<td>{'context_length': 2500}</td>
-<td>117.312541</td>
-<td>744</td>
-<td>2500</td>
-</tr>
-<tr>
-<th>16</th>
-<td>5</td>
-<td>[Demand]</td>
-<td>{'context_length': 2200}</td>
-<td>117.553466</td>
-<td>744</td>
-<td>2200</td>
-</tr>
-<tr>
-<th>17</th>
-<td>1</td>
-<td>[Demand]</td>
-<td>{'context_length': 1500}</td>
-<td>117.579606</td>
-<td>744</td>
-<td>1500</td>
-</tr>
-<tr>
-<th>18</th>
-<td>9</td>
-<td>[Demand]</td>
-<td>{'context_length': 2000}</td>
-<td>117.988369</td>
-<td>744</td>
-<td>2000</td>
-</tr>
-<tr>
-<th>19</th>
-<td>15</td>
-<td>[Demand]</td>
-<td>{'context_length': 100}</td>
-<td>194.535505</td>
-<td>744</td>
-<td>100</td>
+<td>3500</td>
 </tr>
 </tbody>
 </table>
 </div>
 </div>
 </div>
+</div>
+</div>
+</div>
+</div>
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=ctx-test-intro">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
+</div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
+<p>The lowest error is at the upper limit of the search space, which is usually a reason to extend it. Here it is not needed: the error is almost flat from 10,500 observations, and the table above shows no improvement with 20,000. When several values have a similar error, the shortest one is preferable, because its forecasts are faster. The two candidates and a short context are compared on the test period, which was not used to choose them.</p>
+</div>
+</div>
+</div>
+</div><div class="jp-Cell jp-CodeCell jp-Notebook-cell">
+<div class="jp-Cell jp-CodeCell jp-Notebook-cell" id="cell-id=ctx-test-backtest">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea">
+<div class="jp-InputPrompt jp-InputArea-prompt">In [22]:</div><div class="jp-CodeMirrorEditor jp-Editor jp-InputArea-editor" data-type="inline">
+<div class="CodeMirror cm-s-jupyter">
+<div class="zeroclipboard-container">
+<clipboard-copy ,="" aria-label="Copy to Clipboard" for="cell-22">
+<div>
+<span class="notice" hidden="">Copied!</span>
+<svg aria-hidden="true" class="clipboard-copy-icon" data-view-component="true" height="20" version="1.1" viewbox="0 0 16 16" width="20">
+<path d="M0 6.75C0 5.784.784 5 1.75 5h1.5a.75.75 0 010 1.5h-1.5a.25.25 0 00-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 00.25-.25v-1.5a.75.75 0 011.5 0v1.5A1.75 1.75 0 019.25 16h-7.5A1.75 1.75 0 010 14.25v-7.5z" fill="currentColor" fill-rule="evenodd"></path>
+<path d="M5 1.75C5 .784 5.784 0 6.75 0h7.5C15.216 0 16 .784 16 1.75v7.5A1.75 1.75 0 0114.25 11h-7.5A1.75 1.75 0 015 9.25v-7.5zm1.75-.25a.25.25 0 00-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 00.25-.25v-7.5a.25.25 0 00-.25-.25h-7.5z" fill="currentColor" fill-rule="evenodd"></path>
+</svg>
+</div>
+</clipboard-copy>
+</div>
+<div class="highlight-ipynb hl-python"><pre><span></span><span class="c1"># Backtesting of the candidates on the test period</span>
+<span class="c1"># ==============================================================================</span>
+<span class="n">cv</span> <span class="o">=</span> <span class="n">TimeSeriesFold</span><span class="p">(</span>
+         <span class="n">steps</span>              <span class="o">=</span> <span class="mi">24</span><span class="p">,</span>
+         <span class="n">initial_train_size</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">loc</span><span class="p">[:</span><span class="n">end_validation</span><span class="p">]),</span>
+         <span class="n">refit</span>              <span class="o">=</span> <span class="kc">False</span>
+     <span class="p">)</span>
+
+<span class="k">for</span> <span class="n">context_length</span> <span class="ow">in</span> <span class="p">[</span><span class="mi">500</span><span class="p">,</span> <span class="mi">10500</span><span class="p">,</span> <span class="mi">15000</span><span class="p">]:</span>
+    <span class="n">estimator</span> <span class="o">=</span> <span class="n">FoundationModel</span><span class="p">(</span><span class="n">model_id</span><span class="o">=</span><span class="n">model_id</span><span class="p">,</span> <span class="n">context_length</span><span class="o">=</span><span class="n">context_length</span><span class="p">)</span>
+    <span class="n">metrics</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">backtesting_foundation</span><span class="p">(</span>
+        <span class="n">forecaster</span>        <span class="o">=</span> <span class="n">ForecasterFoundation</span><span class="p">(</span><span class="n">estimator</span><span class="o">=</span><span class="n">estimator</span><span class="p">),</span>
+        <span class="n">series</span>            <span class="o">=</span> <span class="n">data</span><span class="p">[</span><span class="s1">'Demand'</span><span class="p">],</span>
+        <span class="n">exog</span>              <span class="o">=</span> <span class="n">data</span><span class="p">[[</span><span class="s2">"Temperature"</span><span class="p">,</span> <span class="s2">"Holiday"</span><span class="p">]],</span>
+        <span class="n">cv</span>                <span class="o">=</span> <span class="n">cv</span><span class="p">,</span>
+        <span class="n">metric</span>            <span class="o">=</span> <span class="s1">'mean_absolute_error'</span><span class="p">,</span>
+        <span class="n">suppress_warnings</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+        <span class="n">show_progress</span>     <span class="o">=</span> <span class="kc">False</span>
+    <span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Context length </span><span class="si">{</span><span class="n">context_length</span><span class="si">}</span><span class="s2">: MAE = </span><span class="si">{</span><span class="n">metrics</span><span class="o">.</span><span class="n">at</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span><span class="w"> </span><span class="s1">'mean_absolute_error'</span><span class="p">]</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+</pre></div>
+<div class="clipboard-copy-txt" id="cell-22"># Backtesting of the candidates on the test period
+# ==============================================================================
+cv = TimeSeriesFold(
+         steps              = 24,
+         initial_train_size = len(data.loc[:end_validation]),
+         refit              = False
+     )
+
+for context_length in [500, 10500, 15000]:
+    estimator = FoundationModel(model_id=model_id, context_length=context_length)
+    metrics, _ = backtesting_foundation(
+        forecaster        = ForecasterFoundation(estimator=estimator),
+        series            = data['Demand'],
+        exog              = data[["Temperature", "Holiday"]],
+        cv                = cv,
+        metric            = 'mean_absolute_error',
+        suppress_warnings = True,
+        show_progress     = False
+    )
+    print(f"Context length {context_length}: MAE = {metrics.at[0, 'mean_absolute_error']:.1f}")</div>
+</div>
+</div>
+</div>
+</div>
+<div class="jp-Cell-outputWrapper">
+<div class="jp-Collapser jp-OutputCollapser jp-Cell-outputCollapser">
+</div>
+<div class="jp-OutputArea jp-Cell-outputArea">
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedHTMLCommon jp-RenderedHTML jp-OutputArea-output" data-mime-type="text/html" tabindex="0">
+<div style="display:flex;align-items:center;gap:0.6em;margin:0.15em 0"><span>Loading weights: 100%</span><span style="flex:0 1 18em;height:1em;background:rgba(128,128,128,0.25);border-radius:2px;overflow:hidden"><span style="display:block;width:100%;height:100%;background:#388e3c"></span></span><span>304/304 [00:00&lt;00:00, 2738.15it/s]</span></div>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
+<pre>Context length 500: MAE = 108.4
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedHTMLCommon jp-RenderedHTML jp-OutputArea-output" data-mime-type="text/html" tabindex="0">
+<div style="display:flex;align-items:center;gap:0.6em;margin:0.15em 0"><span>Loading weights: 100%</span><span style="flex:0 1 18em;height:1em;background:rgba(128,128,128,0.25);border-radius:2px;overflow:hidden"><span style="display:block;width:100%;height:100%;background:#388e3c"></span></span><span>304/304 [00:00&lt;00:00, 11552.78it/s]</span></div>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
+<pre>Context length 10500: MAE = 87.0
+</pre>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedHTMLCommon jp-RenderedHTML jp-OutputArea-output" data-mime-type="text/html" tabindex="0">
+<div style="display:flex;align-items:center;gap:0.6em;margin:0.15em 0"><span>Loading weights: 100%</span><span style="flex:0 1 18em;height:1em;background:rgba(128,128,128,0.25);border-radius:2px;overflow:hidden"><span style="display:block;width:100%;height:100%;background:#388e3c"></span></span><span>304/304 [00:00&lt;00:00, 3529.51it/s]</span></div>
+</div>
+</div>
+<div class="jp-OutputArea-child">
+<div class="jp-OutputPrompt jp-OutputArea-prompt"></div>
+<div class="jp-RenderedText jp-OutputArea-output" data-mime-type="text/plain" tabindex="0">
+<pre>Context length 15000: MAE = 88.1
+</pre>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=ctx-test-result">
+<div class="jp-Cell-inputWrapper" tabindex="0">
+<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
+</div>
+<div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
+</div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
+<p>In the test period, the two long contexts also have less error than the short one, and 15,000 observations are no better than 10,500, so the shorter of the two is the better choice. Whether its improvement over 500 observations is worth the extra time depends on how many series are forecast and how often.</p>
 </div>
 </div>
 </div>
@@ -9935,23 +10018,6 @@ results</div>
 <span class="n">forecaster</span> <span class="o">=</span> <span class="n">ForecasterFoundation</span><span class="p">(</span><span class="n">estimator</span><span class="o">=</span><span class="n">estimator</span><span class="p">)</span>
 </pre></div>
 <p>The locations accepted depend on the model: see its parameters in <a href="foundation-models-catalog.html">Supported foundation models</a>. A fine-tuned model is used in the same way: the section of <a href="foundation-models-catalog.html#chronos">Chronos-2</a> has an example.</p>
-</div>
-</div>
-</div>
-</div>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=7798a7ca">
-<div class="jp-Cell-inputWrapper" tabindex="0">
-<div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
-</div>
-<div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
-</div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<div class="admonition note" name="html-admonition" style="background: rgba(255,145,0,.1); padding-top: 0px; padding-bottom: 6px; border-radius: 8px; border-left: 8px solid #ff9100; border-color: #ff9100; padding-left: 10px; padding-right: 10px">
-<p class="title">
-<i style="font-size: 18px; color:#ff9100; border-color: #ff1744;"></i>
-<b style="color: #ff9100;"> <span style="color: #ff9100;">⚠</span> Warning: Data Leakage</b>
-</p>
-<p>The examples of this guide use a widely available public dataset for illustrative purposes. It is highly probable that the foundation models were exposed to these data points during their pre-training phase. As a result, the predictions may be more optimistic than what would be achieved in a real-world production environment with private or novel data.</p>
-</div>
 </div>
 </div>
 </div>

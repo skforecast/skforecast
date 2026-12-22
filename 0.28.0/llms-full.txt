@@ -2869,7 +2869,7 @@ For each series, columns present in its future `exog` become known covariates sp
 
 Read this file with `adapters-common.md`, which applies to every adapter: tunable parameters and model reload cost, handling of exog, NaN and batches of series.
 
-- **`model_id`**: starts with `autogluon/chronos-2` or `amazon/chronos-2`: `autogluon/chronos-2-small` (28M parameters), `autogluon/chronos-2-synth` (119M, trained only on synthetic data) and `amazon/chronos-2` (119M). Chronos and Chronos-Bolt checkpoints are not supported, and Chronos-3 has its own adapter (`Chronos3Adapter`)
+- **`model_id`**: starts with `autogluon/chronos-2` or `amazon/chronos-2`: `autogluon/chronos-2-small` (28M parameters), `autogluon/chronos-2-synth` (119M, trained only on synthetic data) and `amazon/chronos-2` (119M; `autogluon/chronos-2` has the same weights). Chronos and Chronos-Bolt checkpoints are not supported, and Chronos-3 has its own adapter (`Chronos3Adapter`)
 - **Covariates**: past and future, numeric and categorical (`allow_exog=True`, `supports_past_only_covariates=True`)
 - **Missing values**: NaN in the series and in the covariates are treated as missing values
 - **Series with different covariates**: forecast in separate calls (`supports_heterogeneous_covariates=False`; the backend needs the same covariates in every series of a call, so `FoundationModel` calls it once per group of series with the same exog columns). Adding the missing columns filled with NaN is not equivalent: in tests with `chronos-2-small`, two all-NaN columns moved the forecast of a series by 3 to 30 percent of its scale
@@ -3045,7 +3045,7 @@ Read this file with `adapters-common.md`, which applies to every adapter: tunabl
 
 Read this file with `adapters-common.md`, which applies to every adapter: tunable parameters and model reload cost, handling of exog, NaN and batches of series.
 
-- **`model_id`**: starts with `Synthefy/Nori` (`Synthefy/Nori-Causal`, a causal discovery model, raises a `ValueError`)
+- **`model_id`**: starts with `Synthefy/Nori`: `Synthefy/Nori` (6M parameters), `Synthefy/Nori-30M` and `Synthefy/Nori-100M` (`Synthefy/Nori-Causal`, a causal discovery model, raises a `ValueError`)
 - **Covariates**: known-future (`allow_exog=True`; columns present in both the historical context and the forecast horizon are used as features, covariates without future values are ignored)
 - **Missing values**: the adapter drops from the context the dates with NaN in the series or in its covariates, because the backend rejects them. A series without any complete date raises a `ValueError`, and NaN in the future covariates may be rejected by the backend
 - **Series in a batch**: each series is fitted in context and predicted on its own, with its own covariates, so its forecast does not depend on the others
@@ -3070,12 +3070,12 @@ Nori frames forecasting as tabular in-context regression rather than a native se
 
 Read this file with `adapters-common.md`, which applies to every adapter: tunable parameters and model reload cost, handling of exog, NaN and batches of series.
 
-- **`model_id`**: starts with `theforecastingcompany/t0` (the ONNX exports, `t0-*-onnx-*`, raise a `ValueError`; use the PyTorch checkpoint of the same model)
+- **`model_id`**: starts with `theforecastingcompany/t0`: `t0-alpha` (102M parameters), and the later versions `t0-beta` and `t0-gamma` (256M each) (the ONNX exports, `t0-*-onnx-*`, raise a `ValueError`; use the PyTorch checkpoint of the same model)
 - **Covariates**: known-future (`allow_exog=True`; historical and known-future values are concatenated into the `[context + horizon]` covariate stream)
 - **Series with different covariates**: forecast in separate calls (`supports_heterogeneous_covariates=False`; `predict` takes the covariates of the batch as one array, so `FoundationModel` calls it once per group of series with the same exog columns)
 - **Missing values**: NaN in the series and in the covariates are treated as missing values, and NaN before the first observation of a series as padding
 - **Series in a batch**: the forecast of a series does not depend on the others, whatever their length (differences of float32 rounding)
-- **Quantiles**: any value in `(0, 1)` (levels between the trained ones are interpolated, levels beyond them are extrapolated; `t0-alpha` is trained on `0.1, 0.25, 0.5, 0.75, 0.9`)
+- **Quantiles**: any value in `(0, 1)` (levels between the trained ones are interpolated, levels beyond them are extrapolated; `t0-alpha` is trained on `0.1, 0.25, 0.5, 0.75, 0.9`, and `t0-beta` and `t0-gamma` on 21 levels from `0.01` to `0.99`)
 - **Backend**: `pip install "tfc-t0[torch]>=0.6"` (the PyTorch runtime is the `torch` extra; older versions raise an `ImportError`)
 
 | Parameter        | Type   | Default  | Description                                                                |
