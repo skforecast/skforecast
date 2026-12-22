@@ -2110,13 +2110,13 @@ def test_output_backtesting_forecaster_no_refit_ForecasterDirect_categorical_fea
                            verbose_feature_names_out=False,
                        ).set_output(transform='pandas')
 
-    expected_metric = pd.DataFrame({'mean_squared_error': [0.12479988150742612]})
+    expected_metric = pd.DataFrame({'mean_squared_error': [0.11416458650630523]})
     expected_predictions = pd.DataFrame(
         {
             'pred': np.array([
-                0.29266098, 0.28237778, 0.408696, 0.61380017,
-                0.70690674, 0.42765623, 0.53924584, 0.50383323,
-                0.49729261, 0.4233695, 0.31595454, 0.39009702,
+                0.34478861, 0.41506115, 0.44332263, 0.56854039,
+                0.56741524, 0.47418189, 0.38799593, 0.55159479,
+                0.40565598, 0.44919571, 0.37745404, 0.35593116,
             ])
         },
         index=pd.Index([38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49], dtype='int64'),
@@ -2124,7 +2124,12 @@ def test_output_backtesting_forecaster_no_refit_ForecasterDirect_categorical_fea
     expected_predictions.insert(0, 'fold', [0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2])
 
     forecaster = ForecasterDirect(
-                     estimator            = XGBRegressor(random_state=123, verbosity=0),
+                     estimator            = XGBRegressor(
+                                              n_estimators = 10,
+                                              max_depth    = 2,
+                                              random_state = 123,
+                                              verbosity    = 0
+                                          ),
                      lags                 = 3,
                      steps                = 4,
                      transformer_exog     = transformer_exog,

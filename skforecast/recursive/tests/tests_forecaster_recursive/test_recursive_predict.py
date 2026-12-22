@@ -138,7 +138,9 @@ def test_recursive_predict_output_with_window_features_XGBRegressor():
     """
     rolling = RollingFeatures(stats=['mean', 'median'], window_sizes=4)
     forecaster = ForecasterRecursive(
-        XGBRegressor(random_state=123, verbosity=0), lags=3, window_features=rolling
+        XGBRegressor(n_estimators=10, max_depth=2, random_state=123, verbosity=0),
+        lags=3,
+        window_features=rolling
     )
     forecaster.fit(y=y, exog=exog)
 
@@ -152,8 +154,8 @@ def test_recursive_predict_output_with_window_features_XGBRegressor():
                   )
     
     expected = np.array(
-                   [0.537775, 0.520587, 0.611477, 0.683535, 0.685327, 
-                    0.70897 , 0.605805, 0.503862, 0.612269, 0.68454 ]
+                   [0.53287268, 0.51491916, 0.51491916, 0.54050201, 0.54050201,
+                    0.5148102 , 0.54050201, 0.51491916, 0.51491916, 0.54050201]
                )
     
     np.testing.assert_array_almost_equal(predictions, expected)

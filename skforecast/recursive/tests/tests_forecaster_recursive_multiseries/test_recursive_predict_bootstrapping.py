@@ -448,7 +448,12 @@ def test_recursive_predict_bootstrapping_with_window_features_XGBRegressor():
     """
     rolling = RollingFeatures(stats=['mean'], window_sizes=3)
     forecaster = ForecasterRecursiveMultiSeries(
-                     estimator          = XGBRegressor(random_state=123, verbosity=0),
+                     estimator          = XGBRegressor(
+                                            n_estimators = 10,
+                                            max_depth    = 2,
+                                            random_state = 123,
+                                            verbosity    = 0
+                                        ),
                      lags               = 3,
                      window_features    = rolling,
                      transformer_series = None
@@ -481,12 +486,12 @@ def test_recursive_predict_bootstrapping_with_window_features_XGBRegressor():
     # Window features (rolling mean) are computed from the expanding window
     # that includes residual-modified predictions from previous steps
     expected = np.array(
-        [[[ 50.99549484,  54.99549484,  48.99549484,  48.99549484, 48.99549484],
-          [102.98706818, 106.98706818,  98.98706818,  98.98706818, 98.98706818]],
-         [[ 50.99549484,  60.96059418,  48.99549484,  48.99549484, 48.99549484],
-          [102.98706818, 106.98706818,  98.98706818,  98.98706818, 98.98706818]],
-         [[ 50.99549484,  66.97311401,  48.99549484,  48.99549484, 48.99549484],
-          [102.98706818, 106.98706818,  98.98706818,  98.98706818, 98.98706818]]]
+        [[[ 50.52630615,  54.52630615,  48.52630615,  48.52630615, 48.52630615],
+          [ 96.78713226, 100.78713226,  92.78713226,  92.78713226, 92.78713226]],
+         [[ 50.52630615,  61.7002182 ,  48.52630615,  48.52630615, 48.52630615],
+          [ 96.78713226, 100.78713226,  91.79508209,  91.79508209, 91.79508209]],
+         [[ 50.52630615,  67.6512146 ,  48.52630615,  48.52630615, 48.52630615],
+          [ 96.78713226, 100.78713226,  90.27938843,  90.27938843, 90.27938843]]]
     )
     
     np.testing.assert_array_almost_equal(predictions, expected)
