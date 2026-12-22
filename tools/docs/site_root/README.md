@@ -149,3 +149,33 @@ python tools/docs/netlify_redirects.py --check-published
 ```
 
 To undo it, `git revert` the commit and push.
+
+## Broken links
+
+`tools/docs/check_published_links.py` requests every link of the pages of a
+published version, and looks for the anchor of those that point to
+skforecast.org. Run it after every `mike deploy`, once Netlify has published
+the version, from the repository root (it needs no clone, and without a
+version it checks `latest`):
+
+```bash
+python tools/docs/check_published_links.py 0.28.0
+```
+
+It takes about a minute, and lists each link with the pages that contain it:
+
+- Broken: fix the link in `docs/` (or in the docstring, for an API page) and
+  deploy the version again. The exit code is 1.
+- Not verified: the site blocks automated requests or does not answer at the
+  moment, or this machine lost the connection. Open the link in a browser if
+  in doubt; the exit code does not change.
+
+The exit code is also 1 when a page of the version itself could not be read
+(listed with `in sitemap.xml`): its links were not checked, so run the script
+again.
+
+Its tests use a local server instead of the network:
+
+```bash
+python -m pytest tools/docs/test_check_published_links.py -q -p no:cacheprovider
+```

@@ -45,7 +45,7 @@ ForecasterRecursiveMultiSeries(
     weight_func=None,              # Callable | dict[str, Callable] | None
     series_weights=None,           # dict[str, float] | None, relative weight of each series
     differentiation=None,          # int | dict[str, int | None] | None
-    dropna_from_series=False,      # bool, allow NaN in individual series
+    dropna_from_series=False,      # bool, drop NaN rows from training matrices
     fit_kwargs=None,               # dict, extra kwargs passed to estimator.fit()
     binner_kwargs=None,            # dict, kwargs for KBinsDiscretizer (binned residuals)
     forecaster_id=None,            # str | int, optional identifier

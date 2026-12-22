@@ -78,7 +78,7 @@ skforecast/
 | ForecasterRecursiveClassifier | Classification-based forecasting |
 | ForecasterEquivalentDate | Baseline forecaster using equivalent past dates |
 
-For a new problem, compare two forecasters against a seasonal baseline (`ForecasterEquivalentDate`): a gradient boosting forecaster (`ForecasterRecursive`, or `ForecasterRecursiveMultiSeries` for several series, with LightGBM), which you train and shape with your own variables, and a foundation model (`ForecasterFoundation` with Chronos-3), which needs no training and is usually the more accurate of the two before any tuning. To choose between model families, compare them on the same folds: each family has its own backtesting function (`backtesting_forecaster`, `backtesting_forecaster_multiseries`, `backtesting_stats`, `backtesting_foundation`), and passing the same `TimeSeriesFold(refit=True, fixed_train_size=False)` to all of them makes the results comparable: every model then uses all the data before each fold (`backtesting_stats` refits every estimator except `Sarimax` in each fold and `backtesting_foundation` always forecasts from the history up to the fold, so with `refit=False` only the machine learning model would forecast from old data). `backtesting_foundation` warns that `refit` does not apply to it: pass `suppress_warnings=True`. The scaled metrics (`mean_absolute_scaled_error`, `root_mean_squared_scaled_error`) scale each error with the one-step naive forecast over the observations before its forecast origin, the same for every forecaster. The user guide [Comparing forecasting models](https://skforecast.org/latest/user_guides/comparing-forecasting-models.html) does this for the seasonal naive, Ridge, LightGBM, Chronos-3, AutoARIMA, AutoETS and an LSTM on three datasets, reporting MASE, interval coverage and computation time.
+For a new problem, compare two forecasters against a seasonal baseline (`ForecasterEquivalentDate`): a gradient boosting forecaster (`ForecasterRecursive`, or `ForecasterRecursiveMultiSeries` for several series, with LightGBM), which you train and shape with your own variables, and a foundation model (`ForecasterFoundation` with Chronos-3), which needs no training and is usually the more accurate of the two before any tuning. To choose between model families, compare them on the same folds: each family has its own backtesting function (`backtesting_forecaster`, `backtesting_forecaster_multiseries`, `backtesting_stats`, `backtesting_foundation`), and passing the same `TimeSeriesFold(refit=True, fixed_train_size=False)` to all of them makes the results comparable: every model then uses all the data before each fold (`backtesting_stats` refits every estimator except `Sarimax` in each fold and `backtesting_foundation` always forecasts from the history up to the fold, so with `refit=False` only the machine learning model would forecast from old data). `backtesting_foundation` warns that `refit` does not apply to it: pass `suppress_warnings=True`. The scaled metrics (`mean_absolute_scaled_error`, `root_mean_squared_scaled_error`) scale each error with the one-step naive forecast over the observations before its forecast origin, the same for every forecaster. The user guide [Comparing forecasting models](https://skforecast.org/latest/user_guides/comparing-forecasting-models.html) does this for the seasonal naive, Ridge, LightGBM, Chronos-3, AutoARIMA, AutoETS and an LSTM on three datasets, reporting MASE and computation time.
 
 ## Basic Usage Example
 
@@ -215,13 +215,22 @@ forecaster = ForecasterRecursive(
 
 ## Handling Missing Values
 
-All ML forecasters (ForecasterRecursive, ForecasterDirect, ForecasterRecursiveMultiSeries, ForecasterDirectMultiVariate, ForecasterRecursiveClassifier) include a `dropna_from_series` parameter to control how NaN values in the training data are handled. Not applicable to ForecasterStats, ForecasterEquivalentDate, or ForecasterRnn.
+What happens with NaN values in the series depends on the forecaster:
 
-When `y`, `series`, or `exog` contain interspersed NaN values, the training matrices (`X_train`, `y_train`) will also contain NaNs. The `dropna_from_series` parameter determines what happens next.
+- ML forecasters (ForecasterRecursive, ForecasterDirect, ForecasterRecursiveMultiSeries, ForecasterDirectMultiVariate, ForecasterRecursiveClassifier): they train. The `dropna_from_series` parameter controls the rows of the training matrices with NaN (see below).
+- ForecasterFoundation: the series is sent to the model with its gaps. Nothing to configure.
+- ForecasterStats and ForecasterRnn: `fit` raises a `ValueError` (`y` has missing values). Impute the gaps first.
+- ForecasterEquivalentDate: it trains, but a prediction is NaN when the value it copies is missing. Impute, or use `n_offsets` with `agg_func=np.nanmean`.
+
+When `y`, `series`, or `exog` contain interspersed NaN values, so do the training matrices (`X_train`, `y_train`). The rows with a NaN target are always dropped. For the rows with an observed target and NaN predictors (lags, window features or exog):
 
 **`dropna_from_series` options:**
-- `False` (default): NaN rows are kept in the training matrices. A `MissingValuesWarning` is issued. Only use with NaN-tolerant estimators.
-- `True`: Rows containing NaN in `X_train` (and the corresponding rows in `y_train`) are dropped before fitting.
+- `False` (default): they are kept. Only works with NaN-tolerant estimators.
+- `True`: they are dropped before fitting. Works with any estimator.
+
+A `MissingValuesWarning` gives the number of rows of each kind with both values. ForecasterRecursiveMultiSeries leaves out the NaN at the start and at the end of each series, so series of different lengths need no setting.
+
+`dropna_from_series` only acts on the training data. When predicting, a NaN in the last window or in the future `exog` issues a `MissingValuesWarning`: NaN-tolerant estimators predict, scikit-learn linear models raise `ValueError: Input X contains NaN in the predictors [...]`, and with `differentiation` any estimator raises a `ValueError` if one of the last values of the series is missing. Fill those gaps.
 
 **NaN-tolerant estimators** (support `dropna_from_series=False`):
 - LightGBM (`LGBMRegressor`, `LGBMClassifier`)
@@ -233,30 +242,37 @@ When `y`, `series`, or `exog` contain interspersed NaN values, the training matr
 
 | Scenario | Recommended strategy |
 |:---------|:---------------------|
-| Using LightGBM, CatBoost, XGBoost, or a scikit-learn tree-based model | `dropna_from_series=False`: let the estimator handle NaNs. No data loss. |
-| Estimator does not support NaN (LinearRegression, SVR, GradientBoosting...) | `dropna_from_series=True`: drop incomplete rows before fitting. |
-| Few or small gaps in the series | `dropna_from_series=True`: simple and data loss is negligible. |
-| Large gaps, need to preserve all training data | Imputation + `weight_func`: fill NaNs and down-weight imputed observations. |
-| Multi-series with different lengths | `ForecasterRecursiveMultiSeries` with `dropna_from_series=True`. |
+| Using LightGBM, CatBoost, XGBoost, or a scikit-learn tree-based model | `dropna_from_series=False` (default) or `True`: both work. Compare them with backtesting. |
+| Estimator does not support NaN (LinearRegression, Ridge, SVR, KNN...) | `dropna_from_series=True`: drop the rows with NaN predictors before fitting. |
+| NaN in the last window or in the future `exog`, and the estimator does not support NaN | Impute them (e.g. `interpolate`): `dropna_from_series` does not act when predicting. |
+| ForecasterStats or ForecasterRnn | Impute the gaps before `fit`. |
+| ForecasterFoundation | Nothing: pass the series with its gaps. |
+| Multi-series with different lengths | Nothing: `ForecasterRecursiveMultiSeries` leaves out the NaN at the start and at the end of each series. |
+
+After imputing, the imputed observations can be given a lower weight with `weight_func`.
 
 ```python
 from lightgbm import LGBMRegressor
+from sklearn.linear_model import Ridge
 
-# NaN-tolerant estimator: keep all rows including NaN
+# NaN-tolerant estimator: rows with NaN predictors are kept
 forecaster = ForecasterRecursive(
     estimator=LGBMRegressor(random_state=123, verbose=-1),
     lags=14,
-    dropna_from_series=False,  # Default: NaN rows kept for NaN-tolerant estimators
+    dropna_from_series=False,  # Default
 )
 forecaster.fit(y=y_train, suppress_warnings=True)  # Suppress MissingValuesWarning
 
-# Non-NaN-tolerant estimator: drop rows with NaN
+# Non-NaN-tolerant estimator: rows with NaN predictors are dropped
 forecaster = ForecasterRecursive(
-    estimator=RandomForestRegressor(random_state=123),
+    estimator=Ridge(),
     lags=14,
-    dropna_from_series=True,  # Drop NaN rows before fitting
+    dropna_from_series=True,
 )
 forecaster.fit(y=y_train)
+
+# ForecasterStats, ForecasterRnn: impute before fitting
+y_train = y_train.interpolate(method='linear')
 ```
 
 ## Window Features (Rolling Statistics)

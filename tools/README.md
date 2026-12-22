@@ -19,5 +19,5 @@ Development scripts and notebooks. They are not part of the skforecast package.
 | [`figures/`](docs/figures/) | Notebooks that create GIFs and figures used in the documentation. |
 | [`home_page/`](docs/home_page/) | Generates the data and social card of the documentation home page. See its README. |
 | [`hooks/`](docs/hooks/) | MkDocs hooks, loaded from `mkdocs.yml`. |
-| `check_published_links.ipynb` | Crawls the published website and reports broken links. |
+| `check_published_links.py` | Reports the broken links and anchors of a published version of the website. Run it after every `mike deploy` (see [`site_root/README.md`](docs/site_root/README.md#broken-links)). |
 | `vendor_katex.py` | Downloads KaTeX into `docs/vendor/katex`, so math renders without a CDN. |

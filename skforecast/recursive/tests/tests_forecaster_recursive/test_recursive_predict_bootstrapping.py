@@ -172,7 +172,8 @@ def test_recursive_predict_bootstrapping_output_with_binned_residuals_XGBRegress
     steps = 10
     n_boot = 3
     forecaster = ForecasterRecursive(
-        XGBRegressor(random_state=123, verbosity=0), lags=3
+        XGBRegressor(n_estimators=10, max_depth=2, random_state=123, verbosity=0),
+        lags=3
     )
     forecaster.fit(y=y, exog=exog, store_in_sample_residuals=True)
     last_window_values, exog_values, _, _, _, _ = (
@@ -205,12 +206,12 @@ def test_recursive_predict_bootstrapping_output_with_binned_residuals_XGBRegress
                   )
 
     expected = np.array(
-        [0.67552602, 0.67560297, 0.67535889, 0.65852594, 0.65849674,
-         0.65874082, 0.45930246, 0.45891166, 0.45814314, 0.4768694,
-         0.4772602, 0.47644559, 0.64128035, 0.64128035, 0.64103627,
-         0.73656684, 0.73829859, 0.73829859, 0.79324293, 0.79541755,
-         0.7932725, 0.54788256, 0.55307609, 0.55312443, 0.53551358,
-         0.53489548, 0.53551358, 0.38332888, 0.37806746, 0.37806746]
+        [0.66978341, 0.55520248, 0.66978341, 0.84943181, 0.84943181,
+         0.48093191, 0.7244553, 0.7244553, 0.64109832, 0.53204411,
+         0.53204411, 0.71968549, 0.96983099, 0.54515606, 0.71968549,
+         0.6256327, 0.56592965, 0.56592965, 0.71968549, 0.71968549,
+         0.61289454, 0.18080658, 0.09296149, 0.52879775, 0.61211884,
+         0.42444551, 0.6465078, 0.43086275, 0.97138166, 0.71968549]
     )
 
     np.testing.assert_array_almost_equal(predictions.ravel(), expected)

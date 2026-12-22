@@ -6122,20 +6122,20 @@ def test_output_backtesting_forecaster_multiseries_ForecasterRecursiveMultiSerie
                        ).set_output(transform='pandas')
 
     expected_metric = pd.DataFrame(
-        data    = [['l1', 0.2819866076310523],
-                   ['l2', 0.26503932731196717]],
+        data    = [['l1', 0.269493279720122],
+                   ['l2', 0.22613762662190753]],
         columns = ['levels', 'mean_absolute_error']
     )
     expected_predictions = pd.DataFrame({
         'l1': np.array([
-            0.47535372, 0.72084892, 0.08306736, 0.38158172,
-            0.73890454, 0.2905409, 0.43967831, 0.49131632,
-            0.44075468, 0.38727483, 0.54208934, 0.62550145,
+            0.49824333, 0.67105716, 0.29293954, 0.58406109,
+            0.57625026, 0.52408481, 0.57591301, 0.54558569,
+            0.66793805, 0.48831999, 0.52280551, 0.43278226,
         ]),
         'l2': np.array([
-            0.57998526, 0.39582357, 0.26319486, 0.41999069,
-            0.65244019, 0.58832878, 0.20413074, 0.56300819,
-            0.4344615, 0.53283393, 0.5713653, 0.49293163,
+            0.49705872, 0.52662873, 0.38692382, 0.58406109,
+            0.59533119, 0.59411466, 0.37257951, 0.52243179,
+            0.48343539, 0.52800667, 0.51363569, 0.47510642,
         ])},
         index=pd.RangeIndex(start=38, stop=50, step=1)
     )
@@ -6145,7 +6145,12 @@ def test_output_backtesting_forecaster_multiseries_ForecasterRecursiveMultiSerie
     )
 
     forecaster = ForecasterRecursiveMultiSeries(
-                     estimator            = XGBRegressor(random_state=123, verbosity=0),
+                     estimator            = XGBRegressor(
+                                              n_estimators = 10,
+                                              max_depth    = 2,
+                                              random_state = 123,
+                                              verbosity    = 0
+                                          ),
                      lags                 = 3,
                      encoding             = 'ordinal',
                      transformer_series   = None,

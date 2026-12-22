@@ -16,6 +16,14 @@ static output with its final values:
 
     100%|██████████| 2/2 [00:00<00:00, 188.42it/s]
 
+A bar that reached its total is written with its final counters (100% and
+4/4). tqdm closes a bar created with `leave=False` (the `params grid` bar of
+the grid searches) without refreshing its text: the saved value is the total,
+but the text is that of the last refresh, one or more steps behind when a step
+takes less than the refresh interval (`params grid:  75%` and `3/4`). Bars
+converted before this was handled, with a full bar and a lower percentage, are
+corrected as well.
+
 Progress bars without saved state are removed, since their only content is the
 initial 0% line. The widget state stored in the notebook metadata is removed.
 Bars already converted to text by an earlier version of this script get their
@@ -52,6 +60,13 @@ BAR_COLORS = {"success": "#388e3c", "danger": "#d32f2f", "info": "#1e88e5"}
 TEXT_BAR = re.compile(
     r"^(?P<label>[^|\n]*?(?P<pct>\d{1,3})%)\|[^|\n]*\|(?P<suffix>[^\n]*)$"
 )
+# Percentage at the end of the label (three characters, padded with spaces)
+# and counters at the start of the text after the bar: " 75%" and " 3/4 [..."
+PERCENT = re.compile(r"[ \d]{0,2}\d%$")
+COUNTERS = re.compile(r"^(\s*)[\d.,]+[a-zA-Z]?/([\d.,]+[a-zA-Z]?)(?=\s|$)")
+# Bar of a static progress bar that reached its total, as written by
+# `_progress_bar_html`.
+FULL_BAR_HTML = f'width:100%;height:100%;background:{BAR_COLORS["success"]}'
 
 
 def _html_text(value: str | None) -> str:
@@ -75,6 +90,35 @@ def _progress_bar_html(label: str, fraction: float, suffix: str, color: str) -> 
         f"<span>{html.escape(suffix.strip())}</span>"
         "</div>"
     )
+
+
+def _finished(label: str, suffix: str) -> tuple[str, str]:
+    """
+    Label and counters of a bar that reached its total: 100% and the total as
+    the number of steps done. The elapsed time and the rate are kept.
+    """
+    return PERCENT.sub("100%", label), COUNTERS.sub(r"\1\2/\2", suffix)
+
+
+def _finish_converted(data: dict) -> bool:
+    """
+    Correct, in place, a static progress bar converted with a text that was
+    behind its value: the bar is full, but the percentage is lower than 100.
+    Returns whether the output data changed.
+    """
+    if not {"text/html", "text/plain"} <= set(data):
+        return False
+    m = TEXT_BAR.match("".join(data["text/plain"]))
+    if m is None or int(m.group("pct")) >= 100:
+        return False
+    if FULL_BAR_HTML not in "".join(data["text/html"]):
+        return False
+    label, suffix = _finished(m.group("label"), m.group("suffix"))
+    data["text/html"] = [
+        _progress_bar_html(label, 1.0, suffix, BAR_COLORS["success"])
+    ]
+    data["text/plain"] = [f"{label}|{'█' * BAR_WIDTH}|{suffix}"]
+    return True
 
 
 def _html_from_text(text: str) -> str | None:
@@ -114,6 +158,7 @@ def _progress_bar(model_id: str, state: dict) -> dict | None:
     color = BAR_COLORS.get(progress.get("bar_style") or "info", BAR_COLORS["info"])
     if fraction >= 1 and progress.get("bar_style") != "danger":
         color = BAR_COLORS["success"]
+        prefix, suffix = _finished(prefix, suffix)
 
     return {
         "text/html": [_progress_bar_html(prefix, fraction, suffix, color)],
@@ -144,13 +189,14 @@ def convert_notebook(path: Path) -> tuple[int, int]:
             data = output.get("data", {})
             view = data.get(WIDGET_VIEW)
             if view is None:
-                # Bar converted to text by an earlier version: add its HTML
-                if output.get("output_type") == "display_data" and set(data) == {
-                    "text/plain"
-                }:
-                    bar_html = _html_from_text("".join(data["text/plain"]))
-                    if bar_html is not None:
-                        data["text/html"] = [bar_html]
+                if output.get("output_type") == "display_data":
+                    if set(data) == {"text/plain"}:
+                        # Bar converted to text by an earlier version: add its HTML
+                        bar_html = _html_from_text("".join(data["text/plain"]))
+                        if bar_html is not None:
+                            data["text/html"] = [bar_html]
+                            converted += 1
+                    elif _finish_converted(data):
                         converted += 1
                 kept.append(output)
                 continue

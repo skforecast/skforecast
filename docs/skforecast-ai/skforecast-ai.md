@@ -1,6 +1,6 @@
 # Skforecast AI
 
-![Python](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13%20%7C%203.14-blue)
+![Python](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13%20%7C%203.14-blue)
 [![PyPI](https://img.shields.io/pypi/v/skforecast-ai)](https://pypi.org/project/skforecast-ai/)
 [![Project Status: Active](https://www.repostatus.org/badges/latest/active.svg)](https://www.repostatus.org/#active)
 [![PyPI Downloads](https://static.pepy.tech/personalized-badge/skforecast-ai?period=total&units=INTERNATIONAL_SYSTEM&left_color=BLACK&right_color=GREEN&left_text=downloads)](https://pepy.tech/projects/skforecast-ai)
@@ -27,7 +27,7 @@ Provide a time series and the assistant can profile the data, choose a forecasti
 
 ## Installation
 
-Skforecast AI requires Python 3.10 or later.
+Skforecast AI requires Python 3.11 or later.
 
 ```bash
 pip install skforecast-ai
@@ -85,7 +85,7 @@ Since version 0.4.0, Skforecast AI includes an [MCP](https://modelcontextprotoco
 - **Every result comes with its code**: each result includes the skforecast script that produced it, which you can run on its own.
 - **Your data stays local**: the server only reads CSV files inside the allowed directory and never returns data rows to the agent, only summaries.
 
-The server requires skforecast 0.26.0 or later. See the [MCP server user guide](https://ai.skforecast.org/stable/user-guides/mcp-server.html) for the configuration of each client, the available tools and the security model.
+The server requires skforecast 0.28.0 or later. See the [MCP server user guide](https://ai.skforecast.org/stable/user-guides/mcp-server.html) for the configuration of each client, the available tools and the security model.
 
 
 ## Learn More

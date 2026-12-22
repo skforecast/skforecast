@@ -40,6 +40,9 @@ finally:
         ("CLAUDE.md", "ai_context"),
         (".claude/hooks/ruff_check.py", "harness"),
         ("tools/docs/hooks/page_meta.yml", "docs_hooks"),
+        ("tools/docs/execute_notebooks/static_widgets.py", "docs_runner"),
+        ("tools/docs/check_published_links.py", "docs_links"),
+        ("tools/docs/test_check_published_links.py", "docs_links"),
         ("tools/foundation_compat/run.py", "foundation_compat"),
         ("pyproject.toml", "deps"),
         (".github/workflows/unit-tests.yml", "ci"),
@@ -119,11 +122,15 @@ def test_build_plan_checks_by_category():
             "skforecast/recursive/__init__.py",
             ".claude/hooks/ruff_check.py",
             "docs/user_guides/backtesting.ipynb",
+            "tools/docs/execute_notebooks/static_widgets.py",
+            "tools/docs/check_published_links.py",
             "pyproject.toml",
         ],
         str(PROJECT_DIR),
     )
     checks = "\n".join(plan["checks"])
+    assert "pytest tools/docs/execute_notebooks" in checks
+    assert "pytest tools/docs/test_check_published_links.py" in checks
     assert "generate_ai_context_files.py --check" in checks
     assert ".claude/hooks .claude/skills" in checks
     assert "page_meta.py" in checks
