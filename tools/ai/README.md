@@ -441,7 +441,7 @@ Conventions that should apply to everyone go into `CLAUDE.md` or `.claude/rules/
 
 1. Connect GitHub (Claude GitHub App, or `/web-setup` from the CLI).
 2. Create an environment for the repository with network access **Trusted**. If the first session cannot install CPU torch or the `fetch_dataset` tests fail, switch to **Custom**, keep the default domains and add `download.pytorch.org` and `raw.githubusercontent.com`.
-3. No setup script and no secrets are needed: the `SessionStart` hook creates `~/.venvs/skforecast` with uv, installs `-e ".[test]"` with CPU torch, and puts it on `PATH`. Resumed sessions skip the install unless `pyproject.toml` changed.
+3. No setup script and no secrets are needed: the `SessionStart` hook creates `~/.venvs/skforecast` with uv, installs the package in editable mode with the `test` extras, and puts it on `PATH`. It skips torch and keras, for a faster install, unless `SKFORECAST_CLOUD_DL=1` is set in the environment variables. Resumed sessions skip the install unless `pyproject.toml` or the installed packages changed.
 4. Cloud sessions push to their own branch; open the PR against the release branch (`X.Y.x`) with `/open-pr`.
 
 Moving work between places: `claude --cloud "task"` sends a task to a cloud session (push the branch first), and `claude --teleport` (or the Web tab of the session history in VS Code) brings a cloud session back to the local checkout.

@@ -186,7 +186,9 @@ def _lowercase_canonical_url(page):
 def _pages_on_disk():
     """
     Documentation pages under docs/ (Markdown and notebooks), without the theme
-    overrides, which `exclude_docs` keeps out of the site.
+    overrides, which `exclude_docs` keeps out of the site, and the partial
+    outputs of a notebook that is being executed (`execute_notebooks.py --check`
+    reports the ones left by a run that was killed).
     """
     return [
         path.relative_to(DOCS_DIR).as_posix()
@@ -194,6 +196,7 @@ def _pages_on_disk():
         if path.suffix in PAGE_SUFFIXES
         and "overrides" not in path.relative_to(DOCS_DIR).parts
         and ".ipynb_checkpoints" not in path.parts
+        and not path.stem.endswith("_temp_exec")
     ]
 
 

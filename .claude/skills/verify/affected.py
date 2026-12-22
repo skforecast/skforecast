@@ -9,7 +9,13 @@ that need a decision. Prints `nothing to verify` when only out-of-scope files
 
 `--stamp` records the content of the working tree after a green verify; later
 runs print `unchanged since the last green verify` while every non-ignored file
-keeps that content, even after committing it.
+keeps that content, even after committing it. When only files that cannot change
+the result of the package tests were edited since a green verify of the same
+session (docs, harness, a test file...), the plan covers just those files: the
+rest of the branch is already verified. An edit in package code, test fixtures
+or pyproject.toml, or a new merge base, brings back the whole branch. `--stamp`
+refuses to record package code, tests or pyproject.toml edited after the plan
+was printed.
 
 Usage:
     python .claude/skills/verify/affected.py                 # current branch
@@ -58,8 +64,18 @@ EXCEPTIONS = {
     "skforecast/utils/_pandas_compat.py": "skforecast/utils/tests/tests_utils/test_pandas_compat.py",
     "skforecast/utils/_save_load.py": "skforecast/utils/tests/tests_utils",
 }
-HARNESS_TESTS = ".claude/hooks .claude/skills"
-STAMP_FILE = "verify_stamp.json"  # Inside the git dir: per worktree, never committed.
+# Tests of the harness by the files they cover. The Markdown files of .claude/
+# (rules, SKILL.md) are not read by any test.
+HARNESS_TESTS = {
+    ".claude/hooks": (".claude/hooks/", ".claude/settings.json"),
+    ".claude/skills": (".claude/skills/",),
+}
+# Inside the git dir: per worktree, never committed.
+STAMP_FILE = "verify_stamp.json"  # Working tree of the last green verify.
+SCOPE_FILE = "verify_scope.json"  # Working tree of the last plan printed.
+SESSION_ENV_VAR = "CLAUDE_CODE_SESSION_ID"
+# Categories whose files can change the result of the package tests.
+TESTED_CATEGORIES = {"package", "deps", "tests"}
 # The tests of tools/foundation_compat need `--backend` and the backend of one
 # adapter installed, so they cannot be launched with pytest from this
 # environment: `run.py` installs the backend in an isolated one. The files
@@ -89,7 +105,7 @@ BENCHMARK_SOURCES = CATALOG_SOURCES + (
 
 CHECKS = {
     "ai_context": "python tools/ai/generate_ai_context_files.py --check",
-    "harness": f"python -m pytest {HARNESS_TESTS} -q -p no:cacheprovider",
+    "harness": "python -m pytest {folders} -q -p no:cacheprovider",
     "docs": "python tools/docs/hooks/page_meta.py",
     "docs_runner": "python -m pytest tools/docs/execute_notebooks -q -p no:cacheprovider",
     "docs_links": (
@@ -175,25 +191,93 @@ def worktree_tree(root):
     return tree.strip() if tree else None
 
 
-def write_stamp(root):
-    tree, path = worktree_tree(root), git_path(STAMP_FILE, root)
+def write_stamp(root, name=STAMP_FILE):
+    """Record the working tree, the merge base and the session in `name`."""
+    tree, path = worktree_tree(root), git_path(name, root)
     if not tree or not path:
         return None
-    stamp = {"tree": tree, "time": datetime.now().isoformat(timespec="seconds")}
+    stamp = {
+        "tree": tree,
+        "time": datetime.now().isoformat(timespec="seconds"),
+        "base": find_base(root)[0],
+        "session": os.environ.get(SESSION_ENV_VAR),
+    }
     with open(path, "w", encoding="utf-8") as f:
         json.dump(stamp, f)
     return stamp
 
 
-def matching_stamp(root):
-    """The stamp of the last green verify if the working tree still matches it."""
-    path = git_path(STAMP_FILE, root)
+def read_stamp(root, name=STAMP_FILE):
     try:
-        with open(path, encoding="utf-8") as f:
+        with open(git_path(name, root), encoding="utf-8") as f:
             stamp = json.load(f)
     except (OSError, TypeError, ValueError):
         return None
-    return stamp if stamp.get("tree") == worktree_tree(root) else None
+    return stamp if isinstance(stamp, dict) and stamp.get("tree") else None
+
+
+def matching_stamp(root):
+    """The stamp of the last green verify if the working tree still matches it."""
+    stamp = read_stamp(root)
+    return stamp if stamp and stamp["tree"] == worktree_tree(root) else None
+
+
+def files_since(stamp, root):
+    """
+    Files whose content differs from the tree of `stamp`, or None if git no
+    longer has that tree (no commit refers to it, so it can be pruned).
+    """
+    tree = worktree_tree(root)
+    names = git(["diff", "--name-only", stamp["tree"], tree], root) if tree else None
+    return None if names is None else sorted(names.split())
+
+
+def affects_other_tests(path):
+    """
+    Whether an edit in `path` can change the result of tests of other files:
+    package code, dependencies, and the fixtures and conftest files, which test
+    folders import from each other. A `test_*.py` file only affects itself.
+    """
+    return classify(path) in TESTED_CATEGORIES and not (
+        classify(path) == "tests"
+        and re.fullmatch(r"test_.*\.py", os.path.basename(path))
+    )
+
+
+def verified_part(root, base):
+    """
+    Return (stamp, files edited since it) when the last green verify still
+    covers the rest of the branch, or (None, None) to plan the whole branch: no
+    green verify in this session, another merge base (the release branch was
+    merged, or the commits were pushed to it), or an edit that can change the
+    result of the tests that passed then.
+    """
+    stamp = read_stamp(root)
+    session = os.environ.get(SESSION_ENV_VAR)
+    if not stamp or not session or stamp.get("session") != session:
+        return None, None
+    files = files_since(stamp, root) if stamp.get("base") == base else None
+    if files is None or any(affects_other_tests(p) for p in files):
+        return None, None
+    return stamp, files
+
+
+def stamp_problem(root):
+    """
+    Why the working tree cannot be recorded as verified, or None: the tests ran
+    on the content that the last plan of this session saw, so package code or
+    tests edited later (by this session or by another one) are not verified.
+    """
+    scope = read_stamp(root, SCOPE_FILE)
+    if not scope or scope.get("session") != os.environ.get(SESSION_ENV_VAR):
+        return "there is no plan of this session to compare with"
+    files = files_since(scope, root)
+    if files is None:
+        return "the working tree of the last plan is not available"
+    edited = [p for p in files if classify(p) in TESTED_CATEGORIES]
+    if edited:
+        return f"edited after the plan was printed: {', '.join(edited)}"
+    return None
 
 
 def classify(path):
@@ -370,7 +454,12 @@ def deduplicate(paths):
     ]
 
 
-def build_plan(files, root, base=None):
+def build_plan(files, root, base=None, branch_files=None):
+    """
+    Plan for the changed `files`. `base` is the commit or tree they are compared
+    with and `branch_files` every file changed on the branch, when `files` is
+    only the part not verified yet.
+    """
     by_category = {}
     for path in files:
         by_category.setdefault(classify(path), []).append(path)
@@ -406,8 +495,15 @@ def build_plan(files, root, base=None):
     )
     if "ai_context" in by_category or package_init_changed:
         checks.append(CHECKS["ai_context"])
-    if "harness" in by_category:
-        checks.append(CHECKS["harness"])
+    harness_folders = [
+        folder for folder, sources in HARNESS_TESTS.items()
+        if any(
+            p.startswith(sources) and not p.endswith(".md")
+            for p in by_category.get("harness", [])
+        )
+    ]
+    if harness_folders:
+        checks.append(CHECKS["harness"].format(folders=" ".join(harness_folders)))
     if {"docs", "notebooks", "docs_hooks"} & by_category.keys():
         checks.append(CHECKS["docs"])
     if "docs_runner" in by_category:
@@ -440,7 +536,7 @@ def build_plan(files, root, base=None):
             notes.append(f"{NOTES[category]}: {', '.join(by_category[category])}")
 
     user_facing = {"package", "docs", "notebooks"} & by_category.keys()
-    if user_facing and "docs/releases/releases.md" not in files:
+    if user_facing and "docs/releases/releases.md" not in (branch_files or files):
         notes.append(
             "no change in docs/releases/releases.md: if the change is user-facing, "
             "follow the release-note skill"
@@ -452,7 +548,8 @@ def build_plan(files, root, base=None):
         "pytest": deduplicate(pytest_paths),
         "checks": checks,
         "notes": notes,
-        "nothing_to_verify": not in_scope,
+        # An out-of-scope file can still need a check (summaries of the benchmark).
+        "nothing_to_verify": not in_scope and not checks,
     }
 
 
@@ -493,6 +590,13 @@ def main(argv=None):
         print("Not inside a git repository.", file=sys.stderr)
         return 1
     if args.stamp:
+        problem = stamp_problem(root)
+        if problem:
+            print(
+                f"Not stamped, {problem}. Run affected.py without --stamp and the "
+                "steps it prints first.", file=sys.stderr,
+            )
+            return 1
         stamp = write_stamp(root)
         if not stamp:
             print("Could not record the working tree.", file=sys.stderr)
@@ -501,13 +605,24 @@ def main(argv=None):
         return 0
     if args.files:
         base, base_desc, files = None, "files given", sorted(set(args.files))
-        stamp = None
+        stamp = branch_files = None
     else:
         base = find_base(root)[0]
         base_desc, files = changed_files(root)
+        branch_files = files
         stamp = matching_stamp(root)
+        verified, unverified = (None, None) if stamp else verified_part(root, base)
+        if verified:
+            files = unverified
+            base = verified["tree"]
+            base_desc = (
+                f"since the green verify of this session at {verified['time']}; the "
+                f"rest of the branch, {len(set(branch_files) - set(files))} files, "
+                "is already verified: report that result too"
+            )
+        write_stamp(root, SCOPE_FILE)
 
-    plan = build_plan(files, root, base)
+    plan = build_plan(files, root, base, branch_files)
     plan["unchanged_since"] = stamp["time"] if stamp else None
     if args.json:
         print(json.dumps(plan, indent=2))

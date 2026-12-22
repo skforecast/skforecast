@@ -101,6 +101,36 @@ def test_build_plan_nothing_to_verify_when_only_out_of_scope_files():
     assert affected.format_plan(plan, "files given").endswith("nothing to verify")
 
 
+def test_build_plan_shows_the_check_of_an_out_of_scope_file():
+    path = "benchmarks/foundation_models/results/summary_static.csv"
+    plan = affected.build_plan([path], str(PROJECT_DIR))
+    text = affected.format_plan(plan, "files given")
+    assert not plan["nothing_to_verify"]
+    assert affected.CHECKS["foundation_benchmark"] in text
+    assert "nothing to verify" not in text
+
+
+@pytest.mark.parametrize(
+    "files, folders",
+    [
+        ([".claude/rules/docs.md"], None),
+        ([".claude/skills/verify/SKILL.md", ".claude/rules/tests.md"], None),
+        ([".claude/hooks/push_guard.py"], ".claude/hooks"),
+        ([".claude/settings.json", ".claude/rules/docs.md"], ".claude/hooks"),
+        ([".claude/skills/verify/affected.py"], ".claude/skills"),
+        ([".claude/skills/verify/affected.py", ".claude/hooks/test_hooks.py"],
+         ".claude/hooks .claude/skills"),
+    ],
+    ids=["rule", "skill-md", "hook", "settings", "skill-script", "both"],
+)
+def test_build_plan_harness_tests_only_for_files_they_cover(files, folders):
+    plan = affected.build_plan(files, str(PROJECT_DIR))
+    expected = [
+        f"python -m pytest {folders} -q -p no:cacheprovider"
+    ] if folders else []
+    assert plan["checks"] == expected
+
+
 def test_build_plan_runs_each_test_once():
     folder = "skforecast/recursive/tests/tests_forecaster_recursive"
     plan = affected.build_plan(
@@ -132,7 +162,7 @@ def test_build_plan_checks_by_category():
     assert "pytest tools/docs/execute_notebooks" in checks
     assert "pytest tools/docs/test_check_published_links.py" in checks
     assert "generate_ai_context_files.py --check" in checks
-    assert ".claude/hooks .claude/skills" in checks
+    assert "pytest .claude/hooks -q" in checks
     assert "page_meta.py" in checks
     # The notebook runner takes paths relative to docs/.
     assert "execute_notebooks.py --check user_guides/backtesting.ipynb" in checks
@@ -286,6 +316,116 @@ def test_stamp_does_not_touch_the_index(tmp_path):
     affected.write_stamp(str(tmp_path))
     affected.matching_stamp(str(tmp_path))
     assert git_status(tmp_path) == before == " M a.py\n?? untracked.py\n"
+
+
+PACKAGE_FILE = "skforecast/recursive/_forecaster_recursive.py"
+FOLDER = "skforecast/recursive/tests/tests_forecaster_recursive"
+
+
+@pytest.fixture
+def verified_branch(tmp_path, monkeypatch, capsys):
+    """
+    A feature branch with a change in package code, already verified and stamped
+    in this session. Returns the repository and a function that runs affected.py.
+    """
+    files = {
+        "skforecast/__init__.py": '__version__ = "1.2.0"\n',
+        PACKAGE_FILE: "a = 1\n",
+        f"{FOLDER}/test_fit.py": "a = 1\n",
+        f"{FOLDER}/fixtures.py": "a = 1\n",
+        "docs/releases/releases.md": "notes\n",
+        "pyproject.toml": "a = 1\n",
+    }
+    for name, text in files.items():
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text(text)
+    git(["init", "-q", "-b", "1.2.x"], tmp_path)
+    git(["add", "."], tmp_path)
+    git(["commit", "-q", "-m", "base"], tmp_path)
+    git(["switch", "-q", "-c", "feature"], tmp_path)
+    (tmp_path / PACKAGE_FILE).write_text("a = 2\n")
+    git(["commit", "-q", "-am", "feature"], tmp_path)
+    monkeypatch.setenv(affected.SESSION_ENV_VAR, "session-1")
+
+    def run(*args):
+        code = affected.main(["--root", str(tmp_path), *args])
+        return code, capsys.readouterr()
+
+    assert f"pytest {FOLDER} -q" in run()[1].out
+    assert run("--stamp")[0] == 0
+    return tmp_path, run
+
+
+def test_scope_after_a_green_verify_is_only_what_changed(verified_branch):
+    repo, run = verified_branch
+    (repo / "docs/releases/releases.md").write_text("more notes\n")
+    out = run()[1].out
+    assert "since the green verify of this session" in out
+    assert "1 files, is already verified" in out
+    assert "page_meta.py" in out
+    assert "pytest" not in out and PACKAGE_FILE not in out
+
+    # It also holds once the edit is committed, until it is verified and stamped.
+    git(["commit", "-q", "-am", "notes"], repo)
+    assert "since the green verify of this session" in run()[1].out
+    assert run("--stamp")[0] == 0
+    assert "unchanged since the last green verify" in run()[1].out
+
+
+def test_scope_after_a_green_verify_runs_an_edited_test_file(verified_branch):
+    repo, run = verified_branch
+    (repo / FOLDER / "test_fit.py").write_text("a = 2\n")
+    assert f"pytest {FOLDER}/test_fit.py -q" in run()[1].out
+
+
+@pytest.mark.parametrize(
+    "path", [PACKAGE_FILE, "skforecast/new.py", f"{FOLDER}/fixtures.py", "pyproject.toml"]
+)
+def test_scope_is_the_whole_branch_when_other_tests_can_change(verified_branch, path):
+    repo, run = verified_branch
+    (repo / path).write_text("a = 3\n")
+    out = run()[1].out
+    assert "merge base with 1.2.x" in out
+    assert f"pytest {FOLDER} -q" in out
+
+
+@pytest.mark.parametrize("session", ["session-2", None])
+def test_scope_is_the_whole_branch_in_another_session(
+    verified_branch, monkeypatch, session
+):
+    repo, run = verified_branch
+    if session:
+        monkeypatch.setenv(affected.SESSION_ENV_VAR, session)
+    else:
+        monkeypatch.delenv(affected.SESSION_ENV_VAR)
+    (repo / "docs/releases/releases.md").write_text("more notes\n")
+    assert f"pytest {FOLDER} -q" in run()[1].out
+
+
+def test_scope_is_the_whole_branch_after_merging_the_release_branch(verified_branch):
+    repo, run = verified_branch
+    git(["switch", "-q", "1.2.x"], repo)
+    (repo / "docs/new.md").write_text("new\n")
+    git(["add", "."], repo)
+    git(["commit", "-q", "-m", "other work"], repo)
+    git(["switch", "-q", "feature"], repo)
+    git(["merge", "-q", "--no-edit", "1.2.x"], repo)
+    assert f"pytest {FOLDER} -q" in run()[1].out
+
+
+def test_stamp_refused_for_code_edited_after_the_plan(verified_branch, monkeypatch):
+    repo, run = verified_branch
+    run()
+    (repo / PACKAGE_FILE).write_text("a = 4\n")
+    code, captured = run("--stamp")
+    assert code == 1
+    assert PACKAGE_FILE in captured.err
+    run()
+    assert run("--stamp")[0] == 0
+
+    # The plan printed by another session says nothing about this one.
+    monkeypatch.setenv(affected.SESSION_ENV_VAR, "session-2")
+    assert run("--stamp")[0] == 1
 
 
 def git_status(path):

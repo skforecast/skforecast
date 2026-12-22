@@ -5,9 +5,11 @@ description: Definition of done for skforecast changes. Lints the changed files,
 
 # Verify the current change
 
-Run every step in order and report each result. Stop at the first failure, fix it, and start again from that step. Never report the task as done with a failing step; if a failure is unrelated to the change, say so explicitly with the output.
+Run every step in order and report each result. Stop at the first failure, fix it, and start again from that step (from step 1 if the fix touches package code, tests or `pyproject.toml`). Never report the task as done with a failing step; if a failure is unrelated to the change, say so explicitly with the output.
 
 Reuse: if step 1 prints `unchanged since the last green verify` and that verify ran in this session, report its result again instead of running steps 2 to 4, for example right before a commit or when opening the pull request after committing. The stamp compares the content of every non-ignored file, so a commit of the verified files keeps it valid and any edit invalidates it.
+
+If step 1 prints `since the green verify of this session`, only docs, harness, `test_*.py` or other files that cannot change the result of the other tests were edited after that verify: run the steps for the files it lists, and report them together with the result of that verify, which still covers the rest of the branch.
 
 ## 0. How to run Python
 
@@ -38,7 +40,7 @@ Run the `pytest` command once, sequentially, with `-q` (never `-n`, never the fu
 Run every command under `checks`. They cover:
 
 - AI context sources, generated files or a package `__init__.py` (exports): follow the `ai-context-sync` skill when a public API changed, and run `python tools/ai/generate_ai_context_files.py --check`.
-- Harness (`.claude/`): `python -m pytest .claude/hooks .claude/skills -q -p no:cacheprovider` (outside `testpaths`; never `pytest .claude`, which would collect the copies of the repository in `.claude/worktrees/`).
+- Harness (`.claude/`): `python -m pytest .claude/hooks -q -p no:cacheprovider` for the hooks and `settings.json`, `.claude/skills` for the scripts of the skills, nothing for a rule or a `SKILL.md`, which no test reads: review them by reading (outside `testpaths`; never `pytest .claude`, which would collect the copies of the repository in `.claude/worktrees/`).
 - Docs (`docs/`, `mkdocs.yml`, `README.md`, `tools/docs/hooks/`): `python tools/docs/hooks/page_meta.py`. A new page needs its search engine title and description in `tools/docs/hooks/page_meta.yml` (CI runs the same check on pull requests).
 - Notebook runner (`tools/docs/execute_notebooks/`): `python -m pytest tools/docs/execute_notebooks -q -p no:cacheprovider` (outside `testpaths`), the tests of the tools that execute the notebooks and convert their progress bars.
 - Published links checker (`tools/docs/check_published_links.py` or its test file): `python -m pytest tools/docs/test_check_published_links.py -q -p no:cacheprovider` (outside `testpaths`). The tests use a local server, not the network.
@@ -52,4 +54,4 @@ Then act on each note: `pyproject.toml` (propose the minimum versions run; the u
 
 A short list: each step, the command, pass or fail, and the number of tests run. Mention anything skipped and why, including the packages not covered by the tests you ran.
 
-When every step is green, record it for reuse with `python .claude/skills/verify/affected.py --stamp`.
+When every step is green, record it for reuse with `python .claude/skills/verify/affected.py --stamp`. It refuses if package code, tests or `pyproject.toml` were edited after step 1 printed the plan (by you or by another session in the same checkout): run step 1 again and what it asks for.

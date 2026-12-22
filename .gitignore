@@ -157,8 +157,9 @@ dmypy.json
 .claude/worktrees/
 CLAUDE.local.md
 
-# Docs execution logs
+# Docs execution logs and partial outputs of a notebook that is being executed
 tools/docs/execute_notebooks/logs/
+docs/**/*_temp_exec.ipynb
 
 # Results of the foundation backends compatibility check (tools/foundation_compat)
 /results/
