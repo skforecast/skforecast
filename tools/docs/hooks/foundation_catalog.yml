@@ -12,10 +12,11 @@
 # of the most downloaded one. The page does not mention it. Review it when the
 # benchmark is run again and in every minor version, with
 # https://huggingface.co/api/models/<model_id>?expand[]=downloads
-# On 2026-12-16: Chronos-2 14.3M, Chronos-3 71k; TimesFM 2.5 2.1M, TimesFM 3.0
-# 367k; Moirai 2.0 148k; Timestral 64k; Nori 60k; T0 20k; TabPFN-TS 14k (the
-# repository of its weights); ci-proto 7.1k; TimeH2O 3.9k; TiRex-2 2.4k; TS-ICL
-# 684; ChakraTS 660; TabICL 0 (it does not seem to be counted).
+# On 2026-12-16: Chronos-3 71k; TimesFM 2.5 2.1M, TimesFM 3.0 367k; Moirai 2.0
+# 148k; TabPFN-TS 14k (the repository of its weights); ci-proto 7.1k; TimeH2O
+# 3.9k; TiRex-2 2.4k; TS-ICL 684; ChakraTS 660; TabICL 0 (it does not seem to be
+# counted). On 2026-12-22, with the model_ids added that day: Chronos-2 144M; T0
+# 121k; Nori 92k; Timestral 62k.
 #
 # - name:      name of the model, as its provider writes it.
 # - provider:  company or laboratory that publishes it.
@@ -23,6 +24,12 @@
 #              The model card of the weights is added from the code.
 # - model_ids (optional): checkpoints to list when the adapter serves several.
 #              Without it, only the default `model_id` of the adapter is listed.
+#              Left out: Synthefy/Nori-1-5 (needs a newer synthefy-nori and is
+#              not tested with the adapter) and amazon/chronos-3-synth-* (trained
+#              only on synthetic data, less accurate than the same size of
+#              Chronos-3, below 100 downloads each on 2026-12-22).
+# - license (only if the license of the adapter is "other", the tag of the Hub for
+#              one without a name of its own): its name in the model card.
 # - install (optional): commands to install the backend when
 #              `pip install <backend_package>` is not enough. Without it, the
 #              command is built from the `backend_package` of the adapter.
@@ -34,6 +41,7 @@ ChronosAdapter:
     - autogluon/chronos-2-small
     - autogluon/chronos-2-synth
     - amazon/chronos-2
+    - autogluon/chronos-2
   links:
     GitHub: https://github.com/amazon-science/chronos-forecasting
     Docs: https://huggingface.co/collections/amazon/chronos-models-65f1791d630a8d57cb718444
@@ -73,9 +81,31 @@ MoiraiAdapter:
     GitHub: https://github.com/SalesforceAIResearch/uni2ts
     Docs: https://huggingface.co/collections/Salesforce/moirai-r-models-65c8d3a94c51428c300e0742
 
+T0Adapter:
+  name: T0
+  provider: The Forecasting Company
+  model_ids:
+    - theforecastingcompany/t0-alpha
+    - theforecastingcompany/t0-beta
+    - theforecastingcompany/t0-gamma
+  links:
+    GitHub: https://github.com/theforecastingcompany/tfc-t0
+
+NoriAdapter:
+  name: Nori
+  provider: Synthefy
+  model_ids:
+    - Synthefy/Nori
+    - Synthefy/Nori-30M
+    - Synthefy/Nori-100M
+  links:
+    GitHub: https://github.com/Synthefy/synthefy-nori
+    Docs: https://docs.synthefy.com/forecasting-api/overview
+
 TimestralAdapter:
   name: Timestral
   provider: Mistral AI
+  license: Modified MIT
   model_ids:
     - mistralai/Timestral-28M
     - mistralai/Timestral-5M
@@ -84,19 +114,6 @@ TimestralAdapter:
   links:
     GitHub: https://github.com/mistralai/timestral
     Docs: https://huggingface.co/collections/mistralai/timestral
-
-NoriAdapter:
-  name: Nori
-  provider: Synthefy
-  links:
-    GitHub: https://github.com/Synthefy/synthefy-nori
-    Docs: https://docs.synthefy.com/forecasting-api/overview
-
-T0Adapter:
-  name: T0
-  provider: The Forecasting Company
-  links:
-    GitHub: https://github.com/theforecastingcompany/tfc-t0
 
 TabPFNAdapter:
   name: TabPFN-TS

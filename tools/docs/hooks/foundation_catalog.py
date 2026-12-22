@@ -105,9 +105,11 @@ data_train = data.loc[:"2014-11-30 23:59"]
 data_test = data.loc["2014-12-01":]
 
 estimator = FoundationModel(
-    model_id="{model_id}", context_length=500
+    model_id="{model_id}",
+    context_length=500,  # default: {context_length}; a shorter one is faster
 )
 forecaster = ForecasterFoundation(estimator=estimator)
+
 forecaster.fit({fit})
 predictions = forecaster.predict_interval({predict})
 """
@@ -161,13 +163,17 @@ def _load():
     for adapter, entry in data.items():
         where = f"{DATA_FILE.name}: {adapter}"
         _require(isinstance(entry, dict), f"{where} is not a mapping")
-        extra = set(entry) - {"name", "provider", "links", "model_ids", "install"}
+        extra = set(entry) - {"name", "provider", "links", "model_ids", "install", "license"}
         _require(not extra, f"{where} has unknown keys {sorted(extra)}")
         for field in ("name", "provider"):
             _require(isinstance(entry.get(field), str), f"{where} needs a '{field}'")
         _require(isinstance(entry.get("links"), dict) and entry["links"],
                  f"{where} needs at least one link in 'links'")
         info = infos[adapter]
+        # The Hub tags as "other" a license without a name of its own
+        _require((info.license == "other") == ("license" in entry),
+                 f"{where}: 'license' is needed when the license of the adapter is "
+                 f"'other', and only then")
         model_ids = entry.get("model_ids") or [info.default_model_id]
         _require(model_ids[0] == info.default_model_id,
                  f"{where}: the first of 'model_ids' must be the default of the "
@@ -178,8 +184,8 @@ def _load():
         key = adapter.removesuffix("Adapter").lower()
         reference = REFERENCES / f"adapter-{key}.md"
         _require(reference.is_file(), f"{where}: {reference.relative_to(ROOT)} not found")
-        models.append({"key": key, "info": info, "model_ids": model_ids,
-                       "notes": _notes(reference), **entry})
+        models.append({"key": key, "info": info, "license": info.license,
+                       "notes": _notes(reference), **entry, "model_ids": model_ids})
     _check_api_pages(models)
     return models
 
@@ -221,7 +227,11 @@ def _notes(reference):
     if blocks[0].startswith("Read this file with"):
         blocks = blocks[1:]
     text = "\n\n".join(blocks)
-    text = re.sub(r"^(#+ )", r"##\1", text, flags=re.M)
+    # The parts inside a code fence (odd positions) keep their comments, which
+    # also start with "#"
+    parts = re.split(r"(^```.*?^```$)", text, flags=re.M | re.S)
+    parts[::2] = [re.sub(r"^(#+ )", r"##\1", part, flags=re.M) for part in parts[::2]]
+    text = "".join(parts)
     # A pointer to a section that only the skill has is left out of the page
     text = re.sub(r' \(see "[^"]+" in `adapters-common\.md`\)', "", text)
     text = re.sub(r"see `adapters-common\.md`", f"see {COMMON}", text)
@@ -323,7 +333,10 @@ def _script(info):
         predict = f"\n    steps=24, exog=data_test{EXOG}, interval=[0.1, 0.9]\n"
     else:
         fit, predict = 'series=data_train["Demand"]', "steps=24, interval=[0.1, 0.9]"
-    script = SCRIPT.format(model_id=info.default_model_id, fit=fit, predict=predict)
+    script = SCRIPT.format(
+        model_id=info.default_model_id, context_length=info.default_context_length,
+        fit=fit, predict=predict
+    )
     _require(max(map(len, script.splitlines())) <= 88,
              f"the script of {info.adapter} has a line longer than 88 characters")
     return script
@@ -342,17 +355,37 @@ def _benchmark():
         }
 
 
+def _model_ids(model_ids):
+    """
+    Panel above the script with the `model_id`s of a model, each one a button
+    that copies it. Material copies the text of `data-clipboard-text` and shows
+    its own notice, so the buttons need no code in foundation-catalog.js.
+    """
+    buttons = "".join(
+        f'<button type="button" class="skf-fm-id" data-clipboard-text="{model_id}" '
+        f'title="Copy to clipboard"><code>{model_id}</code></button>'
+        for model_id in map(html.escape, model_ids)
+    )
+    hint = ""
+    if len(model_ids) > 1:
+        hint = '<span class="skf-fm-hint">The script below uses the first one</span>'
+    return (
+        '<div class="skf-fm-ids"><span class="skf-fm-label">Available '
+        f'<code>model_id</code></span>{hint}'
+        f'<div class="skf-fm-id-list">{buttons}</div></div>'
+    )
+
+
 def _section(m, benchmark):
-    """Section of a model: facts from the code, installation, script and notes."""
+    """Section of a model: facts, installation, `model_id`s, script and notes."""
     info = m["info"]
     use = "restricts commercial use" if info.commercial_use_restricted else "allows commercial use"
     facts = [
         f'**Provider**: {m["provider"]}',
-        f"**License**: [{info.license}]({info.license_url}) ({use})",
+        f'**License**: [{m["license"]}]({info.license_url}) ({use})',
         f"**Account**: {ACCOUNT[_account(info)]}",
     ]
     install = m.get("install") or [f"pip install {_quote(info.backend_package)}"]
-    ids = ", ".join(f"`{model_id}`" for model_id in m["model_ids"])
     links = {**m["links"], "Weights": f"https://huggingface.co/{info.weights_repo_id}",
              "API reference": f'../{API_PAGES}/{m["key"]}.md#{OBJECT}{info.adapter}'}
     result = []
@@ -368,9 +401,9 @@ def _section(m, benchmark):
         f'<div class="skf-fm-model" data-model="{m["key"]}" markdown="block">',
         f'## {m["name"]} {{ #{m["key"]} }}',
         " · ".join(facts),
-        f'**Available `model_id`**: {ids}',
         *result,
         "```bash\n" + "\n".join(install) + "\n```",
+        _model_ids(m["model_ids"]),
         "```python\n" + _script(info) + "```",
         "**Links**: " + " · ".join(f"[{label}]({url})" for label, url in links.items()),
         m["notes"],

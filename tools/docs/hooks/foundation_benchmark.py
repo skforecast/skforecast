@@ -899,10 +899,9 @@ def _licenses(static, adapters, catalog):
     labels = _labels(adapters, catalog)
     rows = []
     for model_id in static.index:
-        info = catalog[adapters[model_id]]["info"]
+        model = catalog[adapters[model_id]]
+        info, name = model["info"], model["license"]
         use = "Restricted" if info.commercial_use_restricted else "Allowed"
-        # The Hub tags as "other" a license without a name of its own
-        name = "Own license" if info.license == "other" else info.license
         rows.append([
             _model_cell(model_id, adapters, catalog, labels),
             f'<td><a href="{_esc(info.license_url)}">{_esc(name)}</a></td>',

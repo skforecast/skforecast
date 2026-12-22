@@ -9,6 +9,17 @@ chart shows the mean of the months, because the error of a single month can hide
 the effect of the context. The time is that of one forecast, without loading the
 model.
 
+The message of the chart is that the error stops improving after some weeks of
+context and drops again when the context covers a year, so the year is marked, with
+contexts below and above it. The week is not marked: with 48, 120 and 250 hours
+the error falls all the way, without a step at 168. The error is relative to that
+of the shortest context, because one dataset does not rank models (the benchmark
+page does). The time is only that of Chronos-3, the model of the guide, in bars
+because a line over a logarithmic axis makes a proportional cost look explosive.
+The bars leave out 2,000 and 7,000 hours: Chronos-3 upsamples contexts of up to
+1,024 observations four times, so 2,000 hours take less than 1,000, a detail that
+would need an explanation. Both are in `context_length.csv`.
+
 Every model uses the exogenous variables and runs on CPU, so their errors and
 their times are comparable. Each one needs its own environment, those of the
 benchmark of foundation models
@@ -19,7 +30,7 @@ Usage (from the repository root):
     python tools/docs/figures/context_length.py --measure  # models, then chart
     python tools/docs/figures/context_length.py            # only the chart
 
-`--measure` takes several minutes and writes `context_length.csv`, next to this
+`--measure` takes about half an hour and writes `context_length.csv`, next to this
 script. Do not use the computer for anything else meanwhile: it measures times.
 """
 
@@ -48,7 +59,12 @@ MODELS = {
     "TimesFM 3.0": ("timesfm3", "google/timesfm-3.0-pytorch", {}, "#3987e5"),
     "TimeH2O": ("timeh2o", "h2oai/timeh2o-v1", {"device": "cpu"}, "#199e70"),
 }
-CONTEXT_LENGTHS = [250, 1000, 4000]
+CONTEXT_LENGTHS = [250, 1000, 2000, 4000, 7000, 10000, 15000]
+TIME_CONTEXT_LENGTHS = [250, 1000, 4000, 10000, 15000]  # Bars of the time
+YEAR = 24 * 365
+HIGHLIGHTED = "Chronos-3"
+# Vertical shift of the name of each model, in points, so that they do not overlap
+LABEL_SHIFT = {"TimeH2O": 9, "Chronos-3": 0, "TimesFM 3.0": -11}
 MONTHS = ["2014-03", "2014-06", "2014-09", "2014-12"]
 
 
@@ -105,6 +121,11 @@ def measure() -> None:
     pd.DataFrame(rows, columns=columns).to_csv(RESULTS, index=False)
 
 
+def tick_label(n: int) -> str:
+    """Short label of a context length: 250, 1k, 15k."""
+    return f"{n // 1000}k" if n >= 1000 else str(n)
+
+
 def plot() -> None:
     """Draw the chart from the results: the error and the time, side by side."""
     import matplotlib
@@ -116,31 +137,55 @@ def plot() -> None:
 
     set_dark_theme()
     results = pd.read_csv(RESULTS)
-    results = results.groupby(["model", "context_length"], as_index=False)[
-        ["mae", "seconds"]
-    ].mean()
-    fig, axes = plt.subplots(1, 2, figsize=(10, 4))
-    panels = [("mae", "Error (MAE, MW)"), ("seconds", "Time per forecast (seconds)")]
-    for ax, (column, title) in zip(axes, panels):
-        for name, (*_, color) in MODELS.items():
-            values = results.loc[results["model"] == name]
-            ax.plot(
-                values["context_length"], values[column], marker="o", markersize=6,
-                linewidth=2, color=color, label=name,
-            )
-        ax.set_xscale("log")
-        ax.set_xticks(CONTEXT_LENGTHS, [f"{n:,}" for n in CONTEXT_LENGTHS])
-        ax.minorticks_off()
-        ax.grid(axis="x", visible=False)
-        ax.set_title(title, fontsize=12, loc="left")
-        ax.set_xlabel("Context length (observations)", fontsize=10)
-        ax.tick_params(labelsize=9)
-        ax.set_ylim(bottom=0)
-    fig.legend(
-        *axes[0].get_legend_handles_labels(), loc="lower center", ncol=len(MODELS),
-        frameon=False, fontsize=10,
+    results = results.groupby(["model", "context_length"])[["mae", "seconds"]].mean()
+    fig, (ax_error, ax_time) = plt.subplots(
+        1, 2, figsize=(10, 4), width_ratios=[1.9, 1], layout="constrained"
     )
-    fig.tight_layout(rect=(0, 0.08, 1, 1))
+    fig.get_layout_engine().set(w_pad=0.15, h_pad=0.12, wspace=0.04)
+
+    for name, (*_, color) in MODELS.items():
+        mae = results.loc[name, "mae"]
+        error = 100 * mae / mae[CONTEXT_LENGTHS[0]]
+        main = name == HIGHLIGHTED
+        ax_error.plot(
+            error.index, error, marker="o", markersize=6 if main else 4,
+            linewidth=2.5 if main else 1.5, color=color, zorder=3 if main else 2,
+        )
+        ax_error.annotate(
+            name, (error.index[-1], error.iloc[-1]),
+            xytext=(9, LABEL_SHIFT[name]), textcoords="offset points", va="center",
+            color=color, fontsize=10, fontweight="bold" if main else "normal",
+        )
+    ax_error.axvline(YEAR, color="white", linestyle="--", linewidth=1, alpha=0.6)
+    ax_error.annotate(
+        "1 year", (YEAR, 1), xycoords=("data", "axes fraction"), xytext=(0, 4),
+        textcoords="offset points", ha="center", color="white", fontsize=9,
+    )
+    ax_error.set_xscale("log")
+    ax_error.set_xticks(CONTEXT_LENGTHS, [tick_label(n) for n in CONTEXT_LENGTHS])
+    ax_error.minorticks_off()
+    ax_error.set_ylim(50, 104)
+    ax_error.yaxis.set_major_formatter("{x:.0f}%")
+    ax_error.set_title(
+        f"MAE (100% = context of {CONTEXT_LENGTHS[0]} hours)",
+        fontsize=12, loc="left", pad=20,
+    )
+
+    seconds = results.loc[HIGHLIGHTED, "seconds"].loc[TIME_CONTEXT_LENGTHS]
+    bars = ax_time.bar(
+        [tick_label(n) for n in seconds.index], seconds, width=0.65,
+        color=MODELS[HIGHLIGHTED][-1],
+    )
+    ax_time.bar_label(bars, fmt="%.2f s", padding=3, color="white", fontsize=9)
+    ax_time.set_yticks([])
+    ax_time.set_title(
+        f"Prediction time, {HIGHLIGHTED}", fontsize=12, loc="left", pad=20
+    )
+
+    for ax in (ax_error, ax_time):
+        ax.grid(axis="x", visible=False)
+        ax.set_xlabel("Context length", fontsize=10)
+        ax.tick_params(labelsize=9)
     fig.savefig(IMG, dpi=160)
     print(f"Written {IMG.relative_to(ROOT)}")
 
