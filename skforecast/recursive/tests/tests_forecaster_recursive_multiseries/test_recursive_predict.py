@@ -245,7 +245,12 @@ def test_recursive_predict_output_with_window_features_XGBRegressor():
                            verbose_feature_names_out = False
                        )
     forecaster = ForecasterRecursiveMultiSeries(
-                     estimator          = XGBRegressor(random_state=123, verbosity=0),
+                     estimator          = XGBRegressor(
+                                            n_estimators = 10,
+                                            max_depth    = 2,
+                                            random_state = 123,
+                                            verbosity    = 0
+                                        ),
                      lags               = 5,
                      window_features    = rolling,
                      transformer_series = StandardScaler(),
@@ -264,11 +269,11 @@ def test_recursive_predict_output_with_window_features_XGBRegressor():
                   )
 
     expected = np.array([
-                   [ 0.28408778,  0.83336014],
-                   [-1.00499725, -0.26915601],
-                   [ 0.87588722,  0.08214854],
-                   [ 1.05633557,  1.28230059],
-                   [-0.15949866,  0.64663899]]
+                   [ 0.47322792,  0.47267407],
+                   [-0.28888771, -0.23522019],
+                   [-0.03938123,  0.3000043 ],
+                   [ 0.40246761,  0.53931779],
+                   [ 0.30265272,  0.4987295 ]]
                )
 
     np.testing.assert_array_almost_equal(predictions, expected)

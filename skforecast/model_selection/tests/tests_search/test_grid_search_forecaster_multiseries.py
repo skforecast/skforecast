@@ -600,7 +600,12 @@ def test_output_grid_search_forecaster_multiseries_ForecasterDirectMultiVariate_
     "estimator, expected_metric",
     [
         (
-            XGBRegressor(n_estimators=10, max_depth=2, random_state=123, verbosity=0),
+            # NOTE: `max_cat_to_onehot=4` was the default until XGBoost 3.5, which
+            # splits the categorical features one category against the rest.
+            XGBRegressor(
+                n_estimators=10, max_depth=2, max_cat_to_onehot=4,
+                random_state=123, verbosity=0
+            ),
             [0.2673461097555846, 1.8144019420146484]
         ),
         (
