@@ -99,7 +99,7 @@ docs = [
     "mkdocstrings-python==2.0.10",
     # Pinned like the rest: Material only requires >=11.0.1, and a new major
     # version can break mkdocstrings (12.x needs mkdocstrings>=1.0.7)
-    "pymdown-extensions==14.0",
+    "pymdown-extensions==14.0.1",
     "black==26.12.0",
 ]
 
