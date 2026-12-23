@@ -125,7 +125,7 @@ Skforecast includes 17 modular **skills**, self-contained guides that AI agents 
 | `choosing-a-forecaster` | Which forecasters to compare first on a new problem, and which class fits each kind of data |
 | `autocorrelation-and-lag-selection` | ACF/PACF analysis with `skforecast.stats` to choose candidate `lags` |
 | `feature-engineering` | `CalendarFeatures`, `RollingFeatures`, custom features, exogenous variables |
-| `forecasting-single-series` | End-to-end forecasting with `ForecasterRecursive`: data prep, fit, predict, backtest, intervals |
+| `forecasting-single-series` | From the data file to the saved forecast: compare a baseline, LightGBM and Chronos-3 with backtesting, keep the best one, and add intervals |
 | `forecasting-multiple-series` | Global model with `ForecasterRecursiveMultiSeries`: encoding, dict input, multi-level predictions |
 | `foundation-forecasting` | Zero-shot forecasting with `ForecasterFoundation`: Chronos-2, Chronos-3, TimesFM 2.5/3.0, Moirai 2.0, TabICL, TabPFN-TS, T0, Nori, TS-ICL, Timestral, TiRex-2, TimeH2O, ChakraTS, ci-proto |
 | `baseline-forecasting` | Simple baselines with `ForecasterEquivalentDate` (equivalent-date / seasonal-naive / moving-average) to benchmark ML models |

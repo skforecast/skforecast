@@ -56,10 +56,10 @@ ventaja sobre el mejor agente, y en los 14 días reservados, con Navidad, ganan 
   se rehicieron con la API pública y dan el mismo error, uno de ellos con un rodeo (E-05).
 - **Otra librería tampoco llega más lejos.** AutoGluon, que prueba y combina 10 modelos, se queda
   en 272 (E-07).
-- **Lo que cuesta error es la configuración que enseñamos.** Nuestro ejemplo de Chronos-3
-  recorta su contexto, y eso solo ya sube el error un 14 % en la demanda (E-03). El
-  LightGBM de nuestras skills, copiado al pie de la letra, es peor que repetir la semana
-  (E-06).
+- **Lo que costaba error era la configuración que enseñábamos.** El ejemplo de Chronos-3
+  recortaba su contexto, y eso solo ya subía el error un 14 % en la demanda (E-03). El modelo
+  de nuestra skill, copiado al pie de la letra, era peor que repetir la semana (E-06). Las dos
+  cosas están corregidas en las skills.
 - **El problema del piloto era sobre todo el sandbox.** Impedía usar Chronos-3, que es lo que
   las skills recomiendan. Arreglado, las publicadas ya consiguen la entrega 3 de 5 veces (E-12,
   E-13).
@@ -80,8 +80,8 @@ ventaja sobre el mejor agente, y en los 14 días reservados, con Navidad, ganan 
 | 1 | I-01 | Medir AutoGluon en los mismos bloques, para saber si otra librería llega más lejos | Experimento | Error | Por debajo de 225 MW hay un hueco que estudiar | S | **Hecha** (E-07): 272 MW con su preset alto. No hay hueco |
 | 2 | I-02 | Medir solo hasta dónde llega skforecast en cada sesión, y poder probar skills sin publicarlas | Estudio | Todas | Coincide con la lectura a mano | XS | **Hecha** (E-08) |
 | 3 | I-03 | Repetir las skills publicadas con el sandbox arreglado | Estudio | Adopción | Es la base de comparación | S | **Hecha** (E-12, E-13): 3 de 5 |
-| 3 | I-04 | No recortar el contexto de Chronos-3 en los ejemplos, y ampliar su búsqueda hasta el valor por defecto | skills, `llms-base.txt` | Error | Banco sin agentes | XS | **Pasa en desarrollo** (E-03) y **no se confirma** en los guardados (E-15). Ayuda en series largas y no perjudica. La decide Javier |
-| 3 | I-06 | Guion completo, del CSV al fichero entregado, al principio de la skill que el agente abre primero | skills | Adopción | 4 de 6 sesiones entregan skforecast, frente a 0 o 1 con las publicadas | S | **No pasa la regla** (E-13): 5 de 5 frente a 3 de 5. Va a favor y es un cambio de texto. La decide Javier |
+| 3 | I-04 | No recortar el contexto de Chronos-3 en los ejemplos, y ampliar su búsqueda hasta el valor por defecto | skills, `llms-base.txt` | Error | Banco sin agentes | XS | **Pasa en desarrollo** (E-03) y **no se confirma** en los guardados (E-15). Ayuda en series largas y no perjudica. **Aplicada** el 2026-12-23 |
+| 3 | I-06 | Guion completo, del CSV al fichero entregado, al principio de la skill que el agente abre primero | skills | Adopción | 4 de 6 sesiones entregan skforecast, frente a 0 o 1 con las publicadas | S | **No pasa la regla** (E-13): 5 de 5 frente a 3 de 5. Va a favor y es un cambio de texto. **Aplicada** el 2026-12-23 |
 | 4 | I-07 | El backtest avisa de que usa los valores futuros observados de las exógenas | skforecast-ai | Honestidad | Ninguna de 3 sesiones anuncia ese error | XS | Sin empezar |
 | 5 | I-08 | El servidor MCP deja seguir: permite escribir los festivos, invita a mejorar su código y trae Chronos-3 | skforecast-ai | Adopción | 2 de 3 sesiones pasan de `profile` a `get_code` | S | Sin empezar |
 | 6 | I-09 | Referencia semanal, candidato con lags semanales y `month` en datos de 15 y 30 minutos | skforecast-ai | Error, honestidad | Banco sin agentes | S | Sin empezar |

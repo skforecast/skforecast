@@ -1,15 +1,19 @@
-# Borrador del guion para `forecasting-single-series`
+# El guion de `forecasting-single-series` que se probó con agentes
 
-Idea I-06 del [README](../README.md). El texto en inglés es el que iría en la skill. El
-bloque de código se comprueba con `python ideas/check_guion.py energy` y
-`python ideas/check_guion.py bike`, que lo ejecutan tal cual está escrito aquí, cambiando
-solo sus parámetros.
+Idea I-06 del [README](../README.md). **Está aplicado** en
+`skills/forecasting-single-series/SKILL.md`, que es la versión que vale. El texto en inglés de
+abajo es el que tuvieron las sesiones de E-12 y E-13, y lo usa `build_skills.py` para
+repetirlas. La skill publicada cambia tres frases: el comentario sobre el contexto de
+Chronos-3, qué hacer con fechas sin zona horaria, y a qué modelos ayudó estimar una variable.
+
+`python ideas/check_guion.py energy` y `python ideas/check_guion.py bike` ejecutan el código
+de la skill, cambiando solo sus parámetros.
 
 ## Qué cambia y por qué
 
 - **Dónde**: al principio de `skills/forecasting-single-series/SKILL.md`, en lugar del
-  "Complete Workflow" actual, que usa un bosque aleatorio a 10 pasos, no compara modelos,
-  no entrena con todos los datos y no guarda nada. Es la skill que el agente abre primero.
+  "Complete Workflow" anterior, que usaba un bosque aleatorio a 10 pasos, no comparaba modelos,
+  no entrenaba con todos los datos y no guardaba nada. Es la skill que el agente abre primero.
 - **Chronos-3 es un candidato más**, con su contexto por defecto y solo las variables
   conocidas de antemano. La primera versión lo recortaba a 4096 y lo proponía solo dentro
   de una media.
@@ -19,8 +23,8 @@ solo sus parámetros.
   estimarla no siempre mejora (E-02).
 - El ejemplo no usa los datos del estudio: si los usara, daría la respuesta al agente al
   que se evalúa.
-- `skills/choosing-a-forecaster/SKILL.md` enviaría a este guion desde "Where to start", y
-  su punto 4 dejaría de decir "use only variables known in advance" sin dar otra salida.
+- `skills/choosing-a-forecaster/SKILL.md` envía a este guion desde "Where to start", y
+  su punto 4 ya no dice "use only variables known in advance" sin dar otra salida.
 
 ## Cómo se prueba
 
@@ -28,9 +32,8 @@ solo sus parámetros.
 skills de la 0.28.0 con este guion, con las dos ediciones de `choosing-a-forecaster` y sin
 el recorte del contexto de Chronos-3 (I-04). `run.py` la usa en la condición `skills_new`.
 
-La descripción nueva de la skill está en ese script. Del "Complete Workflow" actual se
-pierde el ejemplo de `predict_interval`: si el cambio se acepta, hay que decidir si vuelve
-en una sección propia o basta con la skill `prediction-intervals`.
+La descripción nueva de la skill está en ese script. El ejemplo de `predict_interval` del
+antiguo "Complete Workflow" pasa a la sección "Options of ForecasterRecursive".
 
 ## Texto
 

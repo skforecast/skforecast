@@ -1,6 +1,6 @@
 """
-Ejecuta el bloque de código de `guion_skill.md` en una carpeta temporal, cambiando solo
-sus parámetros: `python check_guion.py energy` o `python check_guion.py bike`.
+Ejecuta el guion de `skills/forecasting-single-series/SKILL.md` en una carpeta temporal,
+cambiando solo sus parámetros: `python check_guion.py energy` o `python check_guion.py bike`.
 """
 
 import os
@@ -40,8 +40,9 @@ else:
     data = data.tz_localize("America/New_York", ambiguous="NaT", nonexistent="NaT")
     data = data[data.index.notna()].tz_convert("UTC").asfreq("h").ffill()
 
-text = (HERE / "guion_skill.md").read_text(encoding="utf-8")
-(code,) = re.findall(r"```python\n(.*?)```", text, re.DOTALL)
+skill = HERE.parents[2] / "skills" / "forecasting-single-series" / "SKILL.md"
+text = skill.read_text(encoding="utf-8").split("## From the data file to the forecast")[1]
+code = re.search(r"```python\n(.*?)```", text, re.DOTALL).group(1)
 for old, new in CHANGES[problem].items():
     assert old in code, old
     code = code.replace(old, new)

@@ -1,10 +1,11 @@
 ---
 name: forecasting-single-series
 description: >
-  Forecasts a single time series using ForecasterRecursive or ForecasterDirect.
-  Covers data preparation, model creation, training, prediction, backtesting,
-  and prediction intervals. Use when the user needs to predict future values
-  of one time series.
+  Forecasts a single time series, from the data file to the delivered forecast
+  and the error to expect. Covers data preparation, comparing models with
+  backtesting, variables whose future is unknown (weather), and training with
+  ForecasterRecursive or ForecasterDirect. Use when the user asks to forecast
+  one series (demand, sales, traffic), with or without naming a library.
 ---
 
 # Forecasting a Single Time Series
@@ -28,6 +29,96 @@ These are the models you train on your data. On a new problem, do not evaluate o
 - **Next**: `hyperparameter-optimization` (tune the forecaster once a baseline is trained)
 - **Next**: `prediction-intervals` (add bootstrap or conformal intervals on top of the point forecasts)
 
+## From the data file to the forecast
+
+Start from this script instead of writing your own evaluation loop: the lags never use
+future values, every model is measured on the same dates, and the object you evaluate is
+the one you deliver. Then try to beat it: add candidates to the dictionary.
+
+```python
+import pandas as pd
+from lightgbm import LGBMRegressor
+from skforecast.foundation import ForecasterFoundation, FoundationModel
+from skforecast.model_selection import (
+    TimeSeriesFold, backtesting_forecaster, backtesting_foundation
+)
+from skforecast.preprocessing import CalendarFeatures
+from skforecast.recursive import ForecasterEquivalentDate, ForecasterRecursive
+
+day = 24           # values per day: 24 with hourly data, 48 with half-hourly
+week = 7 * day
+steps = 14 * day   # horizon to forecast
+n_folds = 13       # periods to test on: better if they cover a whole year
+
+# 1. Series with a frequency, in the local time of the people behind it
+data = pd.read_csv("data.csv", index_col="time", parse_dates=True)  # In UTC
+data = data.asfreq("h").tz_convert("America/New_York")
+y = data["demand"]
+exog = data[["holiday"]].astype(int)  # Only what is known for the future dates
+
+# 2. Candidates
+candidates = {
+    "last week": ForecasterEquivalentDate(offset=week),
+    "LightGBM": ForecasterRecursive(
+        LGBMRegressor(n_estimators=600, learning_rate=0.03, verbose=-1),
+        lags=[1, 2, 3, day, week, 2 * week],
+        calendar_features=CalendarFeatures(
+            features=["hour", "minute", "day_of_week", "day_of_year"], encoding=None
+        ),
+    ),
+    # Pre-trained. Keep its default context: long hourly series need the history
+    "Chronos-3": ForecasterFoundation(FoundationModel("amazon/chronos-3-small")),
+}
+
+# 3. The same dates for all of them, training with everything before each one
+cv = TimeSeriesFold(
+    steps=steps, initial_train_size=len(y) - n_folds * steps, refit=True,
+    fixed_train_size=False,
+)
+errors = {}
+for name, forecaster in candidates.items():
+    if isinstance(forecaster, ForecasterFoundation):
+        metric, _ = backtesting_foundation(
+            forecaster, series=y, exog=exog, cv=cv, metric="mean_absolute_error",
+            suppress_warnings=True,
+        )
+    else:
+        metric, _ = backtesting_forecaster(
+            forecaster, y=y, cv=cv, metric="mean_absolute_error",
+            exog=None if name == "last week" else exog,
+        )
+    errors[name] = metric["mean_absolute_error"].iloc[0]
+print(errors)
+
+# 4. Train the best one with all the data, and save its forecast
+best = min(errors, key=errors.get)
+dates = pd.date_range(y.index[-1], periods=steps + 1, freq=y.index.freq)[1:]
+holidays = ["2013-01-01"]  # Those of the period to forecast
+exog_future = pd.DataFrame(
+    {"holiday": dates.strftime("%Y-%m-%d").isin(holidays).astype(int)}, index=dates
+)
+use_exog = best != "last week"
+forecaster = candidates[best]
+forecaster.fit(y, exog=exog if use_exog else None)
+forecast = forecaster.predict(steps, exog=exog_future if use_exog else None)
+if isinstance(forecast, pd.DataFrame):
+    forecast = forecast["pred"]
+forecast.tz_convert("UTC").rename_axis("time").rename("forecast").to_csv("forecast.csv")
+```
+
+If the dates of the file have no time zone, remove the two `tz_convert`.
+
+Tell the user the backtesting error of the delivered model, and that of the periods most
+like the one to forecast (same season, holidays).
+
+## A variable whose future you do not know (weather, visits)
+
+Never give its observed values to the backtesting: the error looks far better than the
+real one. Leave it out first: that is the reference to beat. If it matters, train with
+the observed values and predict with those of the same dates of past years, one forecast
+per year or shifted week, and take the median. Keep it only if it wins when evaluated
+that way: in our tests it helped LightGBM in some cases, and never Chronos-3.
+
 ## Stop Conditions
 
 Scan before writing code. Each row lists a rule, the symptom when it is broken, and the recovery. Full pitfall catalog: the `troubleshooting-common-errors` skill.
@@ -39,83 +130,35 @@ Scan before writing code. Each row lists a rule, the symptom when it is broken, 
 | Fit with `store_in_sample_residuals=True` before `predict_interval(method='bootstrapping')` | `No in-sample residuals stored` / empty residuals | Refit: `forecaster.fit(y=y_train, store_in_sample_residuals=True)` |
 | Split chronologically, never shuffle | Over-optimistic metrics, leakage | Use a time-ordered split (`TimeSeriesFold`); do not random-split |
 
-## Complete Workflow
+## Options of ForecasterRecursive
 
 ```python
-import pandas as pd
-from sklearn.ensemble import RandomForestRegressor
-from skforecast.recursive import ForecasterRecursive
+from lightgbm import LGBMRegressor
 from skforecast.preprocessing import RollingFeatures
-from skforecast.model_selection import backtesting_forecaster, TimeSeriesFold
-
-# 1. Load and prepare data (MUST have DatetimeIndex with frequency)
-data = pd.read_csv('data.csv', index_col='date', parse_dates=True)
-data = data.asfreq('h')  # Set frequency — required
-
-# 2. Train/test split (time-based, never random)
-end_train = '2023-01-01'
-y_train = data.loc[:end_train, 'target']
-y_test = data.loc[end_train:, 'target']
-
-# 3. Create forecaster with optional rolling features
-rolling_features = RollingFeatures(
-    stats=['mean', 'std'],
-    window_sizes=24
-)
+from skforecast.recursive import ForecasterRecursive
 
 forecaster = ForecasterRecursive(
-    estimator=RandomForestRegressor(n_estimators=100, random_state=123),
+    estimator=LGBMRegressor(random_state=123, verbose=-1),
     lags=24,
-    window_features=rolling_features,
+    window_features=RollingFeatures(stats=['mean', 'std'], window_sizes=24),
     transformer_y=None,          # e.g., StandardScaler() for scaling
     categorical_features='auto', # Auto-detect and encode non-numeric exog columns
     differentiation=None,        # e.g., 1 for first-order differencing
     dropna_from_series=False,    # True to drop NaN rows; False to keep (NaN-tolerant estimators)
 )
 
-# 4. Train
-forecaster.fit(y=y_train)
+# The exog of `predict` must cover the whole horizon
+forecaster.fit(y=y_train, exog=exog_train, store_in_sample_residuals=True)
+predictions = forecaster.predict(steps=10, exog=exog_test)
 
-# 5. Predict
-predictions = forecaster.predict(steps=10)
-
-# 6. Backtesting (proper evaluation)
-cv = TimeSeriesFold(
-    steps=10,
-    initial_train_size=len(y_train),
-    refit=False,
-    fixed_train_size=False,
-)
-
-metric, predictions_bt = backtesting_forecaster(
-    forecaster=forecaster,
-    y=data['target'],
-    cv=cv,
-    metric='mean_absolute_error',
-)
-print(f"MAE: {metric}")
-
-# 7. Prediction intervals
-# Default interval is [0.05, 0.95] (90%). Here [0.1, 0.9] creates an 80% interval.
-forecaster.fit(y=y_train, store_in_sample_residuals=True)
+# Prediction intervals: 80% here. The default, [0.05, 0.95], is 90%
 predictions_interval = forecaster.predict_interval(
     steps=10,
-    interval=[0.1, 0.9],        # 80% prediction interval (quantiles, 0-1 scale)
-    method='bootstrapping',
+    exog=exog_test,
+    interval=[0.1, 0.9],
+    method='bootstrapping',      # Needs the residuals stored in `fit`
     n_boot=500,
 )
-```
-
-## With Exogenous Variables
-
-```python
-# Exogenous variables must cover the forecast horizon during prediction
-forecaster = ForecasterRecursive(
-    estimator=RandomForestRegressor(n_estimators=100, random_state=123),
-    lags=24,
-)
-forecaster.fit(y=y_train, exog=exog_train)
-predictions = forecaster.predict(steps=10, exog=exog_test)
 ```
 
 ## Using ForecasterDirect
@@ -123,9 +166,9 @@ predictions = forecaster.predict(steps=10, exog=exog_test)
 ```python
 from skforecast.direct import ForecasterDirect
 
-# Must specify `steps` at creation — trains one model per step
+# Must specify `steps` at creation: it trains one model per step
 forecaster = ForecasterDirect(
-    estimator=RandomForestRegressor(n_estimators=100, random_state=123),
+    estimator=LGBMRegressor(random_state=123, verbose=-1),
     lags=24,
     steps=10,
     categorical_features='auto',  # Auto-detect and encode non-numeric exog columns
