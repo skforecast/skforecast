@@ -86,7 +86,7 @@ ventaja sobre el mejor agente, y en los 14 días reservados, con Navidad, ganan 
 | 5 | I-08 | El servidor MCP deja seguir: permite escribir los festivos, invita a mejorar su código y trae Chronos-3 | skforecast-ai | Adopción | 2 de 3 sesiones pasan de `profile` a `get_code` | S | Sin empezar |
 | 6 | I-09 | Referencia semanal, candidato con lags semanales y `month` en datos de 15 y 30 minutos | skforecast-ai | Error, honestidad | Banco sin agentes | S | Sin empezar |
 | 7 | I-10 | `compare_forecasters` (FE-05): comparar modelos en una llamada | skforecast | Adopción | 4 de 6 sesiones evalúan con skforecast | M | Nada la pide: el bucle propio viene de estimar el tiempo, y esta función no lo cubre |
-| 8 | I-11 | Una regla corta en README, `llms.txt` y la guía de IA: "skills para escribir código, MCP para un CSV sin programar" | Los dos | Adopción | Decisión editorial | XS | Por decidir |
+| 8 | I-11 | Una regla corta en README, `llms.txt` y la guía de IA: "skills para escribir código, MCP para un CSV sin programar" | Los dos | Adopción | Decisión editorial | XS | **Hecha en skforecast** el 2026-12-23. Falta en el README y la documentación de skforecast-ai |
 | 9 | I-12 | Comprobar la versión final con datos de 2026 y con un segundo modelo | Estudio | Todas | 2 de 3 en cada modelo | S | **Datos de 2026: hecha** (E-15). Falta el segundo modelo, unas 2 o 3 horas de sesiones |
 
 I-07, I-08 e I-09 están detalladas en [ideas/skforecast_ai.md](ideas/skforecast_ai.md), e
@@ -106,16 +106,16 @@ hecha: es [bench.py](bench.py).
 
 ## ¿Debe skforecast enviar al MCP?
 
-Propuesta: **skforecast envía primero a sus skills, y al MCP solo en un caso concreto**.
+**skforecast envía primero a sus skills, y al MCP solo en un caso concreto**.
 
 - Un agente de código va a escribir código de todas formas. Las skills le enseñan a hacerlo
   con skforecast. El MCP le pide que deje de escribirlo, y en las 2 sesiones que hubo se fue
   después de la primera llamada.
 - El MCP encaja cuando alguien que no programa quiere el forecast de un CSV, o cuando se
   necesita repetir siempre las mismas decisiones.
-- El aviso va en el README, `llms.txt` y la guía de IA. No en los errores ni en la salida del
-  código: 0 de 7 sesiones miraron la carpeta del paquete o su `help()`, y un mensaje para
-  agentes dentro de un programa molesta a las personas.
+- El aviso está en el README, `llms.txt`, la guía de IA y la página de skforecast-ai. No en
+  los errores ni en la salida del código: 0 de 7 sesiones miraron la carpeta del paquete o
+  su `help()`, y un mensaje para agentes dentro de un programa molesta a las personas.
 
 Es I-11. Detalle en [analisis/03_puertas_de_entrada.md](analisis/03_puertas_de_entrada.md).
 
@@ -146,8 +146,7 @@ Es I-11. Detalle en [analisis/03_puertas_de_entrada.md](analisis/03_puertas_de_e
 
 ## Decisiones pendientes de Javier
 
-1. Aceptar la regla de I-11.
-2. Valorar la prioridad de `STUDY-agents-best-error` en `dev/ROADMAP.md`. La carpeta se borra
+1. Valorar la prioridad de `STUDY-agents-best-error` en `dev/ROADMAP.md`. La carpeta se borra
    cuando se cierre esa fila.
-3. Empezar I-07, I-08 e I-09 en skforecast-ai: es otro repositorio.
-4. Lanzar o no la prueba con un segundo modelo (I-12).
+2. Empezar I-07, I-08 e I-09 en skforecast-ai: es otro repositorio.
+3. Lanzar o no la prueba con un segundo modelo (I-12).

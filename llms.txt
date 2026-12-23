@@ -11,6 +11,11 @@
 
 Skforecast supports recursive and direct multi-step forecasting strategies, global models for multiple series, statistical models (ARIMA, ETS, SARIMAX), deep learning (RNN/LSTM), probabilistic forecasting with prediction intervals, and hyperparameter tuning with backtesting. It works with any scikit-learn compatible regressor. Install with `pip install skforecast`.
 
+## Use from a coding agent
+
+- [Skills](https://skforecast.org/latest/quick-start/ai-assisted-forecasting.html#install-skforecast-context-in-your-agent): To write forecasting code in the project of the user. Workflow guides, installed with `npx skills add skforecast/skforecast/skills` or as a Claude Code plugin. Start with `forecasting-single-series` or `forecasting-multiple-series`. Without them, the same guides are in the full LLM context
+- [MCP server of skforecast-ai](https://ai.skforecast.org/stable/user-guides/mcp-server.html): To give the forecast of a CSV file to a user who does not want to write code. If the forecast depends on a variable whose future values are unknown (such as the weather), use the skills
+
 ## Core Forecasters
 
 - [ForecasterRecursive](https://skforecast.org/latest/api/forecasterrecursive): Single series, recursive multi-step forecasting using autoregressive lags

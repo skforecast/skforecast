@@ -3,6 +3,19 @@
 Skforecast provides machine-readable context files so that AI coding assistants (ChatGPT, Claude, Gemini, GitHub Copilot, Cursor, and others) can generate **accurate, up-to-date code** for time series forecasting.
 
 
+## Which option do you need?
+
+| You want | Use |
+|----------|-----|
+| A coding agent that writes forecasting code in your project | The [skforecast skills](#install-skforecast-context-in-your-agent) |
+| The forecast of a CSV file, without writing code | The [MCP server of skforecast-ai](../skforecast-ai/skforecast-ai.md#use-it-from-your-coding-agent) |
+| Help from a chat assistant (ChatGPT, Claude, Gemini) | The [context file](#quick-start-provide-the-context-to-an-llm) |
+
+With the skills, the agent learns to use skforecast and writes the code: you can add your own variables, models and data sources. With the MCP server, the agent calls tools that profile the file, choose a forecaster, backtest it and forecast. Deterministic rules take every decision, not the language model, and each result comes with the skforecast script that produced it.
+
+If your forecast depends on a variable whose future values you do not know, such as the weather, use the skills.
+
+
 ## Quick start: provide the context to an LLM
 
 If your AI assistant can access web pages, paste the following URL into the chat:
@@ -94,10 +107,6 @@ The files above are only loaded when the skforecast repository itself is open. T
 !!! note
 
     The plugin, the `skills` CLI and Context7 read the `main` branch of the repository, so the installed skills always describe the **latest released version** of skforecast. If you work with an older version, mention it in your prompt.
-
-!!! tip "Let the agent run the forecast"
-
-    The options above give your agent the knowledge to write skforecast code. To give it tools that run the forecast instead, use the MCP server of [skforecast-ai](../skforecast-ai/skforecast-ai.md#use-it-from-your-coding-agent): the agent profiles a CSV file, plans a forecaster, backtests it and forecasts. Every decision comes from deterministic rules, not from the language model, and every result comes with the skforecast script that produced it.
 
 
 ## What's included in the context
