@@ -1,0 +1,5 @@
+model,expected_mae,actual_mae
+Last week repeated,73.01,34.71
+Chronos-3 small,46.76,21.75
+LightGBM with the calendar,57.58,26.61
+LightGBM with the observed weather,48.39,26.69

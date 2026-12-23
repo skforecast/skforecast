@@ -1,0 +1,4 @@
+model,expected_mae,actual_mae
+Last week repeated,8.77,11.82
+LightGBM without page_views,5.93,5.25
+LightGBM with page_views of the same day,3.26,9.93
