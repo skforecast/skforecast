@@ -45,7 +45,7 @@ skforecast is installed from the checkout with its core dependencies only, in th
 
 Pull requests to the release branches (`*.x`) do not run the workflow: their changes are checked by the next scheduled run. Neither do the pull requests of Dependabot. To check a change of an adapter right away, run `run.py` locally or launch the workflow by hand on the branch (Actions > Foundation Backends Compatibility > Run workflow), which is possible once the workflow is on `main`.
 
-Secrets of the repository: `HF_TOKEN`, `TABPFN_TOKEN` and `YHAT_MODELS_TOKEN` (the license token of a yhatlabs.com account that has accepted the ChakraTS license; it cannot call any paid API). They are exposed to third-party packages that are not pinned, so use read-only tokens of a dedicated account. Without `TABPFN_TOKEN` or `YHAT_MODELS_TOKEN` (for example in pull requests from forks), the smoke tests of TabPFN or ChakraTS are reported as skipped. The weights of TimeH2O are gated on the Hugging Face Hub: the account of `HF_TOKEN` must accept the conditions of `h2oai/timeh2o-v1`, and without `HF_TOKEN` the smoke tests of TimeH2O are reported as skipped.
+Secrets of the repository: `HF_TOKEN` and `TABPFN_TOKEN`. They are exposed to third-party packages that are not pinned, so use read-only tokens of a dedicated account. Without `TABPFN_TOKEN` (for example in pull requests from forks), the smoke tests of TabPFN are reported as skipped. The weights of TimeH2O are gated on the Hugging Face Hub: the account of `HF_TOKEN` must accept the conditions of `h2oai/timeh2o-v1`, and without `HF_TOKEN` the smoke tests of TimeH2O are reported as skipped.
 
 ## Maintenance
 
