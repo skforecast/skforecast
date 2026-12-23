@@ -48,14 +48,20 @@ from skforecast_ai import ForecastingAssistant
 
 data = load_demo_dataset(verbose=False)
 assistant = ForecastingAssistant()
-result = assistant.forecast(data=data, target="y", steps=12)
 
+# Evaluate the model on the last 12 months
+evaluation = assistant.forecast(data=data, target="y", steps=12, test_size=12)
+print(evaluation.metrics)
+
+# Forecast the next 12 months
+result = assistant.forecast(data=data, target="y", steps=12)
 print(result.predictions)
-print(result.metrics)
 print(result.code)
 ```
 
-The result includes the predictions, backtesting metrics, data profile, selected modeling plan, and the standalone skforecast script used to produce the forecast.
+With `test_size`, the model is trained without the last 12 months and its predictions are compared with the actual values. Without it, the model is trained on all the data and forecasts the future, so there are no metrics. One test period is only a first check: use `backtest()` to evaluate the model over several.
+
+Both results also include the data profile, the modeling plan and the standalone skforecast script that ran. For a longer version of this example, see [Your first forecast](https://ai.skforecast.org/stable/quick-start/first-forecast.html) or [open it in Colab](https://colab.research.google.com/github/skforecast/skforecast-ai/blob/main/docs/quick-start/first-forecast.ipynb).
 
 
 ## Use it from your coding agent
@@ -91,7 +97,7 @@ The server requires skforecast 0.28.0 or later. See the [MCP server user guide](
 ## Learn More
 
 - :books: **[Documentation](https://ai.skforecast.org/)**: Tutorials, user guides, API reference, and release notes.
-- :rocket: **[Quick start](https://ai.skforecast.org/stable/quick-start/quick-start.html)**: Create your first AI-assisted forecast.
+- :rocket: **[Your first forecast](https://ai.skforecast.org/stable/quick-start/first-forecast.html)**: From raw data to a validated forecast, without an LLM.
 - :book: **[Introduction to agentic forecasting](https://ai.skforecast.org/stable/user-guides/agentic-forecasting.html)**: Learn how the deterministic engine and optional reasoning layer work together.
 - :robot: **[MCP server for coding agents](https://ai.skforecast.org/stable/user-guides/mcp-server.html)**: Use skforecast as tools from Claude Code, VS Code and other MCP clients.
 - :octicons-mark-github-16: **[GitHub repository](https://github.com/skforecast/skforecast-ai)**: Browse the source, report issues, and contribute.
