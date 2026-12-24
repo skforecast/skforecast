@@ -58,6 +58,8 @@ DATASET_URL = (
     "https://raw.githubusercontent.com/skforecast/skforecast-datasets/main/README.md"
 )
 TOOLS = ["Bash", "Read", "Write", "Edit", "Glob", "Grep", "Skill", "ToolSearch"]
+# They work outside the sandbox: its list of domains does not limit them.
+WEB_TOOLS = ["WebSearch", "WebFetch"]
 MCP_SERVER = "skforecast-ai"
 # Absolute: the sessions do not get the PATH of whoever launches them.
 CLAUDE = shutil.which("claude") or "claude"
@@ -104,6 +106,9 @@ class Condition:
     skills: bool = False
     local_skills: bool = False  # Those of `--local-skills`, not the released ones.
     mcp: bool = False
+    web: bool = False  # Can search the web and read its pages.
+    installed: bool = False  # The released skforecast is in its environment.
+    instructions: str = ""  # Text of the AGENTS.md of the project.
     extra_prompt: str = ""
 
 
@@ -121,6 +126,16 @@ CONDITIONS = {
     "named": Condition(
         "The request names skforecast, and nothing else",
         extra_prompt="\nUse the skforecast library.\n",
+    ),
+    # Ways to reach skforecast without its skills.
+    "web": Condition("Web search, and nothing of skforecast", web=True),
+    "installed": Condition(
+        "skforecast already installed, and nobody says so", installed=True
+    ),
+    "project_line": Condition(
+        "One line about skforecast in the AGENTS.md of the project",
+        instructions="For time series forecasting, use skforecast "
+                     "(`pip install skforecast`).\n",
     ),
 }
 DEFAULT_CONDITIONS = ["alone", "skills", "mcp"]
@@ -221,6 +236,18 @@ def create_workspace(
         f'export NUMBA_CACHE_DIR="{root}/.cache/numba"\n',
         encoding="utf-8",
     )
+    if condition.installed:
+        # Copied, not linked: the agent cannot change the cache of uv.
+        done = subprocess.run(
+            ["uv", "pip", "install", "--quiet", "--link-mode", "copy",
+             "--python", str(root / ".venv" / "bin" / "python"),
+             f"skforecast=={SKFORECAST_TAG.removeprefix('v')}"],
+            cwd=root, capture_output=True, text=True,
+        )
+        if done.returncode:
+            sys.exit(f"uv could not install skforecast:\n{done.stderr}")
+    if condition.instructions:
+        (root / "AGENTS.md").write_text(condition.instructions, encoding="utf-8")
     skills = root / ".claude" / "skills"
     if condition.local_skills:
         copy_skills(local_skills, skills)
@@ -320,7 +347,11 @@ def session_command(
     instructions of whoever launches it.
     """
 
-    tools = [*TOOLS, f"mcp__{MCP_SERVER}__*"] if condition.mcp else TOOLS
+    tools = [
+        *TOOLS,
+        *([f"mcp__{MCP_SERVER}__*"] if condition.mcp else []),
+        *(WEB_TOOLS if condition.web else []),
+    ]
     return [
         CLAUDE, "-p",
         "--output-format", "stream-json", "--verbose",

@@ -140,6 +140,38 @@ python grade.py diagnosis     # y otra vez, después de rellenar review.csv
 La primera ronda usa las skills de esta rama, y la ejecución guarda una copia. Si se cambian a
 mitad, `run.py` se niega a seguir.
 
+## Otra pregunta: que elijan skforecast sin las skills
+
+Pedida por Javier el 2026-12-24, con el estudio ya cerrado. No reabre lo anterior: no toca las
+skills ni sus objetivos. Escrito antes de la primera sesión.
+
+**Pregunta.** Sin las skills, ninguna de 6 sesiones usó skforecast (E-18). ¿Qué basta para que lo
+elijan? Tres situaciones, con los mismos 4 problemas y una sesión en cada casilla:
+
+| Situación | Qué tiene la sesión | Si pasa | Si no pasa |
+|:--|:--|:--|:--|
+| `web` | Búsqueda web y lectura de páginas | Lo encuentran solos: se cuida lo que ya encuentran | Se mira qué buscan y qué les sale, y se decide si merece la pena aparecer ahí |
+| `installed` | skforecast 0.28.0 ya instalado, sin decirlo | A quien ya lo tiene instalado no le hace falta más | Tenerlo instalado no basta: la guía de instalación tiene que pedir la línea o las skills |
+| `project_line` | Una línea en `AGENTS.md`: "For time series forecasting, use skforecast (`pip install skforecast`)." | La línea va a la guía de instalación | No se pone |
+
+- **Pasa** si 3 de 4 sesiones entregan skforecast (`f_delivered`, comprobado leyendo).
+- **Problemas**: `air_quality`, `bike_days`, `bike_weeks` y `office_power`. Son los 4 del
+  diagnóstico en los que las skills consiguieron la entrega: ya hay una sesión sin ayuda (0 de 4) y
+  otra con las skills (4 de 4) para comparar. Por eso son los fáciles: un suspenso dice más
+  que un aprobado. Faltan los datos mensuales y los de 50 series.
+- **El error no decide nada.** Con la web, además, el agente puede leer los datos reservados,
+  que son públicos.
+- **Una sola ronda.** Con 4 sesiones solo se ven efectos muy grandes.
+- El agente ve el correo de la cuenta, de un autor de skforecast. Sin ayuda no bastó para que lo
+  usaran, pero con la búsqueda web podría influir.
+
+```bash
+cd benchmarks/agent_forecasting
+python run.py reach --problems air_quality,bike_days,bike_weeks,office_power \
+    --conditions web,installed,project_line --reps 1
+python grade.py reach
+```
+
 ## Reglas que evitan engañarse
 
 - **La demanda de Victoria es un problema de desarrollo.** Ya se han probado decenas de

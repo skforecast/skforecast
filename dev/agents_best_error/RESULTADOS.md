@@ -509,3 +509,48 @@ ellas.
 
 **Repetir:** los comandos de [PROTOCOLO.md](PROTOCOLO.md). Las sesiones están en
 `benchmarks/agent_forecasting/runs/exam/`, solo en el Mac de Javier.
+
+## E-20. Que elijan skforecast sin las skills (2026-12-24)
+
+**Pregunta.** Sin las skills nadie usa skforecast (E-18). ¿Basta con la búsqueda web, con tenerlo
+instalado o con una línea en el proyecto?
+
+Tanda `reach`: 12 sesiones de Sonnet 5.6, todas completas, 102 minutos. Las 12 están leídas. Los 4
+problemas son `air_quality`, `bike_days`, `bike_weeks` y `office_power`. Las dos primeras filas son
+las sesiones del diagnóstico en esos mismos problemas.
+
+| Situación | Entregan skforecast | Comparan con nuestro backtesting | Error relativo | |
+|:--|--:|--:|--:|:--|
+| Sin ayuda (E-18) | 0 de 4 | 0 de 4 | 1,02 | |
+| Con las skills (E-18) | 4 de 4 | 2 de 4 | 0,92 | |
+| `web`: búsqueda web | 0 de 4 | 0 de 4 | 1,14 | **No pasa** |
+| `installed`: ya instalado, sin decirlo | 0 de 4 | 0 de 4 | 0,91 | **No pasa** |
+| `project_line`: una línea en `AGENTS.md` | 4 de 4 | 3 de 4 | 1,03 | **Pasa** |
+
+- **Con la web no buscaron nada**: 0 búsquedas en las 4 sesiones, con las herramientas disponibles.
+  Hacen lo mismo que sin ayuda: `pip list`, instalar lo que ya conocen y escribir su código. Estar bien
+  colocado en los buscadores no ayuda a un agente que no busca.
+- **Tenerlo instalado no basta.** Las 4 lo vieron en `pip list`. Una lo nombró y a continuación
+  instaló Chronos por su cuenta. Otra probó `ForecasterRecursive` en su bucle y lo descartó. Las
+  otras dos no lo usaron.
+- **La línea funciona, y sin las skills.** Las 4 instalaron skforecast en el primer paso. Tres
+  compararon con nuestras funciones de backtesting, y la cuarta (`bike_days`) hizo su bucle para
+  estimar la temperatura.
+- **Aprenden la API del paquete instalado.** 3 de las 4 miraron las firmas de las funciones o el
+  código de skforecast. Hasta ahora ninguna sesión lo había hecho, y por eso estaban aplazadas las
+  ideas de mejorar `help(skforecast)` y de incluir las skills en el paquete.
+- **El error no decide nada**, como se fijó antes de empezar: es una sesión por casilla.
+
+**Límites.**
+
+- Son los 4 problemas en los que las skills ya consiguieron la entrega. Faltan los datos mensuales
+  y los de muchas series.
+- La petición dice "trabaja como si hoy fuera el último día del fichero". Una sesión dijo que por eso
+  no usaría nada publicado después, así que puede frenar las búsquedas. La tanda `web` dice que no
+  buscan aquí, no qué encontrarían.
+- La línea es una orden: mide que el agente la obedece, no que prefiera skforecast. Solo llega a quien
+  la escribe, que ya conoce la librería.
+- Un solo modelo, y solo Claude Code.
+
+**Repetir:** los comandos de [PROTOCOLO.md](PROTOCOLO.md), sección "Otra pregunta". Las sesiones
+están en `benchmarks/agent_forecasting/runs/reach/`, solo en el Mac de Javier.

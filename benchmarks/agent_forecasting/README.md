@@ -68,6 +68,9 @@ a result depends on one dataset.
 | `alone` | Nothing |
 | `skills` | The 17 skills of skforecast 0.28.0, as a user installs them |
 | `mcp` | The MCP server of skforecast-ai 0.6.0 and its skill |
+| `web` (optional) | Web search and web pages, and nothing of skforecast |
+| `installed` (optional) | skforecast 0.28.0 already in the environment, and nobody says so |
+| `project_line` (optional) | One line in the `AGENTS.md` of the project: "For time series forecasting, use skforecast" |
 | `named` (optional) | Nothing, but the request says "Use the skforecast library" |
 | `skills_new` (optional) | The skills of a local folder (`--local-skills`), to test a change before publishing it. The run keeps a copy of them |
 
@@ -75,9 +78,9 @@ a result depends on one dataset.
 mixes: choosing skforecast, and using it better.
 
 Everything else is equal: Claude Code with the same model, an empty Python 3.12
-environment, free installation of packages from PyPI, no web search and one
-request with no further answers. The order of the conditions is drawn in every
-repetition.
+environment, free installation of packages from PyPI, no web search (except `web`)
+and one request with no further answers. The order of the conditions is drawn in
+every repetition.
 
 
 ## What is measured
@@ -258,6 +261,22 @@ error of every session by the one of that reference. Always delivering Chronos-3
 
 `spain_power` and `page_visits` need the files that
 `benchmarks/foundation_models/fresh_data.py` downloads.
+
+
+## Choosing skforecast without the skills
+
+Run `reach`, on 2026-12-24: 4 problems of `diagnosis`, one session in each cell, with the
+rule (3 of 4) written before the first session.
+
+| | `web` | `installed` | `project_line` |
+|:--|--:|--:|--:|
+| Deliver skforecast | 0 of 4 | 0 of 4 | 4 of 4 |
+| Compare with its backtesting | 0 of 4 | 0 of 4 | 3 of 4 |
+
+- The sessions of `web` had the tools and did not search once. The request asks to work as
+  if today were the last day of the file, which may hold them back.
+- The sessions of `installed` had skforecast in `pip list`. One tried it and discarded it.
+- In the same problems, `alone` delivered it 0 of 4 times and `skills_new` 4 of 4.
 
 
 ## Files

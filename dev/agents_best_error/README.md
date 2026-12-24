@@ -80,6 +80,9 @@ ventaja sobre el mejor agente, y en los 14 días reservados, con Navidad, ganan 
   Los demás evalúan nuestros modelos con un bucle propio, y al leerlos no se ve ninguno mal hecho.
 - **Un solo dataset engaña.** Mezclar LightGBM y Chronos-3 parecía la mejor idea y empeora a
   Chronos-3 en 3 de 4 problemas (E-04) y en los 4 guardados (E-15).
+- **Una línea en el `AGENTS.md` del proyecto basta para que usen skforecast**: 4 de 4 sin las
+  skills, y 3 de 4 con nuestro backtesting. Tenerlo instalado (0 de 4) o poder buscar en la web (0
+  de 4, sin una sola búsqueda) no cambia nada (E-20).
 
 ## Cómo se cerró
 
@@ -118,7 +121,8 @@ en las mismas fechas. Ataca el único fallo repetido, el bucle propio.
 | 7 | I-10 | `compare_forecasters` (FE-05): comparar modelos en una llamada | skforecast | Adopción | 4 de 6 sesiones evalúan con skforecast | M | **Fuera de este estudio.** Nada indica que los agentes la usaran más que las funciones actuales (E-19). Sigue en el roadmap como FE-05, por su utilidad para las personas |
 | 8 | I-11 | Una regla corta en README, `llms.txt` y la guía de IA: "skills para escribir código, MCP para un CSV sin programar" | Los dos | Adopción | Decisión editorial | XS | **Hecha en skforecast** el 2026-12-23. Falta en el README y la documentación de skforecast-ai |
 | 9 | I-13 | Ejemplo de backtesting con una variable estimada, para que no haga falta un bucle propio | skills | Adopción | 9 de 12 sesiones comparan con nuestro backtesting | XS | **Aplicada** el 2026-12-24 (E-16) y **no consigue el objetivo** (E-19): 3 de 12 |
-| 10 | I-12 | Comprobar la versión final con datos de 2026 y con un segundo modelo | Estudio | Todas | 2 de 3 en cada modelo | S | **Datos de 2026: hecha** (E-15). Falta el segundo modelo, unas 2 o 3 horas de sesiones |
+| 10 | I-14 | La línea "For time series forecasting, use skforecast" en la guía de instalación y en la de IA, para copiar en `AGENTS.md` | Documentación | Adopción | 3 de 4 sesiones entregan skforecast | XS | **Pasa** (E-20): 4 de 4. **Hecha** el 2026-12-25 |
+| 11 | I-12 | Comprobar la versión final con datos de 2026 y con un segundo modelo | Estudio | Todas | 2 de 3 en cada modelo | S | **Datos de 2026: hecha** (E-15). Falta el segundo modelo, unas 2 o 3 horas de sesiones |
 
 I-07, I-08 e I-09 están detalladas en [ideas/skforecast_ai.md](ideas/skforecast_ai.md), e
 I-04 e I-06 en [ideas/guion_skill.md](ideas/guion_skill.md). I-05, el banco sin agentes, está
@@ -160,8 +164,8 @@ Es I-11. Detalle en [analisis/03_puertas_de_entrada.md](analisis/03_puertas_de_e
 | Regla "solo lags semanales" para horizontes largos en las skills | Descartada como regla | Con calendario da igual en la demanda, y es peor en 3 de otras 5 series |
 | Forecasters sin lags ni ventanas | Aplazada | 0 MW de mejora y ningún agente vio ese error. Se reabre si aparece en una sesión |
 | Mensaje de error de `exog` en `predict` que diga cómo seguir | Aplazada | Útil para personas, pero no salió en ninguna sesión |
-| Skills dentro del paquete, y `help(skforecast)` como mapa | Aplazada | Ninguna sesión miró ahí |
-| Una única skill de entrada, o un bloque para el `AGENTS.md` del usuario | Aplazada | Las 3 sesiones con skills abrieron una útil. Solo si I-06 falla porque no la abren |
+| Skills dentro del paquete, y `help(skforecast)` como mapa | Aplazada | Sin la línea, ninguna sesión miró ahí. Con ella, 3 de 4 leyeron las firmas o el código instalado (E-20): es el motivo para reabrirla, si Javier quiere |
+| Una única skill de entrada | Aplazada | Las 3 sesiones con skills abrieron una útil. Solo si I-06 falla porque no la abren. La línea para el `AGENTS.md` del usuario es I-14 |
 | Hora local en el calendario del MCP | Aplazada | Unos 13 MW en una serie, y un argumento nuevo |
 
 ## Quién hace qué

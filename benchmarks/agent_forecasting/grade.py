@@ -240,6 +240,9 @@ def grade_session(folder: Path) -> dict[str, Any]:
         "mcp_calls": sum(
             str(call.get("name", "")).startswith("mcp__") for call in calls
         ),
+        "web_calls": sum(
+            call.get("name") in ("WebSearch", "WebFetch") for call in calls
+        ),
         "minutes": round(meta["wall_seconds"] / 60, 1),
         **funnel(events, folder / "workspace"),
         **measured,
