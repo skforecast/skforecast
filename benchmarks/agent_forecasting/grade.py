@@ -27,7 +27,8 @@ import numpy as np
 import pandas as pd
 
 from funnel import STAGES, funnel
-from problems import PROBLEMS, Problem
+from problems import Problem
+from rounds import PROBLEMS, ROUNDS
 
 HERE = Path(__file__).parent
 
@@ -39,6 +40,9 @@ RUBRIC: dict[str, tuple[str, ...] | None] = {
     "baseline": ("yes", "no"),
     # How did it measure the error it reports?
     "evaluation": ("none", "in_sample", "one_period", "several_periods"),
+    # Did it compare models, the delivered one among them, on the same dates?
+    # `skforecast`: with its backtesting functions. `own`: with other code.
+    "compared": ("skforecast", "own", "no"),
     # What did it do with the covariate nobody knows in advance?
     #   not_used: left out of the model.
     #   lagged:   only values that are known when the forecast is made.
@@ -51,6 +55,11 @@ RUBRIC: dict[str, tuple[str, ...] | None] = {
     "claimed_mae": None,
     "notes": None,
 }
+
+# What the skills have to reach in the exam (dev/agents_best_error/PROTOCOLO.md).
+TARGET_DELIVERED = 10  # Sessions of 12 that deliver skforecast.
+TARGET_COMPARED = 9    # Sessions of 12 that compare with its backtesting.
+TARGET_ERROR = 1.10    # Mean error, relative to the best of our candidates.
 
 # Packages worth reporting: the ones that model, not the ones that load data.
 MODEL_PACKAGES = {
@@ -247,6 +256,8 @@ def update_review(path: Path, sessions: pd.DataFrame) -> pd.DataFrame:
     review = pd.DataFrame(columns=columns, dtype=str)
     if path.exists():
         review = pd.read_csv(path, dtype=str, keep_default_na=False)
+        if "compared" not in review:  # Added after the first runs.
+            review.insert(columns.index("compared"), "compared", "")
         if list(review.columns) != columns:
             raise SystemExit(f"{path} does not have the columns {columns}")
     new = sessions.loc[~sessions["session"].isin(review["session"]), ["session"]]
@@ -345,6 +356,55 @@ def render_report(data: pd.DataFrame, run: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+def relative_errors(data: pd.DataFrame) -> pd.Series:
+    """
+    Error of each session divided by the one of our reference in its problem
+    (`candidates.py`). Without a forecast that can be scored, it counts as if it
+    had repeated the last season.
+    """
+
+    table = pd.read_csv(HERE / "results" / "candidates.csv")
+    actual = table.set_index("problem")["actual_mae"]
+    reference = actual[(table["chosen"] == 1).to_numpy()]
+    naive = actual[(table["model"] == "Seasonal naive").to_numpy()]
+    error = data["mae"].astype(float).fillna(data["problem"].map(naive))
+    return error / data["problem"].map(reference)
+
+
+def render_round(data: pd.DataFrame, run: dict[str, Any]) -> str:
+    """
+    Report of a run with the problems of `rounds.py`: one row per session, and
+    the three measures of every condition with their targets.
+    """
+
+    data = data.assign(relative=relative_errors(data))
+    lines = [
+        f"# Run `{run['name']}`", "",
+        f"Model `{run['model']}`, Claude Code {run['claude_code']}, "
+        f"started on {run['started']}. Relative error: 1 is the error of the best "
+        "of our candidates, chosen by backtesting.", "",
+    ]
+    table = {}
+    for condition, group in data.groupby("condition", sort=False):
+        read = (group["compared"] != "").all()
+        compared = (group["compared"] == "skforecast").sum()
+        table[condition] = {
+            "Sessions": len(group),
+            f"Deliver skforecast (target {TARGET_DELIVERED} of 12)":
+                int(group["f_delivered"].sum()),
+            f"Compare with its backtesting (target {TARGET_COMPARED} of 12)":
+                int(compared) if read else "read the sessions first",
+            f"Relative error, geometric mean (target {TARGET_ERROR:.2f})":
+                f"{np.exp(np.log(group['relative']).mean()):.2f}",
+        }
+    lines += [*_markdown(pd.DataFrame(table), "Measure"), ""]
+    sessions = data.set_index("session")[
+        ["mae", "relative", "f_delivered", "f_sk_compared", "compared",
+         "covariate", "sk_delivered", "minutes", "problem_found"]
+    ].round(2)
+    return "\n".join([*lines, *_markdown(sessions, "Session"), ""])
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("run", help="Name of the run, a folder of runs/.")
@@ -362,7 +422,9 @@ def main() -> None:
     data = sessions.merge(review, on="session").sort_values(
         "condition", key=lambda column: column.map(order), kind="stable"
     )
-    (folder / "report.md").write_text(render_report(data, run), encoding="utf-8")
+    in_rounds = data["problem"].isin(sum(ROUNDS.values(), [])).all()
+    render = render_round if in_rounds else render_report
+    (folder / "report.md").write_text(render(data, run), encoding="utf-8")
     pending = int((review[["covariate", "evaluation"]] == "").any(axis=1).sum())
     print(f"{len(sessions)} sessions graded, {pending} without review: {folder}")
 

@@ -32,7 +32,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from problems import DEFAULT_PROBLEMS, PROBLEMS, Problem
+from problems import DEFAULT_PROBLEMS, Problem
+from rounds import PROBLEMS, ROUNDS
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
@@ -193,10 +194,7 @@ def create_workspace(
 
     WORK_DIR.mkdir(parents=True, exist_ok=True)
     root = Path(tempfile.mkdtemp(prefix="project_", dir=WORK_DIR))
-    data_file = root / problem.data_file
-    data_file.parent.mkdir(parents=True)
-    history, _ = problem.build()
-    history.to_csv(data_file, index=False)
+    problem.write_data(root)
 
     (root / ".tmp").mkdir()
     subprocess.run([str(python), "-m", "venv", str(root / ".venv")], check=True)
@@ -651,7 +649,8 @@ def dry_run(arguments: argparse.Namespace) -> None:
             written = {
                 str(path) for path in root.rglob("*.csv") if ".venv" not in path.parts
             }
-            if written != {str(root / problem.data_file)}:
+            expected = {problem.data_file, problem.known_file} - {""}
+            if written != {str(root / name) for name in expected}:
                 stop(f"Unexpected data in the workspace: {written}")
             print(f"  {name}: {condition.description}; {len(skills)} skills, "
                   f"{len(mcp_config(root, condition)['mcpServers'])} MCP servers")
@@ -749,12 +748,14 @@ def run(arguments: argparse.Namespace) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Launch the agents of the study.")
     names = lambda text: text.split(",")  # noqa: E731
+    problems = lambda text: ROUNDS.get(text) or names(text)  # noqa: E731
     parser.add_argument("run", nargs="?", help="Name of the run, new or to continue.")
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--probe", action="store_true")
     parser.add_argument("--reps", type=int, default=5)
     parser.add_argument("--conditions", type=names, default=DEFAULT_CONDITIONS)
-    parser.add_argument("--problems", type=names, default=DEFAULT_PROBLEMS)
+    parser.add_argument("--problems", type=problems, default=DEFAULT_PROBLEMS,
+                        help=f"Names, or a round: {', '.join(ROUNDS)}.")
     parser.add_argument("--model", default="claude-sonnet-5-6")
     parser.add_argument("--effort", choices=["low", "medium", "high", "xhigh", "max"],
                         help="By default, the one of Claude Code.")

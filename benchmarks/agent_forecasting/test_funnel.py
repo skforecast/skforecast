@@ -45,6 +45,19 @@ def test_script_that_backtests():
     }
 
 
+def test_two_kinds_of_forecaster_are_a_comparison():
+    baseline = CODE.replace("ForecasterRecursive", "ForecasterEquivalentDate")
+    reached = stages(
+        write("a.py", CODE), bash("python a.py"),
+        write("b.py", baseline), bash("python b.py"),
+    )
+    assert "sk_compared" in reached
+    chronos = CODE.replace(
+        "ForecasterRecursive(lags=3)", "ForecasterFoundation(FoundationModel('m'))"
+    )
+    assert "sk_compared" not in stages(write("c.py", chronos), bash("python c.py"))
+
+
 def test_script_that_fails_does_not_count_as_run():
     assert stages(write("a.py", CODE), bash("python a.py", ERROR)) == {
         "considered", "coded"

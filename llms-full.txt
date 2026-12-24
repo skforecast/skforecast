@@ -2318,10 +2318,44 @@ like the one to forecast (same season, holidays).
 ## A variable whose future you do not know (weather, visits)
 
 Never give its observed values to the backtesting: the error looks far better than the
-real one. Leave it out first: that is the reference to beat. If it matters, train with
-the observed values and predict with those of the same dates of past years, one forecast
-per year or shifted week, and take the median. Keep it only if it wins when evaluated
-that way: in our tests it helped LightGBM in some cases, and never Chronos-3.
+real one. Leave it out first: that is the reference to beat. If it matters, train with the
+observed values and predict with the usual ones of those dates, those of past years. You
+do not need your own loop to evaluate it. This continues the script above:
+
+```python
+# 1. Usual values: the same weeks of last year. Every shift is longer than the
+# horizon, so they are known when the forecast is made (add 103, 104 and 105
+# weeks if the history has them)
+observed = data["temperature"]
+all_dates = y.index.append(dates)
+usual = pd.concat(
+    [observed.reindex(all_dates).shift(k * week) for k in (51, 52, 53)], axis=1
+).mean(axis=1)
+
+# 2. One backtesting: observed values to train, usual ones in the test periods.
+# With `refit=True` it would also train with the usual ones
+start = len(y) - n_folds * steps
+values = pd.concat([observed.iloc[:start], usual.loc[y.index[start:]]])
+cv_once = TimeSeriesFold(steps=steps, initial_train_size=start, refit=False)
+for name, exog_test in {
+    "without": exog, "with usual values": exog.assign(temperature=values)
+}.items():
+    metric, _ = backtesting_forecaster(
+        candidates["LightGBM"], y=y, exog=exog_test, cv=cv_once,
+        metric="mean_absolute_error",
+    )
+    print(name, metric["mean_absolute_error"].iloc[0])
+
+# 3. Only if it wins: the same recipe for the forecast to deliver
+forecaster = candidates["LightGBM"]
+forecaster.fit(y, exog=exog.assign(temperature=observed))
+forecast = forecaster.predict(
+    steps, exog=exog_future.assign(temperature=usual.loc[dates])
+)
+```
+
+Compare it with the errors of the other candidates before you deliver it. In our tests it
+lowered the error of LightGBM by 2% and 5%, and it did not help Chronos-3.
 
 ## Stop Conditions
 

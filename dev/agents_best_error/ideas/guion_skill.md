@@ -19,8 +19,9 @@ de la skill, cambiando solo sus parámetros.
   de una media.
 - **La media de dos modelos no se recomienda**: empeora a Chronos-3 en 3 de los 4
   problemas del banco (E-04).
-- **La variable de futuro desconocido** se explica en cuatro líneas y sin código, porque
-  estimarla no siempre mejora (E-02).
+- **La variable de futuro desconocido** se explicaba en cuatro líneas y sin código, porque
+  estimarla no siempre mejora (E-02). Desde el 2026-12-24 la skill tiene además un ejemplo que
+  la evalúa con nuestro backtesting (E-16).
 - El ejemplo no usa los datos del estudio: si los usara, daría la respuesta al agente al
   que se evalúa.
 - `skills/choosing-a-forecaster/SKILL.md` envía a este guion desde "Where to start", y

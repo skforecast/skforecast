@@ -345,3 +345,43 @@ Estos cuatro problemas ya están mirados. Si la configuración cambia por lo vis
 buscar otros.
 
 **Repetir:** `python bench.py --held-out table`.
+
+## E-16. Evaluar una variable estimada con nuestro backtesting (2026-12-24)
+
+**Pregunta.** Los agentes que estiman el tiempo escriben su propio bucle. ¿Se puede enseñar en
+pocas líneas a hacerlo con `backtesting_forecaster`?
+
+Con `refit=False` basta un backtesting: el modelo se entrena una vez con el tiempo observado y
+predice con el habitual, la media de las mismas semanas del año anterior. Es el ejemplo de la
+skill, ejecutado tal como está escrito:
+
+| LightGBM del guion, entrenado una vez | Sin temperatura | Con la habitual | Cambio |
+|:--|--:|--:|--:|
+| Demanda eléctrica (26 bloques de 14 días) | 300 | 286 | -4,6 % |
+| Bicis (13 bloques de 14 días) | 63,5 | 62,0 | -2,3 % |
+
+- **Funciona en los dos problemas**, sin avisos. Añadido a
+  `skills/forecasting-single-series/SKILL.md`.
+- No cambia qué modelo gana: Chronos-3 da 234 y 46,7 sin la temperatura.
+- Falta lo importante: si los agentes lo usan. Lo dicen las dos rondas.
+
+**Repetir:** `python ideas/check_guion.py energy` y `python ideas/check_guion.py bike`.
+
+## E-17. Nuestros candidatos en los 18 problemas de las rondas (2026-12-24)
+
+**Pregunta.** ¿Qué error tiene quien sigue las skills en cada problema? ¿Distingue el aprobado
+del error a quien elige bien de quien no?
+
+| Error relativo a la referencia, media geométrica | Diagnóstico | Examen |
+|:--|--:|--:|
+| Siempre Chronos-3 `small` | 1,00 | 1,06 |
+| Siempre LightGBM, sin ajustar | 1,75 | 1,75 |
+| Repetir la temporada | 1,64 | 1,61 |
+
+- En la primera selección, Chronos-3 tenía el mejor backtesting en los 18. Se cambiaron dos
+  problemas por otros en los que ganan LightGBM y ARIMA, buscados solo con la historia.
+- **El candidato con mejor backtesting no siempre gana después.** En `air_quality` gana repetir
+  la semana, y en `bottled_gas` Chronos-3, el tercero de cuatro en la historia. Una sola
+  ventana tiene mucho azar: por eso se mira la media de los 12.
+
+**Repetir:** `python candidates.py`, en `benchmarks/agent_forecasting`.

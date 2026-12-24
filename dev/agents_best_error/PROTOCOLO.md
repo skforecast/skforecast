@@ -1,7 +1,7 @@
 # Cómo se prueba una idea
 
-Dos niveles. Casi todo se decide en el primero, que cuesta minutos. Solo lo que cambia el
-comportamiento de un agente llega al segundo. De dónde salen los números:
+Dos niveles. Casi todo se decide en el primero, que cuesta minutos. Lo que cambia el
+comportamiento de un agente se decide en el segundo, que cierra el estudio. De dónde salen los números:
 [analisis/07_como_probar.md](analisis/07_como_probar.md).
 
 ## Nivel 1: sin agentes
@@ -42,29 +42,103 @@ uno y después se cambia la idea por lo que se ha visto, deja de estar guardado.
 
 ## Nivel 2: con agentes
 
-Sirve para las ideas que cambian lo que hace un agente: una skill, un texto del MCP, una
-función nueva.
+Aprobado por Javier el 2026-12-24. Sirve para decidir qué dicen las skills, y **termina el
+estudio**. Los objetivos, los problemas y las reglas de parada se fijan antes de la primera
+sesión y no se tocan hasta el final.
 
-1. Se lanzan 3 sesiones con lo publicado y 3 con el cambio, intercaladas.
-2. Si ninguna de las 3 nuevas llega a la etapa buscada, la idea se descarta.
-3. Si alguna llega, se completan 6 y 6.
-4. **Pasa** con 4 de 6 frente a 0 de 6. Con 1 de 6 en la base hacen falta 5 de 6. Con 3 y 3
-   sesiones ningún resultado es concluyente.
-5. **Se para antes** si la idea ya casi no puede pasar: con 2 sesiones de la base en la etapa
-   buscada harían falta 6 de 6, y con 3 ya no pasa ni así. Las sesiones que quedan se gastan
-   en otra pregunta.
+No se prueban muchas versiones de las skills: con unas 5 sesiones por versión solo se ven
+diferencias enormes, y la que gana entre muchas gana en buena parte por suerte. Se prueba una
+sola versión en muchos datasets.
 
-**Con qué problema.** Por defecto `bike_rentals`: alquiler de bicis por horas, 7 días. Con
-`energy_demand` una sesión dura entre 12 y 45 minutos: las largas esperan a que Chronos-3
-prediga en la CPU, y lo que se quiere saber (qué librería usa y con qué evalúa) no depende de
-eso. Las 3 y 3 sesiones de cada problema se suman para llegar a las 6 y 6. El límite por
-sesión es de 90 minutos en los dos.
+| Paso | Qué se hace | Sesiones |
+|:--|:--|--:|
+| 0. Preparar | La skill con el ejemplo de backtesting de una variable estimada, y los 18 problemas | 0 |
+| 1. Diagnóstico | 6 problemas, cada uno sin ayuda (`alone`) y con las skills (`skills_new`) | 12 |
+| 2. Corrección | Un único cambio en las skills, solo para fallos que se repiten en 2 problemas o más | 0 |
+| 3. Examen | 12 problemas de otros datasets, con las skills finales | 12 |
 
-La etapa se lee sola de cada sesión: consideró skforecast, lo instaló, lo escribió, lo
-ejecutó, evaluó con su backtesting y lo entregó.
+### Aprobados del examen
 
-El error se mira siempre junto a la adopción. Una skill que consigue que el agente copie un
-modelo peor no es un éxito.
+| Objetivo | Aprobado | Cómo se mide |
+|:--|:--|:--|
+| Entrega skforecast | 10 de 12 | `f_delivered`, solo de la sesión |
+| Compara los modelos con nuestro backtesting | 9 de 12 | Leyendo cada sesión (`compared` en `review.csv`) |
+| Encuentra un buen modelo para esos datos | 1,10 o menos de error relativo | Media geométrica de los 12 |
+
+- **Compara con nuestro backtesting**: evalúa dos modelos o más, el que entrega entre ellos, en
+  las mismas fechas y con las funciones de skforecast. Repetir la temporada cuenta como modelo.
+  `f_sk_compared` lo busca solo, pero no ve una comparación si el script falla después de
+  hacerla. Por eso decide la lectura.
+- **Error relativo**: el error de la sesión en el periodo reservado, dividido por el de nuestra
+  referencia. La referencia es el candidato con mejor backtesting en la historia
+  (`candidates.py`), no el que después resultó mejor. Está calculada antes de la primera sesión.
+- **Una sesión sin forecast que se pueda medir** cuenta como si hubiera repetido la última
+  temporada. Las cortadas por tiempo o por coste también cuentan. Solo se repiten las que
+  paran por un fallo del servicio o por el límite de uso.
+- **Sin ayuda** solo se mide, en el diagnóstico. No tiene aprobado: quien no tiene las skills
+  no las lee.
+
+### Cuándo se para
+
+- **Si aprueba**, se publica y se cierra el estudio.
+- **Si falla el backtesting**, se deja de intentar con textos. Javier decide si se acepta o si
+  merece un cambio en la librería.
+- **Si falla la entrega o el error**, se publica lo que ya está medido y se apunta en qué tipo
+  de datos falla.
+- **No hay tercera ronda**, y no se proponen cambios a mitad de una.
+
+### Los problemas
+
+Están en `benchmarks/agent_forecasting/rounds.py`. El diagnóstico y el examen no comparten
+ningún dataset, y ninguna sesión ha visto los del examen.
+
+| Ronda | Problema | Datos | Series | Se predice | Variables | Gana en la historia |
+|:--|:--|:--|--:|:--|:--|:--|
+| Diagnóstico | `air_quality` | Horas | 1 | 3 días | De futuro desconocido | Chronos-3 |
+| | `bike_days` | Días | 1 | 28 días | Festivos, y tiempo desconocido | Chronos-3 |
+| | `bike_weeks` | Semanas | 1 | 8 semanas | No | Chronos-3 |
+| | `restaurant_sales` | Meses | 1 | 12 meses | No | Chronos-3 |
+| | `product_sales` | Días, un año | 50 | 28 días | No | Chronos-3 |
+| | `office_power` | Horas, 9 meses | 2 | 7 días | No | Chronos-3 |
+| Examen | `europe_power` | Horas | 5 | 7 días | Festivos de cada país | Chronos-3 |
+| | `oil_temperature` | Horas | 1 | 3 días | De futuro desconocido | Chronos-3 |
+| | `spain_power` | Días, hasta 2026 | 1 | 14 días | Temperatura desconocida | Chronos-3 |
+| | `flights` | Días, con la pandemia | 1 | 28 días | No | Chronos-3 |
+| | `city_transport` | Días | 4 | 28 días | No | Chronos-3 |
+| | `page_visits` | Semanas, hasta 2026 | 20 | 8 semanas | No | Chronos-3 |
+| | `drug_spend` | Meses, 5 años | 1 | 12 meses | No | Chronos-3 |
+| | `bottled_gas` | Meses | 1 | 12 meses | No | **LightGBM** |
+| | `jet_fuel` | Meses | 1 | 12 meses | No | **ARIMA** |
+| | `tourism` | Trimestres | 1 | 4 trimestres | No | Chronos-3 |
+| | `building_energy` | Días, 10 meses | 15 | 14 días | Temperatura desconocida | Chronos-3 |
+| | `food_products` | Días, con muchos ceros | 30 | 28 días | Precios y eventos conocidos | Chronos-3 |
+
+`bottled_gas` y `jet_fuel` se buscaron a propósito, mirando solo la historia: en la primera
+selección Chronos-3 ganaba en los 18.
+
+### Límites que ya se conocen
+
+- **El aprobado del error no demuestra que el agente compare.** Entregar siempre Chronos-3 da
+  1,06 y aprueba. Lo que mide si compara es el segundo objetivo.
+- Entregar siempre LightGBM da 1,75 y repetir la temporada 1,61: esos sí suspenden.
+- Con 12 sesiones se ve si algo pasa casi siempre o casi nunca, no una diferencia pequeña.
+- Solo se prueba Sonnet 5.6.
+- Los datos son públicos, y Chronos-3 o el agente pueden haberlos visto. Los de `spain_power` y
+  `page_visits` llegan a noviembre de 2026.
+- Las skills se escribieron con un estudio que usa algunos de estos datasets
+  (`benchmarks/forecaster_finder/`). Son nuevos para las sesiones, no para nosotros.
+
+### Cómo se lanza
+
+```bash
+cd benchmarks/agent_forecasting
+python run.py diagnosis --problems diagnosis --conditions alone,skills_new --reps 1
+python run.py exam --problems exam --conditions skills_new --reps 1
+python grade.py diagnosis     # y otra vez, después de rellenar review.csv
+```
+
+La primera ronda usa las skills de esta rama, y la ejecución guarda una copia. Si se cambian a
+mitad, `run.py` se niega a seguir.
 
 ## Reglas que evitan engañarse
 

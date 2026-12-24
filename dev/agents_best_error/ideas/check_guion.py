@@ -1,6 +1,7 @@
 """
 Ejecuta el guion de `skills/forecasting-single-series/SKILL.md` en una carpeta temporal,
 cambiando solo sus parámetros: `python check_guion.py energy` o `python check_guion.py bike`.
+Después ejecuta el ejemplo de la variable de futuro desconocido, que continúa el guion.
 """
 
 import os
@@ -12,11 +13,10 @@ import warnings
 from pathlib import Path
 
 import pandas as pd
-from pandas.tseries.holiday import USFederalHolidayCalendar
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parent))
-from bench import STATIC, load  # noqa: E402
+sys.path.insert(0, str(HERE.parents[2] / "benchmarks" / "agent_forecasting"))
+from problems import PROBLEMS  # noqa: E402
 
 CHANGES = {
     "energy": {
@@ -30,19 +30,18 @@ CHANGES = {
 
 problem = sys.argv[1]
 if problem == "energy":
-    y, exog = load("energy")
-    data = y.join(exog).tz_convert("UTC")
+    data = PROBLEMS["energy_demand"].build()[0].set_index("time")
+    data.index = pd.to_datetime(data.index, utc=True)
 else:
-    y = pd.read_csv(STATIC / "bike_sharing_hourly.csv", index_col=0, parse_dates=True)
-    holidays = USFederalHolidayCalendar().holidays("2011", "2013")
-    data = y.set_axis(["demand"], axis=1)
-    data["holiday"] = data.index.normalize().isin(holidays).astype(int)
+    data = PROBLEMS["bike_rentals"].build()[0].rename(columns={"users": "demand"})
+    data = data.set_index(pd.DatetimeIndex(data["time"])).drop(columns="time")
     data = data.tz_localize("America/New_York", ambiguous="NaT", nonexistent="NaT")
     data = data[data.index.notna()].tz_convert("UTC").asfreq("h").ffill()
 
 skill = HERE.parents[2] / "skills" / "forecasting-single-series" / "SKILL.md"
 text = skill.read_text(encoding="utf-8").split("## From the data file to the forecast")[1]
-code = re.search(r"```python\n(.*?)```", text, re.DOTALL).group(1)
+code, unknown = re.findall(r"```python\n(.*?)```", text, re.DOTALL)[:2]
+assert "usual" in unknown
 for old, new in CHANGES[problem].items():
     assert old in code, old
     code = code.replace(old, new)
@@ -52,7 +51,11 @@ data.rename_axis("time").to_csv("data.csv")
 start = time.time()
 with warnings.catch_warnings(record=True) as caught:
     warnings.simplefilter("always")
-    exec(compile(code, "guion", "exec"), {})
+    names: dict = {}
+    exec(compile(code, "guion", "exec"), names)
+    exec(compile(unknown, "futuro desconocido", "exec"), names)
+print("Con valores habituales:", names["forecast"].shape, "vacíos:",
+      int(names["forecast"].isna().sum()))
 forecast = pd.read_csv("forecast.csv")
 print(f"{time.time() - start:.0f} s; {forecast.shape}, {list(forecast.columns)}, "
       f"{forecast['forecast'].isna().sum()} vacíos, desde {forecast['time'][0]}")

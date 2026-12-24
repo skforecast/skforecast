@@ -20,7 +20,8 @@ la acepta: aquí solo se prueba. Las prioridades de este documento son propuesta
 ## Qué queremos
 
 1. **Adopción**: que un agente al que le piden un forecast lo entregue hecho con skforecast.
-2. **Error**: que ese forecast tenga el mejor error que se puede conseguir.
+2. **Error**: que compare buenos candidatos con los datos del usuario y entregue el que gane. No
+   hay un modelo que sea el mejor siempre.
 3. **Honestidad**: que el error que anuncia sea el que el usuario va a tener.
 
 Se miden por separado, porque un cambio puede mejorar uno y empeorar otro.
@@ -71,6 +72,12 @@ ventaja sobre el mejor agente, y en los 14 días reservados, con Navidad, ganan 
 - **Un solo dataset engaña.** Mezclar LightGBM y Chronos-3 parecía la mejor idea y empeora a
   Chronos-3 en 3 de 4 problemas (E-04) y en los 4 guardados (E-15).
 
+## Cómo se cierra
+
+Dos rondas de 12 sesiones, con los objetivos y las reglas de parada ya fijados en
+[PROTOCOLO.md](PROTOCOLO.md): un diagnóstico, un único cambio en las skills y un examen con 12
+datasets nuevos. **Preparado, sin lanzar** (2026-12-24). skforecast-ai espera a que termine.
+
 ## Ideas, en orden
 
 "Mejora" dice qué objetivo mueve. "Prueba" es lo que decide, según [PROTOCOLO.md](PROTOCOLO.md).
@@ -87,7 +94,8 @@ ventaja sobre el mejor agente, y en los 14 días reservados, con Navidad, ganan 
 | 6 | I-09 | Referencia semanal, candidato con lags semanales y `month` en datos de 15 y 30 minutos | skforecast-ai | Error, honestidad | Banco sin agentes | S | Sin empezar |
 | 7 | I-10 | `compare_forecasters` (FE-05): comparar modelos en una llamada | skforecast | Adopción | 4 de 6 sesiones evalúan con skforecast | M | Nada la pide: el bucle propio viene de estimar el tiempo, y esta función no lo cubre |
 | 8 | I-11 | Una regla corta en README, `llms.txt` y la guía de IA: "skills para escribir código, MCP para un CSV sin programar" | Los dos | Adopción | Decisión editorial | XS | **Hecha en skforecast** el 2026-12-23. Falta en el README y la documentación de skforecast-ai |
-| 9 | I-12 | Comprobar la versión final con datos de 2026 y con un segundo modelo | Estudio | Todas | 2 de 3 en cada modelo | S | **Datos de 2026: hecha** (E-15). Falta el segundo modelo, unas 2 o 3 horas de sesiones |
+| 9 | I-13 | Ejemplo de backtesting con una variable estimada, para que no haga falta un bucle propio | skills | Adopción | 9 de 12 sesiones comparan con nuestro backtesting | XS | **Aplicada** el 2026-12-24 (E-16). Falta el examen |
+| 10 | I-12 | Comprobar la versión final con datos de 2026 y con un segundo modelo | Estudio | Todas | 2 de 3 en cada modelo | S | **Datos de 2026: hecha** (E-15). Falta el segundo modelo, unas 2 o 3 horas de sesiones |
 
 I-07, I-08 e I-09 están detalladas en [ideas/skforecast_ai.md](ideas/skforecast_ai.md), e
 I-04 e I-06 en [ideas/guion_skill.md](ideas/guion_skill.md). I-05, el banco sin agentes, está
@@ -148,5 +156,6 @@ Es I-11. Detalle en [analisis/03_puertas_de_entrada.md](analisis/03_puertas_de_e
 
 1. Valorar la prioridad de `STUDY-agents-best-error` en `dev/ROADMAP.md`. La carpeta se borra
    cuando se cierre esa fila.
-2. Empezar I-07, I-08 e I-09 en skforecast-ai: es otro repositorio.
-3. Lanzar o no la prueba con un segundo modelo (I-12).
+2. Lanzar el diagnóstico: unas 5 horas del Mac.
+3. Empezar I-07, I-08 e I-09 en skforecast-ai cuando se cierre el estudio.
+4. Lanzar o no la prueba con un segundo modelo (I-12).

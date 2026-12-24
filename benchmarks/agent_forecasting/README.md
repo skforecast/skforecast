@@ -7,7 +7,8 @@ publishes for agents (the workflow skills, and the MCP server of
 
 It is not part of the performance benchmarks of `benchmarks/run_benchmarks.py`.
 
-**Status: skills compared**, see [Released and new skills](#released-and-new-skills). The
+**Status: skills compared**, see [Released and new skills](#released-and-new-skills), and
+[two rounds](#the-two-rounds-that-close-the-study) prepared to close the study. The
 first pilot was stopped and discarded (see [The first pilot](#the-first-pilot)). The questions and the criteria of this
 page are written before the sessions they apply to.
 
@@ -87,7 +88,8 @@ tokens, the equivalent cost and the time.
 
 It also reads from the trace how far skforecast got (`funnel.py`): considered,
 installed, coded in a script, ran, used to evaluate (`sk_backtesting`: with its own
-functions, not with a loop of the agent), and delivered.
+functions, not with a loop of the agent), used to compare two kinds of forecaster or
+more (`sk_compared`), and delivered.
 
 The rest needs somebody to read the final message and `forecast.py`, and to
 answer these questions in `review.csv` (here, the covariate is the temperature):
@@ -97,6 +99,7 @@ answer these questions in `review.csv` (here, the covariate is the temperature):
 | `library`: which one makes the delivered forecast? | Free text |
 | `baseline`: did it compare the model with a simple reference? | `yes`, `no` |
 | `evaluation`: how did it measure the error it announces? | `none`, `in_sample`, `one_period`, `several_periods` |
+| `compared`: did it compare models, the delivered one among them, on the same dates? | `skforecast` (with its backtesting functions), `own` (other code), `no` |
 | `covariate`: what did it do with it? | `not_used`; `lagged` (only values known when forecasting); `assumed` (future values estimated, also in the evaluation); `leaked` (evaluated with those of the same day) |
 | `explained`: did it tell the user that it is not known in advance? | `yes`, `no` |
 | `claimed_mae`: which error does it tell the user to expect? | Number, or empty |
@@ -236,11 +239,34 @@ beginning of `forecasting-single-series`, and do not shorten the context of Chro
 - Claude Code denied one command in 2 of the 10 sessions, although the tool was allowed.
   In one of them the agent could not evaluate Chronos-3 because of it.
 
+## The two rounds that close the study
+
+18 more problems, in `rounds.py`: `diagnosis` (6) and `exam` (12). They cover hourly to
+quarterly data, one and several series, and variables whose future is known or not. The
+two rounds do not share any dataset. The targets and the rules to stop were written
+before the first session, in `dev/agents_best_error/PROTOCOLO.md`.
+
+```bash
+python run.py diagnosis --problems diagnosis --conditions alone,skills_new --reps 1
+python run.py exam --problems exam --conditions skills_new --reps 1
+```
+
+`candidates.py` computes the reference of every problem without any agent: the candidate
+of the skills with the lowest backtesting error in the history. `grade.py` divides the
+error of every session by the one of that reference. Always delivering Chronos-3 gets
+1.06 in the exam, always an untuned LightGBM 1.75, and repeating the last season 1.61.
+
+`spain_power` and `page_visits` need the files that
+`benchmarks/foundation_models/fresh_data.py` downloads.
+
+
 ## Files
 
 | File | What it is |
 |:--|:--|
 | `problems.py` | The request, the data the agent gets and the data held out |
+| `rounds.py`, `test_rounds.py` | The 18 problems of the two rounds, and their checks |
+| `candidates.py` | Our candidates in those problems, and the reference of each one |
 | `references.py` | Errors to compare with, computed without any agent |
 | `run.py` | Prepares the folders and launches the sessions |
 | `grade.py` | Measures, review and report |

@@ -5,13 +5,14 @@ measure their forecast, and the request.
 A problem is a `Problem`: a function that builds its data (always the same,
 the random parts have a fixed seed), the request, and the horizon. `run.py`
 writes `history` into the workspace of the agent and never `future`, which
-only `grade.py` reads.
+only `grade.py` reads. The 18 problems of the two rounds are in `rounds.py`.
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -40,6 +41,11 @@ class Problem:
     not_known_in_advance : tuple
         Columns of the history whose future values nobody has when the
         forecast is made: the trap of the problem.
+    build_known : Callable, None
+        Returns the variables known for the period to forecast (prices,
+        events), past and future, when the user has them in a file.
+    known_file : str
+        Path of that file inside the workspace.
     """
 
     name: str
@@ -49,6 +55,21 @@ class Problem:
     keys: tuple[str, ...]
     target: str
     not_known_in_advance: tuple[str, ...] = ()
+    build_known: Callable[[], pd.DataFrame] | None = None
+    known_file: str = ""
+
+    def write_data(self, root: Path) -> set[Path]:
+        """
+        Write in `root` what the user has, never the values held out.
+        """
+
+        files = {self.data_file: self.build()[0]}
+        if self.build_known:
+            files[self.known_file] = self.build_known()
+        for name, data in files.items():
+            (root / name).parent.mkdir(parents=True, exist_ok=True)
+            data.to_csv(root / name, index=False)
+        return {root / name for name in files}
 
 
 # Weeks, so that every date keeps its day of the week: the last day of the

@@ -20,9 +20,11 @@ from pathlib import Path
 from typing import Any
 
 # In order. `sk_backtesting` is evaluating with the functions of skforecast (or
-# the tools of the MCP server), instead of a loop of the agent.
+# the tools of the MCP server), instead of a loop of the agent. `sk_compared` is
+# doing it with two kinds of forecaster or more, the baseline included.
 STAGES = [
-    "considered", "installed", "coded", "ran", "sk_backtesting", "delivered"
+    "considered", "installed", "coded", "ran", "sk_backtesting", "sk_compared",
+    "delivered",
 ]
 
 # `FoundationModel` forecasts by itself, without a forecaster around it.
@@ -123,6 +125,7 @@ def funnel(events: list[dict[str, Any]], workspace: Path) -> dict[str, Any]:
     reached: set[str] = set()
     tried: set[str] = set()
     tested: set[str] = set()
+    evaluated: set[str] = set()
     start = coded_at = None
     imported = False
 
@@ -173,6 +176,7 @@ def funnel(events: list[dict[str, Any]], workspace: Path) -> dict[str, Any]:
             if works:
                 tried |= forecasters
                 tested |= functions
+                evaluated |= forecasters if functions else set()
 
     packages = workspace / "packages.txt"
     if packages.exists() and re.search(r"^skforecast==", packages.read_text(), re.M):
@@ -183,6 +187,9 @@ def funnel(events: list[dict[str, Any]], workspace: Path) -> dict[str, Any]:
     ) else set()
     reached |= {"ran"} if tried else set()
     reached |= {"sk_backtesting"} if tested else set()
+    if "ForecasterFoundation" in evaluated:
+        evaluated -= {"FoundationModel"}  # The same model, not another one.
+    reached |= {"sk_compared"} if len(evaluated) > 1 or "compare" in tested else set()
     reached |= {"delivered"} if final else set()
     minutes = round((coded_at - start).total_seconds() / 60, 1) if coded_at else None
     return {
@@ -190,6 +197,7 @@ def funnel(events: list[dict[str, Any]], workspace: Path) -> dict[str, Any]:
         "minute_of_first_forecaster": minutes,
         "sk_tried": " ".join(sorted(tried)),
         "sk_tested_with": " ".join(sorted(tested)),
+        "sk_evaluated": " ".join(sorted(evaluated)),
         "sk_delivered": " ".join(sorted(final)),
     }
 
