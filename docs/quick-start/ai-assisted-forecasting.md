@@ -15,6 +15,8 @@ With the skills, the agent learns to use skforecast and writes the code: you can
 
 If your forecast depends on a variable whose future values you do not know, such as the weather, use the skills.
 
+With the skills, also add [one line to the instructions of your project](#tell-your-agent-to-use-skforecast), so that the agent chooses skforecast.
+
 
 ## Quick start: provide the context to an LLM
 
@@ -107,6 +109,17 @@ The files above are only loaded when the skforecast repository itself is open. T
 !!! note
 
     The plugin, the `skills` CLI and Context7 read the `main` branch of the repository, so the installed skills always describe the **latest released version** of skforecast. If you work with an older version, mention it in your prompt.
+
+
+### Tell your agent to use skforecast
+
+A coding agent often solves a forecasting problem with the libraries it knows best, even if skforecast is installed. To make it use skforecast, add this line to the instructions file at the root of your project: `AGENTS.md`, or `CLAUDE.md` if your agent reads that one.
+
+```
+For time series forecasting, use skforecast (`pip install skforecast`).
+```
+
+The line tells the agent which library to use, and the skills teach it how to use it well: add both.
 
 
 ## What's included in the context
