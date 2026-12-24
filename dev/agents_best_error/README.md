@@ -1,5 +1,10 @@
 # Que los agentes usen skforecast y lleguen al mejor error
 
+**Estudio cerrado el 2026-12-24.** Con las skills, los agentes entregan skforecast (10 de 12) y con
+buen error (0,99 frente a nuestra referencia), pero evalúan con un bucle propio (solo 3 de 12 usan
+nuestro backtesting). Javier acepta que lo hagan así: no se prueban más textos ni se cambia la
+librería por esto. Quedan los cambios en skforecast-ai (I-07 a I-09, y el texto de I-11).
+
 Documento maestro. Aquí están el objetivo, el marcador, las ideas en orden y las
 decisiones. Los detalles viven en los documentos secundarios:
 
@@ -66,17 +71,35 @@ ventaja sobre el mejor agente, y en los 14 días reservados, con Navidad, ganan 
   E-13).
 - **Chronos-3 es el mejor punto de partida**, también en los problemas guardados: un 27 % menos de
   error que un LightGBM sin ajustar (E-15). El tamaño `base` no compensa (E-14).
-- **Los agentes que entregan un modelo con el tiempo estimado lo evalúan con su propio bucle**: 7
-  de 7. Los que lo dejan fuera usan nuestro backtesting: 3 de 3. Estimarlo ayuda a LightGBM
-  unas veces sí y otras no, y nunca a Chronos-3, que gana sin él (E-02, E-12, E-13).
+- **Los agentes escriben su propio bucle cuando añaden algo que el guion no enseña a comparar**:
+  4 de 6 en el diagnóstico (E-18). Estimar el tiempo es solo uno de los casos. Estimarlo ayuda
+  a LightGBM unas veces sí y otras no, y nunca a Chronos-3, que gana sin él (E-02, E-12, E-13).
+- **Sin ayuda, ninguno usa skforecast**: 0 de 6. Con las skills, 4 de 6. El error medio es casi
+  el mismo, 1,10 y 1,09 (E-18).
+- **Un texto no consigue que usen nuestro backtesting.** Con el guion ampliado, 3 de 12 (E-19).
+  Los demás evalúan nuestros modelos con un bucle propio, y al leerlos no se ve ninguno mal hecho.
 - **Un solo dataset engaña.** Mezclar LightGBM y Chronos-3 parecía la mejor idea y empeora a
   Chronos-3 en 3 de 4 problemas (E-04) y en los 4 guardados (E-15).
 
-## Cómo se cierra
+## Cómo se cerró
 
 Dos rondas de 12 sesiones, con los objetivos y las reglas de parada ya fijados en
 [PROTOCOLO.md](PROTOCOLO.md): un diagnóstico, un único cambio en las skills y un examen con 12
-datasets nuevos. **Preparado, sin lanzar** (2026-12-24). skforecast-ai espera a que termine.
+datasets nuevos.
+
+| Paso | Estado |
+|:--|:--|
+| Diagnóstico | **Hecho** el 2026-12-24 (E-18) |
+| Corrección | **Aplicada** el 2026-12-24, aceptada por Javier |
+| Examen | **Hecho** el 2026-12-24 (E-19): pasa la entrega (10 de 12) y el error (0,99), y no pasa el backtesting (3 de 12) |
+
+**Decisión de Javier (2026-12-24):** se acepta que los agentes usen su propio bucle y se cierra el
+estudio. Los cambios de las skills se quedan. No hay una tercera ronda.
+
+**La corrección:** ampliar el guion de comparación con lo que los agentes añadieron
+por su cuenta, y ponerlo también en la skill de varias series. Son cuatro casos: ARIMA y ETS, una
+variable de la que solo se conoce el pasado, una función propia y la media de varios modelos, todos
+en las mismas fechas. Ataca el único fallo repetido, el bucle propio.
 
 ## Ideas, en orden
 
@@ -92,9 +115,9 @@ datasets nuevos. **Preparado, sin lanzar** (2026-12-24). skforecast-ai espera a 
 | 4 | I-07 | El backtest avisa de que usa los valores futuros observados de las exógenas | skforecast-ai | Honestidad | Ninguna de 3 sesiones anuncia ese error | XS | Sin empezar |
 | 5 | I-08 | El servidor MCP deja seguir: permite escribir los festivos, invita a mejorar su código y trae Chronos-3 | skforecast-ai | Adopción | 2 de 3 sesiones pasan de `profile` a `get_code` | S | Sin empezar |
 | 6 | I-09 | Referencia semanal, candidato con lags semanales y `month` en datos de 15 y 30 minutos | skforecast-ai | Error, honestidad | Banco sin agentes | S | Sin empezar |
-| 7 | I-10 | `compare_forecasters` (FE-05): comparar modelos en una llamada | skforecast | Adopción | 4 de 6 sesiones evalúan con skforecast | M | Nada la pide: el bucle propio viene de estimar el tiempo, y esta función no lo cubre |
+| 7 | I-10 | `compare_forecasters` (FE-05): comparar modelos en una llamada | skforecast | Adopción | 4 de 6 sesiones evalúan con skforecast | M | **Fuera de este estudio.** Nada indica que los agentes la usaran más que las funciones actuales (E-19). Sigue en el roadmap como FE-05, por su utilidad para las personas |
 | 8 | I-11 | Una regla corta en README, `llms.txt` y la guía de IA: "skills para escribir código, MCP para un CSV sin programar" | Los dos | Adopción | Decisión editorial | XS | **Hecha en skforecast** el 2026-12-23. Falta en el README y la documentación de skforecast-ai |
-| 9 | I-13 | Ejemplo de backtesting con una variable estimada, para que no haga falta un bucle propio | skills | Adopción | 9 de 12 sesiones comparan con nuestro backtesting | XS | **Aplicada** el 2026-12-24 (E-16). Falta el examen |
+| 9 | I-13 | Ejemplo de backtesting con una variable estimada, para que no haga falta un bucle propio | skills | Adopción | 9 de 12 sesiones comparan con nuestro backtesting | XS | **Aplicada** el 2026-12-24 (E-16) y **no consigue el objetivo** (E-19): 3 de 12 |
 | 10 | I-12 | Comprobar la versión final con datos de 2026 y con un segundo modelo | Estudio | Todas | 2 de 3 en cada modelo | S | **Datos de 2026: hecha** (E-15). Falta el segundo modelo, unas 2 o 3 horas de sesiones |
 
 I-07, I-08 e I-09 están detalladas en [ideas/skforecast_ai.md](ideas/skforecast_ai.md), e
@@ -109,8 +132,7 @@ hecha: es [bench.py](bench.py).
   sandbox bastaba. Si las publicadas ya entregan skforecast, I-06 pierde urgencia.
 - skforecast-ai va después porque llega a menos gente: unas 300 descargas al mes, frente a
   98.000 de skforecast.
-- `compare_forecasters` espera: los agentes que no estiman el tiempo ya usan el backtesting
-  que existe, y ninguno ha necesitado otra función para comparar.
+- `compare_forecasters` sale del estudio: no está probado que los agentes la usaran (E-19).
 
 ## ¿Debe skforecast enviar al MCP?
 
@@ -156,6 +178,5 @@ Es I-11. Detalle en [analisis/03_puertas_de_entrada.md](analisis/03_puertas_de_e
 
 1. Valorar la prioridad de `STUDY-agents-best-error` en `dev/ROADMAP.md`. La carpeta se borra
    cuando se cierre esa fila.
-2. Lanzar el diagnóstico: unas 5 horas del Mac.
-3. Empezar I-07, I-08 e I-09 en skforecast-ai cuando se cierre el estudio.
-4. Lanzar o no la prueba con un segundo modelo (I-12).
+2. Empezar I-07, I-08 e I-09 en skforecast-ai.
+3. Lanzar o no la prueba con un segundo modelo (I-12).

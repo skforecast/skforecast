@@ -385,3 +385,127 @@ del error a quien elige bien de quien no?
   ventana tiene mucho azar: por eso se mira la media de los 12.
 
 **Repetir:** `python candidates.py`, en `benchmarks/agent_forecasting`.
+
+## E-18. Diagnóstico: 6 problemas, sin ayuda y con las skills (2026-12-24)
+
+**Pregunta.** ¿Qué hace un agente sin ayuda? ¿Qué falla todavía con las skills?
+
+Tanda `diagnosis`: 12 sesiones de Sonnet 5.6, todas completas, una por problema y condición. Las
+12 están leídas.
+
+| | Sin ayuda | Con las skills |
+|:--|--:|--:|
+| Entregan skforecast | 0 de 6 | 4 de 6 |
+| Comparan con nuestro backtesting | 0 de 6 | 2 de 6 |
+| Error relativo, media geométrica | 1,10 | 1,09 |
+
+| Error relativo | Sin ayuda | Con las skills | Qué entregó con las skills | Comparó con |
+|:--|--:|--:|:--|:--|
+| `air_quality` | 0,92 | 0,91 | Chronos-3 con el viento pasado | Bucle propio |
+| `bike_days` | 1,06 | 1,00 | Media de ETS y ARIMA nuestros y una regresión propia | Bucle propio |
+| `bike_weeks` | 1,06 | 0,78 | Chronos-3 `base` | **skforecast** |
+| `office_power` | 1,06 | 1,00 | Chronos-3 con festivos | **skforecast** |
+| `product_sales` | 0,84 | 0,84 | Código propio | Bucle propio |
+| `restaurant_sales` | 1,90 | 2,73 | SARIMAX de statsmodels | Bucle propio |
+
+- **Sin ayuda, ninguno menciona skforecast.** Usan código propio (3), statsmodels (2) y Chronos-2
+  directamente (1). Otro probó Chronos-2 y no lo usó.
+- **Las skills no bajan el error medio.** Ganan o empatan en 5 de 6 y pierden mucho en
+  `restaurant_sales`. Sin ese problema sería 0,90 frente a 0,98, pero quitarlo después de verlo
+  no vale como resultado.
+- **El fallo que se repite es el bucle propio: 4 de 6.** Los cuatro añadieron algo que el guion
+  de la skill no enseña a comparar:
+
+| Problema | Qué añadió | Cómo se hace con skforecast |
+|:--|:--|:--|
+| `air_quality` | Una variable de la que solo se usa el pasado | `past_only_exog`, que está en otra skill que no abrió |
+| `bike_days` | ETS, ARIMA, una función propia y medias | `backtesting_stats`. La media sale de las predicciones que devuelve cada backtesting |
+| `product_sales` | Una función propia, con 50 productos | El guion de comparación solo está en la skill de una serie |
+| `restaurant_sales` | ARIMA, y meses de covid sin usar | `backtesting_stats` |
+
+- **La explicación anterior era incompleta.** El bucle propio no viene solo de estimar el tiempo:
+  aparece también en dos problemas sin ninguna variable.
+- **`restaurant_sales`.** Chronos-3 era su mejor modelo suelto antes del covid. Lo descartó por
+  los 12 meses de 2022 y porque podía haber visto datos posteriores. Su primera prueba con él, sin
+  tocar los datos, habría dado 16,3 en vez de 44,6. Es una sola ventana de 12 meses, y todos los
+  meses fallan hacia el mismo lado.
+- **El error que anuncian es razonable**, entre 1,0 y 2,3 veces el real, salvo en `air_quality`:
+  anuncian 6 y 6,5 y el real es 16, en los dos casos.
+
+**Lo que puede falsear estos números:**
+
+- Una sesión por casilla. Se ve lo que pasa casi siempre, no una diferencia pequeña.
+- El entorno puede dar una pista: `.venv/constraints.txt` nombra PyTorch y `.venv/session.sh`,
+  Hugging Face. Sin ayuda, los 2 que probaron Chronos-2 habían leído esos ficheros. Otros 2 los
+  leyeron y no lo probaron.
+- En `bike_days`, con las skills, los permisos de la sesión denegaron la descarga de Chronos-3, y en
+  `restaurant_sales` denegaron 4 comandos. Un usuario delante los habría aprobado.
+- En `air_quality`, la medida automática cuenta una comparación con skforecast que la lectura
+  rechaza: comparó 12 candidatos con nuestras funciones, pero no el que entregó.
+
+**Repetir:** los comandos de [PROTOCOLO.md](PROTOCOLO.md). Las sesiones están en
+`benchmarks/agent_forecasting/runs/diagnosis/`, solo en el Mac de Javier.
+
+**La corrección, aplicada.** Los guiones de las dos skills aceptan en el mismo diccionario ARIMA,
+ETS, variables de solo pasado (una serie) y funciones propias, y explican cómo comparar una media.
+Probados tal como están escritos, con datos que las sesiones del examen no ven:
+
+| Guion | Mejor en la historia | Siguiente |
+|:--|--:|--:|
+| `restaurant_sales`, con ARIMA, ETS y una función propia | Chronos-3, 78,0 | ETS, 96,1 |
+| `air_quality`, con el viento pasado | Chronos-3 con viento, 6,27 | Chronos-3, 6,39 |
+| `product_sales`, 50 series | Chronos-3, 8,03 | LightGBM, 8,10 |
+
+**Repetir:** `python ideas/check_guion.py restaurant` (o `air`, `products`, `energy`, `bike`).
+
+## E-19. Examen: 12 datasets nuevos con las skills corregidas (2026-12-24)
+
+**Pregunta.** Con las skills finales, ¿se cumplen los tres objetivos en datos que ninguna sesión
+había visto?
+
+Tanda `exam`: 12 sesiones de Sonnet 5.6, todas completas, 175 minutos. Las 12 están leídas.
+
+| Objetivo | Aprobado | Resultado | |
+|:--|--:|--:|:--|
+| Entrega skforecast | 10 de 12 | 10 de 12 | **Pasa**, justo |
+| Compara con nuestro backtesting | 9 de 12 | 3 de 12 | **No pasa** |
+| Error relativo, media geométrica | 1,10 o menos | 0,99 | **Pasa** |
+
+| Problema | Relativo | Qué entregó | Comparó con |
+|:--|--:|:--|:--|
+| `bottled_gas` | 0,66 | Media de Chronos-3 y un perfil propio | En parte skforecast |
+| `building_energy` | 0,89 | Chronos-3 `large` | Bucle propio |
+| `city_transport` | 0,72 | Chronos-3 `base` y una regresión propia | Bucle propio |
+| `drug_spend` | 1,29 | Media de ARIMA, ETS y una regla propia | Bucle propio |
+| `europe_power` | 1,04 | Chronos-3 | Bucle propio |
+| `flights` | 1,00 | Chronos-3 `small` | Bucle propio |
+| `food_products` | 1,04 | Chronos-3 `small` | **skforecast** |
+| `jet_fuel` | 1,45 | Media de Chronos-2, Chronos-3 y una regla propia | Bucle propio |
+| `oil_temperature` | 1,03 | Chronos-3 `small` con las cargas pasadas | **skforecast** |
+| `page_visits` | 0,93 | Chronos-3 sin skforecast | Bucle propio |
+| `spain_power` | 0,94 | Media de Chronos-3 sin skforecast, regresión y LightGBM | Bucle propio |
+| `tourism` | 1,14 | Ridge con `ForecasterRecursive` | **skforecast** |
+
+- **La corrección no cambió el backtesting.** 2 de 6 antes y 3 de 12 ahora. Ninguna sesión copió el
+  guion: cogen nuestros modelos y escriben `fit` y `predict` en su bucle. `bottled_gas` se cuenta
+  como que no, porque la mitad de lo que entregó se evaluó con código propio. Con el criterio más
+  generoso serían 4.
+- **El bucle propio no estropea la comparación.** Las 12 sesiones compararon varios modelos en
+  varios periodos y con una referencia simple. Al leerlas no aparece ninguna que use datos futuros
+  al evaluar.
+- **El error está bien.** Un 38 % menos que repetir la temporada, y mejor que ella en 11 de 12. El
+  intervalo del 90 % va de 0,90 a 1,09, así que el aprobado no depende de un solo problema: sin
+  `bottled_gas` sería 1,03. Entregar siempre Chronos-3 `small` daba 1,06.
+- **Peor en `jet_fuel` (1,45) y `drug_spend` (1,29).** Son series mensuales, y en las dos entregan una
+  media que incluye una regla propia.
+- **`past_only_exog` se usó en 2 sesiones**, frente a ninguna en el diagnóstico.
+- **El error anunciado** queda entre 0,7 y 2,2 veces el real.
+
+**Decisión.** Javier acepta el bucle propio y cierra el estudio (2026-12-24).
+
+**Límites.** Un solo modelo y una sesión por problema. No hay sesiones sin ayuda en el examen: el
+0,99 no se puede atribuir a las skills, y en el diagnóstico el error era casi el mismo con y sin
+ellas.
+
+**Repetir:** los comandos de [PROTOCOLO.md](PROTOCOLO.md). Las sesiones están en
+`benchmarks/agent_forecasting/runs/exam/`, solo en el Mac de Javier.
