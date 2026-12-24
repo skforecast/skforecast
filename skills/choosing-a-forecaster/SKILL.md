@@ -46,9 +46,9 @@ compare two forecasters against a seasonal baseline.
 
 ## Where to start: the first comparison
 
-For one series, the script that runs this comparison and writes the
-forecast is in the `forecasting-single-series` skill ("From the data file to the
-forecast"). The interactive version of these rules, for people, is
+The script that runs this comparison and writes the forecast is in the
+`forecasting-single-series` and `forecasting-multiple-series` skills ("From the
+data file to the forecast"). It also takes ARIMA, ETS and functions of your own. The interactive version of these rules, for people, is
 ["Which forecaster should I use?"](https://skforecast.org/latest/quick-start/choose-a-forecaster.html):
 a few questions and the script of the first comparison.
 

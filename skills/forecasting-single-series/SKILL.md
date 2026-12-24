@@ -33,17 +33,23 @@ These are the models you train on your data. On a new problem, do not evaluate o
 
 Start from this script instead of writing your own evaluation loop: the lags never use
 future values, every model is measured on the same dates, and the object you evaluate is
-the one you deliver. Then try to beat it: add candidates to the dictionary.
+the one you deliver. Then try to beat it: add candidates to the dictionary, statistical
+models and functions of your own included (next section).
 
 ```python
+# pip install skforecast lightgbm chronos-forecasting statsmodels
+from inspect import isfunction
+
 import pandas as pd
 from lightgbm import LGBMRegressor
 from skforecast.foundation import ForecasterFoundation, FoundationModel
 from skforecast.model_selection import (
-    TimeSeriesFold, backtesting_forecaster, backtesting_foundation
+    TimeSeriesFold, backtesting_forecaster, backtesting_foundation, backtesting_stats
 )
 from skforecast.preprocessing import CalendarFeatures
-from skforecast.recursive import ForecasterEquivalentDate, ForecasterRecursive
+from skforecast.recursive import (
+    ForecasterEquivalentDate, ForecasterRecursive, ForecasterStats
+)
 
 day = 24           # values per day: 24 with hourly data, 48 with half-hourly
 week = 7 * day
@@ -54,55 +60,79 @@ n_folds = 13       # periods to test on: better if they cover a whole year
 data = pd.read_csv("data.csv", index_col="time", parse_dates=True)  # In UTC
 data = data.asfreq("h").tz_convert("America/New_York")
 y = data["demand"]
-exog = data[["holiday"]].astype(int)  # Only what is known for the future dates
+# Only what is known for the future dates. If there is nothing, set `exog = None` here
+# and `exog_future = None` in step 4
+exog = data[["holiday"]].astype(int)
 
-# 2. Candidates
+# 2. Candidates: the model and the variables it uses
 candidates = {
-    "last week": ForecasterEquivalentDate(offset=week),
-    "LightGBM": ForecasterRecursive(
-        LGBMRegressor(n_estimators=600, learning_rate=0.03, verbose=-1),
-        lags=[1, 2, 3, day, week, 2 * week],
-        calendar_features=CalendarFeatures(
-            features=["hour", "minute", "day_of_week", "day_of_year"], encoding=None
+    "last week": (ForecasterEquivalentDate(offset=week), None),
+    "LightGBM": (
+        ForecasterRecursive(
+            LGBMRegressor(n_estimators=600, learning_rate=0.03, verbose=-1),
+            lags=[1, 2, 3, day, week, 2 * week],
+            calendar_features=CalendarFeatures(
+                features=["hour", "minute", "day_of_week", "day_of_year"], encoding=None
+            ),
         ),
+        exog,
     ),
     # Pre-trained. Keep its default context: long hourly series need the history
-    "Chronos-3": ForecasterFoundation(FoundationModel("amazon/chronos-3-small")),
+    "Chronos-3": (ForecasterFoundation(FoundationModel("amazon/chronos-3-small")), exog),
 }
 
-# 3. The same dates for all of them, training with everything before each one
+# 3. The same dates for all of them, using everything before each one
+start = len(y) - n_folds * steps
 cv = TimeSeriesFold(
-    steps=steps, initial_train_size=len(y) - n_folds * steps, refit=True,
-    fixed_train_size=False,
+    steps=steps, initial_train_size=start, refit=True, fixed_train_size=False
 )
-errors = {}
-for name, forecaster in candidates.items():
-    if isinstance(forecaster, ForecasterFoundation):
-        metric, _ = backtesting_foundation(
-            forecaster, series=y, exog=exog, cv=cv, metric="mean_absolute_error",
-            suppress_warnings=True,
+
+
+def evaluate(model, exog):
+    """Predictions of the test dates, each period with only the data before it."""
+    if isfunction(model):
+        return pd.concat([
+            pd.Series(model(y.iloc[:i], steps), index=y.index[i:i + steps])
+            for i in range(start, len(y), steps)
+        ])
+    options = {"cv": cv, "exog": exog, "metric": "mean_absolute_error"}
+    if isinstance(model, ForecasterFoundation):
+        results = backtesting_foundation(
+            model, series=y, suppress_warnings=True, **options
         )
+    elif isinstance(model, ForecasterStats):
+        results = backtesting_stats(model, y=y, **options)
     else:
-        metric, _ = backtesting_forecaster(
-            forecaster, y=y, cv=cv, metric="mean_absolute_error",
-            exog=None if name == "last week" else exog,
-        )
-    errors[name] = metric["mean_absolute_error"].iloc[0]
-print(errors)
+        results = backtesting_forecaster(model, y=y, **options)
+    return results[1]["pred"]
+
+
+predictions = pd.DataFrame(
+    {name: evaluate(*candidate) for name, candidate in candidates.items()}
+)
+errors = predictions.sub(y.loc[predictions.index], axis=0).abs().mean()
+print(errors.sort_values())
 
 # 4. Train the best one with all the data, and save its forecast
-best = min(errors, key=errors.get)
 dates = pd.date_range(y.index[-1], periods=steps + 1, freq=y.index.freq)[1:]
 holidays = ["2013-01-01"]  # Those of the period to forecast
 exog_future = pd.DataFrame(
     {"holiday": dates.strftime("%Y-%m-%d").isin(holidays).astype(int)}, index=dates
 )
-use_exog = best != "last week"
-forecaster = candidates[best]
-forecaster.fit(y, exog=exog if use_exog else None)
-forecast = forecaster.predict(steps, exog=exog_future if use_exog else None)
-if isinstance(forecast, pd.DataFrame):
-    forecast = forecast["pred"]
+
+
+def forecast_future(model, exog):
+    if isfunction(model):
+        return pd.Series(model(y, steps), index=dates)
+    model.fit(y, exog=exog)
+    forecast = model.predict(steps, exog=None if exog is None else exog_future)
+    return forecast["pred"] if isinstance(forecast, pd.DataFrame) else forecast
+
+
+delivered = [errors.idxmin()]  # With several names, their average
+forecast = pd.concat(
+    [forecast_future(*candidates[name]) for name in delivered], axis=1
+).mean(axis=1)
 forecast.tz_convert("UTC").rename_axis("time").rename("forecast").to_csv("forecast.csv")
 ```
 
@@ -110,6 +140,48 @@ If the dates of the file have no time zone, remove the two `tz_convert`.
 
 Tell the user the backtesting error of the delivered model, and that of the periods most
 like the one to forecast (same season, holidays).
+
+## Add your own candidates to the same comparison
+
+You do not need another loop for any of these. Add them to `candidates` before step 3 of
+the script, and all of them are measured on the same dates:
+
+```python
+from skforecast.stats import Arima, Ets
+
+# ARIMA and ETS, for monthly, quarterly or daily data (m: values per season)
+candidates["ARIMA"] = (
+    ForecasterStats(Arima(order=None, seasonal_order=None, m=12)), None
+)
+candidates["ETS"] = (ForecasterStats(Ets(m=12)), None)
+
+# A variable known only until today: each period uses its values before that date
+candidates["Chronos-3, past wind"] = (
+    ForecasterFoundation(
+        FoundationModel("amazon/chronos-3-small", past_only_exog=["wind"])
+    ),
+    exog.assign(wind=data["wind"]),  # data[["wind"]] if `exog` is None
+)
+
+
+# Any function of yours, or a model of another library: it receives the values before
+# the period and returns the next `steps`
+def same_month_with_growth(history, steps):
+    growth = history.iloc[-12:].mean() / history.iloc[-24:-12].mean()
+    return history.iloc[-12:].to_numpy()[:steps] * growth
+
+
+candidates["last year with growth"] = (same_month_with_growth, None)
+```
+
+The average of several models needs no new backtesting. Calculate it after step 3, and
+deliver it only if it beats the best of them alone:
+
+```python
+average = predictions[["ARIMA", "Chronos-3"]].mean(axis=1)
+print((average - y.loc[average.index]).abs().mean())
+# If it wins, in step 4: delivered = ["ARIMA", "Chronos-3"]
+```
 
 ## A variable whose future you do not know (weather, visits)
 
@@ -130,22 +202,20 @@ usual = pd.concat(
 
 # 2. One backtesting: observed values to train, usual ones in the test periods.
 # With `refit=True` it would also train with the usual ones
-start = len(y) - n_folds * steps
 values = pd.concat([observed.iloc[:start], usual.loc[y.index[start:]]])
 cv_once = TimeSeriesFold(steps=steps, initial_train_size=start, refit=False)
+lightgbm = candidates["LightGBM"][0]
 for name, exog_test in {
     "without": exog, "with usual values": exog.assign(temperature=values)
 }.items():
     metric, _ = backtesting_forecaster(
-        candidates["LightGBM"], y=y, exog=exog_test, cv=cv_once,
-        metric="mean_absolute_error",
+        lightgbm, y=y, exog=exog_test, cv=cv_once, metric="mean_absolute_error"
     )
     print(name, metric["mean_absolute_error"].iloc[0])
 
 # 3. Only if it wins: the same recipe for the forecast to deliver
-forecaster = candidates["LightGBM"]
-forecaster.fit(y, exog=exog.assign(temperature=observed))
-forecast = forecaster.predict(
+lightgbm.fit(y, exog=exog.assign(temperature=observed))
+forecast = lightgbm.predict(
     steps, exog=exog_future.assign(temperature=usual.loc[dates])
 )
 ```
