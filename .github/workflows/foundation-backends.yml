@@ -114,7 +114,6 @@ jobs:
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           TABPFN_TOKEN: ${{ secrets.TABPFN_TOKEN }}
-          YHAT_MODELS_TOKEN: ${{ secrets.YHAT_MODELS_TOKEN }}
 
       - name: Upload result
         if: always()
