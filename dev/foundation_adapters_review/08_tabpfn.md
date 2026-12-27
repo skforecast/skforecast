@@ -288,6 +288,8 @@ Hallazgos transversales relacionados, de los que este plan no es responsable:
 
 ### TPF-P2. Opciones nuevas de `TabPFNTSPipeline` (`compile`, `num_workers_per_gpu`, `max_featurize_rows`)
 
+> **Decidido el 2026-12-27** (D17): opción (A), con el parámetro llamado `model_kwargs`. El texto de abajo conserva el nombre anterior, `pipeline_kwargs`: léase `model_kwargs`. Se rechazan también `token` y las demás credenciales, porque el valor se guardaría en el archivo de `save_forecaster` (para eso está `HF_TOKEN`). El docstring tiene que distinguirlo de `tabpfn_model_config`, que configura el regresor interno. Los demás adaptadores lo adoptan después, en la fila FOUND-model-kwargs del roadmap.
+
 - **Qué** (según D17):
   - **(A)**:
     - Nuevo parámetro `pipeline_kwargs: dict[str, Any] | None = None` en `TabPFNAdapter.__init__`. Se guarda por referencia, como `tabpfn_model_config` (`clone` de scikit-learn exige no copiarlo; `test_clone.py` cubre ese patrón), lo devuelve `get_params` y lo valida `set_params` (dict o `None`).
@@ -309,9 +311,11 @@ Hallazgos transversales relacionados, de los que este plan no es responsable:
   - No se puede verificar sin GPU.
   - Pasar `compile` a 1.3 da `TypeError` [verificado en código]; por eso solo se pasa cuando el usuario lo fija, y así se mantiene `>=1.3` si D19 queda en (A). Con (A), las claves válidas dependen de la versión instalada del backend; documéntalo.
 - **Rompe compatibilidad**: no. Es un parámetro opcional nuevo y con el valor por defecto no cambia nada.
-- **Decisión**: D17. Si sigue pendiente al abrir el PR, esta propuesta queda fuera (sección 8).
+- **Decisión**: D17, tomada.
 
 ### TPF-P6. `supports_categorical_covariates`
+
+> **Decidido el 2026-12-27** (D18): opción (B), con una condición previa. Antes de cambiar el atributo hay que repetir `evidence/tabpfn/verification/categorical_v2_check.py` con los pesos de TabPFN-3.5: la covariable `category` y la de texto tienen que seguir el salto de 10 a 40 como la numérica 0/1. Si no lo hacen, el atributo se queda en `False`. La implementación se hará en un ordenador con acceso a esos pesos.
 
 - **Qué** (según D18):
   - (A) mantener `supports_categorical_covariates = False` (aprox. línea 2898);
@@ -319,7 +323,7 @@ Hallazgos transversales relacionados, de los que este plan no es responsable:
 - **Por qué**: TPF-F16.
 - **Riesgo**: con (B) se declararía una capacidad no verificada con el checkpoint por defecto (TabPFN-3.5). El impacto es bajo: el atributo solo alimenta `get_model_info`/`list_adapters` y la etiqueta `supports_categorical_features` de `ForecasterFoundation` (`skforecast/foundation/_forecaster_foundation.py`, aprox. línea 195) [verificado en código].
 - **Rompe compatibilidad**: no.
-- **Decisión**: D18. Si sigue pendiente, no se toca.
+- **Decisión**: D18, tomada con una condición.
 
 ### TPF-P8. Versión mínima de `tabpfn-time-series`
 
@@ -454,13 +458,13 @@ Con D19 (A), repite el contrato y los unitarios en un entorno auxiliar con `tabp
 
   Usa la skill `release-note` para el formato final.
 
-## 6. Decisiones pendientes
+## 6. Decisiones
 
 | Id | Decisión | Opciones | Recomendación | Impacto en el plan | Estado |
 |---|---|---|---|---|---|
-| D17 | Opciones de `TabPFNTSPipeline` (TPF-P2) | (A) `pipeline_kwargs` reenviado tal cual; (B) `compile` explícito; (C) solo documentar | (A): menor mantenimiento, cubre `compile`, `num_workers_per_gpu`, `max_featurize_rows` y opciones futuras sin tocar el adaptador en cada versión. Pasar solo si no es `None` | Con (A) o (B): parámetro nuevo, tests, docstrings (también la de `FoundationModel`), docs y release note (Added). Con (B) y D19 (B), además `"compile"` en `kwargs` de `contracts.py`. Con (C): solo texto en el docstring y en `adapter-parameters.md` | pendiente |
-| D18 | Categóricas en TabPFN (TPF-P6) | (A) mantener `False` hasta probar con TabPFN-3.5 y token; (B) `True` por el changelog de TabPFN 9.0 y la prueba con v2 | (A) | Con (A) no se toca nada. Con (B): atributo, `test_get_model_info.py`, docs (`adapter-parameters.md` línea 243, `SKILL.md` línea 285) y release note | pendiente |
-| D19 | Mínimo de `tabpfn-time-series` (TPF-P8) | (A) mantener `>=1.3` y documentar límites; (B) `>=1.4` (arrastra `tabpfn>=9.2.0`) | (B): con 1.3 hay `KeyError` con varias GPU (TPF-V1) y tabpfn 9.0 sin #1310/#1215 (TPF-V2). La revisión inicial recomendaba (A) | Con (B): `backend_package`, `adapters.toml`, `test_get_model_info.py`, comentario de `_utils.py`, guía (celda 11), `SKILL.md`, `adapter-parameters.md` y release note (Changed y Before upgrading); comprobación en tiempo de ejecución solo si D-VER (b) en `02_common.md`. Con (A): documentar TPF-V1 y TPF-V2 en `adapter-parameters.md` y probar el contrato con 1.3.0/9.0.0 (la revisión transversal recomienda un carril de compatibilidad con la versión mínima, solo de contrato) | pendiente |
+| D17 | Opciones de `TabPFNTSPipeline` (TPF-P2) | (A) `pipeline_kwargs` reenviado tal cual; (B) `compile` explícito; (C) solo documentar | (A): menor mantenimiento, cubre `compile`, `num_workers_per_gpu`, `max_featurize_rows` y opciones futuras sin tocar el adaptador en cada versión. Pasar solo si no es `None` | Con (A) o (B): parámetro nuevo, tests, docstrings (también la de `FoundationModel`), docs y release note (Added). Con (B) y D19 (B), además `"compile"` en `kwargs` de `contracts.py`. Con (C): solo texto en el docstring y en `adapter-parameters.md` | tomada el 2026-12-27: (A), con el nombre `model_kwargs` en lugar de `pipeline_kwargs` (ver la nota de TPF-P2) |
+| D18 | Categóricas en TabPFN (TPF-P6) | (A) mantener `False` hasta probar con TabPFN-3.5 y token; (B) `True` por el changelog de TabPFN 9.0 y la prueba con v2 | (A) | Con (A) no se toca nada. Con (B): atributo, `test_get_model_info.py`, docs (`adapter-parameters.md` línea 243, `SKILL.md` línea 285) y release note | tomada el 2026-12-27: (B), con una condición previa: validarlo con TabPFN-3.5 (ver la nota de TPF-P6) |
+| D19 | Mínimo de `tabpfn-time-series` (TPF-P8) | (A) mantener `>=1.3` y documentar límites; (B) `>=1.4` (arrastra `tabpfn>=9.2.0`) | (B): con 1.3 hay `KeyError` con varias GPU (TPF-V1) y tabpfn 9.0 sin #1310/#1215 (TPF-V2). La revisión inicial recomendaba (A) | Con (B): `backend_package`, `adapters.toml`, `test_get_model_info.py`, comentario de `_utils.py`, guía (celda 11), `SKILL.md`, `adapter-parameters.md` y release note (Changed y Before upgrading); comprobación en tiempo de ejecución solo si D-VER (b) en `02_common.md`. Con (A): documentar TPF-V1 y TPF-V2 en `adapter-parameters.md` y probar el contrato con 1.3.0/9.0.0 (la revisión transversal recomienda un carril de compatibilidad con la versión mínima, solo de contrato) | tomada el 2026-12-27: (B) |
 
 ## 7. Criterios de aceptación
 
@@ -486,7 +490,7 @@ Con D19 (A), repite el contrato y los unitarios en un entorno auxiliar con `tabp
 ## 8. Fuera de alcance
 
 - **TPF-P4** (re-ejecutar las celdas 78 a 83 y 108 de la guía con `TABPFN_TOKEN`) y **TPF-P7** (caché de `~/.cache/tabpfn` en el CI): van en `10_docs_ci.md`.
-- **TPF-P2** (D17), **TPF-P6** (D18) y **TPF-P8** (D19) quedan pospuestas si su decisión sigue pendiente al abrir el PR. En ese caso, este PR incluye solo TPF-P1, TPF-P3, TPF-P5 y TPF-P9.
+- **`model_kwargs` en los demás adaptadores**: fila FOUND-model-kwargs del roadmap. **TPF-P6** (D18) queda fuera si la validación con TabPFN-3.5 no sale bien.
 - El helper común de reemisión de warnings y el de timestamps sintéticos se crean en `07_tabicl.md`; aquí solo se aplican.
 - Van en `02_common.md`:
   - la comprobación central de contexto todo NaN (X-1). TabPFN rellena con 0 cuando una serie tiene como mucho 1 valor válido [verificado en código]; ese caso no lo cubre la comprobación de 02 y aquí solo se documenta (sección 5) [inferido];

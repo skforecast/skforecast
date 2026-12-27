@@ -143,7 +143,9 @@ Si aparece un checkpoint nuevo bajo `Synthefy/Nori*`: leer su `config.json` (`mo
 - **Rompe compatibilidad**: no en la API; sí en resultados para usuarios con NaN en la exog histórica (línea en "Before upgrading", ver sección 5).
 - **Decisión**: D23.
 
-### NORI-P3. Versión mínima `synthefy-nori>=0.22` (incluye NORI-V1 y NORI-V2)
+### NORI-P3. Versión mínima de `synthefy-nori` (incluye NORI-V1 y NORI-V2)
+
+> **Decidido el 2026-12-27** (D24): el mínimo es `synthefy-nori>=0.26`. Donde el plan dice `>=0.22`, léase `>=0.26`.
 
 - **Qué** (según D24):
   - (a) Recomendada: `backend_package: str = "synthefy-nori>=0.22"` en `NoriAdapter` (aprox. línea 4557) y el mismo valor en `[nori]` de `tools/foundation_compat/adapters.toml` (lo exige `test_adapters_toml_entries_match_the_adapter_classes`). Documentar que el mínimo solo cubre instalaciones nuevas (y el CI): quien ya tiene 0.21.x sigue viendo el TypeError opaco con Nori-1-5 [verificado en código, NORI-V1].
@@ -197,7 +199,7 @@ Si aparece un checkpoint nuevo bajo `Synthefy/Nori*`: leer su `config.json` (`mo
 - **Rompe compatibilidad**: no (`_to_numpy` es privado).
 - **Decisión**: ninguna.
 
-### NORI-P6. Covariables categóricas nativas del backend (pospuesta hasta D25)
+### NORI-P6. Covariables categóricas nativas del backend (pospuesta: fila FOUND-nori-categoricals)
 
 - **Qué** (solo si D25 = (a)): construir en `NoriAdapter._featurize` un `pandas.DataFrame` con las features numéricas y las columnas de exog con su dtype original, en vez de convertir todo con `_to_float_array`; pasarlo a `NoriRegressor.fit` y `predict`; declarar `supports_categorical_covariates = True`. Cuidar los riesgos reales [verificado en código]: columnas `object` con cardinalidad mayor que `max_categorical_cardinality` lanzan error en el backend, y `predict` exige un DataFrame con las mismas columnas y dtypes que `fit`. Requiere synthefy-nori>=0.18.1, cubierto por NORI-P3 (a).
 - **Por qué**: NORI-F12.
@@ -226,7 +228,9 @@ Si aparece un checkpoint nuevo bajo `Synthefy/Nori*`: leer su `config.json` (`mo
 - **Rompe compatibilidad**: no.
 - **Decisión**: ninguna.
 
-### NORI-P9. Delegar la featurización en `synthefy.nori_ts.NoriTSForecaster` (pospuesta hasta D27)
+### NORI-P9. Delegar la featurización en el paquete `synthefy` (PR propio: fila FOUND-nori-package-features)
+
+> **Decidido el 2026-12-27** (D27): se delega solo la preparación de las fechas (`FeatureTransformer`, de `synthefy.nori_ts.tsfeatures`), no la llamada al modelo. Así se conservan `point_estimate="mean"`, los pesos locales y `nori_config`, que con `NoriTSForecaster` se perderían. El texto de abajo describe la opción completa, descartada. El diseño y las medidas están en `dev/roadmap_detalle/FOUND-nori-package-features.md`.
 
 - **Qué** (solo si D27 = (a)): usar `NoriTSForecaster(mode="local", model=...)` y eliminar `_featurize`, `_timestamps`, `_known_future_columns` y `_to_float_array`.
 - **Por qué**: NORI-F15 (quitaría unas 150 líneas propias y seguiría las correcciones de features de upstream).
@@ -234,7 +238,7 @@ Si aparece un checkpoint nuevo bajo `Synthefy/Nori*`: leer su `config.json` (`mo
 - **Rompe compatibilidad**: sí (parámetros públicos y predicciones).
 - **Decisión**: D27; la recomendación es (b), mantener la featurización propia (revisitar si upstream la convierte en la vía principal sin extras pesados), así que no entra en este PR.
 
-### NORI-P10. Checkpoint por defecto (pospuesta hasta D28)
+### NORI-P10. Checkpoint por defecto (se decide con medidas en el PR de D27)
 
 - **Qué** (solo si D28 = (b)): `default_model_id = "Synthefy/Nori-1-5"` en `NoriAdapter`.
 - **Por qué**: el README upstream usa `nori-1-5` en todos sus ejemplos y `hf.py` v0.23.0 define `DEFAULT_DOWNLOAD_MODEL_NAME = "nori-1-5"` (CLI de descarga) [verificado en código]; relacionado con NORI-F4 y NORI-F17.
@@ -342,16 +346,16 @@ uv pip install --python ~/.venvs/fm-review-nori-old/bin/python --torch-backend c
 
   - Nota: la entrada de 0.25.0 ("The rows whose target or covariates are NaN are now dropped before the in-context fit") es de una versión publicada y no se edita.
 
-## 6. Decisiones pendientes
+## 6. Decisiones
 
 | Id | Decisión | Opciones | Recomendación | Impacto en el plan | Estado |
 |---|---|---|---|---|---|
-| D23 | NaN en covariables de Nori (NORI-P2) | (a) aplicar; (b) solo corregir el docstring | (a) | Con (b), NORI-P2 se reduce al docstring, sin línea en "Before upgrading" ni smoke con NaN en `10_docs_ci.md` | pendiente |
-| D24 | Mínimo de Nori (NORI-P3) | (a) `synthefy-nori>=0.22` con comillas y nota de que solo cubre instalaciones nuevas; (b) solo documentar; (c) comprobación en `_load_model` | (a); (c) si se adopta D-VER | Fija `backend_package`, `adapters.toml`, `test_get_model_info.py`, el comando de instalación de la skill y de la guía, y la entrada de release note; (c) depende del helper de `02_common.md`. Las comillas del ImportError van con cualquier opción | pendiente |
-| D25 | Categóricas nativas de Nori (NORI-P6) | (a) adoptar DataFrame con dtypes; (b) mantener solo numéricas | (a) con baja prioridad: con numéricas la salida no cambia (0.0) y solo se amplía lo que hoy falla; cuidar cardinalidad máxima y dtypes en `predict` | Con (a), NORI-P6 entra (aquí o en un PR posterior) y cambian `supports_categorical_covariates`, docs y skill; con (b), fuera de alcance | pendiente |
-| D26 | Cobertura CI de Nori-1-5 (NORI-P7) | (a) segunda entrada; (b) sustituir la actual; (c) nada | (a) | Se implementa en `10_docs_ci.md`; aquí solo se fija el `backend_package` común | pendiente |
-| D27 | Featurización de Nori (NORI-P9) | (a) delegar en `NoriTSForecaster`; (b) mantener la propia | (b) | Con (b), nada en este PR; con (a), PR aparte con rotura de API | pendiente |
-| D28 | Checkpoint por defecto de Nori (NORI-P10) | (a) mantener Synthefy/Nori 6M; (b) Nori-1-5 (cambia salidas y exige D24) | (a) | Con (a), nada; con (b), cambia `default_model_id` y las salidas de docs y herramientas | pendiente |
+| D23 | NaN en covariables de Nori (NORI-P2) | (a) aplicar; (b) solo corregir el docstring | (a) | Con (b), NORI-P2 se reduce al docstring, sin línea en "Before upgrading" ni smoke con NaN en `10_docs_ci.md` | tomada el 2026-12-27: (a). Medido ese día con Nori 6M y 0.27.0 (10 ventanas de bicis, huecos solo en la humedad): con el primer 70 % del contexto sin dato, el error pasa de 81,1 a 45,8 (42,7 sin huecos); con huecos al azar no hay diferencia concluyente; con la columna entera vacía deja de haber `ValueError`. En 0.26.0, el mismo resultado |
+| D24 | Mínimo de Nori (NORI-P3) | (a) `synthefy-nori>=0.22` con comillas y nota de que solo cubre instalaciones nuevas; (b) solo documentar; (c) comprobación en `_load_model` | (a); (c) si se adopta D-VER | Fija `backend_package`, `adapters.toml`, `test_get_model_info.py`, el comando de instalación de la skill y de la guía, y la entrada de release note; (c) depende del helper de `02_common.md`. Las comillas del ImportError van con cualquier opción | tomada el 2026-12-27: `synthefy-nori>=0.26`, con la comprobación de D-VER. Probado ese día: los pesos actuales de Nori-1-5 (2026-12-15) solo cargan desde la 0.26.0; con 0.24 y 0.25 fallan con `ValueError` y con 0.21.1, con `TypeError`. Nori 6M funciona con todas |
+| D25 | Categóricas nativas de Nori (NORI-P6) | (a) adoptar DataFrame con dtypes; (b) mantener solo numéricas | (a) con baja prioridad: con numéricas la salida no cambia (0.0) y solo se amplía lo que hoy falla; cuidar cardinalidad máxima y dtypes en `predict` | Con (a), NORI-P6 entra (aquí o en un PR posterior) y cambian `supports_categorical_covariates`, docs y skill; con (b), fuera de alcance | tomada el 2026-12-27: pospuesta a un PR propio, fila FOUND-nori-categoricals. Medido ese día (12 ventanas de bicis): `category`, texto y códigos numéricos dan el mismo error (39,6; 49,6 sin la covariable) |
+| D26 | Cobertura CI de Nori-1-5 (NORI-P7) | (a) segunda entrada; (b) sustituir la actual; (c) nada | (a) | Se implementa en `10_docs_ci.md`; aquí solo se fija el `backend_package` común | tomada el 2026-12-27: (a), con el mismo mínimo que `NoriAdapter` |
+| D27 | Featurización de Nori (NORI-P9) | (a) delegar en `NoriTSForecaster`; (b) mantener la propia | (b) | Con (b), nada en este PR; con (a), PR aparte con rotura de API | tomada el 2026-12-27: el paquete prepara las fechas y el adaptador sigue llamando a `NoriRegressor`; PR propio, fila FOUND-nori-package-features (ver la nota de NORI-P9) |
+| D28 | Checkpoint por defecto de Nori (NORI-P10) | (a) mantener Synthefy/Nori 6M; (b) Nori-1-5 (cambia salidas y exige D24) | (a) | Con (a), nada; con (b), cambia `default_model_id` y las salidas de docs y herramientas | tomada el 2026-12-27: medir los dos en el PR de D27 y pasar a `Synthefy/Nori-1-5` si no sale peor (ver la nota de NORI-P9) |
 
 Decisiones de otros planes que afectan a este: D-REG (NORI-P1) y D-VER (opción (c) de D24), en `02_common.md`; D11 (contexto todo NaN), que decide si el ValueError de NORI-P2 queda solo como defensa para llamadas directas; D-Q (niveles de cuantil a float), sin efecto en la lógica de Nori.
 

@@ -242,6 +242,8 @@ Las celdas que no pertenecen a ningún adaptador no las edita ningún PR de adap
 
 ### 3.6 NORI-P7. Segunda entrada de compatibilidad para Nori-1-5 y orden de cuantiles (D26)
 
+> **Decidido el 2026-12-27** (D26 y D24): se añade la entrada, con `synthefy-nori>=0.26` en las dos. Donde esta sección dice `0.22`, léase `0.26`. Los pesos de Nori-1-5 ocupan ya 250,5 MB. Se fusiona poco antes de publicar, por el "no result" del run programado.
+
 - **Qué** (opción (a) de D26):
   - `tools/foundation_compat/adapters.toml`: nueva tabla con el mismo `adapter` y `backend_package` que `[nori]`; si 09 adoptó D24 (a), ese valor es `synthefy-nori>=0.22` en las dos entradas [verificado en código: `test_adapters_toml_entries_match_the_adapter_classes`]:
     ```toml
@@ -336,16 +338,16 @@ python tools/ai/generate_ai_context_files.py --check
   + The outputs of the foundation models user guide, including the comparison table of the backtesting metrics, are regenerated with the latest version of every backend, and TabPFN-TS now runs with the TabPFN-3.5 weights. [User guide](../user_guides/foundation-forecasting-models.ipynb#model-comparison) ([#NNNN](https://github.com/skforecast/skforecast/pull/NNNN))
   ```
 
-## 6. Decisiones pendientes
+## 6. Decisiones
 
 | Id | Decisión | Opciones | Recomendación | Impacto en el plan | Estado |
 |---|---|---|---|---|---|
-| D26 | Cobertura CI de Nori-1-5 (NORI-P7) | (a) segunda entrada; (b) sustituir la actual; (c) nada | (a) | Con (a), sección 3.6 tal cual. Con (b), cambiar `model_id` de `[nori]` a `Synthefy/Nori-1-5` sin tocar matriz ni contratos (y sin el riesgo de "no result"). Con (c), se omite 3.6 salvo los dos smoke de `test_smoke.py`, que no dependen de D26 | pendiente |
-| D24 | Mínimo de Nori (NORI-P3) | (a) `synthefy-nori>=0.22` con comillas y nota de que solo cubre instalaciones nuevas; (b) solo documentar; (c) comprobación en `_load_model` | (a); (c) si se adopta D-VER | Fija el `backend_package` de las dos entradas de Nori en `adapters.toml` y el comando de la fila de Nori en la celda 11. Lo decide 09 | pendiente |
-| D23 | NaN en covariables de Nori (NORI-P2) | (a) aplicar; (b) solo corregir el docstring | (a) | Con (a), 3.6 añade el smoke con NaN en la exog del contexto; con (b), no se añade. Lo decide 09 | pendiente |
-| D19 | Mínimo de TabPFN-TS (TPF-P8) | (A) mantener `>=1.3` y documentar límites; (B) `>=1.4` (arrastra tabpfn>=9.2.0) | B: con 1.3 hay KeyError con varias GPU (TPF-V1) y tabpfn 9.0 sin #1310/#1215 (TPF-V2) | Fija el comando de instalación de TabPFN-TS en la celda 11 y el requisito del entorno de la guía (en la revisión la última es 1.4.0 en ambos casos). Lo decide 08 | pendiente |
-| D6 | `padding_mode` de TimesFM 3 (TFM3-P2) | (a) mantener "edge" y corregir el docstring; (b) "none" como upstream (cambia predicciones); (c) configurable por `predict_kwargs` | (a) + (c) | Con (b), el MAE de TimesFM-3.0 de la celda 108 deja de ser 162.4352 y la referencia de 4.3 no vale. Lo decide 04 | pendiente |
-| D15 | Mínimo y mensaje de Moirai (MOI-P1) | (a) solo mensaje; (b) mensaje + `uni2ts>=2.0`; (c) (b) + documentar Python<=3.12 y conflicto con pip | (c), con comillas | Fija el requisito de uni2ts del entorno de la guía; es el seguimiento donde anotar un fallo de Moirai en el entorno común (4.3). Lo decide 06 | pendiente |
+| D26 | Cobertura CI de Nori-1-5 (NORI-P7) | (a) segunda entrada; (b) sustituir la actual; (c) nada | (a) | Con (a), sección 3.6 tal cual. Con (b), cambiar `model_id` de `[nori]` a `Synthefy/Nori-1-5` sin tocar matriz ni contratos (y sin el riesgo de "no result"). Con (c), se omite 3.6 salvo los dos smoke de `test_smoke.py`, que no dependen de D26 | tomada el 2026-12-27: (a) |
+| D24 | Mínimo de Nori (NORI-P3) | (a) `synthefy-nori>=0.22` con comillas y nota de que solo cubre instalaciones nuevas; (b) solo documentar; (c) comprobación en `_load_model` | (a); (c) si se adopta D-VER | Fija el `backend_package` de las dos entradas de Nori en `adapters.toml` y el comando de la fila de Nori en la celda 11. Lo decide 09 | tomada el 2026-12-27: `synthefy-nori>=0.26` |
+| D23 | NaN en covariables de Nori (NORI-P2) | (a) aplicar; (b) solo corregir el docstring | (a) | Con (a), 3.6 añade el smoke con NaN en la exog del contexto; con (b), no se añade. Lo decide 09 | tomada el 2026-12-27: (a) |
+| D19 | Mínimo de TabPFN-TS (TPF-P8) | (A) mantener `>=1.3` y documentar límites; (B) `>=1.4` (arrastra tabpfn>=9.2.0) | B: con 1.3 hay KeyError con varias GPU (TPF-V1) y tabpfn 9.0 sin #1310/#1215 (TPF-V2) | Fija el comando de instalación de TabPFN-TS en la celda 11 y el requisito del entorno de la guía (en la revisión la última es 1.4.0 en ambos casos). Lo decide 08 | tomada el 2026-12-27: (B) |
+| D6 | `padding_mode` de TimesFM 3 (TFM3-P2) | (a) mantener "edge" y corregir el docstring; (b) "none" como upstream (cambia predicciones); (c) configurable por `predict_kwargs` | (a) + (c) | Con (b), el MAE de TimesFM-3.0 de la celda 108 deja de ser 162.4352 y la referencia de 4.3 no vale. Lo decide 04 | tomada el 2026-12-27: (a) sin (c) |
+| D15 | Mínimo y mensaje de Moirai (MOI-P1) | (a) solo mensaje; (b) mensaje + `uni2ts>=2.0`; (c) (b) + documentar Python<=3.12 y conflicto con pip | (c), con comillas | Fija el requisito de uni2ts del entorno de la guía; es el seguimiento donde anotar un fallo de Moirai en el entorno común (4.3). Lo decide 06 | tomada el 2026-12-27: (c), con la receta de instalación de #1500 |
 
 ## 7. Criterios de aceptación
 
@@ -377,4 +379,4 @@ python tools/ai/generate_ai_context_files.py --check
 - Re-ejecutar `docs/user_guides/comparing-forecasting-models.ipynb` (3.4).
 - Revisar `TimestralAdapter`: solo se re-ejecuta su sección de la guía.
 - Checkpoints nuevos aparecidos después de la revisión (1.5, paso 4).
-- Decisiones pospuestas de otros planes que afectarían a la guía si se tomaran de otra forma: D10 (XReg de TimesFM 2.5), D16 (covariables en Moirai), D18 (categóricas en TabPFN), D25 (categóricas nativas de Nori), D28 (checkpoint por defecto de Nori).
+- Decisiones de otros planes que afectan a la guía (tomadas el 2026-12-27): D18 (categóricas en TabPFN), D25 (categóricas nativas de Nori), D27 (fechas de Nori) y D28 (modelo de referencia de Nori) la cambian cuando se implementen. D10 (XReg de TimesFM 2.5) y D16 (covariables en Moirai) no la cambian: no se hace ninguna de las dos.
