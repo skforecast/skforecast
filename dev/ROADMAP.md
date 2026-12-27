@@ -167,6 +167,7 @@ publicada (P1.1 de la sección 11) y hay que pasar `/release-note consolidate`.
 | FOUND-plan-10-rerun | Repetir las comprobaciones 3.2 y 3.3 del plan 10 y reejecutar la guía de foundation cuando se fusionen los planes 04 a 09 (la reejecución de #1480 solo incluía el 01) | P3 | FOUND-plan-04 a 09 | S | Después de 04 a 09. La guía es hoy un compuesto de cuatro ejecuciones: el plan hay que replantearlo para 14 adaptadores. Al reejecutar, el repr guardado de las dos guías de foundation mostrará la línea `Past-only exogenous` (#1591) | FAR `10_docs_ci.md`; `TRIAJE.md` §10 |
 | DOC-foundation-custom-model | Explicar en una guía de usuario cómo usar pesos propios en `FoundationModel(model_id, model=...)`: un objeto ya cargado (#1601) o su ubicación (#1606) | P3 | | S | Propuesta, por revisar (Joaquín): párrafo con ejemplo en "Other foundation models" de la guía de foundation (#1618), con enlace al ejemplo de ajuste del catálogo. Si basta, cerrar; si no, sección o guía propia | |
 | GAP-foundation-backtesting-interval | `interval` en `backtesting_foundation` (hoy solo `quantiles`) | P3 | | S | No empezado, sin bloqueo desde BUG-06 (#1598). Llamaría a `predict_interval` y devolvería `pred, lower_bound, upper_bound`, como en ML. Falta decidir si excluye `quantiles`. Un float como `0.8` da el nivel `0.09999999999999998` | R27 §6 |
+| FOUND-conformal-intervals | Corregir con el método conformal los intervalos nativos de `ForecasterFoundation`: `method` (`'native'` o `'conformal'`) en `predict_interval`, con una corrección aprendida en un backtest | P3 (propuesta, por valorar) | GAP-foundation-backtesting-interval (el estudio, no) | M | No empezado. Primero, un estudio de cobertura, anchura y WIS que decide si se implementa. Diseño propuesto, por valorar. Hoy se puede calibrar a mano con `ConformalIntervalCalibrator` | [detalle](roadmap_detalle/FOUND-conformal-intervals.md) |
 | PERF-01 | `backtesting_foundation` llama al modelo una vez por fold aunque es zero-shot (3,4 veces más rápido con una serie, nada con 50) | P3 | | M | No empezado | R27 §4; R27-repro/PERF-01.py |
 | FOUND-adapter-helpers | Unificar código repetido y nombres internos en los adaptadores, sin cambiar la API pública: el aviso de covariables constantes (Timestral y TimeH2O), `_validate_predict_kwargs` (cinco copias), las ramas para un exog `pd.Series`, que nunca llega, y los nombres de los helpers de covariables | P3 (propuesta, por valorar) | | S | No empezado. Propuesta, por valorar (2026-12-01). Solapa con FOUND-plan-04 y 05 (C4) | [detalle](roadmap_detalle/FOUND-adapter-helpers.md) |
 | FOUND-ci-ideas | XC-7 (invariantes genéricas en el smoke), XC-12 (carril de CI con la versión mínima de cada backend), matriz del workflow generada desde `adapters.toml` | P4 | | S a M | Ideas sin plan propio | FAR `evidence/cross_cutting.md`; `10_docs_ci.md` §8 |
@@ -363,7 +364,6 @@ Una línea cada uno; retomar si aparece demanda. Detalle en R27 §7.
 
 - Agregar los avisos por serie en paneles grandes (M; junto a QW-14 y CAT-T4).
 - Columna de tiempo por combinación en grid y random (valor bajo: `bayesian_search` ya lo da en `study.trials_dataframe()["duration"]`).
-- Calibración conformal de los cuantiles nativos de foundation (M; medir antes la cobertura con `coverage`).
 - `search_space="auto"` (M; rangos opinables y mantenimiento continuo).
 - `static_features` en modelos globales (M a L; existe la alternativa de exog en dict).
 - Pesos de decaimiento temporal para `weight_func` (nicho; la alternativa son 3 líneas).
@@ -502,7 +502,8 @@ orden de la subsección "Rendimiento y numpy interno".
   invariantes de FOUND-ci-ideas.
 - **C5. Backtesting foundation:** BUG-06 está hecho (#1598), así que
   GAP-foundation-backtesting-interval y FE-05 ya no lo esperan. PERF-01 toca también
-  `backtesting_foundation`.
+  `backtesting_foundation`. FOUND-conformal-intervals se implementa después de
+  GAP-foundation-backtesting-interval; su estudio previo puede ir antes.
 - **C6. Métricas del backtesting:** D-BUG02, BUG-02 y después FE-01; BUG-02 va antes de M1 (la
   segunda parte de PERF-03). La primera parte de PERF-03 (tras D-PERF03) va antes de
   PERF-backtesting-ms-fast-path, que lleva M1 dentro. PERF-backtesting-grouped-warnings:
