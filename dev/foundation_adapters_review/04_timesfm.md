@@ -463,7 +463,7 @@ Solo si D6 (c), en "Added":
 + <code>[TimesFM3Adapter]</code> accepts `padding_mode` in `predict_kwargs`; the default is unchanged (`"edge"` with covariates, `"none"` without them). ([#XXXX](https://github.com/skforecast/skforecast/pull/XXXX))
 ```
 
-## 6. Decisiones pendientes
+## 6. Decisiones
 
 | Id | Decisión | Opciones | Recomendación | Impacto en el plan | Estado |
 |---|---|---|---|---|---|

@@ -341,7 +341,7 @@ Release notes (`docs/releases/releases.md`, sección 0.27.0 en desarrollo, que h
   + Chronos-2 documentation: cross-learning depends on the `batch_size` of the backend, quantile levels outside `[0.01, 0.99]` return the 0.01 or 0.99 value, horizons above 1024 steps are predicted autoregressively, and `device_map='auto'` is resolved by Hugging Face accelerate. ([#XXXX](https://github.com/skforecast/skforecast/pull/XXXX))
   ```
 
-## 6. Decisiones pendientes
+## 6. Decisiones
 
 | Id | Decisión | Opciones | Recomendación | Impacto en el plan | Estado |
 |---|---|---|---|---|---|

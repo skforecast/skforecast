@@ -458,7 +458,7 @@ Con D19 (A), repite el contrato y los unitarios en un entorno auxiliar con `tabp
 
   Usa la skill `release-note` para el formato final.
 
-## 6. Decisiones pendientes
+## 6. Decisiones
 
 | Id | Decisión | Opciones | Recomendación | Impacto en el plan | Estado |
 |---|---|---|---|---|---|
