@@ -46,7 +46,9 @@ compare two forecasters against a seasonal baseline.
 
 ## Where to start: the first comparison
 
-The interactive version of these rules, for people, is
+The script that runs this comparison and writes the forecast is in the
+`forecasting-single-series` and `forecasting-multiple-series` skills ("From the
+data file to the forecast"). It also takes ARIMA, ETS and functions of your own. The interactive version of these rules, for people, is
 ["Which forecaster should I use?"](https://skforecast.org/latest/quick-start/choose-a-forecaster.html):
 a few questions and the script of the first comparison.
 
@@ -239,7 +241,7 @@ Once the first comparison runs, work on the model you train:
 1. **Define your problem**: 1 series: `ForecasterRecursive`; several series: `ForecasterRecursiveMultiSeries`; in both cases next to `ForecasterFoundation` and a baseline
 2. **Choose an estimator**: LightGBM (`LGBMRegressor`) is the usual ML candidate: fast, handles categoricals and missing values. Untuned, it does not always beat the seasonal naive, so check it against the baseline
 3. **Add features**: `RollingFeatures` (rolling mean, std, min, max) in `window_features` and `CalendarFeatures` in `calendar_features` (no manual exog needed for the calendar)
-4. **Exogenous variables**: ML forecasters need the future values of `exog` at predict time, so use only variables known in advance (holidays, prices, weather forecasts). Chronos-3 also accepts variables known only up to today; in our tests they gave no consistent gain
+4. **Exogenous variables**: ML forecasters need the future values of `exog` at predict time: pass the variables known in advance (holidays, prices, weather forecasts). For one known only up to today (observed weather, visits), see "A variable whose future you do not know" in `forecasting-single-series`. Chronos-3 also accepts variables known only up to today; in our tests they gave no consistent gain
 5. **Handle non-stationarity**: Use the `differentiation` parameter instead of manual differencing
 6. **Evaluate with backtesting**: `backtesting_forecaster` + `TimeSeriesFold` for realistic multi-step evaluation
 7. **Tune hyperparameters**: `bayesian_search_forecaster` (Optuna-based), which can include `lags` in the search space

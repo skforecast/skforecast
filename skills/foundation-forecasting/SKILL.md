@@ -89,7 +89,6 @@ data = pd.read_csv('data.csv', index_col='date', parse_dates=True).asfreq('h')
 # 1. Configure a foundation model (adapter is resolved from model_id)
 model = FoundationModel(
     model_id='amazon/chronos-3-small',
-    context_length=2048,      # Adapter-specific default: see Choosing a Model
     device_map='auto',        # 'auto' picks the best device it supports
 )
 
@@ -275,7 +274,7 @@ from skforecast.model_selection import bayesian_search_foundation, TimeSeriesFol
 
 def search_space(trial):
     return {
-        'context_length': trial.suggest_categorical('context_length', [512, 1024, 2048, 4096]),
+        'context_length': trial.suggest_categorical('context_length', [2048, 8192, 32768]),
     }
 
 results, study = bayesian_search_foundation(
