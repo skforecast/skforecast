@@ -178,9 +178,8 @@ class ChakraTSAdapter(_AdapterBase):
 
     `yhatmodels` (0.1.4 or later) has no account step: when it first
     downloads the weights it names the license and where to read it, and
-    downloading or using the weights means accepting it, as for other models
-    on the Hugging Face Hub. The adapter never accepts the license on the
-    user's behalf.
+    downloading or using the weights means accepting it. The adapter never
+    accepts the license on the user's behalf.
 
     References
     ----------

@@ -15,11 +15,19 @@ All significant changes to this project are documented in this release file.
 
 The main changes in this release are:
 
+??? warning "Before upgrading"
+
+    Some environments need to be updated (see **Changed**):
+
+    + Foundation models: ChakraTS needs `pip install -U "yhatmodels>=0.1.4"`.
+
 
 **Added**
 
 
 **Changed**
+
++ <code>[ChakraTSAdapter]</code> requires `yhatmodels>=0.1.4`, which downloads the weights without a yhatlabs.com account: the first download names the license, which is still non-commercial. With an older version the adapter raises an `ImportError`; upgrade with `pip install -U "yhatmodels>=0.1.4"`. `requires_provider_auth` is now `False` in <code>[get_model_info]</code> and <code>[list_adapters]</code>. Thanks to [shubham-forum](https://github.com/shubham-forum) for this contribution. ([#1632](https://github.com/skforecast/skforecast/issues/1632), [#1637](https://github.com/skforecast/skforecast/pull/1637))
 
 
 **Fixed**
