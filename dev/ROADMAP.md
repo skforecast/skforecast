@@ -152,7 +152,6 @@ publicada.
 
 | ID | Qué | Prioridad | Requiere | Esfuerzo | Estado | Detalle |
 |---|---|---|---|---|---|---|
-| FOUND-chakrats-no-account | ChakraTS sin cuenta de proveedor: `requires_provider_auth=False` y `yhatmodels>=0.1.4`, que quita el paso de la cuenta de yhatlabs.com; `YHAT_MODELS_TOKEN` sale del CI (issue #1632) | P3 | | S | En curso: PR externa #1637, abierta contra `0.28.x`. Primer elemento del bloque de foundation (sección 11). Se integra en `0.29.x` con una rama propia que fusiona su commit, como #1581 | #1637; sección 11, "Bloque de foundation: orden de trabajo" |
 | FOUND-finetune-small | Cargar un LoRA de Chronos-2 con `Chronos2Pipeline.from_pretrained` (Chronos-3 no admite ajuste fino); comprobar que existe el `model_path` de `tabicl_config` y de `tabpfn_model_config` (el de `model` ya se comprueba, #1606) | P3 | | S | No empezado | Anexo A |
 | FOUND-gc-before-load | Llamar a `gc.collect()` antes de cargar pesos, en un único punto de carga de los adaptadores, para liberar las copias que un ciclo de referencias del backend retiene (TimesFM 2.5) al crear forecasters en bucle o al terminar una búsqueda | P3 | | S | No empezado. BUG-04 (#1601) unificó el atributo (`_model`), pero no creó un punto de carga común: siguen 13 cargadores. Unos 100 ms por carga; sin medir en GPU | [FOUND-gc-before-load](roadmap_detalle/FOUND-gc-before-load.md) |
 | FOUND-context-length-reload | Comprobar si TabICL y TabPFN-TS recargan pesos al cambiar `context_length` (hoy descartan el modelo) y, si es caro, no recargarlos, como FOUND-timesfm25-recompile (#1597, sección 13) | P3 | | S | No empezado. Sin medir. Prioridad propuesta, por valorar | |
@@ -481,13 +480,10 @@ Cómo se trabaja cada elemento (acordado con Joaquín el 2026-12-28):
   revisión señala riesgos y mejoras, pero no añade funcionalidad ni refactoriza más allá de
   lo que piden la corrección y la coherencia.
 
-1. **FOUND-chakrats-no-account** (#1637, externa). Va la primera porque cambia ficheros que
-   tocan todos los planes: `adapters.toml`, `test_get_model_info.py`, `llms-base.txt`, la
-   skill de foundation, el workflow y la guía ejecutada. Se integra con una rama propia
-   desde `origin/0.29.x` que fusiona su commit, como #1581. Qué revisar: la línea de
-   "Before upgrading" (quien tenga `yhatmodels` 0.1.3 recibe un `ImportError`), que
-   `chakrats` siga fuera de la caché de pesos del CI (la licencia sigue sin permitir
-   redistribuirlos) y los pesos reales con la 0.1.4, que nadie del proyecto ha ejecutado.
+1. **FOUND-chakrats-no-account**: hecho en #1641, que integra la PR externa #1637 (sección
+   13). Iba la primera porque cambia ficheros que tocan todos los planes: `adapters.toml`,
+   `test_get_model_info.py`, `llms-base.txt`, la skill de foundation, el workflow y la guía
+   ejecutada.
 2. **Bugs (P2)**, en este orden: BUG-07; BUG-ms-weighted-average-nan; y
    BUG-search-all-trials-nan con BUG-05, en una sola PR (C11).
 3. **GAP-foundation-backtesting-interval**, después de los bugs: el segundo cambia la
@@ -759,6 +755,14 @@ Se vacía al publicar la versión siguiente.
   skforecast >=0.28.0 (skforecast/skforecast-ai#151), así que el issue que pedía la fila ya
   no hace falta. `docs/skforecast-ai/skforecast-ai.md` dice ahora Python 3.11 (badge e
   instalación) y skforecast 0.28.0 para el servidor MCP.
+- FOUND-chakrats-no-account: #1641, que integra la PR externa #1637 (issue #1632).
+  `ChakraTSAdapter` exige `yhatmodels>=0.1.4`, que descarga los pesos sin cuenta de
+  yhatlabs.com, y `requires_provider_auth` es `False`. `YHAT_MODELS_TOKEN` sale del CI y
+  `chakrats` sigue fuera de la caché de pesos, porque la licencia no permite
+  redistribuirlos. Comprobado con los pesos publicados en CPU y en GPU (CUDA); sin
+  comprobar, MPS y las GPU anteriores a la capacidad de cómputo 8, donde la 0.1.4 calcula
+  en `float32`. Tras fusionar se cierra a mano la issue #1632 y se borra el secreto
+  `YHAT_MODELS_TOKEN` del repositorio.
 
 Lo hecho para la 0.28.0 (publicada el 2026-12-17) se lee en
 `git show v0.28.0:dev/ROADMAP.md`, sección 13. Cuando otra parte del roadmap o un detalle
