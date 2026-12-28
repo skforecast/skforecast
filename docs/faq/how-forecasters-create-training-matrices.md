@@ -12,7 +12,7 @@ The method `create_train_X_y` returns the training matrices as pandas objects, w
 
 !!! note
 
-    This page describes how skforecast 0.28 works internally. These details can change between versions without notice; the matrices returned by `create_train_X_y` are the stable way to see what the estimator is trained with.
+    This page describes how skforecast works internally. These details can change between versions without notice; the matrices returned by `create_train_X_y` are the stable way to see what the estimator is trained with.
 
 
 ## Summary
