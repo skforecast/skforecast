@@ -487,7 +487,7 @@ Cómo se trabaja cada elemento (acordado con Joaquín el 2026-12-28):
    13). Iba la primera porque cambia ficheros que tocan todos los planes: `adapters.toml`,
    `test_get_model_info.py`, `llms-base.txt`, la skill de foundation, el workflow y la guía
    ejecutada.
-2. **Bugs (P2)**, en este orden: BUG-07, hecho en #XXXX (sección 13);
+2. **Bugs (P2)**, en este orden: BUG-07, hecho en #1642 (sección 13);
    BUG-ms-weighted-average-nan; y BUG-search-all-trials-nan con BUG-05, en una sola PR
    (C11).
 3. **GAP-foundation-backtesting-interval**, después de los bugs: el segundo cambia la
@@ -789,7 +789,7 @@ Se vacía al publicar la versión siguiente.
   comprobar, MPS y las GPU anteriores a la capacidad de cómputo 8, donde la 0.1.4 calcula
   en `float32`. La issue #1632 está cerrada y el secreto `YHAT_MODELS_TOKEN` del
   repositorio, borrado; el workflow de backends pasa sin él en `0.29.x`.
-- BUG-07: #XXXX. Un `series` en formato largo cuyo MultiIndex no trae frecuencia en el
+- BUG-07: #1642. Un `series` en formato largo cuyo MultiIndex no trae frecuencia en el
   nivel de fechas (por ejemplo, creado con `set_index`) da un error propio en
   `check_preprocess_series`, en lugar del que hablaba de un diccionario: nombra las series
   (las cinco primeras) y explica las dos salidas, poner la frecuencia en el nivel con
