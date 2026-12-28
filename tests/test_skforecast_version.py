@@ -3,7 +3,7 @@
 import tomllib
 from skforecast import __version__
 
-version = "0.28.0"
+version = "0.29.0"
 
 
 def test_version_in_init_and_pyproject_toml():

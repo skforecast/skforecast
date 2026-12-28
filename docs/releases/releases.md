@@ -11,6 +11,20 @@ All significant changes to this project are documented in this release file.
 | <span class="badge text-bg-docs">Docs</span>               | Documentation improvement             |
 
 
+## 0.29.0 <small>In development</small> { id="0.29.0" }
+
+The main changes in this release are:
+
+
+**Added**
+
+
+**Changed**
+
+
+**Fixed**
+
+
 ## 0.28.0 <small>Dec 17, 2026</small> { id="0.28.0" }
 
 The main changes in this release are:
