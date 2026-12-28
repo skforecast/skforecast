@@ -761,8 +761,8 @@ Se vacía al publicar la versión siguiente.
   `chakrats` sigue fuera de la caché de pesos, porque la licencia no permite
   redistribuirlos. Comprobado con los pesos publicados en CPU y en GPU (CUDA); sin
   comprobar, MPS y las GPU anteriores a la capacidad de cómputo 8, donde la 0.1.4 calcula
-  en `float32`. Tras fusionar se cierra a mano la issue #1632 y se borra el secreto
-  `YHAT_MODELS_TOKEN` del repositorio.
+  en `float32`. La issue #1632 está cerrada y el secreto `YHAT_MODELS_TOKEN` del
+  repositorio, borrado; el workflow de backends pasa sin él en `0.29.x`.
 
 Lo hecho para la 0.28.0 (publicada el 2026-12-17) se lee en
 `git show v0.28.0:dev/ROADMAP.md`, sección 13. Cuando otra parte del roadmap o un detalle
