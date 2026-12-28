@@ -290,6 +290,8 @@ Hallazgos transversales relacionados, de los que este plan no es responsable:
 
 > **Decidido el 2026-12-27** (D17): opción (A), con el parámetro llamado `model_kwargs`. El texto de abajo conserva el nombre anterior, `pipeline_kwargs`: léase `model_kwargs`. Se rechazan también `token` y las demás credenciales, porque el valor se guardaría en el archivo de `save_forecaster` (para eso está `HF_TOKEN`). El docstring tiene que distinguirlo de `tabpfn_model_config`, que configura el regresor interno. Los demás adaptadores lo adoptan después, en la fila FOUND-model-kwargs del roadmap.
 
+> **Decidido el 2026-12-28**: las claves reservadas de `model_kwargs` se validan con la función común que crea antes la parte 1 de la fila FOUND-adapter-helpers del roadmap, en lugar de copiar el patrón de `TimesFM3Adapter`.
+
 - **Qué** (según D17):
   - **(A)**:
     - Nuevo parámetro `pipeline_kwargs: dict[str, Any] | None = None` en `TabPFNAdapter.__init__`. Se guarda por referencia, como `tabpfn_model_config` (`clone` de scikit-learn exige no copiarlo; `test_clone.py` cubre ese patrón), lo devuelve `get_params` y lo valida `set_params` (dict o `None`).

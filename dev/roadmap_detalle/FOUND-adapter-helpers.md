@@ -4,13 +4,23 @@ Detalle de la fila FOUND-adapter-helpers de [`dev/ROADMAP.md`](../ROADMAP.md) (s
 La prioridad, lo que requiere y el orden están en la fila. Este fichero se borra con la PR
 que cierre la fila.
 
-## Estado vigente (2026-12-08)
+## Estado vigente (2026-12-28)
 
 - **Qué es**: un PR propio, posterior al del adaptador TimeH2O (FOUND-timeh2o), que unifica
   código repetido en los adaptadores sin cambiar la API pública. Al implementar TimeH2O se
   decidió (Joaquín, 2026-12-01) escribir primero el adaptador sin tocar código compartido ni
   otros adaptadores, y valorar después qué partes comunes se unifican. Hacerlo o no es una
-  propuesta, por valorar.
+  propuesta, por valorar, salvo la parte 1.
+- **Parte 1, decidida por Joaquín el 2026-12-28** (candidato 2): una función común de claves
+  reservadas en `foundation/_utils.py`, en una PR propia que va antes de FOUND-plan-04 y
+  FOUND-plan-05. Es una comprobación simple, que cada adaptador llama con su conjunto de
+  claves y con el nombre del parámetro, porque tiene cuatro usos: `predict_kwargs` (los
+  cinco adaptadores de hoy, y Chronos-2 y Chronos-3 en FOUND-plan-05),
+  `forecast_config_kwargs` de TimesFM 2.5 (FOUND-plan-04), `model_kwargs` de TabPFN-TS
+  (FOUND-plan-08) y `model_kwargs` del resto (FOUND-model-kwargs). Un solo mensaje, el de
+  los cuatro adaptadores que ya coinciden ("`predict_kwargs` cannot include [...]. These
+  arguments are managed internally by XAdapter."): cambian el de TiRex-2 y su test. Los
+  candidatos 1, 3, 4 y 5 siguen como propuesta, por valorar, para después de los planes.
 - **Candidato 1, el aviso de covariables constantes en el contexto**:
   `TimestralAdapter._warn_if_constant_known_covariates` y
   `TimeH2OAdapter._warn_if_constant_known_covariates` aplican la misma regla (la columna
@@ -45,8 +55,8 @@ que cierre la fila.
   su test. Solape con los planes de foundation (triaje del 2026-12-09,
   `dev/foundation_adapters_review/TRIAJE.md`, sección 11): T25-P4 de FOUND-plan-04
   (`forecast_config_kwargs` de `TimesFM25Adapter`) y CHR-P8 de FOUND-plan-05
-  (`predict_kwargs` de `ChronosAdapter`) añaden una validación gemela cada uno. Si esta
-  fila va antes, los dos planes usan el helper común; si va después, son siete copias.
+  (`predict_kwargs` de `ChronosAdapter`) añaden una validación gemela cada uno. Decidido el
+  2026-12-28: esta parte va antes (parte 1, arriba) y los planes usan la función común.
 - **Coste del aviso de TimeH2O** (medido el 2026-12-02 con pandas 3.1.1, en CPU): unos 70
   microsegundos por columna y serie, y unos 0,5 milisegundos si la columna es booleana con
   ausentes (dtype `object`). Siempre cuesta menos que construir las filas de covariables

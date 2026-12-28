@@ -224,6 +224,8 @@ def _import_timesfm(
 
 ### 3.5 T25-P4: validar `forecast_config_kwargs`
 
+> **Decidido el 2026-12-28**: la validación usa la función común de claves reservadas que crea antes la parte 1 de la fila FOUND-adapter-helpers del roadmap, en lugar de un `classmethod` propio. El texto de abajo describe el patrón anterior.
+
 - **Qué**: siguiendo el patrón de `TimesFM3Adapter._RESERVED_PREDICT_KWARGS` y `TimesFM3Adapter._validate_predict_kwargs`, añadir a `TimesFM25Adapter` un atributo de clase (por ejemplo `_RESERVED_FORECAST_CONFIG_KWARGS = frozenset({"max_context", "max_horizon", "return_backcast"})`) y un `classmethod` de validación que lance `ValueError` nombrando las claves. Llamarlo en `__init__` y dentro de la función `validate` de `set_params` (donde hoy se normaliza `forecast_config_kwargs` a `{}`), sin copiar el diccionario (lo comprueba `test_TimesFM25Adapter_init_forecast_config_kwargs_stored_by_reference`). `window_size`: la verificación propone rechazarlo o documentarlo; se recomienda documentarlo como sin efecto (TODO upstream, PR #487) en lugar de rechazarlo, para no bloquearlo si upstream lo implementa [inferido]. Documentar `per_core_batch_size` en el docstring del parámetro (ver 3.9). No se recomienda rechazar claves desconocidas con una lista fija de campos de `ForecastConfig` (se desfasaría con cada versión) [inferido].
 - **Por qué**: T25-F10.
 - **Riesgo**: bajo.
@@ -258,6 +260,8 @@ def _import_timesfm(
 - **Decisión**: D9 (y D-REG de 02).
 
 ### 3.9 T25-P8 (con TV-3 y T25-F11): opciones del backend no usadas
+
+> **Decidido el 2026-12-28**: el punto TV-3 de abajo (avisar y no recompilar) queda sin efecto. Lo sustituye la fila FOUND-timesfm25-user-compile del roadmap, que se hace en este PR: el adaptador no reutiliza la compilación de un modelo que el usuario pasa ya compilado y compila siempre su copia con `context_length` y `forecast_config_kwargs`. La condición previa y lo que cambia están en `dev/roadmap_detalle/FOUND-timesfm25-user-compile.md`.
 
 - **Qué**:
   - Pasar `torch_compile=False` explícito en `TimesFM_2p5_200M_torch.from_pretrained` dentro de `_load_model`, para no depender del `config.json` del Hub. Es seguro: los kwargs de `from_pretrained` prevalecen sobre `config.json` (con `torch_compile=True` la instancia sale compilada [probado: `evidence/timesfm25/compare_direct.log`, sección 3]) y la instancia ya carga hoy con `torch_compile=False`, así que las predicciones no cambian [probado: `evidence/timesfm25/verification/rerun_workaround.log`, `evidence/timesfm25/verification/verify_direct.log` sección 3]. Añadir a `contracts.py` la entrada `{"target": "timesfm:TimesFM_2p5_200M_torch", "kwargs": ["torch_compile"]}` (una clase representa su constructor, que declara `torch_compile: bool = True` desde 2.0.0 [probado: firma impresa en `evidence/timesfm25/verification/rerun_workaround.log`]).
