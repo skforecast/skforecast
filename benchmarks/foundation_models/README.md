@@ -82,10 +82,9 @@ The leakage test compares two periods four years apart.
 `prepare_data.py` needs an environment with skforecast and what the cases of
 the forecaster finder import (`lightgbm`, `statsmodels`, `pyarrow`); on macOS,
 set `DYLD_LIBRARY_PATH` as the contributor guide says. The rest only needs
-Python 3.11 or later and `uv`. TabPFN-TS, ChakraTS and TimeH2O need an account
-(`TABPFN_TOKEN`, `YHAT_MODELS_TOKEN` and a Hugging Face login that has accepted
-the conditions of `h2oai/timeh2o-v1`): without it, their cases are written to
-`*.skipped.csv`.
+Python 3.11 or later and `uv`. TabPFN-TS and TimeH2O need an account
+(`TABPFN_TOKEN` and a Hugging Face login that has accepted the conditions of
+`h2oai/timeh2o-v1`): without it, their cases are written to `*.skipped.csv`.
 
 ```bash
 cd benchmarks/foundation_models

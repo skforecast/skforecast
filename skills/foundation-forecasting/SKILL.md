@@ -50,7 +50,7 @@ Scan before writing code. Each row lists a rule, the symptom when it is broken, 
 | Each backend library must be installed separately | `ModuleNotFoundError` / `ImportError` on first use | `pip install` the matching backend (see Installation) |
 | Tuning uses `bayesian_search_foundation`, never `bayesian_search_forecaster*` | `TypeError` on the forecaster type or on `OneStepAheadFold` | Call `bayesian_search_foundation` with a `TimeSeriesFold` |
 | Weights marked "Restricted" in the column "Commercial use" are released under licenses that restrict commercial use (terms vary by provider); no warning does not mean a model is unrestricted | `LicenseWarning` on first model load | Review the linked license (`get_model_info(model_id).license_url`) and the reference of the adapter before commercial use; suppress the warning with `suppress_warnings=True` if already reviewed |
-| Some weights need an account before the first download: TimeH2O (gated on the Hugging Face Hub), TabPFN-TS (Prior Labs token) and ChakraTS (license accepted with a yhatlabs.com account) | `GatedRepoError`, or a first model load that fails or waits for a browser | Follow the reference of the adapter before the first use, above all in unattended runs (CI, executed notebooks) |
+| Some weights need an account before the first download: TimeH2O (gated on the Hugging Face Hub) and TabPFN-TS (Prior Labs token) | `GatedRepoError`, or a first model load that fails or waits for a browser | Follow the reference of the adapter before the first use, above all in unattended runs (CI, executed notebooks) |
 
 ## Installation
 
@@ -69,7 +69,7 @@ pip install synthefy-nori          # For Nori
 pip install "timestral @ git+https://github.com/mistralai/timestral.git"  # For Timestral (not on PyPI)
 pip install tirex-2                # For TiRex-2 (Python >= 3.11)
 pip install "h2ofm>=0.43"          # For TimeH2O (Python >= 3.12)
-pip install "yhatmodels>=0.1.3"    # For ChakraTS
+pip install "yhatmodels>=0.1.4"    # For ChakraTS
 pip install "continuousintelligence>=0.3.0"  # For ci-proto
 ```
 

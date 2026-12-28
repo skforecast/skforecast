@@ -92,9 +92,9 @@ jobs:
       # Not for TimeH2O: its weights are gated and their licence does not allow
       # making them available to third parties, and a cache of the base branch
       # can be restored by a pull request, also from a fork.
-      # Not for ChakraTS: its license does not allow re-hosting the weights
-      # nor skipping its acceptance step, and yhatmodels does not check the
-      # license again when the weights are already in the cache.
+      # Not for ChakraTS: its license does not allow re-hosting the weights,
+      # and yhatmodels does not show its license notice when the weights are
+      # already in the cache.
       # Not for ci-proto: its licence sets conditions on making the weights
       # available to third parties, and they take 1.3 GB of the cache.
       - name: Cache model weights
@@ -114,7 +114,6 @@ jobs:
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           TABPFN_TOKEN: ${{ secrets.TABPFN_TOKEN }}
-          YHAT_MODELS_TOKEN: ${{ secrets.YHAT_MODELS_TOKEN }}
 
       - name: Upload result
         if: always()
