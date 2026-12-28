@@ -4209,6 +4209,9 @@ def check_preprocess_series(
     - If `series` is a long-format pandas DataFrame with a MultiIndex, the 
     first level of the index must contain the series IDs, and the second 
     level must be a `DatetimeIndex` with the same frequency across all series.
+    Each series takes its frequency from that level, which has none when the
+    MultiIndex is created with `set_index`: set it in the level or convert
+    the data with `reshape_series_long_to_dict`.
     - If series is a dictionary, each key must be a series ID, and each value 
     must be a named pandas Series. All series must have the same type of index, 
     either a `DatetimeIndex` or a `RangeIndex`, and they must share the same 
@@ -4336,12 +4339,35 @@ def check_preprocess_series(
             if any(tz is not None for tz in indexes_tz)
             else ""
         )
+        if isinstance(series, pd.DataFrame):
+            # NOTE: Only a long-format DataFrame gets here, the frequency of a
+            # wide one is checked above. Only the first series are listed, so
+            # that the message stays readable when many series lack it.
+            no_freq = [k for k, idx in series_indexes.items() if idx.freq is None]
+            max_series = 5
+            n_more = len(no_freq) - max_series
+            series_repr = str(no_freq[:max_series])
+            if n_more > 0:
+                series_repr += f" and {n_more} more"
+            raise ValueError(
+                f"The frequency of series {series_repr} cannot be determined. "
+                f"In a long-format `series`, each series takes its frequency "
+                f"from the dates level of the MultiIndex, which has none when "
+                f"the index is created with `set_index`, and its dates must be "
+                f"consecutive and in ascending order. If the rows of each series "
+                f"are sorted by date, no series has missing dates and the dates "
+                f"of all the series together are regularly spaced, set the "
+                f"frequency of the level (replace 'D' with the frequency of the "
+                f"data): `series.index = series.index.set_levels("
+                f"pd.DatetimeIndex(series.index.levels[1], freq='D'), level=1)`. "
+                f"Otherwise, use `reshape_series_long_to_dict(series, freq='D')` "
+                f"to get a dictionary of series with the frequency set (the dates "
+                f"are sorted and the missing ones are added as NaN).{hint}"
+            )
         raise ValueError(
             f"If `series` is a dictionary, all series must have a Pandas "
             f"RangeIndex or DatetimeIndex with the same step/frequency. "
-            f"If it a MultiIndex DataFrame, the second level must be a DatetimeIndex "
-            f"with the same frequency for each series. Found series with no "
-            f"frequency or step.{hint}"
+            f"Found series with no frequency or step.{hint}"
         )
     if not len(indexes_freq) == 1:
         # NOTE: Sorted by their text: frequencies of different types (e.g.
@@ -4350,8 +4376,8 @@ def check_preprocess_series(
         raise ValueError(
             f"If `series` is a dictionary, all series must have a Pandas "
             f"RangeIndex or DatetimeIndex with the same step/frequency. "
-            f"If it a MultiIndex DataFrame, the second level must be a DatetimeIndex "
-            f"with the same frequency for each series. "
+            f"If it is a MultiIndex DataFrame, the second level must be a "
+            f"DatetimeIndex with the same frequency for each series. "
             f"Found frequencies: {sorted(indexes_freq, key=str)}"
         )
     if len(indexes_tz) > 1:

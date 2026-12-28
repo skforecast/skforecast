@@ -113,9 +113,7 @@ def test_ValueError_check_preprocess_series_when_series_is_dict_with_different_f
     err_msg = re.escape(
         "If `series` is a dictionary, all series must have a Pandas "
         "RangeIndex or DatetimeIndex with the same step/frequency. "
-        "If it a MultiIndex DataFrame, the second level must be a DatetimeIndex "
-        "with the same frequency for each series. Found series with no "
-        "frequency or step."
+        "Found series with no frequency or step."
     )
     with pytest.raises(ValueError, match = err_msg):
         check_preprocess_series(series = series_dict)
@@ -130,7 +128,7 @@ def test_ValueError_check_preprocess_series_when_series_is_dict_with_different_f
     err_msg = re.escape(
         "If `series` is a dictionary, all series must have a Pandas "
         "RangeIndex or DatetimeIndex with the same step/frequency. "
-        "If it a MultiIndex DataFrame, the second level must be a DatetimeIndex "
+        "If it is a MultiIndex DataFrame, the second level must be a DatetimeIndex "
         "with the same frequency for each series. "
         "Found frequencies: [<2 * Days>, <Day>]"
     )
@@ -143,7 +141,8 @@ def test_ValueError_check_preprocess_series_message_when_series_without_freq_is_
     """
     Test the error message of a series without frequency explains how to keep
     the frequency of a timezone-aware index with pandas 3 (its `tz_convert`
-    drops 'D'), and only then.
+    drops 'D'), and only then. The same applies to the message of a
+    long-format DataFrame.
     """
     index = pd.date_range(start='2000-01-01', periods=10, freq='D', tz=tz)
     series_dict = {
@@ -153,6 +152,14 @@ def test_ValueError_check_preprocess_series_message_when_series_without_freq_is_
 
     with pytest.raises(ValueError, match="Found series with no frequency or step") as exc_info:
         check_preprocess_series(series = series_dict)
+    assert ("freq='24h'" in str(exc_info.value)) == (tz is not None and PANDAS_GE_3)
+
+    series_long = pd.DataFrame(
+        {'series_id': 'l1', 'datetime': index, 'value': np.arange(10)}
+    ).set_index(['series_id', 'datetime'])
+
+    with pytest.raises(ValueError, match="cannot be determined") as exc_info:
+        check_preprocess_series(series = series_long)
     assert ("freq='24h'" in str(exc_info.value)) == (tz is not None and PANDAS_GE_3)
 
 
@@ -174,7 +181,7 @@ def test_ValueError_check_preprocess_series_when_series_is_dict_with_freqs_that_
     err_msg = re.escape(
         f"If `series` is a dictionary, all series must have a Pandas "
         f"RangeIndex or DatetimeIndex with the same step/frequency. "
-        f"If it a MultiIndex DataFrame, the second level must be a DatetimeIndex "
+        f"If it is a MultiIndex DataFrame, the second level must be a DatetimeIndex "
         f"with the same frequency for each series. "
         f"Found frequencies: {expected_freqs}"
     )
@@ -223,33 +230,72 @@ def test_check_preprocess_series_when_series_is_dict_with_same_time_zone_from_di
     assert str(series_indexes['l2'].tz) == 'UTC'
 
 
-def test_ValueError_check_preprocess_series_when_series_is_DataFrame_MultiIndex_different_freqs_or_None():
+dates_4 = pd.date_range(start='2000-01-01', periods=4, freq='D')
+series_long_gap = pd.DataFrame(
+    {'value': np.arange(8, dtype=float)},
+    index=pd.MultiIndex.from_product(
+        [['1', '2'], dates_4], names=['series_id', 'datetime']
+    )
+).drop(index=('1', '2000-01-03'))
+series_long_set_index = pd.DataFrame(
+    {
+        'series_id': np.repeat(['a', 'b'], 4),
+        'datetime': np.tile(dates_4, 2),
+        'value': np.arange(8, dtype=float)
+    }
+).set_index(['series_id', 'datetime'])
+series_long_set_index_7_series = pd.DataFrame(
+    {
+        'series_id': np.repeat(['a', 'b', 'c', 'd', 'e', 'f', 'g'], 4),
+        'datetime': np.tile(dates_4, 7),
+        'value': np.arange(28, dtype=float)
+    }
+).set_index(['series_id', 'datetime'])
+
+
+@pytest.mark.parametrize(
+    "series, series_repr",
+    [
+        (series_long_gap, "['1']"),
+        (series_long_set_index, "['a', 'b']"),
+        (series_long_set_index_7_series, "['a', 'b', 'c', 'd', 'e'] and 2 more"),
+    ],
+    ids=['missing date in one series', 'set_index', 'set_index, 7 series']
+)
+def test_ValueError_check_preprocess_series_when_series_is_DataFrame_MultiIndex_without_freq(
+    series, series_repr
+):
     """
     Test ValueError is raised when series is a pandas DataFrame with a MultiIndex
-    containing at least one series without frequency or with different frequencies.
+    and the frequency of a series cannot be determined: a date is missing in a
+    series, or the dates level has no frequency because the MultiIndex was
+    created with `set_index`. The message names the series (only the first 5)
+    and explains how to set the frequency.
     """
-    series_wide = pd.DataFrame(
-        {
-            'series_id': ['1', '1', '1', '1', '2', '2', '2', '2'],
-            'datetime': pd.date_range(start='2000-01-01', periods=8, freq='D'),
-            'value': np.random.rand(8)
-        }
-    )
-    series = series_wide.groupby("series_id", sort=False).apply(
-        lambda x: x.set_index("datetime").asfreq("D"), include_groups=False
-    )
-    series = series.drop(index=('1', '2000-01-03'))
-
     err_msg = re.escape(
-        "If `series` is a dictionary, all series must have a Pandas "
-        "RangeIndex or DatetimeIndex with the same step/frequency. "
-        "If it a MultiIndex DataFrame, the second level must be a DatetimeIndex "
-        "with the same frequency for each series. Found series with no "
-        "frequency or step."
+        f"The frequency of series {series_repr} cannot be determined. "
+        f"In a long-format `series`, each series takes its frequency "
+        f"from the dates level of the MultiIndex, which has none when "
+        f"the index is created with `set_index`, and its dates must be "
+        f"consecutive and in ascending order. If the rows of each series "
+        f"are sorted by date, no series has missing dates and the dates "
+        f"of all the series together are regularly spaced, set the "
+        f"frequency of the level (replace 'D' with the frequency of the "
+        f"data): `series.index = series.index.set_levels("
+        f"pd.DatetimeIndex(series.index.levels[1], freq='D'), level=1)`. "
+        f"Otherwise, use `reshape_series_long_to_dict(series, freq='D')` "
+        f"to get a dictionary of series with the frequency set (the dates "
+        f"are sorted and the missing ones are added as NaN)."
     )
     with pytest.raises(ValueError, match = err_msg):
         check_preprocess_series(series=series)
-    
+
+
+def test_ValueError_check_preprocess_series_when_series_is_DataFrame_MultiIndex_different_freqs():
+    """
+    Test ValueError is raised when series is a pandas DataFrame with a MultiIndex
+    containing series with different frequencies.
+    """
     series_wide = pd.DataFrame({
             'series_id': ['1', '1', '1', '1', '2', '2', '2', '2'],
             'datetime': pd.date_range(start='2000-01-01', periods=8, freq='D'),
@@ -265,7 +311,7 @@ def test_ValueError_check_preprocess_series_when_series_is_DataFrame_MultiIndex_
     err_msg = re.escape(
         "If `series` is a dictionary, all series must have a Pandas "
         "RangeIndex or DatetimeIndex with the same step/frequency. "
-        "If it a MultiIndex DataFrame, the second level must be a DatetimeIndex "
+        "If it is a MultiIndex DataFrame, the second level must be a DatetimeIndex "
         "with the same frequency for each series. "
         "Found frequencies: [<3 * Days>, <Day>]"
     )
@@ -519,6 +565,16 @@ series_long_categorical_ids = pd.DataFrame(
     )
 )
 series_long_Float64 = series_long_ids_not_sorted.astype({'value': 'Float64'})
+series_long_freq_set_in_level = pd.DataFrame(
+    {
+        'series_id': np.repeat(['b', 'a'], 3),
+        'datetime': np.tile(dates_3, 2),
+        'value': [1., 2., 3., 4., 5., 6.]
+    }
+).set_index(['series_id', 'datetime'])
+series_long_freq_set_in_level.index = series_long_freq_set_in_level.index.set_levels(
+    pd.DatetimeIndex(series_long_freq_set_in_level.index.levels[1], freq='D'), level=1
+)
 
 
 @pytest.mark.parametrize(
@@ -529,10 +585,11 @@ series_long_Float64 = series_long_ids_not_sorted.astype({'value': 'Float64'})
         (series_long_unused_ids, ['a', 'b'], 'float64'),
         (series_long_categorical_ids, ['b', 'a'], 'float64'),
         (series_long_Float64, ['a', 'b'], 'Float64'),
+        (series_long_freq_set_in_level, ['a', 'b'], 'float64'),
     ],
     ids=[
         'rows not sorted by ID', 'levels not sorted', 'unused ids',
-        'categorical ids', 'Float64 values'
+        'categorical ids', 'Float64 values', 'set_index and freq set in the level'
     ]
 )
 def test_check_preprocess_series_when_series_is_DataFrame_MultiIndex_edge_cases(
@@ -542,11 +599,13 @@ def test_check_preprocess_series_when_series_is_DataFrame_MultiIndex_edge_cases(
     Test check_preprocess_series with a long-format DataFrame whose IDs are not
     sorted (in the rows, or in the levels of the MultiIndex as `pd.concat` of a
     dict leaves them), have unused levels or are categorical (with unused
-    categories), or whose values have an extension dtype. The series are
-    returned in the order of the IDs (the order of the categories when they are
-    categorical), only for the IDs with rows, with the dtype of the values and
-    the frequency of the dates. The output shares no memory with the input,
-    which is not modified.
+    categories), whose values have an extension dtype, or whose MultiIndex was
+    created with `set_index` and got the frequency set in the dates level
+    afterwards, as the error message for a level without one explains. The
+    series are returned in the order of the IDs (the order of the categories
+    when they are categorical), only for the IDs with rows, with the dtype of
+    the values and the frequency of the dates. The output shares no memory with
+    the input, which is not modified.
     """
     series_copy = series.copy()
     with pytest.warns(InputTypeWarning):

@@ -242,7 +242,7 @@ publicada.
 | BUG-ms-fit-exog-rangeindex | `ForecasterRecursiveMultiSeries` con series de `RangeIndex`: en `fit`, la exog se alinea con cada serie por etiqueta, así que una exog con el índice reseteado y más filas que la serie entrena con los valores de otras posiciones, sin aviso | P2 | | S | Reproducido el 2026-11-24 con pandas 2.3.3 y 3.1.1. Sin diseñar: decidir si cabe alguna guarda o solo una nota en la documentación | [detalle](roadmap_detalle/BUG-ms-fit-exog-rangeindex.md) |
 | QW-01 | Aviso cuando `predict()` con `levels=None` deja fuera series que no llegan a la última fecha | P2 | | S | Reproducido (una serie excluida sin aviso) | R27 §2; R27-verify/QW-01-qw.md |
 | QW-06 | Alinear `exog` por índice en `predict` de Recursive y Direct | P2 | | S | Reproducido (`ValueError`). Junto con QW-14 (mismo camino) | R27 §2; R27-verify/QW-06-qw.md |
-| BUG-07 | El formato largo con MultiIndex solo funciona si sale de `reshape_series_wide_to_long` (de paso, la errata "If it a") | P2 | | S | Reproducido, también en `ForecasterFoundation.fit` y en `0.29.x` (2026-12-28). Decidido por Joaquín ese día: corregir el código. La frecuencia que falte en el MultiIndex se infiere; si no se puede, un error propio que remite a `reshape_series_long_to_dict`. No se rellenan huecos | R27 §4; R27-repro/BUG-07.py; [detalle](roadmap_detalle/BUG-07.md) |
+| BUG-descending-index-silent | Los forecasters aceptan sin aviso una serie con las fechas en orden descendente (frecuencia negativa, como tras `y.iloc[::-1]`) y predicen hacia atrás: con una serie diaria que empieza el 2024-01-01, predicen el 2023-12-31 y el 2023-12-30 | P2 (propuesta, por valorar) | | S | Reproducido el 2026-12-28 (pandas 2.3.3 y 3.1.1) en todos los forecasters probados. Sin diseñar; una opción es un `ValueError` común al comprobar el índice | Hallado al revisar BUG-07 (sección 12); script no versionado. Probados: Recursive, Direct, DirectMultiVariate, RecursiveMultiSeries, EquivalentDate, Stats, `ForecasterFoundation.fit` y `backtesting_forecaster`. Relacionado: BUG-wide-to-long-negative-freq |
 | BUG-rollingfeatures-nan | `RollingFeatures.transform` ignora los NaN y `min_periods` en predicción; `transform_batch` los respeta. Hacerlo coherente mejora un 2 % en el experimento 5 | P2 | | S | No empezado | TRANSP §7 (experimento 5) |
 | ISSUE-1506 | Con un estimador que modifica su entrada en `fit` (`StandardScaler(copy=False)`), `ForecasterDirect` y `ForecasterDirectMultiVariate` predicen mal y `ForecasterRecursive` da residuos in-sample erróneos, sin aviso. MultiSeries ya lo detecta (`_check_in_place_fit`) | P2 | | S a M | Abierto. Propuesta, por valorar: cubrir también `predict` de los Direct (detalle de BUG-ms-backtesting-inplace-pipeline) | [#1506](https://github.com/skforecast/skforecast/issues/1506) |
 | ISSUE-1508 | `transformer_exog` que devuelve numpy con una columna de texto: todas las exógenas pasan a `object` y `categorical_features='auto'` codifica también las numéricas, sin aviso | P2 | | S | Abierto. Dato para D-CAT-LIST (2026-11-25): hoy una lista limita qué columnas se codifican; con la opción (a) dejaría de proteger de este bug, así que iría antes de CAT-list-union | [#1508](https://github.com/skforecast/skforecast/issues/1508) |
@@ -312,6 +312,7 @@ publicada.
 | FE-06 | Festivos en `CalendarFeatures` y `create_calendar_features`: feature `'holiday'` (0 o 1) a partir del índice, con el calendario de un país del paquete `holidays` (dependencia opcional) o con fechas propias. Los forecasters la generan solos al entrenar y al predecir, sin exógena | P3 | D-FE06 | M | Plan escrito el 2026-11-24, sin implementar. Criterio fijado ese día: se valora como forma cómoda, automática y robusta de añadir festivos, no por la mejora medida (no se amplía la medición de R27 §2). La versión 1 es solo el indicador; distancia, puentes y festivos por periodo, en la versión 2 (HOL §9). Comprobado con `holidays` 0.109: fuera de los años que cubre un país devuelve cero festivos sin aviso (España empieza en 2008) y el calendario de un mismo país cambia entre versiones, así que el plan lleva un aviso para cada caso. Pendientes las decisiones de diseño (D-FE06). Toca la misma lista `features` que QW-11 (cadena C12) | HOL; R27 §2 y §3 |
 | API-calendar-week-period | Propuesta, por valorar: periodo por defecto de `week` 52 en lugar de 53 en `CalendarFeatures` (cíclica y spline). El año dura unas 52,18 semanas; con 53, la fase se desplaza en los años de 52 semanas (el 82 %) | P3 | | S | Medido el 2026-12-05: error de fase medio de 2,30 días con 52 y 2,62 con 53; MAPE del artículo py66 0,0740 con 52 y 0,0848 con 53. Falta un benchmark con varios datasets y semillas | [detalle](roadmap_detalle/API-calendar-week-period.md) |
 | BUG-wide-to-long-reserved-names | `reshape_series_wide_to_long` falla si una serie (columna) se llama `value` (`ValueError: value_name (value) cannot match an element in the DataFrame columns`, de `pd.melt`) o `datetime` (`ValueError: cannot insert datetime, already exists`, de `reset_index`): errores de pandas que no dicen que el problema es el nombre de la serie. Con `series_id` funciona | P3 | | XS | Reproducido el 2026-11-24: igual en 0.27.0 (pandas 2.3.3) y en la rama `docs/028-review` con pandas 2.3.3 y 3.1.1. Posible arreglo: nombres internos que no choquen con los de las series, o un error claro que nombre la columna | Revisión del diff de DOC-028-review del 2026-11-23 (scripts no versionados) |
+| BUG-dict-to-long-no-freq | `reshape_series_exog_dict_to_long` devuelve el formato largo sin frecuencia en el nivel de fechas cuando las series del diccionario tienen longitudes distintas, y `fit` lo rechaza como `series` | P3 (propuesta, por valorar) | | XS a S | Reproducido el 2026-12-28 (pandas 2.3.3 y 3.1.1); con series de la misma longitud, el nivel la conserva. Propuesta, por valorar: que la función la ponga cuando la unión de las fechas es regular | Hallado al revisar BUG-07 (sección 12); script no versionado |
 | FE-03 | Ventanas estacionales en `RollingFeatures` (`season_length`) | P4 | | M | Mejora el MAE un 2 % y solo con árboles | R27 §3; R27-verify/FE-03-*.md |
 | DISC-1153 | Asimetría en `RollingFeatures` y errores difíciles de diagnosticar en window features propias | P4 | | S a M | Sin verificar. FE-03 reduce parte de la necesidad | [Discusión 1153](https://github.com/skforecast/skforecast/discussions/1153) |
 | TODO-rolling-classification | TODO de `RollingFeaturesClassification` en `skforecast/preprocessing/_preprocessing.py` | P4 | | XS | Menor | R27 `work/phase1_product_context.md` (`402be62d6`) |
@@ -436,13 +437,14 @@ Cómo se elige lo siguiente:
 - **Resultados erróneos sin aviso en configuraciones poco habituales:**
   BUG-bayes-osa-categorical-param (XS a S; nivel propuesto, por valorar; C11),
   BUG-wide-to-long-inferred-freq y BUG-wide-to-long-negative-freq (misma función),
+  BUG-descending-index-silent (S; nivel propuesto, por valorar),
   BUG-utc-midnight-anchored-freq, BUG-splitter-positional-cuts, BUG-ms-fit-exog-rangeindex, BUG-rollingfeatures-nan, ISSUE-1506,
   ISSUE-1508, ISSUE-1640 (XS; nivel propuesto, por valorar; C6), BUG-01
   (solo un aviso), QW-01, BUG-ms-exog-none-bool (C2),
   BUG-backtesting-refit-skipfolds (tras D-SKIPFOLDS), BUG-02 (tras
   D-BUG02, C6), QW-ets-m-over-24-silent (XS; escrito en el commit de BUG-ets-freeze-params,
   va con él) y QW-ets-seasonal-m1 (XS; nivel propuesto, por revisar).
-- **Errores visibles:** BUG-stats-last-window, BUG-11, BUG-07, ISSUE-1509 (C2), QW-06 (C1),
+- **Errores visibles:** BUG-stats-last-window, BUG-11, ISSUE-1509 (C2), QW-06 (C1),
   BUG-skops-tz-dst (C10), BUG-rnn-old-pickle (XS), BUG-rnn-short-exog (XS a S),
   MAINT-tensorflow (partes 1 y 2, en una PR; nivel propuesto, por revisar),
   BUG-splitter-pandas2-dst-union (XS,
@@ -485,8 +487,9 @@ Cómo se trabaja cada elemento (acordado con Joaquín el 2026-12-28):
    13). Iba la primera porque cambia ficheros que tocan todos los planes: `adapters.toml`,
    `test_get_model_info.py`, `llms-base.txt`, la skill de foundation, el workflow y la guía
    ejecutada.
-2. **Bugs (P2)**, en este orden: BUG-07; BUG-ms-weighted-average-nan; y
-   BUG-search-all-trials-nan con BUG-05, en una sola PR (C11).
+2. **Bugs (P2)**, en este orden: BUG-07, hecho en #1642 (sección 13);
+   BUG-ms-weighted-average-nan; y BUG-search-all-trials-nan con BUG-05, en una sola PR
+   (C11).
 3. **GAP-foundation-backtesting-interval**, después de los bugs: el segundo cambia la
    función de métricas que usa `backtesting_foundation`. No toca los adaptadores, así que
    puede avanzar mientras sus PR están en revisión. No va en paralelo con las otras filas
@@ -736,6 +739,27 @@ camino de código es un coste permanente, así que entra con condiciones.
   Las salidas publicadas son de CUDA (2026-12-01) y la guía ya avisa de diferencias entre
   hardware y versiones. La fila retirada se lee en el historial
   (`git show d0ff90de8:dev/ROADMAP.md`).
+- **Inferir la frecuencia de un `series` en formato largo** (BUG-07): descartado por Joaquín
+  el 2026-12-28, con un prototipo hecho y probado. Cuando el nivel de fechas del MultiIndex
+  llega sin frecuencia (por ejemplo, creado con `set_index`), se lanza un error que dice
+  cómo ponerla (sección 13): el usuario la conoce y la pone en una línea, e inferirla bien
+  pide más que `pd.infer_freq`:
+    - `pd.infer_freq` devuelve `BusinessHour` con datos horarios de 8 marcas al día, y
+      `pd.DatetimeIndex(fechas, freq=...)` la acepta sin validarla: habría que comparar el
+      nivel con `pd.date_range`. Es el fenómeno de BUG-wide-to-long-inferred-freq.
+    - Inferir una vez sobre el nivel (la unión de las fechas de todas las series) acepta
+      series de 1 o 2 observaciones y falla si las series ocupan tramos separados; inferir
+      serie a serie, al revés.
+    - Un índice con zona horaria y paso fijo en UTC que cruza un cambio de hora no se puede
+      inferir (pandas rechaza `D`).
+    - `TimeSeriesSplitter` pasaría a aceptar paneles largos con tramos distintos, y con
+      ellos llegaría a BUG-splitter-positional-cuts.
+
+  El coste no fue el motivo. `check_preprocess_series` (ms; mínimo de 9 rondas alternadas en
+  un núcleo fijado; Python 3.13.18, pandas 3.1.1, numpy 2.5.5), con la frecuencia en el
+  nivel, infiriéndola sobre el nivel e infiriéndola serie a serie: 1.000 series de 1.000
+  fechas, 76, 75 y 235; 5.000 de 500, 336, 335 y 1.087; 20.000 de 200, 1.195, 1.149 y
+  5.277. No hay issues de usuarios sobre este error (buscado en GitHub el 2026-12-28).
 - Otros descartes de la 0.27.0 (TODOs internos, modelos locales de stats en multiserie,
   `cudf.pandas`, deep learning, categorías nuevas en `predict`, fricciones de foundation,
   ensembles, reconciliación jerárquica, diferenciación estacional, ventanas expanding): R27 §7.
@@ -765,6 +789,18 @@ Se vacía al publicar la versión siguiente.
   comprobar, MPS y las GPU anteriores a la capacidad de cómputo 8, donde la 0.1.4 calcula
   en `float32`. La issue #1632 está cerrada y el secreto `YHAT_MODELS_TOKEN` del
   repositorio, borrado; el workflow de backends pasa sin él en `0.29.x`.
+- BUG-07: #1642. Un `series` en formato largo cuyo MultiIndex no trae frecuencia en el
+  nivel de fechas (por ejemplo, creado con `set_index`) da un error propio en
+  `check_preprocess_series`, en lugar del que hablaba de un diccionario: nombra las series
+  (las cinco primeras) y explica las dos salidas, poner la frecuencia en el nivel con
+  `set_levels`, sin salir del formato largo, o convertir con `reshape_series_long_to_dict`.
+  No cambia lo que se acepta ni lo que se rechaza. Decisión de Joaquín del 2026-12-28, que
+  sustituye a la de inferir la frecuencia (sección 12). En la misma PR: la errata "If it
+  a", la guía de multiserie, la condición de la frecuencia en la guía de foundation y en
+  los docstrings de `ForecasterFoundation.fit` y `backtesting_foundation`, y
+  `skills/forecasting-multiple-series/SKILL.md`, que decía que el formato largo no se
+  acepta. De la revisión salen BUG-descending-index-silent (sección
+  5) y BUG-dict-to-long-no-freq (sección 6), las dos como propuesta.
 
 Lo hecho para la 0.28.0 (publicada el 2026-12-17) se lee en
 `git show v0.28.0:dev/ROADMAP.md`, sección 13. Cuando otra parte del roadmap o un detalle

@@ -2649,19 +2649,41 @@ Scan before writing code. Each row lists a rule, the symptom when it is broken, 
 
 ForecasterRecursiveMultiSeries accepts three input formats:
 
-1. **Wide DataFrame** — columns are series, index is datetime:
+1. **Wide DataFrame**: columns are series, index is datetime:
    ```python
    #            series_1  series_2  series_3
    # 2020-01-01     1.0       2.5       3.1
    # 2020-01-02     1.2       2.3       3.4
    ```
 
-2. **Dictionary** — `{series_id: pd.Series}`:
+2. **Dictionary**: `{series_id: pd.Series}`:
    ```python
    {'series_1': pd.Series([1.0, 1.2, ...]), 'series_2': pd.Series([2.5, 2.3, ...])}
    ```
 
-> **Note:** Long-format DataFrames are not directly accepted. Use `reshape_series_long_to_dict()` to convert long format to a dictionary first (see Data Reshaping Utilities below).
+3. **Long DataFrame**: MultiIndex with the series ID (first level) and the date (second level, a `DatetimeIndex` with frequency):
+   ```python
+   #                       value
+   # series_id datetime
+   # series_1  2020-01-01    1.0
+   #           2020-01-02    1.2
+   ```
+
+Each series of a long DataFrame takes its frequency from the dates level. `reshape_series_wide_to_long()` sets it, but a MultiIndex created with `set_index` has none, and `fit`, backtesting and the searches raise `ValueError: The frequency of series [...] cannot be determined`. Two ways out:
+
+```python
+series = df.set_index(['series_id', 'date'])
+
+# Keep the long format: set the frequency in the dates level. Only if the
+# rows of each series are sorted by date and no series has missing dates
+series.index = series.index.set_levels(
+    pd.DatetimeIndex(series.index.levels[1], freq='D'), level=1
+)
+
+# Otherwise, convert to a dictionary (the dates are sorted and the missing
+# ones are added as NaN)
+series = reshape_series_long_to_dict(series, freq='D')
+```
 
 ## Complete Workflow
 

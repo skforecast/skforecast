@@ -3720,10 +3720,10 @@ def backtesting_foundation(
     series : pandas Series, pandas DataFrame, or dict
         Training time series. A single `pd.Series` runs in single-series
         mode. A wide `pd.DataFrame`, a long-format `pd.DataFrame` with a
-        MultiIndex (series IDs in the first level, `DatetimeIndex` in the
-        second), or a `dict[str, pd.Series]` runs in multi-series mode.
-        Long-format DataFrames are normalised internally to a dict before
-        processing.
+        MultiIndex (series IDs in the first level, `DatetimeIndex` with
+        frequency in the second), or a `dict[str, pd.Series]` runs in
+        multi-series mode. Long-format DataFrames are normalised internally
+        to a dict before processing.
     cv : TimeSeriesFold
         TimeSeriesFold object with the information needed to split the data into
         folds. Its `window_size` is taken from the forecaster (the context
