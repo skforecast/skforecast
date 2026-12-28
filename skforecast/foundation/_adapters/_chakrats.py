@@ -120,9 +120,9 @@ class ChakraTSAdapter(_AdapterBase):
     requires_provider_auth : bool
         Whether the model provider requires its own account or license
         acceptance, outside the Hugging Face Hub, before the weights can be
-        used. `True` for ChakraTS: before the first download, `yhatmodels`
-        asks for a one-time acceptance of the license with a yhatlabs.com
-        account (in a browser, or with a token in `YHAT_MODELS_TOKEN`).
+        used. `False` for ChakraTS: from `yhatmodels` 0.1.4 there is no
+        account step; the first download names the license and where to read
+        it.
     weights_repo_id : str, None
         Hugging Face repository the backend downloads the weights from when
         it is not `model_id`. `None` for ChakraTS: the weights are downloaded
@@ -176,15 +176,11 @@ class ChakraTSAdapter(_AdapterBase):
     The `yhatmodels` library code is licensed separately under Apache 2.0.
     Built with ChakraTS-OS by YHat Labs.
 
-    Before the first download, `yhatmodels` checks that the user has accepted
-    the license with a yhatlabs.com account: it opens the license page in a
-    browser once, or reads a token from the `YHAT_MODELS_TOKEN` environment
-    variable (CI), or the user runs `yhatmodels accept-license` beforehand.
-    The adapter never accepts the license on the user's behalf. When the
-    license has not been accepted and `yhatmodels` cannot ask (no terminal or
-    notebook, or `YHATMODELS_NONINTERACTIVE=1`), loading raises an error that
-    explains how to accept it. Weights already in the Hugging Face cache are
-    not checked again.
+    `yhatmodels` (0.1.4 or later) has no account step: when it first
+    downloads the weights it names the license and where to read it, and
+    downloading or using the weights means accepting it, as for other models
+    on the Hugging Face Hub. The adapter never accepts the license on the
+    user's behalf.
 
     References
     ----------
@@ -209,10 +205,10 @@ class ChakraTSAdapter(_AdapterBase):
     max_series_per_call: int | None = None
     supports_nan_in_series: bool = True
     requires_hf_auth: bool = False
-    requires_provider_auth: bool = True
+    requires_provider_auth: bool = False
     weights_repo_id: str | None = None
     weights_in_hf_cache: bool = True
-    backend_package: str = "yhatmodels>=0.1.3"
+    backend_package: str = "yhatmodels>=0.1.4"
     default_model_id: str = "yhatlabs/ChakraTS-OS-10M"
     model_path_sources: tuple[str, ...] = ("directory", "hub")
 
@@ -616,17 +612,12 @@ class ChakraTSAdapter(_AdapterBase):
         model is imported lazily from `yhatmodels` and loaded with
         `ChakraTS.from_pretrained`. An `ImportError` with the install
         instruction is raised if `yhatmodels` is not installed or is older
-        than 0.1.3. A `LicenseWarning` is issued immediately before the
+        than 0.1.4. A `LicenseWarning` is issued immediately before the
         weights are loaded.
 
         License acceptance is left entirely to `yhatmodels`: the adapter never
-        accepts the license on the user's behalf. Before the first download
-        `yhatmodels` checks for an acceptance (a token in `YHAT_MODELS_TOKEN`,
-        or an earlier `yhatmodels accept-license`); in a notebook or terminal
-        it opens the license page in the browser and waits for it. When it
-        cannot ask the user (no terminal or notebook, or
-        `YHATMODELS_NONINTERACTIVE=1`), it raises a `LicenseNotAcceptedError`
-        with the steps to accept the license.
+        accepts the license on the user's behalf. `yhatmodels` has no account
+        step; it names the license when it first downloads the weights.
 
         """
 
