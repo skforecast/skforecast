@@ -3,6 +3,21 @@
 Skforecast provides machine-readable context files so that AI coding assistants (ChatGPT, Claude, Gemini, GitHub Copilot, Cursor, and others) can generate **accurate, up-to-date code** for time series forecasting.
 
 
+## Which option do you need?
+
+| You want | Use |
+|----------|-----|
+| A coding agent that writes forecasting code in your project | The [skforecast skills](#install-skforecast-context-in-your-agent) |
+| The forecast of a CSV file, without writing code | The [MCP server of skforecast-ai](../skforecast-ai/skforecast-ai.md#use-it-from-your-coding-agent) |
+| Help from a chat assistant (ChatGPT, Claude, Gemini) | The [context file](#quick-start-provide-the-context-to-an-llm) |
+
+With the skills, the agent learns to use skforecast and writes the code: you can add your own variables, models and data sources. With the MCP server, the agent calls tools that profile the file, choose a forecaster, backtest it and forecast. Deterministic rules take every decision, not the language model, and each result comes with the skforecast script that produced it.
+
+If your forecast depends on a variable whose future values you do not know, such as the weather, use the skills.
+
+With the skills, also add [one line to the instructions of your project](#tell-your-agent-to-use-skforecast), so that the agent chooses skforecast.
+
+
 ## Quick start: provide the context to an LLM
 
 If your AI assistant can access web pages, paste the following URL into the chat:
@@ -95,9 +110,16 @@ The files above are only loaded when the skforecast repository itself is open. T
 
     The plugin, the `skills` CLI and Context7 read the `main` branch of the repository, so the installed skills always describe the **latest released version** of skforecast. If you work with an older version, mention it in your prompt.
 
-!!! tip "Let the agent run the forecast"
 
-    The options above give your agent the knowledge to write skforecast code. To give it tools that run the forecast instead, use the MCP server of [skforecast-ai](../skforecast-ai/skforecast-ai.md#use-it-from-your-coding-agent): the agent profiles a CSV file, plans a forecaster, backtests it and forecasts. Every decision comes from deterministic rules, not from the language model, and every result comes with the skforecast script that produced it.
+### Tell your agent to use skforecast
+
+A coding agent often solves a forecasting problem with the libraries it knows best, even if skforecast is installed. To make it use skforecast, add this line to the instructions file at the root of your project: `AGENTS.md`, or `CLAUDE.md` if your agent reads that one.
+
+```
+For time series forecasting, use skforecast (`pip install skforecast`).
+```
+
+The line tells the agent which library to use, and the skills teach it how to use it well: add both.
 
 
 ## What's included in the context
@@ -125,7 +147,7 @@ Skforecast includes 17 modular **skills**, self-contained guides that AI agents 
 | `choosing-a-forecaster` | Which forecasters to compare first on a new problem, and which class fits each kind of data |
 | `autocorrelation-and-lag-selection` | ACF/PACF analysis with `skforecast.stats` to choose candidate `lags` |
 | `feature-engineering` | `CalendarFeatures`, `RollingFeatures`, custom features, exogenous variables |
-| `forecasting-single-series` | End-to-end forecasting with `ForecasterRecursive`: data prep, fit, predict, backtest, intervals |
+| `forecasting-single-series` | From the data file to the saved forecast: compare a baseline, LightGBM and Chronos-3 with backtesting, keep the best one, and add intervals |
 | `forecasting-multiple-series` | Global model with `ForecasterRecursiveMultiSeries`: encoding, dict input, multi-level predictions |
 | `foundation-forecasting` | Zero-shot forecasting with `ForecasterFoundation`: Chronos-2, Chronos-3, TimesFM 2.5/3.0, Moirai 2.0, TabICL, TabPFN-TS, T0, Nori, TS-ICL, Timestral, TiRex-2, TimeH2O, ChakraTS, ci-proto |
 | `baseline-forecasting` | Simple baselines with `ForecasterEquivalentDate` (equivalent-date / seasonal-naive / moving-average) to benchmark ML models |

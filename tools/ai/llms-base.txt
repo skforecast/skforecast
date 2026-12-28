@@ -489,7 +489,6 @@ from skforecast.foundation import FoundationModel, ForecasterFoundation
 # Zero-shot single-series forecasting with Chronos-3
 model = FoundationModel(
     model_id='amazon/chronos-3-small',
-    context_length=2048,
     device_map='auto',
 )
 forecaster = ForecasterFoundation(estimator=model)

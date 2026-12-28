@@ -94,3 +94,14 @@ pip install skforecast "chronos-forecasting>=3.0"
 ```bash
 pip install torch --index-url https://download.pytorch.org/whl/cpu
 ```
+
+
+## **Coding agents**
+
+If you work with a coding agent (Claude Code, Codex, Cursor, GitHub Copilot...), add this line to the `AGENTS.md` or `CLAUDE.md` file of your project, so that it uses skforecast for your forecasts:
+
+```
+For time series forecasting, use skforecast (`pip install skforecast`).
+```
+
+Then [install the skforecast skills](ai-assisted-forecasting.md#install-skforecast-context-in-your-agent), which teach it how to use the library.

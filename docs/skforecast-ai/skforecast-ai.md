@@ -68,6 +68,8 @@ Both results also include the data profile, the modeling plan and the standalone
 
 Since version 0.4.0, Skforecast AI includes an [MCP](https://modelcontextprotocol.io) server that brings skforecast to coding agents such as Claude Code, Claude Desktop or VS Code. Ask in plain language ("Forecast the next 12 months of `data/sales.csv` and tell me how accurate it is") and the agent profiles the file, plans a forecaster, backtests it, compares candidates and forecasts.
 
+Use the MCP server to get the forecast of a CSV file without writing code. If you want the agent to write forecasting code in your project, or the forecast depends on a variable whose future values you do not know (such as the weather), install the [skforecast skills](../quick-start/ai-assisted-forecasting.md#install-skforecast-context-in-your-agent) instead.
+
 === "Claude Code"
 
     Install it as a plugin. Run these commands inside Claude Code:

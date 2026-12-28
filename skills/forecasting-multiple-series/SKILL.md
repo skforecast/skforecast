@@ -26,6 +26,124 @@ These are the models you train on your data. On a new problem, do not evaluate o
 - **Next**: `hyperparameter-optimization` (tune the global model across series)
 - **Next**: `prediction-intervals` (add intervals to the multi-series forecasts)
 
+## From the data file to the forecast
+
+Start from this script instead of writing your own evaluation loop: every model is
+measured on the same dates, and the object you evaluate is the one you deliver. Then try
+to beat it: add candidates to the dictionary, functions of your own included.
+
+```python
+# pip install skforecast lightgbm chronos-forecasting
+from inspect import isfunction
+
+import pandas as pd
+from lightgbm import LGBMRegressor
+from skforecast.foundation import ForecasterFoundation, FoundationModel
+from skforecast.model_selection import (
+    TimeSeriesFold, backtesting_forecaster, backtesting_forecaster_multiseries,
+    backtesting_foundation
+)
+from skforecast.preprocessing import CalendarFeatures
+from skforecast.recursive import (
+    ForecasterEquivalentDate, ForecasterRecursiveMultiSeries
+)
+
+season = 7     # values per season: 7 with daily data, 24 or 168 with hourly
+steps = 28     # horizon to forecast
+n_folds = 6    # periods to test on: better if they cover a whole year
+
+# 1. One column per series, with a frequency
+data = pd.read_csv("data.csv", parse_dates=["date"])  # One row per date and product
+series = data.pivot(index="date", columns="product", values="units").asfreq("D")
+series.columns = series.columns.astype(str)
+
+# 2. Candidates. Variables known for the future dates (holidays): pass them as `exog`
+# to the backtesting, `fit` and `predict` of the two forecasters
+candidates = {
+    "last week": ForecasterEquivalentDate(offset=season),
+    "LightGBM": ForecasterRecursiveMultiSeries(
+        LGBMRegressor(n_estimators=600, learning_rate=0.03, verbose=-1),
+        lags=[1, 2, 3, season, 2 * season],
+        calendar_features=CalendarFeatures(
+            features=["day_of_week", "day_of_year"], encoding=None
+        ),
+    ),
+    "Chronos-3": ForecasterFoundation(FoundationModel("amazon/chronos-3-small")),
+}
+
+
+# A function of yours, or a model of another library: it receives the values before the
+# period and returns the next `steps`, with one column per series
+def mean_of_4_seasons(history, steps):
+    last = history.iloc[-4 * season:].to_numpy()
+    profile = last.reshape(4, season, -1).mean(axis=0)
+    return profile[[step % season for step in range(steps)]]
+
+
+candidates["mean of 4 weeks"] = mean_of_4_seasons
+
+# 3. The same dates for all of them, using everything before each one
+start = len(series) - n_folds * steps
+cv = TimeSeriesFold(
+    steps=steps, initial_train_size=start, refit=True, fixed_train_size=False
+)
+
+
+def evaluate(model):
+    """Predictions of the test dates, one column per series."""
+    options = {"cv": cv, "metric": "mean_absolute_error", "show_progress": False}
+    if isfunction(model):
+        return pd.concat([
+            pd.DataFrame(
+                model(series.iloc[:i], steps),
+                index=series.index[i:i + steps], columns=series.columns,
+            )
+            for i in range(start, len(series), steps)
+        ])
+    if isinstance(model, ForecasterEquivalentDate):
+        return pd.DataFrame({
+            name: backtesting_forecaster(model, y=series[name], **options)[1]["pred"]
+            for name in series
+        })
+    if isinstance(model, ForecasterFoundation):
+        results = backtesting_foundation(
+            model, series=series, suppress_warnings=True, **options
+        )
+    else:
+        results = backtesting_forecaster_multiseries(model, series=series, **options)
+    return results[1].pivot(columns="level", values="pred")[series.columns]
+
+
+predictions = {name: evaluate(model) for name, model in candidates.items()}
+errors = pd.Series({
+    name: (values - series.loc[values.index]).abs().mean().mean()
+    for name, values in predictions.items()
+})
+print(errors.sort_values())
+# The average of two models needs no new backtesting: average their `predictions`
+
+# 4. Train the best one with all the data, and save its forecast
+best = candidates[errors.idxmin()]
+dates = pd.date_range(series.index[-1], periods=steps + 1, freq=series.index.freq)[1:]
+if isfunction(best):
+    forecast = pd.DataFrame(best(series, steps), index=dates, columns=series.columns)
+elif isinstance(best, ForecasterEquivalentDate):
+    forecast = pd.DataFrame(index=dates)
+    for name in series:
+        best.fit(series[name])
+        forecast[name] = best.predict(steps)
+else:
+    best.fit(series)
+    forecast = best.predict(steps).pivot(columns="level", values="pred")
+forecast = forecast.rename_axis("date").reset_index().melt(
+    id_vars="date", var_name="product", value_name="forecast"
+)
+forecast.to_csv("forecast.csv", index=False)
+```
+
+Tell the user the backtesting error of the delivered model, and that of the periods most
+like the one to forecast (same season, holidays).
+
 ## Stop Conditions
 
 Scan before writing code. Each row lists a rule, the symptom when it is broken, and the recovery. Full pitfall catalog: the `troubleshooting-common-errors` skill.

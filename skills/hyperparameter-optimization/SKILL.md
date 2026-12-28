@@ -255,7 +255,7 @@ cv = TimeSeriesFold(steps=24, initial_train_size=len(series) - 200, refit=False)
 
 def search_space(trial):
     return {
-        'context_length': trial.suggest_categorical('context_length', [512, 1024, 2048, 4096]),
+        'context_length': trial.suggest_categorical('context_length', [2048, 8192, 32768]),
         'cross_learning': trial.suggest_categorical('cross_learning', [True, False]),
     }
 
