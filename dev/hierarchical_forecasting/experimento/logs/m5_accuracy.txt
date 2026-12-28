@@ -1,0 +1,35 @@
+fit s 234.78337600000668 predict s 6.264403100009076 train window (400, 42840)
+series con escala 0 (sin ventas en la ventana): 34
+
+RMSSE por nivel (media sin ponderar de las series del nivel)
+                      base  bottom_up  top_down         ols  wls_struct   wls_var  mint_shrink
+total               0.4716     0.7867    0.4716      0.5068      0.5536    0.6944       0.5169
+state_id            0.5588     0.7872    0.5946      0.5780      0.6074    0.7112       0.5698
+store_id            0.6096     0.8169    0.7195      0.6447      0.6651    0.7450       0.6050
+cat_id              0.6911     0.8083    0.5805      0.5304      0.5646    0.6936       0.5029
+dept_id             0.9111     0.8956    0.7168      0.8150      0.7729    0.8601       0.7481
+state_id/cat_id     0.5794     0.7938    0.6533      0.6011      0.6140    0.7046       0.5674
+state_id/dept_id    0.7931     0.8916    0.7721      0.8389      0.7894    0.8510       0.7568
+store_id/cat_id     0.6441     0.7979    0.7432      0.6776      0.6748    0.7320       0.6165
+store_id/dept_id    0.7771     0.8582    0.8163      0.8212      0.7865    0.8248       0.7458
+item_id             0.8540     0.8690    0.9348      0.8503      0.8448    0.8540       0.8324
+item_id/state_id    0.8258     0.8311    0.8709      0.8271      0.8224    0.8246       0.8170
+item_id/store_id    0.8097     0.8097    0.8305      0.8100      0.8064    0.8066       0.8050
+negativos (base)  338.0000   338.0000    0.0000  17885.0000  12309.0000  490.0000    7823.0000
+Media de niveles    0.7105     0.8288    0.7254      0.7084      0.7085    0.7752       0.6736
+
+% frente a base
+                  base  bottom_up  top_down   ols  wls_struct  wls_var  mint_shrink
+total              0.0       66.8       0.0   7.5        17.4     47.2          9.6
+state_id           0.0       40.9       6.4   3.4         8.7     27.3          2.0
+store_id           0.0       34.0      18.0   5.8         9.1     22.2         -0.7
+cat_id             0.0       17.0     -16.0 -23.2       -18.3      0.4        -27.2
+dept_id            0.0       -1.7     -21.3 -10.6       -15.2     -5.6        -17.9
+state_id/cat_id    0.0       37.0      12.8   3.7         6.0     21.6         -2.1
+state_id/dept_id   0.0       12.4      -2.6   5.8        -0.5      7.3         -4.6
+store_id/cat_id    0.0       23.9      15.4   5.2         4.8     13.6         -4.3
+store_id/dept_id   0.0       10.4       5.1   5.7         1.2      6.1         -4.0
+item_id            0.0        1.8       9.5  -0.4        -1.1      0.0         -2.5
+item_id/state_id   0.0        0.6       5.5   0.2        -0.4     -0.1         -1.1
+item_id/store_id   0.0        0.0       2.6   0.0        -0.4     -0.4         -0.6
+Media de niveles   0.0       16.7       2.1  -0.3        -0.3      9.1         -5.2

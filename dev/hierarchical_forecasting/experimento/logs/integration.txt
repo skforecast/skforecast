@@ -1,0 +1,47 @@
+== 1. backtesting + reconciliacion del resultado ==
+columns: ['level', 'fold', 'step', 'y_true', 'pred'] rows: 8500 backtesting 4.1s
+max abs diff base backtesting vs bucle manual: 0.0
+reconciliar las 8500 predicciones del backtesting (wls_struct): 8.6 ms
+                               ae_base    ae_rec     pct
+hier_level                                              
+Country                       1169.887  1046.467 -10.550
+Country/State                  191.380   180.520  -5.674
+Country/Purpose                329.194   321.574  -2.315
+Country/State/Region            35.551    35.063  -1.372
+Country/State/Purpose           63.652    62.682  -1.524
+Country/State/Region/Purpose    14.365    14.357  -0.060
+
+== 2. intervalos: muestras de predict_bootstrapping reconciliadas ==
+  base         incoherencia max de las muestras: 3.73e+03
+  wls_struct   incoherencia max de las muestras: 1.16e-10
+  mint_shrink  incoherencia max de las muestras: 7.64e-11
+  bottom_up    incoherencia max de las muestras: 0.00e+00
+
+cobertura empirica del intervalo 80 % (nominal 0.80), 500 muestras
+method                         base  bottom_up  wls_struct  mint_shrink
+level                                                                  
+Country                       0.500      0.200       0.200        0.100
+Country/State                 0.688      0.456       0.419        0.344
+Country/Purpose               0.712      0.462       0.438        0.375
+Country/State/Region          0.728      0.718       0.591        0.577
+Country/State/Purpose         0.695      0.603       0.572        0.486
+Country/State/Region/Purpose  0.745      0.745       0.783        0.713
+
+anchura media relativa a la base
+method                        base  bottom_up  wls_struct  mint_shrink
+level                                                                 
+Country                        1.0      0.438       0.294        0.263
+Country/State                  1.0      0.639       0.419        0.393
+Country/Purpose                1.0      0.518       0.441        0.379
+Country/State/Region           1.0      0.947       0.694        0.676
+Country/State/Purpose          1.0      0.752       0.631        0.555
+Country/State/Region/Purpose   1.0      1.000       0.992        0.890
+
+predict_bootstrapping: 3.94 s por fold; reconciliar 500 muestras x 2 metodos: 0.35 s por fold
+
+== 3. mismo resultado con la API publica de hierarchicalforecast ==
+columnas de salida: ['ds', 'unique_id', 'LGBM', 'LGBM/BottomUp', 'LGBM/MinTrace_method-wls_struct', 'LGBM/MinTrace_method-mint_shrink']
+  LGBM/BottomUp                          max abs diff vs prototipo: 3.27e-11
+  LGBM/MinTrace_method-wls_struct        max abs diff vs prototipo: 2.18e-11
+  LGBM/MinTrace_method-mint_shrink       max abs diff vs prototipo: 4.54e-09
+tiempo (preparar tablas + reconcile): 0.57 s

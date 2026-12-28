@@ -1,0 +1,4 @@
+data ready 71.1s  S=(42840, 30490) nnz=365880 levels={'total': 1, 'state_id': 3, 'store_id': 10, 'cat_id': 3, 'dept_id': 7, 'state_id/cat_id': 9, 'state_id/dept_id': 21, 'store_id/cat_id': 30, 'store_
+fit 317.8s
+predict 9.9s  rows=1199520
+KeyError: 'Total'

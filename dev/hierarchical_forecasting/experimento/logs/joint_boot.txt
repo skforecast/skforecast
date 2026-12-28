@@ -1,0 +1,38 @@
+
+== lgbm_diff: cobertura del intervalo 80 % ==
+method                        base_indep  base_joint  bu_joint  wls_struct_joint  mint_shrink_joint  mint_shrink_indep
+level                                                                                                                 
+Country                            0.500       0.500     0.700             0.550              0.550              0.250
+Country/State                      0.619       0.650     0.675             0.631              0.619              0.325
+Country/Purpose                    0.688       0.675     0.725             0.675              0.638              0.362
+Country/State/Region               0.696       0.691     0.705             0.694              0.684              0.542
+Country/State/Purpose              0.675       0.675     0.677             0.669              0.667              0.459
+Country/State/Region/Purpose       0.706       0.706     0.706             0.712              0.687              0.683
+anchura relativa a base_joint
+method                        base_indep  base_joint  bu_joint  wls_struct_joint  mint_shrink_joint  mint_shrink_indep
+level                                                                                                                 
+Country                            1.017         1.0     0.980             0.974              0.947              0.266
+Country/State                      1.012         1.0     0.963             0.941              0.888              0.392
+Country/Purpose                    1.021         1.0     1.026             0.992              0.917              0.384
+Country/State/Region               1.002         1.0     0.998             0.982              0.938              0.678
+Country/State/Purpose              0.992         1.0     0.987             0.973              0.905              0.554
+Country/State/Region/Purpose       0.997         1.0     1.000             1.002              0.949              0.888
+
+== ets: cobertura del intervalo 80 % ==
+method                        base_indep  base_joint  bu_joint  wls_struct_joint  mint_shrink_joint  mint_shrink_indep
+level                                                                                                                 
+Country                            0.600       0.600     0.200             0.450              0.450              0.100
+Country/State                      0.600       0.569     0.438             0.519              0.494              0.250
+Country/Purpose                    0.612       0.625     0.300             0.562              0.550              0.288
+Country/State/Region               0.647       0.655     0.640             0.688              0.666              0.524
+Country/State/Purpose              0.638       0.633     0.573             0.638              0.641              0.447
+Country/State/Region/Purpose       0.697       0.698     0.698             0.684              0.695              0.672
+anchura relativa a base_joint
+method                        base_indep  base_joint  bu_joint  wls_struct_joint  mint_shrink_joint  mint_shrink_indep
+level                                                                                                                 
+Country                            1.003         1.0     1.103             0.957              0.922              0.261
+Country/State                      1.007         1.0     1.084             0.990              0.961              0.409
+Country/Purpose                    0.989         1.0     1.077             0.979              0.947              0.409
+Country/State/Region               0.999         1.0     0.997             0.980              0.950              0.668
+Country/State/Purpose              1.005         1.0     0.998             0.983              0.954              0.581
+Country/State/Region/Purpose       0.999         1.0     1.000             0.996              0.967              0.887

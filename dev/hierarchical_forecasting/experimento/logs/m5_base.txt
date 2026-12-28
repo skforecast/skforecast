@@ -1,0 +1,5 @@
+data ready 33.5s  S=(42840, 30490) nnz=365880 levels={'total': 1, 'state_id': 3, 'store_id': 10, 'cat_id': 3, 'dept_id': 7, 'state_id/cat_id': 9, 'state_id/dept_id': 21, 'store_id/cat_id': 30, 'store_id/dept_id': 70, 'item_id': 3049, 'item_id/state_id': 9147, 'item_id/store_id': 30490}
+fit 234.8s
+predict 6.3s  rows=1199520
+reshape + residuals 0.4s  T_res=372
+saved

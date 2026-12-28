@@ -1,0 +1,82 @@
+fold 0 train=60 base 0.7s T_resid=51
+fold 1 train=64 base 0.7s T_resid=55
+fold 2 train=68 base 0.7s T_resid=59
+fold 3 train=72 base 0.7s T_resid=63
+fold 4 train=76 base 0.7s T_resid=67
+
+== MASE por nivel (lgbm_diff) ==
+method                          base  bottom_up  top_down     ols  wls_struct  wls_var  mint_shrink
+level                                                                                              
+Country                       1.3452     1.1289    1.3452  1.3118      1.2017   1.1703       1.1689
+Country/State                 1.1814     1.1549    1.6712  1.2124      1.1516   1.1486       1.1386
+Country/Purpose               1.1459     1.0879    1.9734  1.1746      1.1255   1.1085       1.1030
+Country/State/Region          1.0061     0.9942    1.2939  1.0273      0.9908   0.9864       0.9788
+Country/State/Purpose         1.0601     1.0623    1.4858  1.1417      1.0639   1.0483       1.0454
+Country/State/Region/Purpose  0.9467     0.9467    1.0524  1.0042      0.9525   0.9417       0.9390
+Media de niveles              1.1142     1.0625    1.4703  1.1453      1.0810   1.0673       1.0623
+
+== MASE: % frente a base ==
+method                        base  bottom_up  top_down  ols  wls_struct  wls_var  mint_shrink
+level                                                                                         
+Country                        0.0      -16.1       0.0 -2.5       -10.7    -13.0        -13.1
+Country/State                  0.0       -2.2      41.5  2.6        -2.5     -2.8         -3.6
+Country/Purpose                0.0       -5.1      72.2  2.5        -1.8     -3.3         -3.7
+Country/State/Region           0.0       -1.2      28.6  2.1        -1.5     -2.0         -2.7
+Country/State/Purpose          0.0        0.2      40.2  7.7         0.4     -1.1         -1.4
+Country/State/Region/Purpose   0.0        0.0      11.2  6.1         0.6     -0.5         -0.8
+Media de niveles               0.0       -4.6      32.0  2.8        -3.0     -4.2         -4.7
+
+== RMSSE por nivel (lgbm_diff) ==
+method                          base  bottom_up  top_down     ols  wls_struct  wls_var  mint_shrink
+level                                                                                              
+Country                       1.1397     0.9289    1.1397  1.0966      0.9831   0.9550       0.9509
+Country/State                 1.0471     1.0268    1.4602  1.0738      1.0195   1.0148       1.0035
+Country/Purpose               1.0669     1.0061    1.7446  1.1045      1.0377   1.0241       1.0175
+Country/State/Region          0.9261     0.9196    1.1836  0.9453      0.9151   0.9112       0.9037
+Country/State/Purpose         0.9645     0.9715    1.3332  1.0425      0.9712   0.9579       0.9518
+Country/State/Region/Purpose  0.8533     0.8533    0.9537  0.9053      0.8629   0.8500       0.8477
+Media de niveles              0.9996     0.9510    1.3025  1.0280      0.9649   0.9522       0.9459
+
+== RMSSE: % frente a base ==
+method                        base  bottom_up  top_down  ols  wls_struct  wls_var  mint_shrink
+level                                                                                         
+Country                        0.0      -18.5       0.0 -3.8       -13.7    -16.2        -16.6
+Country/State                  0.0       -1.9      39.5  2.5        -2.6     -3.1         -4.2
+Country/Purpose                0.0       -5.7      63.5  3.5        -2.7     -4.0         -4.6
+Country/State/Region           0.0       -0.7      27.8  2.1        -1.2     -1.6         -2.4
+Country/State/Purpose          0.0        0.7      38.2  8.1         0.7     -0.7         -1.3
+Country/State/Region/Purpose   0.0        0.0      11.8  6.1         1.1     -0.4         -0.7
+Media de niveles               0.0       -4.9      30.3  2.8        -3.5     -4.7         -5.4
+
+== MASE media de niveles, por fold ==
+method    base  bottom_up  top_down     ols  wls_struct  wls_var  mint_shrink
+fold                                                                         
+0       0.7707     0.7487    0.9782  0.7783      0.6841   0.6839       0.6746
+1       1.7659     1.6895    1.9794  1.8269      1.7427   1.7244       1.7235
+2       0.9731     0.8712    1.4729  1.0155      0.9567   0.9231       0.9114
+3       0.8953     0.8543    1.4059  0.9005      0.8498   0.8458       0.8442
+4       1.1661     1.1486    1.5152  1.2054      1.1717   1.1593       1.1578
+
+== diferencia prototipo vs hierarchicalforecast (max sobre folds) ==
+             max_abs_diff  max_rel_diff
+method                                 
+bottom_up    3.274181e-11  1.304927e-15
+mint_shrink  4.536560e-09  2.238283e-10
+ols          1.091394e-11  5.904305e-12
+top_down              NaN           NaN
+wls_struct   2.182787e-11  2.754635e-12
+wls_var      2.182787e-11  3.670909e-15
+     method                                                                        hf_error
+1  top_down  ValueError: Top-down reconciliation requires strictly hierarchical structures.
+
+== tiempo de reconciliar un fold, ms (mediana) ==
+             proto_s   hf_s
+method                     
+bottom_up       0.14   0.42
+mint_shrink    31.39  64.60
+ols             0.65  88.62
+top_down        0.08   0.44
+wls_struct      0.83  51.36
+wls_var         0.73  31.73
+
+extra: {"lambda": [0.7723860363286359, 0.7597671080549999, 0.7358720946054965, 0.7118673585924299, 0.6946406369149818], "negatives": {"bottom_up": 1, "top_down": 0, "ols": 193, "wls_struct": 42, "wls_var": 1, "mint_shrink": 3}, "T_resid": [51, 55, 59, 63, 67], "mint_cov_proto": "LinAlgError: Singular matrix", "mint_cov_hf": "Exception: min_trace (mint_cov) is ill-conditioned. Please use another reconciliation method.", "mint_cov_rank": 50}

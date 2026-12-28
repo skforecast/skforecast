@@ -1,0 +1,23 @@
+fold 0: backtesting de calibracion 4.6s, residuos (24, 425)
+fold 1: backtesting de calibracion 4.6s, residuos (24, 425)
+fold 2: backtesting de calibracion 5.1s, residuos (24, 425)
+fold 3: backtesting de calibracion 6.6s, residuos (24, 425)
+fold 4: backtesting de calibracion 5.4s, residuos (24, 425)
+method                          base  wls_var_in  wls_var_oos  mint_shrink_in  mint_shrink_oos
+level                                                                                         
+Country                       1.3452      1.1703       1.1674          1.1689           1.1859
+Country/State                 1.1814      1.1486       1.1479          1.1386           1.1520
+Country/Purpose               1.1459      1.1085       1.1051          1.1030           1.1162
+Country/State/Region          1.0061      0.9864       0.9862          0.9788           0.9857
+Country/State/Purpose         1.0601      1.0483       1.0472          1.0454           1.0480
+Country/State/Region/Purpose  0.9467      0.9417       0.9420          0.9390           0.9431
+Media de niveles              1.1142      1.0673       1.0659          1.0623           1.0718
+method                        base  wls_var_in  wls_var_oos  mint_shrink_in  mint_shrink_oos
+level                                                                                       
+Country                        0.0       -13.0        -13.2           -13.1            -11.8
+Country/State                  0.0        -2.8         -2.8            -3.6             -2.5
+Country/Purpose                0.0        -3.3         -3.6            -3.7             -2.6
+Country/State/Region           0.0        -2.0         -2.0            -2.7             -2.0
+Country/State/Purpose          0.0        -1.1         -1.2            -1.4             -1.1
+Country/State/Region/Purpose   0.0        -0.5         -0.5            -0.8             -0.4
+Media de niveles               0.0        -4.2         -4.3            -4.7             -3.8
