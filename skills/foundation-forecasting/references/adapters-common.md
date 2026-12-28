@@ -14,7 +14,6 @@ from skforecast.foundation import FoundationModel
 
 model = FoundationModel(
     model_id='amazon/chronos-3-small',
-    context_length=2048,
     device_map='auto',
 )
 ```
