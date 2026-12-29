@@ -48,6 +48,8 @@ una por sus características (separación decidida, D8):
 
 ### 2.1 `TimeSeriesKMeans`
 
+**Diseño cerrado** (2026-12-29): decisiones D2, D4, D6 y D12.
+
 - **`euclidean`** (decidido): k-means propio en numpy, el mismo código con y sin NaN. Alinea
   las series por fecha, las normaliza y agrupa instante a instante.
   - **Distancia**: usa solo las fechas en las que la serie tiene dato.
@@ -110,7 +112,7 @@ una por sus características (separación decidida, D8):
 
 ### 2.4 `TimeSeriesFeatureClusterer`
 
-**Diseño cerrado** (2026-12-29): decisiones D3, D4, D8, D10 y D11.
+**Diseño cerrado** (2026-12-29): decisiones D3, D4, D8, D10, D11 y D12.
 
 Resume cada serie en una fila de características y agrupa las filas. Las características se
 calculan en skforecast, con numpy y sin dependencias nuevas. La lista está decidida (D3) y sale
@@ -180,8 +182,10 @@ de la revisión de la sección 6.1 y de las medidas de la 8.7.
     grupos cambian según la semilla (sección 8.6).
   - Se acepta cualquier objeto con `fit_predict`, también un `Pipeline` (por ejemplo, PCA y
     `KMeans`). Si no lo tiene, error claro.
-  - Con `estimator`, el número de grupos y la semilla se configuran en él: indicar también
-    `n_clusters` o `random_state` da error. Sin `estimator`, `n_clusters` es obligatorio.
+  - Con `estimator`, el número de grupos y la semilla se configuran en él. Indicar también
+    `n_clusters` da error. `random_state` se ignora, porque con un valor por defecto no se puede
+    saber si lo ha escrito el usuario; la documentación lo dice. Sin `estimator`, `n_clusters`
+    es obligatorio.
   - Se ajusta una copia, `estimator_`, y no se modifica el objeto del usuario.
   - Las series que el método deja sin grupo (etiqueta negativa en DBSCAN y HDBSCAN) la
     conservan, y `summary()` las muestra aparte.
@@ -330,6 +334,7 @@ TimeSeriesHierarchical(n_clusters=6, metric="dtw", metric_params={"window": 3})
 | Series constantes o muy cortas, clusters de una sola serie | Aviso |
 | Normalización | z-score por serie en `euclidean`, `dtw` y k-Shape. Se puede desactivar, salvo en k-Shape (D6) |
 | Ventana de DTW | En observaciones, no en porcentaje: el 5 % de un año diario son 18 días |
+| Semilla | `random_state=123` por defecto en las clases que usan azar (D12). La guía recomienda repetir el ajuste con otras semillas para ver si los grupos dependen de ella |
 | Backtesting | La guía explica que se ajusta solo con train, para no filtrar información |
 
 ## 3. Por qué una clase por algoritmo
@@ -391,6 +396,7 @@ autores (VLDB 2025 señala errores en el de tslearn), con valores de referencia 
 | D9 | Si `TimeSeriesHierarchical` acepta `metric="precomputed"`, con una matriz de distancias del usuario | Sí: scipy ya trabaja así y cuesta poco |
 | D10 | Si `TimeSeriesFeatureClusterer` acepta cualquier método de clustering de scikit-learn | **Decidido** (2026-12-29): sí, con el argumento `estimator`. Por defecto es `None`, que usa `KMeans` con `n_init=10` |
 | D11 | Cuánto pesa el perfil estacional en `TimeSeriesFeatureClusterer` | **Decidido** (2026-12-29): como máximo, lo mismo que las demás características juntas. Sin límite, domina con periodos largos. En contra: en M4 semanal la predicción con un modelo por grupo empeora (sección 8.9) |
+| D12 | Valor por defecto de `random_state` | **Decidido** (2026-12-29): `123` en `TimeSeriesKMeans`, `TimeSeriesKShape` y `TimeSeriesFeatureClusterer`, como en casi todo skforecast. scikit-learn usa `None`, con el que los grupos y su numeración pueden cambiar en cada ejecución |
 
 ## 6. Bibliografía
 
