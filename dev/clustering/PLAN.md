@@ -21,21 +21,20 @@ De ahí salen tres criterios:
 - **Las mismas entradas que el resto de skforecast**: formato ancho, largo o diccionario, y
   sin dependencias nuevas (numpy, scipy, scikit-learn y numba ya son obligatorias).
 
-**Fuera de alcance:** k-medoids, MSM y TWE, DBSCAN sobre las series (sobre características se
+**Fuera de alcance:** el jerárquico y k-Shape como clases propias (posibles ampliaciones, sección
+2.5), k-medoids, MSM y TWE, DBSCAN sobre las series (sobre características se
 puede usar con `estimator`), deep learning, la cota LB_Keogh (ahorra poco, sección 8.3),
 `MiniBatchKMeans` (no admite NaN y solo compensa con decenas de miles de series) y entrenar
 automáticamente un forecaster por cluster.
 
-## 2. Implementaciones propuestas
+## 2. Implementaciones
 
-Cuatro clases públicas en `skforecast.clustering`: tres agrupan por la forma de las series y
-una por sus características (separación decidida, D8):
+Dos clases públicas en `skforecast.clustering`: una agrupa por la forma de las series y otra por
+sus características (separación decidida, D8). El diseño de las dos está cerrado:
 
 | Clase | Qué compara | Opciones | Fase |
 |---|---|---|---|
 | `TimeSeriesKMeans` | La forma | `metric="euclidean"` (por defecto) o `"dtw"` (k-DBA) | 1 y 2 |
-| `TimeSeriesHierarchical` | La forma | `metric="euclidean"` (`ward`) o `"dtw"` (`complete`) | 1 y 2 |
-| `TimeSeriesKShape` | La forma, con la serie desplazada | Su propia distancia (SBD), sin `metric` | 3 |
 | `TimeSeriesFeatureClusterer` | El comportamiento, resumido en características | `estimator`: `KMeans` por defecto o cualquier método de clustering de scikit-learn | 1 |
 
 | Si el usuario quiere... | Opción |
@@ -43,8 +42,6 @@ una por sus características (separación decidida, D8):
 | Segmentar muchas series por su comportamiento, o un modelo por cluster | `TimeSeriesFeatureClusterer` |
 | Agrupar por la forma, fecha a fecha | `TimeSeriesKMeans(metric="euclidean")` |
 | Agrupar por la forma, con desfases locales pequeños | `metric="dtw"` |
-| Ver la jerarquía y decidir después el número de grupos | `TimeSeriesHierarchical` |
-| Agrupar por la forma, con toda la serie desplazada | `TimeSeriesKShape` |
 
 ### 2.1 `TimeSeriesKMeans`
 
@@ -85,7 +82,8 @@ una por sus características (separación decidida, D8):
     usuario tiene que darles antes un índice común.
 - **Estructura**: un bucle común y dos piezas por métrica, cómo se mide la distancia y cómo
   se calcula el centroide. Una matriz de distancias entre series no sirve para k-means, porque
-  no dice cómo calcular el centroide; esa opción encaja en el jerárquico (D9).
+  no dice cómo calcular el centroide; esa opción encaja en un jerárquico
+  (sección 2.5).
 - **Normalización** (D6): por defecto, z-score de cada serie, para agrupar por forma y no por
   volumen. Se desactiva con `normalize=False`.
   - **Para qué**: series que ya vienen en una escala común elegida por el usuario (de 0 a 1, o
@@ -100,30 +98,7 @@ una por sus características (separación decidida, D8):
   `random_state`.
 - **Atributos propios:** `cluster_centers_`, `inertia_`, `n_iter_`.
 
-### 2.2 `TimeSeriesHierarchical`
-
-- Clustering aglomerativo con `scipy.cluster.hierarchy` sobre las series normalizadas o la
-  matriz de distancias DTW, calculada en paralelo con numba.
-- **`linkage`** por defecto: `ward` con `euclidean` y `complete` con `dtw`.
-  `ward` con `dtw` da error, porque Ward supone distancias euclídeas. `average` se admite,
-  pero en las medidas junta casi todas las series en un cluster (sección 8.3).
-- **Normalización**: `normalize=True` por defecto, igual que en `TimeSeriesKMeans` (D6).
-- **Parámetros:** `n_clusters`, `metric`, `metric_params`, `normalize`, `linkage`.
-- **Atributos propios:** `linkage_matrix_`, para dibujar el dendrograma.
-- **`predict`**: el algoritmo no lo define. Asigna la serie al cluster más cercano y se
-  documenta como una aproximación.
-- **Escala**: tiempo y memoria crecen con el cuadrado del número de series. Avisar a partir de
-  un tamaño, por fijar.
-
-### 2.3 `TimeSeriesKShape`
-
-- Normaliza siempre las series; no tiene el argumento `normalize` (D6).
-- k-Shape (Paparrizos y Gravano, 2015): distancia SBD, basada en la correlación cruzada
-  calculada con FFT, y centroides por extracción de forma. Basta numpy (`scripts/kshape.py`).
-- **Parámetros:** `n_clusters`, `n_init`, `max_iter`, `random_state`.
-- **Atributos propios:** `cluster_centers_`, `inertia_`, `n_iter_`.
-
-### 2.4 `TimeSeriesFeatureClusterer`
+### 2.2 `TimeSeriesFeatureClusterer`
 
 **Diseño cerrado** (2026-12-29): decisiones D3, D4, D8, D10, D11 y D12.
 
@@ -299,7 +274,7 @@ El prototipo (`scripts/feats3.py`) no sigue estas reglas: a una serie constante 
 convierte en 0, sin avisar, todo lo que no se puede calcular. Los tests tienen que cubrir cada
 fila de las tablas anteriores.
 
-### 2.5 Lo común: clase base privada
+### 2.3 Lo común: clase base privada
 
 | Elemento | Qué hace |
 |---|---|
@@ -314,7 +289,6 @@ fila de las tablas anteriores.
 from sklearn.cluster import HDBSCAN
 from skforecast.clustering import (
     TimeSeriesFeatureClusterer,
-    TimeSeriesHierarchical,
     TimeSeriesKMeans,
 )
 
@@ -334,29 +308,64 @@ clusterer.predict(new_series)
 TimeSeriesFeatureClusterer(estimator=HDBSCAN(min_cluster_size=10))
 
 TimeSeriesKMeans(n_clusters=6, metric="euclidean", random_state=123)
-TimeSeriesHierarchical(n_clusters=6, metric="dtw", metric_params={"window": 7})
+TimeSeriesKMeans(n_clusters=6, metric="dtw", metric_params={"window": 14})
 ```
 
-### 2.6 Reglas de comportamiento
+### 2.4 Reglas de comportamiento
 
 | Caso | Propuesta |
 |---|---|
-| Longitudes distintas | Se admiten con `TimeSeriesFeatureClusterer`, `euclidean` (alineadas por fecha) y `dtw`; con k-Shape, error claro |
-| NaN | `euclidean` y `TimeSeriesFeatureClusterer`: se ignoran, sin interpolar. `dtw`: se recortan los extremos y se interpolan los huecos cortos. k-Shape, por decidir (D4) |
-| Series con muy pocos datos | En `TimeSeriesFeatureClusterer`, sin aviso mientras se puedan calcular las características; si falta alguna, etiqueta `-1` (sección 2.4). En las demás clases, propuesta: aviso por debajo de un mínimo, por fijar |
+| Longitudes distintas | Se admiten con `TimeSeriesFeatureClusterer`, `euclidean` (alineadas por fecha) y `dtw` (en las mismas fechas, D14) |
+| NaN | `euclidean` y `TimeSeriesFeatureClusterer`: se ignoran, sin interpolar. `dtw`: se recortan los extremos y se interpolan los huecos cortos (D4) |
+| Series con muy pocos datos | En `TimeSeriesFeatureClusterer`, sin aviso mientras se puedan calcular las características; si falta alguna, etiqueta `-1` (sección 2.2). En `TimeSeriesKMeans`, propuesta: aviso por debajo de un mínimo, por fijar |
 | Series constantes o muy cortas, clusters de una sola serie | Aviso |
-| Normalización | z-score por serie en `euclidean`, `dtw` y k-Shape. Se puede desactivar, salvo en k-Shape (D6) |
+| Normalización | z-score por serie en `TimeSeriesKMeans`. Se puede desactivar (D6) |
 | Ventana de DTW | 7 por defecto (D13), en observaciones y no en porcentaje: el 5 % de un año diario son 18 días |
 | Semilla | `random_state=123` por defecto en las clases que usan azar (D12). La guía recomienda repetir el ajuste con otras semillas para ver si los grupos dependen de ella |
 | Backtesting | La guía explica que se ajusta solo con train, para no filtrar información |
+
+### 2.5 Posibles ampliaciones, fuera de la primera versión
+
+`TimeSeriesHierarchical` y `TimeSeriesKShape` se quedan fuera (D5 y D15, decidido) y se añadirían
+si los usuarios las piden: añadir una clase después es fácil; quitarla rompe el código de quien la
+use.
+
+**`TimeSeriesHierarchical`**: clustering aglomerativo con scipy sobre la forma de las series.
+
+- **Por qué fuera**:
+  - El método ya se puede usar sobre las características, con
+    `TimeSeriesFeatureClusterer(estimator=AgglomerativeClustering(n_clusters=6))`. La guía de
+    usuario incluye este ejemplo.
+  - Con DTW predice peor que `TimeSeriesKMeans` en M4: entre -14 y -21 % con `complete`, frente a
+    entre -35 y -39 % (sección 8.1). Con `euclidean` no se ha medido.
+  - Tiempo y memoria crecen con el cuadrado del número de series (sección 8.3).
+  - No define cómo clasificar series nuevas.
+- **Qué se pierde**: el dendrograma sobre la forma de las series.
+- **Si se retoma**: quedan por decidir la distancia con NaN y entre series sin fechas en común, si
+  se acepta una matriz de distancias del usuario (D9) y si `predict` da error. `ward` supone
+  distancias euclídeas: no vale con DTW, y con NaN deja de ser exacto. `average` junta casi todas
+  las series en un grupo (sección 8.3).
+
+**`TimeSeriesKShape`** (Paparrizos y Gravano, 2015): desliza cada serie entera sobre el centroide
+hasta que mejor encaja y las compara así. Prototipo en `scripts/kshape.py`.
+
+- **Por qué fuera**:
+  - Ignora cuándo ocurre el patrón, que en forecasting suele ser lo importante: no distingue un
+    pico semanal en viernes de otro en domingo (ARI 0,01, sección 8.2).
+  - No es la mejor en ninguna columna de la tabla 8.1 y hay poca evidencia de uso (sección 7).
+- **Qué se pierde**: agrupar series con la misma forma y desfases grandes. `dtw` lo cubre en parte,
+  con una ventana mayor.
+- **Si se retoma**: normaliza siempre, sin argumento `normalize`; queda por decidir qué hace con los
+  NaN. Los tests se comparan con el código de sus autores, porque VLDB 2025 señala errores en el de
+  tslearn.
 
 ## 3. Por qué una clase por algoritmo
 
 Frente a una única clase con `method`:
 
-- Los parámetros no se comparten: `linkage` es del jerárquico; `n_init` y `max_iter`, de
-  KMeans y k-Shape; k-Shape no admite `metric`.
-- Los atributos tampoco: centroides e inercia frente a dendrograma.
+- Los parámetros no se comparten: `metric`, `normalize` y `max_iter` son de `TimeSeriesKMeans`;
+  `features`, `seasonal_period` y `estimator`, de `TimeSeriesFeatureClusterer`.
+- Los atributos tampoco: centroides e inercia frente a la tabla de características.
 - scikit-learn, aeon y tslearn separan por algoritmo, y skforecast separa por estrategia.
 - Añadir otro algoritmo no toca las clases existentes.
 
@@ -367,19 +376,15 @@ cambiar de método con un texto, lo compensa la interfaz común.
 
 ## 4. Fases y ficheros
 
-1. **Base y métodos sin DTW**: clase base, `TimeSeriesFeatureClusterer`, y `TimeSeriesKMeans` y
-   `TimeSeriesHierarchical` con `euclidean`.
-2. **DTW**: distancia con ventana, matriz de distancias y DBA; `metric="dtw"` en las dos clases.
-3. **k-Shape**: `TimeSeriesKShape`. Es la más prescindible: buenos resultados en UCR, poca
-   evidencia de uso.
+1. **Base y métodos sin DTW**: clase base, `TimeSeriesFeatureClusterer` y `TimeSeriesKMeans` con
+   `euclidean`.
+2. **DTW**: distancia con ventana y DBA; `metric="dtw"` en `TimeSeriesKMeans`.
 
 ```
 skforecast/clustering/
     __init__.py
     _base.py               clase base privada
     _kmeans.py             TimeSeriesKMeans
-    _hierarchical.py       TimeSeriesHierarchical
-    _kshape.py             TimeSeriesKShape
     _feature_clusterer.py  TimeSeriesFeatureClusterer
     _features.py           cálculo de las características
     _distances.py          DTW y DBA en numba
@@ -391,8 +396,8 @@ hace `_lazy_njit` en `preprocessing`.
 
 Cada fase incluye tests, docstrings, página de API, guía de usuario, fuentes de contexto
 (`tools/ai/llms-base.txt` y skills) y nota de versión. Los tests numéricos comparan
-el k-means propio con scikit-learn, DTW y k-DBA con aeon, y k-Shape con el código de sus
-autores (VLDB 2025 señala errores en el de tslearn), con valores de referencia guardados para no añadir dependencias.
+el k-means propio con scikit-learn, y DTW y k-DBA con aeon, con valores de referencia guardados
+para no añadir dependencias.
 
 ## 5. Decisiones abiertas (D-CLUSTERING)
 
@@ -400,18 +405,19 @@ autores (VLDB 2025 señala errores en el de tslearn), con valores de referencia 
 |---|---|---|
 | D1 | Una clase por algoritmo o una única clase | **Decidido** (2026-12-29): una por algoritmo, con los nombres de la sección 2. `TimeSeriesKMeans` coincide con el de tslearn y aeon |
 | D2 | Valor por defecto de `metric` | **Decidido** (2026-12-29): `"euclidean"`, como en tslearn, al ir las características en su propia clase (D8) |
-| D3 | Qué características y de dónde sale el periodo estacional | **Decidido** (2026-12-29): la lista de la sección 2.4, 11 activas por defecto y 6 opcionales, calculadas en skforecast. `seasonal_period` es opcional: si no se indica, se deduce de la frecuencia (diaria 7, horaria 24, mensual 12) y se guarda en `seasonal_period_`; si no se puede, error claro |
-| D4 | Tratamiento de los NaN | **Decidido para `euclidean`** (2026-12-29): k-means propio en numpy que los ignora. **Decidido para `TimeSeriesFeatureClusterer`** (2026-12-29): ignorarlos en el cálculo, valor fijo donde tenga sentido, y `dropna_from_features=True` para las series con características sin calcular, que reciben `-1` (sección 2.4). **Decidido para `dtw`** (2026-12-29): recortar inicios y finales, interpolar huecos de hasta `max_gap` observaciones y `-1` si son más largos (sección 2.1). Falta decidir k-Shape y `TimeSeriesHierarchical` con `euclidean`, donde dos series pueden no compartir ninguna fecha |
-| D5 | Si k-Shape entra en la primera versión | Sí, en último lugar (fase 3) |
-| D6 | Si se puede desactivar la normalización | **Decidido** (2026-12-29): sí, con `normalize=True` por defecto en `TimeSeriesKMeans` y `TimeSeriesHierarchical`. `TimeSeriesKShape` no lo tiene: su distancia supone series normalizadas |
+| D3 | Qué características y de dónde sale el periodo estacional | **Decidido** (2026-12-29): la lista de la sección 2.2, 11 activas por defecto y 6 opcionales, calculadas en skforecast. `seasonal_period` es opcional: si no se indica, se deduce de la frecuencia (diaria 7, horaria 24, mensual 12) y se guarda en `seasonal_period_`; si no se puede, error claro |
+| D4 | Tratamiento de los NaN | **Decidido para `euclidean`** (2026-12-29): k-means propio en numpy que los ignora. **Decidido para `TimeSeriesFeatureClusterer`** (2026-12-29): ignorarlos en el cálculo, valor fijo donde tenga sentido, y `dropna_from_features=True` para las series con características sin calcular, que reciben `-1` (sección 2.2). **Decidido para `dtw`** (2026-12-29): recortar inicios y finales, interpolar huecos de hasta `max_gap` observaciones y `-1` si son más largos (sección 2.1). |
+| D5 | Si k-Shape entra en la primera versión | **Decidido** (2026-12-29): no. Queda como posible ampliación (sección 2.5) |
+| D6 | Si se puede desactivar la normalización | **Decidido** (2026-12-29): sí, con `normalize=True` por defecto en `TimeSeriesKMeans` |
 | D7 | Si el módulo sale como experimental | Sí, en su primera versión |
-| D8 | Si las características van en una clase propia | **Decidido** (2026-12-29): sí, con el nombre `TimeSeriesFeatureClusterer`, coherente con las otras tres |
-| D9 | Si `TimeSeriesHierarchical` acepta `metric="precomputed"`, con una matriz de distancias del usuario | Sí: scipy ya trabaja así y cuesta poco |
+| D8 | Si las características van en una clase propia | **Decidido** (2026-12-29): sí, con el nombre `TimeSeriesFeatureClusterer`, coherente con `TimeSeriesKMeans` |
+| D9 | Si `TimeSeriesHierarchical` acepta `metric="precomputed"`, con una matriz de distancias del usuario | Aplazada: la clase queda fuera de la primera versión (D15) |
 | D10 | Si `TimeSeriesFeatureClusterer` acepta cualquier método de clustering de scikit-learn | **Decidido** (2026-12-29): sí, con el argumento `estimator`. Por defecto es `None`, que usa `KMeans` con `n_init=10` |
 | D11 | Cuánto pesa el perfil estacional en `TimeSeriesFeatureClusterer` | **Decidido** (2026-12-29): como máximo, lo mismo que las demás características juntas. Sin límite, domina con periodos largos. En contra: en M4 semanal la predicción con un modelo por grupo empeora (sección 8.9) |
-| D12 | Valor por defecto de `random_state` | **Decidido** (2026-12-29): `123` en `TimeSeriesKMeans`, `TimeSeriesKShape` y `TimeSeriesFeatureClusterer`, como en casi todo skforecast. scikit-learn usa `None`, con el que los grupos y su numeración pueden cambiar en cada ejecución |
+| D12 | Valor por defecto de `random_state` | **Decidido** (2026-12-29): `123` en `TimeSeriesKMeans` y `TimeSeriesFeatureClusterer`, como en casi todo skforecast. scikit-learn usa `None`, con el que los grupos y su numeración pueden cambiar en cada ejecución |
 | D13 | Ventana de DTW por defecto | **Decidido** (2026-12-29): `window=7`, en observaciones; `None` la quita (secciones 6.3 y 8.11) |
 | D14 | Cómo comparar con `dtw` series de distinta longitud | **Decidido** (2026-12-29): cada serie con el tramo del centroide de sus mismas fechas. Ampliar o inclinar la ventana, como otras librerías, cambia muchas series de grupo (sección 8.12) |
+| D15 | Si `TimeSeriesHierarchical` entra en la primera versión | **Decidido** (2026-12-29): no. Queda como posible ampliación; mientras, `AgglomerativeClustering` se usa con `estimator` (sección 2.5) |
 
 ## 6. Bibliografía
 
