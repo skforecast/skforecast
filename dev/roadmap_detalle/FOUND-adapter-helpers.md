@@ -4,23 +4,31 @@ Detalle de la fila FOUND-adapter-helpers de [`dev/ROADMAP.md`](../ROADMAP.md) (s
 La prioridad, lo que requiere y el orden están en la fila. Este fichero se borra con la PR
 que cierre la fila.
 
-## Estado vigente (2026-12-28)
+## Estado vigente (2026-12-29)
 
-- **Qué es**: un PR propio, posterior al del adaptador TimeH2O (FOUND-timeh2o), que unifica
-  código repetido en los adaptadores sin cambiar la API pública. Al implementar TimeH2O se
+- **Qué es**: unificar código repetido en los adaptadores sin cambiar la API pública. La
+  parte 1 está hecha; el resto iría en otro PR. Al implementar TimeH2O se
   decidió (Joaquín, 2026-12-01) escribir primero el adaptador sin tocar código compartido ni
-  otros adaptadores, y valorar después qué partes comunes se unifican. Hacerlo o no es una
-  propuesta, por valorar, salvo la parte 1.
-- **Parte 1, decidida por Joaquín el 2026-12-28** (candidato 2): una función común de claves
-  reservadas en `foundation/_utils.py`, en una PR propia que va antes de FOUND-plan-04 y
-  FOUND-plan-05. Es una comprobación simple, que cada adaptador llama con su conjunto de
-  claves y con el nombre del parámetro, porque tiene cuatro usos: `predict_kwargs` (los
-  cinco adaptadores de hoy, y Chronos-2 y Chronos-3 en FOUND-plan-05),
-  `forecast_config_kwargs` de TimesFM 2.5 (FOUND-plan-04), `model_kwargs` de TabPFN-TS
-  (FOUND-plan-08) y `model_kwargs` del resto (FOUND-model-kwargs). Un solo mensaje, el de
-  los cuatro adaptadores que ya coinciden ("`predict_kwargs` cannot include [...]. These
-  arguments are managed internally by XAdapter."): cambian el de TiRex-2 y su test. Los
-  candidatos 1, 3, 4 y 5 siguen como propuesta, por valorar, para después de los planes.
+  otros adaptadores, y valorar después qué partes comunes se unifican. Los candidatos 1, 3,
+  4 y 5 son una propuesta, por valorar, para después de los planes.
+- **Parte 1, hecha** (candidato 2, decidido por Joaquín el 2026-12-28):
+  `_validate_reserved_kwargs(kwargs_name, kwargs, reserved, adapter_name)`, en
+  `foundation/_utils.py`, sustituye a las cinco copias de `_validate_predict_kwargs`
+  (`TimesFM3Adapter`, `TimestralAdapter`, `TiRex2Adapter`, `TimeH2OAdapter` y
+  `ChakraTSAdapter`). Cada adaptador la llama en `__init__` y en `set_params` con su
+  conjunto `_reserved_predict_kwargs`, y un comentario encima de ese conjunto explica
+  por qué se reservan sus claves. Hay un solo mensaje ("`predict_kwargs` cannot include [...].
+  These arguments are managed internally by XAdapter."), que en TiRex-2 sustituye al
+  publicado en la 0.27.0 y la 0.28.0.
+- **Usos previstos de la función**: `predict_kwargs` de Chronos-2 y Chronos-3
+  (FOUND-plan-05), `forecast_config_kwargs` de TimesFM 2.5 (FOUND-plan-04), `model_kwargs`
+  de TabPFN-TS (FOUND-plan-08) y `model_kwargs` del resto (FOUND-model-kwargs). Las claves
+  reservadas de los cuatro encajan con la firma (comprobado en los planes el 2026-12-29).
+- **`token` no es una clave reservada**: FOUND-plan-08 y FOUND-model-kwargs también rechazan
+  `token` en `model_kwargs`, pero porque se guardaría en el archivo de `save_forecaster`
+  (para eso está `HF_TOKEN`), no porque lo gestione el adaptador: el mensaje de la función
+  sería falso. Propuesta, por valorar en FOUND-plan-08: una comprobación aparte, común a
+  los adaptadores, con su propio mensaje.
 - **Candidato 1, el aviso de covariables constantes en el contexto**:
   `TimestralAdapter._warn_if_constant_known_covariates` y
   `TimeH2OAdapter._warn_if_constant_known_covariates` aplican la misma regla (la columna
@@ -46,17 +54,6 @@ que cierre la fila.
   numérica en el futuro, el método actual avisa y después falla al convertir el texto, y el
   helper no avisa; con un infinito en un contexto por lo demás constante, el método actual
   no avisa y el helper sí.
-- **Candidato 2, `_validate_predict_kwargs`**: hay cinco copias (`TimesFM3Adapter`,
-  `TimestralAdapter`, `TiRex2Adapter`, `TimeH2OAdapter` y `ChakraTSAdapter`). Las de
-  TimesFM 3.0 y Timestral son idénticas, y la de ChakraTS es igual a la de Timestral
-  salvo el nombre del adaptador (comparadas el 2026-12-08); la de TiRex-2 tiene otro
-  mensaje de error ("TiRex2Adapter predict_kwargs cannot include adapter-managed
-  arguments: [...]"), así que unificarlas cambia el mensaje de un adaptador publicado y
-  su test. Solape con los planes de foundation (triaje del 2026-12-09,
-  `dev/foundation_adapters_review/TRIAJE.md`, sección 11): T25-P4 de FOUND-plan-04
-  (`forecast_config_kwargs` de `TimesFM25Adapter`) y CHR-P8 de FOUND-plan-05
-  (`predict_kwargs` de `ChronosAdapter`) añaden una validación gemela cada uno. Decidido el
-  2026-12-28: esta parte va antes (parte 1, arriba) y los planes usan la función común.
 - **Coste del aviso de TimeH2O** (medido el 2026-12-02 con pandas 3.1.1, en CPU): unos 70
   microsegundos por columna y serie, y unos 0,5 milisegundos si la columna es booleana con
   ausentes (dtype `object`). Siempre cuesta menos que construir las filas de covariables
