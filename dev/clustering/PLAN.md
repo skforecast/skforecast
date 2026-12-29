@@ -49,7 +49,7 @@ una por sus características (separación decidida, D8):
 ### 2.1 `TimeSeriesKMeans`
 
 - **`euclidean`** (decidido): k-means propio en numpy, el mismo código con y sin NaN. Alinea
-  las series por fecha, aplica z-score a cada una y agrupa instante a instante.
+  las series por fecha, las normaliza y agrupa instante a instante.
   - **Distancia**: usa solo las fechas en las que la serie tiene dato.
   - **Centroide**: en cada fecha, la media de las series del grupo que tienen dato.
   - No elimina series ni fechas y no rellena nada. Sin NaN, y con los mismos centroides
@@ -62,7 +62,15 @@ una por sus características (separación decidida, D8):
 - **Estructura**: un bucle común y dos piezas por métrica, cómo se mide la distancia y cómo
   se calcula el centroide. Una matriz de distancias entre series no sirve para k-means, porque
   no dice cómo calcular el centroide; esa opción encaja en el jerárquico (D9).
-- **Parámetros:** `n_clusters`, `metric`, `metric_params`, `n_init`, `max_iter`,
+- **Normalización** (D6): por defecto, z-score de cada serie, para agrupar por forma y no por
+  volumen. Un argumento (`normalize=True`, nombre propuesto) permite desactivarla.
+  - **Para qué**: series que ya vienen en una escala común elegida por el usuario (de 0 a 1, o
+    porcentaje de la capacidad), o cuando se quiere que el nivel cuente.
+  - Si ya tienen z-score no hace falta tocarlo: volver a aplicarlo no cambia nada.
+  - Con `False` y series de distinto volumen, casi todas acaban en un grupo (hasta 182 de 200 en
+    M5). La documentación lo avisa.
+  - `predict` hace lo mismo que `fit`, y los centroides quedan en la escala usada al agrupar.
+- **Parámetros:** `n_clusters`, `metric`, `metric_params`, `normalize`, `n_init`, `max_iter`,
   `random_state`.
 - **Atributos propios:** `cluster_centers_`, `inertia_`, `n_iter_`.
 
@@ -115,7 +123,7 @@ de la revisión de la sección 6.1 y de las medidas de la 8.7.
 
 | Característica | Para qué |
 |---|---|
-| `mean` | Agrupar también por volumen (D6) |
+| `mean` | Agrupar también por volumen |
 | `median` | Volumen, cuando hay valores extremos |
 | `std` | Variabilidad en las unidades de la serie. Se ofrece en lugar de la varianza |
 | `min` | Nivel mínimo, por ejemplo en temperatura o consumo; en ventas casi siempre es 0 |
@@ -307,7 +315,7 @@ TimeSeriesHierarchical(n_clusters=6, metric="dtw", metric_params={"window": 3})
 | NaN | Se admiten sin interpolar: `euclidean` y `TimeSeriesFeatureClusterer`, decidido; `dtw` y k-Shape, por decidir (D4) |
 | Series con muy pocos datos | En `TimeSeriesFeatureClusterer`, sin aviso mientras se puedan calcular las características; si falta alguna, etiqueta `-1` (sección 2.4). En las demás clases, propuesta: aviso por debajo de un mínimo, por fijar |
 | Series constantes o muy cortas, clusters de una sola serie | Aviso |
-| Normalización | z-score por serie en `euclidean`, `dtw` y k-Shape |
+| Normalización | z-score por serie en `euclidean`, `dtw` y k-Shape. Se puede desactivar, salvo en k-Shape (D6) |
 | Ventana de DTW | En observaciones, no en porcentaje: el 5 % de un año diario son 18 días |
 | Backtesting | La guía explica que se ajusta solo con train, para no filtrar información |
 
@@ -364,7 +372,7 @@ autores (VLDB 2025 señala errores en el de tslearn), con valores de referencia 
 | D3 | Qué características y de dónde sale el periodo estacional | **Decidido** (2026-12-29): la lista de la sección 2.4, 11 activas por defecto y 6 opcionales, calculadas en skforecast. `seasonal_period` es opcional: si no se indica, se deduce de la frecuencia (diaria 7, horaria 24, mensual 12) y se guarda en `seasonal_period_`; si no se puede, error claro |
 | D4 | Tratamiento de los NaN | **Decidido para `euclidean`** (2026-12-29): k-means propio en numpy que los ignora. **Decidido para `TimeSeriesFeatureClusterer`** (2026-12-29): ignorarlos en el cálculo, valor fijo donde tenga sentido, y `dropna_from_features=True` para las series con características sin calcular, que reciben `-1` (sección 2.4). En `dtw`, propuesta: recortar inicios y finales; los huecos intermedios, sin propuesta. k-Shape, sin propuesta |
 | D5 | Si k-Shape entra en la primera versión | Sí, en último lugar (fase 3) |
-| D6 | Si se puede desactivar la normalización, para agrupar por volumen | No: casi todas las series acaban en un grupo (hasta 182 de 200 en M5). En su lugar, `mean` como característica opcional de `TimeSeriesFeatureClusterer` (decidida en D3) |
+| D6 | Si se puede desactivar la normalización | **Decidido** (2026-12-29) para `TimeSeriesKMeans`: sí, con un argumento, y por defecto se normaliza. Propuesta: llamarlo `normalize=True`, usarlo también en `TimeSeriesHierarchical` y no ofrecerlo en k-Shape, cuya distancia supone series normalizadas |
 | D7 | Si el módulo sale como experimental | Sí, en su primera versión |
 | D8 | Si las características van en una clase propia | **Decidido** (2026-12-29): sí, con el nombre `TimeSeriesFeatureClusterer`, coherente con las otras tres |
 | D9 | Si `TimeSeriesHierarchical` acepta `metric="precomputed"`, con una matriz de distancias del usuario | Sí: scipy ya trabaja así y cuesta poco |
