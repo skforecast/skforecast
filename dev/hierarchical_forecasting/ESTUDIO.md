@@ -23,7 +23,7 @@
 
 **Incorporar la reconciliación jerárquica, pero como una pieza pequeña e independiente de los forecasters: una clase reconciliadora que actúa sobre las predicciones (post-proceso), una función para declarar la jerarquía y construir los agregados, y una guía de usuario. Sin dependencias nuevas. No construir un forecaster jerárquico ni delegar en otra librería.** Es la opción (c) de la sección 4, por fases (sección 6).
 
-**Métodos de la primera versión** (acordados el 2026-12-29): bottom-up, OLS, WLS estructural, MinT shrink y top-down por proporciones predichas, más una opción para que las predicciones no sean negativas. Se eligen por su uso, por lo que ofrecen las demás librerías y por su encaje en skforecast, no solo por la precisión medida aquí en dos datasets (sección 2.3).
+**Métodos de la primera versión** (acordados el 2026-12-29): bottom-up, OLS, WLS estructural, MinT shrink y top-down por proporciones predichas, más `non_negative`, que por defecto evita predicciones negativas en las series que nunca lo han sido. Se eligen por su uso, por lo que ofrecen las demás librerías y por su encaje en skforecast, no solo por la precisión medida aquí en dos datasets (sección 2.3).
 
 Los motivos, con los datos que los sostienen:
 
@@ -356,7 +356,7 @@ series, hierarchy = aggregate_series(data=data, ...)       # como en (b)
 forecaster.fit(series=series)
 predictions = forecaster.predict(steps=4)
 
-reconciler = HierarchicalReconciler(method="mint_shrink", non_negative=False)
+reconciler = HierarchicalReconciler(method="mint_shrink")   # non_negative="auto"
 reconciler.fit(hierarchy=hierarchy, residuals=residuals)   # estima los pesos una vez
 # residuals: solo para mint_shrink; salida de backtesting (y_true, pred) o
 # DataFrame ancho (fechas x nodos)
@@ -668,7 +668,29 @@ Medido el 2026-12-29 sobre las predicciones ya reconciliadas: las series base ne
 - El error del total en M5 empeora unas décimas con algunos métodos (OLS, de +7,5 % a +7,7 %; WLS estructural, de +17,4 % a +17,6 %) y mejora con MinT shrink (de +9,6 % a +9,2 %): quitar negativos sube siempre la suma.
 - Cuesta unos 15 ms en M5.
 
-La opción debe estar desactivada por defecto, porque hay series que pueden ser negativas. No se ha comparado con el método exacto.
+No se ha comparado con el método exacto.
+
+**La reconciliación crea negativos que el modelo no predijo** [M]. Predicciones de series base negativas en turismo, de 6 080 por caso:
+
+| Modelo base | Sin reconciliar | OLS | WLS estructural | MinT shrink |
+|---|---|---|---|---|
+| LGBM | 0 | 87 | 7 | 0 |
+| LGBM con diferenciación | 1 | 193 | 42 | 3 |
+| ETS | 37 | 52 | 22 | 29 |
+
+**Valor por defecto: `"auto"`** (acordado el 2026-12-29; antes se había acordado `False`). Las opciones:
+
+- **`"auto"`**: limita a cero las series base sin ningún valor negativo en la historia que recibe `aggregate_series`. Las demás no se tocan.
+- **`True`**: limita todas las series base.
+- **`False`**: ninguna; queda el resultado exacto de la fórmula.
+
+Los motivos [E]: el uso habitual es con magnitudes que no pueden ser negativas (ventas, demanda, visitantes); el error medio no empeoró en ningún caso medido; y las series que sí pueden serlo (beneficios, saldos, flujos netos) suelen tener negativos en su historia, así que no se tocan. `True` por defecto borraría valores correctos sin que se note. Ni turismo ni M5 tienen negativos en su historia, así que `"auto"` da en ellos lo mismo que la tabla del principio.
+
+Lo que se acepta a cambio:
+
+- Una serie que es negativa por primera vez queda en cero sin aviso. La documentación debe decirlo junto al argumento, y el reconciliador guarda qué series limita, para poder consultarlo. No se avisa en cada llamada: saltaría casi siempre en el caso normal.
+- También corrige los negativos del propio modelo, así que `bottom_up` puede no coincidir con la suma de las predicciones originales.
+- hierarchicalforecast lo trae desactivado (`nonnegative=False`) y sktime lo ofrece como método aparte [F]. Para comparar resultados con otras librerías hay que usar `non_negative=False`.
 
 ### 5.7 Límites del experimento
 
@@ -687,7 +709,7 @@ La opción debe estar desactivada por defecto, porque hay series que pueden ser 
 Un módulo nuevo, `skforecast.reconciliation`, con tres piezas y un método para las exógenas (`aggregate_exog`, sección 6.7). El nombre describe lo que hace y sigue valiendo si más adelante se añaden jerarquías temporales.
 
 1. **`aggregate_series(data, freq, index, values, series_id, aggregation_levels)`**: recibe las series base en formato largo, con sus atributos como columnas, y devuelve todas las series (base y agregadas) en un DataFrame ancho que los forecasters aceptan, más un objeto jerarquía con la matriz de suma dispersa, los nombres de las series y los niveles de agregación. Admite jerarquías agrupadas. Las reglas, abajo.
-2. **`HierarchicalReconciler`**: `fit(hierarchy, residuals=None)` y `transform(predictions)`, los mismos nombres que `ConformalIntervalCalibrator`, que también ajusta predicciones ya hechas. `method` es obligatorio, sin valor por defecto (decisión 5): `bottom_up`, `ols`, `wls_struct`, `mint_shrink` o `top_down` (proporciones predichas, solo jerarquías estrictas). Si falta o no es válido, el error lista los métodos y dice cuáles necesitan residuos. Opción `non_negative=False` para poner a cero las series base negativas y volver a sumar. `residuals`, solo para `mint_shrink`, admite la salida de un backtesting (`y_true`, `pred`) o un DataFrame ancho (fechas por nodos). `transform` acepta lo que devuelven `predict` y los backtesting (columnas `level` y `pred`, con `fold` si existe) y devuelve el mismo formato. Necesita la predicción de todas las series y, si falta alguna, el error dice cuáles; con `bottom_up` basta con las series base, y si llegan también las agregadas no se usan. (hierarchicalforecast exige siempre todas; `BottomUpReconciler` de sktime trabaja solo con las base [F].)
+2. **`HierarchicalReconciler`**: `fit(hierarchy, residuals=None)` y `transform(predictions)`, los mismos nombres que `ConformalIntervalCalibrator`, que también ajusta predicciones ya hechas. `method` es obligatorio, sin valor por defecto (decisión 5): `bottom_up`, `ols`, `wls_struct`, `mint_shrink` o `top_down` (proporciones predichas, solo jerarquías estrictas). Si falta o no es válido, el error lista los métodos y dice cuáles necesitan residuos. `non_negative="auto"` pone a cero las predicciones negativas de las series base que nunca han sido negativas y vuelve a sumar; admite también `True` y `False` (sección 5.6). `residuals`, solo para `mint_shrink`, admite la salida de un backtesting (`y_true`, `pred`) o un DataFrame ancho (fechas por nodos). `transform` acepta lo que devuelven `predict` y los backtesting (columnas `level` y `pred`, con `fold` si existe) y devuelve el mismo formato. Necesita la predicción de todas las series y, si falta alguna, el error dice cuáles; con `bottom_up` basta con las series base, y si llegan también las agregadas no se usan. (hierarchicalforecast exige siempre todas; `BottomUpReconciler` de sktime trabaja solo con las base [F].)
 3. **Error por nivel de agregación**: una utilidad pequeña que agrupe la salida de un backtesting por nivel.
 
 **Reglas de `aggregate_series`** (acordadas el 2026-12-29):
@@ -697,6 +719,7 @@ Un módulo nuevo, `skforecast.reconciliation`, con tres piezas y un método para
 - **Nombres**: los valores de las columnas unidos con `/` (`Victoria/Melbourne`). Si dos series acaban con el mismo nombre, error.
 - **Atributos**: cada serie base tiene un solo valor en cada atributo. Si aparece con dos (un producto en dos categorías), error.
 - **Fechas**: todas las series base deben tener las mismas fechas. Si falta alguna, error que diga qué series son; rellenar o no depende del negocio y lo decide el usuario antes de llamar.
+- **Signo**: el objeto jerarquía guarda qué series base no tienen ningún valor negativo, que es lo que usa `non_negative="auto"`.
 - **Entrada**: solo formato largo. Quien tenga las series en ancho puede usar `reshape_series_wide_to_long` y añadir los atributos con un `merge`. El formato ancho, el `dict` y una matriz de suma propia quedan fuera hasta que alguien los pida; sin la matriz no se pueden expresar jerarquías con restas o con pesos (ingresos menos costes).
 
 Más: tests (sección 6.8), una guía de usuario (con turismo, incluido el aviso de que la coherencia no implica precisión, `wls_struct` como punto de partida, el aviso sobre los residuos de `mint_shrink` de la sección 6.5, los intervalos de la sección 6.6 y el flujo "backtesting, reconciliar, error por nivel"), referencia de API, contexto de IA (`llms-base.txt` y una skill) y nota de versión.
@@ -801,6 +824,7 @@ La parte del calibrador está ejecutada con la salida real de un backtesting [M]
 
 - Hace falta un backtesting con bastantes fechas; con pocas, el margen es poco fiable y la cobertura queda por debajo de la pedida.
 - El margen es el mismo para todos los pasos del horizonte.
+- El límite inferior puede ser negativo aunque la predicción no lo sea: `non_negative` solo actúa sobre `pred`.
 - Los límites no suman entre niveles, y es lo correcto: el peor caso de cada serie no suele darse a la vez en todas.
 - Con `mint_shrink`, los pesos y el margen deben salir de fechas distintas (sección 5.4).
 
@@ -843,8 +867,8 @@ Acordado el 2026-12-29. Tres comprobaciones, solo con numpy y scipy:
 | `wls_struct` | 107,5 | 107,5 | 215 |
 | `top_down` | 115 | 115 | 230 |
 
-2. **La fórmula de los artículos, escrita tal cual en el test**, frente a la del paquete, en jerarquías aleatorias (también agrupadas): `S (S' W^-1 S)^-1 S' W^-1 y`. El paquete usa la forma con restricciones, que es equivalente, más rápida y con menos memoria. Para `mint_shrink`, el test calcula también la covarianza con shrinkage por separado, y se compara con ella la variante de bajo rango.
-3. **Propiedades**: los niveles suman, y reconciliar dos veces da lo mismo que una. También con `non_negative=True`.
+2. **La fórmula de los artículos, escrita tal cual en el test**, frente a la del paquete con `non_negative=False`, en jerarquías aleatorias (también agrupadas): `S (S' W^-1 S)^-1 S' W^-1 y`. El paquete usa la forma con restricciones, que es equivalente, más rápida y con menos memoria. Para `mint_shrink`, el test calcula también la covarianza con shrinkage por separado, y se compara con ella la variante de bajo rango.
+3. **Propiedades**: los niveles suman, y reconciliar dos veces da lo mismo que una. También con `non_negative="auto"` y `True`.
 
 Probado con el prototipo [M]: los tres primeros métodos de la tabla dan esos valores; en 200 jerarquías agrupadas aleatorias, `ols`, `wls_struct` y `mint_shrink` coinciden con la fórmula con una diferencia relativa máxima de 1,9e-14, y las dos propiedades se cumplen con un error por debajo de 1e-14. Con dos salvedades: en `mint_shrink` esa prueba usó la covarianza del propio prototipo, así que solo comprueba la proyección; y no se probaron `non_negative` ni `top_down`, que no tiene prototipo.
 
@@ -852,6 +876,7 @@ Probado con el prototipo [M]: los tres primeros métodos de la tabla dan esos va
 
 - Series con varianza cero en `mint_shrink`, que fallaron en la primera versión del prototipo con M5 (sección 5.5).
 - `top_down`: hijos que suman cero y error en jerarquías cruzadas.
+- `non_negative="auto"` con series de los dos tipos en la misma jerarquía: se limitan las que nunca han sido negativas y las otras conservan sus negativos.
 - Los errores acordados: nombres repetidos, atributos incoherentes, fechas que faltan, series sin predicción, `method` ausente o no válido, e intervalos en la entrada de `transform`.
 - La salida real de `predict` y de `backtesting_forecaster_multiseries`, para comprobar que se conserva el formato.
 
@@ -869,7 +894,7 @@ Solo queda abierta la 1 (si se hace). El resto se cerró el 2026-12-29. La lista
 6. **De dónde salen los residuos en la fase 1.** **Cerrada**: de la salida de un backtesting o de un DataFrame que aporta el usuario, sin tocar los forecasters (sección 4.1). El método público de residuos in-sample alineados queda en la fase 2.
 7. **Backtesting.** **Cerrada**: el argumento `reconciler` queda en la fase 2. Qué se puede hacer sin él, qué se pierde y qué hay que decidir entonces, en la sección 6.5.
 8. **Tests.** **Cerrada**: ejemplos calculados a mano, la fórmula publicada escrita en el test y propiedades (sección 6.8). Sin dependencias nuevas ni valores guardados de otra librería.
-9. **No negatividad.** **Cerrada**: la fase 1 lleva la versión sencilla, como opción desactivada por defecto (sección 5.6). La exacta, con `scipy.optimize`, solo si se pide.
+9. **No negatividad.** **Cerrada**: la fase 1 lleva la versión sencilla, con `non_negative="auto"` por defecto: se limita a cero toda serie base que nunca ha sido negativa (sección 5.6). La exacta, con `scipy.optimize`, solo si se pide.
 10. **Intervalos.** **Cerrada**: `transform` da un error si recibe intervalos, cuantiles o muestras; la guía enseña la receta con `ConformalIntervalCalibrator` (sección 6.6). El bootstrap conjunto queda en la fase 3.
 11. **Series incompletas y exógenas de los agregados.** **Cerrada**: las series incompletas dan un error en la primera versión (sección 6.1); las exógenas se agregan con `aggregate_exog` y la función que indique el usuario, en el bloque 1d (sección 6.7).
 
