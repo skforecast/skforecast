@@ -89,6 +89,8 @@ una por sus características (separación decidida, D8):
 
 ### 2.4 `TimeSeriesFeatureClusterer`
 
+**Diseño cerrado** (2026-12-29): decisiones D3, D4, D8, D10 y D11.
+
 Resume cada serie en una fila de características y agrupa las filas. Las características se
 calculan en skforecast, con numpy y sin dependencias nuevas. La lista está decidida (D3) y sale
 de la revisión de la sección 6.1 y de las medidas de la 8.7.
@@ -137,8 +139,19 @@ de la revisión de la sección 6.1 y de las medidas de la 8.7.
   ARCH, porque ajustan un modelo o un test por serie y son difíciles de explicar.
 - **Cálculo**: ignora los NaN (ver "Tratamiento de los NaN"), sitúa cada dato del perfil según su
   fecha, estandariza las columnas y limita los valores extremos a 4 desviaciones.
-- **Peso del perfil** (D11, propuesta): como máximo, el mismo que las otras 10 características
-  juntas. Con periodo 7 no cambia nada; con periodos largos evita que domine (sección 8.9).
+- **`seasonal_profile`**: se normaliza la serie, se le resta la tendencia y se hace la media de
+  cada posición del periodo (todos los lunes, todos los martes...). Da una columna por posición,
+  en desviaciones típicas de la serie, donde 0 es su nivel habitual. `seasonal_strength` dice
+  cuánta estacionalidad hay; el perfil, qué forma tiene.
+- **Peso del perfil** (D11, decidido): como máximo, el mismo que las demás características
+  juntas. El perfil es una sola característica, pero ocupa tantas columnas como el periodo, y
+  sin límite dominaría con periodos largos (sección 8.9).
+  - Con `p` columnas de perfil y `q` columnas del resto, si `p > q`, las columnas del perfil ya
+    estandarizadas se multiplican por `sqrt(q / p)`. Se siguen usando todas.
+  - Con la lista por defecto (`q` = 10), el perfil pasa de pesar el 55 % al 50 % con periodo 12,
+    del 71 % al 50 % con 24 y del 84 % al 50 % con 52. Con 7 no cambia (41 %).
+  - Si el usuario elige solo `seasonal_profile`, no hay nada que limitar.
+  - Se aplica siempre, sin argumento, y se explica en la documentación.
 - **Agrupación** (D10): la hace `estimator`, un método de clustering de scikit-learn, que recibe
   la tabla de características ya escalada.
   - `estimator=None` usa `KMeans(n_clusters, n_init=10, random_state)`. No es `KMeans()` en la
@@ -356,7 +369,7 @@ autores (VLDB 2025 señala errores en el de tslearn), con valores de referencia 
 | D8 | Si las características van en una clase propia | **Decidido** (2026-12-29): sí, con el nombre `TimeSeriesFeatureClusterer`, coherente con las otras tres |
 | D9 | Si `TimeSeriesHierarchical` acepta `metric="precomputed"`, con una matriz de distancias del usuario | Sí: scipy ya trabaja así y cuesta poco |
 | D10 | Si `TimeSeriesFeatureClusterer` acepta cualquier método de clustering de scikit-learn | **Decidido** (2026-12-29): sí, con el argumento `estimator`. Por defecto es `None`, que usa `KMeans` con `n_init=10` |
-| D11 | Cuánto pesa el perfil estacional en `TimeSeriesFeatureClusterer` | Como máximo, lo mismo que las otras 10 características juntas. Sin límite, domina con periodos largos; con él, en M4 semanal la predicción con un modelo por grupo empeora (sección 8.9) |
+| D11 | Cuánto pesa el perfil estacional en `TimeSeriesFeatureClusterer` | **Decidido** (2026-12-29): como máximo, lo mismo que las demás características juntas. Sin límite, domina con periodos largos. En contra: en M4 semanal la predicción con un modelo por grupo empeora (sección 8.9) |
 
 ## 6. Bibliografía
 
