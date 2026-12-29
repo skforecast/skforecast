@@ -89,8 +89,10 @@ una por sus características (separación decidida, D8):
 ### 2.4 `FeatureClusterer`
 
 Resume cada serie en una fila de características y agrupa las filas. Las características se
-calculan en skforecast, con numpy y sin dependencias nuevas (decidido). La lista sale de la
-revisión de la sección 6.1 y de las medidas de la 8.7, y está pendiente de confirmar (D3):
+calculan en skforecast, con numpy y sin dependencias nuevas. La lista está decidida (D3) y sale
+de la revisión de la sección 6.1 y de las medidas de la 8.7.
+
+**Activas por defecto (11):**
 
 | Característica | Qué mide |
 |---|---|
@@ -106,11 +108,26 @@ revisión de la sección 6.1 y de las medidas de la 8.7, y está pendiente de co
 | `zeros` | Proporción de ceros. Equivale al ADI: ADI = 1 / (1 - `zeros`) |
 | `seasonal_profile` | Perfil estacional medio: un valor por día de la semana, por hora... |
 
+**Opcionales, desactivadas por defecto (6):**
+
+| Característica | Para qué |
+|---|---|
+| `mean` | Agrupar también por volumen (D6) |
+| `median` | Volumen, cuando hay valores extremos |
+| `std` | Variabilidad en las unidades de la serie. Se ofrece en lugar de la varianza |
+| `min` | Nivel mínimo, por ejemplo en temperatura o consumo; en ventas casi siempre es 0 |
+| `max` | Capacidad o picos de demanda |
+| `trailing_zeros` | Ceros seguidos al final: productos que han dejado de venderse |
+
+- **Por qué las estadísticas básicas son opcionales**: los usuarios las esperan, pero dependen
+  de la escala y miden sobre todo volumen. Activas por defecto, los grupos reflejarían el
+  tamaño de las series. La documentación avisa de que, para agrupar por tamaño, suele bastar
+  con `mean`.
+- **Escala de las estadísticas básicas**: `features_` muestra los valores reales. Al agrupar se
+  usa su logaritmo (con signo, para admitir valores negativos).
 - `cv2` y `zeros` son los dos ejes de la clasificación de demanda más conocida (Syntetos y
   Boylan: suave, errática, intermitente e irregular). El coeficiente de variación total se
   deduce de ellas, así que no se incluye.
-- **Opcionales, desactivadas**: `level`, nivel medio en logaritmo, para agrupar por volumen
-  (D6), y `trailing_zeros`, ceros seguidos al final, para detectar productos sin ventas.
 - **Descartadas**: autocorrelación estacional, `acf_10`, `stability`, `lumpiness`, curtosis,
   asimetría y valor extremo, por repetir otras de la lista; `flat_spots` y `crossing_points`,
   porque cambian mucho cuando faltan datos; parámetros de Holt-Winters, raíz unitaria, Hurst y
@@ -119,7 +136,7 @@ revisión de la sección 6.1 y de las medidas de la 8.7, y está pendiente de co
   columnas por igual y limita los valores extremos a 4 desviaciones.
 - **Agrupación**: `KMeans` de scikit-learn (la tabla no tiene NaN) o el jerárquico de scipy.
 - **Parámetros:** `n_clusters`, `seasonal_period`, `features`, `algorithm`, `n_init`,
-  `random_state`. `features=None` usa las de la tabla; si no, una lista de nombres.
+  `random_state`. `features=None` usa las activas por defecto; si no, una lista de nombres.
 - **Atributos propios:** `features_`, la tabla con una fila por serie, y `seasonal_period_`.
 - **`predict`**: calcula las características, las escala con los valores del ajuste y asigna el
   grupo más cercano.
@@ -135,7 +152,7 @@ revisión de la sección 6.1 y de las medidas de la 8.7, y está pendiente de co
 | `fit(series)` | Valida con `check_preprocess_series`, normaliza, agrupa y guarda `labels_` |
 | `predict(series)` | Asigna series nuevas a los clusters ya calculados |
 | `labels_` | Serie de pandas: nombre de la serie y su cluster |
-| `summary()` | Tamaño y rasgos de cada cluster |
+| `summary()` | Tamaño y rasgos de cada cluster. Incluye siempre media, mediana, desviación típica, mínimo y máximo en las unidades originales, aunque no se usen para agrupar |
 | `silhouette` | Calidad de la partición, como orientación (no basta para elegir k, sección 8.1) |
 | Gráfico | Series y centroide de cada cluster, con matplotlib opcional |
 
@@ -223,10 +240,10 @@ autores (VLDB 2025 señala errores en el de tslearn), con valores de referencia 
 |---|---|---|
 | D1 | Una clase por algoritmo o una única clase | Una por algoritmo, con los nombres de la sección 2. `TimeSeriesKMeans` coincide con el de tslearn y aeon |
 | D2 | Valor por defecto de `metric` | `"euclidean"`, como en tslearn, al ir las características en su propia clase (D8) |
-| D3 | Qué características y de dónde sale el periodo estacional | **Decidido** (2026-12-29): se calculan en skforecast, sin otra librería. Propuesta: la lista de la sección 2.4. `seasonal_period` opcional: si no se indica, se deduce de la frecuencia (diaria 7, horaria 24, mensual 12) y se guarda en `seasonal_period_`; si no se puede, error claro |
+| D3 | Qué características y de dónde sale el periodo estacional | **Decidido** (2026-12-29): la lista de la sección 2.4, 11 activas por defecto y 6 opcionales, calculadas en skforecast. Propuesta: `seasonal_period` opcional; si no se indica, se deduce de la frecuencia (diaria 7, horaria 24, mensual 12) y se guarda en `seasonal_period_`; si no se puede, error claro |
 | D4 | Tratamiento de los NaN | **Decidido para `euclidean`** (2026-12-29): k-means propio en numpy que los ignora. En `FeatureClusterer`, propuesta: ignorarlos en el cálculo. En `dtw`, propuesta: recortar inicios y finales; los huecos intermedios, sin propuesta. k-Shape, sin propuesta |
 | D5 | Si k-Shape entra en la primera versión | Sí, en último lugar (fase 3) |
-| D6 | Si se puede desactivar la normalización, para agrupar por volumen | No: casi todas las series acaban en un grupo (hasta 182 de 200 en M5). En su lugar, `level` como característica opcional de `FeatureClusterer` |
+| D6 | Si se puede desactivar la normalización, para agrupar por volumen | No: casi todas las series acaban en un grupo (hasta 182 de 200 en M5). En su lugar, `mean` como característica opcional de `FeatureClusterer` (decidida en D3) |
 | D7 | Si el módulo sale como experimental | Sí, en su primera versión |
 | D8 | Si las características van en una clase propia | **Decidido** (2026-12-29): sí. Falta fijar el nombre (`FeatureClusterer`, provisional) |
 | D9 | Si `TimeSeriesHierarchical` acepta `metric="precomputed"`, con una matriz de distancias del usuario | Sí: scipy ya trabaja así y cuesta poco |
