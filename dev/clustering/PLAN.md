@@ -201,7 +201,7 @@ regla general es que un cociente 0/0 vale 0.
 | `spikiness` | Sin ruido alrededor de la tendencia y la estacionalidad | 0 | No hay picos |
 | `cv2` | Todo ceros: no hay valores distintos de cero | 0 | No hay variabilidad |
 | `seasonal_profile` | Serie constante | 0 en todo el perfil | Está siempre en su nivel medio |
-| `seasonal_profile` | Un punto sin ningún dato (cerrado los domingos) | 0 en ese punto, con aviso | 0 es el nivel medio de la serie |
+| `seasonal_profile` | Un punto sin ningún dato (cerrado los domingos) | 0 en ese punto, sin aviso | 0 es el nivel medio de la serie. Se explica en la documentación, porque es habitual |
 
 `zeros` y las opcionales (`mean`, `median`, `std`, `min`, `max`, `trailing_zeros`) se pueden
 calcular siempre que haya un dato. Una serie entera en NaN ya da error en
