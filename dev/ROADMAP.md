@@ -487,7 +487,7 @@ Cómo se trabaja cada elemento (acordado con Joaquín el 2026-12-28):
    `test_get_model_info.py`, `llms-base.txt`, la skill de foundation, el workflow y la guía
    ejecutada.
 2. **Bugs (P2)**, en este orden: BUG-07, hecho en #1642 (sección 13);
-   BUG-ms-weighted-average-nan, hecho (sección 13); y BUG-search-all-trials-nan con BUG-05,
+   BUG-ms-weighted-average-nan, hecho en #1645 (sección 13); y BUG-search-all-trials-nan con BUG-05,
    en una sola PR (C11).
 3. **GAP-foundation-backtesting-interval**, después de los bugs: el segundo cambia la
    función de métricas que usa `backtesting_foundation`. No toca los adaptadores, así que
@@ -800,7 +800,7 @@ Se vacía al publicar la versión siguiente.
   `skills/forecasting-multiple-series/SKILL.md`, que decía que el formato largo no se
   acepta. De la revisión salen BUG-descending-index-silent (sección
   5) y BUG-dict-to-long-no-freq (sección 6), las dos como propuesta.
-- BUG-ms-weighted-average-nan: PR sin abrir. El `weighted_average` de MASE y RMSSE pondera
+- BUG-ms-weighted-average-nan: #1645. El `weighted_average` de MASE y RMSSE pondera
   cada serie con los puntos que tienen escala, en lugar de con `n_evaluated`, y deja fuera
   las series sin ninguno (constantes antes de los orígenes de predicción), que antes lo
   convertían en NaN y hacían fallar todos los trials de una búsqueda bayesiana. Con ese
