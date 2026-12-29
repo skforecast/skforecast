@@ -268,7 +268,7 @@ autores (VLDB 2025 señala errores en el de tslearn), con valores de referencia 
 | D7 | Si el módulo sale como experimental | Sí, en su primera versión |
 | D8 | Si las características van en una clase propia | **Decidido** (2026-12-29): sí, con el nombre `TimeSeriesFeatureClusterer`, coherente con las otras tres |
 | D9 | Si `TimeSeriesHierarchical` acepta `metric="precomputed"`, con una matriz de distancias del usuario | Sí: scipy ya trabaja así y cuesta poco |
-| D10 | Si `TimeSeriesFeatureClusterer` acepta cualquier método de clustering de scikit-learn | **Decidido** (2026-12-29): sí, con el argumento `estimator`. Propuesta: `None` por defecto, que usa `KMeans` con `n_init=10` |
+| D10 | Si `TimeSeriesFeatureClusterer` acepta cualquier método de clustering de scikit-learn | **Decidido** (2026-12-29): sí, con el argumento `estimator`. Por defecto es `None`, que usa `KMeans` con `n_init=10` |
 
 ## 6. Bibliografía
 
