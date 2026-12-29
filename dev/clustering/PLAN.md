@@ -1,11 +1,12 @@
 # Plan: módulo de clustering de series temporales (FEAT-clustering)
 
-Fila del roadmap: **FEAT-clustering**. Decisiones abiertas: **D-CLUSTERING** (sección 5).
+Fila del roadmap: **FEAT-clustering**. Decisiones: **D-CLUSTERING** (sección 5), todas
+tomadas; D9 queda aplazada con la clase a la que afecta.
 
 **Estado:** plan escrito el 2026-12-29 sobre `0.29.x` (`21e9f6c`), sin implementar. No hay
 código en el paquete. Esta carpeta contiene el plan, los prototipos y los scripts de medida.
-El objetivo lo ha fijado Joaquín; el diseño y las fases son una propuesta por valorar, salvo
-lo que la sección 5 marca como decidido.
+El objetivo y las decisiones de la sección 5 los ha fijado Joaquín. Quedan detalles para la
+implementación, marcados en el texto como propuesta o por fijar.
 
 ## 1. Objetivo
 
@@ -399,9 +400,9 @@ Cada fase incluye tests, docstrings, página de API, guía de usuario, fuentes d
 el k-means propio con scikit-learn, y DTW y k-DBA con aeon, con valores de referencia guardados
 para no añadir dependencias.
 
-## 5. Decisiones abiertas (D-CLUSTERING)
+## 5. Decisiones (D-CLUSTERING)
 
-| Nº | Pregunta | Propuesta |
+| Nº | Pregunta | Decisión |
 |---|---|---|
 | D1 | Una clase por algoritmo o una única clase | **Decidido** (2026-12-29): una por algoritmo, con los nombres de la sección 2. `TimeSeriesKMeans` coincide con el de tslearn y aeon |
 | D2 | Valor por defecto de `metric` | **Decidido** (2026-12-29): `"euclidean"`, como en tslearn, al ir las características en su propia clase (D8) |
@@ -409,7 +410,7 @@ para no añadir dependencias.
 | D4 | Tratamiento de los NaN | **Decidido para `euclidean`** (2026-12-29): k-means propio en numpy que los ignora. **Decidido para `TimeSeriesFeatureClusterer`** (2026-12-29): ignorarlos en el cálculo, valor fijo donde tenga sentido, y `dropna_from_features=True` para las series con características sin calcular, que reciben `-1` (sección 2.2). **Decidido para `dtw`** (2026-12-29): recortar inicios y finales, interpolar huecos de hasta `max_gap` observaciones y `-1` si son más largos (sección 2.1). |
 | D5 | Si k-Shape entra en la primera versión | **Decidido** (2026-12-29): no. Queda como posible ampliación (sección 2.5) |
 | D6 | Si se puede desactivar la normalización | **Decidido** (2026-12-29): sí, con `normalize=True` por defecto en `TimeSeriesKMeans` |
-| D7 | Si el módulo sale como experimental | Sí, en su primera versión |
+| D7 | Si el módulo sale como experimental | **Decidido** (2026-12-29): no. Sale como un módulo nuevo más, sin aviso de experimental. Los nombres y valores por defecto se revisan antes de publicar, porque cambiarlos después rompe código |
 | D8 | Si las características van en una clase propia | **Decidido** (2026-12-29): sí, con el nombre `TimeSeriesFeatureClusterer`, coherente con `TimeSeriesKMeans` |
 | D9 | Si `TimeSeriesHierarchical` acepta `metric="precomputed"`, con una matriz de distancias del usuario | Aplazada: la clase queda fuera de la primera versión (D15) |
 | D10 | Si `TimeSeriesFeatureClusterer` acepta cualquier método de clustering de scikit-learn | **Decidido** (2026-12-29): sí, con el argumento `estimator`. Por defecto es `None`, que usa `KMeans` con `n_init=10` |
