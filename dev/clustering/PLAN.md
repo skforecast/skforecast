@@ -27,18 +27,19 @@ series) y entrenar automáticamente un forecaster por cluster.
 
 ## 2. Implementaciones propuestas
 
-Tres clases públicas, una por algoritmo, en `skforecast.clustering`. Está abierto si las
-características pasan a una clase propia (D8); la tabla describe el diseño sin separarlas:
+Cuatro clases públicas en `skforecast.clustering`: tres agrupan por la forma de las series y
+una por sus características (separación decidida, D8):
 
-| Clase | `metric="features"` | `metric="euclidean"` | `metric="dtw"` | Fase |
-|---|---|---|---|---|
-| `TimeSeriesKMeans` | Sí (por defecto) | Sí | Sí (k-DBA) | 1 y 2 |
-| `TimeSeriesHierarchical` | Sí (`ward`) | Sí (`ward`) | Sí (`complete`) | 1 y 2 |
-| `TimeSeriesKShape` | No tiene `metric`: usa su propia distancia (SBD) | | | 3 |
+| Clase | Qué compara | Opciones | Fase |
+|---|---|---|---|
+| `TimeSeriesKMeans` | La forma | `metric="euclidean"` (por defecto) o `"dtw"` (k-DBA) | 1 y 2 |
+| `TimeSeriesHierarchical` | La forma | `metric="euclidean"` (`ward`) o `"dtw"` (`complete`) | 1 y 2 |
+| `TimeSeriesKShape` | La forma, con la serie desplazada | Su propia distancia (SBD), sin `metric` | 3 |
+| `FeatureClusterer` (nombre provisional) | El comportamiento, resumido en características | k-means o jerárquico | 1 |
 
 | Si el usuario quiere... | Opción |
 |---|---|
-| Segmentar muchas series por su comportamiento, o un modelo por cluster | `TimeSeriesKMeans(metric="features")` |
+| Segmentar muchas series por su comportamiento, o un modelo por cluster | `FeatureClusterer` |
 | Agrupar por la forma, fecha a fecha | `TimeSeriesKMeans(metric="euclidean")` |
 | Agrupar por la forma, con desfases locales pequeños | `metric="dtw"` |
 | Ver la jerarquía y decidir después el número de grupos | `TimeSeriesHierarchical` |
@@ -55,14 +56,6 @@ características pasan a una clase propia (D8); la tabla describe el diseño sin
     tests, como referencia.
   - Sin numba: con datos completos es más lento que numpy, y con NaN gana poco (sección 8.4).
   - Falta escribir la inicialización k-means++ que admita NaN.
-- **`features`**: cada serie se resume en un vector de características, y se agrupan con
-  k-means. El vector tiene dos bloques: el perfil estacional medio y los rasgos generales
-  (fuerza de la tendencia y de la estacionalidad, autocorrelaciones de orden 1 y estacional,
-  autocorrelación de la serie diferenciada, pendiente, coeficiente de variación, proporción
-  de ceros y valor extremo). Prototipo: `scripts/feats2.py`.
-  - **Ponderación**: todas las columnas estandarizadas por igual (sección 8.5).
-  - **Perfil**: según la fecha, no según la posición. Si no, las series que acaban en días
-    distintos se agrupan mal (sección 8.6).
 - **`dtw`**: k-DBA, con funciones propias en numba. Alterna la asignación al centroide más
   cercano según DTW, con ventana, y el recálculo del centroide con DTW Barycenter Averaging.
 - **Estructura**: un bucle común y dos piezas por métrica, cómo se mide la distancia y cómo
@@ -74,9 +67,9 @@ características pasan a una clase propia (D8); la tabla describe el diseño sin
 
 ### 2.2 `TimeSeriesHierarchical`
 
-- Clustering aglomerativo con `scipy.cluster.hierarchy` sobre las características, las series
-  normalizadas o la matriz de distancias DTW, calculada en paralelo con numba.
-- **`linkage`** por defecto: `ward` con `features` y `euclidean`, y `complete` con `dtw`.
+- Clustering aglomerativo con `scipy.cluster.hierarchy` sobre las series normalizadas o la
+  matriz de distancias DTW, calculada en paralelo con numba.
+- **`linkage`** por defecto: `ward` con `euclidean` y `complete` con `dtw`.
   `ward` con `dtw` da error, porque Ward supone distancias euclídeas. `average` se admite,
   pero en las medidas junta casi todas las series en un cluster (sección 8.3).
 - **Parámetros:** `n_clusters`, `metric`, `metric_params`, `linkage`.
@@ -93,7 +86,49 @@ características pasan a una clase propia (D8); la tabla describe el diseño sin
 - **Parámetros:** `n_clusters`, `n_init`, `max_iter`, `random_state`.
 - **Atributos propios:** `cluster_centers_`, `inertia_`, `n_iter_`.
 
-### 2.4 Lo común: clase base privada
+### 2.4 `FeatureClusterer`
+
+Resume cada serie en una fila de características y agrupa las filas. Las características se
+calculan en skforecast, con numpy y sin dependencias nuevas (decidido). La lista sale de la
+revisión de la sección 6.1 y de las medidas de la 8.7, y está pendiente de confirmar (D3):
+
+| Característica | Qué mide |
+|---|---|
+| `trend_strength` | Peso de la tendencia frente al ruido, de 0 a 1 |
+| `seasonal_strength` | Peso de la estacionalidad frente al ruido, de 0 a 1 |
+| `linearity` | Sentido e intensidad de la tendencia: sube o baja |
+| `curvature` | Si la tendencia se acelera o cambia de sentido |
+| `entropy` | Lo difícil que es predecir la serie (entropía espectral), de 0 a 1 |
+| `acf_1` | Parecido de cada valor con el anterior |
+| `acf_diff1` | Lo mismo sobre los cambios entre valores consecutivos |
+| `spikiness` | Presencia de picos aislados, en logaritmo |
+| `cv2` | Variabilidad de los valores distintos de cero |
+| `zeros` | Proporción de ceros. Equivale al ADI: ADI = 1 / (1 - `zeros`) |
+| `seasonal_profile` | Perfil estacional medio: un valor por día de la semana, por hora... |
+
+- `cv2` y `zeros` son los dos ejes de la clasificación de demanda más conocida (Syntetos y
+  Boylan: suave, errática, intermitente e irregular). El coeficiente de variación total se
+  deduce de ellas, así que no se incluye.
+- **Opcionales, desactivadas**: `level`, nivel medio en logaritmo, para agrupar por volumen
+  (D6), y `trailing_zeros`, ceros seguidos al final, para detectar productos sin ventas.
+- **Descartadas**: autocorrelación estacional, `acf_10`, `stability`, `lumpiness`, curtosis,
+  asimetría y valor extremo, por repetir otras de la lista; `flat_spots` y `crossing_points`,
+  porque cambian mucho cuando faltan datos; parámetros de Holt-Winters, raíz unitaria, Hurst y
+  ARCH, porque ajustan un modelo o un test por serie y son difíciles de explicar.
+- **Cálculo**: ignora los NaN, sitúa cada dato del perfil según su fecha, estandariza todas las
+  columnas por igual y limita los valores extremos a 4 desviaciones.
+- **Agrupación**: `KMeans` de scikit-learn (la tabla no tiene NaN) o el jerárquico de scipy.
+- **Parámetros:** `n_clusters`, `seasonal_period`, `features`, `algorithm`, `n_init`,
+  `random_state`. `features=None` usa las de la tabla; si no, una lista de nombres.
+- **Atributos propios:** `features_`, la tabla con una fila por serie, y `seasonal_period_`.
+- **`predict`**: calcula las características, las escala con los valores del ajuste y asigna el
+  grupo más cercano.
+- **Límites**: una sola estacionalidad; menos de dos periodos completos da error; con
+  `seasonal_period=1` se omiten las características estacionales. Con periodos largos (52) el
+  perfil tendría más columnas que el resto y dominaría: falta medirlo.
+- **Fuera de la primera versión**: características definidas por el usuario.
+
+### 2.5 Lo común: clase base privada
 
 | Elemento | Qué hace |
 |---|---|
@@ -105,28 +140,33 @@ características pasan a una clase propia (D8); la tabla describe el diseño sin
 | Gráfico | Series y centroide de cada cluster, con matplotlib opcional |
 
 ```python
-from skforecast.clustering import TimeSeriesKMeans, TimeSeriesHierarchical
+from skforecast.clustering import (
+    FeatureClusterer, TimeSeriesHierarchical, TimeSeriesKMeans
+)
 
-clusterer = TimeSeriesKMeans(
-    n_clusters    = 6,
-    metric        = "features",
-    metric_params = {"seasonal_period": 7},
-    random_state  = 123,
+clusterer = FeatureClusterer(
+    n_clusters      = 6,
+    seasonal_period = None,      # se deduce de la frecuencia
+    features        = None,      # todas, o una lista de nombres
+    algorithm       = "kmeans",  # o "hierarchical"
+    random_state    = 123,
 )
 clusterer.fit(series_train)
 clusterer.labels_
-clusterer.predict(new_series)
+clusterer.features_
 clusterer.summary()
+clusterer.predict(new_series)
 
+TimeSeriesKMeans(n_clusters=6, metric="euclidean", random_state=123)
 TimeSeriesHierarchical(n_clusters=6, metric="dtw", metric_params={"window": 3})
 ```
 
-### 2.5 Reglas de comportamiento
+### 2.6 Reglas de comportamiento
 
 | Caso | Propuesta |
 |---|---|
-| Longitudes distintas | Se admiten con `features`, `euclidean` (alineadas por fecha) y `dtw`; con k-Shape, error claro |
-| NaN | Se admiten sin interpolar: `euclidean`, decidido; `features`, propuesto; `dtw` y k-Shape, por decidir (D4) |
+| Longitudes distintas | Se admiten con `FeatureClusterer`, `euclidean` (alineadas por fecha) y `dtw`; con k-Shape, error claro |
+| NaN | Se admiten sin interpolar: `euclidean`, decidido; `FeatureClusterer`, propuesto; `dtw` y k-Shape, por decidir (D4) |
 | Series con muy pocos datos | Aviso por debajo de un mínimo, por fijar: su grupo es poco fiable |
 | Series constantes o muy cortas, clusters de una sola serie | Aviso |
 | Normalización | z-score por serie en `euclidean`, `dtw` y k-Shape |
@@ -143,14 +183,15 @@ Frente a una única clase con `method`:
 - scikit-learn, aeon y tslearn separan por algoritmo, y skforecast separa por estrategia.
 - Añadir otro algoritmo no toca las clases existentes.
 
-Frente a una clase por combinación, serían siete clases casi iguales: la métrica es un
-parámetro, y sus ajustes van en `metric_params`. Lo que se pierde, cambiar de método con un
-texto, lo compensa la interfaz común.
+Frente a una clase por combinación, serían varias clases casi iguales: la métrica es un
+parámetro, y sus ajustes van en `metric_params`. Las características sí van aparte: no son una
+distancia, necesitan `seasonal_period` y sus centroides no son series. Lo que se pierde,
+cambiar de método con un texto, lo compensa la interfaz común.
 
 ## 4. Fases y ficheros
 
-1. **Base y métodos sin DTW**: clase base, `TimeSeriesKMeans` y `TimeSeriesHierarchical` con
-   `features` y `euclidean`.
+1. **Base y métodos sin DTW**: clase base, `FeatureClusterer`, y `TimeSeriesKMeans` y
+   `TimeSeriesHierarchical` con `euclidean`.
 2. **DTW**: distancia con ventana, matriz de distancias y DBA; `metric="dtw"` en las dos clases.
 3. **k-Shape**: `TimeSeriesKShape`. Es la más prescindible: buenos resultados en UCR, poca
    evidencia de uso.
@@ -158,12 +199,13 @@ texto, lo compensa la interfaz común.
 ```
 skforecast/clustering/
     __init__.py
-    _base.py            clase base privada
-    _kmeans.py          TimeSeriesKMeans
-    _hierarchical.py    TimeSeriesHierarchical
-    _kshape.py          TimeSeriesKShape
-    _features.py        cálculo de las características
-    _distances.py       DTW y DBA en numba
+    _base.py               clase base privada
+    _kmeans.py             TimeSeriesKMeans
+    _hierarchical.py       TimeSeriesHierarchical
+    _kshape.py             TimeSeriesKShape
+    _feature_clusterer.py  FeatureClusterer
+    _features.py           cálculo de las características
+    _distances.py          DTW y DBA en numba
     tests/
 ```
 
@@ -172,21 +214,21 @@ hace `_lazy_njit` en `preprocessing`.
 
 Cada fase incluye tests, docstrings, página de API, guía de usuario, fuentes de contexto
 (`tools/ai/llms-base.txt` y skills) y nota de versión. Los tests numéricos comparan
-el k-means propio con scikit-learn, DTW y k-DBA con aeon, y k-Shape con el código de sus autores (VLDB 2025 señala errores en el de
-tslearn), con valores de referencia guardados para no añadir dependencias.
+el k-means propio con scikit-learn, DTW y k-DBA con aeon, y k-Shape con el código de sus
+autores (VLDB 2025 señala errores en el de tslearn), con valores de referencia guardados para no añadir dependencias.
 
 ## 5. Decisiones abiertas (D-CLUSTERING)
 
 | Nº | Pregunta | Propuesta |
 |---|---|---|
 | D1 | Una clase por algoritmo o una única clase | Una por algoritmo, con los nombres de la sección 2. `TimeSeriesKMeans` coincide con el de tslearn y aeon |
-| D2 | Valor por defecto de `metric` | Depende de D8: si las características van en su propia clase, `"euclidean"`, como en tslearn; si no, `"features"`, lo mejor en M4. En M5 ningún clustering mejora al modelo global (sección 8.5) |
-| D3 | Qué características y de dónde sale el periodo estacional | Las del prototipo, estandarizadas por igual. `seasonal_period` opcional: si no se indica, se deduce de la frecuencia (diaria 7, horaria 24, mensual 12) y se guarda en `seasonal_period_`; si no se puede, error claro |
-| D4 | Tratamiento de los NaN | **Decidido para `euclidean`** (2026-12-29): k-means propio en numpy que los ignora. En `features`, propuesta: ignorarlos en el cálculo. En `dtw`, propuesta: recortar inicios y finales; los huecos intermedios, sin propuesta. k-Shape, sin propuesta |
+| D2 | Valor por defecto de `metric` | `"euclidean"`, como en tslearn, al ir las características en su propia clase (D8) |
+| D3 | Qué características y de dónde sale el periodo estacional | **Decidido** (2026-12-29): se calculan en skforecast, sin otra librería. Propuesta: la lista de la sección 2.4. `seasonal_period` opcional: si no se indica, se deduce de la frecuencia (diaria 7, horaria 24, mensual 12) y se guarda en `seasonal_period_`; si no se puede, error claro |
+| D4 | Tratamiento de los NaN | **Decidido para `euclidean`** (2026-12-29): k-means propio en numpy que los ignora. En `FeatureClusterer`, propuesta: ignorarlos en el cálculo. En `dtw`, propuesta: recortar inicios y finales; los huecos intermedios, sin propuesta. k-Shape, sin propuesta |
 | D5 | Si k-Shape entra en la primera versión | Sí, en último lugar (fase 3) |
-| D6 | Si se puede desactivar la normalización, para agrupar por volumen | No: casi todas las series acaban en un grupo (hasta 182 de 200 en M5). En su lugar, el nivel medio en logaritmo como característica opcional |
+| D6 | Si se puede desactivar la normalización, para agrupar por volumen | No: casi todas las series acaban en un grupo (hasta 182 de 200 en M5). En su lugar, `level` como característica opcional de `FeatureClusterer` |
 | D7 | Si el módulo sale como experimental | Sí, en su primera versión |
-| D8 | Si las características van en una clase propia (`FeatureClusterer`, nombre provisional), con k-means o jerárquico, y las otras clases se quedan solo con distancias | Sí: no son una distancia, `seasonal_period` solo hace falta ahí y los centroides de `TimeSeriesKMeans` serían siempre series. En contra: una clase más y la opción con mejor resultado en M4 queda menos a la vista |
+| D8 | Si las características van en una clase propia | **Decidido** (2026-12-29): sí. Falta fijar el nombre (`FeatureClusterer`, provisional) |
 | D9 | Si `TimeSeriesHierarchical` acepta `metric="precomputed"`, con una matriz de distancias del usuario | Sí: scipy ya trabaja así y cuesta poco |
 
 ## 6. Bibliografía
@@ -220,6 +262,60 @@ resumen o extractos de búsqueda. No hay un ganador único: depende de cómo se 
 - Demanda de bicicletas Divvy (resumen), <https://arxiv.org/pdf/2509.08214>: un LightGBM
   global con identificador de estación gana a los modelos por cluster en casi todos los
   escenarios.
+
+### 6.1 Qué características se usan
+
+Leído el código de las cinco librerías (versiones de PyPI a 2026-12-29) y las tablas de
+características de los artículos marcados con (R).
+
+**Librerías:**
+
+| Librería | Qué calcula | Por qué no usarla |
+|---|---|---|
+| tsfresh 0.22.0 | 85 funciones en su módulo de cálculo, entre públicas y auxiliares. Su modo mínimo son 10 estadísticos básicos | Añade statsmodels, stumpy, pywavelets y otras; difícil de interpretar |
+| tsfeatures 0.4.5 (Nixtla) | Las de Hyndman: tendencia, estacionalidad, entropía, autocorrelaciones... | Sin versión nueva desde 2023; depende de arch, antropy y supersmoother |
+| pycatch22 1.0.2 | 22, elegidas para clasificar series | Licencia GPLv3; skforecast es BSD-3 |
+| tsfel 0.3.0 | 67, orientadas a sensores: audio, espectro, wavelets | Añade statsmodels y PyWavelets |
+| Kats 0.2.0 (Meta) | Las de Hyndman, más detectores de cambios | Solo como referencia |
+
+**Artículos:**
+
+- Wang, Smith y Hyndman, 2006 (resumen), <https://doi.org/10.1007/s10618-005-0039-x>: origen
+  del clustering por características. Nueve: tendencia, estacionalidad, periodicidad,
+  correlación serial, asimetría, curtosis, no linealidad, autosimilitud y caos.
+- Bandara et al. (R), <https://arxiv.org/pdf/1710.03222>: 18 características para entrenar un
+  modelo por grupo.
+- Godahewa et al. (R), <https://arxiv.org/pdf/2012.15059>: 15, casi las mismas, para k-means.
+- GRATIS (R), <https://arxiv.org/pdf/1903.02787>: 26 grupos de características.
+- FFORMPP (R), <https://arxiv.org/pdf/1908.11500>: 37, para elegir modelo de predicción.
+- Li et al. (R), <https://arxiv.org/pdf/2204.08283>: nueve para demanda intermitente. Las más
+  importantes son las de demanda reciente, como los ceros finales.
+- Theodorou et al. (R), <https://arxiv.org/pdf/2103.02941>: de 836 características de tsfresh y
+  tsfeatures (calculadas por día, semana y mes), 42 bastan para describir las series de M5.
+- Marco para inventario de tiendas (R), <https://arxiv.org/pdf/2207.13923>: k-means con
+  tendencia, estacionalidad, variabilidad e intermitencia, entre otras.
+- Henderson y Fulcher (R), <https://arxiv.org/pdf/2110.10914>: mucha redundancia dentro de las
+  librerías grandes; en tsfel, cuatro componentes explican el 90 % de la varianza de 390
+  características.
+
+**Cuántas fuentes incluyen cada una**, de 12: las cinco librerías y los siete artículos que dan
+una lista (todos menos Theodorou y Henderson). Muchas vienen del mismo grupo (Hyndman), así que
+no son votos independientes.
+
+| Característica | Fuentes |
+|---|---|
+| Autocorrelación de orden 1 o equivalente | 10 |
+| Fuerza de la tendencia, linealidad o pendiente, entropía espectral | 8 cada una |
+| Fuerza de la estacionalidad | 7 |
+| `spikiness` | 6 |
+| `curvature` | 5 |
+| Autocorrelación de la serie diferenciada, proporción de ceros o intermitencia | 4 cada una |
+| Coeficiente de variación | 3 |
+
+**Uso en GitHub** (ficheros Python que devuelve la búsqueda de código, orientativo): "ADI CV2
+intermittent lumpy", 746; "tsfresh MinimalFCParameters", 562; "tsfresh KMeans", 105;
+"seasonal_strength trend_strength kmeans", 64; "tsfel KMeans", 26; "pycatch22 KMeans", 11. Por
+eso entran `cv2` y `zeros`, poco citadas en los artículos generales.
 
 ## 7. Demanda
 
@@ -345,6 +441,37 @@ series de 600 observaciones, k=6):
 - Estabilidad entre semillas (ARI medio) con 1, 3 y 10 inicializaciones: 0,82, 0,90 y 1,00
   con `features`; 0,87, 0,97 y 0,99 con `euclidean`. Propuesta: `n_init=10`.
 
+### 8.7 Elección de las características
+
+23 candidatas en numpy, ignorando NaN (`scripts/feats3.py`).
+
+- **Coste**: 2.500 series de 1.000 observaciones, unos 1,7 s las 23, con un núcleo. No sirve
+  para descartar ninguna.
+- **Redundancia** (Spearman medio en valor absoluto, M4, BDG2 y M5): ceros y ADI, 1,00; valor
+  extremo y curtosis, 0,90; autocorrelación estacional y entropía, 0,89; `lumpiness` y
+  `spikiness`, 0,85. Dentro de la lista elegida queda un par alto: `acf_1` y `trend_strength`,
+  0,87.
+- **Sensibilidad a los NaN** (Spearman entre la serie completa y la incompleta): `flat_spots`
+  baja a -0,01 y 0,05 cuando las series empiezan más tarde, y `crossing_points` a 0,52 con un
+  20 % de NaN sueltos. `linearity` y `curvature` también cambian si falta el inicio (0,40 a
+  0,84), porque describen otro periodo.
+
+Cambio del MASE medio, mismo método que la sección 8.5:
+
+| Lista | M4 horario | BDG2 | M5 |
+|---|---|---|---|
+| Elegida: 10 y el perfil | -43,8 / -45,3 % | -3,2 / -4,2 % | -0,1 / -0,4 % |
+| Prototipo anterior: 9 y el perfil | -44,5 / -43,2 % | -1,8 / -4,3 % | +0,4 / +1,4 % |
+| Las 22 candidatas (sin ADI) y el perfil | -44,2 / -45,3 % | -2,8 / -3,3 % | +0,6 / +1,8 % |
+| 10 de la bibliografía, sin perfil | -44,7 / -46,4 % | -1,2 / -3,4 % | +2,5 / +0,2 % |
+
+- La lista elegida iguala o mejora un poco a las demás, pero las diferencias son pequeñas y
+  están cerca del ruido entre semillas. No demuestra que sea la mejor posible.
+- Más características no ayudan: las 22 no superan a las 10.
+- El perfil no es imprescindible para predecir. Se mantiene porque distingue, por ejemplo, un
+  pico en viernes de uno en domingo, algo que las demás no ven, y porque hace los grupos
+  fáciles de explicar.
+
 ## 9. Scripts
 
 Se ejecutan desde `scripts/`. `data.py` va primero: descarga los datos y crea ficheros `.pkl`
@@ -360,3 +487,5 @@ en esa carpeta, que no hay que subir al repositorio.
 | `kmeans_nan.py` | Sección 8.4 y prototipo del k-means propio |
 | `fc4.py` | Sección 8.5: `python fc4.py <m4, bdg o m5> <semilla>` |
 | `nan_ari.py` | Sección 8.6 |
+| `feats3.py`, `cand.py`, `nanfeat.py` | Sección 8.7: candidatas, coste (`cand.py time`), redundancia (`cand.py corr`) y sensibilidad a los NaN |
+| `fc5.py` | Tabla 8.7: `python fc5.py <m4, bdg o m5> <semilla>` |
