@@ -9,3 +9,8 @@ w=d.pivot(index="t",columns="building_id",values="meter_reading").asfreq("D"); p
 w.to_pickle("bdg_raw.pkl")
 m=d.groupby("building_id")[["primaryspaceusage","site_id"]].first(); m.to_pickle("bdg_meta.pkl")
 print(w.isna().mean().describe(), (w==0).mean().describe(), m.primaryspaceusage.value_counts().head(8))
+import numpy as np
+d=fetch_dataset("m5",verbose=False); ids=np.random.default_rng(0).choice(d["id"].unique(),1500,replace=False)
+d=d.loc[d["id"].isin(ids),["id","sales","sell_price"]]; d["sales"]=d["sales"].astype(float).where(d["sell_price"].notna())
+w=d.reset_index().astype({"id":str}).pivot(index="datetime",columns="id",values="sales").asfreq("D")
+w.loc[:,w.iloc[-600:].notna().all()].to_pickle("m5.pkl")

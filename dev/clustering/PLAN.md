@@ -4,7 +4,8 @@ Fila del roadmap: **FEAT-clustering**. Decisiones abiertas: **D-CLUSTERING** (se
 
 **Estado:** plan escrito el 2026-12-29 sobre `0.29.x` (`21e9f6c`), sin implementar. No hay
 código en el paquete. Esta carpeta contiene el plan, los prototipos y los scripts de medida.
-El objetivo lo ha fijado Joaquín; el diseño y las fases son una propuesta por valorar.
+El objetivo lo ha fijado Joaquín; el diseño y las fases son una propuesta por valorar, salvo
+lo que la sección 5 marca como decidido.
 
 ## 1. Objetivo
 
@@ -21,11 +22,13 @@ De ahí salen tres criterios:
   sin dependencias nuevas (numpy, scipy, scikit-learn y numba ya son obligatorias).
 
 **Fuera de alcance:** k-medoids, MSM y TWE, DBSCAN, deep learning, la cota LB_Keogh (ahorra
-poco, sección 8.3) y entrenar automáticamente un forecaster por cluster.
+poco, sección 8.3), `MiniBatchKMeans` (no admite NaN y solo compensa con decenas de miles de
+series) y entrenar automáticamente un forecaster por cluster.
 
 ## 2. Implementaciones propuestas
 
-Tres clases públicas, una por algoritmo, en `skforecast.clustering`:
+Tres clases públicas, una por algoritmo, en `skforecast.clustering`. Está abierto si las
+características pasan a una clase propia (D8); la tabla describe el diseño sin separarlas:
 
 | Clase | `metric="features"` | `metric="euclidean"` | `metric="dtw"` | Fase |
 |---|---|---|---|---|
@@ -43,14 +46,28 @@ Tres clases públicas, una por algoritmo, en `skforecast.clustering`:
 
 ### 2.1 `TimeSeriesKMeans`
 
-- **`features`**: cada serie se resume en un vector de características estandarizadas y se
-  aplica el `KMeans` de scikit-learn. Las del prototipo (`scripts/feats.py`) son el perfil
-  estacional medio, la fuerza de la tendencia y de la estacionalidad, las autocorrelaciones
-  de orden 1 y estacional, la autocorrelación de la serie diferenciada, la pendiente, el
-  coeficiente de variación, la proporción de ceros y el valor extremo.
-- **`euclidean`**: `KMeans` de scikit-learn sobre las series normalizadas, punto a punto.
+- **`euclidean`** (decidido): k-means propio en numpy, el mismo código con y sin NaN. Alinea
+  las series por fecha, aplica z-score a cada una y agrupa instante a instante.
+  - **Distancia**: usa solo las fechas en las que la serie tiene dato.
+  - **Centroide**: en cada fecha, la media de las series del grupo que tienen dato.
+  - No elimina series ni fechas y no rellena nada. Sin NaN, y con los mismos centroides
+    iniciales, da el mismo resultado que el `KMeans` de scikit-learn, que queda solo en los
+    tests, como referencia.
+  - Sin numba: con datos completos es más lento que numpy, y con NaN gana poco (sección 8.4).
+  - Falta escribir la inicialización k-means++ que admita NaN.
+- **`features`**: cada serie se resume en un vector de características, y se agrupan con
+  k-means. El vector tiene dos bloques: el perfil estacional medio y los rasgos generales
+  (fuerza de la tendencia y de la estacionalidad, autocorrelaciones de orden 1 y estacional,
+  autocorrelación de la serie diferenciada, pendiente, coeficiente de variación, proporción
+  de ceros y valor extremo). Prototipo: `scripts/feats2.py`.
+  - **Ponderación**: todas las columnas estandarizadas por igual (sección 8.5).
+  - **Perfil**: según la fecha, no según la posición. Si no, las series que acaban en días
+    distintos se agrupan mal (sección 8.6).
 - **`dtw`**: k-DBA, con funciones propias en numba. Alterna la asignación al centroide más
   cercano según DTW, con ventana, y el recálculo del centroide con DTW Barycenter Averaging.
+- **Estructura**: un bucle común y dos piezas por métrica, cómo se mide la distancia y cómo
+  se calcula el centroide. Una matriz de distancias entre series no sirve para k-means, porque
+  no dice cómo calcular el centroide; esa opción encaja en el jerárquico (D9).
 - **Parámetros:** `n_clusters`, `metric`, `metric_params`, `n_init`, `max_iter`,
   `random_state`.
 - **Atributos propios:** `cluster_centers_`, `inertia_`, `n_iter_`.
@@ -108,8 +125,9 @@ TimeSeriesHierarchical(n_clusters=6, metric="dtw", metric_params={"window": 3})
 
 | Caso | Propuesta |
 |---|---|
-| Longitudes distintas | Se admiten con `features` y `dtw`; con `euclidean` y k-Shape, error claro |
-| NaN | Se resuelven en la primera versión; falta elegir cómo (D4) |
+| Longitudes distintas | Se admiten con `features`, `euclidean` (alineadas por fecha) y `dtw`; con k-Shape, error claro |
+| NaN | Se admiten sin interpolar: `euclidean`, decidido; `features`, propuesto; `dtw` y k-Shape, por decidir (D4) |
+| Series con muy pocos datos | Aviso por debajo de un mínimo, por fijar: su grupo es poco fiable |
 | Series constantes o muy cortas, clusters de una sola serie | Aviso |
 | Normalización | z-score por serie en `euclidean`, `dtw` y k-Shape |
 | Ventana de DTW | En observaciones, no en porcentaje: el 5 % de un año diario son 18 días |
@@ -153,8 +171,8 @@ Importar `skforecast.clustering` no debe importar numba: se compila en el primer
 hace `_lazy_njit` en `preprocessing`.
 
 Cada fase incluye tests, docstrings, página de API, guía de usuario, fuentes de contexto
-(`tools/ai/llms-base.txt` y skills) y nota de versión. Los tests numéricos comparan DTW y
-k-DBA con aeon, y k-Shape con el código de sus autores (VLDB 2025 señala errores en el de
+(`tools/ai/llms-base.txt` y skills) y nota de versión. Los tests numéricos comparan
+el k-means propio con scikit-learn, DTW y k-DBA con aeon, y k-Shape con el código de sus autores (VLDB 2025 señala errores en el de
 tslearn), con valores de referencia guardados para no añadir dependencias.
 
 ## 5. Decisiones abiertas (D-CLUSTERING)
@@ -162,12 +180,14 @@ tslearn), con valores de referencia guardados para no añadir dependencias.
 | Nº | Pregunta | Propuesta |
 |---|---|---|
 | D1 | Una clase por algoritmo o una única clase | Una por algoritmo, con los nombres de la sección 2. `TimeSeriesKMeans` coincide con el de tslearn y aeon |
-| D2 | Valor por defecto de `metric` | `"features"`: es lo mejor en las medidas de forecasting. En contra: en UCR, catch22 queda por detrás de k-means euclídeo. Falta medirlo con demanda intermitente (M5) y datos mensuales |
-| D3 | Qué características y de dónde sale el periodo estacional | Partir de las del prototipo; el periodo, explícito en `metric_params` |
-| D4 | Tratamiento de los NaN | Sin propuesta: hay que estudiarlo por métrica |
+| D2 | Valor por defecto de `metric` | Depende de D8: si las características van en su propia clase, `"euclidean"`, como en tslearn; si no, `"features"`, lo mejor en M4. En M5 ningún clustering mejora al modelo global (sección 8.5) |
+| D3 | Qué características y de dónde sale el periodo estacional | Las del prototipo, estandarizadas por igual. `seasonal_period` opcional: si no se indica, se deduce de la frecuencia (diaria 7, horaria 24, mensual 12) y se guarda en `seasonal_period_`; si no se puede, error claro |
+| D4 | Tratamiento de los NaN | **Decidido para `euclidean`** (2026-12-29): k-means propio en numpy que los ignora. En `features`, propuesta: ignorarlos en el cálculo. En `dtw`, propuesta: recortar inicios y finales; los huecos intermedios, sin propuesta. k-Shape, sin propuesta |
 | D5 | Si k-Shape entra en la primera versión | Sí, en último lugar (fase 3) |
-| D6 | Si se puede desactivar la normalización, para agrupar por volumen | Sin propuesta |
+| D6 | Si se puede desactivar la normalización, para agrupar por volumen | No: casi todas las series acaban en un grupo (hasta 182 de 200 en M5). En su lugar, el nivel medio en logaritmo como característica opcional |
 | D7 | Si el módulo sale como experimental | Sí, en su primera versión |
+| D8 | Si las características van en una clase propia (`FeatureClusterer`, nombre provisional), con k-means o jerárquico, y las otras clases se quedan solo con distancias | Sí: no son una distancia, `seasonal_period` solo hace falta ahí y los centroides de `TimeSeriesKMeans` serían siempre series. En contra: una clase más y la opción con mejor resultado en M4 queda menos a la vista |
+| D9 | Si `TimeSeriesHierarchical` acepta `metric="precomputed"`, con una matriz de distancias del usuario | Sí: scipy ya trabaja así y cuesta poco |
 
 ## 6. Bibliografía
 
@@ -268,6 +288,63 @@ usuario tiene que avisarlo.
 - 600 edificios en 4 clusters con DTW: `average` da 591, 6, 2 y 1; `complete`, 316, 168, 59
   y 57.
 
+### 8.4 k-means que ignora los NaN: numpy, numba y scikit-learn
+
+Series sintéticas de 1.000 observaciones, 8 clusters, una inicialización con los mismos
+centroides de partida, mediana de 5 repeticiones. Los NaN son alrededor del 30 %: inicios
+distintos y un 5 % de valores sueltos.
+
+| Series | Datos | scikit-learn | numpy | numba |
+|---|---|---|---|---|
+| 500 | Completos | 0,010 s | 0,008 s | 0,012 s |
+| 3.000 | Completos | 0,098 s | 0,129 s | 0,156 s |
+| 10.000 | Completos | 0,199 s | 0,322 s | 0,494 s |
+| 500 | Con NaN | No admite | 0,016 s | 0,011 s |
+| 3.000 | Con NaN | No admite | 0,131 s | 0,105 s |
+| 10.000 | Con NaN | No admite | 1,699 s | 1,537 s |
+
+- Con datos completos, los tres dan los mismos grupos y centroides (diferencias de 1e-15).
+- La primera llamada con numba tarda 1,9 s más, por la compilación.
+- Las filas con y sin NaN no son comparables entre sí: cambia el número de iteraciones (84
+  frente a 28 con 10.000 series).
+- No incluye elegir los centroides iniciales. Con 10 inicializaciones, unas 10 veces más.
+
+### 8.5 Qué características y con qué peso
+
+Mismo método que la sección 8.1 (cambio del MASE medio, dos muestras de 200 series, k=6), pero
+cada valor es la media de 3 semillas de k-means.
+
+| Partición | M4 horario | BDG2 | M5 |
+|---|---|---|---|
+| Dos bloques, columnas por igual | -44,5 / -43,5 % | -2,4 / -2,8 % | +1,2 / +1,4 % |
+| Dos bloques, pesos a mano | -43,6 / -42,7 % | -2,3 / -3,0 % | +1,3 / +1,1 % |
+| Solo rasgos generales | -18,4 / -19,1 % | -4,5 / -3,2 % | +0,1 / +1,3 % |
+| Solo perfil estacional | -29,8 / -30,9 % | -0,9 / -5,4 % | +1,7 / +0,7 % |
+| KMeans euclídeo | -35,3 % / sin medir | -0,5 / -2,7 % | +0,7 / +1,7 % |
+| Series sin normalizar | sin medir | +2,2 / -2,6 % | +0,8 / +0,1 % |
+| Grupos aleatorios | sin medir | -0,4 % / sin medir | +1,1 % / sin medir |
+
+"Sin medir": las pruebas se pararon antes de terminar. En M5 (demanda intermitente, 65 % de
+ceros en la serie mediana) ningún clustering mejora al modelo global.
+
+### 8.6 NaN y fechas de fin distintas
+
+ARI entre los grupos con datos completos y los obtenidos al quitar datos, en M4 horario (414
+series de 600 observaciones, k=6):
+
+| Caso | `features` ignorando | `features` interpolando | `euclidean` ignorando | `euclidean` interpolando |
+|---|---|---|---|---|
+| 20 % de NaN sueltos | 0,97 | 0,98 | 0,98 | 0,99 |
+| Hueco de 180 observaciones | 0,97 | 0,98 | 0,97 | 0,39 |
+| Inicio distinto, hasta el 50 % | 0,97 | 0,58 | 0,94 | 0,29 |
+
+- En BDG2 solo se midieron NaN sueltos y huecos de 60
+  observaciones, sin diferencia clara entre los métodos.
+- Series que acaban en fechas distintas, con `features`: 0,24 con el perfil por posición y
+  0,98 con el perfil por fecha.
+- Estabilidad entre semillas (ARI medio) con 1, 3 y 10 inicializaciones: 0,82, 0,90 y 1,00
+  con `features`; 0,87, 0,97 y 0,99 con `euclidean`. Propuesta: `n_init=10`.
+
 ## 9. Scripts
 
 Se ejecutan desde `scripts/`. `data.py` va primero: descarga los datos y crea ficheros `.pkl`
@@ -275,8 +352,11 @@ en esa carpeta, que no hay que subir al repositorio.
 
 | Script | Qué mide |
 |---|---|
-| `dtw.py`, `kshape.py`, `feats.py` | Prototipos que usan los demás |
+| `dtw.py`, `kshape.py`, `feats.py`, `feats2.py` | Prototipos que usan los demás. `feats2.py` admite NaN y sustituye a `feats.py` |
 | `fc.py`, `fc3.py` | Tabla 8.1: `python fc.py <store, bdg o m4> <semilla>` |
 | `fc2.py` | Valores de k, exógenas y modelos locales: añade `k`, `alt` o `local` |
 | `synth.py`, `synth2.py` | Tabla 8.2 |
 | `timing.py`, `lb.py`, `cold.py`, `nopar.py` | Sección 8.3 |
+| `kmeans_nan.py` | Sección 8.4 y prototipo del k-means propio |
+| `fc4.py` | Sección 8.5: `python fc4.py <m4, bdg o m5> <semilla>` |
+| `nan_ari.py` | Sección 8.6 |
