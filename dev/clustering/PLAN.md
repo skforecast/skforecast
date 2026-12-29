@@ -101,7 +101,7 @@ sus características (separación decidida, D8). El diseño de las dos está cer
 
 ### 2.2 `TimeSeriesFeatureClusterer`
 
-**Diseño cerrado** (2026-12-29): decisiones D3, D4, D8, D10, D11 y D12.
+**Diseño cerrado** (2026-12-29): decisiones D3, D4, D8, D10, D11, D12 y D16.
 
 Resume cada serie en una fila de características y agrupa las filas. Las características se
 calculan en skforecast, con numpy y sin dependencias nuevas. La lista está decidida (D3) y sale
@@ -182,7 +182,8 @@ de la revisión de la sección 6.1 y de las medidas de la 8.7.
   (diaria 7, horaria 24, mensual 12). Si no se puede deducir, error claro que pide indicarlo.
 - **Parámetros:** `n_clusters`, `estimator`, `seasonal_period`, `features`,
   `dropna_from_features`, `random_state`.
-  `features=None` usa las activas por defecto; si no, una lista de nombres.
+  `features=None` usa las activas por defecto; si no, una lista de nombres. `fit` y `predict`
+  admiten además `extra_features` (D16).
 - **Atributos propios:** `features_`, la tabla con una fila por serie, `estimator_` y
   `seasonal_period_`.
 - **`predict`**: calcula las características, las escala con los valores del ajuste y llama al
@@ -190,7 +191,62 @@ de la revisión de la sección 6.1 y de las medidas de la 8.7.
   ajustan con normalidad, pero `predict` da un error que lo explica.
 - **Límites**: una sola estacionalidad. Con `seasonal_period=1` se omiten las columnas
   estacionales, no quedan en NaN.
-- **Fuera de la primera versión**: características definidas por el usuario.
+- **Fuera de la primera versión**: pasar funciones propias en `features`. Una tabla ya calculada
+  cubre ese uso y el de librerías como tsfresh, que calculan todas las características a la vez.
+
+#### Características del usuario: `extra_features`
+
+Decidido (D16). `fit(series, extra_features=None)` y `predict(series, extra_features=None)`
+admiten una tabla ya calculada, con una fila por serie y una columna por característica. Sirve para
+usar otras librerías, como tsfresh, y para añadir datos que no salen de la serie, como la
+superficie de una tienda. Va en `fit` y no en el constructor porque depende de las series.
+
+**Se añaden** a las que calcula skforecast, y `features` controla cuáles de estas entran:
+
+| Qué se quiere | Cómo |
+|---|---|
+| Solo las de skforecast | `fit(series)` |
+| Las 11 por defecto más las propias | `fit(series, extra_features=extra)` |
+| Algunas de skforecast más las propias | `features=["trend_strength", "acf_1"]` y `extra_features=extra` |
+| Solo las propias | `features=[]` y `extra_features=extra` |
+
+```python
+extra = tsfresh.extract_features(
+    series_long, column_id="series_id", column_sort="datetime", column_value="value",
+    default_fc_parameters=my_features,
+)
+clusterer = TimeSeriesFeatureClusterer(n_clusters=6, features=[])
+clusterer.fit(series, extra_features=extra)
+```
+
+**Reglas:**
+
+- `DataFrame` de pandas con los nombres de las series en el índice, sin repetir. Si falta alguna
+  serie, error que dice cuáles. Se ordena por nombre de serie, no por posición.
+- Solo columnas numéricas, sin valores infinitos y sin nombres repetidos con los de skforecast. Si
+  no, error que dice qué columnas.
+- Se estandarizan, se limitan a 4 desviaciones y aparecen en `features_` como las demás. No se les
+  aplica el logaritmo.
+- Los NaN siguen los pasos 4 a 6 del apartado siguiente; el valor fijo del paso 2 es solo para las de
+  skforecast. Una columna con NaN en todas las series dejaría fuera a todas: error que dice cuál es.
+- `predict` pide las mismas columnas que `fit`, porque skforecast no sabe recalcularlas. Si faltan,
+  error claro.
+- `features=[]` sin `extra_features` da error. Con `features=[]` no hace falta `seasonal_period`.
+- `series` sigue siendo obligatorio: lo usan `labels_` y `summary()`.
+- Para el peso del perfil (D11), cuentan como las demás características.
+
+**La documentación avisa de que:**
+
+- `extra_features` se suma a las de skforecast; para sustituirlas hace falta `features=[]`. Lleva
+  un ejemplo, y `features_` muestra las columnas usadas.
+- Cada columna cuenta igual, sin límite: con cientos de columnas de tsfresh, las de skforecast casi
+  no influyen. Conviene elegir pocas.
+- tsfresh no normaliza las series: características como la media o la suma agrupan por volumen.
+
+tsfresh no pasa a ser dependencia, ni siquiera opcional. Comprobado con tsfresh 0.22.0, 8 series
+sintéticas de 200 observaciones: la tabla que devuelve tiene el formato que pide `extra_features`
+(series en el índice, columnas numéricas). Con todas sus características son 785 columnas, y una de
+ellas es NaN en todas las series, el caso que da error.
 
 #### Tratamiento de los NaN en `TimeSeriesFeatureClusterer`
 
@@ -419,6 +475,7 @@ para no añadir dependencias.
 | D13 | Ventana de DTW por defecto | **Decidido** (2026-12-29): `window=7`, en observaciones; `None` la quita (secciones 6.3 y 8.11) |
 | D14 | Cómo comparar con `dtw` series de distinta longitud | **Decidido** (2026-12-29): cada serie con el tramo del centroide de sus mismas fechas. Ampliar o inclinar la ventana, como otras librerías, cambia muchas series de grupo (sección 8.12) |
 | D15 | Si `TimeSeriesHierarchical` entra en la primera versión | **Decidido** (2026-12-29): no. Queda como posible ampliación; mientras, `AgglomerativeClustering` se usa con `estimator` (sección 2.5) |
+| D16 | Si `TimeSeriesFeatureClusterer` acepta características ya calculadas por el usuario | **Decidido** (2026-12-29): sí, con `extra_features` en `fit` y `predict`. Se añaden a las de skforecast; con `features=[]` se usan solo las del usuario (sección 2.2) |
 
 ## 6. Bibliografía
 
