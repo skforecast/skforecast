@@ -101,7 +101,7 @@ Los documentos borrados se leen con `git show <commit>:<ruta>`.
 | `ets_freeze_params/` | Scripts de la batería de Ets del 2026-12-01 (`0.28.x` frente al arreglo de Javier, `5f020a070`) y cómo repetirla; los resultados, en el detalle de BUG-ets-freeze-params | Se cierre BUG-ets-freeze-params |
 | `html_repr_review/` | Scripts de la revisión de la vista HTML de los forecasters frente a la de scikit-learn (2026-12-10): los HTML comparados, el prototipo con el diagrama de scikit-learn y las capturas; cómo repetirla, en su `README.md` | Se cierre FE-html-repr |
 | `release_upgrade_test/` | Scripts de la prueba a mano del 2026-12-17: forecasters guardados con la 0.27.0 y cargados con la 0.28.0.dev7 de TestPyPI, cómo repetirla y su resultado, en su `README.md`; punto de partida de TEST-release-upgrade-load | Se cierre TEST-release-upgrade-load |
-| `clustering/` | Plan del módulo de clustering de series temporales (FEAT-clustering): objetivo, implementaciones propuestas, bibliografía, demanda y medidas (2026-12-29), con los prototipos y los scripts en `scripts/` | Se implemente o se descarte FEAT-clustering |
+| `clustering/` | Plan del módulo de clustering de series temporales (FEAT-clustering): objetivo, diseño, decisiones, bibliografía, demanda y medidas (2026-12-29), con los prototipos y los scripts en `scripts/` | Se implemente o se descarte FEAT-clustering |
 
 ---
 

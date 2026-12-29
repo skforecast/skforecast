@@ -335,7 +335,7 @@ fila de las tablas anteriores.
 
 | Elemento | Qué hace |
 |---|---|
-| `fit(series)` | Valida con `check_preprocess_series`, normaliza, agrupa y guarda `labels_` |
+| `fit(series)` | Valida con `check_preprocess_series`, normaliza, agrupa y guarda `labels_`. `TimeSeriesFeatureClusterer` admite además `extra_features` (D16) |
 | `predict(series)` | Asigna series nuevas a los clusters ya calculados |
 | `labels_` | Serie de pandas: nombre de la serie y su cluster |
 | `summary()` | Tamaño y rasgos de cada cluster. Incluye siempre media, mediana, desviación típica, mínimo y máximo en las unidades originales, aunque no se usen para agrupar |
@@ -352,7 +352,7 @@ from skforecast.clustering import (
 clusterer = TimeSeriesFeatureClusterer(
     n_clusters      = 6,
     seasonal_period = None,      # se deduce de la frecuencia
-    features        = None,      # todas, o una lista de nombres
+    features        = None,      # las 11 por defecto, o una lista de nombres
     random_state    = 123,
 )  # dropna_from_features=True por defecto
 clusterer.fit(series_train)
@@ -370,7 +370,7 @@ TimeSeriesKMeans(n_clusters=6, metric="dtw", metric_params={"window": 14})
 
 ### 2.4 Reglas de comportamiento
 
-| Caso | Propuesta |
+| Caso | Regla |
 |---|---|
 | Longitudes distintas | Se admiten con `TimeSeriesFeatureClusterer`, `euclidean` (alineadas por fecha) y `dtw` (en las mismas fechas, D14) |
 | NaN | `euclidean` y `TimeSeriesFeatureClusterer`: se ignoran, sin interpolar. `dtw`: se recortan los extremos y se interpolan los huecos cortos (D4) |
