@@ -104,7 +104,7 @@ de la revisión de la sección 6.1 y de las medidas de la 8.7.
 | `entropy` | Lo difícil que es predecir la serie (entropía espectral), de 0 a 1 |
 | `acf_1` | Parecido de cada valor con el anterior |
 | `acf_diff1` | Lo mismo sobre los cambios entre valores consecutivos |
-| `spikiness` | Presencia de picos aislados, en logaritmo |
+| `spikiness` | Presencia de picos aislados. 0 es sin picos |
 | `cv2` | Variabilidad de los valores distintos de cero |
 | `zeros` | Proporción de ceros. Equivale al ADI: ADI = 1 / (1 - `zeros`) |
 | `seasonal_profile` | Perfil estacional medio: un valor por día de la semana, por hora... |
@@ -124,8 +124,10 @@ de la revisión de la sección 6.1 y de las medidas de la 8.7.
   de la escala y miden sobre todo volumen. Activas por defecto, los grupos reflejarían el
   tamaño de las series. La documentación avisa de que, para agrupar por tamaño, suele bastar
   con `mean`.
-- **Escala de las estadísticas básicas**: `features_` muestra los valores reales. Al agrupar se
-  usa su logaritmo (con signo, para admitir valores negativos).
+- **Escala**: `features_` muestra los valores reales. En las estadísticas básicas y en
+  `spikiness`, al agrupar se usa el logaritmo (con signo en las estadísticas básicas, para
+  admitir valores negativos). En `spikiness`, el logaritmo de 0 no existe: propuesta, usar en su
+  lugar el menor valor positivo del ajuste.
 - `cv2` y `zeros` son los dos ejes de la clasificación de demanda más conocida (Syntetos y
   Boylan: suave, errática, intermitente e irregular). El coeficiente de variación total se
   deduce de ellas, así que no se incluye.
@@ -133,10 +135,12 @@ de la revisión de la sección 6.1 y de las medidas de la 8.7.
   asimetría y valor extremo, por repetir otras de la lista; `flat_spots` y `crossing_points`,
   porque cambian mucho cuando faltan datos; parámetros de Holt-Winters, raíz unitaria, Hurst y
   ARCH, porque ajustan un modelo o un test por serie y son difíciles de explicar.
-- **Cálculo**: ignora los NaN, sitúa cada dato del perfil según su fecha, estandariza todas las
-  columnas por igual y limita los valores extremos a 4 desviaciones.
-- **Agrupación** (D10): la hace `estimator`, un método de clustering de scikit-learn. Es posible
-  porque la tabla de características no tiene NaN.
+- **Cálculo**: ignora los NaN (ver "Tratamiento de los NaN"), sitúa cada dato del perfil según su
+  fecha, estandariza las columnas y limita los valores extremos a 4 desviaciones.
+- **Peso del perfil** (D11, propuesta): como máximo, el mismo que las otras 10 características
+  juntas. Con periodo 7 no cambia nada; con periodos largos evita que domine (sección 8.9).
+- **Agrupación** (D10): la hace `estimator`, un método de clustering de scikit-learn, que recibe
+  la tabla de características ya escalada.
   - `estimator=None` usa `KMeans(n_clusters, n_init=10, random_state)`. No es `KMeans()` en la
     firma porque scikit-learn usa por defecto 8 grupos y una sola inicialización, y con una los
     grupos cambian según la semilla (sección 8.6).
@@ -145,21 +149,103 @@ de la revisión de la sección 6.1 y de las medidas de la 8.7.
   - Con `estimator`, el número de grupos y la semilla se configuran en él: indicar también
     `n_clusters` o `random_state` da error. Sin `estimator`, `n_clusters` es obligatorio.
   - Se ajusta una copia, `estimator_`, y no se modifica el objeto del usuario.
-  - Las series que el método deja sin grupo (-1 en DBSCAN y HDBSCAN) conservan el -1, y
-    `summary()` las muestra aparte.
+  - Las series que el método deja sin grupo (etiqueta negativa en DBSCAN y HDBSCAN) la
+    conservan, y `summary()` las muestra aparte.
 - **Periodo estacional**: `seasonal_period=None` lo deduce de la frecuencia de las series
   (diaria 7, horaria 24, mensual 12). Si no se puede deducir, error claro que pide indicarlo.
-- **Parámetros:** `n_clusters`, `estimator`, `seasonal_period`, `features`, `random_state`.
+- **Parámetros:** `n_clusters`, `estimator`, `seasonal_period`, `features`,
+  `dropna_from_features`, `random_state`.
   `features=None` usa las activas por defecto; si no, una lista de nombres.
 - **Atributos propios:** `features_`, la tabla con una fila por serie, `estimator_` y
   `seasonal_period_`.
 - **`predict`**: calcula las características, las escala con los valores del ajuste y llama al
   `predict` del estimador. Los que no lo tienen (jerárquico, DBSCAN, HDBSCAN, espectral) se
   ajustan con normalidad, pero `predict` da un error que lo explica.
-- **Límites**: una sola estacionalidad; menos de dos periodos completos da error; con
-  `seasonal_period=1` se omiten las características estacionales. Con periodos largos (52) el
-  perfil tendría más columnas que el resto y dominaría: falta medirlo.
+- **Límites**: una sola estacionalidad. Con `seasonal_period=1` se omiten las columnas
+  estacionales, no quedan en NaN.
 - **Fuera de la primera versión**: características definidas por el usuario.
+
+#### Tratamiento de los NaN en `TimeSeriesFeatureClusterer`
+
+Decidido (D4). Hay que distinguir dos cosas: los NaN de las **series** (huecos, inicios o finales
+distintos) y los NaN de la **tabla de características** (una característica que no se puede
+calcular). Lo primero no lleva necesariamente a lo segundo, y lo segundo también ocurre en series
+sin ningún NaN, por ejemplo si son constantes.
+
+**Pasos, en este orden:**
+
+1. **Calcular** cada característica con los valores que tiene la serie. No se interpola ni se
+   rellena nada (medidas en la sección 8.8).
+2. **Poner un valor fijo** donde no se pueda calcular pero haya uno con sentido (tabla
+   siguiente). El resultado es `features_`.
+3. **Dejar NaN** en `features_` donde no haya un valor con sentido.
+4. **Quitar las filas con algún NaN**, si `dropna_from_features=True`, sobre una copia de la
+   tabla. Se quitan filas (series) y no columnas: si no, una serie con pocos datos dejaría a
+   todas sin esa característica.
+5. **Escalar y agrupar** las filas que quedan. Las eliminadas no influyen ni en la escala ni en
+   los grupos.
+6. **Poner `-1` en `labels_`** a las series eliminadas, y avisar de cuáles son y de qué
+   características faltan. Así `labels_` contiene siempre todas las series.
+
+**Paso 2, valores fijos.** Salen de la propia serie; no es una imputación con datos de otras. La
+regla general es que un cociente 0/0 vale 0.
+
+| Característica | Cuándo no se puede calcular | Valor | Por qué |
+|---|---|---|---|
+| `trend_strength` | Serie constante, o sin tendencia ni ruido | 0 | No hay tendencia |
+| `seasonal_strength` | Serie constante, o sin estacionalidad ni ruido | 0 | No hay estacionalidad |
+| `linearity`, `curvature` | Serie constante | 0 | Ni sube ni baja |
+| `acf_1` | Serie constante | 0 | No hay variación que comparar |
+| `acf_diff1` | Cambios constantes: serie constante o recta perfecta | 0 | Igual que la anterior |
+| `entropy` | Serie constante | 0 | Es totalmente predecible |
+| `spikiness` | Sin ruido alrededor de la tendencia y la estacionalidad | 0 | No hay picos |
+| `cv2` | Todo ceros: no hay valores distintos de cero | 0 | No hay variabilidad |
+| `seasonal_profile` | Serie constante | 0 en todo el perfil | Está siempre en su nivel medio |
+| `seasonal_profile` | Un punto sin ningún dato (cerrado los domingos) | 0 en ese punto, con aviso | 0 es el nivel medio de la serie |
+
+`zeros` y las opcionales (`mean`, `median`, `std`, `min`, `max`, `trailing_zeros`) se pueden
+calcular siempre que haya un dato. Una serie entera en NaN ya da error en
+`check_preprocess_series`. Si hay series constantes, se avisa de cuáles son.
+
+**Paso 3, casos que se quedan en NaN:**
+
+| Característica | Cuándo |
+|---|---|
+| `seasonal_strength`, `seasonal_profile` | Menos de dos periodos completos de datos válidos |
+| `trend_strength`, `spikiness` | Datos insuficientes para calcular la media móvil de la tendencia |
+| `acf_1`, `acf_diff1` | Sin bastantes valores consecutivos, por ejemplo con dato un día sí y otro no |
+| `cv2` | La media de los valores distintos de cero es 0 (posible con valores negativos) |
+
+Los mínimos exactos de cada caso se fijan en la implementación.
+
+**Paso 4, argumento `dropna_from_features`**, con un nombre coherente con el
+`dropna_from_series` de los forecasters:
+
+| Valor | Qué hace |
+|---|---|
+| `True` (por defecto) | Quita las series con algún NaN en la tabla y les asigna `-1` |
+| `False` | Pasa la tabla con sus NaN a `estimator`. Sirve con los que los admiten (HDBSCAN) o con un `Pipeline` que los rellena |
+
+- A diferencia de `dropna_from_series`, el valor por defecto es `True`: `KMeans` falla con un
+  solo NaN.
+- Con `False` y un estimador que no los admite, error propio: qué series tienen NaN y las dos
+  salidas posibles (`True` u otro estimador).
+- Si tras quitar filas no quedan series suficientes para formar los grupos, error claro.
+- `predict` sigue los mismos pasos con las series nuevas.
+
+```python
+# Rellenar los NaN de la tabla en lugar de dejar series sin grupo
+TimeSeriesFeatureClusterer(
+    estimator            = make_pipeline(SimpleImputer(), KMeans(n_clusters=6)),
+    dropna_from_features = False,
+)
+```
+
+Propuesta, por confirmar: avisar también si más de la mitad de los valores de una serie son NaN.
+
+El prototipo (`scripts/feats3.py`) no sigue estas reglas: a una serie constante le da fuerza 1, y
+convierte en 0, sin avisar, todo lo que no se puede calcular. Los tests tienen que cubrir cada
+fila de las tablas anteriores.
 
 ### 2.5 Lo común: clase base privada
 
@@ -185,7 +271,7 @@ clusterer = TimeSeriesFeatureClusterer(
     seasonal_period = None,      # se deduce de la frecuencia
     features        = None,      # todas, o una lista de nombres
     random_state    = 123,
-)
+)  # dropna_from_features=True por defecto
 clusterer.fit(series_train)
 clusterer.labels_
 clusterer.features_
@@ -204,8 +290,8 @@ TimeSeriesHierarchical(n_clusters=6, metric="dtw", metric_params={"window": 3})
 | Caso | Propuesta |
 |---|---|
 | Longitudes distintas | Se admiten con `TimeSeriesFeatureClusterer`, `euclidean` (alineadas por fecha) y `dtw`; con k-Shape, error claro |
-| NaN | Se admiten sin interpolar: `euclidean`, decidido; `TimeSeriesFeatureClusterer`, propuesto; `dtw` y k-Shape, por decidir (D4) |
-| Series con muy pocos datos | Aviso por debajo de un mínimo, por fijar: su grupo es poco fiable |
+| NaN | Se admiten sin interpolar: `euclidean` y `TimeSeriesFeatureClusterer`, decidido; `dtw` y k-Shape, por decidir (D4) |
+| Series con muy pocos datos | Aviso por debajo de un mínimo, por fijar: su grupo es poco fiable. En `TimeSeriesFeatureClusterer`, si falta alguna característica, etiqueta `-1` (sección 2.4) |
 | Series constantes o muy cortas, clusters de una sola serie | Aviso |
 | Normalización | z-score por serie en `euclidean`, `dtw` y k-Shape |
 | Ventana de DTW | En observaciones, no en porcentaje: el 5 % de un año diario son 18 días |
@@ -262,13 +348,14 @@ autores (VLDB 2025 señala errores en el de tslearn), con valores de referencia 
 | D1 | Una clase por algoritmo o una única clase | Una por algoritmo, con los nombres de la sección 2. `TimeSeriesKMeans` coincide con el de tslearn y aeon |
 | D2 | Valor por defecto de `metric` | `"euclidean"`, como en tslearn, al ir las características en su propia clase (D8) |
 | D3 | Qué características y de dónde sale el periodo estacional | **Decidido** (2026-12-29): la lista de la sección 2.4, 11 activas por defecto y 6 opcionales, calculadas en skforecast. `seasonal_period` es opcional: si no se indica, se deduce de la frecuencia (diaria 7, horaria 24, mensual 12) y se guarda en `seasonal_period_`; si no se puede, error claro |
-| D4 | Tratamiento de los NaN | **Decidido para `euclidean`** (2026-12-29): k-means propio en numpy que los ignora. En `TimeSeriesFeatureClusterer`, propuesta: ignorarlos en el cálculo. En `dtw`, propuesta: recortar inicios y finales; los huecos intermedios, sin propuesta. k-Shape, sin propuesta |
+| D4 | Tratamiento de los NaN | **Decidido para `euclidean`** (2026-12-29): k-means propio en numpy que los ignora. **Decidido para `TimeSeriesFeatureClusterer`** (2026-12-29): ignorarlos en el cálculo, valor fijo donde tenga sentido, y `dropna_from_features=True` para las series con características sin calcular, que reciben `-1` (sección 2.4). En `dtw`, propuesta: recortar inicios y finales; los huecos intermedios, sin propuesta. k-Shape, sin propuesta |
 | D5 | Si k-Shape entra en la primera versión | Sí, en último lugar (fase 3) |
 | D6 | Si se puede desactivar la normalización, para agrupar por volumen | No: casi todas las series acaban en un grupo (hasta 182 de 200 en M5). En su lugar, `mean` como característica opcional de `TimeSeriesFeatureClusterer` (decidida en D3) |
 | D7 | Si el módulo sale como experimental | Sí, en su primera versión |
 | D8 | Si las características van en una clase propia | **Decidido** (2026-12-29): sí, con el nombre `TimeSeriesFeatureClusterer`, coherente con las otras tres |
 | D9 | Si `TimeSeriesHierarchical` acepta `metric="precomputed"`, con una matriz de distancias del usuario | Sí: scipy ya trabaja así y cuesta poco |
 | D10 | Si `TimeSeriesFeatureClusterer` acepta cualquier método de clustering de scikit-learn | **Decidido** (2026-12-29): sí, con el argumento `estimator`. Por defecto es `None`, que usa `KMeans` con `n_init=10` |
+| D11 | Cuánto pesa el perfil estacional en `TimeSeriesFeatureClusterer` | Como máximo, lo mismo que las otras 10 características juntas. Sin límite, domina con periodos largos; con él, en M4 semanal la predicción con un modelo por grupo empeora (sección 8.9) |
 
 ## 6. Bibliografía
 
@@ -511,10 +598,55 @@ Cambio del MASE medio, mismo método que la sección 8.5:
   pico en viernes de uno en domingo, algo que las demás no ven, y porque hace los grupos
   fáciles de explicar.
 
+### 8.8 Lista definitiva de características con NaN
+
+ARI entre los grupos con datos completos y los obtenidos al quitar datos, con las 11
+características por defecto, columnas al mismo peso y k=6. Cada celda: ignorar / interpolar.
+
+| Caso | M4 horario | BDG2 | M5 |
+|---|---|---|---|
+| 20 % de NaN sueltos | 0,99 / 0,99 | 0,61 / 0,65 | 0,54 / 0,57 |
+| Hueco de 180 de 600 observaciones | 0,95 / 0,96 | 0,58 / 0,49 | 0,53 / 0,33 |
+| Inicio más tarde, hasta el 25 % | 0,99 / 0,93 | 0,51 / 0,48 | 0,72 / 0,42 |
+| Inicio más tarde, hasta el 50 % | 0,93 / 0,94 | 0,47 / 0,37 | 0,59 / 0,39 |
+| Control: solo el último 75 %, sin NaN | 0,99 | 0,43 | 0,66 |
+
+- Con NaN sueltos da casi igual. Con huecos largos o inicios distintos, ignorar es igual o
+  mejor, sobre todo en M5: con tantos ceros, interpolar inventa ventas.
+- En BDG2 y M5 los grupos no están bien separados: usar otro tramo de datos, sin ningún NaN, ya
+  los cambia tanto como los NaN.
+
+### 8.9 Peso del perfil estacional con periodos largos
+
+"Mismo peso": todas las columnas estandarizadas por igual. "Peso limitado": el perfil pesa, como
+máximo, lo mismo que las otras 10 juntas.
+
+- **Con el mismo peso, el perfil domina**: el ARI entre usar todo y usar solo el perfil es de
+  0,97 y 0,90 con periodo 168, y de 0,49 a 0,73 con periodo 52.
+- **Sintético** (series con tendencia, sin ella y autocorreladas, la misma estacionalidad): con
+  periodos 24, 52 y 168, el mismo peso da un ARI de 0,00; el peso limitado, 0,84, 0,81 y 0,63.
+  Si solo cambia la posición del pico, los dos dan 1,00.
+
+Cambio del MASE medio de un modelo por grupo frente al global (200 series por muestra, k=6, media
+de 3 semillas):
+
+| Datos | Mismo peso | Peso limitado |
+|---|---|---|
+| M4 horario, periodo 24 (2 muestras) | -44,3 / -41,5 % | -46,2 / -41,9 % |
+| M4 horario, periodo 168 (2 muestras) | -16,8 / -14,5 % | -20,7 / -20,7 % |
+| M4 semanal, periodo 52 (4 muestras) | De -7,0 a -9,9 % | De -6,7 a +14,4 % |
+| Electricidad semanal, periodo 52 (2 muestras) | +6,8 / +6,9 % | +2,6 / +8,7 % |
+
+En M4 semanal el peso limitado empeora en tres de las cuatro muestras y queda casi igual en la
+otra. Con el mismo peso, entre el 52 y el 67 % de las series cae en un solo grupo, casi un
+modelo global; con el límite los grupos son más equilibrados y cada modelo tiene menos datos.
+La guía debe avisar de que, con datos semanales, un modelo por grupo puede predecir peor que
+uno global.
+
 ## 9. Scripts
 
 Se ejecutan desde `scripts/`. `data.py` va primero: descarga los datos y crea ficheros `.pkl`
-en esa carpeta, que no hay que subir al repositorio.
+y una carpeta `hf/`, que no hay que subir al repositorio.
 
 | Script | Qué mide |
 |---|---|
@@ -527,4 +659,6 @@ en esa carpeta, que no hay que subir al repositorio.
 | `fc4.py` | Sección 8.5: `python fc4.py <m4, bdg o m5> <semilla>` |
 | `nan_ari.py` | Sección 8.6 |
 | `feats3.py`, `cand.py`, `nanfeat.py` | Sección 8.7: candidatas, coste (`cand.py time`), redundancia (`cand.py corr`) y sensibilidad a los NaN |
+| `nanfin.py` | Sección 8.8: `python nanfin.py <m4, bdg o m5>` |
+| `longp.py`, `longp2.py` | Sección 8.9: `python longp.py synth`, `python longp.py <m4w, elw, m4h24 o m4h168> <semilla>`. `longp2.py` da el detalle por semilla de k-means |
 | `fc5.py` | Tabla 8.7: `python fc5.py <m4, bdg o m5> <semilla>` |

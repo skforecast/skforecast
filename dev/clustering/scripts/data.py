@@ -14,3 +14,6 @@ d=fetch_dataset("m5",verbose=False); ids=np.random.default_rng(0).choice(d["id"]
 d=d.loc[d["id"].isin(ids),["id","sales","sell_price"]]; d["sales"]=d["sales"].astype(float).where(d["sell_price"].notna())
 w=d.reset_index().astype({"id":str}).pivot(index="datetime",columns="id",values="sales").asfreq("D")
 w.loc[:,w.iloc[-600:].notna().all()].to_pickle("m5.pkl")
+import os,urllib.request
+os.makedirs("hf",exist_ok=True)
+for k in ("m4_weekly","monash_electricity_weekly"): urllib.request.urlretrieve(f"https://huggingface.co/datasets/autogluon/chronos_datasets/resolve/main/{k}/train-00000-of-00001.parquet",f"hf/{k}.parquet")
