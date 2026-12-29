@@ -41,6 +41,10 @@ python m5_accuracy.py <out>
 # No negatividad sencilla: necesita las salidas de turismo y de M5
 python exp_non_negative.py <out>
 
+# Comprobaciones tras la revisión: weights, insample, intervals, m5 o small
+# (necesita las salidas de turismo; m5, también las de M5)
+python exp_review.py <scripts> <out> <parte>
+
 # Uso de cada método (con `gh` autenticado; el límite de la búsqueda de código obliga a espaciarlas)
 python uso_publico.py hf        # y después fable y hts
 python preguntas_stackexchange.py

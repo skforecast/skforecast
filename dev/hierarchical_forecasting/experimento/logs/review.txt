@@ -1,0 +1,51 @@
+### weights
+
+lgbm_diff: MASE, % change against the base forecasts
+  base               mean of levels  +0.00   total  +0.00
+  wls_var            mean of levels  -4.33   total -13.22
+  mint, centred      mean of levels  -3.81   total -11.84
+  mint, not centred  mean of levels  -4.20   total -12.83
+
+lgbm: MASE, % change against the base forecasts
+  base               mean of levels  +0.00   total  +0.00
+  wls_var            mean of levels  +3.69   total +10.25
+  mint, centred      mean of levels  +1.91   total  +7.72
+  mint, not centred  mean of levels  +1.24   total  +6.34
+
+### insample
+lgbm_diff  centred      mean of levels  -4.66   total -13.10
+lgbm_diff  not centred  mean of levels  -4.65   total -13.11
+lgbm       centred      mean of levels  +0.59   total  +5.69
+lgbm       not centred  mean of levels  +0.67   total  +5.81
+ets        centred      mean of levels  +5.81   total +34.01
+ets        not centred  mean of levels  +6.14   total +34.88
+
+### intervals
+Coverage, nominal 0.80; adjusted value: n=24 0.826, n=12 0.909
+case                          mint_split adjusted  mint_split plain  wls_struct adjusted  wls_struct plain
+level                                                                                                     
+Country                                     0.800             0.800                0.650             0.650
+Country/State                               0.806             0.669                0.738             0.712
+Country/Purpose                             0.812             0.788                0.750             0.712
+Country/State/Region                        0.824             0.732                0.762             0.747
+Country/State/Purpose                       0.809             0.725                0.745             0.720
+Country/State/Region/Purpose                0.825             0.730                0.762             0.739
+
+### m5
+s 8.6 lambda 0.821 incoherence 8.87666828930378e-10 zero variance series 0
+centred (section 5.5)    mean of levels -5.18  total +9.60
+centred, relative floor  mean of levels -5.18  total +9.60
+not centred              mean of levels -1.49  total +22.62
+in-sample residuals of the total: |mean| / sd = 0.087
+
+### small
+top_down, three levels: [77.7778 38.8889 13.3333] [array([37.037 , 30.8642,  9.8765]), array([20.4678, 18.4211]), array([13.3333])]
+clip after sharing: total 243.94
+clip before sharing: total 230.0
+scale 1 total: floor 2e-8 30.6367 30.6367 (absolute, relative)
+scale 0.001 total: floor 2e-8 30.6367 30.6367 (absolute, relative)
+scale 1e-05 total: floor 2e-8 32.0605 30.6367 (absolute, relative)
+lambda 0.109 low rank against the literal formula: 7.105427357601002e-15
+coverage by step, margin pooled over 4 steps: [0.95 0.84 0.75 0.68]
+coverage by step, margin of a one step backtesting: [0.8  0.64 0.54 0.49]
+
