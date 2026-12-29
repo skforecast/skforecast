@@ -1,0 +1,42 @@
+GitHub code search, 2026-12-29. Salida de uso_publico.py con hf, fable y hts.
+
+## hierarchicalforecast: files 191, after excluding library copies/forks 151, unreadable 14, distinct repos with any method 72
+  61    85%  MinTrace (any)
+  52    72%  BottomUp
+  36    50%  MinTrace ols
+  36    50%  MinTrace mint_shrink
+  33    46%  TopDown (any)
+  27    38%  TopDown forecast_proportions
+  15    21%  MinTrace wls_struct
+  12    17%  MiddleOut
+  10    14%  ERM
+  10    14%  TopDown average_proportions/proportion_averages
+   9    12%  MinTrace wls_var
+   6     8%  MinTrace mint_cov
+   6     8%  intervals/level in reconcile
+   5     7%  MinTrace nonnegative=True
+
+
+## fable (R): files 149, after excluding library copies/forks 100, unreadable 12, distinct repos with any method 49
+  47    96%  min_trace (any)
+  31    63%  bottom_up
+  31    63%  mint_shrink
+  27    55%  ols
+  19    39%  wls_var (or default)
+  16    33%  top_down
+  11    22%  middle_out
+   8    16%  wls_struct
+   6    12%  mint_cov
+
+## hts (R): files 166, after excluding library copies/forks 144, unreadable 26, distinct repos with any method 26
+  19    73%  comb (optimal)
+  15    58%  bu
+  11    42%  MinT shr/sam
+  11    42%  top-down (tdfp/tdgsa/tdgsf)
+  11    42%  tdfp
+   7    27%  weights wls
+   7    27%  weights mint
+   5    19%  mo
+   3    12%  weights ols
+   2     8%  nonnegative
+   2     8%  weights nseries (wls_struct)

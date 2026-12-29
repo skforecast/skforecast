@@ -30,11 +30,20 @@ python exp_tourism.py <scripts> <out> ets
 python exp_integration.py <scripts> <out>      # necesita la salida de lgbm_diff
 python exp_joint_boot.py <scripts> <out>       # necesita lgbm_diff y ets
 python exp_oos_resid.py <scripts> <out>        # necesita lgbm_diff
+python exp_same_folds.py <scripts> <out>       # necesita lgbm, lgbm_diff y ets
+python exp_conformal.py <scripts> <out>        # necesita lgbm_diff
 
 # M5: guardar antes el dataset en parquet (fetch_dataset("m5").to_parquet(<m5.parquet>))
 python m5_base.py <scripts> <out> <m5.parquet>
 python m5_reconcile.py <scripts> <out> <impl> <subset> <method>   # un método por proceso
 python m5_accuracy.py <out>
+
+# No negatividad sencilla: necesita las salidas de turismo y de M5
+python exp_non_negative.py <out>
+
+# Uso de cada método (con `gh` autenticado; el límite de la búsqueda de código obliga a espaciarlas)
+python uso_publico.py hf        # y después fable y hts
+python preguntas_stackexchange.py
 ```
 
 `m5_reconcile.py`: `impl` es `proto`, `proto_dense`, `hf_dense` o `hf_sparse`; `subset` es

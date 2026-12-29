@@ -1,0 +1,37 @@
+
+tourism lgbm (MASE, % vs base)
+     method  neg_%  mean  mean_clip  total  total_clip  bottom  bottom_clip  total_shift_%
+  bottom_up   0.00  6.56       6.56  14.52       14.52    0.00         0.00           0.00
+   top_down   0.00 14.70      14.70   0.00        0.00   10.99        10.99           0.00
+        ols   1.43  0.38      -0.04   0.35        0.08    5.77         4.67           0.02
+ wls_struct   0.12  1.22       1.19   6.41        6.39    0.70         0.65           0.00
+    wls_var   0.00  3.22       3.22   9.49        9.49   -0.31        -0.31           0.00
+mint_shrink   0.00  0.59       0.59   5.69        5.69   -0.75        -0.75           0.00
+
+tourism lgbm_diff (MASE, % vs base)
+     method  neg_%  mean  mean_clip  total  total_clip  bottom  bottom_clip  total_shift_%
+  bottom_up   0.02 -4.64      -4.64 -16.08      -16.09    0.00        -0.01           0.00
+   top_down   0.00 31.96      31.96   0.00        0.00   11.17        11.17           0.00
+        ols   3.17  2.79       1.96  -2.48       -3.44    6.07         4.32           0.05
+ wls_struct   0.69 -2.98      -3.05 -10.67      -10.75    0.62         0.48           0.00
+    wls_var   0.02 -4.21      -4.21 -13.00      -13.00   -0.53        -0.54           0.00
+mint_shrink   0.05 -4.66      -4.66 -13.10      -13.11   -0.81        -0.82           0.00
+
+tourism ets (MASE, % vs base)
+     method  neg_%  mean  mean_clip  total  total_clip  bottom  bottom_clip  total_shift_%
+  bottom_up   0.61 36.64      36.58 103.87      103.81    0.00        -0.13           0.00
+   top_down   0.00 30.68      30.68   0.00        0.00   13.23        13.23           0.00
+        ols   0.86 -2.10      -2.25   4.62        4.48    5.85         5.30           0.01
+ wls_struct   0.36  8.65       8.60  40.03       39.99    0.81         0.65           0.00
+    wls_var   0.53 16.33      16.28  58.57       58.52   -1.82        -1.94           0.00
+mint_shrink   0.48  5.81       5.77  34.01       33.97   -3.31        -3.42           0.00
+
+M5 (RMSSE, % vs base)
+     method  neg_%  mean  mean_clip  total  total_clip  bottom  bottom_clip  total_shift_%
+  bottom_up   0.04 16.66      16.63  66.80       66.87    0.00        -0.01           0.02
+   top_down   0.00  2.10       2.10   0.00        0.00    2.57         2.57           0.00
+        ols   2.09 -0.28      -0.47   7.46        7.71    0.04        -0.09           0.10
+ wls_struct   1.44 -0.28      -0.31  17.37       17.57   -0.41        -0.49           0.05
+    wls_var   0.06  9.11       9.07  47.23       47.25   -0.38        -0.39           0.02
+mint_shrink   0.92 -5.18      -5.37   9.60        9.18   -0.59        -0.62           0.10
+clip+sum M5 ms 12.736800010316074

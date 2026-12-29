@@ -1,0 +1,19 @@
+Coverage (nominal 0.80)
+method                         base  bottom_up    ols  wls_struct  mint_same  mint_split  calibrator
+level                                                                                               
+Country                       0.700      0.800  0.700       0.650      0.650       0.800       0.650
+Country/State                 0.731      0.775  0.750       0.738      0.675       0.806       0.712
+Country/Purpose               0.738      0.800  0.700       0.750      0.712       0.812       0.712
+Country/State/Region          0.767      0.776  0.766       0.762      0.722       0.822       0.747
+Country/State/Purpose         0.738      0.755  0.738       0.745      0.720       0.814       0.720
+Country/State/Region/Purpose  0.765      0.765  0.763       0.762      0.724       0.829       0.739
+
+Width relative to base
+method                        base  bottom_up    ols  wls_struct  mint_same  mint_split  calibrator
+level                                                                                              
+Country                        1.0      1.083  0.968       0.883      0.772       1.133       0.821
+Country/State                  1.0      1.079  1.052       1.026      0.940       1.250       0.951
+Country/Purpose                1.0      1.072  1.005       0.977      0.885       1.163       0.925
+Country/State/Region           1.0      1.002  0.992       0.981      0.904       1.183       0.929
+Country/State/Purpose          1.0      1.017  1.028       0.993      0.897       1.168       0.935
+Country/State/Region/Purpose   1.0      1.000  1.016       0.993      0.915       1.182       0.943

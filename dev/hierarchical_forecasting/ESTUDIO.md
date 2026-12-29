@@ -1,6 +1,6 @@
 # Forecasting jerárquico y reconciliación en skforecast: estudio
 
-- **Fecha**: 2026-12-28.
+- **Fecha**: 2026-12-28; métodos, forma, nombres y declaración de la jerarquía de la primera versión acordados el 2026-12-29 (secciones 2.2, 2.3, 4.2, 5.6, 6 y 7).
 - **Estado**: propuesta, por valorar. No se ha implementado nada en el paquete.
 - **Código de skforecast leído**: rama `0.29.x`, commit `4079deedb` (versión 0.29.0 en desarrollo).
 - **Experimento**: scripts y registros en [experimento/](experimento/) (copia de lo ejecutado en la sesión; ver el anexo A).
@@ -13,7 +13,7 @@
 
 **Alcance acordado con el equipo (2026-12-28).** Si la reconciliación se incorpora, será una implementación propia, sin dependencias nuevas. Las opciones (a) y (e) de la sección 4 se estudiaron y quedan descartadas; se conserva su análisis, con lo que se midió.
 
-**Vocabulario.** En skforecast, `level` y `levels` ya significan "serie" (el identificador de una serie en los forecasters multiserie). Para no confundir, aquí "nodo" es una serie de la jerarquía (base o agregada), "serie base" es una del nivel más desagregado y "nivel de agregación" es un conjunto de nodos (por ejemplo, todas las tiendas). Notación: `n` nodos, `m` series base, `n_a = n - m` nodos agregados, `T` observaciones, `S` matriz de suma (`n x m`).
+**Vocabulario.** En skforecast, `level` y `levels` ya significan "serie" (el identificador de una serie en los forecasters multiserie). Para no confundir, aquí "nodo" es una serie de la jerarquía (base o agregada), "serie base" es una del nivel más desagregado y "nivel de agregación" es un conjunto de nodos (por ejemplo, todas las tiendas). Notación: `n` nodos, `m` series base, `n_a = n - m` nodos agregados, `T` observaciones, `S` matriz de suma (`n x m`). "Nodo" es solo un término de este documento: la API y la documentación hablarán de "series base", "series agregadas" y "nivel de agregación" (sección 6.1).
 
 ---
 
@@ -22,6 +22,8 @@
 ### 1.1 Recomendación
 
 **Incorporar la reconciliación jerárquica, pero como una pieza pequeña e independiente de los forecasters: una clase reconciliadora que actúa sobre las predicciones (post-proceso), una función para declarar la jerarquía y construir los agregados, y una guía de usuario. Sin dependencias nuevas. No construir un forecaster jerárquico ni delegar en otra librería.** Es la opción (c) de la sección 4, por fases (sección 6).
+
+**Métodos de la primera versión** (acordados el 2026-12-29): bottom-up, OLS, WLS estructural, MinT shrink y top-down por proporciones predichas, más una opción para que las predicciones no sean negativas. Se eligen por su uso, por lo que ofrecen las demás librerías y por su encaje en skforecast, no solo por la precisión medida aquí en dos datasets (sección 2.3).
 
 Los motivos, con los datos que los sostienen:
 
@@ -33,7 +35,7 @@ Los motivos, con los datos que los sostienen:
 Lo que la recomendación **no** promete, y que la guía y la documentación deberían decir con claridad:
 
 - **La reconciliación garantiza coherencia (que los niveles sumen), no más precisión.** En turismo, MinT shrink cambia el MASE medio de los niveles un -4,7 % con un LightGBM global con diferenciación, un +0,6 % con el mismo modelo sin diferenciación y un +5,8 % con un ETS por nodo; en el nivel más alto, de -13 % a +34 %. En M5 mejora el RMSSE medio un 5,2 % y empeora el del total un 9,6 % [M]. La literatura reciente dice lo mismo: con modelos globales de ML los cambios son de alrededor de ±1 % y a veces empeora [F] (sección 2.2).
-- **Los intervalos de predicción actuales no se pueden reconciliar tal cual.** Reconciliar muestra a muestra el `predict_bootstrapping` actual deja la cobertura del intervalo del 80 % en el total en 0,10 (anchura del 26 % de la original), porque los residuos se muestrean de forma independiente por serie [M]. Hace falta un bootstrap conjunto (medido: conserva la cobertura de la base) o dejar los intervalos fuera de la primera versión.
+- **Los intervalos de predicción actuales no se pueden reconciliar tal cual.** Reconciliar muestra a muestra el `predict_bootstrapping` actual deja la cobertura del intervalo del 80 % en el total en 0,10 (anchura del 26 % de la original), porque los residuos se muestrean de forma independiente por serie [M]. La primera versión los rechaza con un error y la guía enseña a construirlos a partir de los errores de un backtesting ya reconciliado, con `ConformalIntervalCalibrator` (sección 6.6). El bootstrap conjunto (medido: conserva la cobertura de la base) queda para la fase 3.
 
 ### 1.2 Revisión del descarte de la 0.27.0
 
@@ -49,7 +51,7 @@ Lo que cambia la conclusión no es la demanda medible (no la hay en el repositor
 
 ### 1.3 Qué decide el equipo
 
-La lista completa está en la sección 7. Las tres decisiones que condicionan el resto: (1) si la evidencia de demanda justifica una API nueva o se mantiene el descarte; (2) cómo declara el usuario la jerarquía; (3) si la primera versión incluye la integración con el backtesting o solo el post-proceso.
+La lista completa está en la sección 7. La forma, los nombres y la declaración de la jerarquía están acordados. La primera versión es solo post-proceso; la integración con el backtesting llega en la fase 2 (sección 6.5). La decisión abierta que condiciona el resto es si la evidencia de demanda justifica una API nueva o se mantiene el descarte.
 
 ---
 
@@ -62,16 +64,16 @@ La columna "Coste" resume lo que hay que construir o resolver. La columna "Fase"
 | Método | Qué problema resuelve | Datos que necesita | Coste con jerarquías grandes | Cuándo mejora a las predicciones base (literatura) | Fase |
 |---|---|---|---|---|---|
 | **Bottom-up** | Coherencia sumando las predicciones de las series base | Predicciones base de las series base | Un producto disperso: 0,01 s en M5 [M] | No pierde información, pero el nivel base es ruidoso o intermitente [F: R1, R2]. En turismo con ARIMA empeora al total un 22 % de RMSE [F: R3]. Con LightGBM global en M5 mejora el nivel superior [F: R11]. En este estudio: de -16 % a +104 % en el total según el modelo base (turismo) y +67 % en M5 [M] | 1 |
-| **Top-down, proporciones históricas** (media de proporciones o proporción de medias; Gross y Sohl 1990) | Repartir la predicción del total | Predicción del total e historia de las series base | Trivial [M] | Fiable en niveles agregados y con conteos bajos; sesgado aunque la base no lo sea [F: R2]. Empeora los niveles medio y bajo [F: R11]. El reparto no es único en jerarquías agrupadas [F: R1]. En este estudio: de +11 % a +72 % en los niveles inferiores de turismo; en M5, de -21 % a +18 % según el nivel [M] | 1 |
-| **Top-down, proporciones predichas** (Athanasopoulos et al. 2009) | Igual, con proporciones que cambian en el horizonte | Predicciones base de todos los nodos | Trivial; bucle por nivel | "Tends to work better than other top-down methods"; sigue siendo sesgado [F: R2]. Solo jerarquías estrictas | 2 |
-| **Middle-out** | Bottom-up por encima de un nivel medio y top-down por debajo | Predicciones de ese nivel y proporciones | Trivial | Solo jerarquías estrictas [F: R2]. Sin evidencia cuantitativa leída | 2, si se pide |
+| **Top-down, proporciones históricas** (media de proporciones o proporción de medias; Gross y Sohl 1990) | Repartir la predicción del total | Predicción del total e historia de las series base | Trivial [M] | Fiable en niveles agregados y con conteos bajos; sesgado aunque la base no lo sea [F: R2]. Empeora los niveles medio y bajo [F: R11]. El reparto no es único en jerarquías agrupadas [F: R1]. En este estudio: de +11 % a +72 % en los niveles inferiores de turismo; en M5, de -21 % a +18 % según el nivel [M] | 2, si se pide |
+| **Top-down, proporciones predichas** (Athanasopoulos et al. 2009) | Igual, con proporciones que cambian en el horizonte | Predicciones base de todos los nodos | Trivial; bucle por nivel | "Tends to work better than other top-down methods"; sigue siendo sesgado [F: R2]. Solo jerarquías estrictas | 1 |
+| **Middle-out** | Bottom-up por encima de un nivel medio y top-down por debajo | Predicciones de ese nivel y proporciones | Trivial | Solo jerarquías estrictas [F: R2]. Sin evidencia cuantitativa leída | 2 |
 | **OLS** (Hyndman et al. 2011) | Combinar las predicciones de todos los niveles por proyección ortogonal | Solo predicciones base y `S` | Un sistema `n_a x n_a`: 5,4 s y 2,9 GB en M5 [M] | Nunca peor que la base en pérdida cuadrática agregada [F: R1]. Ignora la escala de cada nivel [F: R2]. Turismo: de -1 % a -4 % arriba, +1,5 % en la base [F: R3]. Aquí: de -2,1 % a +2,8 % de media en turismo y -0,3 % en M5, con muchos negativos [M] | 1 |
 | **WLS estructural** | Ponderar por el número de series base que agrega cada nodo | Solo predicciones base y `S` | Igual que OLS [M] | Útil sin residuos; rendimiento "surprising" porque no estima nada [F: R1]. Aquí: de -3,0 % a +8,6 % en turismo y -0,3 % en M5 [M] | 1 |
-| **WLS por varianza** | Ponderar por la varianza del error de cada nodo | Un vector de varianzas: residuos in-sample a un paso por nodo (no hace falta que estén alineados) | Igual que OLS [M]. En M5 con `MinTraceSparse`: 179 a 197 s [F: R10] | Con LightGBM en M5, MASE de 1,476 a 1,321; con AutoETS, marginal [F: R10]. Aquí: de -4,2 % a +16,3 % en turismo y +9,1 % en M5 [M]. Valor por defecto de fable y de hts [F: R32, R33] | 1 |
+| **WLS por varianza** | Ponderar por la varianza del error de cada nodo | Un vector de varianzas: residuos in-sample a un paso por nodo (no hace falta que estén alineados) | Igual que OLS [M]. En M5 con `MinTraceSparse`: 179 a 197 s [F: R10] | Con LightGBM en M5, MASE de 1,476 a 1,321; con AutoETS, marginal [F: R10]. Aquí: de -4,2 % a +16,3 % en turismo y +9,1 % en M5 [M]. Valor por defecto de fable y de hts [F: R32, R33] | 2 |
 | **MinT, covarianza muestral** | GLS con la covarianza completa de los errores | Matriz de residuos `T x n` alineada en el tiempo | Covarianza `n x n` | Mala estimación, singular si `n > T` [F: R1]. Aquí: singular (rango 51 con `T = 52`, `n = 425`); falla también en hierarchicalforecast [M] | Fuera |
 | **MinT shrink** (Wickramasuriya et al. 2019) | Igual, encogiendo la covarianza hacia su diagonal | Matriz de residuos `T x n` alineada en el tiempo | Denso: covarianza `n x n` (14,7 GB en M5). Con la forma de bajo rango del prototipo, solo `n_a x n_a`: 7,1 s y 3,2 GB en M5 [M] | El mejor en turismo con ARIMA (hasta -12 % de RMSE) [F: R3]; "volatile [...] especially for short time series" [F: R1]. Aquí: de -4,7 % a +5,8 % en turismo y -5,2 % en M5 [M] | 1 |
 | **ERM** (Ben Taieb y Koo 2019) | Aprender la matriz de reconciliación por regresión, sin exigir insesgadez | Predicciones de origen rodante y observados | Regresión de alta dimensión; 80,9 TiB pedidos con 14 690 series en hierarchicalforecast [F: issue #163] | Gana con modelos base mal especificados; muy malo con series cortas (CRPS 0,589 frente a 0,114 de bottom-up en Tourism) [F: R7, R13] | Fuera |
-| **No negativa** (Wickramasuriya, Turlach y Hyndman 2020) | OLS y MinT dan negativos aunque la base sea positiva | Lo mismo que el método de partida | Un problema cuadrático por paso; alternativa barata: poner a cero y volver a sumar [F: R1] | Corrige el dominio, no la precisión. Aquí: OLS da 17 885 predicciones negativas de 853 720 en M5 [M] | 2 |
+| **No negativa** (Wickramasuriya, Turlach y Hyndman 2020) | OLS y MinT dan negativos aunque la base sea positiva | Lo mismo que el método de partida | Un problema cuadrático por paso; alternativa barata: poner a cero y volver a sumar [F: R1] | Corrige el dominio, no la precisión. Aquí: OLS da 17 885 predicciones negativas de 853 720 en M5 [M] | 1 (poner a cero y volver a sumar); la exacta, si se pide |
 | **Probabilística** (muestras e intervalos coherentes) | Distribuciones que sumen entre niveles | Gaussiana: la covarianza. Bootstrap: trayectorias conjuntas. PERMBU: residuos y jerarquía estricta. Conformal: calibración | Gaussiana: fórmula cerrada. Bootstrap: una proyección por muestra | La revisión de 2024 deja abierto si mejora la cobertura respecto a la base [F: R1]. Reconciliar cuantiles directamente no es correcto en general [F: R1]. Aquí: ver la sección 5.4 [M] | 3 |
 | **Jerarquías temporales** (THieF, 2017) | Coherencia entre frecuencias de una misma serie (día, semana, mes) | Un modelo por frecuencia | Matrices pequeñas | Mejora en todos los niveles, más en el anual [F: R14] | 3, si se pide |
 | **Cross-temporal** | Coherencia entre series y frecuencias a la vez | Todas las series en todas las frecuencias | La dimensión se multiplica | Los métodos óptimos suelen quedar por debajo de heurísticas en dos pasos [F: R1] | Fuera |
@@ -107,16 +109,60 @@ En los 21 notebooks de ejemplo de hierarchicalforecast, los más usados son `Bot
 - Según el propio equipo de Nixtla, la reconciliación "redistributes error rather than consistently reducing it"; bottom-up con LightGBM empeora un nivel de 1,149 a 5,694 [R10, preprint].
 - Los árboles globales predicen muy por debajo del total si no se escala cada serie [R41, preprint sin revisión]. En la misma línea, lo medido aquí: el mismo LightGBM global (ya con escalado por serie) pasa de un MASE de 2,17 a 1,35 en el total al añadir `differentiation=1` [M].
 
-**Lectura** [E]. Se usan bottom-up (por construcción, como en M5), top-down con proporciones históricas (planificación) y los WLS diagonales (lo que escala). MinT shrink es la referencia académica con cientos de series. ERM, PERMBU, la optimización de scores y los métodos end-to-end están implementados en alguna librería, pero casi solo aparecen en artículos.
+**Uso en código público** [M, 2026-12-29]. Porcentaje de repositorios de GitHub que llaman a cada método, contando cada repositorio una vez y sin forks ni copias de las propias librerías:
+
+| Método | hierarchicalforecast (72 repositorios) | fable (49) | hts (26) |
+|---|---|---|---|
+| Bottom-up | 72 % | 63 % | 58 % |
+| MinT shrink | 50 % | 63 % | 42 % (incluye la covarianza muestral) |
+| OLS | 50 % | 55 % | 12 % |
+| Top-down, cualquier variante | 46 % | 33 % | 42 % |
+| WLS por varianza | 12 % | 39 % (es el valor por defecto) | 27 % |
+| WLS estructural | 21 % | 16 % | 8 % |
+| Middle-out | 17 % | 22 % | 19 % |
+| ERM | 14 % | no lo ofrece | no lo ofrece |
+| No negativa | 7 % | no la ofrece | 8 % |
+
+En top-down, las proporciones predichas son la variante más usada: 27 repositorios de hierarchicalforecast frente a 10 con las históricas, y los 11 de hts. Son también el valor por defecto de fable [F: R2]. Las muestras son pequeñas y muchos repositorios parten de los tutoriales de cada librería, lo que infla los métodos que salen en ellos.
+
+**Preguntas de usuarios** [M, 2026-12-29]. De 153 preguntas de Stack Overflow, Cross Validated y Data Science sobre predicción jerárquica (clasificadas por expresiones regulares, sin revisión manual), 54 mencionan MinT o la combinación óptima, 34 bottom-up, 29 top-down, 22 variables exógenas, 12 intervalos, 8 middle-out, 4 la no negatividad y 2 las jerarquías temporales. En skforecast, la única petición explícita (#569) es de top-down.
+
+**Comparaciones publicadas con datos de retail**. Tampoco dan un ganador:
+
+- M5 con LightGBM [F: R12, tabla 4]: toda reconciliación de predicciones base queda peor que bottom-up en el RMSE sobre todas las series. En este estudio, bottom-up es la peor (sección 5.5): depende de la calidad del modelo del nivel base.
+- Un minorista portugués [F: R43]: MinT shrink mejora las predicciones base de ARIMA entre un 1,7 y un 3,7 %.
+- Ventas de Walmart por tienda y departamento [F: R44, preprint]: top-down por proporciones históricas empeora un 62 % el RMSE del nivel de departamento.
+- 3 049 productos de M5 [F: R11, tabla 1]: con LightGBM global, el mejor es bottom-up o MinT según las variables del modelo, y top-down es el peor en las dos variantes.
+
+No encontré ninguna encuesta a empresas sobre qué método usan. De la revisión sobre cadenas de suministro [R45] solo se pudo leer el resumen.
+
+**Lectura** [E]. Los cuatro métodos más usados son bottom-up, MinT shrink, OLS y top-down. Los productos comerciales se quedan en los clásicos (bottom-up, top-down y middle-out; sección 3). ERM, PERMBU, la optimización de scores y los métodos end-to-end están implementados en alguna librería, pero casi solo aparecen en artículos y tutoriales.
 
 ### 2.3 Cuáles cubrir primero
 
-Propuesta [E], apoyada en lo anterior:
+Acordado el 2026-12-29, a partir de tres criterios: uso (sección 2.2), presencia en otras librerías (sección 3) y encaje en skforecast (sección 4.1).
 
-1. **Primera versión**: bottom-up, top-down por proporciones históricas, OLS, WLS estructural, WLS por varianza y MinT shrink. Los cuatro primeros no necesitan residuos; los dos últimos, sí. Cinco de los seis coinciden con la referencia en el prototipo [M]; top-down no se pudo comparar (sección 5.3). Entre todos cubren todos los valores por defecto de la tabla anterior.
-2. **Segunda**: no negatividad (necesaria en demanda y retail: M5 lo confirma) y top-down por proporciones predichas.
-3. **Solo con demanda**: muestras e intervalos coherentes, jerarquías temporales, middle-out.
-4. **Fuera**: covarianza muestral sin shrinkage (singular en cuanto `n > T`), ERM, cross-temporal, end-to-end.
+| Orden | Método | Por qué | Encaje en skforecast |
+|---|---|---|---|
+| 1 | Bottom-up | El más usado; referencia con la que comparar | Directo: solo las predicciones de las series base; las agregadas no hay que predecirlas |
+| 1 | OLS | De los más usados; no estima nada | Directo: predicciones de todos los nodos |
+| 1 | WLS estructural | Misma fórmula que OLS con otros pesos; sin residuos; buen resultado en la revisión de 2024 [F: R1] | Directo, igual que OLS |
+| 1 | No negatividad (`non_negative`) | Problema real en demanda (sección 5.5); poner a cero las series base y volver a sumar es un método publicado [F: R1] | Directo, vale para todos los métodos (sección 5.6) |
+| 2 | MinT shrink | El segundo más usado y el que más mejora cuando funciona | Necesita residuos alineados en el tiempo; se obtienen de un backtesting (sección 4.1) |
+| 3 | Top-down, proporciones predichas | Uso alto; es lo que pide la discusión #569; "tends to work better than other top-down methods" [F: R2] | Es otro algoritmo, sin prototipo todavía. Solo jerarquías estrictas: con una cruzada (región y motivo de viaje) el reparto no es único y debe dar un error claro |
+
+Salvo bottom-up, todos necesitan la predicción de todos los nodos, también la del total: el total real solo se conoce en el pasado. Es lo mismo que hacen hierarchicalforecast, sktime, darts y fable [F, código].
+
+El orden es el de las PR de la fase 1 (sección 6.3). MinT shrink va antes que top-down porque se usa algo más, sirve también para jerarquías cruzadas y ya está prototipado y contrastado.
+
+**Después**:
+
+- **WLS por varianza**: pide residuos, como MinT shrink, y quedó por detrás de él en los cuatro casos medidos [M]. Añadirlo después apenas cuesta, porque comparte la fórmula. A favor: es el valor por defecto de fable y de hts, y no necesita residuos alineados.
+- **Middle-out**: barato una vez hecho top-down.
+- **Intervalos coherentes**: los mencionan 12 de las 153 preguntas de usuarios; las muestras coherentes necesitan el bootstrap conjunto (sección 5.4). Mientras tanto, intervalos por serie con la receta de la sección 6.6.
+- **Top-down por proporciones históricas**, si se pide: menos usado, con otra entrada (la historia de las series) y el peor en los niveles inferiores.
+
+**Fuera**: covarianza muestral sin shrinkage (singular en cuanto `n > T`), ERM, jerarquías temporales y cross-temporales (salvo demanda) y end-to-end.
 
 ---
 
@@ -138,17 +184,35 @@ Abreviaturas de los enlaces: HF = `https://github.com/Nixtla/hierarchicalforecas
 | **Validación** | Sin soporte: `reconcile` no conoce la columna `cutoff`; hay que iterar a mano por cada origen (un mantenedor lo plantea como futuro en el issue #454). `evaluate(df, metrics, tags)` da métricas por nivel ([evaluation.py#L10](https://github.com/Nixtla/hierarchicalforecast/blob/v1.5.3/hierarchicalforecast/evaluation.py#L10-L22)) | La mejor integrada: al ser parte del estimador, `evaluate` y `ForecastingGridSearchCV` reconcilian en cada fold y el método es un hiperparámetro. Las métricas van por nodo (`multilevel="raw_values"`), no por nivel | Sin soporte: `historical_forecasts` no reconcilia; bucle manual y `backtest(historical_forecasts=...)`. Las métricas van por componente |
 | **Jerarquías grandes** | Denso por defecto: `MinTrace` construye `W` (`n x n`, también en `ols`), `J` y `P` ([methods.py#L1342](https://github.com/Nixtla/hierarchicalforecast/blob/v1.5.3/hierarchicalforecast/methods.py#L1342-L1412)). `MinTraceSparse` resuelve con `bicgstab(atol=1e-5)`, sin comprobar el código de salida ([methods.py#L1691](https://github.com/Nixtla/hierarchicalforecast/blob/v1.5.3/hierarchicalforecast/methods.py#L1691-L1754)), y no tiene `mint_shrink`. Issues #425, #261, #163, #178 sobre memoria y tiempo | Todo denso, con bucles de Python y pandas; matrices replicadas por instante ([_optimal.py#L126](https://github.com/sktime/sktime/blob/v1.3.0/sktime/transformations/hierarchical/reconcile/_optimal.py#L126-L132)). Sin issues de rendimiento | Todo denso: invierte `W` (`n x n`) con `np.linalg.inv` aunque sea diagonal ([reconciliation.py#L241](https://github.com/unit8co/darts/blob/0.48.1/darts/dataprocessing/transformers/reconciliation.py#L241-L262)) |
 | **Temporal** | `aggregate_temporal` y `reconcile(temporal=True)`, solo con métodos sin residuos; cross-temporal en dos pasos | No (issues #3778 y #6996, abiertos) | No |
+| **Exógenas de los agregados** | El usuario elige la función de cada variable: `aggregate(..., exog_vars={"precio": "mean"})`. Si no la indica, no se agregan ([utils.py#L179](https://github.com/Nixtla/hierarchicalforecast/blob/v1.5.3/hierarchicalforecast/utils.py#L176-L199)) | `Aggregator` suma todas las columnas ([aggregate.py#L136](https://github.com/sktime/sktime/blob/v1.3.0/sktime/transformations/hierarchical/aggregate.py#L136)), y `ReconcilerForecaster` lo aplica también a `X`. Issue #7938, abierto desde 2025-03: temperaturas de 600 a 700 en el total | No agrega ni series ni covariables: lo aporta el usuario |
 | **Estado** | Activo: 783 estrellas, unas 211 000 descargas al mes en PyPI (2026-12-28) | Activo, pocos mantenedores en esta parte; bugs de corrección abiertos en el camino principal (#12164, #11809) | Estable y sin evolución: ningún método nuevo desde 2023 |
 
 **Otras librerías, en breve** [F: R39 y repositorios]:
 
-- **fable / fabletools (R)**, 0.5.0 y 0.8.0, GPL-3, activos. Es el diseño de referencia: `aggregate_key()` declara la jerarquía, `reconcile()` se aplica a los modelos ajustados y devuelve distribuciones reconciliadas.
+- **fable / fabletools (R)**, 0.5.0 y 0.8.0, GPL-3, activos. Es el diseño de referencia: `aggregate_key()` declara la jerarquía y agrega cada variable con la expresión que escribe el usuario (`precio = mean(precio)`), `reconcile()` se aplica a los modelos ajustados y devuelve distribuciones reconciliadas.
 - **hts (R)**, 6.0.3, GPL (>= 2): retirado en favor de fable.
 - **FoReco (R)**, 1.3.1, GPL-3, activo: el más completo en temporal y cross-temporal. **FoRecoPy**, 0.1.1, MIT: nuevo, depende de jax.
 - **gluonts**, 0.17.0, Apache-2.0: **delega la reconciliación clásica en hierarchicalforecast** (`gluonts.ext.hierarchicalforecast`). Es el precedente de la opción (e).
 - **scikit-hts** (0.5.12, MIT, sin publicaciones desde 2021) y **pyhts** (0.2.0, BSD-3, desde 2022): abandonadas.
 - **statsforecast, mlforecast, pytimetk, autogluon.timeseries**: nada propio. AutoGluon lo dice en su FAQ: "does not support features such as hierarchical forecasting".
 - **bayesRecon / bayesreconpy** (LGPL >= 3 y MIT): reconciliación probabilística por condicionamiento, también para conteos.
+
+- **ETNA** [F: R49, código de la rama `master`]: bottom-up y top-down por proporciones históricas; top-down solo admite datos no negativos.
+- **Greykite**, 1.1.0, BSD-2 [F: R50, código]: `bottom_up`, `ols`, `mint_sample` (covarianza muestral) y una transformación propia.
+
+**Qué métodos ofrece cada librería** [F]:
+
+| Librería | Bottom-up | Top-down | Middle-out | OLS | WLS estr. | WLS var. | MinT shrink | No negativa |
+|---|---|---|---|---|---|---|---|---|
+| hierarchicalforecast | Sí | Sí | Sí | Sí | Sí | Sí | Sí | Sí |
+| sktime | Sí | Sí | Sí | Sí | Sí | Sí | Sí | Sí |
+| fable (R) | Sí | Sí | Sí | Sí | Sí | Sí | Sí | No |
+| hts (R, retirada) | Sí | Sí | Sí | Sí | Sí | Sí | Sí | Sí |
+| darts | Sí | Sí | No | Sí | Sí | Sí | No | No |
+| ETNA | Sí | Sí | No | No | No | No | No | No |
+| Greykite | Sí | No | No | Sí | No | No | No | No |
+
+**Productos comerciales** [F]: SAS Visual Forecasting (R46) y frePPLe (R48) documentan bottom-up, top-down y middle-out; Forecast Pro (R47, leído en fragmentos) usa bottom-up por defecto, ofrece top-down y pone a cero los negativos al repartir.
 
 **Lo que enseña la comparativa** [E]:
 
@@ -175,6 +239,7 @@ Leído en el código del commit `4079deedb`; los comportamientos marcados [M] se
 | `ForecasterStats` | Sí, un forecaster por nodo en un bucle del usuario: 425 nodos con `Ets(m=4, model="ZZZ")` en 14 a 18 s con 8 procesos [M] | No hay envoltorio "un modelo por serie" (los modelos locales de stats en multiserie están entre los descartes de la 0.27.0). Los residuos y los valores ajustados están en el estimador (`forecaster.estimators_[0].in_sample_residuals_`, `fitted_values_`), no en el forecaster: `ForecasterStats.in_sample_residuals_` es siempre `None` [M] |
 | `ForecasterFoundation` | Sí: multiserie, `predict` en el mismo formato largo (`level`, `pred`) [M: leído, no ejecutado con un modelo] | No tiene residuos in-sample (zero-shot). Solo métodos sin residuos, o residuos fuera de muestra de `backtesting_foundation` |
 | Un forecaster de una serie por nodo (`ForecasterRecursive`, `ForecasterDirect`) | Sí, con un bucle del usuario | Lo mismo que `ForecasterStats`: sin envoltorio; residuos sin índice |
+| `ForecasterRnn` | Sin revisar | |
 
 **Residuos para MinT y WLS por varianza**
 
@@ -191,6 +256,8 @@ Tres salidas, todas probadas [M]:
 2. **Usar los guardados**, multiplicados por `transformer_series_[serie].scale_`: vale si el transformador es lineal, las series tienen la misma longitud y menos de 10 000 observaciones, y `encoding` no es `None`. Es lo que usé en M5.
 3. **Usar residuos fuera de muestra del backtesting**: `y_true - pred` de la salida de `backtesting_forecaster_multiseries` ya viene alineado por fecha y serie y en la escala original, para cualquier forecaster. Con 24 trimestres de calibración da prácticamente lo mismo que los residuos in-sample: -4,3 % frente a -4,2 % (WLS por varianza) y -3,8 % frente a -4,7 % (MinT shrink) en el MASE medio de turismo.
 
+**La fase 1 usa la tercera** (acordado el 2026-12-29): no toca los forecasters y vale para cualquiera que tenga backtesting. A cambio, el usuario ejecuta ese backtesting con suficientes fechas. El DataFrame ancho de residuos se admite también, para quien los calcule por su cuenta.
+
 WLS por varianza solo necesita una varianza por nodo, así que le sirven residuos sin alinear.
 
 **Backtesting y búsquedas**
@@ -205,7 +272,7 @@ WLS por varianza solo necesita una varianza por nodo, así que le sirven residuo
 | Método actual | ¿Se puede reconciliar? |
 |---|---|
 | `predict_bootstrapping` (muestras) | La proyección se puede aplicar a cada muestra, pero **el resultado es incorrecto** con el muestreo actual: los residuos se sortean de forma independiente para cada serie (`rng.choice` por nivel en `predict_bootstrapping`), se pierde la dependencia entre series y la varianza de los agregados se hunde. Medido: cobertura del 80 % nominal en el total de 0,50 (base) a 0,10 (MinT), anchura del 26 % [M]. Con un bootstrap **conjunto** (el mismo instante para todos los nodos) la cobertura queda como la de la base y las muestras son coherentes [M] |
-| Conformal (por defecto en backtesting) | No hay muestras: da un intervalo simétrico por serie. Reconciliar los extremos no es correcto [F: R1]. Existe un método publicado de conformal para jerarquías [F: R16], sin evaluar aquí |
+| Conformal (por defecto en backtesting) | No hay muestras: da un intervalo simétrico por serie. Reconciliar los extremos no es correcto [F: R1]. Sí se puede recalcular el margen con los errores de las predicciones ya reconciliadas (secciones 5.4 y 6.6) [M]. Existe un método publicado de conformal para jerarquías [F: R16], sin evaluar aquí |
 | `predict_quantiles`, `predict_dist` | Se calculan a partir de las mismas muestras de bootstrapping: mismo problema |
 | `ForecasterStats.predict_interval` | Intervalos analíticos por serie. La vía sería la gaussiana (covarianza reconciliada), no evaluada aquí |
 | `ForecasterFoundation.predict_quantiles` | Cuantiles por serie, sin muestras conjuntas: no reconciliables de forma correcta |
@@ -214,7 +281,9 @@ WLS por varianza solo necesita una varianza por nodo, así que le sirven residuo
 
 skforecast acepta series en ancho (DataFrame, una columna por serie), en largo (DataFrame con `MultiIndex`) y como `dict`. Ninguno lleva información de la jerarquía. Lo que haría falta es una función que reciba las series base más sus atributos y devuelva (1) todas las series, base y agregadas, en un formato que los forecasters ya aceptan y (2) un objeto con la matriz de suma y los niveles. El formato largo es el que mejor encaja, porque los atributos suelen estar ya como columnas (en `australia_tourism`: `Region`, `State`, `Purpose`; en `m5`: `item_id`, `dept_id`, `cat_id`, `store_id`, `state_id`) [M].
 
-Limitaciones que hay que decidir [E]: series base con fechas de inicio distintas (el agregado no está definido donde falta una hija) y variables exógenas de los nodos agregados (las aporta el usuario; sumar exógenas no tiene sentido en general, y es un bug abierto en sktime, #7938).
+Dos limitaciones [E]: series base con fechas de inicio distintas (el agregado no está definido donde falta una hija; en la primera versión será un error, sección 6.1) y variables exógenas de los nodos agregados. Las exógenas hacen falta al entrenar y al predecir, no al reconciliar, y solo si son propias de cada serie: las comunes (calendario) valen para todas. No hay una regla general para agregarlas (sección 6.7).
+
+Si a un nodo agregado le faltan las exógenas, `ForecasterRecursiveMultiSeries` avisa (`MissingExogWarning`) y las rellena con NaN: funciona con un estimador que admita NaN (`HistGradientBoostingRegressor`) y falla al entrenar con uno que no (`LinearRegression`) [M].
 
 **Dependencias**
 
@@ -223,16 +292,17 @@ El núcleo de skforecast es numpy, pandas, scikit-learn, scipy, optuna, joblib, 
 | Opción | Dependencias nuevas |
 |---|---|
 | (a) guía con hierarchicalforecast | Ninguna en skforecast. El usuario instala hierarchicalforecast, utilsforecast, qpsolvers (LGPL-3), clarabel y la extensión compilada |
-| (b), (c), (d) implementación propia | **Ninguna**: numpy y `scipy.sparse` bastan para los seis métodos de la fase 1 [M]. La no negatividad exacta se puede hacer con `scipy.optimize` (`lsq_linear` o `nnls`), sin solver externo [E]; darts sigue esa vía en su PR #3403 [F] |
+| (b), (c), (d) implementación propia | **Ninguna**: numpy y `scipy.sparse` bastan para los métodos de la fase 1: lo están en el prototipo [M] todos menos top-down por proporciones predichas, que son sumas y divisiones [E]. La no negatividad exacta se puede hacer con `scipy.optimize` (`lsq_linear` o `nnls`), sin solver externo [E]; darts sigue esa vía en su PR #3403 [F] |
 | (e) dependencia opcional | Un extra `skforecast[hierarchical]` con todo lo de (a) |
 
 ### 4.2 Las opciones, con boceto de API
 
-Los bocetos usan nombres provisionales. Todos parten de los mismos datos:
+Los nombres y argumentos de `aggregate_series` y de la clase de la opción (c) son los acordados el 2026-12-29; los del resto de bocetos son provisionales. Todos parten de los mismos datos:
 
 ```python
 from skforecast.datasets import fetch_dataset
-data = fetch_dataset("australia_tourism")      # largo: Region, State, Purpose, Trips
+data = fetch_dataset("australia_tourism").reset_index()
+# largo: date_time, Region, State, Purpose, Trips
 ```
 
 #### (a) Solo una guía de usuario con hierarchicalforecast
@@ -247,13 +317,16 @@ Sin código nuevo en el paquete: una guía de usuario que enseñe a pasar las pr
 #### (b) Una función de post-proceso sobre las predicciones
 
 ```python
-from skforecast.hierarchical import aggregate_series, reconcile_predictions
+from skforecast.reconciliation import aggregate_series, reconcile_predictions
 
 series, hierarchy = aggregate_series(
-    data    = data,                              # largo, con los atributos como columnas
-    values  = "Trips",
-    levels  = [["State"], ["Purpose"], ["State", "Region"], ["State", "Purpose"],
-               ["State", "Region", "Purpose"]],  # el total se añade solo
+    data               = data,                   # largo, con los atributos como columnas
+    freq               = "QS",
+    index              = "date_time",
+    values             = "Trips",
+    series_id          = ["State", "Region", "Purpose"],   # identifica cada serie base
+    aggregation_levels = [["State"], ["Purpose"], ["State", "Region"],
+                          ["State", "Purpose"]],           # el total se añade solo
 )
 # series: DataFrame ancho con los 425 nodos, listo para el forecaster
 # hierarchy: objeto con la matriz de suma (dispersa), los nodos y los niveles
@@ -271,29 +344,30 @@ predictions = reconcile_predictions(
 ```
 
 - **Ventajas**: la API más pequeña posible; sin estado; vale para cualquier forecaster, para la salida del backtesting y para `ForecasterFoundation`.
-- **Costes**: recalcula los pesos en cada llamada (con MinT es lo caro); una sola función acumula argumentos según se añadan métodos (`residuals`, `series` para las proporciones, `nonnegative`, parámetros del shrinkage); no hay objeto que guardar o pasar a otras funciones (por ejemplo, al backtesting en una fase posterior).
+- **Costes**: recalcula los pesos en cada llamada (con MinT es lo caro); una sola función acumula argumentos según se añadan métodos (`residuals`, `non_negative`, parámetros del shrinkage); no hay objeto que guardar o pasar a otras funciones (por ejemplo, al backtesting en una fase posterior).
 
-#### (c) Una clase reconciliadora con `fit` y `reconcile`, aparte de los forecasters
+#### (c) Una clase reconciliadora con `fit` y `transform`, aparte de los forecasters
 
 ```python
-from skforecast.hierarchical import aggregate_series, HierarchicalReconciler
+from skforecast.reconciliation import aggregate_series, HierarchicalReconciler
 
-series, hierarchy = aggregate_series(data=data, values="Trips", levels=[...])
+series, hierarchy = aggregate_series(data=data, ...)       # como en (b)
 
 forecaster.fit(series=series)
 predictions = forecaster.predict(steps=4)
 
-reconciler = HierarchicalReconciler(method="mint_shrink", nonnegative=False)
+reconciler = HierarchicalReconciler(method="mint_shrink", non_negative=False)
 reconciler.fit(hierarchy=hierarchy, residuals=residuals)   # estima los pesos una vez
-# residuals: DataFrame ancho (fechas x nodos) o salida de backtesting (y_true, pred)
-# series=...: historia, solo para las proporciones de top-down
+# residuals: solo para mint_shrink; salida de backtesting (y_true, pred) o
+# DataFrame ancho (fechas x nodos)
 
-predictions_rec = reconciler.reconcile(predictions)        # mismo formato que la entrada
+predictions_rec = reconciler.transform(predictions)        # mismo formato que la entrada
 
 # El mismo objeto sirve para lo que tenga columnas level y pred:
 metrics, backtest_predictions = backtesting_forecaster_multiseries(forecaster, series, cv, metric)
-backtest_rec = reconciler.reconcile(backtest_predictions)           # todos los folds
-errors = hierarchy.metric_by_level(backtest_rec, metric="mean_absolute_error")
+backtest_rec = reconciler.transform(backtest_predictions)           # todos los folds
+# Error por nivel de agregación (nombre y sitio de esta utilidad, sin decidir)
+errors = hierarchy.metric_by_aggregation_level(backtest_rec, metric="mean_absolute_error")
 ```
 
 - **Ventajas**: separa lo caro (estimar los pesos) de lo barato (proyectar); el objeto ajustado se reutiliza en predicciones, folds y muestras; es el patrón de scikit-learn y el de `ConformalIntervalCalibrator` en `skforecast.preprocessing`; se puede pasar más adelante a `backtesting_forecaster_multiseries(..., reconciler=reconciler)` sin cambiar su API; vale para cualquier forecaster.
@@ -302,11 +376,11 @@ errors = hierarchy.metric_by_level(backtest_rec, metric="mean_absolute_error")
 #### (d) Un forecaster o envoltorio jerárquico
 
 ```python
-from skforecast.hierarchical import ForecasterHierarchical
+from skforecast.reconciliation import ForecasterHierarchical
 
 forecaster = ForecasterHierarchical(
     forecaster = ForecasterRecursiveMultiSeries(estimator=LGBMRegressor(), lags=8),
-    levels     = [["State"], ["Purpose"], ["State", "Region"], ...],
+    aggregation_levels = [["State"], ["Purpose"], ["State", "Region"], ...],
     method     = "mint_shrink",
 )
 forecaster.fit(data=data, values="Trips")       # construye agregados, ajusta, guarda residuos
@@ -323,11 +397,11 @@ metrics, preds = backtesting_forecaster_multiseries(forecaster=forecaster, ...)
 
 ```python
 # pip install skforecast[hierarchical]
-from skforecast.hierarchical import HierarchicalReconciler
+from skforecast.reconciliation import HierarchicalReconciler
 
 reconciler = HierarchicalReconciler(method="mint_shrink", backend="hierarchicalforecast")
 reconciler.fit(hierarchy=hierarchy, residuals=residuals)
-predictions_rec = reconciler.reconcile(predictions)   # por dentro: renombrar, reconcile, deshacer
+predictions_rec = reconciler.transform(predictions)   # por dentro: renombrar, reconcile, deshacer
 ```
 
 - **Ventajas**: sin álgebra que mantener; todo el catálogo de la otra librería; hay precedente (gluonts) [F].
@@ -477,6 +551,16 @@ Detalles que hay que respetar para coincidir [M][F]: `wls_var` usa la media de l
 | Total | -13,0 % | -13,2 % | -13,1 % | -11,8 % |
 | Media de niveles | -4,2 % | -4,3 % | -4,7 % | -3,8 % |
 
+**Residuos de los mismos folds que se evalúan** [M]. Es el error fácil de cometer en la fase 1: hacer un backtesting, estimar con él los pesos de MinT shrink y medir el error en esos mismos folds. Cambio del MASE medio de los niveles frente a la base, con los cinco orígenes de la sección 5.2 (20 fechas de residuos):
+
+| Residuos usados | LGBM con diferenciación | LGBM sin diferenciación | ETS por nodo |
+|---|---|---|---|
+| Los cinco folds, incluido el evaluado | -10,1 % | +0,7 % | +12,3 % |
+| Los otros cuatro folds | -4,4 % | +2,5 % | +14,3 % |
+| In-sample de cada origen (sección 5.2) | -4,7 % | +0,6 % | +5,8 % |
+
+Incluir el fold evaluado mejora el resultado entre 1,8 y 5,7 puntos que no son reales. La segunda fila solo sirve para aislar el efecto: usa folds posteriores al evaluado y cuatro fechas menos por estimación. En el nivel total la diferencia es menor y no siempre favorece a la primera fila. Con más fechas de residuos el efecto debería ser menor [E]; no se ha medido. Script: `exp_same_folds.py`.
+
 **Intervalos** [M]. Intervalo del 80 % (cuantiles 0,1 y 0,9), 500 muestras, cobertura empírica sobre los cinco orígenes. "Independiente" es `predict_bootstrapping` tal como está (residuos in-sample, sin bins). "Conjunto" es un bootstrap hecho en el experimento: para cada muestra y paso se sortea un instante y se suma a la predicción puntual el residuo de **todos** los nodos en ese instante.
 
 | Nivel | Base, independiente | MinT shrink sobre independiente | Base, conjunto | Bottom-up sobre conjunto | MinT shrink sobre conjunto |
@@ -491,6 +575,19 @@ Detalles que hay que respetar para coincidir [M][F]: `wls_var` usa la media de l
 Anchura del intervalo reconciliado con MinT respecto a la base: con muestras independientes, del 26 % (total) al 89 % (base); con muestras conjuntas, del 89 % al 95 %.
 
 Lectura: (1) reconciliar las muestras actuales da intervalos coherentes pero demasiado estrechos arriba; no debe ofrecerse así. (2) Con muestras conjuntas, la reconciliación conserva la cobertura de la base, ni la mejora ni la estropea, en línea con la cuestión abierta de la literatura [F: R1]. (3) Todas las coberturas quedan por debajo del 0,80 nominal, también las de la base: es el efecto conocido de usar residuos in-sample de un modelo de boosting, ajeno a la reconciliación. El total solo tiene 20 puntos (5 orígenes por 4 pasos), así que sus cifras son ruidosas.
+
+**Intervalos conformal sobre las predicciones reconciliadas** [M]. En cada origen se reconcilia la salida de un backtesting sobre los 24 trimestres anteriores, se mide el error absoluto de cada serie y se toma como margen el valor que cubre el 80 % (el error número `ceil((n + 1) * 0,8)`, de menor a mayor). Cobertura empírica en los 4 trimestres siguientes, cinco orígenes:
+
+| Nivel | Base | Bottom-up | OLS | WLS estr. | WLS estr., `ConformalIntervalCalibrator` | MinT shrink, mismas fechas | MinT shrink, fechas separadas |
+|---|---|---|---|---|---|---|---|
+| Total | 0,70 | 0,80 | 0,70 | 0,65 | 0,65 | 0,65 | 0,80 |
+| Estado | 0,73 | 0,78 | 0,75 | 0,74 | 0,71 | 0,68 | 0,81 |
+| Motivo | 0,74 | 0,80 | 0,70 | 0,75 | 0,71 | 0,71 | 0,81 |
+| Región | 0,77 | 0,78 | 0,77 | 0,76 | 0,75 | 0,72 | 0,82 |
+| Estado x motivo | 0,74 | 0,76 | 0,74 | 0,75 | 0,72 | 0,72 | 0,81 |
+| Región x motivo (base) | 0,77 | 0,77 | 0,76 | 0,76 | 0,74 | 0,72 | 0,83 |
+
+Lectura: (1) con bottom-up, OLS y WLS estructural la cobertura queda cerca de la de la base en todos los niveles, sin el hundimiento del total que da reconciliar las muestras independientes; en el total son 20 puntos, así que cada uno mueve la cifra 0,05. (2) Casi todas quedan algo por debajo de 0,80, también la base. (3) `ConformalIntervalCalibrator` usa el cuantil 0,8 sin la corrección por muestra finita, y con 24 fechas cubre hasta 0,04 menos. (4) Con MinT shrink, usar las mismas fechas para los pesos y para el margen estrecha el intervalo (anchura del 77 % al 94 % de la base). Separarlas (12 y 12) lo lleva a 0,80 a 0,83, con intervalos entre un 13 % y un 25 % más anchos que los de la base; con 12 fechas el margen es el segundo error más grande. Es un solo dataset y un solo modelo. Script: `exp_conformal.py`.
 
 ### 5.5 M5: jerarquía grande
 
@@ -554,10 +651,29 @@ Lectura [M], salvo donde se indica:
 3. **WLS por varianza empeora (+9,1 %)**, al contrario que en el resultado publicado por Nixtla con LightGBM [F: R10]. No he investigado la causa; el modelo base y los residuos son distintos.
 4. **Los negativos son un problema real en demanda**: OLS deja el 2,1 % de las predicciones del nivel base por debajo de cero, y MinT shrink, el 0,9 %.
 
-### 5.6 Límites del experimento
+### 5.6 No negatividad: poner a cero y volver a sumar
+
+Medido el 2026-12-29 sobre las predicciones ya reconciliadas: las series base negativas pasan a cero y los agregados se recalculan sumando. El resultado es coherente por construcción. Se muestran los métodos con más negativos [M]:
+
+| Caso | Método | Predicciones base negativas | Error medio de niveles frente a la base, antes | Después | Cambio del total predicho |
+|---|---|---|---|---|---|
+| Turismo, LGBM | OLS | 1,43 % | +0,38 % | -0,04 % | +0,02 % |
+| Turismo, LGBM con diferenciación | OLS | 3,17 % | +2,79 % | +1,96 % | +0,05 % |
+| Turismo, ETS | OLS | 0,86 % | -2,10 % | -2,25 % | +0,01 % |
+| M5, LGBM | OLS | 2,09 % | -0,28 % | -0,47 % | +0,10 % |
+| M5, LGBM | WLS estructural | 1,44 % | -0,28 % | -0,31 % | +0,05 % |
+| M5, LGBM | MinT shrink | 0,92 % | -5,18 % | -5,37 % | +0,10 % |
+
+- El error medio de los niveles no empeora en ninguna de las 24 combinaciones de caso y método.
+- El error del total en M5 empeora unas décimas con algunos métodos (OLS, de +7,5 % a +7,7 %; WLS estructural, de +17,4 % a +17,6 %) y mejora con MinT shrink (de +9,6 % a +9,2 %): quitar negativos sube siempre la suma.
+- Cuesta unos 15 ms en M5.
+
+La opción debe estar desactivada por defecto, porque hay series que pueden ser negativas. No se ha comparado con el método exacto.
+
+### 5.7 Límites del experimento
 
 - Dos datasets; en turismo, cinco orígenes; en M5, uno solo. Modelos base sin ajustar.
-- No se ha medido: no negatividad exacta, top-down por proporciones predichas, middle-out, jerarquías temporales, `ForecasterFoundation` como base, series con longitudes distintas ni variables exógenas.
+- No se ha medido: no negatividad exacta, **top-down por proporciones predichas (entra en la fase 1 sin prototipo)**, middle-out, jerarquías temporales, `ForecasterFoundation` como base, series con longitudes distintas ni variables exógenas.
 - Los tiempos de turismo son de una sola ejecución de cada script; los de M5 se midieron con un proceso por método.
 - La variante dispersa de hierarchicalforecast se midió con una sola ejecución por método, y su tiempo incluye la primera llamada del proceso.
 - El bootstrap conjunto del experimento suma residuos a un paso a la predicción puntual, sin propagarlos por la recursión como hace `predict_bootstrapping`.
@@ -568,22 +684,32 @@ Lectura [M], salvo donde se indica:
 
 ### 6.1 Alcance de una primera versión (fase 1)
 
-Un módulo nuevo (nombre por decidir; en los bocetos, `skforecast.hierarchical`) con tres piezas:
+Un módulo nuevo, `skforecast.reconciliation`, con tres piezas y un método para las exógenas (`aggregate_exog`, sección 6.7). El nombre describe lo que hace y sigue valiendo si más adelante se añaden jerarquías temporales.
 
-1. **`aggregate_series`**: recibe las series base con sus atributos (formato largo con columnas de atributos, o ancho o `dict` más una tabla de atributos por serie) y una lista de niveles. Devuelve todas las series (base y agregadas) en un formato que los forecasters aceptan y un objeto jerarquía con la matriz de suma dispersa, los nombres de los nodos y los niveles. Admite jerarquías agrupadas. Acepta también una matriz de suma dada por el usuario.
-2. **`HierarchicalReconciler`**: `fit(hierarchy, residuals=None, series=None)` y `reconcile(predictions)`. Métodos: bottom-up, top-down por proporciones históricas, OLS, WLS estructural, WLS por varianza y MinT shrink. `residuals` admite un DataFrame ancho (fechas por nodos) o la salida de un backtesting (`y_true`, `pred`). `reconcile` acepta lo que devuelven `predict` y los backtesting (columnas `level` y `pred`, con `fold` si existe) y devuelve el mismo formato.
+1. **`aggregate_series(data, freq, index, values, series_id, aggregation_levels)`**: recibe las series base en formato largo, con sus atributos como columnas, y devuelve todas las series (base y agregadas) en un DataFrame ancho que los forecasters aceptan, más un objeto jerarquía con la matriz de suma dispersa, los nombres de las series y los niveles de agregación. Admite jerarquías agrupadas. Las reglas, abajo.
+2. **`HierarchicalReconciler`**: `fit(hierarchy, residuals=None)` y `transform(predictions)`, los mismos nombres que `ConformalIntervalCalibrator`, que también ajusta predicciones ya hechas. `method` es obligatorio, sin valor por defecto (decisión 5): `bottom_up`, `ols`, `wls_struct`, `mint_shrink` o `top_down` (proporciones predichas, solo jerarquías estrictas). Si falta o no es válido, el error lista los métodos y dice cuáles necesitan residuos. Opción `non_negative=False` para poner a cero las series base negativas y volver a sumar. `residuals`, solo para `mint_shrink`, admite la salida de un backtesting (`y_true`, `pred`) o un DataFrame ancho (fechas por nodos). `transform` acepta lo que devuelven `predict` y los backtesting (columnas `level` y `pred`, con `fold` si existe) y devuelve el mismo formato. Necesita la predicción de todas las series y, si falta alguna, el error dice cuáles; con `bottom_up` basta con las series base, y si llegan también las agregadas no se usan. (hierarchicalforecast exige siempre todas; `BottomUpReconciler` de sktime trabaja solo con las base [F].)
 3. **Error por nivel de agregación**: una utilidad pequeña que agrupe la salida de un backtesting por nivel.
 
-Más: tests con valores de referencia guardados (ver la decisión 8), una guía de usuario (con turismo, incluido el aviso de que la coherencia no implica precisión y el flujo "backtesting, reconciliar, error por nivel"), referencia de API, contexto de IA (`llms-base.txt` y una skill) y nota de versión.
+**Reglas de `aggregate_series`** (acordadas el 2026-12-29):
+
+- **Argumentos**: `freq`, `index`, `values` y `series_id` se llaman como en `reshape_series_long_to_dict`; aquí `series_id` admite además una lista de columnas. Identifica las series base, así que `aggregation_levels` solo lleva los niveles agregados.
+- **Total**: se añade siempre, con el nombre `"Total"`.
+- **Nombres**: los valores de las columnas unidos con `/` (`Victoria/Melbourne`). Si dos series acaban con el mismo nombre, error.
+- **Atributos**: cada serie base tiene un solo valor en cada atributo. Si aparece con dos (un producto en dos categorías), error.
+- **Fechas**: todas las series base deben tener las mismas fechas. Si falta alguna, error que diga qué series son; rellenar o no depende del negocio y lo decide el usuario antes de llamar.
+- **Entrada**: solo formato largo. Quien tenga las series en ancho puede usar `reshape_series_wide_to_long` y añadir los atributos con un `merge`. El formato ancho, el `dict` y una matriz de suma propia quedan fuera hasta que alguien los pida; sin la matriz no se pueden expresar jerarquías con restas o con pesos (ingresos menos costes).
+
+Más: tests (sección 6.8), una guía de usuario (con turismo, incluido el aviso de que la coherencia no implica precisión, `wls_struct` como punto de partida, el aviso sobre los residuos de `mint_shrink` de la sección 6.5, los intervalos de la sección 6.6 y el flujo "backtesting, reconciliar, error por nivel"), referencia de API, contexto de IA (`llms-base.txt` y una skill) y nota de versión.
 
 ### 6.2 Lo que queda fuera de la primera versión
 
 - Forecaster o envoltorio jerárquico (opción d).
-- Intervalos y muestras coherentes. `reconcile` debería **rechazar** entradas con columnas `pred_boot_*`, `lower_bound` o `q_*` con un error que explique el motivo, en lugar de proyectarlas.
-- Reconciliación dentro del backtesting y de las búsquedas.
-- No negatividad, top-down por proporciones predichas, middle-out.
+- Intervalos y muestras coherentes. `transform` debería **rechazar** entradas con columnas `pred_boot_*`, `lower_bound` o `q_*` con un error que explique el motivo, en lugar de proyectarlas, y remita a la receta de la sección 6.6.
+- Reconciliación dentro del backtesting y de las búsquedas (fase 2, sección 6.5).
+- WLS por varianza, middle-out, top-down por proporciones históricas y no negatividad exacta.
 - Jerarquías temporales y cross-temporales, ERM, covarianza muestral sin shrinkage.
-- Construcción automática de exógenas para los nodos agregados.
+- Reglas automáticas para las exógenas de los nodos agregados: `aggregate_exog` pide la función de cada variable (sección 6.7).
+- Series en formato ancho o `dict` y matriz de suma dada por el usuario como entrada de `aggregate_series`.
 
 ### 6.3 Fases y esfuerzo
 
@@ -591,35 +717,161 @@ Esfuerzos según la escala del roadmap (S: horas a un día; M: 2 a 5 días; L: m
 
 | Fase | Contenido | Esfuerzo | Condición para empezar |
 |---|---|---|---|
-| 1 | Módulo con `aggregate_series`, `HierarchicalReconciler` (seis métodos) y error por nivel; tests, guía, API, contexto de IA | M (parte alta) | Decisiones 1 a 5 de la sección 7 |
-| 2 | Argumento `reconciler` en `backtesting_forecaster_multiseries` y `backtesting_foundation` (reconciliar en cada fold, métricas y búsquedas sobre lo reconciliado, filas por nivel); residuos in-sample alineados desde el forecaster; no negatividad | M | Uso real de la fase 1 |
-| 3 | Muestras e intervalos coherentes (bootstrap conjunto en `predict_bootstrapping`); jerarquías temporales | L | Demanda explícita |
+| 1a | `aggregate_series`, `HierarchicalReconciler` con bottom-up, OLS, WLS estructural y `non_negative`, y error por nivel; tests, guía, API, contexto de IA | M | Decisión 1 de la sección 7 |
+| 1b | MinT shrink, con los residuos de un backtesting | S | 1a |
+| 1c | Top-down por proporciones predichas, con error claro en jerarquías cruzadas | S | 1a |
+| 1d | `aggregate_exog`: exógenas de las series agregadas, con la función que indica el usuario (sección 6.7) | S | 1a |
+| 2 | Argumento `reconciler` en `backtesting_forecaster_multiseries` y `backtesting_foundation` (reconciliar en cada fold, métricas y búsquedas sobre lo reconciliado, filas por nivel); residuos in-sample alineados desde el forecaster; WLS por varianza y middle-out | M | Uso real de la fase 1 |
+| 3 | Muestras coherentes (bootstrap conjunto, como opción nueva de `predict_bootstrapping`); jerarquías temporales | L | Demanda explícita |
+
+Cada bloque de la fase 1 es una PR, y se puede publicar una versión después de cualquiera de los cuatro. 1b, 1c y 1d no dependen entre sí.
 
 ### 6.4 Riesgos
 
 1. **Expectativas de precisión.** El usuario espera mejorar el error y puede empeorarlo (hasta +34 % en el total en el experimento). Mitigación: la guía lo dice al principio y enseña a comparar con la base por nivel.
-2. **Vocabulario.** `level` ya significa "serie" en toda la API. Si la jerarquía introduce "level" con otro sentido, la confusión está asegurada. Hay que fijar los términos antes de escribir código (decisión 3).
+2. **Vocabulario.** `level` ya significa "serie" en toda la API. Si la jerarquía introduce "level" con otro sentido, la confusión está asegurada. Mitigación: `aggregation_levels` como argumento y "nivel de agregación" en la documentación, nunca "level" a secas (decisión 3).
 3. **Datos incompletos.** Los forecasters multiserie admiten series con longitudes distintas y con huecos; la reconciliación necesita predicciones de todos los nodos en las mismas fechas, y los agregados no están definidos donde falta una hija. La primera versión debería exigir datos completos y fallar con un error claro.
 4. **Superficie de API.** Es un área nueva, con su guía, sus tests y su contexto de IA. Si la demanda no se confirma, es mantenimiento sin retorno. Mitigación: fase 1 pequeña y fases siguientes condicionadas.
-5. **Corrección numérica.** Mitigada: el prototipo coincide con la referencia; los tests deben fijar esos valores.
+5. **Corrección numérica.** Mitigada en bottom-up, OLS, WLS estructural y MinT shrink: el prototipo coincide con la referencia, y los tests comparan con la fórmula publicada (sección 6.8). Top-down no tiene prototipo ni contraste, y queda por definir qué hace cuando hay predicciones negativas. Si las de los hijos de un nodo suman cero, se reparte a partes iguales, como hierarchicalforecast [F: `_reconcile_fcst_proportions` en `methods.py`].
 6. **Escala.** El sistema `n_a x n_a` es denso: con 12 350 nodos agregados ocupa 1,2 GB; con 50 000 serían 20 GB. Para jerarquías con muchos más nodos agregados que M5 haría falta un método iterativo o disperso. No es el caso habitual (los nodos agregados suelen ser muchos menos que las series base).
-7. **Dependencia de pruebas.** Los tests no deben añadir una dependencia con extensión compilada. Con valores de referencia guardados no hay dependencia (decisión 8).
+7. **Dependencia de pruebas.** Los tests no deben añadir una dependencia con extensión compilada. Mitigada: los tests solo usan numpy y scipy (sección 6.8).
+8. **Evaluación optimista de `mint_shrink`.** Si los residuos salen de los mismos folds donde se mide el error, el resultado parece mejor de lo que es (sección 5.4). Mitigación: el aviso y el ejemplo de la guía (sección 6.5).
+
+### 6.5 Backtesting: qué se puede hacer en la fase 1 y qué llega en la fase 2
+
+Acordado el 2026-12-29: la fase 1 no toca `skforecast.model_selection`. El argumento obliga a cambiar las funciones de backtesting y de búsqueda, que usan todos los usuarios de multiserie, mientras que la fase 1 puede quedarse en un módulo aislado. Añadirlo después no cambia la API de `HierarchicalReconciler`.
+
+| | Fase 1 | Fase 2 (argumento `reconciler`) |
+|---|---|---|
+| Predicciones de backtesting coherentes | Sí: `transform` sobre la salida, todos los folds de una vez | Sí, dentro del backtesting |
+| Error antes y después de reconciliar, por nivel de agregación | Sí, con la utilidad de error por nivel | Sí, en las métricas que devuelve la función |
+| Métricas que devuelve el backtesting | De las predicciones sin reconciliar | De las reconciliadas |
+| Métricas que necesitan `y_train` (MASE, RMSSE) sobre las reconciliadas | A mano | Sí |
+| Búsqueda de hiperparámetros | Optimiza las predicciones sin reconciliar | Optimiza las reconciliadas |
+| Pesos de `mint_shrink` | Los mismos en todos los folds | Se pueden recalcular en cada fold |
+
+Para `bottom_up`, `ols`, `wls_struct` y `top_down`, reconciliar después da las mismas predicciones que hacerlo en cada fold, porque no usan datos de otros folds. La diferencia está solo en las métricas y en las búsquedas.
+
+**Aviso para la guía: residuos de `mint_shrink`.** Los folds con los que se estiman los pesos no pueden ser los mismos con los que se mide el error. El flujo correcto separa las fechas:
+
+```python
+# backtest_predictions: salida de backtesting_forecaster_multiseries
+calibration = backtest_predictions[backtest_predictions.index <= end_calibration]
+evaluation  = backtest_predictions[backtest_predictions.index > end_calibration]
+
+reconciler = HierarchicalReconciler(method="mint_shrink")
+reconciler.fit(hierarchy=hierarchy, residuals=calibration)
+evaluation_rec = reconciler.transform(evaluation)      # el error se mide aquí
+```
+
+`end_calibration` debe coincidir con el final de un fold. Para predecir el futuro sí se pueden usar los residuos de todos los folds.
+
+**Por decidir al empezar la fase 2**: si el argumento recibe un reconciliador ya ajustado (pesos fijos, como en el boceto de la opción f) o uno sin ajustar que se ajusta en cada fold; de dónde salen los residuos en ese segundo caso, que solo pueden ser anteriores al fold; y si las métricas devuelven también las de las predicciones sin reconciliar.
+
+### 6.6 Intervalos: qué hace la primera versión
+
+Acordado el 2026-12-29.
+
+1. **`transform` da un error** si las predicciones traen intervalos, cuantiles o muestras. Proyectarlos daría un resultado incorrecto que no se nota (sección 5.4). Quien solo quiera la predicción puntual pasa las columnas `level` y `pred`.
+2. **La guía enseña esta receta**, y el mensaje de error remite a ella. El margen de cada serie sale de cuánto fallaron sus predicciones ya reconciliadas, así que el del total recoge por sí solo si las series fallan a la vez. No hace falta código nuevo:
+
+```python
+from skforecast.preprocessing import ConformalIntervalCalibrator
+
+backtest_rec    = reconciler.transform(backtest_predictions)   # level, y_true, pred
+predictions_rec = reconciler.transform(predictions)            # level, pred
+
+def as_interval(df):
+    # Intervalo de anchura cero: el calibrador lo ensancha hasta la cobertura pedida
+    return df.assign(lower_bound=df["pred"], upper_bound=df["pred"])[
+        ["level", "lower_bound", "upper_bound"]
+    ]
+
+calibrator = ConformalIntervalCalibrator(nominal_coverage=0.8)
+calibrator.fit(
+    y_true          = backtest_rec.pivot(columns="level", values="y_true"),
+    y_pred_interval = as_interval(backtest_rec),
+)
+intervals = calibrator.transform(as_interval(predictions_rec))  # level, lower_bound, upper_bound
+```
+
+La parte del calibrador está ejecutada con la salida real de un backtesting [M]; la del reconciliador es el boceto de la sección 4.2.
+
+**Límites que la guía debe decir**:
+
+- Hace falta un backtesting con bastantes fechas; con pocas, el margen es poco fiable y la cobertura queda por debajo de la pedida.
+- El margen es el mismo para todos los pasos del horizonte.
+- Los límites no suman entre niveles, y es lo correcto: el peor caso de cada serie no suele darse a la vez en todas.
+- Con `mint_shrink`, los pesos y el margen deben salir de fechas distintas (sección 5.4).
+
+3. **El bootstrap conjunto queda en la fase 3**, solo si alguien necesita muestras coherentes. Se sortea una fecha y se toman los residuos de todas las series en esa fecha. Pide guardar los residuos con su fecha (hoy no la tienen y se guarda una muestra a partir de 10 000), sortear fechas comunes en `predict_bootstrapping`, que puede ser una opción nueva sin cambiar el comportamiento actual, y resolver las series con historias de distinta longitud y los residuos por bins, que se eligen por el valor predicho y no por fecha.
+
+### 6.7 Exógenas de las series agregadas
+
+Acordado el 2026-12-29. Es el bloque 1d: un método del objeto jerarquía. El usuario elige la función de cada variable y skforecast hace el cálculo, como en hierarchicalforecast y fable (sección 3).
+
+```python
+rules = {"price": "mean", "promotion": "mean", "holiday": "max"}
+
+exog        = hierarchy.aggregate_exog(data=data, aggregation=rules)
+exog_future = hierarchy.aggregate_exog(data=data_future, aggregation=rules)   # sin la columna de la serie
+
+forecaster.fit(series=series, exog=exog)
+predictions = forecaster.predict(steps=4, exog=exog_future)
+```
+
+- **Sin función por defecto.** Si falta la de alguna variable, error. Sumar por suposición es el fallo descrito en el issue #7938 de sktime.
+- **Aparte de `aggregate_series`**, porque las fechas futuras no tienen valores de la serie. `data` lleva las mismas columnas de fecha y atributos.
+- **Devuelve un `dict`** de serie a DataFrame, con las series base y las agregadas, que es un formato que los forecasters multiserie ya aceptan. Comprobado con un boceto de datos sintéticos: ajuste y predicción con `LinearRegression`, sin NaN [M].
+- **Funciones**: `mean`, `sum`, `max` y `min`. La media ponderada por ventas la calcula el usuario, porque las ventas futuras no se conocen.
+- **No hace falta** con exógenas comunes a todas las series, ni con `bottom_up` si solo se predicen las series base.
+- **Hasta que exista**, la guía explica cómo calcularlas con un `groupby`.
+- **Por definir al implementarlo**: valores ausentes y variables categóricas.
+
+La demanda: 22 de las 153 preguntas de usuarios revisadas mencionan variables exógenas (sección 2.2).
+
+### 6.8 Tests
+
+Acordado el 2026-12-29. Tres comprobaciones, solo con numpy y scipy:
+
+1. **Ejemplos pequeños calculados a mano.** Dos series base con predicción 100 y 100 y un total con predicción 230:
+
+| Método | Serie A | Serie B | Total |
+|---|---|---|---|
+| `bottom_up` | 100 | 100 | 200 |
+| `ols` | 110 | 110 | 220 |
+| `wls_struct` | 107,5 | 107,5 | 215 |
+| `top_down` | 115 | 115 | 230 |
+
+2. **La fórmula de los artículos, escrita tal cual en el test**, frente a la del paquete, en jerarquías aleatorias (también agrupadas): `S (S' W^-1 S)^-1 S' W^-1 y`. El paquete usa la forma con restricciones, que es equivalente, más rápida y con menos memoria. Para `mint_shrink`, el test calcula también la covarianza con shrinkage por separado, y se compara con ella la variante de bajo rango.
+3. **Propiedades**: los niveles suman, y reconciliar dos veces da lo mismo que una. También con `non_negative=True`.
+
+Probado con el prototipo [M]: los tres primeros métodos de la tabla dan esos valores; en 200 jerarquías agrupadas aleatorias, `ols`, `wls_struct` y `mint_shrink` coinciden con la fórmula con una diferencia relativa máxima de 1,9e-14, y las dos propiedades se cumplen con un error por debajo de 1e-14. Con dos salvedades: en `mint_shrink` esa prueba usó la covarianza del propio prototipo, así que solo comprueba la proyección; y no se probaron `non_negative` ni `top_down`, que no tiene prototipo.
+
+**Casos que no deben faltar**:
+
+- Series con varianza cero en `mint_shrink`, que fallaron en la primera versión del prototipo con M5 (sección 5.5).
+- `top_down`: hijos que suman cero y error en jerarquías cruzadas.
+- Los errores acordados: nombres repetidos, atributos incoherentes, fechas que faltan, series sin predicción, `method` ausente o no válido, e intervalos en la entrada de `transform`.
+- La salida real de `predict` y de `backtesting_forecaster_multiseries`, para comprobar que se conserva el formato.
 
 ---
 
-## 7. Decisiones abiertas que corresponden al equipo
+## 7. Decisiones que corresponden al equipo
+
+Solo queda abierta la 1 (si se hace). El resto se cerró el 2026-12-29. La lista de métodos de la fase 1 también está acordada (sección 2.3).
 
 1. **¿Se hace?** ¿La evidencia de demanda del equipo justifica una API nueva (fase 1), o se mantiene el descarte? Los issues no dan apoyo en ningún sentido, y no hay forma barata de medir el interés antes de comprometer la API.
-2. **Forma: función (b) o clase (c).** La recomendación es la clase, por la reutilización de los pesos y porque deja preparado el argumento del backtesting. ¿Nombres de los métodos? `fit` y `reconcile`, o `fit` y `transform` como un transformador de scikit-learn.
-3. **Vocabulario y nombre del módulo.** `skforecast.hierarchical`, `skforecast.reconciliation` o dentro de `skforecast.preprocessing`. Términos para "nodo" y "nivel de agregación" que no choquen con `level` y `levels`.
-4. **Declaración de la jerarquía.** Propuesta: columnas de atributos más lista de niveles (como hierarchicalforecast y fable), con la matriz de suma como alternativa. ¿Se admite también un `dict` de hijo a padres (darts)? ¿El total se añade siempre? ¿Cómo se nombran los nodos agregados (unir con "/" coincide con hierarchicalforecast, pero un nombre de serie puede contener "/")?
-5. **Método por defecto.** No hay consenso entre librerías (sección 2.2). Opciones: obligar a elegirlo, como hierarchicalforecast, o `wls_struct`, que no necesita residuos y es el más robusto según la revisión de 2024. No recomendaría `mint_shrink` por defecto: exige residuos alineados y es el más variable.
-6. **De dónde salen los residuos en la fase 1.** ¿Basta con aceptar un DataFrame y la salida de un backtesting, y documentar cómo obtenerlos? ¿O el método público de residuos in-sample alineados entra ya en la fase 1? Afecta a la API de los forecasters.
-7. **Backtesting.** ¿El argumento `reconciler` se queda en la fase 2 o es requisito de la primera versión? Sin él, las búsquedas optimizan sobre las predicciones base.
-8. **Tests.** Sin dependencias de test nuevas. Propuesta [E]: valores de referencia guardados, más casos pequeños resueltos a mano y propiedades (coherencia, idempotencia, bottom-up como caso límite). Queda por decidir de dónde salen los valores guardados: los del contraste de la sección 5.3, o los ejemplos publicados en los artículos.
-9. **No negatividad.** ¿Fase 2 con `scipy.optimize`, o una versión mínima en la fase 1 (poner a cero y volver a sumar) para los casos de demanda?
-10. **Intervalos.** ¿Se acepta que la primera versión los rechace? Si no, hay que cambiar el muestreo de `predict_bootstrapping` a conjunto, que es un cambio en los forecasters multiserie con efecto fuera de las jerarquías.
-11. **Series incompletas y exógenas de los agregados.** ¿Error en la primera versión, o alguna regla?
+2. **Forma: función (b) o clase (c).** **Cerrada**: clase separada de los forecasters (opción c), por la reutilización de los pesos y porque deja preparado el argumento del backtesting. Métodos `fit` y `transform`.
+3. **Vocabulario y nombre del módulo.** **Cerrada**: módulo `skforecast.reconciliation`, clase `HierarchicalReconciler`, argumento `aggregation_levels`; en la documentación, "series base", "series agregadas" y "nivel de agregación".
+4. **Declaración de la jerarquía.** **Cerrada**: columnas de atributos en formato largo, `series_id` para las series base y una lista de niveles agregados, con las reglas de la sección 6.1.
+5. **Método por defecto.** **Cerrada**: ninguno, `method` es obligatorio. Ningún método gana en todos los casos medidos (secciones 5.2 y 5.5), las librerías no coinciden (sección 2.2) y es la opción reversible: añadir un valor por defecto después no rompe código, y cambiar uno publicado altera resultados sin avisar. La guía recomendará `wls_struct` como punto de partida: no necesita residuos, tiene en cuenta el tamaño de cada nivel y es el más robusto según la revisión de 2024, aunque aquí no supera con claridad a `ols`.
+6. **De dónde salen los residuos en la fase 1.** **Cerrada**: de la salida de un backtesting o de un DataFrame que aporta el usuario, sin tocar los forecasters (sección 4.1). El método público de residuos in-sample alineados queda en la fase 2.
+7. **Backtesting.** **Cerrada**: el argumento `reconciler` queda en la fase 2. Qué se puede hacer sin él, qué se pierde y qué hay que decidir entonces, en la sección 6.5.
+8. **Tests.** **Cerrada**: ejemplos calculados a mano, la fórmula publicada escrita en el test y propiedades (sección 6.8). Sin dependencias nuevas ni valores guardados de otra librería.
+9. **No negatividad.** **Cerrada**: la fase 1 lleva la versión sencilla, como opción desactivada por defecto (sección 5.6). La exacta, con `scipy.optimize`, solo si se pide.
+10. **Intervalos.** **Cerrada**: `transform` da un error si recibe intervalos, cuantiles o muestras; la guía enseña la receta con `ConformalIntervalCalibrator` (sección 6.6). El bootstrap conjunto queda en la fase 3.
+11. **Series incompletas y exógenas de los agregados.** **Cerrada**: las series incompletas dan un error en la primera versión (sección 6.1); las exógenas se agregan con `aggregate_exog` y la función que indique el usuario, en el bloque 1d (sección 6.7).
 
 ---
 
@@ -628,7 +880,7 @@ Esfuerzos según la escala del roadmap (S: horas a un día; M: 2 a 5 días; L: m
 El roadmap recoge este estudio como propuesta, sin compromiso de hacerlo:
 
 - **FEAT-hierarchical-reconciliation** (sección 5, "Forecasters y multiserie"): la fase 1 de la sección 6. P3 (propuesta, por valorar), esfuerzo M, bloqueada por D-HIER.
-- **D-HIER** (sección 10, "Decisiones pendientes"): si se incorpora y con qué forma. Remite a las decisiones de la sección 7.
+- **D-HIER** (sección 10, "Decisiones pendientes"): si se incorpora. El diseño está acordado (secciones 6 y 7).
 
 La reconciliación jerárquica ha salido de "Otros descartes de la 0.27.0" (sección 12 del roadmap). Si el equipo decide no hacerla, vuelve a la sección 12 con el motivo, y esta carpeta se borra con sus filas.
 
@@ -640,12 +892,16 @@ Los scripts se ejecutaron fuera del repositorio; [experimento/](experimento/) gu
 
 | Fichero | Qué hace |
 |---|---|
-| `hrec.py` | Prototipo: jerarquía, seis métodos, MinT shrink de bajo rango |
+| `hrec.py` | Prototipo: jerarquía, seis métodos (sin top-down por proporciones predichas), MinT shrink de bajo rango |
 | `exp_tourism.py` | Sección 5.2 y 5.3 (argumento: `lgbm`, `lgbm_diff` o `ets`) |
 | `exp_integration.py` | Sección 5.4: backtesting, `predict_bootstrapping`, API pública de hierarchicalforecast |
 | `exp_joint_boot.py` | Sección 5.4: bootstrap conjunto |
 | `exp_oos_resid.py` | Sección 5.4: residuos fuera de muestra |
+| `exp_same_folds.py` | Sección 5.4: residuos de los mismos folds que se evalúan |
+| `exp_conformal.py` | Sección 5.4: intervalos conformal sobre las predicciones reconciliadas |
 | `m5_base.py`, `m5_reconcile.py`, `m5_accuracy.py` | Sección 5.5 |
+| `exp_non_negative.py` | Sección 5.6 |
+| `uso_publico.py`, `preguntas_stackexchange.py` | Sección 2.2: uso en código público y preguntas de usuarios |
 | `logs/` | Salida de cada ejecución; `m5_timings.jsonl` tiene una línea por medida de la sección 5.5 |
 | `README.md` | Entorno y orden de ejecución |
 
@@ -676,5 +932,13 @@ Las fichas de las tres librerías se hicieron sobre los tags `v1.5.3` (hierarchi
 - R33. hts. https://github.com/earowang/hts y https://cran.r-project.org/package=hts
 - R39. PyPI y CRAN, versiones y fechas consultadas el 2026-12-28.
 - R41. Islam y Mohammed (2026), "Global tree forecasters collapse at the hierarchical aggregate" (preprint sin revisión). https://arxiv.org/abs/2609.27912
+- R43. Oliveira y Ramos (2019), "Assessing the Performance of Hierarchical Forecasting Methods on the Retail Sector", Entropy 21(4). https://www.ncbi.nlm.nih.gov/pmc/articles/PMC7514926/
+- R44. "Hierarchical Demand Forecasting at Walmart: Evaluating Reconciliation Methods with Empirical Risk Minimisation" (preprint). https://engrxiv.org/preprint/view/6726
+- R45. Babai, Boylan y Rostami-Tabar (2022), "Demand forecasting in supply chains: a review of aggregation and hierarchical approaches", IJPR 60(1) (*). https://doi.org/10.1080/00207543.2021.2005268
+- R46. SAS Visual Forecasting, "Understanding Hierarchy Reconciliation". https://documentation.sas.com/api/docsets/vfug/v_021/content/n09n0cem46ddkxn18oexvpri5ht3.htm
+- R47. Forecast Pro, "Reconciling the hierarchy" (*). https://www.forecastpro.com/documentation/forecast-pro-trac/working-with-hierarchies/reconciling-the-hierarchy/
+- R48. frePPLe, "Middle-out forecasting". https://frepple.com/docs/current/examples/forecasting/middle-out-forecast.php
+- R49. ETNA, `etna/reconciliation`. https://github.com/etna-team/etna/tree/master/etna/reconciliation
+- R50. Greykite, `reconcile_forecasts.py`. https://github.com/linkedin/greykite/blob/master/greykite/algo/reconcile/convex/reconcile_forecasts.py
 
 La numeración conserva la del informe bibliográfico de la sesión; faltan los números de las referencias que no se citan aquí.

@@ -1,0 +1,37 @@
+quota left 214
+candidates 383 relevant 153 views 111500
+  34 questions   31638 views  bottom-up
+  29 questions   26434 views  top-down
+   8 questions   13556 views  middle-out
+  54 questions   40785 views  optimal/MinT/comb
+   9 questions   10728 views  ols
+   4 questions    1587 views  wls
+   4 questions   16388 views  non-negative/positive
+  12 questions   15753 views  intervals/probabilistic
+   2 questions     476 views  temporal hierarchy
+  22 questions   28425 views  exog/regressors
+stats 80859 10106 21 2013 How to achieve strictly positive forecasts?
+stats 31473 5764 4 2012 Forecasting hierarchical time series R package
+stats 99422 5725 7 2014 Accuracy of aggregate vs. disaggregate forecasting
+stackoverflow 68939597 4547 2 2021 Grouped Time Series forecasting with scikit-hts
+stats 13950 3841 7 2011 Using information on both sides of a 'gap' in time series data for imputation
+stackoverflow 53138679 3534 3 2018 Matching bracket could not be found - Bracket Highlighter package
+stackoverflow 13579292 3329 6 2012 How to use ‘hts’ with multi-level hierarchies?
+stats 44036 2630 3 2012 Top-Down or Bottom-Up Approach for demand forecasting
+stackoverflow 28670174 2558 6 2015 Passing different forecasting method to hierarchical time series forecast in R?
+stats 258470 2365 6 2017 Hierarchical time-series forecasting with complex aggregation constraints
+stats 352121 2195 2 2018 How to forecast hourly as well as daily data in r
+stackoverflow 67096136 2005 1 2021 Prophet model in scikit-hts package is not working
+stackoverflow 64012331 1792 2 2020 Can fable reconcile hierarchical time series, where the hierarchy has different depth at different nodes?
+stats 107730 1780 7 2014 Combinef in R HTS package- constrain to keep forecasts positive?
+stats 524558 1718 2 2021 What is the best approach to grouped time-series forecasting?
+stats 312153 1567 5 2017 Forecasting short time-series at scale
+stats 163520 1516 6 2015 Why can't we use top-down methods in forecasting grouped time series?
+stackoverflow 62692429 1453 1 2020 Aggregating forecasts using Fable
+stackoverflow 31210688 1390 1 2015 What is proper way of forecasting grouped time series specified via hts-package in R?
+stats 299356 1376 1 2017 Group time series examples
+datascience 100549 1202 2 2021 Grouped Time Series forecasting with scikit-hts
+stats 300905 1142 2 2017 Using information about covariance between ARIMA models in forecasting
+stackoverflow 65451202 1086 2 2020 Hierarchical Forecasting using R
+stats 493053 1072 0 2020 How can I get the confidence interval of hierarchical forecasts reconciled with hts::combinef?
+stats 234192 1048 2 2016 Optimal combination approach and forecasted proportions

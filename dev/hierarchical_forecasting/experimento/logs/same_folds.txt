@@ -1,0 +1,12 @@
+tourism_ets.pkl | base: mean of levels 1.098, total 1.183
+  same       mean of levels  +12.3 %   total  +56.8 %
+  other      mean of levels  +14.3 %   total  +56.2 %
+  in_sample  mean of levels   +5.8 %   total  +34.0 %
+tourism_lgbm.pkl | base: mean of levels 1.493, total 2.174
+  same       mean of levels   +0.7 %   total   +9.0 %
+  other      mean of levels   +2.5 %   total   +8.6 %
+  in_sample  mean of levels   +0.6 %   total   +5.7 %
+tourism_lgbm_diff.pkl | base: mean of levels 1.114, total 1.345
+  same       mean of levels  -10.1 %   total  -14.7 %
+  other      mean of levels   -4.4 %   total  -13.1 %
+  in_sample  mean of levels   -4.7 %   total  -13.1 %
