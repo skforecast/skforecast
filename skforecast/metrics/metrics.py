@@ -218,10 +218,12 @@ def mean_absolute_scaled_error(
     if len(y_true) == 0 or len(y_pred) == 0:
         raise ValueError("`y_true` and `y_pred` must have at least one element.")
 
+    y_true = y_true.astype(float)
+    y_pred = y_pred.astype(float)
     if isinstance(y_train, list):
-        naive_forecast = np.concatenate([np.diff(x) for x in y_train])
+        naive_forecast = np.concatenate([np.diff(x.astype(float)) for x in y_train])
     else:
-        naive_forecast = np.diff(y_train)
+        naive_forecast = np.diff(y_train.astype(float))
 
     mase = np.mean(np.abs(y_true - y_pred)) / np.nanmean(np.abs(naive_forecast))
 
@@ -296,10 +298,12 @@ def root_mean_squared_scaled_error(
     if len(y_true) == 0 or len(y_pred) == 0:
         raise ValueError("`y_true` and `y_pred` must have at least one element.")
 
+    y_true = y_true.astype(float)
+    y_pred = y_pred.astype(float)
     if isinstance(y_train, list):
-        naive_forecast = np.concatenate([np.diff(x) for x in y_train])
+        naive_forecast = np.concatenate([np.diff(x.astype(float)) for x in y_train])
     else:
-        naive_forecast = np.diff(y_train)
+        naive_forecast = np.diff(y_train.astype(float))
     
     rmsse = np.sqrt(np.mean((y_true - y_pred) ** 2)) / np.sqrt(np.nanmean(naive_forecast ** 2))
 
@@ -489,7 +493,8 @@ def crps_from_predictions(
     if not isinstance(y_true, (float, int, np.floating, np.integer)):
         raise TypeError("`y_true` must be a float or integer.")
 
-    y_pred = np.sort(y_pred)
+    y_true = float(y_true)
+    y_pred = np.sort(y_pred.astype(float))
     # Define the grid for integration including the true value
     grid = np.concatenate(([y_true], y_pred))
     grid = np.sort(grid)
@@ -557,6 +562,10 @@ def crps_from_quantiles(
 
     if np.any((quantile_levels < 0) | (quantile_levels > 1)):
         raise ValueError("All quantile levels must be between 0 and 1.")
+
+    y_true = float(y_true)
+    pred_quantiles = pred_quantiles.astype(float)
+    quantile_levels = quantile_levels.astype(float)
 
     sorted_indices = np.argsort(pred_quantiles)
     pred_quantiles = pred_quantiles[sorted_indices]
@@ -757,6 +766,9 @@ def symmetric_mean_absolute_percentage_error(
     if len(y_true) == 0 or len(y_pred) == 0:
         raise ValueError("`y_true` and `y_pred` must have at least one element.")
     
+    y_true = y_true.astype(float)
+    y_pred = y_pred.astype(float)
+
     numerator = np.abs(y_true - y_pred)
     denominator = (np.abs(y_true) + np.abs(y_pred)) / 2
     
