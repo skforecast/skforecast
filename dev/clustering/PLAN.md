@@ -59,6 +59,15 @@ una por sus características (separación decidida, D8):
   - Falta escribir la inicialización k-means++ que admita NaN.
 - **`dtw`**: k-DBA, con funciones propias en numba. Alterna la asignación al centroide más
   cercano según DTW, con ventana, y el recálculo del centroide con DTW Barycenter Averaging.
+- **NaN con `dtw`** (D4, decidido). DTW no compara fecha con fecha, así que no basta con saltarse
+  las fechas sin dato, como en `euclidean`:
+  - **Al principio o al final**: se recortan. DTW admite series de distinta longitud. Sin límite
+    ni aviso; la documentación explica que comparar longitudes muy distintas tiene poco sentido.
+  - **Huecos de hasta `max_gap` observaciones**: se interpolan en línea recta.
+    `metric_params={"max_gap": 7}` por defecto (sección 8.10).
+  - **Huecos más largos**: la serie se queda sin grupo, con `-1` en `labels_`, y un aviso indica
+    cuáles son. No impide agrupar las demás.
+  - `predict` sigue las mismas reglas.
 - **Estructura**: un bucle común y dos piezas por métrica, cómo se mide la distancia y cómo
   se calcula el centroide. Una matriz de distancias entre series no sirve para k-means, porque
   no dice cómo calcular el centroide; esa opción encaja en el jerárquico (D9).
@@ -316,7 +325,7 @@ TimeSeriesHierarchical(n_clusters=6, metric="dtw", metric_params={"window": 3})
 | Caso | Propuesta |
 |---|---|
 | Longitudes distintas | Se admiten con `TimeSeriesFeatureClusterer`, `euclidean` (alineadas por fecha) y `dtw`; con k-Shape, error claro |
-| NaN | Se admiten sin interpolar: `euclidean` y `TimeSeriesFeatureClusterer`, decidido; `dtw` y k-Shape, por decidir (D4) |
+| NaN | `euclidean` y `TimeSeriesFeatureClusterer`: se ignoran, sin interpolar. `dtw`: se recortan los extremos y se interpolan los huecos cortos. k-Shape, por decidir (D4) |
 | Series con muy pocos datos | En `TimeSeriesFeatureClusterer`, sin aviso mientras se puedan calcular las características; si falta alguna, etiqueta `-1` (sección 2.4). En las demás clases, propuesta: aviso por debajo de un mínimo, por fijar |
 | Series constantes o muy cortas, clusters de una sola serie | Aviso |
 | Normalización | z-score por serie en `euclidean`, `dtw` y k-Shape. Se puede desactivar, salvo en k-Shape (D6) |
@@ -374,7 +383,7 @@ autores (VLDB 2025 señala errores en el de tslearn), con valores de referencia 
 | D1 | Una clase por algoritmo o una única clase | Una por algoritmo, con los nombres de la sección 2. `TimeSeriesKMeans` coincide con el de tslearn y aeon |
 | D2 | Valor por defecto de `metric` | `"euclidean"`, como en tslearn, al ir las características en su propia clase (D8) |
 | D3 | Qué características y de dónde sale el periodo estacional | **Decidido** (2026-12-29): la lista de la sección 2.4, 11 activas por defecto y 6 opcionales, calculadas en skforecast. `seasonal_period` es opcional: si no se indica, se deduce de la frecuencia (diaria 7, horaria 24, mensual 12) y se guarda en `seasonal_period_`; si no se puede, error claro |
-| D4 | Tratamiento de los NaN | **Decidido para `euclidean`** (2026-12-29): k-means propio en numpy que los ignora. **Decidido para `TimeSeriesFeatureClusterer`** (2026-12-29): ignorarlos en el cálculo, valor fijo donde tenga sentido, y `dropna_from_features=True` para las series con características sin calcular, que reciben `-1` (sección 2.4). En `dtw`, propuesta: recortar inicios y finales; los huecos intermedios, sin propuesta. k-Shape, sin propuesta |
+| D4 | Tratamiento de los NaN | **Decidido para `euclidean`** (2026-12-29): k-means propio en numpy que los ignora. **Decidido para `TimeSeriesFeatureClusterer`** (2026-12-29): ignorarlos en el cálculo, valor fijo donde tenga sentido, y `dropna_from_features=True` para las series con características sin calcular, que reciben `-1` (sección 2.4). **Decidido para `dtw`** (2026-12-29): recortar inicios y finales, interpolar huecos de hasta `max_gap` observaciones y `-1` si son más largos (sección 2.1). Falta decidir k-Shape y `TimeSeriesHierarchical` con `euclidean`, donde dos series pueden no compartir ninguna fecha |
 | D5 | Si k-Shape entra en la primera versión | Sí, en último lugar (fase 3) |
 | D6 | Si se puede desactivar la normalización | **Decidido** (2026-12-29): sí, con `normalize=True` por defecto en `TimeSeriesKMeans` y `TimeSeriesHierarchical`. `TimeSeriesKShape` no lo tiene: su distancia supone series normalizadas |
 | D7 | Si el módulo sale como experimental | Sí, en su primera versión |
@@ -468,6 +477,24 @@ no son votos independientes.
 intermittent lumpy", 746; "tsfresh MinimalFCParameters", 562; "tsfresh KMeans", 105;
 "seasonal_strength trend_strength kmeans", 64; "tsfel KMeans", 26; "pycatch22 KMeans", 11. Por
 eso entran `cv2` y `zeros`, poco citadas en los artículos generales.
+
+### 6.2 NaN y longitudes distintas en otras librerías
+
+Leído el código de las versiones de PyPI a 2026-12-29 y probado en tslearn, aeon y la distancia
+de dtaidistance. De dtwclust, solo la documentación.
+
+| Librería | NaN en medio de la serie | Series de distinta longitud |
+|---|---|---|
+| tslearn 0.11.0, `euclidean` | Error | Error |
+| tslearn 0.11.0, `dtw` | `fit_predict` devuelve `None`, sin aviso. Igual con NaN al principio | Sí: rellena con NaN al final y su DTW ignora solo esos |
+| aeon 1.7.0, k-means | Error claro | Error claro; ofrece transformadores para igualarlas |
+| sktime 1.3.0, k-means | Error, según su código | Error, según su código |
+| dtaidistance 2.5.1 | La distancia sale NaN | Sí, en la distancia |
+| dtwclust (R) | No los admite | Sí con DBA; recomienda igualarlas para ir más rápido |
+
+No hay un criterio común que copiar para los huecos en medio: dejan que el usuario rellene antes.
+Que las series empiecen en fechas distintas, lo más habitual en skforecast, falla en todas las
+probadas si llega como NaN al principio.
 
 ## 7. Demanda
 
@@ -669,6 +696,29 @@ modelo global; con el límite los grupos son más equilibrados y cada modelo tie
 La guía debe avisar de que, con datos semanales, un modelo por grupo puede predecir peor que
 uno global.
 
+### 8.10 Huecos que se pueden interpolar con DTW
+
+Porcentaje de series que siguen en su grupo al interpolar un hueco de cada longitud. k-DBA con
+k=6, 400 series de 364 observaciones, centroides fijos calculados con datos completos.
+
+| Datos (periodo) | Ventana | 1 | 7 | 10 | 14 | 18 | 24 | 48 |
+|---|---|---|---|---|---|---|---|---|
+| BDG2 (7) | 3 | 100 | 100 | 99 | 98 | 98 | 97 | 91 |
+| BDG2 (7) | 18 | 100 | 99 | 99 | 99 | 98 | 98 | 93 |
+| M4 horario (24) | 3 | 100 | 100 | 99 | 98 | 96 | 95 | 91 |
+| M4 horario (24) | 18 | 100 | 100 | 100 | 97 | 86 | 72 | 60 |
+| M5 (7) | 3 | 99 | 97 | 96 | 95 | 94 | 91 | 78 |
+| M5 (7) | 18 | 100 | 98 | 97 | 96 | 94 | 93 | 82 |
+
+- **`max_gap=7`**: con un hueco de 7, al menos el 97 % sigue en su grupo en los seis casos. A
+  partir de 18, M4 horario con ventana ancha cae rápido, porque la recta borra el ciclo diario.
+- **No sirve como valor por defecto la ventana de DTW**, que era la idea inicial: con ventana 18,
+  M4 horario baja al 86 % con huecos de esa longitud.
+- **Con varios huecos cuenta más el total que falta que su longitud**: en M5, con un 25 % de NaN,
+  sigue en su grupo el 82-83 % con huecos de 1 y el 77-79 % con huecos de 7.
+- No se ha medido con datos mensuales ni semanales. Con datos mensuales, 7 es más de medio año y
+  puede convenir bajarlo; la documentación lo indica.
+
 ## 9. Scripts
 
 Se ejecutan desde `scripts/`. `data.py` va primero: descarga los datos y crea ficheros `.pkl`
@@ -687,4 +737,5 @@ y una carpeta `hf/`, que no hay que subir al repositorio.
 | `feats3.py`, `cand.py`, `nanfeat.py` | Sección 8.7: candidatas, coste (`cand.py time`), redundancia (`cand.py corr`) y sensibilidad a los NaN |
 | `nanfin.py` | Sección 8.8: `python nanfin.py <m4, bdg o m5>` |
 | `longp.py`, `longp2.py` | Sección 8.9: `python longp.py synth`, `python longp.py <m4w, elw, m4h24 o m4h168> <semilla>`. `longp2.py` da el detalle por semilla de k-means |
+| `gapdtw.py` | Sección 8.10: `python gapdtw.py <m4, bdg o m5>` |
 | `fc5.py` | Tabla 8.7: `python fc5.py <m4, bdg o m5> <semilla>` |
