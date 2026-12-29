@@ -32,6 +32,8 @@ The main changes in this release are:
 
 **Fixed**
 
++ Fixed the error raised by <code>[ForecasterRecursiveMultiSeries]</code>, <code>[ForecasterFoundation]</code> and the multi-series backtesting and search functions when `series` is a long-format DataFrame whose MultiIndex has no frequency in the dates level (for example, one created with `set_index`): it described a dictionary. It now names the series and shows how to set the frequency in the level or convert the data with <code>[reshape_series_long_to_dict]</code>. [User guide](../user_guides/independent-multi-time-series-forecasting.ipynb#input-data) ([#1642](https://github.com/skforecast/skforecast/pull/1642))
+
 
 ## 0.28.0 <small>Dec 17, 2026</small> { id="0.28.0" }
 

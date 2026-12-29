@@ -742,9 +742,10 @@ class ForecasterFoundation:
             - If wide `pandas.DataFrame` (one column per series): multi-series
               mode.
             - If long-format `pandas.DataFrame` with a MultiIndex (first level =
-              series IDs, second level = `DatetimeIndex`): multi-series
-              mode. Internally converted to a dict. An `InputTypeWarning` is
-              issued; consider passing a dict directly for better performance.
+              series IDs, second level = `DatetimeIndex` with frequency):
+              multi-series mode. Internally converted to a dict. An
+              `InputTypeWarning` is issued; consider passing a dict directly
+              for better performance.
             - If `dict[str, pd.Series]`: multi-series mode.
         exog : pandas Series, pandas DataFrame, dict, default None
             Historical exogenous variables aligned to `series`. At prediction
