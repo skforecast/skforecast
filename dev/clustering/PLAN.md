@@ -63,12 +63,14 @@ una por sus características (separación decidida, D8):
   se calcula el centroide. Una matriz de distancias entre series no sirve para k-means, porque
   no dice cómo calcular el centroide; esa opción encaja en el jerárquico (D9).
 - **Normalización** (D6): por defecto, z-score de cada serie, para agrupar por forma y no por
-  volumen. Un argumento (`normalize=True`, nombre propuesto) permite desactivarla.
+  volumen. Se desactiva con `normalize=False`.
   - **Para qué**: series que ya vienen en una escala común elegida por el usuario (de 0 a 1, o
     porcentaje de la capacidad), o cuando se quiere que el nivel cuente.
   - Si ya tienen z-score no hace falta tocarlo: volver a aplicarlo no cambia nada.
   - Con `False` y series de distinto volumen, casi todas acaban en un grupo (hasta 182 de 200 en
-    M5). La documentación lo avisa.
+    M5). Se explica en la documentación, sin aviso en el código.
+  - No se admite un escalador de scikit-learn: quien quiera otra escala transforma antes las
+    series y usa `normalize=False`.
   - `predict` hace lo mismo que `fit`, y los centroides quedan en la escala usada al agrupar.
 - **Parámetros:** `n_clusters`, `metric`, `metric_params`, `normalize`, `n_init`, `max_iter`,
   `random_state`.
@@ -81,7 +83,8 @@ una por sus características (separación decidida, D8):
 - **`linkage`** por defecto: `ward` con `euclidean` y `complete` con `dtw`.
   `ward` con `dtw` da error, porque Ward supone distancias euclídeas. `average` se admite,
   pero en las medidas junta casi todas las series en un cluster (sección 8.3).
-- **Parámetros:** `n_clusters`, `metric`, `metric_params`, `linkage`.
+- **Normalización**: `normalize=True` por defecto, igual que en `TimeSeriesKMeans` (D6).
+- **Parámetros:** `n_clusters`, `metric`, `metric_params`, `normalize`, `linkage`.
 - **Atributos propios:** `linkage_matrix_`, para dibujar el dendrograma.
 - **`predict`**: el algoritmo no lo define. Asigna la serie al cluster más cercano y se
   documenta como una aproximación.
@@ -90,6 +93,7 @@ una por sus características (separación decidida, D8):
 
 ### 2.3 `TimeSeriesKShape`
 
+- Normaliza siempre las series; no tiene el argumento `normalize` (D6).
 - k-Shape (Paparrizos y Gravano, 2015): distancia SBD, basada en la correlación cruzada
   calculada con FFT, y centroides por extracción de forma. Basta numpy (`scripts/kshape.py`).
 - **Parámetros:** `n_clusters`, `n_init`, `max_iter`, `random_state`.
@@ -372,7 +376,7 @@ autores (VLDB 2025 señala errores en el de tslearn), con valores de referencia 
 | D3 | Qué características y de dónde sale el periodo estacional | **Decidido** (2026-12-29): la lista de la sección 2.4, 11 activas por defecto y 6 opcionales, calculadas en skforecast. `seasonal_period` es opcional: si no se indica, se deduce de la frecuencia (diaria 7, horaria 24, mensual 12) y se guarda en `seasonal_period_`; si no se puede, error claro |
 | D4 | Tratamiento de los NaN | **Decidido para `euclidean`** (2026-12-29): k-means propio en numpy que los ignora. **Decidido para `TimeSeriesFeatureClusterer`** (2026-12-29): ignorarlos en el cálculo, valor fijo donde tenga sentido, y `dropna_from_features=True` para las series con características sin calcular, que reciben `-1` (sección 2.4). En `dtw`, propuesta: recortar inicios y finales; los huecos intermedios, sin propuesta. k-Shape, sin propuesta |
 | D5 | Si k-Shape entra en la primera versión | Sí, en último lugar (fase 3) |
-| D6 | Si se puede desactivar la normalización | **Decidido** (2026-12-29) para `TimeSeriesKMeans`: sí, con un argumento, y por defecto se normaliza. Propuesta: llamarlo `normalize=True`, usarlo también en `TimeSeriesHierarchical` y no ofrecerlo en k-Shape, cuya distancia supone series normalizadas |
+| D6 | Si se puede desactivar la normalización | **Decidido** (2026-12-29): sí, con `normalize=True` por defecto en `TimeSeriesKMeans` y `TimeSeriesHierarchical`. `TimeSeriesKShape` no lo tiene: su distancia supone series normalizadas |
 | D7 | Si el módulo sale como experimental | Sí, en su primera versión |
 | D8 | Si las características van en una clase propia | **Decidido** (2026-12-29): sí, con el nombre `TimeSeriesFeatureClusterer`, coherente con las otras tres |
 | D9 | Si `TimeSeriesHierarchical` acepta `metric="precomputed"`, con una matriz de distancias del usuario | Sí: scipy ya trabaja así y cuesta poco |
