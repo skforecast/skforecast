@@ -175,7 +175,7 @@ publicada.
 | FOUND-conformal-intervals | Corregir con el método conformal los intervalos nativos de `ForecasterFoundation`: `method` (`'native'` o `'conformal'`) en `predict_interval`, con una corrección aprendida en un backtest | P3 (propuesta, por valorar) | GAP-foundation-backtesting-interval (el estudio, no) | M | No empezado. Primero, un estudio de cobertura, anchura y WIS que decide si se implementa. Diseño propuesto, por valorar. Hoy se puede calibrar a mano con `ConformalIntervalCalibrator` | [detalle](roadmap_detalle/FOUND-conformal-intervals.md) |
 | PERF-01 | `backtesting_foundation` llama al modelo una vez por fold aunque es zero-shot (3,4 veces más rápido con una serie, nada con 50) | P3 | | M | No empezado | R27 §4; R27-repro/PERF-01.py |
 | BUG-tirex2-quantile-levels | TiRex-2 acepta `predict_kwargs={'quantile_levels': [...]}` al crear el adaptador, pero `predict` falla con un `TypeError` del backend ("multiple values"), porque `tirex-2` ya pasa ese argumento | P3 (propuesta, por valorar) | | XS | Reproducido el 2026-12-29 con `tirex-2` 0.5.0 y un modelo simulado. Arreglo: añadir la clave a `_reserved_predict_kwargs`, al docstring, a `adapter-tirex2.md` y al test | |
-| FOUND-adapter-helpers | Unificar código repetido y nombres internos en los adaptadores, sin cambiar la API pública: el aviso de covariables constantes (Timestral y TimeH2O), las ramas para un exog `pd.Series`, que nunca llega, y los nombres de los helpers de covariables | P3 (propuesta, por valorar) | | S | Parte 1 hecha: `_validate_reserved_kwargs` (`foundation/_utils.py`) sustituye a las cinco copias de `_validate_predict_kwargs`. El resto, no empezado | [detalle](roadmap_detalle/FOUND-adapter-helpers.md) |
+| FOUND-adapter-helpers | Unificar código repetido y nombres internos en los adaptadores, sin cambiar la API pública: el aviso de covariables constantes (Timestral y TimeH2O), las ramas para un exog `pd.Series`, que nunca llega, y los nombres de los helpers de covariables | P3 (propuesta, por valorar) | | S | Parte 1 hecha (#1646): `_validate_reserved_kwargs` (`foundation/_utils.py`) sustituye a cinco copias de `_validate_predict_kwargs`. El resto, no empezado | [detalle](roadmap_detalle/FOUND-adapter-helpers.md) |
 | FOUND-ci-ideas | XC-7 (invariantes genéricas en el smoke), XC-12 (carril de CI con la versión mínima de cada backend), matriz del workflow generada desde `adapters.toml` | P4 | | S a M | Ideas sin plan propio | FAR `evidence/cross_cutting.md`; `10_docs_ci.md` §8 |
 | FOUND-t0-options | Opciones de `tfc-t0` que #1478 dejó en el valor por defecto: `symmetric_averaging`, `clip_nonnegative`, `snap_integers`, covariables HISTORICAL, `drop_constant_covariates` (T0-P8, D5) | P4 | | S | Pospuesto en #1478 | `91a8d2f13:dev/foundation_adapters_review/01_t0.md`; `evidence/t0/options_060.log` |
 | FOUND-suppress-warnings | `suppress_warnings` en `ForecasterFoundation.predict*` (hueco de consistencia con ML) | P4 | | S | No empezado | R27 §5 |
@@ -496,7 +496,7 @@ Cómo se trabaja cada elemento (acordado con Joaquín el 2026-12-28):
    puede avanzar mientras sus PR están en revisión. No va en paralelo con las otras filas
    que cambian `_backtesting_foundation` (C5).
 4. **Antes de los planes**, cada uno en su PR: la parte 1 de FOUND-adapter-helpers (la
-   función común de claves reservadas), hecha, y FOUND-representative-model-id.
+   función común de claves reservadas), hecha en #1646, y FOUND-representative-model-id.
 5. **Planes de adaptador**, en serie. Cada uno empieza por su revisión a fondo
    (`foundation_adapters_review/README.md`, "Estado") y por comprobar las versiones de su
    backend. En PyPI el 2026-12-28: `synthefy-nori` 0.27.0, `chronos-forecasting` 3.0.0,
@@ -592,7 +592,7 @@ valora con FOUND-plan-06.
   `predict` y los mismos backends falsos de TabICL, TabPFN-TS y Nori que FOUND-plan-07, 08
   y 09, que parten de ese código (lo que les deja, en sus filas del triaje).
   Las claves reservadas de FOUND-plan-04, 05 y 08 se validarán con `_validate_reserved_kwargs`
-  (`foundation/_utils.py`, parte 1 de FOUND-adapter-helpers, hecha). La parte de
+  (`foundation/_utils.py`, parte 1 de FOUND-adapter-helpers, #1646). La parte de
   `context_length` de
   MOI-P2 (FOUND-plan-06) se hizo en #1601. El `stacklevel` de los avisos de foundation
   (sección 3.5 del plan de FOUND-plan-02, y el de FOUND-plan-06) se hace en

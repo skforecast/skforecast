@@ -11,7 +11,7 @@ que cierre la fila.
   decidió (Joaquín, 2026-12-01) escribir primero el adaptador sin tocar código compartido ni
   otros adaptadores, y valorar después qué partes comunes se unifican. Los candidatos 1, 3,
   4 y 5 son una propuesta, por valorar, para después de los planes.
-- **Parte 1, hecha** (candidato 2, decidido por Joaquín el 2026-12-28):
+- **Parte 1, hecha en #1646** (candidato 2, decidido por Joaquín el 2026-12-28):
   `_validate_reserved_kwargs(kwargs_name, kwargs, reserved, adapter_name)`, en
   `foundation/_utils.py`, sustituye a las cinco copias de `_validate_predict_kwargs`
   (`TimesFM3Adapter`, `TimestralAdapter`, `TiRex2Adapter`, `TimeH2OAdapter` y

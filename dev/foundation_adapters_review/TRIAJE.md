@@ -481,7 +481,7 @@ desde los dos lados.
 | Fila del roadmap | Propuestas de los planes | Qué pasa |
 |---|---|---|
 | #1598 (BUG-06, hecho) | TAB-P1 y TAB-P6 (07); TPF-P1 y TPF-P9 (08); NORI-P4, NORI-P5 y NORI-P8 (09) | Cambió `predict` y `point_estimate` de TabICL, TabPFN-TS y Nori, y sus fakes. Los planes parten de ese código; lo que deja a cada propuesta está en su fila (secciones 7, 8 y 9) |
-| FOUND-adapter-helpers | T25-P4 (04) y CHR-P8 (05) | La parte 1 de la fila (candidato 2) está hecha: `_validate_reserved_kwargs`, en `foundation/_utils.py`, sustituye a las cinco copias de `_validate_predict_kwargs`. Las dos propuestas la usan en lugar de añadir otra validación |
+| FOUND-adapter-helpers | T25-P4 (04) y CHR-P8 (05) | La parte 1 de la fila (candidato 2) está hecha (#1646): `_validate_reserved_kwargs`, en `foundation/_utils.py`, sustituye a las cinco copias de `_validate_predict_kwargs`. Las dos propuestas la usan en lugar de añadir otra validación |
 | FOUND-moirai-context-length (hecha) | MOI-P2 (06) | #1601 hizo la parte de `context_length` de MOI-P2; la de `device` queda fuera mientras el módulo pueda estar compartido |
 | MAINT-numpy-timedelta-warning | TPF-P5 (07 y 08) | Es el mismo cambio. La fila puede ir antes y entonces la propuesta sale de los dos planes |
 | MAINT-warnings-stacklevel | 3.5 del plan 02; MOI-P6 y MOI-V1 (06) | La fila propone `_find_stack_level` en todo el paquete. El plan 02 revisado propone hacer ahí, en un PR propio, los 19 `stacklevel` fijos de `skforecast/foundation/` (lista en su sección 3.5), y MOI-P6 es uno de ellos |
