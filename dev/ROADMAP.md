@@ -189,8 +189,7 @@ publicada.
 | BUG-11 | `backtesting_forecaster` con `ForecasterEquivalentDate` e `interval` da `AttributeError` (`predict_quantiles`) con el método por defecto | P2 | | S | Reproducido | R27 §4; R27-repro/BUG-11.py |
 | BUG-backtesting-refit-skipfolds | Backtesting multiserie con refit intermitente y `skip_folds`: `_extract_data_folds_multiseries` vuelve a extraer el entrenamiento cuando cambian sus límites aunque ese fold no se ajuste, y una serie puede predecirse con un modelo que no la vio (`UnknownLevelWarning`) | P2 | D-SKIPFOLDS | S | Visto el 2026-11-19 en un caso (`refit=3`, `skip_folds=2`). Falta la reproducción mínima y decidir si es intencionado | NPREV §9.1 |
 | PERF-expand-index-utc | `_is_utc_anchored_index` se ejecuta en cada `expand_index` (0,4 ms con índice diario con zona horaria): −70 % en el backtesting de una serie sin refit con ese índice (Ridge, 50 folds: de 52 a 65 ms a 15 a 20 ms). Hacerlo con la formulación exacta (aritmética entera, sin `normalize` ni `unique`); una caché por serie cambia resultados, porque el valor depende de la ventana | P2 | | S | Medido el 2026-11-19. La formulación exacta coincide con la actual en todas las ventanas probadas; su tiempo no está medido | NPREV §4 (P6) y §9.5 |
-| BUG-ms-weighted-average-nan | La agregación `weighted_average` de las métricas multiserie sale NaN en cuanto un nivel tiene la métrica NaN, mientras `average` (`mean(skipna=True)`) y `pooling` (deja fuera los puntos sin escala) dan un valor. Pasa con `mean_absolute_scaled_error` y `root_mean_squared_scaled_error` cuando una serie es constante (por ejemplo, sin ventas) antes de todos sus orígenes de predicción: su escala es cero y su métrica, NaN. `_calculate_metrics_backtesting_multiseries` y `_calculate_metrics_one_step_ahead_multiseries` (el mismo código) solo dejan fuera los niveles con `n_evaluated == 0`, y `np.average` propaga el NaN. Es la primera agregación por defecto de las búsquedas multiserie (`aggregate_metric=None`), así que una sola serie así hace fallar todos los trials de `bayesian_search_forecaster_multiseries` (BUG-search-all-trials-nan). Arreglo: dejar fuera de `weighted_average` los niveles con la métrica NaN, como `average`, y decir cuáles (el `RuntimeWarning` de la escala ya los nombra: ver si basta). Decidido por Joaquín (2026-12-28): las métricas escaladas se ponderan con los puntos que entran en cada una, no con `n_evaluated`, que cuenta los puntos sin escala (el nivel constante de la reproducción tiene `n_evaluated` 20 y la métrica NaN) | P2 | | XS a S | Reproducido el 2026-11-27 en la rama `fix/ms-category-exog-values` (0.28.0, pandas 2.3.3), con tres series de 120 días, una de ellas a cero, `steps=5`, `initial_train_size=100` y Ridge: RMSSE por nivel 0,852 / 1,060 / NaN, `average` 0,956, `weighted_average` NaN, `pooling` 0,961. Informe externo del mismo día (M5, tienda CA_1, 3.049 series): dos series sin ventas en el entrenamiento bastaron, con `weighted_average`, para que fallaran los 20 trials. Sin comprobar: las búsquedas de rejilla con todos los candidatos en NaN (se ordenan y `return_best` toma la primera fila) | Informe externo del 2026-11-27; reproducción descrita en "Estado" (script no versionado); [detalle](roadmap_detalle/BUG-ms-weighted-average-nan.md) |
-| BUG-search-all-trials-nan | Las búsquedas bayesianas (`bayesian_search_forecaster`, `bayesian_search_forecaster_multiseries` y `bayesian_search_foundation`) devuelven un DataFrame vacío, sin error, cuando ningún trial termina. Si el objetivo devuelve NaN, optuna marca el trial como fallido ("The value nan is not acceptable"); no pasa por `_skip_trial`, así que no aparece en el aviso de candidatos descartados, y lo único que se ve es el log de optuna (que `_FailedTrialsLogFilter` deja pasar). Además, `pd.concat([results, results['params'].apply(pd.Series)], axis=1)` sobre el resultado vacío añade una segunda columna `params`, y `to_json(orient='records')` falla después con `ValueError: DataFrame columns must be unique`. Arreglo propuesto: (1) tratar un objetivo NaN como un trial descartado (`_skip_trial` con un error que diga qué métrica salió NaN), para que entre en el aviso; (2) `ValueError` cuando ningún trial termina, con la causa del primero encadenada (decisión firme de Joaquín, 2026-12-28: error siempre, también con `return_best=False`, igual en las búsquedas de rejilla, aleatorias y bayesianas de todas las familias, en la misma PR que BUG-05; el aviso de candidatos descartados se emite antes del error, y el cambio va en "Before upgrading"); (3) no duplicar `params` en el resultado vacío (XS, independiente) | P2 | | S | Reproducido el 2026-11-27 con el caso de BUG-ms-weighted-average-nan: 3 de 3 trials fallan con NaN, 0 filas, columnas `[..., 'params', ..., 'params']` y `to_json` falla. El informe externo (20 trials, 22 minutos con `suppress_warnings=True`) solo lo vio al guardar los resultados. Las tres funciones montan el resultado igual (buscar `TrialState.COMPLETE`) | Informe externo del 2026-11-27; reproducción en la fila anterior |
+| BUG-search-all-trials-nan | Las búsquedas bayesianas (`bayesian_search_forecaster`, `bayesian_search_forecaster_multiseries` y `bayesian_search_foundation`) devuelven un DataFrame vacío, sin error, cuando ningún trial termina. Si el objetivo devuelve NaN, optuna marca el trial como fallido ("The value nan is not acceptable"); no pasa por `_skip_trial`, así que no aparece en el aviso de candidatos descartados, y lo único que se ve es el log de optuna (que `_FailedTrialsLogFilter` deja pasar). Además, `pd.concat([results, results['params'].apply(pd.Series)], axis=1)` sobre el resultado vacío añade una segunda columna `params`, y `to_json(orient='records')` falla después con `ValueError: DataFrame columns must be unique`. Arreglo propuesto: (1) tratar un objetivo NaN como un trial descartado (`_skip_trial` con un error que diga qué métrica salió NaN), para que entre en el aviso; (2) `ValueError` cuando ningún trial termina, con la causa del primero encadenada (decisión firme de Joaquín, 2026-12-28: error siempre, también con `return_best=False`, igual en las búsquedas de rejilla, aleatorias y bayesianas de todas las familias, en la misma PR que BUG-05; el aviso de candidatos descartados se emite antes del error, y el cambio va en "Before upgrading"); (3) no duplicar `params` en el resultado vacío (XS, independiente) | P2 | | S | Reproducido el 2026-12-29 en `0.29.x`; qué falta por comprobar, en el detalle | Informe externo del 2026-11-27; [detalle](roadmap_detalle/BUG-search-all-trials-nan.md) |
 | ISSUE-1640 | SMAPE, MASE, RMSSE y las dos CRPS operan en el dtype entero de las entradas y desbordan sin aviso. MASE y RMSSE fallan también con predicción float si `y_train` es entero; SMAPE falla en `backtesting_forecaster` con `ForecasterEquivalentDate` y una serie `uint8` | P2 (propuesta, por valorar) | | XS | Reproducido. Asignado a Sion-cmd (externo); falta su PR contra `0.29.x`. Alcance acordado: `.astype(float)` en las cinco | [#1640](https://github.com/skforecast/skforecast/issues/1640) |
 | QW-shared-cv-refit-warnings | No hay un `TimeSeriesFold` que se pueda compartir entre las tres familias sin avisos: con `refit=False`, `backtesting_stats` avisa de que lo cambia a `True` (todo lo que no es `Sarimax`); con `refit=True`, `backtesting_foundation` avisa de que lo ignora. La documentación recomienda comparar familias con el mismo `cv`. Propuesta: que `backtesting_foundation` no avise de `refit` (su comportamiento equivale a reentrenar: usa todo lo anterior a cada bloque), o un valor de `refit` que signifique "lo natural de cada familia" | P3 | | S | Encontrado el 2026-11-27 al quitar los avisos de los fragmentos del selector, que hoy usan `suppress_warnings=True` en la llamada de Chronos-2 | FINDER-REV H21 |
 | QW-arima-partial-auto | En `Arima`, si solo uno de `order` y `seasonal_order` es `None`, la tupla del otro no se respeta: sus órdenes AR y MA se buscan igualmente, y `Arima(order=None, m=12)` busca términos estacionales con `D=0` fijo | P3 | | S | Hecho en la rama `docs/forecaster-finder` (#1550): fuera de las dos formas de la selección automática, `ValueError`. Evaluado el 2026-12-10; falta que lo revise Joaquín | [detalle](roadmap_detalle/QW-arima-partial-auto.md) |
@@ -449,8 +448,8 @@ Cómo se elige lo siguiente:
   MAINT-tensorflow (partes 1 y 2, en una PR; nivel propuesto, por revisar),
   BUG-splitter-pandas2-dst-union (XS,
   tras decidir BUG-splitter-positional-cuts),
-  CAT-list-incomplete y CAT-list-union (tras D-CAT-LIST, C2), CAT-T4 (C2),
-  BUG-ms-weighted-average-nan (XS a S) y BUG-search-all-trials-nan (C11).
+  CAT-list-incomplete y CAT-list-union (tras D-CAT-LIST, C2), CAT-T4 (C2)
+  y BUG-search-all-trials-nan (C11).
 - **Rendimiento:** PERF-expand-index-utc.
 
 ### P3 y P4
@@ -488,8 +487,8 @@ Cómo se trabaja cada elemento (acordado con Joaquín el 2026-12-28):
    `test_get_model_info.py`, `llms-base.txt`, la skill de foundation, el workflow y la guía
    ejecutada.
 2. **Bugs (P2)**, en este orden: BUG-07, hecho en #1642 (sección 13);
-   BUG-ms-weighted-average-nan; y BUG-search-all-trials-nan con BUG-05, en una sola PR
-   (C11).
+   BUG-ms-weighted-average-nan, hecho (sección 13); y BUG-search-all-trials-nan con BUG-05,
+   en una sola PR (C11).
 3. **GAP-foundation-backtesting-interval**, después de los bugs: el segundo cambia la
    función de métricas que usa `backtesting_foundation`. No toca los adaptadores, así que
    puede avanzar mientras sus PR están en revisión. No va en paralelo con las otras filas
@@ -639,8 +638,8 @@ valora con FOUND-plan-06.
   rama cambia además el desempaquetado de la división en `_search.py` (sin comprobar
   frente a BUG-05). BUG-search-all-trials-nan va con BUG-05, en una sola PR: el
   2026-12-28 se decidió lanzar un `ValueError` cuando no termina ningún candidato, igual
-  en las búsquedas de rejilla, aleatorias y bayesianas. Hacer antes
-  BUG-ms-weighted-average-nan, que quita la causa más probable de los NaN.
+  en las búsquedas de rejilla, aleatorias y bayesianas. BUG-ms-weighted-average-nan, que
+  quita la causa más probable de los NaN, está hecho (sección 13).
 - **C12. Features de calendario:** QW-11 y FE-06 amplían la misma lista `features` de
   `CalendarFeatures` y sus tests: seguidas, no en paralelo. API-calendar-week-period
   toca los mismos tests (los valores por defecto de `max_values`): tampoco en paralelo.
@@ -801,6 +800,16 @@ Se vacía al publicar la versión siguiente.
   `skills/forecasting-multiple-series/SKILL.md`, que decía que el formato largo no se
   acepta. De la revisión salen BUG-descending-index-silent (sección
   5) y BUG-dict-to-long-no-freq (sección 6), las dos como propuesta.
+- BUG-ms-weighted-average-nan: PR sin abrir. El `weighted_average` de MASE y RMSSE pondera
+  cada serie con los puntos que tienen escala, en lugar de con `n_evaluated`, y deja fuera
+  las series sin ninguno (constantes antes de los orígenes de predicción), que antes lo
+  convertían en NaN y hacían fallar todos los trials de una búsqueda bayesiana. Con ese
+  peso, el de MASE coincide siempre con `pooling`. El cálculo, antes repetido en el
+  backtesting y en la validación one-step-ahead, está en
+  `_calculate_weighted_average_metrics`. Las demás métricas siguen ponderadas con
+  `n_evaluated` y su NaN se propaga: decidido por Joaquín el 2026-12-29, porque el NaN de
+  una métrica propia puede depender de las predicciones, y dejar fuera esa serie mejoraría
+  la nota de un candidato malo sin aviso. `average` sigue ignorando cualquier NaN.
 
 Lo hecho para la 0.28.0 (publicada el 2026-12-17) se lee en
 `git show v0.28.0:dev/ROADMAP.md`, sección 13. Cuando otra parte del roadmap o un detalle

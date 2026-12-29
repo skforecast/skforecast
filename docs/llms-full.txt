@@ -348,7 +348,7 @@ metric, predictions = backtesting_forecaster(
 # metric columns: mean_absolute_error, coverage, interval_width, n_evaluated
 ```
 
-The predictions of the four backtesting functions (`backtesting_forecaster`, `backtesting_forecaster_multiseries`, `backtesting_stats` and `backtesting_foundation`) always include, after `fold`, the column `step` (step of the forecast horizon at which each prediction was made, from `gap + 1` to `gap + steps`) and `y_true` (true value), before the predictions: `level, fold, step, y_true, pred, ...` with multiple series, and `estimator_id, fold, step, y_true, pred, ...` in `backtesting_stats` with several estimators. `backtesting_foundation` with `quantiles` returns `pred` followed by one `q_<level>` column per requested level, in the requested order, and computes the metrics with `pred`, so they are the same with or without `quantiles`. The dates without an observed value (missing values of `y` in the test set) stay in the predictions with `y_true` NaN and are left out of the metrics, with one series and with several; in the multi-series backtesting, every prediction column is NaN at those dates too. A predicted date that is not in the series (the frequency does not describe how the index advances, for example with a time zone and a daylight saving time change) gets NaN in `step` and `y_true` and a `MissingValuesWarning`, and is left out of the metrics. With overlapping folds (`fold_stride < steps`) every prediction is kept, so a date can appear several times with different `step`. The last column of `metric` is `n_evaluated`: the points used for the metrics (true value and prediction not missing, each date once with the prediction of its last fold), per level in multi-series and the sum in the aggregated rows; `weighted_average` is weighted by it. Metric names must be unique (they are the columns of `metric`; `create_mean_pinball_loss(alpha)` is named `mean_pinball_loss_q_{alpha}`) and cannot be `n_evaluated`.
+The predictions of the four backtesting functions (`backtesting_forecaster`, `backtesting_forecaster_multiseries`, `backtesting_stats` and `backtesting_foundation`) always include, after `fold`, the column `step` (step of the forecast horizon at which each prediction was made, from `gap + 1` to `gap + steps`) and `y_true` (true value), before the predictions: `level, fold, step, y_true, pred, ...` with multiple series, and `estimator_id, fold, step, y_true, pred, ...` in `backtesting_stats` with several estimators. `backtesting_foundation` with `quantiles` returns `pred` followed by one `q_<level>` column per requested level, in the requested order, and computes the metrics with `pred`, so they are the same with or without `quantiles`. The dates without an observed value (missing values of `y` in the test set) stay in the predictions with `y_true` NaN and are left out of the metrics, with one series and with several; in the multi-series backtesting, every prediction column is NaN at those dates too. A predicted date that is not in the series (the frequency does not describe how the index advances, for example with a time zone and a daylight saving time change) gets NaN in `step` and `y_true` and a `MissingValuesWarning`, and is left out of the metrics. With overlapping folds (`fold_stride < steps`) every prediction is kept, so a date can appear several times with different `step`. The last column of `metric` is `n_evaluated`: the points used for the metrics (true value and prediction not missing, each date once with the prediction of its last fold), per level in multi-series and the sum in the aggregated rows; `weighted_average` is weighted by it, except in `mean_absolute_scaled_error` and `root_mean_squared_scaled_error`, which leave out the points whose scale is zero or missing (with a warning) and are weighted by the rest. Metric names must be unique (they are the columns of `metric`; `create_mean_pinball_loss(alpha)` is named `mean_pinball_loss_q_{alpha}`) and cannot be `n_evaluated`.
 
 ```python
 # Error and coverage by step of the horizon (group by ['level', 'step'] with multiple series)
@@ -4262,7 +4262,7 @@ can aggregate them into a single score. The aggregation options are:
 | Aggregation | Formula | Use when |
 |-------------|---------|----------|
 | `'average'` | Arithmetic mean of per-series metrics | All series equally important |
-| `'weighted_average'` | Weighted by the points evaluated per level (`n_evaluated`) | Series with more observations contribute more |
+| `'weighted_average'` | Weighted by the points evaluated per level (`n_evaluated`; in MASE and RMSSE, only those with a scale) | Series with more observations contribute more |
 | `'pooling'` | Metric computed on all predictions pooled together | Want a single global error regardless of series identity |
 
 ### In backtesting
@@ -4464,7 +4464,7 @@ multi-series search functions (via `aggregate_metric` parameter).
 | Aggregation | Behavior | Best for |
 |-------------|----------|----------|
 | `'average'` | Arithmetic mean of per-series metric values | All series equally important |
-| `'weighted_average'` | Weighted by the points evaluated per level (`n_evaluated`) | Series with more observations contribute more |
+| `'weighted_average'` | Weighted by the points evaluated per level (`n_evaluated`; in MASE and RMSSE, only those with a scale) | Series with more observations contribute more |
 | `'pooling'` | Metric computed on all predictions concatenated | Global accuracy regardless of series identity |
 
 In backtesting, set `add_aggregated_metric=True` (default) to include all three.
@@ -4570,8 +4570,10 @@ The last column of `metric` is `n_evaluated`: the points used for the metrics
 (`fold_stride < steps`) each date is evaluated once, with the prediction of its
 last fold, so `n_evaluated` is smaller than the rows of `predictions`. In
 multi-series backtesting it is reported per level and summed in the aggregated
-rows, and `weighted_average` is weighted by it. A level with fewer points than
-the others was not predicted in some folds (short series, missing values).
+rows, and `weighted_average` is weighted by it (MASE and RMSSE leave out the
+points whose scale is zero or missing, with a warning, and are weighted by the
+rest). A level with fewer points than the others was not predicted in some folds
+(short series, missing values).
 
 Error and coverage by forecast horizon use every row, including the repeated
 dates of overlapping folds:

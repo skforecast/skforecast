@@ -2577,6 +2577,59 @@ def _warn_undefined_scale(
     )
 
 
+def _calculate_weighted_average_metrics(
+    metrics_levels: pd.DataFrame,
+    metrics: list[Callable],
+    n_undefined: dict[str, tuple[int, int]]
+) -> pd.DataFrame:
+    """
+    Average of the metrics of the levels, weighted by the points that enter
+    each metric: the points evaluated in each level (`n_evaluated`) and, in
+    `mean_absolute_scaled_error` and `root_mean_squared_scaled_error`, only
+    those whose scale is defined. A level without points in a metric is left
+    out of its average. Any other NaN is propagated.
+
+    Parameters
+    ----------
+    metrics_levels : pandas DataFrame
+        Value of the metrics of each level, with the columns `levels` and
+        `n_evaluated` (`N_EVALUATED_NAME`).
+    metrics : list
+        Metrics calculated, already processed by `add_y_train_argument`.
+    n_undefined : dict
+        Points left out of the scaled metrics and points evaluated,
+        `(n_undefined, n_evaluated)`, by level. Levels without points
+        evaluated are not included.
+
+    Returns
+    -------
+    weighted_average : pandas DataFrame
+        Weighted average of each metric, in one row. NaN if no level has
+        points in the metric.
+
+    """
+
+    n_evaluated = metrics_levels[N_EVALUATED_NAME]
+    n_scaled = n_evaluated - [
+        n_undefined.get(level, (0, 0))[0] for level in metrics_levels['levels']
+    ]
+    scaled_metrics = [m.__name__ for m in metrics if _is_scaled_metric(m)]
+
+    weighted_average = {}
+    for col in metrics_levels.columns.drop(['levels', N_EVALUATED_NAME]):
+        weights = n_scaled if col in scaled_metrics else n_evaluated
+        has_points = weights > 0
+        weighted_average[col] = (
+            np.average(
+                metrics_levels.loc[has_points, col], weights=weights[has_points]
+            )
+            if has_points.any()
+            else np.nan
+        )
+
+    return pd.DataFrame(weighted_average, index=[0])
+
+
 def _calculate_metrics_backtesting(
     predictions: pd.DataFrame,
     metrics: list[Callable],
@@ -2699,7 +2752,8 @@ def _calculate_metrics_backtesting_multiseries(
 
     - 'average': the average (arithmetic mean) of all levels.
     - 'weighted_average': the average of the metrics weighted by the number of
-    points evaluated in each level (`n_evaluated`).
+    points of each level that enter each metric (see
+    `_calculate_weighted_average_metrics`).
     - 'pooling': the values of all levels are pooled and then the metric is
     calculated.
 
@@ -2746,7 +2800,7 @@ def _calculate_metrics_backtesting_multiseries(
 
         - 'average': the average (arithmetic mean) of all levels.
         - 'weighted_average': the average of the metrics weighted by the number of
-        points evaluated in each level.
+        points of each level that enter each metric.
         - 'pooling': the values of all levels are pooled and then the metric is
         calculated.
 
@@ -2888,24 +2942,15 @@ def _calculate_metrics_backtesting_multiseries(
         average[N_EVALUATED_NAME] = n_evaluated
 
         # aggregation: weighted_average
-        # NOTE: The weights are the points evaluated in each level. A level
-        # without points evaluated (not predicted, or predicted without
-        # observed values in its test set) has no metric, so it is left out of
-        # the weighted average, as it is of the average and the pooling.
-        metrics_levels_no_missing = (
-            metrics_levels.loc[metrics_levels[N_EVALUATED_NAME] > 0]
-        )
-        weighted_averages = {}
-        for col in output_names:
-            weighted_averages[col] = (
-                np.average(
-                    metrics_levels_no_missing[col],
-                    weights = metrics_levels_no_missing[N_EVALUATED_NAME]
-                )
-                if not metrics_levels_no_missing.empty
-                else np.nan
-            )
-        weighted_average = pd.DataFrame(weighted_averages, index=[0])
+        # NOTE: A level without points in a metric (not predicted, predicted
+        # without observed values in its test set or, in the scaled metrics,
+        # without a scale) is left out, as it is of the average and the
+        # pooling.
+        weighted_average = _calculate_weighted_average_metrics(
+                               metrics_levels = metrics_levels,
+                               metrics        = metrics,
+                               n_undefined    = n_undefined_levels
+                           )
         weighted_average['levels'] = 'weighted_average'
         weighted_average[N_EVALUATED_NAME] = n_evaluated
 
@@ -2971,7 +3016,7 @@ def _predict_and_calculate_metrics_one_step_ahead_multiseries(
 
     - 'average': the average (arithmetic mean) of all levels.
     - 'weighted_average': the average of the metrics weighted by the number of
-    points evaluated in each level.
+    points of each level that enter each metric.
     - 'pooling': the values of all levels are pooled and then the metric is
     calculated.
 
@@ -3009,7 +3054,7 @@ def _predict_and_calculate_metrics_one_step_ahead_multiseries(
 
         - 'average': the average (arithmetic mean) of all levels.
         - 'weighted_average': the average of the metrics weighted by the number of
-        points evaluated in each level.
+        points of each level that enter each metric.
         - 'pooling': the values of all levels are pooled and then the metric is
         calculated.
     sample_weight : numpy ndarray, default None
@@ -3353,22 +3398,11 @@ def _predict_and_calculate_metrics_one_step_ahead_multiseries(
         average[N_EVALUATED_NAME] = n_evaluated
 
         # aggregation: weighted_average
-        # NOTE: Weighted by the points evaluated in each level, as in
-        # `_calculate_metrics_backtesting_multiseries`.
-        metrics_levels_no_missing = (
-            metrics_levels.loc[metrics_levels[N_EVALUATED_NAME] > 0]
-        )
-        weighted_averages = {}
-        for col in metric_names:
-            weighted_averages[col] = (
-                np.average(
-                    metrics_levels_no_missing[col],
-                    weights = metrics_levels_no_missing[N_EVALUATED_NAME]
-                )
-                if not metrics_levels_no_missing.empty
-                else np.nan
-            )
-        weighted_average = pd.DataFrame(weighted_averages, index=[0])
+        weighted_average = _calculate_weighted_average_metrics(
+                               metrics_levels = metrics_levels,
+                               metrics        = metrics,
+                               n_undefined    = n_undefined_levels
+                           )
         weighted_average['levels'] = 'weighted_average'
         weighted_average[N_EVALUATED_NAME] = n_evaluated
 

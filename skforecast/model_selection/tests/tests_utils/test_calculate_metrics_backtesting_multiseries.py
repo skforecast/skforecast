@@ -7,7 +7,11 @@ import numpy as np
 import pandas as pd
 from sklearn.metrics import mean_absolute_error
 from skforecast.exceptions import MissingValuesWarning
-from skforecast.metrics import mean_absolute_scaled_error, add_y_train_argument
+from skforecast.metrics import (
+    mean_absolute_scaled_error,
+    root_mean_squared_scaled_error,
+    add_y_train_argument
+)
 from skforecast.model_selection._utils import (
     _calculate_metrics_backtesting_multiseries,
     _get_y_true_multiseries,
@@ -773,8 +777,6 @@ def test_calculate_metrics_backtesting_multiseries_scaled_metrics_scaled_by_fore
     the scaled errors of all the points). The result does not depend on the
     forecaster (`window_size`), which is not an argument.
     """
-    from skforecast.metrics import root_mean_squared_scaled_error
-
     metrics = [
         add_y_train_argument(mean_absolute_scaled_error),
         add_y_train_argument(root_mean_squared_scaled_error),
@@ -1197,3 +1199,82 @@ def test_calculate_metrics_backtesting_multiseries_n_evaluated_and_weights():
     assert results.loc["weighted_average", "mean_absolute_error"] == pytest.approx(
         results.loc["pooling", "mean_absolute_error"]
     )
+
+
+def test_calculate_metrics_backtesting_multiseries_weighted_average_when_points_without_scale():
+    """
+    Test that the weighted average of the scaled metrics uses the points whose
+    scale is defined: 25 of item_1, 5 of item_2 (constant before the origin of
+    the first two folds) and none of item_3 (constant), which is left out
+    instead of giving NaN. The other metrics are weighted by `n_evaluated`,
+    and their NaN is propagated.
+    """
+
+    def metric_nan_when_constant(y_true, y_pred):
+        """
+        Custom metric, NaN in item_3.
+        """
+        return np.nan if np.ptp(y_true) == 0 else mean_absolute_error(y_true, y_pred)
+
+    metrics = [
+        add_y_train_argument(m) for m in (
+            mean_absolute_scaled_error, root_mean_squared_scaled_error,
+            mean_absolute_error, metric_nan_when_constant
+        )
+    ]
+    series = data.copy()
+    series.iloc[:35, 1] = 10.0
+    series["item_3"] = 0.0
+
+    warn_msg = re.escape("'item_2' (20 of 25), 'item_3' (25 of 25)")
+    with pytest.warns(RuntimeWarning, match=warn_msg):
+        results = _calculate_metrics_backtesting_multiseries(
+            series=series,
+            predictions=add_y_true(predictions, series),
+            folds=folds,
+            span_index=span_index,
+            metrics=metrics,
+            levels=levels,
+            add_aggregated_metric=True,
+        )
+
+    results = results.set_index("levels")
+    assert results["n_evaluated"].tolist() == [25, 25, 25, 75, 75, 75]
+    for metric in ("mean_absolute_scaled_error", "root_mean_squared_scaled_error"):
+        assert np.isnan(results.loc["item_3", metric])
+        assert results.loc["weighted_average", metric] == pytest.approx(
+            np.average(results.loc[["item_1", "item_2"], metric], weights=[25, 5])
+        )
+    assert results.loc["weighted_average", "mean_absolute_scaled_error"] == (
+        pytest.approx(results.loc["pooling", "mean_absolute_scaled_error"])
+    )
+    assert results.loc["weighted_average", "mean_absolute_error"] == pytest.approx(
+        results.loc[levels, "mean_absolute_error"].mean()
+    )
+    assert np.isnan(results.loc["weighted_average", "metric_nan_when_constant"])
+
+
+@pytest.mark.filterwarnings("ignore:The scale of:RuntimeWarning")
+def test_calculate_metrics_backtesting_multiseries_weighted_average_NaN_when_no_level_has_scale():
+    """
+    Test that the weighted average of a scaled metric is NaN when every level
+    is constant, and that of the other metrics is not affected.
+    """
+    series = data.copy()
+    series[:] = 1.0
+    results = _calculate_metrics_backtesting_multiseries(
+        series=series,
+        predictions=add_y_true(predictions, series),
+        folds=folds,
+        span_index=span_index,
+        metrics=[
+            add_y_train_argument(mean_absolute_scaled_error),
+            add_y_train_argument(mean_absolute_error),
+        ],
+        levels=levels,
+        add_aggregated_metric=True,
+    )
+
+    results = results.set_index("levels")
+    assert results["mean_absolute_scaled_error"].isna().all()
+    assert results["mean_absolute_error"].notna().all()
