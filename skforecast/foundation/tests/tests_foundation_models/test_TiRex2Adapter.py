@@ -124,7 +124,11 @@ def test_TiRex2Adapter_init_ValueError_when_predict_kwargs_managed(reserved):
     time, since forwarding them would override the arguments built from
     `steps` and the pre-processed inputs.
     """
-    with pytest.raises(ValueError, match="adapter-managed"):
+    err_msg = re.escape(
+        f"`predict_kwargs` cannot include ['{reserved}']. These arguments are "
+        f"managed internally by TiRex2Adapter."
+    )
+    with pytest.raises(ValueError, match=err_msg):
         TiRex2Adapter(
             model_id="NX-AI/TiRex-2", predict_kwargs={reserved: 1}
         )
@@ -160,7 +164,8 @@ def test_TiRex2Adapter_get_params_returns_expected_keys_and_values():
         ({"context_length": -1}, "`context_length` must be a positive integer"),
         ({"model_id": "unknown/model"},
          "`model_id` must start with 'NX-AI/TiRex-2'"),
-        ({"predict_kwargs": {"output_type": "numpy"}}, "adapter-managed"),
+        ({"predict_kwargs": {"output_type": "numpy"}},
+         "`predict_kwargs` cannot include ['output_type']"),
         ({"unknown_param": 42}, "Invalid parameter"),
     ],
     ids=["context_length=0", "context_length=-1", "model_id", "predict_kwargs",

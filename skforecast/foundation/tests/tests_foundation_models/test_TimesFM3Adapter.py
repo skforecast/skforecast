@@ -121,7 +121,10 @@ def test_TimesFM3Adapter_init_ValueError_when_predict_kwargs_has_reserved_key(re
     Test that __init__ raises ValueError when predict_kwargs includes a key
     that the adapter manages internally.
     """
-    err_msg = re.escape("`predict_kwargs` cannot include")
+    err_msg = re.escape(
+        f"`predict_kwargs` cannot include ['{reserved_key}']. These arguments are "
+        f"managed internally by TimesFM3Adapter."
+    )
     with pytest.raises(ValueError, match=err_msg):
         TimesFM3Adapter(
             model_id="google/timesfm-3.0-pytorch",

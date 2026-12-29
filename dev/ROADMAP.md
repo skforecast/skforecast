@@ -156,8 +156,8 @@ publicada.
 | FOUND-gc-before-load | Llamar a `gc.collect()` antes de cargar pesos, en un único punto de carga de los adaptadores, para liberar las copias que un ciclo de referencias del backend retiene (TimesFM 2.5) al crear forecasters en bucle o al terminar una búsqueda | P3 | | S | No empezado. BUG-04 (#1601) unificó el atributo (`_model`), pero no creó un punto de carga común: siguen 13 cargadores. Unos 100 ms por carga; sin medir en GPU | [FOUND-gc-before-load](roadmap_detalle/FOUND-gc-before-load.md) |
 | FOUND-context-length-reload | Comprobar si TabICL y TabPFN-TS recargan pesos al cambiar `context_length` (hoy descartan el modelo) y, si es caro, no recargarlos, como FOUND-timesfm25-recompile (#1597, sección 13) | P3 | | S | No empezado. Sin medir. Prioridad propuesta, por valorar | |
 | FOUND-timesfm25-user-compile | TimesFM 2.5 con un modelo que el usuario pasa ya compilado: que el adaptador compile siempre su copia con `context_length` y `forecast_config_kwargs`. Hoy usa la compilación del usuario si cubre `steps`, también en un clon y tras `set_model` | P3 | | S | No empezado. Decidido por Joaquín (2026-12-28): dentro de FOUND-plan-04, en lugar de su aviso TV-3. Antes, medir con un modelo cargado con `torch_compile=True` | [detalle](roadmap_detalle/FOUND-timesfm25-user-compile.md) |
-| FOUND-plan-04 | TimesFM 2.5 y 3: helper de import, `timesfm>=3.0` con `ImportError` (D8), quitar `_TimesFMCompat`, docstring de `padding_mode` (D6), explicar que 2.5 no admite exógenas (D10), kwargs reservados | P3 | FOUND-adapter-helpers (parte 1) | S a M | No empezado. Decisiones tomadas. Incluye FOUND-timesfm25-user-compile, en lugar del aviso TV-3. Los kwargs reservados (T25-P4) usan la función común de FOUND-adapter-helpers. De T25-P2 queda un comentario | FAR `04_timesfm.md`; `TRIAJE.md` §4 |
-| FOUND-plan-05 | Chronos-2: mínimo `>=2.2` (D12), contrato `cross_learning`, `pd.Categorical` numérica como categórica (D13), documentar `device_map="auto"` (D14), kwargs reservados (CHR-P8) | P3 | FOUND-adapter-helpers (parte 1) | S a M | No empezado. Decisiones tomadas, también CHR-P8 (2026-12-28): `ValueError` con la función común de FOUND-adapter-helpers. El `TODO` de `Chronos3Adapter` espera a `chronos-forecasting` 3.0.1, sin publicar | FAR `05_chronos.md`; `TRIAJE.md` §5 |
+| FOUND-plan-04 | TimesFM 2.5 y 3: helper de import, `timesfm>=3.0` con `ImportError` (D8), quitar `_TimesFMCompat`, docstring de `padding_mode` (D6), explicar que 2.5 no admite exógenas (D10), kwargs reservados | P3 | | S a M | No empezado. Decisiones tomadas. Incluye FOUND-timesfm25-user-compile, en lugar del aviso TV-3. Los kwargs reservados (T25-P4) usan `_validate_reserved_kwargs`. De T25-P2 queda un comentario | FAR `04_timesfm.md`; `TRIAJE.md` §4 |
+| FOUND-plan-05 | Chronos-2: mínimo `>=2.2` (D12), contrato `cross_learning`, `pd.Categorical` numérica como categórica (D13), documentar `device_map="auto"` (D14), kwargs reservados (CHR-P8) | P3 | | S a M | No empezado. Decisiones tomadas, también CHR-P8 (2026-12-28): `ValueError` con `_validate_reserved_kwargs`. El `TODO` de `Chronos3Adapter` espera a `chronos-forecasting` 3.0.1, sin publicar | FAR `05_chronos.md`; `TRIAJE.md` §5 |
 | FOUND-model-family-check | `FoundationModel` acepta en `model`, sin avisar, un objeto o una carpeta local de otra familia del mismo backend (Chronos-3 con `model_id` de Chronos-2 y al revés) y predice con la etiqueta y el `context_length` de `model_id`. `_check_model_repo` solo mira repositorios del Hub | P3 (propuesta, por valorar) | | S | No empezado. Propuesta, por valorar: Joaquín lo dejó fuera de FOUND-chronos3 (2026-12-15) | |
 | FOUND-representative-model-id | Renombrar `default_model_id` a `representative_model_id` (atributo de los adaptadores, campo de `FoundationModelInfo` y columna de `list_adapters`): el nombre sugiere que `FoundationModel` carga ese modelo por defecto, y `model_id` siempre es obligatorio | P3 | | S | No empezado. Decidido por Joaquín (2026-12-28): cambio directo, sin alias deprecado, y antes de los planes de adaptador (sección 11) | [detalle](roadmap_detalle/FOUND-representative-model-id.md) |
 | FOUND-plan-06 | Moirai-2: `uni2ts>=2.0`, solo Python 3.11 y 3.12, y un mensaje para cada caso (D15); sigue sin exógenas (D16); guarda de cuantiles, `stacklevel` de MPS | P3 | | S a M | No empezado. Decisiones tomadas. #1500 documentó la instalación y #1601 hizo la parte de `context_length` de MOI-P2; `device` sigue descartando el módulo. El `stacklevel` solapa con MAINT-warnings-stacklevel | FAR `06_moirai.md`; `TRIAJE.md` §6 |
@@ -174,7 +174,8 @@ publicada.
 | GAP-foundation-backtesting-interval | `interval` en `backtesting_foundation` (hoy solo `quantiles`) | P3 | | S | No empezado. Decidido por Joaquín (2026-12-28): `interval` y `quantiles` son excluyentes (`ValueError` con los dos); `interval` devuelve `pred, lower_bound, upper_bound`, como en ML, y las métricas de intervalo. Redondear los niveles de un float (`0.8` da hoy `0.09999999999999998`). Sin `interval_method` todavía | R27 §6 |
 | FOUND-conformal-intervals | Corregir con el método conformal los intervalos nativos de `ForecasterFoundation`: `method` (`'native'` o `'conformal'`) en `predict_interval`, con una corrección aprendida en un backtest | P3 (propuesta, por valorar) | GAP-foundation-backtesting-interval (el estudio, no) | M | No empezado. Primero, un estudio de cobertura, anchura y WIS que decide si se implementa. Diseño propuesto, por valorar. Hoy se puede calibrar a mano con `ConformalIntervalCalibrator` | [detalle](roadmap_detalle/FOUND-conformal-intervals.md) |
 | PERF-01 | `backtesting_foundation` llama al modelo una vez por fold aunque es zero-shot (3,4 veces más rápido con una serie, nada con 50) | P3 | | M | No empezado | R27 §4; R27-repro/PERF-01.py |
-| FOUND-adapter-helpers | Unificar código repetido y nombres internos en los adaptadores, sin cambiar la API pública: el aviso de covariables constantes (Timestral y TimeH2O), `_validate_predict_kwargs` (cinco copias), las ramas para un exog `pd.Series`, que nunca llega, y los nombres de los helpers de covariables | P3 (el resto, propuesta, por valorar) | | S | No empezado. Parte 1 (claves reservadas), decidida el 2026-12-28: va antes de FOUND-plan-04 y 05 | [detalle](roadmap_detalle/FOUND-adapter-helpers.md) |
+| BUG-tirex2-quantile-levels | TiRex-2 acepta `predict_kwargs={'quantile_levels': [...]}` al crear el adaptador, pero `predict` falla con un `TypeError` del backend ("multiple values"), porque `tirex-2` ya pasa ese argumento | P3 (propuesta, por valorar) | | XS | Reproducido el 2026-12-29 con `tirex-2` 0.5.0 y un modelo simulado. Arreglo: añadir la clave a `_reserved_predict_kwargs`, al docstring, a `adapter-tirex2.md` y al test | |
+| FOUND-adapter-helpers | Unificar código repetido y nombres internos en los adaptadores, sin cambiar la API pública: el aviso de covariables constantes (Timestral y TimeH2O), las ramas para un exog `pd.Series`, que nunca llega, y los nombres de los helpers de covariables | P3 (propuesta, por valorar) | | S | Parte 1 hecha (#1646): `_validate_reserved_kwargs` (`foundation/_utils.py`) sustituye a cinco copias de `_validate_predict_kwargs`. El resto, no empezado | [detalle](roadmap_detalle/FOUND-adapter-helpers.md) |
 | FOUND-ci-ideas | XC-7 (invariantes genéricas en el smoke), XC-12 (carril de CI con la versión mínima de cada backend), matriz del workflow generada desde `adapters.toml` | P4 | | S a M | Ideas sin plan propio | FAR `evidence/cross_cutting.md`; `10_docs_ci.md` §8 |
 | FOUND-t0-options | Opciones de `tfc-t0` que #1478 dejó en el valor por defecto: `symmetric_averaging`, `clip_nonnegative`, `snap_integers`, covariables HISTORICAL, `drop_constant_covariates` (T0-P8, D5) | P4 | | S | Pospuesto en #1478 | `91a8d2f13:dev/foundation_adapters_review/01_t0.md`; `evidence/t0/options_060.log` |
 | FOUND-suppress-warnings | `suppress_warnings` en `ForecasterFoundation.predict*` (hueco de consistencia con ML) | P4 | | S | No empezado | R27 §5 |
@@ -495,7 +496,7 @@ Cómo se trabaja cada elemento (acordado con Joaquín el 2026-12-28):
    puede avanzar mientras sus PR están en revisión. No va en paralelo con las otras filas
    que cambian `_backtesting_foundation` (C5).
 4. **Antes de los planes**, cada uno en su PR: la parte 1 de FOUND-adapter-helpers (la
-   función común de claves reservadas) y FOUND-representative-model-id.
+   función común de claves reservadas), hecha en #1646, y FOUND-representative-model-id.
 5. **Planes de adaptador**, en serie. Cada uno empieza por su revisión a fondo
    (`foundation_adapters_review/README.md`, "Estado") y por comprobar las versiones de su
    backend. En PyPI el 2026-12-28: `synthefy-nori` 0.27.0, `chronos-forecasting` 3.0.0,
@@ -536,9 +537,10 @@ Cómo se trabaja cada elemento (acordado con Joaquín el 2026-12-28):
    por secciones (decisión sin id de D-FAR).
 
 Sin dependencia con este orden, cuando haya hueco: el estudio previo de
-FOUND-conformal-intervals, FOUND-model-family-check, FOUND-skops, FOUND-suppress-warnings,
-FOUND-t0-options, FOUND-ci-ideas, DOC-foundation-custom-model, DOC-notebook-img-redo y las
-dos filas del benchmark (DOC-foundation-benchmark-data y DOC-foundation-benchmark-sizes),
+FOUND-conformal-intervals, BUG-tirex2-quantile-levels, FOUND-model-family-check,
+FOUND-skops, FOUND-suppress-warnings, FOUND-t0-options, FOUND-ci-ideas,
+DOC-foundation-custom-model, DOC-notebook-img-redo y las dos filas del benchmark
+(DOC-foundation-benchmark-data y DOC-foundation-benchmark-sizes),
 que encajan con la repetición del benchmark de Nori.
 
 Sin fila: seis adaptadores no tienen una revisión como la de `foundation_adapters_review/`
@@ -589,9 +591,8 @@ valora con FOUND-plan-06.
   `dev/foundation_adapters_review/TRIAJE.md`): BUG-06 (#1598, hecho) cambió el mismo
   `predict` y los mismos backends falsos de TabICL, TabPFN-TS y Nori que FOUND-plan-07, 08
   y 09, que parten de ese código (lo que les deja, en sus filas del triaje).
-  FOUND-adapter-helpers unifica las copias de `_validate_predict_kwargs`, y FOUND-plan-04 y
-  05 añaden una validación gemela cada uno: la parte 1 de la fila va antes (decidido el
-  2026-12-28) y los planes 04, 05 y 08 usan su función común. La parte de
+  Las claves reservadas de FOUND-plan-04, 05 y 08 se validarán con `_validate_reserved_kwargs`
+  (`foundation/_utils.py`, parte 1 de FOUND-adapter-helpers, #1646). La parte de
   `context_length` de
   MOI-P2 (FOUND-plan-06) se hizo en #1601. El `stacklevel` de los avisos de foundation
   (sección 3.5 del plan de FOUND-plan-02, y el de FOUND-plan-06) se hace en
