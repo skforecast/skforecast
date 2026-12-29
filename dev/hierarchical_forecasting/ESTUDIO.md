@@ -623,23 +623,14 @@ Esfuerzos según la escala del roadmap (S: horas a un día; M: 2 a 5 días; L: m
 
 ---
 
-## 8. Propuesta de fila para `dev/ROADMAP.md`
+## 8. Filas en `dev/ROADMAP.md`
 
-Solo el texto; el roadmap no se ha tocado. Iría en la sección 5 ("Forecasters y multiserie"), con sus columnas:
+El roadmap recoge este estudio como propuesta, sin compromiso de hacerlo:
 
-```
-| FEAT-hierarchical-reconciliation | Reconciliación jerárquica como post-proceso: función para declarar la jerarquía y construir los agregados, y clase reconciliadora (bottom-up, top-down, OLS, WLS y MinT shrink), sin dependencias nuevas; más una guía | P3 (propuesta, por valorar) | D-HIER | M | No empezado. Estudio del 2026-12-28 con prototipo medido; faltan las decisiones del equipo (D-HIER) | `dev/hierarchical_forecasting/ESTUDIO.md` |
-```
+- **FEAT-hierarchical-reconciliation** (sección 5, "Forecasters y multiserie"): la fase 1 de la sección 6. P3 (propuesta, por valorar), esfuerzo M, bloqueada por D-HIER.
+- **D-HIER** (sección 10, "Decisiones pendientes"): si se incorpora y con qué forma. Remite a las decisiones de la sección 7.
 
-Las celdas "Qué" y "Estado" suman 313 caracteres (límite: 400).
-
-Fila para la sección 10 ("Decisiones pendientes"):
-
-```
-| D-HIER | FEAT-hierarchical-reconciliation | ¿Se incorpora la reconciliación jerárquica y con qué forma? Propuesta: clase reconciliadora y función de jerarquía, por fases; las once decisiones concretas están en la sección 7 de `dev/hierarchical_forecasting/ESTUDIO.md` |
-```
-
-Y, si se acepta la fila, en la sección 12 habría que quitar "reconciliación jerárquica" de la línea "Otros descartes de la 0.27.0", porque deja de estar descartada.
+La reconciliación jerárquica ha salido de "Otros descartes de la 0.27.0" (sección 12 del roadmap). Si el equipo decide no hacerla, vuelve a la sección 12 con el motivo, y esta carpeta se borra con sus filas.
 
 ---
 
