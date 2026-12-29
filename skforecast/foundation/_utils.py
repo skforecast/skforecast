@@ -66,6 +66,42 @@ def _validate_model_id_prefix(model_id: str, prefix: str, adapter_name: str) -> 
         )
 
 
+def _validate_reserved_kwargs(
+    kwargs_name: str,
+    kwargs: dict[str, Any],
+    reserved: frozenset[str],
+    adapter_name: str,
+) -> None:
+    """
+    Validate that a dictionary of keyword arguments does not include keys that
+    an adapter manages itself.
+
+    Parameters
+    ----------
+    kwargs_name : str
+        Name of the adapter parameter that holds the keyword arguments, e.g.
+        `"predict_kwargs"`. Used in the raised error message.
+    kwargs : dict
+        Keyword arguments to validate.
+    reserved : frozenset
+        Keys managed by the adapter.
+    adapter_name : str
+        Adapter class name, used in the raised error message.
+
+    Returns
+    -------
+    None
+
+    """
+
+    found = reserved & set(kwargs)
+    if found:
+        raise ValueError(
+            f"`{kwargs_name}` cannot include {sorted(found)}. These arguments are "
+            f"managed internally by {adapter_name}."
+        )
+
+
 def _get_backend_version(package: str) -> Version | None:
     """
     Return the installed version of a backend package.

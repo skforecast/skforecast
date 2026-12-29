@@ -13,6 +13,7 @@ from .._adapter_base import _AdapterBase
 from .._utils import (
     _validate_positive_int,
     _validate_model_id_prefix,
+    _validate_reserved_kwargs,
     _validate_supported_quantiles,
     _apply_set_params,
     _warn_if_non_commercial,
@@ -212,6 +213,11 @@ class ChakraTSAdapter(_AdapterBase):
     model_path_sources: tuple[str, ...] = ("directory", "hub")
 
     _model_id_prefix: str = "yhatlabs/ChakraTS-OS"
+    # NOTE: `data`, `h`, `quantiles`, `past` and `known` are built internally from
+    # `context`, `context_exog`, `exog`, `steps` and `quantiles`, so passing them
+    # explicitly would collide with the internal `forecast` call. `level` is an
+    # alternative to `quantiles`. The rest belong to the DataFrame input of
+    # `forecast`, which the adapter does not use.
     _reserved_predict_kwargs: frozenset[str] = frozenset({
         "data", "h", "quantiles", "level", "past", "known", "future",
         "id_col", "time_col", "target_col", "freq",
@@ -258,7 +264,12 @@ class ChakraTSAdapter(_AdapterBase):
         _validate_model_id_prefix(model_id, self._model_id_prefix, type(self).__name__)
         _validate_positive_int("context_length", context_length)
         predict_kwargs = predict_kwargs or {}
-        self._validate_predict_kwargs(predict_kwargs)
+        _validate_reserved_kwargs(
+            "predict_kwargs",
+            predict_kwargs,
+            self._reserved_predict_kwargs,
+            type(self).__name__,
+        )
 
         self.model_id       = model_id
         self._set_model(model)
@@ -268,36 +279,6 @@ class ChakraTSAdapter(_AdapterBase):
         self.device         = device
         self.predict_kwargs = predict_kwargs
         self.is_fitted      = False
-
-    @classmethod
-    def _validate_predict_kwargs(cls, predict_kwargs: dict[str, Any]) -> None:
-        """
-        Reject `predict_kwargs` keys that the adapter manages itself.
-
-        Parameters
-        ----------
-        predict_kwargs : dict
-            Candidate `predict_kwargs` value.
-
-        Returns
-        -------
-        None
-
-        Notes
-        -----
-        A `ValueError` naming the offending keys is raised if any key in
-        `_reserved_predict_kwargs` is present. They are built internally from
-        `context`, `context_exog`, `exog`, `steps` and `quantiles`, or belong
-        to the DataFrame input of `forecast`, which the adapter does not use.
-
-        """
-
-        reserved = cls._reserved_predict_kwargs & set(predict_kwargs)
-        if reserved:
-            raise ValueError(
-                f"`predict_kwargs` cannot include {sorted(reserved)}. These "
-                f"arguments are managed internally by {cls.__name__}."
-            )
 
     def get_params(self) -> dict:
         """
@@ -350,7 +331,12 @@ class ChakraTSAdapter(_AdapterBase):
                 candidate_params["predict_kwargs"] = (
                     candidate_params["predict_kwargs"] or {}
                 )
-                self._validate_predict_kwargs(candidate_params["predict_kwargs"])
+                _validate_reserved_kwargs(
+                    "predict_kwargs",
+                    candidate_params["predict_kwargs"],
+                    self._reserved_predict_kwargs,
+                    type(self).__name__,
+                )
             return candidate_params
 
         return _apply_set_params(
