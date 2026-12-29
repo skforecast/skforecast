@@ -48,8 +48,7 @@ una por sus características (separación decidida, D8):
 
 ### 2.1 `TimeSeriesKMeans`
 
-**Diseño cerrado** (2026-12-29), salvo cómo comparar series de distinta longitud con `dtw`
-(D14): decisiones D2, D4, D6, D12 y D13.
+**Diseño cerrado** (2026-12-29): decisiones D1, D2, D4, D6, D12, D13 y D14.
 
 - **`euclidean`** (decidido): k-means propio en numpy, el mismo código con y sin NaN. Alinea
   las series por fecha, las normaliza y agrupa instante a instante.
@@ -76,7 +75,7 @@ una por sus características (separación decidida, D8):
   menos sin una pérdida clara de calidad (sección 8.11).
   - Con datos diarios, 7 permite emparejar un viernes con un sábado: si importa el día exacto
     del pico, la documentación recomienda `euclidean`.
-- **Series de distinta longitud con `dtw`** (D14, propuesta): comparar cada serie con el tramo del
+- **Series de distinta longitud con `dtw`** (D14, decidido): comparar cada serie con el tramo del
   centroide de sus mismas fechas, más o menos la ventana.
   - Los dos tramos miden lo mismo, así que la ventana no hay que ampliarla ni inclinarla.
   - Es el mismo criterio que `euclidean`, que usa solo las fechas con dato.
@@ -399,8 +398,8 @@ autores (VLDB 2025 señala errores en el de tslearn), con valores de referencia 
 
 | Nº | Pregunta | Propuesta |
 |---|---|---|
-| D1 | Una clase por algoritmo o una única clase | Una por algoritmo, con los nombres de la sección 2. `TimeSeriesKMeans` coincide con el de tslearn y aeon |
-| D2 | Valor por defecto de `metric` | `"euclidean"`, como en tslearn, al ir las características en su propia clase (D8) |
+| D1 | Una clase por algoritmo o una única clase | **Decidido** (2026-12-29): una por algoritmo, con los nombres de la sección 2. `TimeSeriesKMeans` coincide con el de tslearn y aeon |
+| D2 | Valor por defecto de `metric` | **Decidido** (2026-12-29): `"euclidean"`, como en tslearn, al ir las características en su propia clase (D8) |
 | D3 | Qué características y de dónde sale el periodo estacional | **Decidido** (2026-12-29): la lista de la sección 2.4, 11 activas por defecto y 6 opcionales, calculadas en skforecast. `seasonal_period` es opcional: si no se indica, se deduce de la frecuencia (diaria 7, horaria 24, mensual 12) y se guarda en `seasonal_period_`; si no se puede, error claro |
 | D4 | Tratamiento de los NaN | **Decidido para `euclidean`** (2026-12-29): k-means propio en numpy que los ignora. **Decidido para `TimeSeriesFeatureClusterer`** (2026-12-29): ignorarlos en el cálculo, valor fijo donde tenga sentido, y `dropna_from_features=True` para las series con características sin calcular, que reciben `-1` (sección 2.4). **Decidido para `dtw`** (2026-12-29): recortar inicios y finales, interpolar huecos de hasta `max_gap` observaciones y `-1` si son más largos (sección 2.1). Falta decidir k-Shape y `TimeSeriesHierarchical` con `euclidean`, donde dos series pueden no compartir ninguna fecha |
 | D5 | Si k-Shape entra en la primera versión | Sí, en último lugar (fase 3) |
@@ -412,7 +411,7 @@ autores (VLDB 2025 señala errores en el de tslearn), con valores de referencia 
 | D11 | Cuánto pesa el perfil estacional en `TimeSeriesFeatureClusterer` | **Decidido** (2026-12-29): como máximo, lo mismo que las demás características juntas. Sin límite, domina con periodos largos. En contra: en M4 semanal la predicción con un modelo por grupo empeora (sección 8.9) |
 | D12 | Valor por defecto de `random_state` | **Decidido** (2026-12-29): `123` en `TimeSeriesKMeans`, `TimeSeriesKShape` y `TimeSeriesFeatureClusterer`, como en casi todo skforecast. scikit-learn usa `None`, con el que los grupos y su numeración pueden cambiar en cada ejecución |
 | D13 | Ventana de DTW por defecto | **Decidido** (2026-12-29): `window=7`, en observaciones; `None` la quita (secciones 6.3 y 8.11) |
-| D14 | Cómo comparar con `dtw` series de distinta longitud | Propuesta: cada serie con el tramo del centroide de sus mismas fechas. Ampliar o inclinar la ventana, como otras librerías, cambia muchas series de grupo (sección 8.12) |
+| D14 | Cómo comparar con `dtw` series de distinta longitud | **Decidido** (2026-12-29): cada serie con el tramo del centroide de sus mismas fechas. Ampliar o inclinar la ventana, como otras librerías, cambia muchas series de grupo (sección 8.12) |
 
 ## 6. Bibliografía
 
