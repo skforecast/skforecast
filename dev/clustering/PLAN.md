@@ -241,7 +241,8 @@ TimeSeriesFeatureClusterer(
 )
 ```
 
-Propuesta, por confirmar: avisar también si más de la mitad de los valores de una serie son NaN.
+No se avisa por la proporción de NaN de una serie: es muy habitual y, mientras las
+características se puedan calcular, la serie se agrupa como las demás.
 
 El prototipo (`scripts/feats3.py`) no sigue estas reglas: a una serie constante le da fuerza 1, y
 convierte en 0, sin avisar, todo lo que no se puede calcular. Los tests tienen que cubrir cada
@@ -291,7 +292,7 @@ TimeSeriesHierarchical(n_clusters=6, metric="dtw", metric_params={"window": 3})
 |---|---|
 | Longitudes distintas | Se admiten con `TimeSeriesFeatureClusterer`, `euclidean` (alineadas por fecha) y `dtw`; con k-Shape, error claro |
 | NaN | Se admiten sin interpolar: `euclidean` y `TimeSeriesFeatureClusterer`, decidido; `dtw` y k-Shape, por decidir (D4) |
-| Series con muy pocos datos | Aviso por debajo de un mínimo, por fijar: su grupo es poco fiable. En `TimeSeriesFeatureClusterer`, si falta alguna característica, etiqueta `-1` (sección 2.4) |
+| Series con muy pocos datos | En `TimeSeriesFeatureClusterer`, sin aviso mientras se puedan calcular las características; si falta alguna, etiqueta `-1` (sección 2.4). En las demás clases, propuesta: aviso por debajo de un mínimo, por fijar |
 | Series constantes o muy cortas, clusters de una sola serie | Aviso |
 | Normalización | z-score por serie en `euclidean`, `dtw` y k-Shape |
 | Ventana de DTW | En observaciones, no en porcentaje: el 5 % de un año diario son 18 días |
