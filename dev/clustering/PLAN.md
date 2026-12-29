@@ -21,9 +21,10 @@ De ahí salen tres criterios:
 - **Las mismas entradas que el resto de skforecast**: formato ancho, largo o diccionario, y
   sin dependencias nuevas (numpy, scipy, scikit-learn y numba ya son obligatorias).
 
-**Fuera de alcance:** k-medoids, MSM y TWE, DBSCAN, deep learning, la cota LB_Keogh (ahorra
-poco, sección 8.3), `MiniBatchKMeans` (no admite NaN y solo compensa con decenas de miles de
-series) y entrenar automáticamente un forecaster por cluster.
+**Fuera de alcance:** k-medoids, MSM y TWE, DBSCAN sobre las series (sobre características se
+puede usar con `estimator`), deep learning, la cota LB_Keogh (ahorra poco, sección 8.3),
+`MiniBatchKMeans` (no admite NaN y solo compensa con decenas de miles de series) y entrenar
+automáticamente un forecaster por cluster.
 
 ## 2. Implementaciones propuestas
 
@@ -35,7 +36,7 @@ una por sus características (separación decidida, D8):
 | `TimeSeriesKMeans` | La forma | `metric="euclidean"` (por defecto) o `"dtw"` (k-DBA) | 1 y 2 |
 | `TimeSeriesHierarchical` | La forma | `metric="euclidean"` (`ward`) o `"dtw"` (`complete`) | 1 y 2 |
 | `TimeSeriesKShape` | La forma, con la serie desplazada | Su propia distancia (SBD), sin `metric` | 3 |
-| `TimeSeriesFeatureClusterer` | El comportamiento, resumido en características | k-means o jerárquico | 1 |
+| `TimeSeriesFeatureClusterer` | El comportamiento, resumido en características | `estimator`: `KMeans` por defecto o cualquier método de clustering de scikit-learn | 1 |
 
 | Si el usuario quiere... | Opción |
 |---|---|
@@ -134,14 +135,27 @@ de la revisión de la sección 6.1 y de las medidas de la 8.7.
   ARCH, porque ajustan un modelo o un test por serie y son difíciles de explicar.
 - **Cálculo**: ignora los NaN, sitúa cada dato del perfil según su fecha, estandariza todas las
   columnas por igual y limita los valores extremos a 4 desviaciones.
-- **Agrupación**: `KMeans` de scikit-learn (la tabla no tiene NaN) o el jerárquico de scipy.
+- **Agrupación** (D10): la hace `estimator`, un método de clustering de scikit-learn. Es posible
+  porque la tabla de características no tiene NaN.
+  - `estimator=None` usa `KMeans(n_clusters, n_init=10, random_state)`. No es `KMeans()` en la
+    firma porque scikit-learn usa por defecto 8 grupos y una sola inicialización, y con una los
+    grupos cambian según la semilla (sección 8.6).
+  - Se acepta cualquier objeto con `fit_predict`, también un `Pipeline` (por ejemplo, PCA y
+    `KMeans`). Si no lo tiene, error claro.
+  - Con `estimator`, el número de grupos y la semilla se configuran en él: indicar también
+    `n_clusters` o `random_state` da error. Sin `estimator`, `n_clusters` es obligatorio.
+  - Se ajusta una copia, `estimator_`, y no se modifica el objeto del usuario.
+  - Las series que el método deja sin grupo (-1 en DBSCAN y HDBSCAN) conservan el -1, y
+    `summary()` las muestra aparte.
 - **Periodo estacional**: `seasonal_period=None` lo deduce de la frecuencia de las series
   (diaria 7, horaria 24, mensual 12). Si no se puede deducir, error claro que pide indicarlo.
-- **Parámetros:** `n_clusters`, `seasonal_period`, `features`, `algorithm`, `n_init`,
-  `random_state`. `features=None` usa las activas por defecto; si no, una lista de nombres.
-- **Atributos propios:** `features_`, la tabla con una fila por serie, y `seasonal_period_`.
-- **`predict`**: calcula las características, las escala con los valores del ajuste y asigna el
-  grupo más cercano.
+- **Parámetros:** `n_clusters`, `estimator`, `seasonal_period`, `features`, `random_state`.
+  `features=None` usa las activas por defecto; si no, una lista de nombres.
+- **Atributos propios:** `features_`, la tabla con una fila por serie, `estimator_` y
+  `seasonal_period_`.
+- **`predict`**: calcula las características, las escala con los valores del ajuste y llama al
+  `predict` del estimador. Los que no lo tienen (jerárquico, DBSCAN, HDBSCAN, espectral) se
+  ajustan con normalidad, pero `predict` da un error que lo explica.
 - **Límites**: una sola estacionalidad; menos de dos periodos completos da error; con
   `seasonal_period=1` se omiten las características estacionales. Con periodos largos (52) el
   perfil tendría más columnas que el resto y dominaría: falta medirlo.
@@ -159,6 +173,7 @@ de la revisión de la sección 6.1 y de las medidas de la 8.7.
 | Gráfico | Series y centroide de cada cluster, con matplotlib opcional |
 
 ```python
+from sklearn.cluster import HDBSCAN
 from skforecast.clustering import (
     TimeSeriesFeatureClusterer,
     TimeSeriesHierarchical,
@@ -169,7 +184,6 @@ clusterer = TimeSeriesFeatureClusterer(
     n_clusters      = 6,
     seasonal_period = None,      # se deduce de la frecuencia
     features        = None,      # todas, o una lista de nombres
-    algorithm       = "kmeans",  # o "hierarchical"
     random_state    = 123,
 )
 clusterer.fit(series_train)
@@ -177,6 +191,9 @@ clusterer.labels_
 clusterer.features_
 clusterer.summary()
 clusterer.predict(new_series)
+
+# Cualquier otro método de clustering de scikit-learn
+TimeSeriesFeatureClusterer(estimator=HDBSCAN(min_cluster_size=10))
 
 TimeSeriesKMeans(n_clusters=6, metric="euclidean", random_state=123)
 TimeSeriesHierarchical(n_clusters=6, metric="dtw", metric_params={"window": 3})
@@ -251,6 +268,7 @@ autores (VLDB 2025 señala errores en el de tslearn), con valores de referencia 
 | D7 | Si el módulo sale como experimental | Sí, en su primera versión |
 | D8 | Si las características van en una clase propia | **Decidido** (2026-12-29): sí, con el nombre `TimeSeriesFeatureClusterer`, coherente con las otras tres |
 | D9 | Si `TimeSeriesHierarchical` acepta `metric="precomputed"`, con una matriz de distancias del usuario | Sí: scipy ya trabaja así y cuesta poco |
+| D10 | Si `TimeSeriesFeatureClusterer` acepta cualquier método de clustering de scikit-learn | **Decidido** (2026-12-29): sí, con el argumento `estimator`. Propuesta: `None` por defecto, que usa `KMeans` con `n_init=10` |
 
 ## 6. Bibliografía
 
