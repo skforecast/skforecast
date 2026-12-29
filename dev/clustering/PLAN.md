@@ -48,7 +48,8 @@ una por sus características (separación decidida, D8):
 
 ### 2.1 `TimeSeriesKMeans`
 
-**Diseño cerrado** (2026-12-29): decisiones D2, D4, D6 y D12.
+**Diseño cerrado** (2026-12-29), salvo cómo comparar series de distinta longitud con `dtw`
+(D14): decisiones D2, D4, D6, D12 y D13.
 
 - **`euclidean`** (decidido): k-means propio en numpy, el mismo código con y sin NaN. Alinea
   las series por fecha, las normaliza y agrupa instante a instante.
@@ -63,13 +64,26 @@ una por sus características (separación decidida, D8):
   cercano según DTW, con ventana, y el recálculo del centroide con DTW Barycenter Averaging.
 - **NaN con `dtw`** (D4, decidido). DTW no compara fecha con fecha, así que no basta con saltarse
   las fechas sin dato, como en `euclidean`:
-  - **Al principio o al final**: se recortan. DTW admite series de distinta longitud. Sin límite
-    ni aviso; la documentación explica que comparar longitudes muy distintas tiene poco sentido.
+  - **Al principio o al final**: se recortan, sin límite ni aviso.
   - **Huecos de hasta `max_gap` observaciones**: se interpolan en línea recta.
     `metric_params={"max_gap": 7}` por defecto (sección 8.10).
   - **Huecos más largos**: la serie se queda sin grupo, con `-1` en `labels_`, y un aviso indica
     cuáles son. No impide agrupar las demás.
   - `predict` sigue las mismas reglas.
+- **Ventana de `dtw`** (D13, decidido): `metric_params={"window": 7}` por defecto, en
+  observaciones. Un punto se empareja con otros a 7 posiciones como mucho. `None` la quita. Las
+  demás librerías no ponen ventana por defecto (sección 6.3); aquí sí, porque tarda unas 20 veces
+  menos sin una pérdida clara de calidad (sección 8.11).
+  - Con datos diarios, 7 permite emparejar un viernes con un sábado: si importa el día exacto
+    del pico, la documentación recomienda `euclidean`.
+- **Series de distinta longitud con `dtw`** (D14, propuesta): comparar cada serie con el tramo del
+  centroide de sus mismas fechas, más o menos la ventana.
+  - Los dos tramos miden lo mismo, así que la ventana no hay que ampliarla ni inclinarla.
+  - Es el mismo criterio que `euclidean`, que usa solo las fechas con dato.
+  - Al recalcular el centroide, cada serie aporta solo en sus fechas. Una fecha a la que no llega
+    ninguna serie del grupo conserva el valor anterior.
+  - No sirve para alinear series por su arranque, como el lanzamiento de varios productos: el
+    usuario tiene que darles antes un índice común.
 - **Estructura**: un bucle común y dos piezas por métrica, cómo se mide la distancia y cómo
   se calcula el centroide. Una matriz de distancias entre series no sirve para k-means, porque
   no dice cómo calcular el centroide; esa opción encaja en el jerárquico (D9).
@@ -321,7 +335,7 @@ clusterer.predict(new_series)
 TimeSeriesFeatureClusterer(estimator=HDBSCAN(min_cluster_size=10))
 
 TimeSeriesKMeans(n_clusters=6, metric="euclidean", random_state=123)
-TimeSeriesHierarchical(n_clusters=6, metric="dtw", metric_params={"window": 3})
+TimeSeriesHierarchical(n_clusters=6, metric="dtw", metric_params={"window": 7})
 ```
 
 ### 2.6 Reglas de comportamiento
@@ -333,7 +347,7 @@ TimeSeriesHierarchical(n_clusters=6, metric="dtw", metric_params={"window": 3})
 | Series con muy pocos datos | En `TimeSeriesFeatureClusterer`, sin aviso mientras se puedan calcular las características; si falta alguna, etiqueta `-1` (sección 2.4). En las demás clases, propuesta: aviso por debajo de un mínimo, por fijar |
 | Series constantes o muy cortas, clusters de una sola serie | Aviso |
 | Normalización | z-score por serie en `euclidean`, `dtw` y k-Shape. Se puede desactivar, salvo en k-Shape (D6) |
-| Ventana de DTW | En observaciones, no en porcentaje: el 5 % de un año diario son 18 días |
+| Ventana de DTW | 7 por defecto (D13), en observaciones y no en porcentaje: el 5 % de un año diario son 18 días |
 | Semilla | `random_state=123` por defecto en las clases que usan azar (D12). La guía recomienda repetir el ajuste con otras semillas para ver si los grupos dependen de ella |
 | Backtesting | La guía explica que se ajusta solo con train, para no filtrar información |
 
@@ -397,6 +411,8 @@ autores (VLDB 2025 señala errores en el de tslearn), con valores de referencia 
 | D10 | Si `TimeSeriesFeatureClusterer` acepta cualquier método de clustering de scikit-learn | **Decidido** (2026-12-29): sí, con el argumento `estimator`. Por defecto es `None`, que usa `KMeans` con `n_init=10` |
 | D11 | Cuánto pesa el perfil estacional en `TimeSeriesFeatureClusterer` | **Decidido** (2026-12-29): como máximo, lo mismo que las demás características juntas. Sin límite, domina con periodos largos. En contra: en M4 semanal la predicción con un modelo por grupo empeora (sección 8.9) |
 | D12 | Valor por defecto de `random_state` | **Decidido** (2026-12-29): `123` en `TimeSeriesKMeans`, `TimeSeriesKShape` y `TimeSeriesFeatureClusterer`, como en casi todo skforecast. scikit-learn usa `None`, con el que los grupos y su numeración pueden cambiar en cada ejecución |
+| D13 | Ventana de DTW por defecto | **Decidido** (2026-12-29): `window=7`, en observaciones; `None` la quita (secciones 6.3 y 8.11) |
+| D14 | Cómo comparar con `dtw` series de distinta longitud | Propuesta: cada serie con el tramo del centroide de sus mismas fechas. Ampliar o inclinar la ventana, como otras librerías, cambia muchas series de grupo (sección 8.12) |
 
 ## 6. Bibliografía
 
@@ -501,6 +517,21 @@ de dtaidistance. De dtwclust, solo la documentación.
 No hay un criterio común que copiar para los huecos en medio: dejan que el usuario rellene antes.
 Que las series empiecen en fechas distintas, lo más habitual en skforecast, falla en todas las
 probadas si llega como NaN al principio.
+
+### 6.3 Ventana de DTW en otras librerías
+
+| Librería | Por defecto | Cómo se indica |
+|---|---|---|
+| tslearn 0.11.0 | Sin ventana | Observaciones (`sakoe_chiba_radius`) |
+| aeon 1.7.0 | Sin ventana | Proporción de la serie; su ejemplo de k-means usa `0.2` |
+| sktime 1.3.0 | Sin ventana | `window` |
+| dtaidistance 2.5.1 | Sin ventana | Observaciones; le suma la diferencia de longitud entre las series |
+| dtwclust (R) | Sin ventana | Observaciones; la inclina si las longitudes son distintas |
+
+Las de Python, vistas en su código; dtwclust, en su documentación (el valor por defecto, en la de
+la versión 1.3.0). Dau y otros (2018), "Optimizing dynamic time warping's window width for time
+series data mining applications", muestran que una ventana mayor no siempre es mejor y que la
+adecuada depende de los datos (consultado solo a través de un buscador).
 
 ## 7. Demanda
 
@@ -725,6 +756,78 @@ k=6, 400 series de 364 observaciones, centroides fijos calculados con datos comp
 - No se ha medido con datos mensuales ni semanales. Con datos mensuales, 7 es más de medio año y
   puede convenir bajarlo; la documentación lo indica.
 
+### 8.11 Ventana de DTW por defecto
+
+Cambio del MASE medio de un modelo por grupo frente a uno global, con k-DBA y k=6, en dos
+muestras de 200 series y con la media de 3 semillas. Usa las últimas 364 observaciones de train.
+
+| Ventana | M4 horario | BDG2 | M5 |
+|---|---|---|---|
+| `euclidean` | -31,1 / -32,6 % | -2,3 / -2,3 % | +1,7 / +2,2 % |
+| 1 | -28,0 / -22,6 % | +0,1 / -2,2 % | +1,4 / +1,7 % |
+| 3 | -29,7 / -24,3 % | +0,6 / -1,2 % | +1,8 / +1,7 % |
+| **7** | -34,5 / -39,2 % | -0,6 / -2,5 % | +1,5 / +1,7 % |
+| 14 | -31,2 / -37,5 % | -1,7 / -2,5 % | +2,0 / +2,0 % |
+| 28 | -32,5 / -38,1 % | -1,3 / -2,9 % | +1,7 / +2,5 % |
+| Sin ventana | -32,4 / -37,8 % | -1,8 / -2,0 % | +2,1 / +4,1 % |
+
+ARI medio de 5 semillas con datos sintéticos (120 series, 182 observaciones, 3 grupos):
+
+| Caso | `euclidean` | 1 | 3 | 7 | 14 | 28 | Sin ventana |
+|---|---|---|---|---|---|---|---|
+| Pico semanal en viernes, sábado o domingo | 1,00 | 0,93 | 0,72 | 0,70 | 0,69 | 0,69 | 0,69 |
+| Evento desplazado hasta 3 días | 0,45 | 0,53 | 0,68 | 1,00 | 1,00 | 1,00 | 1,00 |
+| Evento desplazado hasta 9 días | 0,14 | 0,16 | 0,19 | 0,42 | 1,00 | 1,00 | 1,00 |
+| Evento desplazado hasta 20 días | 0,00 | 0,01 | 0,01 | 0,04 | 0,30 | 0,77 | 0,74 |
+
+Tiempo de k-DBA con 1.000 series de 364 observaciones, 10 iteraciones, 4 núcleos y sin contar la
+compilación: 0,23 s con ventana 1; 0,28 con 3; 0,40 con 7; 0,53 con 14; 1,04 con 28, y 7,81 sin
+ventana.
+
+- **Por qué 7**: en M4 horario es la mejor en las dos muestras. En BDG2 y M5 las diferencias entre
+  ventanas son del orden de la variación entre semillas.
+- Para eventos desplazados más de una semana hace falta una ventana mayor, que el usuario elige.
+- Desde una ventana de 3 se pierde parte de la diferencia entre días de la semana; `euclidean`
+  la conserva.
+- Una ventana de 7 no significa lo mismo con datos horarios que mensuales. No se ha medido con
+  datos semanales ni mensuales.
+
+### 8.12 DTW con series que empiezan en fechas distintas
+
+Se quita a cada serie un tramo inicial al azar, de hasta el porcentaje indicado, y se comparan tres
+formas de aplicar la ventana: **ampliarla** con la diferencia de longitud, **inclinarla** para que
+siga la diagonal, o comparar solo **las mismas fechas**. Las dos primeras comparan la serie con el
+centroide entero.
+
+ARI con los grupos verdaderos, 4 grupos sintéticos de 40 series diarias, media de 4 semillas:
+
+| Tramo que falta | Ventana | Ampliar | Inclinar | Mismas fechas |
+|---|---|---|---|---|
+| Hasta el 25 % | 3 | 0,50 | 0,36 | 1,00 |
+| Hasta el 50 % | 3 | 0,35 | 0,36 | 1,00 |
+| Hasta el 25 % | 7 | 0,49 | 0,39 | 0,69 |
+| Hasta el 50 % | 7 | 0,29 | 0,32 | 0,66 |
+
+Sin recortar nada, los tres dan 1,00 con ventana 3 y 0,63 con 7.
+
+Porcentaje de series reales que siguen en su grupo, con centroides fijos calculados con las series
+completas, 200 series y ventana 7:
+
+| Datos | Tramo que falta | Ampliar | Inclinar | Mismas fechas |
+|---|---|---|---|---|
+| M4 horario | Hasta el 10 % | 60 | 57 | 98 |
+| M4 horario | Hasta el 50 % | 32 | 22 | 92 |
+| BDG2 | Hasta el 10 % | 93 | 92 | 100 |
+| BDG2 | Hasta el 50 % | 57 | 54 | 88 |
+| M5 | Hasta el 10 % | 75 | 81 | 100 |
+| M5 | Hasta el 50 % | 40 | 52 | 87 |
+
+- Comparar las mismas fechas es lo mejor en todas las filas de las dos tablas.
+- La segunda tabla favorece algo a las mismas fechas, porque la referencia se calcula con las
+  series alineadas por fecha. La primera no: compara con los grupos verdaderos.
+- Al repetir el ajuste completo, los grupos cambian más. En M5, con hasta el 50 % recortado y
+  ventana 7, el ARI con los grupos originales es 0,32, frente a 0,17 y 0,22 de las otras dos.
+
 ## 9. Scripts
 
 Se ejecutan desde `scripts/`. `data.py` va primero: descarga los datos y crea ficheros `.pkl`
@@ -744,4 +847,6 @@ y una carpeta `hf/`, que no hay que subir al repositorio.
 | `nanfin.py` | Sección 8.8: `python nanfin.py <m4, bdg o m5>` |
 | `longp.py`, `longp2.py` | Sección 8.9: `python longp.py synth`, `python longp.py <m4w, elw, m4h24 o m4h168> <semilla>`. `longp2.py` da el detalle por semilla de k-means |
 | `gapdtw.py` | Sección 8.10: `python gapdtw.py <m4, bdg o m5>` |
+| `window.py` | Sección 8.11: `python window.py synth`, `time` o `<m4, bdg o m5> <semilla>` |
+| `lengths.py` | Sección 8.12: `python lengths.py <synth, m4, bdg o m5>` |
 | `fc5.py` | Tabla 8.7: `python fc5.py <m4, bdg o m5> <semilla>` |
