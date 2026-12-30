@@ -78,4 +78,45 @@ def test_symmetric_mean_absolute_percentage_error_pandas_series_input():
     assert np.isclose(
         symmetric_mean_absolute_percentage_error(y_true, y_pred), 
         expected_smape
-    )    
+    )
+
+
+@pytest.mark.parametrize(
+    "container", [np.array, pd.Series], ids=lambda x: f"container: {x.__name__}"
+)
+@pytest.mark.parametrize(
+    "dtype, y_true, y_pred, expected",
+    [
+        ("uint8", [1, 0], [2, 0], 33.33333333333333),
+        ("int16", [30000], [25000], 18.181818181818183),
+        ("int8", [-128], [-100], 24.561403508771928),
+    ],
+    ids=lambda x: f"{x}",
+)
+def test_symmetric_mean_absolute_percentage_error_output_when_integer_dtype(
+    dtype, y_true, y_pred, expected, container
+):
+    """
+    Test that the output with integer inputs whose difference, absolute value
+    or sum does not fit in their dtype is the same as with float inputs, in
+    both orders.
+    """
+    y_true = container(y_true, dtype=dtype)
+    y_pred = container(y_pred, dtype=dtype)
+
+    assert np.isclose(
+        symmetric_mean_absolute_percentage_error(y_true, y_pred), expected
+    )
+    assert np.isclose(
+        symmetric_mean_absolute_percentage_error(y_pred, y_true), expected
+    )
+
+
+def test_symmetric_mean_absolute_percentage_error_aligns_series_by_index():
+    """
+    Test that two pandas Series are compared by index, not by position.
+    """
+    y_true = pd.Series([1, 3], index=["a", "b"])
+    y_pred = pd.Series([3, 1], index=["b", "a"])
+
+    assert symmetric_mean_absolute_percentage_error(y_true, y_pred) == 0.0

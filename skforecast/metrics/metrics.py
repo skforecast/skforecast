@@ -565,7 +565,6 @@ def crps_from_quantiles(
 
     y_true = float(y_true)
     pred_quantiles = pred_quantiles.astype(float)
-    quantile_levels = quantile_levels.astype(float)
 
     sorted_indices = np.argsort(pred_quantiles)
     pred_quantiles = pred_quantiles[sorted_indices]
