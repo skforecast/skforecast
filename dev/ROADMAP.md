@@ -169,8 +169,7 @@ publicada.
 | FOUND-plan-10-ci | Caché de los pesos de TabPFN en `foundation-backends.yml` (3.5), entrada `nori15` para Nori-1-5 (3.6, D26), README de `tools/foundation_compat` (3.7) | P3 | | S | No empezado. La caché de TabPFN necesita antes decidir si su licencia lo permite. El run programado usa la matriz de `main`, así que `nori15` saldrá como "no result" hasta publicar (causa probable de #1578): fusionarlo poco antes | FAR `10_docs_ci.md`; `TRIAJE.md` §10 |
 | FOUND-plan-10-rerun | Repetir las comprobaciones 3.2 y 3.3 del plan 10 y reejecutar la guía de foundation cuando se fusionen los planes 04 a 09 (la reejecución de #1480 solo incluía el 01) | P3 | FOUND-plan-04 a 09 | S | Después de 04 a 09. La guía es hoy un compuesto de cuatro ejecuciones: el plan hay que replantearlo para 14 adaptadores. Al reejecutar, el repr guardado de las dos guías de foundation mostrará la línea `Past-only exogenous` (#1591) | FAR `10_docs_ci.md`; `TRIAJE.md` §10 |
 | DOC-foundation-custom-model | Explicar en una guía de usuario cómo usar pesos propios en `FoundationModel(model_id, model=...)`: un objeto ya cargado (#1601) o su ubicación (#1606) | P3 | | S | Propuesta, por revisar (Joaquín): párrafo con ejemplo en "Other foundation models" de la guía de foundation (#1618), con enlace al ejemplo de ajuste del catálogo. Si basta, cerrar; si no, sección o guía propia | |
-| GAP-foundation-backtesting-interval | `interval` en `backtesting_foundation` (hoy solo `quantiles`) | P3 | | S | No empezado. Decidido por Joaquín (2026-12-28): `interval` y `quantiles` son excluyentes (`ValueError` con los dos); `interval` devuelve `pred, lower_bound, upper_bound`, como en ML, y las métricas de intervalo. Redondear los niveles de un float (`0.8` da hoy `0.09999999999999998`). Sin `interval_method` todavía | R27 §6 |
-| FOUND-conformal-intervals | Corregir con el método conformal los intervalos nativos de `ForecasterFoundation`: `method` (`'native'` o `'conformal'`) en `predict_interval`, con una corrección aprendida en un backtest | P3 (propuesta, por valorar) | GAP-foundation-backtesting-interval (el estudio, no) | M | No empezado. Primero, un estudio de cobertura, anchura y WIS que decide si se implementa. Diseño propuesto, por valorar. Hoy se puede calibrar a mano con `ConformalIntervalCalibrator` | [detalle](roadmap_detalle/FOUND-conformal-intervals.md) |
+| FOUND-conformal-intervals | Corregir con el método conformal los intervalos nativos de `ForecasterFoundation`: `method` (`'native'` o `'conformal'`) en `predict_interval`, con una corrección aprendida en un backtest | P3 (propuesta, por valorar) | | M | No empezado. Primero, un estudio de cobertura, anchura y WIS que decide si se implementa. Diseño propuesto, por valorar. Hoy se puede calibrar a mano con `ConformalIntervalCalibrator` | [detalle](roadmap_detalle/FOUND-conformal-intervals.md) |
 | PERF-01 | `backtesting_foundation` llama al modelo una vez por fold aunque es zero-shot (3,4 veces más rápido con una serie, nada con 50) | P3 | | M | No empezado | R27 §4; R27-repro/PERF-01.py |
 | BUG-tirex2-quantile-levels | TiRex-2 acepta `predict_kwargs={'quantile_levels': [...]}` al crear el adaptador, pero `predict` falla con un `TypeError` del backend ("multiple values"), porque `tirex-2` ya pasa ese argumento | P3 (propuesta, por valorar) | | XS | Reproducido el 2026-12-29 con `tirex-2` 0.5.0 y un modelo simulado. Arreglo: añadir la clave a `_reserved_predict_kwargs`, al docstring, a `adapter-tirex2.md` y al test | |
 | FOUND-adapter-helpers | Unificar código repetido y nombres internos en los adaptadores, sin cambiar la API pública: el aviso de covariables constantes (Timestral y TimeH2O), las ramas para un exog `pd.Series`, que nunca llega, y los nombres de los helpers de covariables | P3 (propuesta, por valorar) | | S | Parte 1 hecha (#1646): `_validate_reserved_kwargs` (`foundation/_utils.py`) sustituye a cinco copias de `_validate_predict_kwargs`. El resto, no empezado | [detalle](roadmap_detalle/FOUND-adapter-helpers.md) |
@@ -487,10 +486,7 @@ Cómo se trabaja cada elemento (acordado con Joaquín el 2026-12-28):
    ejecutada.
 2. **Bugs (P2)**, hechos los tres (sección 13): BUG-07 (#1642), BUG-ms-weighted-average-nan
    (#1645) y BUG-search-all-trials-nan con BUG-05 (#1651).
-3. **GAP-foundation-backtesting-interval**, después de los bugs: el segundo cambia la
-   función de métricas que usa `backtesting_foundation`. No toca los adaptadores, así que
-   puede avanzar mientras sus PR están en revisión. No va en paralelo con las otras filas
-   que cambian `_backtesting_foundation` (C5).
+3. **GAP-foundation-backtesting-interval**, hecha (sección 13).
 4. **Antes de los planes**, cada uno en su PR: la parte 1 de FOUND-adapter-helpers (la
    función común de claves reservadas), hecha en #1646, y FOUND-representative-model-id,
    también hecha (sección 13).
@@ -592,10 +588,9 @@ valora con FOUND-plan-06.
   MAINT-warnings-stacklevel, en un PR propio.
   El test de orden de cuantiles del smoke (FOUND-plan-04 y 10-ci) es una de las
   invariantes de FOUND-ci-ideas.
-- **C5. Backtesting foundation:** BUG-06 está hecho (#1598), así que
-  GAP-foundation-backtesting-interval y FE-05 ya no lo esperan. PERF-01 toca también
-  `backtesting_foundation`. FOUND-conformal-intervals se implementa después de
-  GAP-foundation-backtesting-interval; su estudio previo puede ir antes.
+- **C5. Backtesting foundation:** BUG-06 (#1598) y GAP-foundation-backtesting-interval
+  están hechos, así que FE-05 y FOUND-conformal-intervals ya no los esperan. PERF-01 toca
+  también `backtesting_foundation`.
 - **C6. Métricas del backtesting:** D-BUG02, BUG-02 y después FE-01; BUG-02 va antes de M1 (la
   segunda parte de PERF-03). La primera parte de PERF-03 (tras D-PERF03) va antes de
   PERF-backtesting-ms-fast-path, que lleva M1 dentro. PERF-backtesting-grouped-warnings:
@@ -837,6 +832,12 @@ Se vacía al publicar la versión siguiente.
   signo y los pequeños, desbordaban casi siempre sin aviso. Con SMAPE,
   `grid_search_equivalent_date` podía elegir otra configuración. Los resultados con
   `float64` son idénticos. La issue se cierra a mano: la PR no va a `main`.
+- GAP-foundation-backtesting-interval: PR pendiente de número. `backtesting_foundation` acepta
+  `interval` (un float o dos cuantiles) y devuelve `pred, lower_bound, upper_bound` y las
+  métricas de intervalo; `quantiles` e `interval` a la vez dan un `ValueError`. Va detrás de
+  `quantiles` y delante de `verbose`. Cada fold llama a `predict_interval`, que ahora redondea a
+  6 decimales los niveles de un float: `interval=0.8` fallaba con T0. Sin `interval_method`:
+  queda para FOUND-conformal-intervals.
 
 Lo hecho para la 0.28.0 (publicada el 2026-12-17) se lee en
 `git show v0.28.0:dev/ROADMAP.md`, sección 13. Cuando otra parte del roadmap o un detalle

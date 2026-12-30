@@ -14,11 +14,11 @@ que cierre la fila.
 - **Prioridad**: estaba en el backlog sin fila (P4, aplazada en el triaje de la 0.27.0). P3 es una
   propuesta, por valorar.
 - **Qué hay hoy**: `backtesting_foundation` devuelve `coverage` e `interval_width` cuando
-  recibe dos cuantiles, y `ConformalIntervalCalibrator` (en `skforecast.preprocessing`) no
+  recibe `interval` o dos cuantiles, y `ConformalIntervalCalibrator` (en `skforecast.preprocessing`) no
   depende del forecaster. Según el código, sin ejecutarlo, se puede calibrar a mano:
-  1. `backtesting_foundation(..., quantiles=[0.1, 0.9])` en un periodo de calibración.
-  2. Renombrar `q_0.1` y `q_0.9` a `lower_bound` y `upper_bound`, y ajustar el calibrador con
-     `y_true`.
+  1. `backtesting_foundation(..., interval=0.8)` en un periodo de calibración, que devuelve
+     `lower_bound` y `upper_bound`.
+  2. Ajustar el calibrador con esas predicciones y `y_true`.
   3. Aplicar `transform` a la salida de `predict_interval`.
 - **Límites del calibrador actual**: una corrección constante por serie, igual en todo el
   horizonte; `transform` no devuelve `pred`; y una serie que no estaba en el ajuste da error.
