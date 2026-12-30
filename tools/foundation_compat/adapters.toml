@@ -80,7 +80,7 @@ local_weights = { file = "config.json" }
 
 [nori]
 adapter = "NoriAdapter"
-backend_package = "synthefy-nori"
+backend_package = "synthefy-nori>=0.26"
 model_id = "Synthefy/Nori"
 local_weights = { file = "nori.pt" }
 
