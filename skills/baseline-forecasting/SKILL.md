@@ -40,7 +40,7 @@ Scan before writing code. Each row lists a rule, the symptom when it is broken, 
 |------|---------|----------|
 | Set the index frequency before fitting | `ValueError: ... DatetimeIndex with frequency` | Call `y = y.asfreq('D')` (or the correct alias) |
 | A pandas `DateOffset` offset requires a `DatetimeIndex` with frequency | `TypeError: ... the index must be a pandas DatetimeIndex with frequency` | Use a `DatetimeIndex` with `asfreq`, or use an integer `offset` for a `RangeIndex` |
-| `offset * n_offsets` must be smaller than the training window | `ValueError: ... offset ... is larger than the available data` (or configs silently skipped in search) | Reduce `offset`/`n_offsets`, or increase `initial_train_size` |
+| `offset * n_offsets` must be smaller than the training window | `ValueError: ... offset ... is larger than the available data` (in a search, those configurations are skipped with a `RuntimeWarning`, or a `ValueError` is raised if none is valid) | Reduce `offset`/`n_offsets`, or increase `initial_train_size` |
 | Baselines have no `estimator`, `lags`, or `exog` | `TypeError` from `grid_search_forecaster` that names `grid_search_equivalent_date` | Tune with `grid_search_equivalent_date`; do not pass `exog` |
 
 ## Overview

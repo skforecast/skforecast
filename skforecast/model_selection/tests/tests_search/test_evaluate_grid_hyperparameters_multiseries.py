@@ -1925,11 +1925,12 @@ def test_evaluate_grid_hyperparameters_multiseries_warn_when_non_valid_params():
     pd.testing.assert_frame_equal(results, expected_results)
 
 
-def test_evaluate_grid_hyperparameters_multiseries_warns_when_all_params_raise_exceptions():
+def test_ValueError_evaluate_grid_hyperparameters_multiseries_when_all_params_raise_exceptions():
     """
-    Test that a RuntimeWarning is raised and an empty DataFrame is returned
-    when all parameter combinations in param_grid are invalid and raise
-    exceptions during evaluation (TimeSeriesFold).
+    Test that, when every combination of parameters raises an error during its
+    evaluation (TimeSeriesFold), the RuntimeWarning of the candidates skipped is shown
+    and a ValueError is raised from the first error, also with
+    `return_best=False`.
     """
     # All l1_ratio values are invalid for ElasticNet (must be in [0.0, 1.0])
     param_grid = [
@@ -1940,11 +1941,18 @@ def test_evaluate_grid_hyperparameters_multiseries_warns_when_all_params_raise_e
     forecaster = ForecasterRecursiveMultiSeries(estimator=ElasticNet(), lags=5)
 
     warn_msg = re.escape(
-        "Parameters skipped: 2 of 2 candidates raise an error, so the results "
-        "are empty."
+        "Parameters skipped: 2 of 2 candidates raise an error, so they are not in "
+        "the results."
     )
-    with pytest.warns(RuntimeWarning, match=warn_msg):
-        results = _evaluate_grid_hyperparameters_multiseries(
+    error_msg = re.escape(
+        "None of the 2 candidates could be evaluated, so the search has no "
+        "results. First error:\nInvalidParameterError: "
+    )
+    with (
+        pytest.warns(RuntimeWarning, match=warn_msg),
+        pytest.raises(ValueError, match=f"^{error_msg}") as exc_info
+    ):
+        _evaluate_grid_hyperparameters_multiseries(
             forecaster    = forecaster,
             series        = series_dict_dt,
             param_grid    = param_grid,
@@ -1956,23 +1964,16 @@ def test_evaluate_grid_hyperparameters_multiseries_warns_when_all_params_raise_e
             show_progress = False,
         )
 
-    assert results.empty
-    assert isinstance(results, pd.DataFrame)
-    expected_columns = [
-        'levels', 'lags', 'lags_label', 'params',
-        'mean_squared_error__weighted_average',
-        'mean_squared_error__average',
-        'mean_squared_error__pooling',
-        'n_evaluated',
-    ]
-    assert list(results.columns) == expected_columns
+    assert type(exc_info.value.__cause__).__name__ == "InvalidParameterError"
+    assert not forecaster.is_fitted
 
 
-def test_evaluate_grid_hyperparameters_multiseries_warns_when_all_params_raise_exceptions_OneStepAheadFold():
+def test_ValueError_evaluate_grid_hyperparameters_multiseries_when_all_params_raise_exceptions_OneStepAheadFold():
     """
-    Test that a RuntimeWarning is raised and an empty DataFrame is returned
-    when all parameter combinations raise exceptions with OneStepAheadFold
-    (multiseries).
+    Test that, when every combination of parameters raises an error during its
+    evaluation (OneStepAheadFold), the RuntimeWarning of the candidates skipped is shown
+    and a ValueError is raised from the first error, also with
+    `return_best=False`.
     """
     param_grid = [
         {"alpha": 0.1, "l1_ratio": 10},
@@ -1982,11 +1983,18 @@ def test_evaluate_grid_hyperparameters_multiseries_warns_when_all_params_raise_e
     forecaster = ForecasterRecursiveMultiSeries(estimator=ElasticNet(), lags=5)
 
     warn_msg = re.escape(
-        "Parameters skipped: 2 of 2 candidates raise an error, so the results "
-        "are empty."
+        "Parameters skipped: 2 of 2 candidates raise an error, so they are not in "
+        "the results."
     )
-    with pytest.warns(RuntimeWarning, match=warn_msg):
-        results = _evaluate_grid_hyperparameters_multiseries(
+    error_msg = re.escape(
+        "None of the 2 candidates could be evaluated, so the search has no "
+        "results. First error:\nInvalidParameterError: "
+    )
+    with (
+        pytest.warns(RuntimeWarning, match=warn_msg),
+        pytest.raises(ValueError, match=f"^{error_msg}") as exc_info
+    ):
+        _evaluate_grid_hyperparameters_multiseries(
             forecaster    = forecaster,
             series        = series_dict_dt,
             param_grid    = param_grid,
@@ -1997,16 +2005,38 @@ def test_evaluate_grid_hyperparameters_multiseries_warns_when_all_params_raise_e
             show_progress = False,
         )
 
-    assert results.empty
-    assert isinstance(results, pd.DataFrame)
-    expected_columns = [
-        'levels', 'lags', 'lags_label', 'params',
-        'mean_squared_error__weighted_average',
-        'mean_squared_error__average',
-        'mean_squared_error__pooling',
-        'n_evaluated',
-    ]
-    assert list(results.columns) == expected_columns
+    assert type(exc_info.value.__cause__).__name__ == "InvalidParameterError"
+    assert not forecaster.is_fitted
+
+
+@pytest.mark.parametrize("return_best", [True, False], ids=lambda x: f"return_best: {x}")
+def test_ValueError_evaluate_grid_hyperparameters_multiseries_when_first_metric_is_nan_in_all_candidates(return_best):
+    """
+    Test that a ValueError is raised when the first metric is NaN in every
+    candidate and that the forecaster is not modified.
+    """
+    def nan_metric(y_true, y_pred):
+        return np.nan
+
+    forecaster = ForecasterRecursiveMultiSeries(estimator=Ridge(alpha=7), lags=2)
+
+    err_msg = re.escape(
+        "The metric 'nan_metric__weighted_average' is NaN in the 2 candidates "
+        "evaluated, so the best one cannot be selected."
+    )
+    with pytest.raises(ValueError, match=f"^{err_msg}"):
+        _evaluate_grid_hyperparameters_multiseries(
+            forecaster    = forecaster,
+            series        = series_dict_dt,
+            cv            = TimeSeriesFold(steps=12, initial_train_size=30),
+            param_grid    = [{"alpha": 0.1}, {"alpha": 1}],
+            metric        = [nan_metric, "mean_absolute_error"],
+            return_best   = return_best,
+            show_progress = False
+        )
+
+    assert not forecaster.is_fitted
+    assert forecaster.estimator.alpha == 7
 
 
 @pytest.mark.parametrize(

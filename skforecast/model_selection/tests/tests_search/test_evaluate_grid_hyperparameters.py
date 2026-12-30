@@ -247,11 +247,12 @@ def test_grid_hyperparameters_results_warn_when_non_valid_params():
     pd.testing.assert_frame_equal(results, expected_results)
 
 
-def test_evaluate_grid_hyperparameters_warns_when_all_params_raise_exceptions():
+def test_ValueError_evaluate_grid_hyperparameters_when_all_params_raise_exceptions():
     """
-    Test that a RuntimeWarning is raised and an empty DataFrame is returned
-    when all parameter combinations in param_grid are invalid and raise
-    exceptions during evaluation.
+    Test that, when every combination of parameters raises an error during its
+    evaluation, the RuntimeWarning of the candidates skipped is shown
+    and a ValueError is raised from the first error, also with
+    `return_best=False`.
     """
     # All l1_ratio values are invalid for ElasticNet (must be in [0.0, 1.0])
     param_grid = [
@@ -262,11 +263,18 @@ def test_evaluate_grid_hyperparameters_warns_when_all_params_raise_exceptions():
     forecaster = ForecasterRecursive(estimator=ElasticNet(), lags=5)
 
     warn_msg = re.escape(
-        "Parameters skipped: 2 of 2 candidates raise an error, so the results "
-        "are empty."
+        "Parameters skipped: 2 of 2 candidates raise an error, so they are not in "
+        "the results."
     )
-    with pytest.warns(RuntimeWarning, match=warn_msg):
-        results = _evaluate_grid_hyperparameters(
+    error_msg = re.escape(
+        "None of the 2 candidates could be evaluated, so the search has no "
+        "results. First error:\nInvalidParameterError: "
+    )
+    with (
+        pytest.warns(RuntimeWarning, match=warn_msg),
+        pytest.raises(ValueError, match=f"^{error_msg}") as exc_info
+    ):
+        _evaluate_grid_hyperparameters(
             forecaster    = forecaster,
             y             = y,
             param_grid    = param_grid,
@@ -278,14 +286,16 @@ def test_evaluate_grid_hyperparameters_warns_when_all_params_raise_exceptions():
             show_progress = False,
         )
 
-    assert results.empty
-    assert isinstance(results, pd.DataFrame)
+    assert type(exc_info.value.__cause__).__name__ == "InvalidParameterError"
+    assert not forecaster.is_fitted
 
 
-def test_evaluate_grid_hyperparameters_warns_when_all_params_raise_exceptions_OneStepAheadFold():
+def test_ValueError_evaluate_grid_hyperparameters_when_all_params_raise_exceptions_OneStepAheadFold():
     """
-    Test that a RuntimeWarning is raised and an empty DataFrame is returned
-    when all parameter combinations raise exceptions with OneStepAheadFold.
+    Test that, when every combination of parameters raises an error during its
+    evaluation (OneStepAheadFold), the RuntimeWarning of the candidates skipped is shown
+    and a ValueError is raised from the first error, also with
+    `return_best=False`.
     """
     param_grid = [
         {"alpha": 0.1, "l1_ratio": 10},
@@ -295,11 +305,18 @@ def test_evaluate_grid_hyperparameters_warns_when_all_params_raise_exceptions_On
     forecaster = ForecasterRecursive(estimator=ElasticNet(), lags=5)
 
     warn_msg = re.escape(
-        "Parameters skipped: 2 of 2 candidates raise an error, so the results "
-        "are empty."
+        "Parameters skipped: 2 of 2 candidates raise an error, so they are not in "
+        "the results."
     )
-    with pytest.warns(RuntimeWarning, match=warn_msg):
-        results = _evaluate_grid_hyperparameters(
+    error_msg = re.escape(
+        "None of the 2 candidates could be evaluated, so the search has no "
+        "results. First error:\nInvalidParameterError: "
+    )
+    with (
+        pytest.warns(RuntimeWarning, match=warn_msg),
+        pytest.raises(ValueError, match=f"^{error_msg}") as exc_info
+    ):
+        _evaluate_grid_hyperparameters(
             forecaster    = forecaster,
             y             = y,
             param_grid    = param_grid,
@@ -310,8 +327,76 @@ def test_evaluate_grid_hyperparameters_warns_when_all_params_raise_exceptions_On
             show_progress = False,
         )
 
-    assert results.empty
-    assert isinstance(results, pd.DataFrame)
+    assert type(exc_info.value.__cause__).__name__ == "InvalidParameterError"
+    assert not forecaster.is_fitted
+
+
+@pytest.mark.parametrize("return_best", [True, False], ids=lambda x: f"return_best: {x}")
+@pytest.mark.parametrize(
+    "cv",
+    [TimeSeriesFold(steps=5, initial_train_size=30), OneStepAheadFold(initial_train_size=30)],
+    ids=lambda cv: type(cv).__name__
+)
+def test_ValueError_evaluate_grid_hyperparameters_when_first_metric_is_nan_in_all_candidates(cv, return_best):
+    """
+    Test that a ValueError is raised when the first metric is NaN in every
+    candidate, although the second one is valid, and that the forecaster is
+    not modified. Before, `return_best=True` refitted it with the first
+    candidate.
+    """
+    def nan_metric(y_true, y_pred):
+        return np.nan
+
+    forecaster = ForecasterRecursive(estimator=Ridge(alpha=7), lags=2)
+
+    err_msg = re.escape(
+        "The metric 'nan_metric' is NaN in the 4 candidates evaluated, so the "
+        "best one cannot be selected. Check the warnings of the search, or use "
+        "another metric (the first one ranks the candidates)."
+    )
+    with pytest.raises(ValueError, match=f"^{err_msg}$"):
+        _evaluate_grid_hyperparameters(
+            forecaster    = forecaster,
+            y             = y,
+            cv            = cv,
+            param_grid    = [{"alpha": 0.1}, {"alpha": 1}],
+            lags_grid     = [3, 4],
+            metric        = [nan_metric, "mean_absolute_error"],
+            return_best   = return_best,
+            show_progress = False
+        )
+
+    assert not forecaster.is_fitted
+    assert forecaster.estimator.alpha == 7
+    np.testing.assert_array_equal(forecaster.lags, [1, 2])
+
+
+def test_output_evaluate_grid_hyperparameters_when_metric_is_nan_in_some_candidates():
+    """
+    Test that the candidates whose first metric is NaN are kept, at the end of
+    the results, when other candidates have a valid value, and the best one is
+    selected among these.
+    """
+    values = iter([np.nan, 3.0, np.nan, 1.0])
+
+    def custom_metric(y_true, y_pred):
+        return next(values)
+
+    forecaster = ForecasterRecursive(estimator=Ridge(), lags=2)
+    results = _evaluate_grid_hyperparameters(
+                  forecaster    = forecaster,
+                  y             = y,
+                  cv            = TimeSeriesFold(steps=5, initial_train_size=30),
+                  param_grid    = [{"alpha": a} for a in (1, 2, 3, 4)],
+                  metric        = custom_metric,
+                  return_best   = True,
+                  show_progress = False
+              )
+
+    assert results["alpha"].to_list() == [4, 2, 1, 3]
+    np.testing.assert_array_equal(results["custom_metric"], [1.0, 3.0, np.nan, np.nan])
+    assert forecaster.is_fitted
+    assert forecaster.estimator.alpha == 4
 
 
 def test_output_evaluate_grid_hyperparameters_ForecasterRecursive_with_mocked():

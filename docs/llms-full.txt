@@ -427,7 +427,7 @@ Results are sorted by the first metric, best first, and `return_best=True` refit
 
 The results of every search include, after the metrics, the column `n_evaluated` (the `n_evaluated` of the backtesting metrics: points in the metrics of each candidate, summed over the levels in multi-series; also a `user_attr` of each Optuna trial and a column of the `output_file`). In the multi-series searches, a candidate with a larger `window_size` does not predict a series with `window_size` observations or fewer before a fold, so its metrics can use fewer points; a single `MissingValuesWarning` at the end of the search reports the candidates with less than 95% of the points of the most complete one and the series that every candidate evaluates on the same points. To compare them on the same points, pass those series in `levels`, or remove the larger windows. The single series searches raise the same warning with `OneStepAheadFold`, `dropna_from_series=True` and gaps in `y` (larger windows drop more test rows): fill the gaps or remove the larger windows. Metric names must be unique and cannot be `n_evaluated` in any search (`ValueError`).
 
-Candidates (or Bayesian trials) whose evaluation raises an error, for example lags not smaller than `initial_train_size`, are skipped: they are left out of the results and reported in a single `RuntimeWarning` ("Parameters skipped"), grouped by error, that `suppress_warnings=True` does not hide. Bayesian trials are marked as failed in the study and listed by number; errors in `search_space` stop the search. With `ForecasterRecursiveMultiSeries` and `return_best=True`, the refit leaves out the series with `window_size` observations or fewer for the best candidate (another `RuntimeWarning`): they are not in `series_names_in_`.
+Candidates (or Bayesian trials) whose evaluation raises an error, for example lags not smaller than `initial_train_size`, are skipped: they are left out of the results and reported in a single `RuntimeWarning` ("Parameters skipped"), grouped by error, that `suppress_warnings=True` does not hide. Bayesian trials are marked as failed in the study and listed by number, also those whose first metric is NaN; errors in `search_space` stop the search. If no candidate can be evaluated, or the first metric is NaN in all of them, every search raises a `ValueError` (also with `return_best=False`) and the forecaster is not modified; a grid or random search keeps the candidates with NaN at the end of the results when others are valid. With `ForecasterRecursiveMultiSeries` and `return_best=True`, the refit leaves out the series with `window_size` observations or fewer for the best candidate (another `RuntimeWarning`): they are not in `series_names_in_`.
 
 ```python
 from skforecast.model_selection import bayesian_search_forecaster, TimeSeriesFold
@@ -3753,7 +3753,7 @@ Scan before writing code. Each row lists a rule, the symptom when it is broken, 
 |------|---------|----------|
 | Set the index frequency before fitting | `ValueError: ... DatetimeIndex with frequency` | Call `y = y.asfreq('D')` (or the correct alias) |
 | A pandas `DateOffset` offset requires a `DatetimeIndex` with frequency | `TypeError: ... the index must be a pandas DatetimeIndex with frequency` | Use a `DatetimeIndex` with `asfreq`, or use an integer `offset` for a `RangeIndex` |
-| `offset * n_offsets` must be smaller than the training window | `ValueError: ... offset ... is larger than the available data` (or configs silently skipped in search) | Reduce `offset`/`n_offsets`, or increase `initial_train_size` |
+| `offset * n_offsets` must be smaller than the training window | `ValueError: ... offset ... is larger than the available data` (in a search, those configurations are skipped with a `RuntimeWarning`, or a `ValueError` is raised if none is valid) | Reduce `offset`/`n_offsets`, or increase `initial_train_size` |
 | Baselines have no `estimator`, `lags`, or `exog` | `TypeError` from `grid_search_forecaster` that names `grid_search_equivalent_date` | Tune with `grid_search_equivalent_date`; do not pass `exog` |
 
 ## Overview
@@ -5023,7 +5023,8 @@ results, study = bayesian_search_forecaster(
 6. **Comparing candidates evaluated on different points (multi-series)**: if `n_evaluated` differs between candidates (`MissingValuesWarning` at the end of the search), their metrics are not comparable. Restrict `levels` or the range of windows as described in [Series of different length](#series-of-different-length-compare-candidates-on-the-same-points).
 7. **Naming a custom metric `n_evaluated`**: it is the column with the points evaluated, so every search raises `ValueError`.
 8. **Passing the test set to the search**: give the search only the training and validation data (e.g. `y=data.loc[:end_validation]`). With `return_best=True` the forecaster is refitted on everything the search receives, so keep the test set out and evaluate the refitted forecaster with `backtesting_forecaster` on it.
-9. **Ignoring "Parameters skipped"**: candidates whose evaluation raises an error (for example, lags not smaller than `initial_train_size`, also with `OneStepAheadFold`) are left out of the results and reported in a single `RuntimeWarning` at the end of the search, grouped by error. Bayesian trials are marked as failed in the study and listed by number; an error in `search_space` stops the search. `suppress_warnings=True` does not hide it. The other warnings of the candidates (or trials) are also shown once, with the number of candidates in which they are raised and, if their texts differ, the details of the first one.
+9. **Ignoring "Parameters skipped"**: candidates whose evaluation raises an error (for example, lags not smaller than `initial_train_size`, also with `OneStepAheadFold`) are left out of the results and reported in a single `RuntimeWarning` at the end of the search, grouped by error. Bayesian trials are marked as failed in the study and listed by number, also those whose first metric is NaN; an error in `search_space` stops the search. `suppress_warnings=True` does not hide it. The other warnings of the candidates (or trials) are also shown once, with the number of candidates in which they are raised and, if their texts differ, the details of the first one.
+10. **Expecting an empty DataFrame when nothing works**: if no candidate can be evaluated, or the first metric is NaN in all of them, every search raises a `ValueError`, also with `return_best=False`. The usual cause of a NaN is a scaled metric (`mean_absolute_scaled_error`, `root_mean_squared_scaled_error`) with series that are constant before the forecast origin: use another metric first. To inspect the study of a failed Bayesian search, pass a `storage` in `kwargs_create_study`.
 
 ## References
 
@@ -7619,6 +7620,22 @@ bayesian_search_foundation(
         'context_length': trial.suggest_categorical('context_length', [512, 2048])
     },
     metric='mean_absolute_error',
+)
+```
+
+## Search Without Valid Candidates
+
+### "ValueError: None of the ... could be evaluated" / "ValueError: The metric ... is NaN in the ... evaluated"
+
+A hyperparameter search raises a `ValueError` when no candidate gives a valid result:
+
+- "None of the N candidates (or trials) could be evaluated": the message includes the first error. Fix that one, usually an invalid value in the grid or an `initial_train_size` too small for the lags.
+- "The metric 'x' is NaN": the first metric cannot rank the candidates. With `mean_absolute_scaled_error` or `root_mean_squared_scaled_error`, the series is constant before the forecast origin.
+
+```python
+# Fix for a NaN metric: rank the candidates with a metric that is not scaled
+results = grid_search_forecaster(
+    ..., metric=['mean_absolute_error', 'mean_absolute_scaled_error']
 )
 ```
 

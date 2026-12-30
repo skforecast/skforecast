@@ -148,11 +148,12 @@ def test_evaluate_grid_hyperparameters_stats_warn_when_non_valid_params():
     pd.testing.assert_frame_equal(results, expected_results)
 
 
-def test_evaluate_grid_hyperparameters_stats_warns_when_all_params_raise_exceptions():
+def test_ValueError_evaluate_grid_hyperparameters_stats_when_all_params_raise_exceptions():
     """
-    Test that a RuntimeWarning is raised and an empty DataFrame is returned
-    when all parameter combinations in param_grid are invalid and raise
-    exceptions during evaluation.
+    Test that, when every combination of parameters raises an error during its
+    evaluation, the RuntimeWarning of the candidates skipped is shown
+    and a ValueError is raised from the first error, also with
+    `return_best=False`.
     """
     # All trend values are invalid for Sarimax
     param_grid = [
@@ -163,11 +164,18 @@ def test_evaluate_grid_hyperparameters_stats_warns_when_all_params_raise_excepti
     cv = TimeSeriesFold(steps=12, initial_train_size=20)
 
     warn_msg = re.escape(
-        "Parameters skipped: 2 of 2 candidates raise an error, so the results "
-        "are empty."
+        "Parameters skipped: 2 of 2 candidates raise an error, so they are not in "
+        "the results."
     )
-    with pytest.warns(RuntimeWarning, match=warn_msg):
-        results = _evaluate_grid_hyperparameters_stats(
+    error_msg = re.escape(
+        "None of the 2 candidates could be evaluated, so the search has no "
+        "results. First error:\nValueError: "
+    )
+    with (
+        pytest.warns(RuntimeWarning, match=warn_msg),
+        pytest.raises(ValueError, match=f"^{error_msg}") as exc_info
+    ):
+        _evaluate_grid_hyperparameters_stats(
             forecaster    = forecaster,
             y             = y_datetime,
             cv            = cv,
@@ -178,8 +186,34 @@ def test_evaluate_grid_hyperparameters_stats_warns_when_all_params_raise_excepti
             show_progress = False,
         )
 
-    assert results.empty
-    assert isinstance(results, pd.DataFrame)
+    assert type(exc_info.value.__cause__).__name__ == "ValueError"
+    assert not forecaster.is_fitted
+
+
+def test_ValueError_evaluate_grid_hyperparameters_stats_when_metric_is_nan_in_all_candidates():
+    """
+    Test that a ValueError is raised when the metric is NaN in every candidate
+    and that the forecaster is not modified.
+    """
+    def nan_metric(y_true, y_pred):
+        return np.nan
+
+    forecaster = ForecasterStats(estimator=Sarimax(order=(1, 0, 0)))
+
+    err_msg = re.escape("The metric 'nan_metric' is NaN in the 2 candidates evaluated")
+    with pytest.raises(ValueError, match=f"^{err_msg}"):
+        _evaluate_grid_hyperparameters_stats(
+            forecaster    = forecaster,
+            y             = y_datetime,
+            cv            = TimeSeriesFold(steps=12, initial_train_size=20),
+            param_grid    = [{"order": (0, 1, 0)}, {"order": (0, 1, 1)}],
+            metric        = nan_metric,
+            return_best   = True,
+            show_progress = False
+        )
+
+    assert not forecaster.is_fitted
+    assert forecaster.estimators[0].order == (1, 0, 0)
 
 
 def test_exception_evaluate_grid_hyperparameters_stats_metric_list_duplicate_names():
