@@ -108,6 +108,7 @@ class FoundationModel:
         Synthefy Nori (supports `exog`):
 
         - `'Synthefy/Nori'`
+        - `'Synthefy/Nori-1-5'`
         - `'Synthefy/Nori-30M'`
         - `'Synthefy/Nori-100M'`
 

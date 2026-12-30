@@ -1,8 +1,6 @@
 # Unit test NoriAdapter
 # ==============================================================================
 import re
-import sys
-import types
 import pytest
 import numpy as np
 import pandas as pd
@@ -17,7 +15,7 @@ from .fixtures_adapters import (
     prepare_fit_args,
     prepare_predict_args,
 )
-from .fixtures_nori import FakeNoriRegressor
+from .fixtures_nori import FakeNoriRegressor, fake_nori_module
 
 
 # ==============================================================================
@@ -222,11 +220,16 @@ def test_NoriAdapter_predict_point_forecast_shape():
     assert fake.last_output_type == "median"
 
 
-def test_NoriAdapter_predict_quantiles_shape_and_column_order():
+@pytest.mark.parametrize(
+    "quantiles",
+    [[0.9, 0.1, 0.5], [0.9, 0.1, 0.9]],
+    ids=lambda q: f"quantiles={q}",
+)
+def test_NoriAdapter_predict_quantiles_shape_and_column_order(quantiles):
     """
     Test that quantile forecasts return (steps, n_quantiles) with columns in
-    the requested (unsorted) order, and that the backend is queried with
-    sorted, unique levels.
+    the requested order, also when it is not sorted or a level is repeated,
+    and that the backend receives the levels as requested.
     """
     fake = FakeNoriRegressor()
     adapter = NoriAdapter(model_id="Synthefy/Nori", model=fake)
@@ -239,14 +242,11 @@ def test_NoriAdapter_predict_quantiles_shape_and_column_order():
         context=ctx,
         context_exog=ctx_exog,
         exog=future_exog,
-        quantiles=[0.9, 0.1, 0.5],
+        quantiles=quantiles,
     )
-    assert preds["sales"].shape == (5, 3)
-    # The fake sets each column equal to its (sorted) quantile level; the
-    # adapter must reorder columns back to the requested [0.9, 0.1, 0.5].
-    np.testing.assert_allclose(preds["sales"][0], [0.9, 0.1, 0.5])
-    # Nori was queried with sorted, unique levels.
-    assert fake.last_quantiles == [0.1, 0.5, 0.9]
+    # The fake returns each level as the value of its row.
+    np.testing.assert_array_almost_equal(preds["sales"], [quantiles] * 5)
+    assert fake.last_quantiles == quantiles
 
 
 def test_NoriAdapter_predict_multiple_series():
@@ -282,7 +282,8 @@ def test_NoriAdapter_predict_ValueError_when_quantiles_out_of_range(quantiles):
     adapter = NoriAdapter(model_id="Synthefy/Nori", model=FakeNoriRegressor())
     context, _ = prepare_fit_args(y)
     adapter.fit(context, None)
-    with pytest.raises(ValueError, match=re.escape("must lie strictly in (0, 1)")):
+    err_msg = re.escape("NoriAdapter quantiles must lie strictly in (0, 1).")
+    with pytest.raises(ValueError, match=err_msg):
         adapter.predict(3, adapter.context_, None, None, quantiles)
 
 
@@ -378,37 +379,6 @@ def test_NoriAdapter_predict_ValueError_on_non_numeric_covariate():
         )
 
 
-def test_NoriAdapter_predict_handles_device_tensor_output():
-    """
-    Test that a model returning a torch-like tensor (detach / cpu / numpy) is
-    converted to a numpy array instead of failing.
-    """
-
-    class _TorchLike:
-        def __init__(self, arr):
-            self._arr = np.asarray(arr, dtype=float)
-
-        def detach(self):
-            return self
-
-        def cpu(self):
-            return self
-
-        def numpy(self):
-            return self._arr
-
-    class _TensorNori(FakeNoriRegressor):
-        def predict(self, X, *, output_type="mean", quantiles=None):
-            out = super().predict(X, output_type=output_type, quantiles=quantiles)
-            return _TorchLike(out)
-
-    adapter = NoriAdapter(model_id="Synthefy/Nori", model=_TensorNori())
-    adapter.fit({"sales": y}, None)
-    preds = adapter.predict(4, {"sales": y}, None, None, None)
-    assert isinstance(preds["sales"], np.ndarray)
-    assert preds["sales"].shape == (4, 1)
-
-
 # ==============================================================================
 # Tests NoriAdapter._timestamps
 # ==============================================================================
@@ -478,8 +448,53 @@ def test_NoriAdapter_load_model_ImportError_when_backend_missing(monkeypatch):
     monkeypatch.setattr(builtins, "__import__", fake_import)
     adapter = NoriAdapter(model_id="Synthefy/Nori")
     adapter.fit({"sales": y}, None)
-    with pytest.raises(ImportError, match=re.escape("synthefy-nori is required")):
+    err_msg = re.escape(
+        "synthefy-nori is required for NoriAdapter. "
+        'Install it with `pip install "synthefy-nori>=0.26"`.'
+    )
+    with pytest.raises(ImportError, match=err_msg):
         adapter.predict(3, {"sales": y}, None, None, None)
+
+
+@pytest.mark.parametrize(
+    "installed", ["0.25.0", "0.23.1"], ids=lambda v: f"synthefy-nori={v}"
+)
+def test_NoriAdapter_load_model_ImportError_when_backend_too_old(
+    monkeypatch, installed
+):
+    """
+    Test that _load_model raises an ImportError with the upgrade command
+    when the installed synthefy-nori is older than 0.26, without creating
+    the model.
+    """
+    fake_nori_module(monkeypatch, version=installed)
+    adapter = NoriAdapter(model_id="Synthefy/Nori")
+
+    err_msg = re.escape(
+        f"NoriAdapter requires `synthefy-nori>=0.26`, but synthefy-nori "
+        f"{installed} is installed. Upgrade with "
+        f'`pip install -U "synthefy-nori>=0.26"`.'
+    )
+    with pytest.raises(ImportError, match=err_msg):
+        adapter._load_model()
+    assert adapter._model is None
+
+
+@pytest.mark.parametrize(
+    "installed", ["0.26.0", "0.27.0", None], ids=lambda v: f"synthefy-nori={v}"
+)
+def test_NoriAdapter_load_model_when_backend_version_is_accepted(
+    monkeypatch, installed
+):
+    """
+    Test that _load_model accepts synthefy-nori 0.26.0, a later version and
+    a package without metadata (`None`, where the version check is skipped).
+    """
+    fake_nori_module(monkeypatch, version=installed)
+    adapter = NoriAdapter(model_id="Synthefy/Nori")
+    adapter._load_model()
+
+    assert isinstance(adapter._model, FakeNoriRegressor)
 
 
 def test_NoriAdapter_load_model_passes_model_id_as_checkpoint(monkeypatch):
@@ -487,9 +502,7 @@ def test_NoriAdapter_load_model_passes_model_id_as_checkpoint(monkeypatch):
     Test that _load_model forwards `model_id` as the `model` argument, since
     synthefy-nori has no default checkpoint and accepts raw repo ids.
     """
-    fake_backend = types.ModuleType("synthefy_nori")
-    fake_backend.NoriRegressor = FakeNoriRegressor
-    monkeypatch.setitem(sys.modules, "synthefy_nori", fake_backend)
+    fake_nori_module(monkeypatch)
 
     adapter = NoriAdapter(model_id="Synthefy/Nori-30M")
     adapter._load_model()
@@ -516,9 +529,7 @@ def test_NoriAdapter_load_model_nori_config_overrides_model_id(
     Test that `model` in `nori_config` overrides `model_id`, that other keys
     are forwarded verbatim, and that `nori_config` is not mutated.
     """
-    fake_backend = types.ModuleType("synthefy_nori")
-    fake_backend.NoriRegressor = FakeNoriRegressor
-    monkeypatch.setitem(sys.modules, "synthefy_nori", fake_backend)
+    fake_nori_module(monkeypatch)
 
     original_config = dict(nori_config)
     adapter = NoriAdapter(model_id="Synthefy/Nori", nori_config=nori_config)
@@ -528,7 +539,7 @@ def test_NoriAdapter_load_model_nori_config_overrides_model_id(
     assert adapter.nori_config == original_config
 
 
-def test_NoriAdapter_predict_drops_nan_rows_before_fit():
+def test_NoriAdapter_predict_drops_rows_with_nan_target_before_fit():
     """
     Test that context rows whose target is NaN are dropped before the
     in-context fit, so the regressor receives only the valid rows, and that
@@ -550,28 +561,50 @@ def test_NoriAdapter_predict_drops_nan_rows_before_fit():
     )
     expected_y = y.drop(y.index[[3, 10, 11]]).to_numpy(dtype=float)
     np.testing.assert_array_almost_equal(fake.y_, expected_y)
+    # The running index of the remaining rows keeps their position in time.
+    np.testing.assert_array_equal(
+        fake.X_[:, 0], np.delete(np.arange(len(y)), [3, 10, 11])
+    )
     assert preds["sales"].shape == (4, 1)
 
 
-def test_NoriAdapter_predict_ValueError_when_all_context_rows_are_nan():
+@pytest.mark.parametrize(
+    "nan_rows",
+    [[0, 1, 2], [7, 20, 33], [48, 49], list(range(50))],
+    ids=["start", "scattered", "end", "whole_column"],
+)
+def test_NoriAdapter_predict_keeps_rows_with_nan_covariates(nan_rows):
     """
-    Test that predict raises ValueError naming the series when no context
-    row is free of NaN.
+    Test that the context rows with NaN in a covariate reach the in-context
+    fit with their NaN, also when the covariate has no observed value in the
+    context, and that only the rows whose target is NaN are dropped. The NaN
+    in the forecast horizon are passed to the regressor too.
     """
     fake = FakeNoriRegressor()
-    adapter = NoriAdapter(model_id="Synthefy/Nori", model=fake)
-    context = {
-        "sales": pd.Series(np.full(len(y), np.nan), index=y.index, name="sales")
-    }
-
-    err_msg = re.escape(
-        "Series 'sales' has no context rows without NaN in the target and "
-        "the covariates. NoriAdapter cannot predict it."
+    model = FoundationModel("Synthefy/Nori", model=fake, n_fourier_terms=0)
+    idx = pd.date_range("2020-01-01", periods=50, freq="D")
+    series = pd.Series(np.arange(50, dtype=float), index=idx, name="sales")
+    series.iloc[[5, 20]] = np.nan
+    ctx_exog = pd.DataFrame(
+        {"temp": np.arange(100, 150, dtype=float), "holiday": 1.0}, index=idx
     )
-    with pytest.raises(ValueError, match=err_msg):
-        adapter.predict(
-            steps=4, context=context, context_exog=None, exog=None, quantiles=None
-        )
+    ctx_exog.iloc[nan_rows, 0] = np.nan
+    fut_exog = pd.DataFrame(
+        {"temp": [150.0, np.nan, 152.0], "holiday": 0.0},
+        index=pd.date_range("2020-02-20", periods=3, freq="D"),
+    )
+
+    model.fit(series=series, exog=ctx_exog)
+    model.predict(steps=3, exog=fut_exog)
+
+    observed_rows = np.delete(np.arange(50), [5, 20])
+    expected_temp = np.arange(100, 150, dtype=float)
+    expected_temp[nan_rows] = np.nan
+    np.testing.assert_array_equal(fake.y_, observed_rows)
+    np.testing.assert_array_equal(fake.X_[:, 0], observed_rows)
+    np.testing.assert_array_equal(fake.X_[:, -2], expected_temp[observed_rows])
+    np.testing.assert_array_equal(fake.X_[:, -1], np.ones(48))
+    np.testing.assert_array_equal(fake.last_X[:, -2], [150.0, np.nan, 152.0])
 
 
 # Tests NoriAdapter with the location of the weights in `model`
@@ -607,9 +640,7 @@ def test_NoriAdapter_load_model_loads_the_weights_from_the_location_passed_in_mo
     `model_path` (with `model_id` as `model`, which NoriRegressor requires),
     and a Hugging Face repository as `model`.
     """
-    fake_backend = types.ModuleType("synthefy_nori")
-    fake_backend.NoriRegressor = FakeNoriRegressor
-    monkeypatch.setitem(sys.modules, "synthefy_nori", fake_backend)
+    fake_nori_module(monkeypatch)
     if location == "file":
         checkpoint = tmp_path / "nori.pt"
         checkpoint.write_bytes(b"")

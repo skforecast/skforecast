@@ -50,6 +50,7 @@ EXTRA_MODEL_IDS = (
     "amazon/chronos-3-base",
     "amazon/chronos-3-large",
     "theforecastingcompany/t0-beta",
+    "Synthefy/Nori-1-5",
     "Synthefy/Nori-30M",
     "Synthefy/Nori-100M",
     "mistralai/Timestral-5M",

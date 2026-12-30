@@ -65,7 +65,7 @@ pip install "tabicl[forecast]"     # For TabICL
 pip install "tabpfn-time-series>=1.3"  # For TabPFN-TS
 pip install "tfc-t0[torch]>=0.6"   # For T0
 pip install "tsicl>=0.3.0"         # For TS-ICL (Python >= 3.12)
-pip install synthefy-nori          # For Nori
+pip install "synthefy-nori>=0.26"  # For Nori
 pip install "timestral @ git+https://github.com/mistralai/timestral.git"  # For Timestral (not on PyPI)
 pip install tirex-2                # For TiRex-2 (Python >= 3.11)
 pip install "h2ofm>=0.43"          # For TimeH2O (Python >= 3.12)

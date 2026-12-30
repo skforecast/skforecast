@@ -13,6 +13,7 @@ import warnings
 from ...utils import expand_index
 from .._adapter_base import _AdapterBase
 from .._utils import (
+    _check_backend_version,
     _is_local_path,
     _validate_positive_int,
     _apply_set_params,
@@ -33,10 +34,10 @@ class NoriAdapter(_AdapterBase):
     Parameters
     ----------
     model_id : str
-        Model ID, e.g. `"Synthefy/Nori"` (6M), `"Synthefy/Nori-30M"` or
-        `"Synthefy/Nori-100M"`. Used to resolve this adapter and, unless
-        overridden by `model` or in `nori_config`, to select the checkpoint
-        downloaded from HuggingFace.
+        Model ID, e.g. `"Synthefy/Nori"` (6M), `"Synthefy/Nori-1-5"`,
+        `"Synthefy/Nori-30M"` or `"Synthefy/Nori-100M"`. Used to resolve this
+        adapter and, unless overridden by `model` or in `nori_config`, to
+        select the checkpoint downloaded from HuggingFace.
     model : object, str, pathlib.Path, default None
         Pre-instantiated `NoriRegressor` instance (intended for testing only),
         or the location of the weights to use instead of those of `model_id`:
@@ -57,8 +58,8 @@ class NoriAdapter(_AdapterBase):
         distribution. Accepted values: `'mean'`, `'median'`, `'mode'`. It is
         the point forecast of every method of the forecaster, including the
         `pred` column of `predict_interval` and of `backtesting_foundation`;
-        since the backend returns either the point forecast or the quantiles
-        in one call, those two methods call it twice. With `'median'` the
+        since the adapter asks the backend for the point forecast and for the
+        quantiles separately, those two methods call it twice. With `'median'` the
         point forecast may differ slightly from the 0.5 quantile, which the
         backend computes in a different pass.
     add_calendar_features : bool, default True
@@ -107,8 +108,8 @@ class NoriAdapter(_AdapterBase):
         `FoundationModel` sends every series of a group in one call.
     supports_nan_in_series : bool
         Whether the backend accepts NaN values in the series used as
-        context. `True`: `NoriRegressor` rejects NaN, so the adapter drops
-        the context rows whose target (or any feature) is NaN before the
+        context. `True`: `NoriRegressor` rejects NaN in the target, so the
+        adapter drops the context rows whose target is NaN before the
         in-context fit.
     supports_categorical_covariates : bool
         Whether the backend supports non-numeric covariates natively, so
@@ -121,9 +122,9 @@ class NoriAdapter(_AdapterBase):
     point_forecast_source : str
         How `FoundationModel` obtains the point forecast of `predict` in a
         call that also asks for quantiles.
-        `"extra_call"` for Nori: the backend returns either the point
-        forecast or the quantiles in one call, so the point forecast
-        needs a second call.
+        `"extra_call"` for Nori: the adapter asks the backend for either the
+        point forecast or the quantiles, so the point forecast needs a second
+        call.
     requires_hf_auth : bool
         Whether the checkpoints served by this adapter are gated on the
         Hugging Face Hub, so an authenticated account that has accepted the
@@ -167,7 +168,9 @@ class NoriAdapter(_AdapterBase):
     in both the historical context and the forecast horizon are used as features.
     Covariates without future values are ignored: `FoundationModel` removes
     them before calling the adapter. Covariates must be numeric; encode
-    categoricals as numbers before passing them.
+    categoricals as numbers before passing them. NaN values in the covariates,
+    in the context and in the forecast horizon, are passed to the backend,
+    which accepts them.
 
     Series with a `RangeIndex` are accepted; only running-index and
     Fourier(index) features are meaningful there (calendar features are skipped).
@@ -195,7 +198,7 @@ class NoriAdapter(_AdapterBase):
     requires_provider_auth: bool = False
     weights_repo_id: str | None = None
     weights_in_hf_cache: bool = True
-    backend_package: str = "synthefy-nori"
+    backend_package: str = "synthefy-nori>=0.26"
     representative_model_id: str = "Synthefy/Nori"
     model_path_sources: tuple[str, ...] = ("file", "hub")
     _model_path_config_keys = ("nori_config", ("model", "model_path"))
@@ -441,13 +444,6 @@ class NoriAdapter(_AdapterBase):
                 f"Got {quantile_list!r}."
             )
 
-        # Nori does not guarantee that the output column order matches the
-        # requested quantiles, so query sorted, unique levels and reindex the
-        # columns back to the caller's order afterwards.
-        if quantile_list is not None:
-            query_levels = sorted(set(quantile_list))
-            quantile_column_indices = [query_levels.index(q) for q in quantile_list]
-
         self._load_model()
 
         first_series = next(iter(context.values()))
@@ -479,18 +475,14 @@ class NoriAdapter(_AdapterBase):
             )
             y_ctx = series.to_numpy(dtype=float)
 
-            # NoriRegressor rejects NaN. Rows whose target or any feature is
-            # NaN are dropped from the context: the running-index feature is
-            # an absolute offset, so dropping interior rows keeps the
-            # remaining rows correctly positioned in time.
-            valid_rows = ~np.isnan(y_ctx) & ~np.isnan(X_ctx).any(axis=1)
-            if not valid_rows.any():
-                raise ValueError(
-                    f"Series '{series_name}' has no context rows without NaN in the "
-                    f"target and the covariates. NoriAdapter cannot predict it."
-                )
-            X_ctx = X_ctx[valid_rows]
-            y_ctx = y_ctx[valid_rows]
+            # NoriRegressor rejects NaN in the target, so those rows are
+            # dropped from the context. The features, with the running index,
+            # are built before dropping them, so the remaining rows and the
+            # horizon keep their position in time. It accepts NaN in the
+            # features, so NaN values in the covariates are passed to it.
+            observed_rows = ~np.isnan(y_ctx)
+            X_ctx = X_ctx[observed_rows]
+            y_ctx = y_ctx[observed_rows]
 
             # Nori fits in-context (no gradient training); the cached model is
             # re-conditioned on each series' context rows before predicting.
@@ -498,17 +490,16 @@ class NoriAdapter(_AdapterBase):
 
             if quantile_list is None:
                 y_hat = self._model.predict(X_fut, output_type=self.point_estimate)
-                predictions[series_name] = self._to_numpy(y_hat).reshape(-1, 1)
+                predictions[series_name] = np.asarray(y_hat, dtype=float).reshape(-1, 1)
             else:
-                q = self._to_numpy(
-                    self._model.predict(
-                        X_fut, output_type="quantiles", quantiles=query_levels
-                    )
+                q = self._model.predict(
+                    X_fut, output_type="quantiles", quantiles=quantile_list
                 )
-                # Nori returns (n_quantiles, steps); skforecast expects
-                # (steps, n_quantiles). Reorder columns to the requested order.
-                q = q.reshape(len(query_levels), steps).T
-                predictions[series_name] = q[:, quantile_column_indices]
+                # Nori returns (n_quantiles, steps), in the requested order;
+                # skforecast expects (steps, n_quantiles).
+                predictions[series_name] = (
+                    np.asarray(q, dtype=float).reshape(len(quantile_list), steps).T
+                )
 
         return predictions
 
@@ -527,8 +518,9 @@ class NoriAdapter(_AdapterBase):
         already populated (either by a prior call or by the `model`
         test-injection parameter). The same instance is reused across series
         and folds; it is re-conditioned per series via its in-context `fit`.
-        `synthefy-nori` must be installed; an `ImportError` is raised
-        otherwise.
+        An `ImportError` with the install instruction is raised if
+        `synthefy-nori` is not installed or is older than 0.26, the first
+        version that loads the current weights of `"Synthefy/Nori-1-5"`.
         """
 
         if self._model is not None:
@@ -537,9 +529,11 @@ class NoriAdapter(_AdapterBase):
             from synthefy_nori import NoriRegressor
         except ImportError as exc:
             raise ImportError(
-                f"{self.backend_package} is required for NoriAdapter. "
-                f"Install it with `pip install {self.backend_package}`."
+                f"synthefy-nori is required for NoriAdapter. "
+                f'Install it with `pip install "{self.backend_package}"`.'
             ) from exc
+
+        _check_backend_version(type(self))
 
         # synthefy-nori has no default checkpoint. Its `model` argument accepts
         # either a registry name ('nori-6m') or a raw HuggingFace repo id, so
@@ -555,31 +549,6 @@ class NoriAdapter(_AdapterBase):
         config.setdefault("model", source)
 
         self._model = NoriRegressor(**config)
-
-    @staticmethod
-    def _to_numpy(values: Any) -> np.ndarray:
-        """
-        Convert a model output to a float numpy array.
-
-        Torch tensors (including those on a non-CPU device or requiring grad)
-        are detached, moved to CPU, and converted before casting to `float`.
-
-        Parameters
-        ----------
-        values : array-like
-            Model output, either a numpy array or a torch tensor.
-
-        Returns
-        -------
-        array : numpy ndarray
-            Float numpy array.
-
-        """
-
-        if hasattr(values, "detach"):
-            values = values.detach().cpu().numpy()
-
-        return np.asarray(values, dtype=float)
 
     def _featurize(
         self,
@@ -685,8 +654,8 @@ class NoriAdapter(_AdapterBase):
         Notes
         -----
         A `ValueError` is raised if the column is neither numeric nor
-        boolean. Nori conditions only on numeric covariates; categoricals
-        must be encoded as numbers.
+        boolean. The adapter passes a numeric feature matrix to the backend,
+        so categoricals must be encoded as numbers.
 
         """
 

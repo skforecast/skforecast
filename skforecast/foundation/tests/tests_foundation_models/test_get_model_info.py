@@ -221,7 +221,7 @@ def test_get_model_info_output_TimeH2O():
         ("theforecastingcompany/t0-alpha",
          ("T0Adapter", 8192, "tfc-t0[torch]>=0.6", True, False, False)),
         ("Synthefy/Nori",
-         ("NoriAdapter", 4096, "synthefy-nori", True, False, False)),
+         ("NoriAdapter", 4096, "synthefy-nori>=0.26", True, False, False)),
         ("taharnbl/TS-ICL",
          ("TSICLAdapter", 4096, "tsicl>=0.3.0", True, False, False)),
         ("mistralai/Timestral-28M",

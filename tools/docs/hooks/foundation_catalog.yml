@@ -24,10 +24,9 @@
 #              The model card of the weights is added from the code.
 # - model_ids (optional): checkpoints to list when the adapter serves several.
 #              Without it, only the representative model of the adapter is listed.
-#              Left out: Synthefy/Nori-1-5 (needs a newer synthefy-nori and is
-#              not tested with the adapter) and amazon/chronos-3-synth-* (trained
-#              only on synthetic data, less accurate than the same size of
-#              Chronos-3, below 100 downloads each on 2026-12-22).
+#              Left out: amazon/chronos-3-synth-* (trained only on synthetic
+#              data, less accurate than the same size of Chronos-3, below 100
+#              downloads each on 2026-12-22).
 # - license (only if the license of the adapter is "other", the tag of the Hub for
 #              one without a name of its own): its name in the model card.
 # - install (optional): commands to install the backend when
@@ -96,11 +95,12 @@ NoriAdapter:
   provider: Synthefy
   model_ids:
     - Synthefy/Nori
+    - Synthefy/Nori-1-5
     - Synthefy/Nori-30M
     - Synthefy/Nori-100M
   links:
     GitHub: https://github.com/Synthefy/synthefy-nori
-    Docs: https://docs.synthefy.com/forecasting-api/overview
+    Docs: https://docs.synthefy.com/nori/
 
 TimestralAdapter:
   name: Timestral

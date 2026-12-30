@@ -31,6 +31,10 @@ The main changes in this release are:
 
 + Removed `default_model_id` from the output of <code>[list_adapters]</code> and <code>[get_model_info]</code>: it was not a default value. Use the `model_id` that <code>[list_adapters]</code> returns for each adapter, which has the same value and also works with previous versions. The class attribute of the adapters is renamed to `representative_model_id`. ([#1648](https://github.com/skforecast/skforecast/pull/1648))
 
++ <code>[NoriAdapter]</code> keeps the dates with missing values in the exogenous variables and passes them to the model, as the other adapters do. Only the dates without a value of the series are dropped, and an exogenous variable without any value in the context no longer raises a `ValueError`. ([#1650](https://github.com/skforecast/skforecast/pull/1650))
+
++ <code>[NoriAdapter]</code> requires `synthefy-nori>=0.26`, the first version that loads the current weights of `Synthefy/Nori-1-5`, now included in [Supported foundation models](../user_guides/foundation-models-catalog.md#nori). With an older version the adapter raises an `ImportError`; upgrade with `pip install -U "synthefy-nori>=0.26"`. ([#1650](https://github.com/skforecast/skforecast/pull/1650))
+
 
 **Fixed**
 
