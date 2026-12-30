@@ -75,3 +75,16 @@ def test_crps_from_predictions_accepts_numpy_scalar_y_true(y_true):
     expected = crps_from_predictions(20, y_pred)
 
     np.testing.assert_almost_equal(result, expected)
+
+
+def test_crps_from_predictions_output_when_integer_dtype():
+    """
+    Test the output when `y_true` and `y_pred` are integers of the same dtype
+    and the difference between two consecutive values does not fit in it.
+    """
+    y_true = np.int8(-100)
+    y_pred = np.array([50, 100], dtype="int8")
+
+    result = crps_from_predictions(y_true, y_pred)
+
+    np.testing.assert_almost_equal(result, 162.5)
