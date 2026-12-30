@@ -165,7 +165,9 @@ class _KeepNanCovariates:
     """Patch NoriAdapter.predict so valid_rows ignores NaN in the features."""
 
     def __enter__(self):
-        import skforecast.foundation._adapters as mod
+        # `NoriAdapter` lives in its own module since the adapters were split
+        # (#1585): `np` has to be replaced there, not in the package.
+        import skforecast.foundation._adapters._nori as mod
         self.mod = mod
         self.orig = mod.NoriAdapter.predict
         src_np = mod.np
@@ -219,13 +221,14 @@ except ValueError as exc:
 
 # A (continued). Nori-Causal ------------------------------------------------------
 print("\n== A2. Synthefy/Nori-Causal")
-fm = FoundationModel(model_id="Synthefy/Nori-Causal", context_length=CTX)
-print(f"  FoundationModel adapter: {type(fm.adapter).__name__} (construction ok)")
-fm.fit(series=y)
+# Since #1600 the model is rejected when it is created, with the reason.
 try:
+    fm = FoundationModel(model_id="Synthefy/Nori-Causal", context_length=CTX)
+    print(f"  FoundationModel adapter: {type(fm.adapter).__name__} (construction ok)")
+    fm.fit(series=y)
     fm.predict(steps=STEPS)
 except Exception as exc:
-    print(f"  predict raised {type(exc).__name__}: {str(exc).splitlines()[0][:160]}")
+    print(f"  raised {type(exc).__name__}: {str(exc).splitlines()[0][:160]}")
 
 # E. stdout noise ---------------------------------------------------------------
 print("\n== E. stdout printed by a fresh model load on CPU")
