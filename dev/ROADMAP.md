@@ -485,7 +485,7 @@ Cómo se trabaja cada elemento (acordado con Joaquín el 2026-12-28):
    `test_get_model_info.py`, `llms-base.txt`, la skill de foundation, el workflow y la guía
    ejecutada.
 2. **Bugs (P2)**, hechos los tres (sección 13): BUG-07 (#1642), BUG-ms-weighted-average-nan
-   (#1645) y BUG-search-all-trials-nan con BUG-05, en una sola PR.
+   (#1645) y BUG-search-all-trials-nan con BUG-05 (#1651).
 3. **GAP-foundation-backtesting-interval**, después de los bugs: el segundo cambia la
    función de métricas que usa `backtesting_foundation`. No toca los adaptadores, así que
    puede avanzar mientras sus PR están en revisión. No va en paralelo con las otras filas
@@ -808,7 +808,7 @@ Se vacía al publicar la versión siguiente.
   `n_evaluated` y su NaN se propaga: decidido por Joaquín el 2026-12-29, porque el NaN de
   una métrica propia puede depender de las predicciones, y dejar fuera esa serie mejoraría
   la nota de un candidato malo sin aviso. `average` sigue ignorando cualquier NaN.
-- BUG-search-all-trials-nan y BUG-05: PR pendiente de número. Todas las búsquedas lanzan un
+- BUG-search-all-trials-nan y BUG-05: #1651. Todas las búsquedas lanzan un
   `ValueError` cuando ningún candidato se puede evaluar (con el primer error como causa) o
   cuando la primera métrica es NaN en todos, también con `return_best=False`. Antes
   devolvían una tabla vacía y, con todas las métricas NaN, las de rejilla y aleatorias

@@ -37,7 +37,7 @@ The main changes in this release are:
 
 + <code>[NoriAdapter]</code> requires `synthefy-nori>=0.26`, the first version that loads the current weights of `Synthefy/Nori-1-5`, now included in [Supported foundation models](../user_guides/foundation-models-catalog.md#nori). With an older version the adapter raises an `ImportError`; upgrade with `pip install -U "synthefy-nori>=0.26"`. ([#1650](https://github.com/skforecast/skforecast/pull/1650))
 
-+ All the hyperparameter search functions raise a `ValueError` when no candidate can be evaluated, or when the first metric is NaN in all of them, also with `return_best=False`. Before, they returned an empty DataFrame, or a grid or random search refitted the forecaster with the first candidate. To inspect the study of a Bayesian search in that case, pass a `storage` in `kwargs_create_study`.
++ All the hyperparameter search functions raise a `ValueError` when no candidate can be evaluated, or when the first metric is NaN in all of them, also with `return_best=False`. Before, they returned an empty DataFrame, or a grid or random search refitted the forecaster with the first candidate. To inspect the study of a Bayesian search in that case, pass a `storage` in `kwargs_create_study`. ([#1651](https://github.com/skforecast/skforecast/pull/1651))
 
 
 **Fixed**
@@ -46,7 +46,7 @@ The main changes in this release are:
 
 + Fixed the `weighted_average` of <code>[mean_absolute_scaled_error]</code> and <code>[root_mean_squared_scaled_error]</code> in the multi-series backtesting and search functions: it was NaN when a series was constant before the forecast origins (for example, without sales), and every trial of a Bayesian search failed. Each series is now weighted by the points that enter the metric, so the value also changes when only some points of a series are left out with a warning. [User guide](../user_guides/metrics.ipynb#metrics-for-multiple-time-series-forecasting) ([#1645](https://github.com/skforecast/skforecast/pull/1645))
 
-+ Fixed the Bayesian search functions when the first metric of a trial is NaN: the trial was left out of the results with only a message in the log of Optuna. It is now reported in the warning of the candidates skipped ("Parameters skipped").
++ Fixed the Bayesian search functions when the first metric of a trial is NaN: the trial was left out of the results with only a message in the log of Optuna. It is now reported in the warning of the candidates skipped ("Parameters skipped"). ([#1651](https://github.com/skforecast/skforecast/pull/1651))
 
 + Fixed wrong values, most of them without a warning, in <code>[symmetric_mean_absolute_percentage_error]</code>, <code>[mean_absolute_scaled_error]</code>, <code>[root_mean_squared_scaled_error]</code>, <code>[crps_from_quantiles]</code> and <code>[crps_from_predictions]</code> when the data has an integer dtype, mainly an unsigned or a small one (for example, a negative SMAPE with `int16`). With SMAPE and <code>[ForecasterEquivalentDate]</code>, it also affected backtesting and <code>[grid_search_equivalent_date]</code>, which could select a different configuration. Thanks to [Sion-cmd](https://github.com/Sion-cmd) for this contribution. ([#1640](https://github.com/skforecast/skforecast/issues/1640), [#1644](https://github.com/skforecast/skforecast/pull/1644), [#1649](https://github.com/skforecast/skforecast/pull/1649))
 
