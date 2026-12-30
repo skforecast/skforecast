@@ -36,7 +36,7 @@ def test_AdapterBase_TypeError_when_subclass_misses_required_class_attributes():
         "'max_series_per_call', "
         "'supports_nan_in_series', 'requires_hf_auth', 'requires_provider_auth', "
         "'weights_repo_id', 'weights_in_hf_cache', 'backend_package', "
-        "'default_model_id', 'model_path_sources'] in its class body."
+        "'representative_model_id', 'model_path_sources'] in its class body."
     )
     with pytest.raises(TypeError, match=err_msg):
 
@@ -59,7 +59,7 @@ def test_AdapterBase_TypeError_when_subclass_misses_required_class_attributes():
 def test_AdapterBase_every_registered_adapter_honors_the_contract(adapter_cls):
     """
     Contract test: every registered adapter inherits from _AdapterBase, can be
-    created from its default model ID without the backend installed, accepts
+    created from its representative model ID without the backend installed, accepts
     an already loaded backend object in `model` and stores it in `_model`
     (`None` until the lazy load), exposes every constructor parameter (except
     that object) through `get_params`, survives a `set_params(**get_params())`
@@ -95,11 +95,14 @@ def test_AdapterBase_every_registered_adapter_honors_the_contract(adapter_cls):
         and max_series_per_call > 0
     )
 
-    adapter = adapter_cls(adapter_cls.default_model_id)
+    adapter = adapter_cls(adapter_cls.representative_model_id)
     assert adapter._model is None
 
     backend = object()
-    assert adapter_cls(adapter_cls.default_model_id, model=backend)._model is backend
+    adapter_with_backend = adapter_cls(
+        adapter_cls.representative_model_id, model=backend
+    )
+    assert adapter_with_backend._model is backend
 
     init_params = set(inspect.signature(adapter_cls).parameters)
     assert "model" in init_params

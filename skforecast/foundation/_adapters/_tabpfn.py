@@ -173,7 +173,7 @@ class TabPFNAdapter(_AdapterBase):
         TabPFN, which keeps them in its own cache directory.
     backend_package : str
         Package that provides the backend, as passed to `pip install`.
-    default_model_id : str
+    representative_model_id : str
         Model ID that represents this adapter in `list_adapters` and in the
         tools that need a concrete checkpoint. It is not a default value:
         `FoundationModel` always requires `model_id`.
@@ -227,7 +227,7 @@ class TabPFNAdapter(_AdapterBase):
     weights_repo_id: str | None = "Prior-Labs/tabpfn_3_5"
     weights_in_hf_cache: bool = False
     backend_package: str = "tabpfn-time-series>=1.3"
-    default_model_id: str = "priorlabs/tabpfn-ts"
+    representative_model_id: str = "priorlabs/tabpfn-ts"
     model_path_sources: tuple[str, ...] = ("file",)
     _model_path_config_keys = ("tabpfn_model_config", ("model_path",))
 

@@ -37,14 +37,13 @@ class FoundationModelInfo:
     Attributes
     ----------
     model_id : str
-        HuggingFace model ID the information refers to.
+        HuggingFace model ID the information refers to. In `list_adapters`,
+        the model that represents `adapter`, which also serves other model
+        IDs (see `model_id_prefixes`).
     adapter : str
         Name of the adapter class that serves `model_id`.
     model_id_prefixes : tuple
         Model ID prefixes routed to `adapter`.
-    default_model_id : str
-        Model ID that represents `adapter` in `list_adapters`. It is not a
-        default value: `FoundationModel` always requires `model_id`.
     default_context_length : int
         Default maximum number of historical observations used as context.
     backend_package : str
@@ -107,7 +106,6 @@ class FoundationModelInfo:
     model_id: str
     adapter: str
     model_id_prefixes: tuple[str, ...]
-    default_model_id: str
     default_context_length: int
     backend_package: str
     allow_exog: bool
@@ -169,7 +167,6 @@ def _build_model_info(model_id: str, adapter_cls: type) -> FoundationModelInfo:
         model_id                          = model_id,
         adapter                           = adapter_cls.__name__,
         model_id_prefixes                 = prefixes,
-        default_model_id                  = adapter_cls.default_model_id,
         default_context_length            = default_context_length,
         backend_package                   = adapter_cls.backend_package,
         allow_exog                        = adapter_cls.allow_exog,
@@ -235,9 +232,11 @@ def list_adapters(
     Return the capabilities and requirements of every foundation model
     adapter supported by skforecast.
 
-    Each adapter is described by its `default_model_id`, so the license
-    fields and `weights_repo_id` refer to that model ID. Use `get_model_info` to resolve them for a
-    different checkpoint.
+    Each adapter is described by one representative model, given in
+    `model_id`, so the license fields and `weights_repo_id` refer to it. It
+    is not a default value (`FoundationModel` always requires `model_id`)
+    nor the only model the adapter serves (see `model_id_prefixes`): use
+    `get_model_info` to resolve those fields for a different checkpoint.
 
     Parameters
     ----------
@@ -257,7 +256,7 @@ def list_adapters(
 
     adapter_classes = list(dict.fromkeys(_ADAPTER_REGISTRY.values()))
     adapters = [
-        _build_model_info(model_id=cls.default_model_id, adapter_cls=cls)
+        _build_model_info(model_id=cls.representative_model_id, adapter_cls=cls)
         for cls in adapter_classes
     ]
 

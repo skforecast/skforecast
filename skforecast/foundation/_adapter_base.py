@@ -130,7 +130,7 @@ class _AdapterBase(ABC):
         "weights_repo_id",
         "weights_in_hf_cache",
         "backend_package",
-        "default_model_id",
+        "representative_model_id",
         "model_path_sources",
     )
 

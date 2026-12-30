@@ -159,7 +159,6 @@ publicada.
 | FOUND-plan-04 | TimesFM 2.5 y 3: helper de import, `timesfm>=3.0` con `ImportError` (D8), quitar `_TimesFMCompat`, docstring de `padding_mode` (D6), explicar que 2.5 no admite exógenas (D10), kwargs reservados | P3 | | S a M | No empezado. Decisiones tomadas. Incluye FOUND-timesfm25-user-compile, en lugar del aviso TV-3. Los kwargs reservados (T25-P4) usan `_validate_reserved_kwargs`. De T25-P2 queda un comentario | FAR `04_timesfm.md`; `TRIAJE.md` §4 |
 | FOUND-plan-05 | Chronos-2: mínimo `>=2.2` (D12), contrato `cross_learning`, `pd.Categorical` numérica como categórica (D13), documentar `device_map="auto"` (D14), kwargs reservados (CHR-P8) | P3 | | S a M | No empezado. Decisiones tomadas, también CHR-P8 (2026-12-28): `ValueError` con `_validate_reserved_kwargs`. El `TODO` de `Chronos3Adapter` espera a `chronos-forecasting` 3.0.1, sin publicar | FAR `05_chronos.md`; `TRIAJE.md` §5 |
 | FOUND-model-family-check | `FoundationModel` acepta en `model`, sin avisar, un objeto o una carpeta local de otra familia del mismo backend (Chronos-3 con `model_id` de Chronos-2 y al revés) y predice con la etiqueta y el `context_length` de `model_id`. `_check_model_repo` solo mira repositorios del Hub | P3 (propuesta, por valorar) | | S | No empezado. Propuesta, por valorar: Joaquín lo dejó fuera de FOUND-chronos3 (2026-12-15) | |
-| FOUND-representative-model-id | Renombrar `default_model_id` a `representative_model_id` (atributo de los adaptadores, campo de `FoundationModelInfo` y columna de `list_adapters`): el nombre sugiere que `FoundationModel` carga ese modelo por defecto, y `model_id` siempre es obligatorio | P3 | | S | No empezado. Decidido por Joaquín (2026-12-28): cambio directo, sin alias deprecado, y antes de los planes de adaptador (sección 11) | [detalle](roadmap_detalle/FOUND-representative-model-id.md) |
 | FOUND-plan-06 | Moirai-2: `uni2ts>=2.0`, solo Python 3.11 y 3.12, y un mensaje para cada caso (D15); sigue sin exógenas (D16); guarda de cuantiles, `stacklevel` de MPS | P3 | | S a M | No empezado. Decisiones tomadas. #1500 documentó la instalación y #1601 hizo la parte de `context_length` de MOI-P2; `device` sigue descartando el módulo. El `stacklevel` solapa con MAINT-warnings-stacklevel | FAR `06_moirai.md`; `TRIAJE.md` §6 |
 | FOUND-plan-07 | TabICL: helpers comunes (reemitir avisos ocultos por `redirect_stderr`, timestamps sin `Timedelta(days=n)`), mínimo `tabicl[forecast]>=2.2.0` (D20), explicar `model_id` (D21), cuantiles, docs | P3 | | S a M | No empezado. Decisiones tomadas. Va antes que 08. Parte de BUG-06 (#1598): `predict` devuelve `target` con los cuantiles y el fake lo hace seguir a `point_estimate`. Solapa con MAINT-numpy-timedelta-warning | FAR `07_tabicl.md`; `TRIAJE.md` §7 |
 | FOUND-tabicl-workers | TabICL y TabPFN-TS sin GPU de NVIDIA arrancan hasta 8 procesos, uno por serie, cada uno con una copia del modelo (TabICL: de 5 a 7,5 GB un solo proceso): con 4 series pasan de 12 GB en un Mac de 16 GB. Los adaptadores no permiten cambiarlo | P3 | | S | Propuesta, por valorar (2026-12-11), también su prioridad: nota en las referencias, argumento en los adaptadores o pedirlo en los paquetes | [detalle](roadmap_detalle/FOUND-tabicl-workers.md) |
@@ -496,7 +495,8 @@ Cómo se trabaja cada elemento (acordado con Joaquín el 2026-12-28):
    puede avanzar mientras sus PR están en revisión. No va en paralelo con las otras filas
    que cambian `_backtesting_foundation` (C5).
 4. **Antes de los planes**, cada uno en su PR: la parte 1 de FOUND-adapter-helpers (la
-   función común de claves reservadas), hecha en #1646, y FOUND-representative-model-id.
+   función común de claves reservadas), hecha en #1646, y FOUND-representative-model-id,
+   también hecha (sección 13).
 5. **Planes de adaptador**, en serie. Cada uno empieza por su revisión a fondo
    (`foundation_adapters_review/README.md`, "Estado") y por comprobar las versiones de su
    backend. En PyPI el 2026-12-28: `synthefy-nori` 0.27.0, `chronos-forecasting` 3.0.0,
@@ -790,6 +790,16 @@ Se vacía al publicar la versión siguiente.
   comprobar, MPS y las GPU anteriores a la capacidad de cómputo 8, donde la 0.1.4 calcula
   en `float32`. La issue #1632 está cerrada y el secreto `YHAT_MODELS_TOKEN` del
   repositorio, borrado; el workflow de backends pasa sin él en `0.29.x`.
+- FOUND-representative-model-id: #1648. `default_model_id` no era un valor
+  por defecto (`FoundationModel` siempre exige `model_id`), sino el modelo con el que se
+  describe cada adaptador. El atributo de clase de los adaptadores pasa a
+  `representative_model_id`, y el campo de `FoundationModelInfo` y la columna de
+  `list_adapters` se eliminan, sin alias: en `list_adapters` repetían `model_id`, que los
+  sustituye y vale también con la 0.28. Decidido por Joaquín el 2026-12-29, en lugar de
+  renombrar también el campo y la columna, como se había decidido el 2026-12-28. La guía, los
+  docstrings y `llms-base.txt` explican que `model_id` es ahí un modelo representativo, no el
+  único que admite el adaptador. Los tests de skforecast-ai y el artículo py79 de
+  cienciadedatos.net leían el nombre antiguo: pasan a `model_id` en sus repositorios.
 - BUG-07: #1642. Un `series` en formato largo cuyo MultiIndex no trae frecuencia en el
   nivel de fechas (por ejemplo, creado con `set_index`) da un error propio en
   `check_preprocess_series`, en lugar del que hablaba de un diccionario: nombra las series

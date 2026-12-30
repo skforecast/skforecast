@@ -139,7 +139,7 @@ class TSICLAdapter(_AdapterBase):
         cache, under `weights_repo_id`.
     backend_package : str
         Package that provides the backend, as passed to `pip install`.
-    default_model_id : str
+    representative_model_id : str
         Model ID that represents this adapter in `list_adapters` and in the
         tools that need a concrete checkpoint. It is not a default value:
         `FoundationModel` always requires `model_id`.
@@ -210,7 +210,7 @@ class TSICLAdapter(_AdapterBase):
     weights_repo_id: str | None = "taharnbl/TS-ICL"
     weights_in_hf_cache: bool = True
     backend_package: str = "tsicl>=0.3.0"
-    default_model_id: str = "taharnbl/TS-ICL"
+    representative_model_id: str = "taharnbl/TS-ICL"
     model_path_sources: tuple[str, ...] = ("file", "hub")
 
     def __init__(

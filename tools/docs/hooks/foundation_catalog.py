@@ -8,7 +8,7 @@ installation command, a script that runs as it is and its notes. Nothing of it
 is written by hand on the page, and nothing generated is committed, so the page
 cannot fall behind the code:
 
-- The capabilities, the default checkpoint, the backend package, the license
+- The capabilities, the representative model, the backend package, the license
   and the access requirements come from `skforecast.foundation.list_adapters()`.
 - The notes of each model are its reference of the `foundation-forecasting`
   skill, `skills/foundation-forecasting/references/adapter-<name>.md`, shown as
@@ -174,10 +174,10 @@ def _load():
         _require((info.license == "other") == ("license" in entry),
                  f"{where}: 'license' is needed when the license of the adapter is "
                  f"'other', and only then")
-        model_ids = entry.get("model_ids") or [info.default_model_id]
-        _require(model_ids[0] == info.default_model_id,
-                 f"{where}: the first of 'model_ids' must be the default of the "
-                 f"adapter, '{info.default_model_id}'")
+        model_ids = entry.get("model_ids") or [info.model_id]
+        _require(model_ids[0] == info.model_id,
+                 f"{where}: the first of 'model_ids' must be the model that "
+                 f"represents the adapter, '{info.model_id}'")
         for model_id in model_ids:
             _require(model_id.startswith(info.model_id_prefixes),
                      f"{where}: '{model_id}' is not a model_id of this adapter")
@@ -327,14 +327,14 @@ def _quote(requirement):
 
 
 def _script(info):
-    """Script that forecasts with the default checkpoint of a model."""
+    """Script that forecasts with the representative checkpoint of a model."""
     if info.allow_exog:
         fit = f'\n    series=data_train["Demand"], exog=data_train{EXOG}\n'
         predict = f"\n    steps=24, exog=data_test{EXOG}, interval=[0.1, 0.9]\n"
     else:
         fit, predict = 'series=data_train["Demand"]', "steps=24, interval=[0.1, 0.9]"
     script = SCRIPT.format(
-        model_id=info.default_model_id, context_length=info.default_context_length,
+        model_id=info.model_id, context_length=info.default_context_length,
         fit=fit, predict=predict
     )
     _require(max(map(len, script.splitlines())) <= 88,
@@ -389,8 +389,8 @@ def _section(m, benchmark):
     links = {**m["links"], "Weights": f"https://huggingface.co/{info.weights_repo_id}",
              "API reference": f'../{API_PAGES}/{m["key"]}.md#{OBJECT}{info.adapter}'}
     result = []
-    if info.default_model_id in benchmark:
-        error, cases, run = benchmark[info.default_model_id]
+    if info.model_id in benchmark:
+        error, cases, run = benchmark[info.model_id]
         not_run = "" if run == cases else f" ({cases - run} of them could not be run)"
         result = [
             f"**Benchmark**: {(1 - error) * 100:.1f}% less error than the seasonal naive "

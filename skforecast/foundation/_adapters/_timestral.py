@@ -131,7 +131,7 @@ class TimestralAdapter(_AdapterBase):
         cache, under `weights_repo_id`.
     backend_package : str
         Package that provides the backend, as passed to `pip install`.
-    default_model_id : str
+    representative_model_id : str
         Model ID that represents this adapter in `list_adapters` and in the
         tools that need a concrete checkpoint. It is not a default value:
         `FoundationModel` always requires `model_id`.
@@ -200,7 +200,7 @@ class TimestralAdapter(_AdapterBase):
     weights_repo_id: str | None = None
     weights_in_hf_cache: bool = True
     backend_package: str = "timestral @ git+https://github.com/mistralai/timestral.git"
-    default_model_id: str = "mistralai/Timestral-28M"
+    representative_model_id: str = "mistralai/Timestral-28M"
     model_path_sources: tuple[str, ...] = ("directory", "hub")
 
     _model_id_prefix: str = "mistralai/Timestral"

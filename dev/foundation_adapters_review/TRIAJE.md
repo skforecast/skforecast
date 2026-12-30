@@ -428,7 +428,7 @@ adaptador. Reescritura: media.
 | NORI-P7 (D26) | Segunda entrada de CI para Nori-1-5 (se implementa en 10) | vigente con cambios | `adapters.toml` solo tiene `[nori]`. Es más urgente que en la revisión, por el cambio de pesos sin cobertura, y el `backend_package` propuesto para `[nori15]` hay que cambiarlo | |
 | NORI-P8 | Alinear `FakeNoriRegressor` con el backend | vigente | `fixtures_nori.py:30`: acepta NaN | BUG-06 (#1598, hecho) cambió este fake: `mode` devuelve la mediana y registra las llamadas. Queda el rechazo de NaN |
 | NORI-P9 (D27) | Delegar la featurización en `NoriTSForecaster` (pospuesta) | vigente con cambios | #1479 borró `_known_future_columns`, uno de los cuatro helpers que la propuesta quería quitar. Los otros tres siguen (`_featurize`, `_to_float_array`, `_timestamps`), así que la propuesta y D27 siguen en pie. La fila FOUND-plan-09 del roadmap decía que ya no aplicaba: se ha corregido | |
-| NORI-P10 (D28) | Cambiar el checkpoint por defecto a Nori-1-5 (pospuesta) | vigente | `default_model_id = "Synthefy/Nori"` (`_nori.py:174`) | |
+| NORI-P10 (D28) | Cambiar el checkpoint por defecto a Nori-1-5 (pospuesta) | vigente | `representative_model_id = "Synthefy/Nori"` (`_nori.py:174`) | |
 
 Lo que se sabe de `synthefy-nori` 0.23.1 y 0.24.0 sin ejecutarlo (PyPI, notas de las
 versiones y commits): la 0.23.1 solo acepta `synthefy` 9; la 0.24.0 carga los checkpoints

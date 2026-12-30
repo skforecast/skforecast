@@ -127,7 +127,7 @@ class TiRex2Adapter(_AdapterBase):
         Whether the downloaded weights are stored in the Hugging Face Hub cache.
     backend_package : str
         Package that provides the backend, as passed to `pip install`.
-    default_model_id : str
+    representative_model_id : str
         Model ID that represents this adapter in `list_adapters` and in the
         tools that need a concrete checkpoint. It is not a default value:
         `FoundationModel` always requires `model_id`.
@@ -181,7 +181,7 @@ class TiRex2Adapter(_AdapterBase):
     weights_repo_id: str | None = None
     weights_in_hf_cache: bool = True
     backend_package: str = "tirex-2"
-    default_model_id: str = "NX-AI/TiRex-2"
+    representative_model_id: str = "NX-AI/TiRex-2"
     model_path_sources: tuple[str, ...] = ("directory", "hub")
     _model_id_prefix: str = "NX-AI/TiRex-2"
     # NOTE: The adapter passes `timeseries`, `prediction_length` and

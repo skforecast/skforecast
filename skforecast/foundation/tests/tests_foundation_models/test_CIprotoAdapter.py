@@ -73,7 +73,7 @@ def test_CIprotoAdapter_init_default_params():
     assert CIprotoAdapter.weights_repo_id is None
     assert CIprotoAdapter.weights_in_hf_cache is True
     assert CIprotoAdapter.backend_package == "continuousintelligence>=0.3.0"
-    assert CIprotoAdapter.default_model_id == MODEL_ID
+    assert CIprotoAdapter.representative_model_id == MODEL_ID
 
 
 @pytest.mark.parametrize(

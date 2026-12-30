@@ -23,7 +23,7 @@
 # - links:     label and URL of the pages of the provider (repository, docs).
 #              The model card of the weights is added from the code.
 # - model_ids (optional): checkpoints to list when the adapter serves several.
-#              Without it, only the default `model_id` of the adapter is listed.
+#              Without it, only the representative model of the adapter is listed.
 #              Left out: Synthefy/Nori-1-5 (needs a newer synthefy-nori and is
 #              not tested with the adapter) and amazon/chronos-3-synth-* (trained
 #              only on synthetic data, less accurate than the same size of
