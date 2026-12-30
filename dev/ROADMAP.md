@@ -188,7 +188,6 @@ publicada.
 | BUG-11 | `backtesting_forecaster` con `ForecasterEquivalentDate` e `interval` da `AttributeError` (`predict_quantiles`) con el método por defecto | P2 | | S | Reproducido | R27 §4; R27-repro/BUG-11.py |
 | BUG-backtesting-refit-skipfolds | Backtesting multiserie con refit intermitente y `skip_folds`: `_extract_data_folds_multiseries` vuelve a extraer el entrenamiento cuando cambian sus límites aunque ese fold no se ajuste, y una serie puede predecirse con un modelo que no la vio (`UnknownLevelWarning`) | P2 | D-SKIPFOLDS | S | Visto el 2026-11-19 en un caso (`refit=3`, `skip_folds=2`). Falta la reproducción mínima y decidir si es intencionado | NPREV §9.1 |
 | PERF-expand-index-utc | `_is_utc_anchored_index` se ejecuta en cada `expand_index` (0,4 ms con índice diario con zona horaria): −70 % en el backtesting de una serie sin refit con ese índice (Ridge, 50 folds: de 52 a 65 ms a 15 a 20 ms). Hacerlo con la formulación exacta (aritmética entera, sin `normalize` ni `unique`); una caché por serie cambia resultados, porque el valor depende de la ventana | P2 | | S | Medido el 2026-11-19. La formulación exacta coincide con la actual en todas las ventanas probadas; su tiempo no está medido | NPREV §4 (P6) y §9.5 |
-| BUG-search-all-trials-nan | Las búsquedas bayesianas (`bayesian_search_forecaster`, `bayesian_search_forecaster_multiseries` y `bayesian_search_foundation`) devuelven un DataFrame vacío, sin error, cuando ningún trial termina. Si el objetivo devuelve NaN, optuna marca el trial como fallido ("The value nan is not acceptable"); no pasa por `_skip_trial`, así que no aparece en el aviso de candidatos descartados, y lo único que se ve es el log de optuna (que `_FailedTrialsLogFilter` deja pasar). Además, `pd.concat([results, results['params'].apply(pd.Series)], axis=1)` sobre el resultado vacío añade una segunda columna `params`, y `to_json(orient='records')` falla después con `ValueError: DataFrame columns must be unique`. Arreglo propuesto: (1) tratar un objetivo NaN como un trial descartado (`_skip_trial` con un error que diga qué métrica salió NaN), para que entre en el aviso; (2) `ValueError` cuando ningún trial termina, con la causa del primero encadenada (decisión firme de Joaquín, 2026-12-28: error siempre, también con `return_best=False`, igual en las búsquedas de rejilla, aleatorias y bayesianas de todas las familias, en la misma PR que BUG-05; el aviso de candidatos descartados se emite antes del error, y el cambio va en "Before upgrading"); (3) no duplicar `params` en el resultado vacío (XS, independiente) | P2 | | S | Reproducido el 2026-12-29 en `0.29.x`; qué falta por comprobar, en el detalle | Informe externo del 2026-11-27; [detalle](roadmap_detalle/BUG-search-all-trials-nan.md) |
 | BUG-median-ae-integer-dtype | `median_absolute_error` da valores erróneos sin aviso con series de enteros sin signo en `backtesting_forecaster` y `grid_search_equivalent_date` con `ForecasterEquivalentDate`, que predice con el dtype de la serie: scikit-learn resta sin convertir a `float` | P2 (propuesta, por valorar) | | XS | Reproducido el 2026-12-30: 129,5 con `uint8` y 54,5 con `float64`. Por decidir dónde convertir: las de clasificación usan el mismo camino | Hallado al revisar #1644 (sección 13); script no versionado |
 | QW-shared-cv-refit-warnings | No hay un `TimeSeriesFold` que se pueda compartir entre las tres familias sin avisos: con `refit=False`, `backtesting_stats` avisa de que lo cambia a `True` (todo lo que no es `Sarimax`); con `refit=True`, `backtesting_foundation` avisa de que lo ignora. La documentación recomienda comparar familias con el mismo `cv`. Propuesta: que `backtesting_foundation` no avise de `refit` (su comportamiento equivale a reentrenar: usa todo lo anterior a cada bloque), o un valor de `refit` que signifique "lo natural de cada familia" | P3 | | S | Encontrado el 2026-11-27 al quitar los avisos de los fragmentos del selector, que hoy usan `suppress_warnings=True` en la llamada de Chronos-2 | FINDER-REV H21 |
 | QW-arima-partial-auto | En `Arima`, si solo uno de `order` y `seasonal_order` es `None`, la tupla del otro no se respeta: sus órdenes AR y MA se buscan igualmente, y `Arima(order=None, m=12)` busca términos estacionales con `D=0` fijo | P3 | | S | Hecho en la rama `docs/forecaster-finder` (#1550): fuera de las dos formas de la selección automática, `ValueError`. Evaluado el 2026-12-10; falta que lo revise Joaquín | [detalle](roadmap_detalle/QW-arima-partial-auto.md) |
@@ -215,8 +214,6 @@ publicada.
 | PERF-ms-osa-split-passes | División one-step-ahead de multiserie (`_train_test_split_one_step_ahead`) con menos pasadas por serie: hoy cada serie se recorta y se procesa cuatro veces (`_extract_data_folds_multiseries`, `series_test` y `_create_train_X_y` de train y de test). Dos niveles: (1) recortes por posición, sin cambio de resultado; (2) una sola matriz para todo el tramo y separar las filas después, que exige ajustar los transformadores, el codificador de la exog categórica y `encoding_mapping_` solo con las filas de train (hoy `_create_train_X_y` ajusta y transforma en la misma pasada) y reproducir la selección de series de train y de test | P4 | PERF-backtesting-folds-positions (F1 y F3 cubren parte del nivel 1) | M | Medido el 2026-11-26 en la rama `fix/ms-fit-numpy-estimator` (pandas 3.1.1, numpy 2.5.5, scikit-learn 1.9.1, Python 3.13.18, un núcleo), 600 series de 500 días, 20 exog, `lags=7`, `initial_train_size=400`: la división tarda 635 ms (extracción de folds 164, matriz de train 170, matriz de test 136, conversión a numpy 13, resto 151). Una sola llamada a `_create_train_X_y` con todo el tramo, más la conversión y la separación de filas, 212 ms, con matrices idénticas a las de la división cuando no hay transformadores. Con `StandardScaler` ajustado sobre todo el tramo las matrices difieren (fuga de datos del test): el nivel 2 no vale sin separar ajuste y transformación. Con 2000 días, 962 frente a 473 ms: el ahorro crece con el número de series, no con las filas. La división se hace una vez por valor de `lags`: es el 34 % de una búsqueda de 3 candidatos con Ridge y el 12 % con LightGBM de 50 árboles, y menos con más candidatos. Sin prototipo de ninguno de los dos niveles. El coste ya existía antes de la rama | Sesión del 2026-11-26 |
 | MAINT-crps-quantiles-exact | `crps_from_quantiles` integra con la regla del trapecio en 1000 puntos fijos y el integrando salta en el valor real: el resultado tiene un error del orden del paso de la malla (0,15 % en el ejemplo de la FAQ de CRPS). Calcular la integral exacta, que tiene fórmula cerrada por tramos | P3 | | XS | Propuesta del 2026-12-09, por valorar. Error medido; sin prototipo en el paquete | [detalle](roadmap_detalle/MAINT-crps-quantiles-exact.md) |
 | DOC-njobs-faq | FAQ de paralelización: LightGBM con `n_jobs=1` y folds en paralelo a partir de 8 núcleos; HGB predice a 7 ms por paso | P4 | | XS | La FAQ ya recomienda un solo nivel de paralelismo; quizá baste | NJOBS propuesta 5 |
-| BUG-05 | grid/random con todas las combinaciones fallidas devuelven un DataFrame vacío y el forecaster sin ajustar (con `return_best=True`), sin error; los candidatos descartados salen en el aviso de la búsqueda. Desde #1456 (0.27.0) las bayesianas hacen lo mismo: descartan los trials que fallan y devuelven un resultado vacío cuando fallan todos (ya no hay un `ValueError` como referencia). Pulido barato: `ValueError(...) from first_exc` cuando no termina ningún candidato, igual en las búsquedas de rejilla, aleatorias y bayesianas (decisión compartida con BUG-search-all-trials-nan) | P4 | | S | Comportamiento deliberado y testeado desde la 0.21 (rejilla y aleatoria) y desde #1456 (bayesianas). Decisión firme de Joaquín (2026-12-28): lanzar el `ValueError` siempre; se hace en la PR de BUG-search-all-trials-nan (P2). Corregido el 2026-11-27: la fila decía que `bayesian_search` ya lanzaba ese error; el código actual devuelve el resultado vacío (comprobado por lectura del código, sin ejecutar) | R27 §5; R27-repro/BUG-05.py |
-| SEARCH-validate-cv-once | Validar el cv una vez antes del bucle de grid | P4 | | S | Junto con BUG-05 | R27 §5 |
 | FE-01 | Función pública de métricas de backtesting por fold, paso, serie y grupos | P4 | BUG-02 | M | Veredicto partido; decidir según demanda (#720). Requiere BUG-02 | R27 §5; R27-verify/FE-01-*.md |
 | METRIC-wape | WAPE como métrica (de QW-08) | P4 | | S | sMAPE ya cubre las series con ceros | R27 §5 |
 | SEARCH-equivalent-date-ms | `grid_search_equivalent_date` multiserie | P4 | FE-04 | S | Después de FE-04 | R27 §5 |
@@ -450,8 +447,7 @@ Cómo se elige lo siguiente:
   MAINT-tensorflow (partes 1 y 2, en una PR; nivel propuesto, por revisar),
   BUG-splitter-pandas2-dst-union (XS,
   tras decidir BUG-splitter-positional-cuts),
-  CAT-list-incomplete y CAT-list-union (tras D-CAT-LIST, C2), CAT-T4 (C2)
-  y BUG-search-all-trials-nan (C11).
+  CAT-list-incomplete y CAT-list-union (tras D-CAT-LIST, C2) y CAT-T4 (C2).
 - **Rendimiento:** PERF-expand-index-utc.
 
 ### P3 y P4
@@ -488,9 +484,8 @@ Cómo se trabaja cada elemento (acordado con Joaquín el 2026-12-28):
    13). Iba la primera porque cambia ficheros que tocan todos los planes: `adapters.toml`,
    `test_get_model_info.py`, `llms-base.txt`, la skill de foundation, el workflow y la guía
    ejecutada.
-2. **Bugs (P2)**, en este orden: BUG-07, hecho en #1642 (sección 13);
-   BUG-ms-weighted-average-nan, hecho en #1645 (sección 13); y BUG-search-all-trials-nan con BUG-05,
-   en una sola PR (C11).
+2. **Bugs (P2)**, hechos los tres (sección 13): BUG-07 (#1642), BUG-ms-weighted-average-nan
+   (#1645) y BUG-search-all-trials-nan con BUG-05, en una sola PR.
 3. **GAP-foundation-backtesting-interval**, después de los bugs: el segundo cambia la
    función de métricas que usa `backtesting_foundation`. No toca los adaptadores, así que
    puede avanzar mientras sus PR están en revisión. No va en paralelo con las otras filas
@@ -626,18 +621,13 @@ valora con FOUND-plan-06.
 - **C10. Guardar y cargar:** BUG-skops-tz-dst (después de #1536, que toca la misma FAQ y
   `save-load-forecaster.ipynb`). MAINT-save-versions, UTILS-save-path y
   FE-load-pytz-zoneinfo, sobre el mismo código, si se hacen.
-- **C11. Búsquedas:** BUG-05 con SEARCH-validate-cv-once; FE-04 antes de
-  SEARCH-equivalent-date-ms. BUG-bayes-osa-categorical-param toca las funciones objetivo
-  de las dos búsquedas bayesianas, que BUG-search-all-trials-nan también cambia: no en
-  paralelo. MAINT-ms-fit-numpy-estimator también toca `model_selection`: su prototipo cambia
-  `_predict_and_calculate_metrics_one_step_ahead_multiseries` (`_utils.py`) y el
-  forecaster multiserie, sin chocar con los bucles de `_evaluate_grid_hyperparameters`
-  que tocan BUG-05 y SEARCH-validate-cv-once (comprobado el 2026-11-25), y su
-  rama cambia además el desempaquetado de la división en `_search.py` (sin comprobar
-  frente a BUG-05). BUG-search-all-trials-nan va con BUG-05, en una sola PR: el
-  2026-12-28 se decidió lanzar un `ValueError` cuando no termina ningún candidato, igual
-  en las búsquedas de rejilla, aleatorias y bayesianas. BUG-ms-weighted-average-nan, que
-  quita la causa más probable de los NaN, está hecho (sección 13).
+- **C11. Búsquedas:** FE-04 antes de SEARCH-equivalent-date-ms.
+  BUG-bayes-osa-categorical-param toca las funciones objetivo de las dos búsquedas
+  bayesianas. MAINT-ms-fit-numpy-estimator también toca `model_selection`: su prototipo
+  cambia `_predict_and_calculate_metrics_one_step_ahead_multiseries` (`_utils.py`), el
+  forecaster multiserie y el desempaquetado de la división en `_search.py`. Su rama es
+  anterior a BUG-search-all-trials-nan (sección 13), que cambia el final de todas las
+  búsquedas en ese fichero: sin comprobar si chocan.
 - **C12. Features de calendario:** QW-11 y FE-06 amplían la misma lista `features` de
   `CalendarFeatures` y sus tests: seguidas, no en paralelo. API-calendar-week-period
   toca los mismos tests (los valores por defecto de `max_values`): tampoco en paralelo.
@@ -818,6 +808,19 @@ Se vacía al publicar la versión siguiente.
   `n_evaluated` y su NaN se propaga: decidido por Joaquín el 2026-12-29, porque el NaN de
   una métrica propia puede depender de las predicciones, y dejar fuera esa serie mejoraría
   la nota de un candidato malo sin aviso. `average` sigue ignorando cualquier NaN.
+- BUG-search-all-trials-nan y BUG-05: PR pendiente de número. Todas las búsquedas lanzan un
+  `ValueError` cuando ningún candidato se puede evaluar (con el primer error como causa) o
+  cuando la primera métrica es NaN en todos, también con `return_best=False`. Antes
+  devolvían una tabla vacía y, con todas las métricas NaN, las de rejilla y aleatorias
+  reajustaban el forecaster con el primer candidato sin aviso. En las bayesianas, un trial
+  con NaN sale en el aviso de candidatos descartados. Con NaN solo en algunos candidatos,
+  las tablas no cambian. Decisiones de Joaquín: error siempre (2026-12-28) y también con
+  todo NaN en las rejillas (2026-12-30). Al lanzar el error, la bayesiana no devuelve el
+  `study`: se conserva pasando `storage` en `kwargs_create_study`.
+- SEARCH-validate-cv-once: cerrada sin código propio (Joaquín, 2026-12-30), en la PR de
+  BUG-search-all-trials-nan. Un `cv` inválido da ahora un `ValueError` con la causa, y una
+  rejilla de 500 candidatos con un `cv` inválido tarda 0,05 s: validarlo antes del bucle
+  no aporta nada.
 - FOUND-plan-09: #1650. `NoriAdapter` conserva las fechas con NaN en las covariables y se las
   pasa al backend, como los demás adaptadores; solo elimina las fechas sin valor de la serie
   (D23, mantenida por Joaquín el 2026-12-30 como decisión de diseño, sin depender de la
