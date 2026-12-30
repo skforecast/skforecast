@@ -78,6 +78,7 @@ backtesting_foundation(
     add_aggregated_metric=True,         # bool
     exog=None,                          # pd.Series | pd.DataFrame | dict | None
     quantiles=None,                     # list | tuple | None, native model quantiles, after 'pred'
+    interval=None,                      # float | list | tuple | None, 'lower_bound' and 'upper_bound' after 'pred', not with quantiles
     verbose=False,                      # bool
     show_progress=True,                 # bool
     suppress_warnings=False             # bool

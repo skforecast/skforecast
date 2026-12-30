@@ -270,6 +270,70 @@ def test_check_backtesting_input_ValueError_when_metric_name_is_reserved_for_int
         )
 
 
+@pytest.mark.parametrize(
+    'kwargs_interval',
+    [{'interval': 0.8}, {'interval': [0.1, 0.9]}, {'quantiles': [0.1, 0.9]},
+     {'quantiles': [0.1, 0.5, 0.9]}],
+    ids = lambda kwargs: f'{kwargs}'
+)
+def test_check_backtesting_input_ValueError_when_metric_name_is_reserved_ForecasterFoundation(kwargs_interval):
+    """
+    Test ValueError is raised in check_backtesting_input if a metric is named
+    as one of the interval metrics and `interval` or `quantiles` of
+    ForecasterFoundation define a lower and an upper bound.
+    """
+    cv = TimeSeriesFold(steps=3, initial_train_size=38)
+
+    err_msg = re.escape(
+        "the backtesting metrics include ['coverage', 'interval_width']. Rename "
+        "the metric(s) ['coverage'] passed in `metric`."
+    )
+    with pytest.raises(ValueError, match = err_msg):
+        check_backtesting_input(
+            forecaster    = make_forecaster(),
+            cv            = cv,
+            metric        = ['mean_absolute_error', coverage],
+            series        = {'y': y_foundation},
+            show_progress = False,
+            **kwargs_interval
+        )
+
+
+@pytest.mark.parametrize(
+    'kwargs_interval, error, err_msg',
+    [({'interval': [0.1, 0.5, 0.9]}, ValueError,
+      "`interval` must contain exactly 2 values"),
+     ({'interval': [0.9, 0.1]}, ValueError,
+      "Lower interval bound (0.9) must be less than the upper interval bound (0.1)."),
+     ({'interval': 1.5}, ValueError,
+      "`interval` must have a value between 0 and 1. Got 1.5."),
+     ({'interval': 1}, TypeError, "`interval` must be a `float`."),
+     ({'interval': 'bootstrapping'}, TypeError, "`interval` must be a `float`."),
+     ({'quantiles': [0.1, 1.5]}, ValueError,
+      "All elements in `quantiles` must be >= 0 and <= 1."),
+     ({'quantiles': 0.8}, TypeError, "`quantiles` must be a `list` or `tuple`.")],
+    ids = lambda dt: f'{dt}'
+)
+def test_check_backtesting_input_error_when_interval_or_quantiles_not_valid_ForecasterFoundation(
+    kwargs_interval, error, err_msg
+):
+    """
+    Test the error raised in check_backtesting_input when `interval` or
+    `quantiles` are not valid for ForecasterFoundation.
+    """
+    cv = TimeSeriesFold(steps=3, initial_train_size=38)
+
+    with pytest.raises(error, match = re.escape(err_msg)):
+        check_backtesting_input(
+            forecaster    = make_forecaster(),
+            cv            = cv,
+            metric        = 'mean_absolute_error',
+            series        = {'y': y_foundation},
+            show_progress = False,
+            **kwargs_interval
+        )
+
+
 def n_evaluated(y_true, y_pred):  # pragma: no cover
     """
     Custom metric whose name is reserved for the number of points evaluated.

@@ -2351,3 +2351,174 @@ def test_backtesting_foundation_loads_the_weights_from_the_location_in_model(
 
     assert len(loaded_from) > 0
     assert set(loaded_from) == {"my-user/my-chronos"}
+
+
+def test_output_backtesting_foundation_when_quantile_repeated_and_missing_y_true():
+    """
+    Test that a repeated quantile, which has only one column in the
+    predictions, does not raise an error when a date has no observed value
+    (its predictions are set to NaN).
+    """
+    series = series_wide.copy()
+    series.iloc[40, 0] = np.nan
+    _, backtest_predictions = backtesting_foundation(
+        forecaster=make_forecaster(),
+        series=series,
+        cv=TimeSeriesFold(steps=3, initial_train_size=38, verbose=False),
+        metric="mean_absolute_error",
+        quantiles=[0.1, 0.1],
+        show_progress=False,
+    )
+
+    assert backtest_predictions.columns.tolist() == [
+        "level", "fold", "step", "y_true", "pred", "q_0.1"
+    ]
+    assert backtest_predictions[["pred", "q_0.1"]].isna().sum().tolist() == [1, 1]
+
+
+# ===========================================================================
+# Interval
+# ===========================================================================
+
+def test_backtesting_foundation_ValueError_when_quantiles_and_interval():
+    """
+    Test that ValueError is raised when `quantiles` and `interval` are both
+    provided.
+    """
+    err_msg = re.escape(
+        "`quantiles` and `interval` cannot be used together. Use `interval` "
+        "to return `lower_bound` and `upper_bound`, or `quantiles` to return "
+        "one column per quantile."
+    )
+    with pytest.raises(ValueError, match=err_msg):
+        backtesting_foundation(
+            forecaster=make_forecaster(),
+            series=y,
+            cv=TimeSeriesFold(steps=3, initial_train_size=38, verbose=False),
+            metric="mean_absolute_error",
+            quantiles=[0.1, 0.9],
+            interval=0.8,
+            show_progress=False,
+        )
+
+
+@pytest.mark.parametrize(
+    "interval, error",
+    [([0.1, 0.5, 0.9], ValueError), (1.5, ValueError), ("bootstrapping", TypeError)],
+    ids=lambda dt: f"{dt}",
+)
+def test_backtesting_foundation_error_when_interval_not_valid_and_all_folds_skipped(
+    interval, error
+):
+    """
+    Test that a value of `interval` that is not valid raises an error also
+    when every fold is skipped (`s4` ends before every test window), so
+    `predict_interval` is never called.
+    """
+    with pytest.raises(error, match="`interval` must"):
+        backtesting_foundation(
+            forecaster=make_forecaster(),
+            series=series_dict_hetero,
+            cv=TimeSeriesFold(steps=3, initial_train_size=38, verbose=False),
+            levels="s4",
+            metric="mean_absolute_error",
+            interval=interval,
+            show_progress=False,
+        )
+
+
+@pytest.mark.parametrize(
+    "interval",
+    [0.8, np.float32(0.8), [0.1, 0.9], (0.1, 0.9)],
+    ids=["float", "float32", "list", "tuple"],
+)
+def test_output_backtesting_foundation_single_interval(interval):
+    """
+    Test the predictions and the metrics with `interval`, as a nominal
+    coverage or as two quantiles. The fake model predicts each quantile as
+    its own value.
+    """
+    metric, backtest_predictions = backtesting_foundation(
+        forecaster=make_forecaster(),
+        series=y,
+        cv=TimeSeriesFold(steps=3, initial_train_size=38, verbose=False),
+        metric="mean_absolute_error",
+        interval=interval,
+        show_progress=False,
+    )
+
+    assert backtest_predictions.columns.tolist() == [
+        "level", "fold", "step", "y_true", "pred", "lower_bound", "upper_bound"
+    ]
+    assert backtest_predictions.shape == (12, 7)
+    np.testing.assert_array_almost_equal(
+        backtest_predictions[["pred", "lower_bound", "upper_bound"]].to_numpy(),
+        np.tile([0.5, 0.1, 0.9], (12, 1)),
+    )
+    expected_metric = pd.DataFrame({
+        "mean_absolute_error": [43.0],
+        "coverage": [0.0],
+        "interval_width": [0.8],
+        "n_evaluated": [12],
+    })
+    pd.testing.assert_frame_equal(metric, expected_metric)
+
+
+@pytest.mark.parametrize(
+    "cv_kwargs",
+    [{}, {"gap": 2}, {"fold_stride": 1}],
+    ids=["no_gap", "gap", "overlapping_folds"],
+)
+@pytest.mark.parametrize(
+    "series, levels",
+    [(series_dict_hetero["s1"], None),
+     (series_dict_hetero, None),
+     (series_dict_hetero, "s4")],
+    ids=["single_series", "multiseries", "all_folds_skipped"],
+)
+@pytest.mark.parametrize(
+    "model_id, backend",
+    [("autogluon/chronos-2-small", FakePipeline),
+     ("Synthefy/Nori", FakeNoriRegressor)],
+    ids=["point_is_median", "point_is_mean"],
+)
+def test_output_backtesting_foundation_interval_same_as_quantiles(
+    model_id, backend, series, levels, cv_kwargs
+):
+    """
+    Test that `interval=0.8` returns the same predictions and metrics as
+    `quantiles=[0.1, 0.9]`, with the names `lower_bound` and `upper_bound`:
+    with series of different lengths and missing values (the bounds of the
+    dates without `y_true` are NaN), folds skipped, `gap` and overlapping
+    folds. With Nori, `pred` is the mean, not the 0.5 quantile.
+    """
+    results = []
+    for kwargs in ({"interval": 0.8}, {"quantiles": [0.1, 0.9]}):
+        forecaster = ForecasterFoundation(estimator=FoundationModel(model_id))
+        forecaster.estimator.adapter._model = backend()
+        results.append(
+            backtesting_foundation(
+                forecaster=forecaster,
+                series=series,
+                cv=TimeSeriesFold(
+                    steps=3, initial_train_size=38, verbose=False, **cv_kwargs
+                ),
+                levels=levels,
+                metric="mean_absolute_error",
+                show_progress=False,
+                suppress_warnings=True,
+                **kwargs,
+            )
+        )
+    (metric, predictions), (metric_quantiles, predictions_quantiles) = results
+
+    assert predictions.empty == (levels == "s4")
+    if isinstance(series, dict) and levels is None:
+        assert predictions["y_true"].isna().any()
+    pd.testing.assert_frame_equal(metric, metric_quantiles)
+    pd.testing.assert_frame_equal(
+        predictions,
+        predictions_quantiles.rename(
+            columns={"q_0.1": "lower_bound", "q_0.9": "upper_bound"}
+        ),
+    )

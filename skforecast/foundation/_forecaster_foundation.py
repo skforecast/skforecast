@@ -942,7 +942,7 @@ class ForecasterFoundation:
 
             - If `float`, represents the nominal (expected) coverage (between 0
             and 1). For instance, `interval=0.95` corresponds to `[0.025, 0.975]` 
-            quantiles.
+            quantiles. The quantiles are rounded to 6 decimals.
             - If `list` or `tuple`, defines the exact quantiles to compute, which 
             must be between 0 and 1 inclusive. For example, interval 
             of 95% should be as `interval = [0.025, 0.975]`.
@@ -1012,7 +1012,14 @@ class ForecasterFoundation:
             check_interval(interval=interval, ensure_symmetric_intervals=False)
         else:
             check_interval(alpha=interval, alpha_literal='interval')
-            interval = [0.5 - interval / 2, 0.5 + interval / 2]
+            # NOTE: The levels are rounded because `0.5 - 0.8 / 2` is
+            # 0.09999999999999998, and some models raise an error with a level
+            # that is not exactly one of theirs. Six decimals also recover the
+            # level when the coverage is a `np.float32`.
+            interval = [
+                round(float(0.5 - interval / 2), 6),
+                round(float(0.5 + interval / 2), 6)
+            ]
 
         lower_q, upper_q = float(interval[0]), float(interval[1])
 

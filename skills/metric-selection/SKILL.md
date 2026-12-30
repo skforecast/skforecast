@@ -185,7 +185,7 @@ interval. **Target: match the nominal level** (e.g., 90% interval should have ~9
 Backtesting functions add `coverage` and `interval_width` (mean width of the
 interval, in the units of the series) to `metric` when the predictions define
 one interval: a float `interval`, or two quantiles optionally with the median
-(`interval` or, in `backtesting_foundation`, `quantiles`). There is no need to
+(`interval`, or `quantiles` in `backtesting_foundation`). There is no need to
 pass them in `metric`. Use
 `calculate_coverage` for predictions made outside backtesting:
 
