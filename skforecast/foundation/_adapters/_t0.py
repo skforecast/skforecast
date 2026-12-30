@@ -118,7 +118,7 @@ class T0Adapter(_AdapterBase):
         cache, under `weights_repo_id`.
     backend_package : str
         Package that provides the backend, as passed to `pip install`.
-    default_model_id : str
+    representative_model_id : str
         Model ID that represents this adapter in `list_adapters` and in the
         tools that need a concrete checkpoint. It is not a default value:
         `FoundationModel` always requires `model_id`.
@@ -173,7 +173,7 @@ class T0Adapter(_AdapterBase):
     weights_repo_id: str | None = None
     weights_in_hf_cache: bool = True
     backend_package: str = "tfc-t0[torch]>=0.6"
-    default_model_id: str = "theforecastingcompany/t0-alpha"
+    representative_model_id: str = "theforecastingcompany/t0-alpha"
     model_path_sources: tuple[str, ...] = ("directory", "hub")
 
     def __init__(

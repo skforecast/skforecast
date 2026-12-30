@@ -11,7 +11,7 @@ from skforecast.foundation._adapters import _ADAPTER_REGISTRY
 def test_list_adapters_output():
     """
     Test that list_adapters returns one FoundationModelInfo per adapter, in
-    registration order, each described by its default model ID.
+    registration order, each described by its representative model ID.
     """
     adapters = list_adapters()
 
@@ -35,7 +35,10 @@ def test_list_adapters_output():
 
     assert all(isinstance(info, FoundationModelInfo) for info in adapters)
     assert [(info.adapter, info.model_id) for info in adapters] == expected
-    assert all(info.model_id == info.default_model_id for info in adapters)
+    assert [info.model_id for info in adapters] == [
+        cls.representative_model_id
+        for cls in dict.fromkeys(_ADAPTER_REGISTRY.values())
+    ]
 
 
 def test_list_adapters_output_as_frame():
@@ -62,13 +65,13 @@ def test_list_adapters_output_as_frame():
         assert results.loc[info.adapter].to_dict() == expected
 
 
-def test_list_adapters_output_equals_get_model_info_of_default_model_id():
+def test_list_adapters_output_equals_get_model_info_of_its_model_id():
     """
     Test that every entry of list_adapters is the same object get_model_info
-    returns for the adapter default model ID.
+    returns for its `model_id`.
     """
     for info in list_adapters():
-        assert info == get_model_info(model_id=info.default_model_id)
+        assert info == get_model_info(model_id=info.model_id)
 
 
 def test_list_adapters_model_id_prefixes_cover_the_whole_registry():
@@ -90,7 +93,7 @@ def test_list_adapters_every_adapter_declares_its_capabilities(adapter_cls):
     """
     Contract test: every registered adapter declares, as class attributes,
     all the capabilities exposed by FoundationModelInfo with the right type,
-    and its default model ID resolves to itself. A new adapter that misses
+    and its representative model ID resolves to itself. A new adapter that misses
     any of them fails here instead of breaking get_model_info.
     """
     bool_attributes = [
@@ -113,7 +116,7 @@ def test_list_adapters_every_adapter_declares_its_capabilities(adapter_cls):
     )
 
     assert isinstance(vars(adapter_cls).get("backend_package"), str)
-    assert isinstance(vars(adapter_cls).get("default_model_id"), str)
+    assert isinstance(vars(adapter_cls).get("representative_model_id"), str)
     assert "supported_quantiles" in vars(adapter_cls)
     quantiles = adapter_cls.supported_quantiles
     assert quantiles is None or all(0 < q < 1 for q in quantiles)
@@ -122,4 +125,5 @@ def test_list_adapters_every_adapter_declares_its_capabilities(adapter_cls):
     context_length = inspect.signature(adapter_cls).parameters["context_length"]
     assert isinstance(context_length.default, int)
 
-    assert get_model_info(adapter_cls.default_model_id).adapter == adapter_cls.__name__
+    info = get_model_info(adapter_cls.representative_model_id)
+    assert info.adapter == adapter_cls.__name__

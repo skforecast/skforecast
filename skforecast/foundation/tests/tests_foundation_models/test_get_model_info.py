@@ -68,7 +68,6 @@ def test_get_model_info_output_Chronos():
         model_id                          = "autogluon/chronos-2-synth",
         adapter                           = "ChronosAdapter",
         model_id_prefixes                 = ("amazon/chronos-2", "autogluon/chronos-2"),
-        default_model_id                  = "autogluon/chronos-2-small",
         default_context_length            = 8192,
         backend_package                   = "chronos-forecasting",
         allow_exog                        = True,
@@ -103,7 +102,6 @@ def test_get_model_info_output_TimesFM3():
         model_id                          = "google/timesfm-3.0-pytorch",
         adapter                           = "TimesFM3Adapter",
         model_id_prefixes                 = ("google/timesfm-3.0",),
-        default_model_id                  = "google/timesfm-3.0-pytorch",
         default_context_length            = 2048,
         backend_package                   = "timesfm[torch]",
         allow_exog                        = True,
@@ -139,7 +137,6 @@ def test_get_model_info_output_Timestral():
         model_id                          = "mistralai/Timestral-209M",
         adapter                           = "TimestralAdapter",
         model_id_prefixes                 = ("mistralai/Timestral",),
-        default_model_id                  = "mistralai/Timestral-28M",
         default_context_length            = 4096,
         backend_package                   = (
             "timestral @ git+https://github.com/mistralai/timestral.git"
@@ -180,7 +177,6 @@ def test_get_model_info_output_TimeH2O():
         model_id                          = "h2oai/timeh2o-v1-tiny",
         adapter                           = "TimeH2OAdapter",
         model_id_prefixes                 = ("h2oai/timeh2o",),
-        default_model_id                  = "h2oai/timeh2o-v1",
         default_context_length            = 16384,
         backend_package                   = "h2ofm>=0.43",
         allow_exog                        = True,

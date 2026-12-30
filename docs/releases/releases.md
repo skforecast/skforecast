@@ -17,9 +17,9 @@ The main changes in this release are:
 
 ??? warning "Before upgrading"
 
-    Some environments need to be updated (see **Changed**):
+    Some environments and code need to be updated (see **Changed**):
 
-    + Foundation models: ChakraTS needs `pip install -U "yhatmodels>=0.1.4"`.
+    + Foundation models: ChakraTS needs `pip install -U "yhatmodels>=0.1.4"`, and <code>[list_adapters]</code> and <code>[get_model_info]</code> no longer return `default_model_id`: use the `model_id` that <code>[list_adapters]</code> returns for each adapter.
 
 
 **Added**
@@ -28,6 +28,8 @@ The main changes in this release are:
 **Changed**
 
 + <code>[ChakraTSAdapter]</code> requires `yhatmodels>=0.1.4`, which downloads the weights without a yhatlabs.com account: the first download names the license, which is still non-commercial. With an older version the adapter raises an `ImportError`; upgrade with `pip install -U "yhatmodels>=0.1.4"`. `requires_provider_auth` is now `False` in <code>[get_model_info]</code> and <code>[list_adapters]</code>. Thanks to [shubham-forum](https://github.com/shubham-forum) for this contribution. ([#1632](https://github.com/skforecast/skforecast/issues/1632), [#1637](https://github.com/skforecast/skforecast/pull/1637), [#1641](https://github.com/skforecast/skforecast/pull/1641))
+
++ Removed `default_model_id` from the output of <code>[list_adapters]</code> and <code>[get_model_info]</code>: it was not a default value. Use the `model_id` that <code>[list_adapters]</code> returns for each adapter, which has the same value and also works with previous versions. The class attribute of the adapters is renamed to `representative_model_id`.
 
 
 **Fixed**

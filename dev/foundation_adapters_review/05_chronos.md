@@ -36,7 +36,7 @@ Checkpoints en el Hub (todos apache-2.0, no gated, `Chronos2Pipeline`, contexto 
 |---|---|---|---|---|
 | `amazon/chronos-2` | `29ec3766d3` | 2026-06-05 (solo README) | 21 | config `f32073949651` y pesos `ddcda3c7508b` idénticos a `autogluon/chronos-2` |
 | `autogluon/chronos-2` | `60088152a3` | 2026-06-05 (solo README) | 21 | mismo blob de pesos |
-| `autogluon/chronos-2-small` | `ddec01313e` | 2025-12-03 | 13 | checkpoint por defecto del adaptador (`default_model_id`) |
+| `autogluon/chronos-2-small` | `ddec01313e` | 2025-12-03 | 13 | modelo que representa al adaptador (`representative_model_id`) |
 | `autogluon/chronos-2-synth` | `3607918a9f` | 2025-12-03 | 13 | entrenado solo con datos sintéticos |
 
 No hay checkpoints Chronos nuevos de amazon ni de autogluon desde 2025-12-03 [probado]. Evidencia: `evidence/chronos/hub_info.log`, `evidence/chronos/hub_commits.log`, `evidence/chronos/hub_revisions.log`, `evidence/chronos/verification/hub_recheck.log`, `evidence/chronos/verification/configs_recheck.log`.

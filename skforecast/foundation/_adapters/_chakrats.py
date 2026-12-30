@@ -133,7 +133,7 @@ class ChakraTSAdapter(_AdapterBase):
         cache, under `weights_repo_id`.
     backend_package : str
         Package that provides the backend, as passed to `pip install`.
-    default_model_id : str
+    representative_model_id : str
         Model ID that represents this adapter in `list_adapters` and in the
         tools that need a concrete checkpoint. It is not a default value:
         `FoundationModel` always requires `model_id`.
@@ -209,7 +209,7 @@ class ChakraTSAdapter(_AdapterBase):
     weights_repo_id: str | None = None
     weights_in_hf_cache: bool = True
     backend_package: str = "yhatmodels>=0.1.4"
-    default_model_id: str = "yhatlabs/ChakraTS-OS-10M"
+    representative_model_id: str = "yhatlabs/ChakraTS-OS-10M"
     model_path_sources: tuple[str, ...] = ("directory", "hub")
 
     _model_id_prefix: str = "yhatlabs/ChakraTS-OS"

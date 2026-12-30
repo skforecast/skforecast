@@ -58,7 +58,7 @@ def test_TiRex2Adapter_init_default_params():
     assert TiRex2Adapter.weights_repo_id is None
     assert TiRex2Adapter.weights_in_hf_cache is True
     assert TiRex2Adapter.backend_package == "tirex-2"
-    assert TiRex2Adapter.default_model_id == "NX-AI/TiRex-2"
+    assert TiRex2Adapter.representative_model_id == "NX-AI/TiRex-2"
     assert TiRex2Adapter.supported_quantiles == [
         0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9
     ]

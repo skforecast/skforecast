@@ -12,7 +12,7 @@ It is not part of the performance benchmarks of `benchmarks/run_benchmarks.py`.
 ## What it measures
 
 - **Models**: the checkpoint that represents every adapter of
-  `skforecast.foundation` (`default_model_id`): the first of each environment in
+  `skforecast.foundation` (`representative_model_id`): the first of each environment in
   `models.tsv`, and the only ones in the summaries and in the page. The results
   also have other sizes of Chronos-3 (`tiny`, `mini` and `base`) and of Chronos-2
   (`amazon/chronos-2`), measured to choose the one to show, and

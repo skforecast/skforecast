@@ -23,7 +23,7 @@
   que va en "Before upgrading".
 - **Modelo de referencia (D28)**: al cambiar las predicciones hay que repetir el benchmark de
   Nori. Se ejecuta con `Synthefy/Nori` y con `Synthefy/Nori-1-5`, se publican los dos, y Nori-1-5
-  pasa a ser `default_model_id` si no sale peor. Los casos que Nori completó en el benchmark
+  pasa a ser `representative_model_id` si no sale peor. Los casos que Nori completó en el benchmark
   actual suman 3,8 horas, y descartó otros por pasar de 30 minutos.
 - **Sin comprobar**: series con `RangeIndex` (el paquete necesita fechas), covariables, varias
   series y Nori-1-5 con la preparación del paquete.

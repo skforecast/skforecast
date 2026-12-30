@@ -545,9 +545,9 @@ info.weights_repo_id          # Hugging Face repo the weights are downloaded fro
                               # model_id, e.g. 'jingang/TabICL' for 'soda-inria/tabicl')
 info.weights_in_hf_cache      # False if the weights are not stored in the HF Hub cache (TabPFN)
 
-# One FoundationModelInfo per adapter, described by its default_model_id (a
-# representative checkpoint, not a default: model_id is always required)
-[(i.adapter, i.default_model_id) for i in list_adapters()]
+# One FoundationModelInfo per adapter, described by a representative model_id (not a
+# default, model_id is always required, nor the only one: see model_id_prefixes)
+[(i.adapter, i.model_id) for i in list_adapters()]
 
 # Same information as a DataFrame, one row per adapter (index 'adapter')
 list_adapters(as_frame=True)
