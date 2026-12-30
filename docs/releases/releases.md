@@ -36,6 +36,8 @@ The main changes in this release are:
 
 + Fixed the error raised by <code>[ForecasterRecursiveMultiSeries]</code>, <code>[ForecasterFoundation]</code> and the multi-series backtesting and search functions when `series` is a long-format DataFrame whose MultiIndex has no frequency in the dates level (for example, one created with `set_index`): it described a dictionary. It now names the series and shows how to set the frequency in the level or convert the data with <code>[reshape_series_long_to_dict]</code>. [User guide](../user_guides/independent-multi-time-series-forecasting.ipynb#input-data) ([#1642](https://github.com/skforecast/skforecast/pull/1642))
 
++ Fixed integer overflow in <code>[symmetric_mean_absolute_percentage_error]</code>, <code>[mean_absolute_scaled_error]</code>, <code>[root_mean_squared_scaled_error]</code>, <code>[crps_from_quantiles]</code> and <code>[crps_from_predictions]</code>. For MASE and RMSSE, integer training data could cause incorrect scores even with floating-point predictions. ([#1640](https://github.com/skforecast/skforecast/issues/1640))
+
 
 ## 0.28.0 <small>Dec 17, 2026</small> { id="0.28.0" }
 
