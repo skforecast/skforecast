@@ -281,6 +281,22 @@ bayesian_search_foundation(
 )
 ```
 
+## Search Without Valid Candidates
+
+### "ValueError: None of the ... could be evaluated" / "ValueError: The metric ... is NaN in the ... evaluated"
+
+A hyperparameter search raises a `ValueError` when no candidate gives a valid result:
+
+- "None of the N candidates (or trials) could be evaluated": the message includes the first error. Fix that one, usually an invalid value in the grid or an `initial_train_size` too small for the lags.
+- "The metric 'x' is NaN": the first metric cannot rank the candidates. With `mean_absolute_scaled_error` or `root_mean_squared_scaled_error`, the series is constant before the forecast origin.
+
+```python
+# Fix for a NaN metric: rank the candidates with a metric that is not scaled
+results = grid_search_forecaster(
+    ..., metric=['mean_absolute_error', 'mean_absolute_scaled_error']
+)
+```
+
 ## Prediction Interval Errors
 
 ### "No in-sample residuals stored"
