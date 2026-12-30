@@ -164,8 +164,7 @@ publicada.
 | FOUND-tabicl-workers | TabICL y TabPFN-TS sin GPU de NVIDIA arrancan hasta 8 procesos, uno por serie, cada uno con una copia del modelo (TabICL: de 5 a 7,5 GB un solo proceso): con 4 series pasan de 12 GB en un Mac de 16 GB. Los adaptadores no permiten cambiarlo | P3 | | S | Propuesta, por valorar (2026-12-11), también su prioridad: nota en las referencias, argumento en los adaptadores o pedirlo en los paquetes | [detalle](roadmap_detalle/FOUND-tabicl-workers.md) |
 | FOUND-plan-08 | TabPFN-TS: helpers de 07, parámetro `model_kwargs` (D17), declarar las categóricas (D18), mínimo `>=1.4` (D19) | P3 | FOUND-plan-07 | S a M | No empezado. Decisiones tomadas. Antes de D18 hay que validar las categóricas con TabPFN-3.5, y volver a probar con `tabpfn` 10.3.0. Parte de BUG-06 (#1598), igual que 07. Solapa con MAINT-numpy-timedelta-warning | FAR `08_tabpfn.md`; `TRIAJE.md` §8 |
 | FOUND-model-kwargs | Llevar `model_kwargs`, el parámetro de opciones de carga que FOUND-plan-08 añade a TabPFN-TS, a los adaptadores cuyo paquete tenga opciones que recibir (`revision`, `compile`...), con las mismas reglas en todos | P3 (propuesta, por valorar) | FOUND-plan-08 | S a M | No empezado. Alcance aceptado por Joaquín (2026-12-27, D7 y D17). Falta comprobar cuatro adaptadores | [detalle](roadmap_detalle/FOUND-model-kwargs.md) |
-| FOUND-plan-09 | Nori: conservar las filas de contexto con covariables NaN (D23), `synthefy-nori>=0.26` (D24), quitar workarounds, docs de Nori-1-5 | P3 | | S a M | No empezado. Decisiones tomadas. BUG-06 (#1598) no cambió `NoriAdapter.predict` (el punto sale de otra llamada) | FAR `09_nori.md`; `TRIAJE.md` §9 |
-| FOUND-nori-package-features | Nori: que el paquete `synthefy` prepare las variables de fecha, como en TabICL y TabPFN-TS, con `temporal_features` en lugar de `add_calendar_features` y `n_fourier_terms` (D27); y elegir el modelo de referencia con el benchmark (D28) | P3 (propuesta, por valorar) | FOUND-plan-09 | M | No empezado. Alcance aceptado por Joaquín (2026-12-27). Cambia predicciones y exige pandas 2 | [detalle](roadmap_detalle/FOUND-nori-package-features.md) |
+| FOUND-nori-package-features | Nori: que el paquete `synthefy` prepare las variables de fecha, como en TabICL y TabPFN-TS, con `temporal_features` en lugar de `add_calendar_features` y `n_fourier_terms` (D27); y elegir el modelo de referencia con el benchmark (D28) | P3 (propuesta, por valorar) | | M | No empezado. Alcance aceptado por Joaquín (2026-12-27). Cambia predicciones y exige pandas 2 | [detalle](roadmap_detalle/FOUND-nori-package-features.md) |
 | FOUND-nori-categoricals | Nori: aceptar covariables `category` y de texto, que el paquete ya sabe tratar; hoy dan un `ValueError` que pide codificarlas (D25) | P3 (propuesta, por valorar) | FOUND-nori-package-features | S | No empezado. Es comodidad, no precisión: el error es el mismo que codificándolas a mano. Faltan los casos de categorías nuevas en el futuro y de demasiadas categorías | FAR `09_nori.md` (NORI-P6) |
 | FOUND-plan-10-ci | Caché de los pesos de TabPFN en `foundation-backends.yml` (3.5), entrada `nori15` para Nori-1-5 (3.6, D26), README de `tools/foundation_compat` (3.7) | P3 | | S | No empezado. La caché de TabPFN necesita antes decidir si su licencia lo permite. El run programado usa la matriz de `main`, así que `nori15` saldrá como "no result" hasta publicar (causa probable de #1578): fusionarlo poco antes | FAR `10_docs_ci.md`; `TRIAJE.md` §10 |
 | FOUND-plan-10-rerun | Repetir las comprobaciones 3.2 y 3.3 del plan 10 y reejecutar la guía de foundation cuando se fusionen los planes 04 a 09 (la reejecución de #1480 solo incluía el 01) | P3 | FOUND-plan-04 a 09 | S | Después de 04 a 09. La guía es hoy un compuesto de cuatro ejecuciones: el plan hay que replantearlo para 14 adaptadores. Al reejecutar, el repr guardado de las dos guías de foundation mostrará la línea `Past-only exogenous` (#1591) | FAR `10_docs_ci.md`; `TRIAJE.md` §10 |
@@ -504,28 +503,23 @@ Cómo se trabaja cada elemento (acordado con Joaquín el 2026-12-28):
    backend. En PyPI el 2026-12-28: `synthefy-nori` 0.27.0, `chronos-forecasting` 3.0.0,
    `timesfm` 3.0.2, `tabicl` 2.2.1, `tabpfn-time-series` 1.4.0 con `tabpfn` 10.5.0, y
    `uni2ts` 2.0.0.
-   1. FOUND-plan-09 (Nori). Va el primero por corrección: los pesos actuales de Nori-1-5
-      solo cargan desde `synthefy-nori` 0.26 y no tienen cobertura en el CI. Antes hay que
-      arreglar `verify_nori.py` (C4) y rehacer `patch_keep_nan_covariates.py`, que
-      sustituye `NoriAdapter.predict` por una copia del 2026-11-06 (`predict` ha cambiado
-      desde entonces, #1598). En su revisión se valora la propuesta de predecir en una
-      sola pasada (`TRIAJE.md`, sección 9).
-   2. FOUND-nori-package-features, con el modelo de referencia (D28), justo después del 09
-      y en la misma versión (propuesta, por valorar): las dos cambian las predicciones de
-      Nori, y así hay una sola nota en "Before upgrading". Su benchmark es largo (los
+   1. FOUND-nori-package-features, con el modelo de referencia (D28), en la misma versión
+      que FOUND-plan-09, ya hecho en #1650 (propuesta, por valorar): las dos cambian las
+      predicciones de Nori, y así los usuarios lo notan una sola vez. Lo primero es
+      comprobar si `synthefy` ya funciona con pandas 3. Su benchmark es largo (los
       casos que Nori completó en el actual suman 3,8 horas) y exige pandas 2: se lanza
       pronto y corre mientras avanzan los demás planes.
-   3. FOUND-plan-05 (Chronos). D13 cambia `_is_numeric_exog_dtype`, de
+   2. FOUND-plan-05 (Chronos). D13 cambia `_is_numeric_exog_dtype`, de
       `foundation/_utils.py`, que usan todos los adaptadores: hay que pasar los tests de
       los demás.
-   4. FOUND-plan-04 (TimesFM), con FOUND-timesfm25-user-compile dentro.
-   5. FOUND-plan-07 (TabICL), con MAINT-numpy-timedelta-warning dentro si no se ha hecho
+   3. FOUND-plan-04 (TimesFM), con FOUND-timesfm25-user-compile dentro.
+   4. FOUND-plan-07 (TabICL), con MAINT-numpy-timedelta-warning dentro si no se ha hecho
       antes.
-   6. FOUND-plan-08 (TabPFN-TS). Antes de D18 hay que validar las categóricas con
+   5. FOUND-plan-08 (TabPFN-TS). Antes de D18 hay que validar las categóricas con
       TabPFN-3.5.
       FOUND-tabicl-workers, FOUND-context-length-reload y FOUND-finetune-small tocan los
       adaptadores de 07 y 08: justo después (propuesta, por valorar).
-   7. FOUND-plan-06 (Moirai-2). Su `stacklevel` solapa con MAINT-warnings-stacklevel.
+   6. FOUND-plan-06 (Moirai-2). Su `stacklevel` solapa con MAINT-warnings-stacklevel.
 6. **Después de los planes**: FOUND-model-kwargs, junto con FOUND-gc-before-load porque
    las dos tocan los cargadores de pesos de todos los adaptadores (propuesta, por
    valorar); FOUND-nori-categoricals; el resto de FOUND-adapter-helpers; y la parte de
@@ -573,22 +567,23 @@ valora con FOUND-plan-06.
 - **C3. Foundation afinados:** BUG-04 (#1601), QW-05 (#1603 y #1612) y
   FOUND-adapter-arg (#1606) están hechos. Quedan FOUND-skops, que ya puede empezar, y
   FOUND-finetune-small.
-- **C4. Planes de foundation:** FOUND-plan-02 (#1588, #1595 y #1600) y FOUND-plan-03
-  (#1589) están hechos. Quedan 04 a 09, en el orden de "Bloque de foundation: orden de
-  trabajo"; como requisito, solo 07 antes de 08 (MAINT-numpy-timedelta-warning puede ir
-  antes, por separado, y 07 lo da por hecho). FOUND-model-kwargs va después de 08,
-  que crea el parámetro; FOUND-nori-package-features, después de 09, y tras ella,
-  FOUND-nori-categoricals. Al final, FOUND-plan-10-rerun. FOUND-plan-10-ci es independiente.
+- **C4. Planes de foundation:** FOUND-plan-02 (#1588, #1595 y #1600), FOUND-plan-03
+  (#1589) y FOUND-plan-09 (#1650) están hechos. Quedan 04 a 08, en el orden de "Bloque de
+  foundation: orden de trabajo"; como requisito, solo 07 antes de 08
+  (MAINT-numpy-timedelta-warning puede ir antes, por separado, y 07 lo da por hecho).
+  FOUND-model-kwargs va después de 08, que crea el parámetro; FOUND-nori-categoricals,
+  después de FOUND-nori-package-features. Al final, FOUND-plan-10-rerun. FOUND-plan-10-ci es
+  independiente.
   FOUND-chronos3 está hecho (#1613) y se llevó de FOUND-plan-05 el mensaje del
   `ImportError` y la llamada al helper de versión (parte de CHR-P2).
   Cada adaptador tiene su módulo en `foundation/_adapters/` (FOUND-adapters-split, #1585),
-  así que cada plan toca solo el suyo. Tres scripts de
+  así que cada plan toca solo el suyo. Dos scripts de
   `dev/foundation_adapters_review/evidence/` sustituyen un nombre en
   `skforecast.foundation._adapters` y tienen que hacerlo en el módulo del adaptador antes de
-  reutilizarse en FOUND-plan-07, 08, 09 y 10-rerun: `tabicl/proto_fixes.py` y
+  reutilizarse en FOUND-plan-07, 08 y 10-rerun: `tabicl/proto_fixes.py` y
   `tabicl/verification/verify_tabicl.py` (`adapters.contextlib`, en `_adapters._tabicl`), que
-  no fallan pero dejan de tener efecto, y `nori/verification/verify_nori.py` (`mod.np`,
-  en `_adapters._nori`), que falla con `AttributeError`.
+  no fallan pero dejan de tener efecto. `nori/verification/verify_nori.py` ya está
+  corregido (#1650).
   Solapes de los planes con otras filas (triaje del 2026-12-09, sección 11 de
   `dev/foundation_adapters_review/TRIAJE.md`): BUG-06 (#1598, hecho) cambió el mismo
   `predict` y los mismos backends falsos de TabICL, TabPFN-TS y Nori que FOUND-plan-07, 08
@@ -823,6 +818,16 @@ Se vacía al publicar la versión siguiente.
   `n_evaluated` y su NaN se propaga: decidido por Joaquín el 2026-12-29, porque el NaN de
   una métrica propia puede depender de las predicciones, y dejar fuera esa serie mejoraría
   la nota de un candidato malo sin aviso. `average` sigue ignorando cualquier NaN.
+- FOUND-plan-09: #1650. `NoriAdapter` conserva las fechas con NaN en las covariables y se las
+  pasa al backend, como los demás adaptadores; solo elimina las fechas sin valor de la serie
+  (D23, mantenida por Joaquín el 2026-12-30 como decisión de diseño, sin depender de la
+  precisión en cada serie). Exige `synthefy-nori>=0.26` con `_check_backend_version` (D24), la
+  primera versión que carga los pesos actuales de Nori-1-5, que entra en el catálogo. Se
+  quitan la ordenación de cuantiles y la conversión de tensores, que no hacían falta, y el
+  error de una serie sin observaciones, que `FoundationModel` da antes. Predecir en una sola
+  pasada (`TRIAJE.md`, sección 9) se descarta: el punto que devuelve no es siempre el mismo.
+  Sin comprobar: MPS, y Nori-30M y Nori-100M con el adaptador final. Medidas y lo que queda,
+  en `foundation_adapters_review/09_nori.md`.
 - ISSUE-1640: #1644, de Sion-cmd (externo), y #1649. SMAPE, MASE, RMSSE y las dos CRPS convierten las
   entradas a `float` antes de operar: con dtypes enteros, sobre todo los que no tienen
   signo y los pequeños, desbordaban casi siempre sin aviso. Con SMAPE,

@@ -1,6 +1,6 @@
 # 09. Nori (synthefy-nori)
 
-> **Reescrito el 2026-12-30** contra `0.29.x` (`a478ed06b`) y `synthefy-nori` 0.27.0. Sustituye al plan del 2026-11-06, que describía `0.27.x` y el backend 0.23.0. La tarea 1 (revisión crítica) está hecha y sus resultados son este documento. **Las tareas 2 (implementación y tests, sección 5) y 3 (documentación, sección 6) están hechas en la rama, sin confirmar. La tarea 4 (verificación, con la revisión independiente del diff) también está hecha; la tarea 5 espera el visto bueno.**
+> **Reescrito el 2026-12-30** contra `0.29.x` (`a478ed06b`) y `synthefy-nori` 0.27.0. Sustituye al plan del 2026-11-06, que describía `0.27.x` y el backend 0.23.0. La tarea 1 (revisión crítica) está hecha y sus resultados son este documento. **Las cinco tareas están hechas en #1650: implementación y tests (sección 5), documentación (sección 6), verificación, con la revisión independiente del diff, y roadmap.**
 
 - **Fila del roadmap**: FOUND-plan-09.
 - **Rama**: `fix/nori-adapter-alignment`, desde `origin/0.29.x` con `--no-track`.
@@ -102,8 +102,6 @@ En los tests (`skforecast/foundation/tests/tests_foundation_models/`):
 - `tools/foundation_compat/adapters.toml`, `[nori]`: `backend_package = "synthefy-nori>=0.26"` (lo exige `test_backends_compat_config.py`).
 
 ## 6. Tarea 3: documentación y contexto de IA (hecha el 2026-12-30)
-
-A la nota de versión le falta el enlace a la PR, que se añade al abrirla.
 
 - `skforecast/foundation/_foundation_model.py:108-112`: añadir `'Synthefy/Nori-1-5'` a la lista de `model_id`.
 - `skills/foundation-forecasting/references/adapter-nori.md`: línea 5 (lista de modelos, con Nori-1-5) y línea 7 (texto de NaN: hoy dice que el backend los rechaza y que los del horizonte "may be rejected"; las dos cosas son falsas).

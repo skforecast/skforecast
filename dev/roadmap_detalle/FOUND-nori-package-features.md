@@ -6,10 +6,19 @@
   TabICL y TabPFN-TS lo dejan a su paquete. El criterio aceptado por Joaquín el 2026-12-27 (D27)
   es que skforecast no haga lo que el paquete ya sabe hacer, ni parchee sus limitaciones.
 - **Qué se delega**: solo la preparación de las fechas, con `FeatureTransformer` y los
-  generadores de `synthefy.nori_ts.tsfeatures`. El adaptador sigue llamando a `NoriRegressor`, así
-  que se conservan `point_estimate="mean"`, los pesos locales y `nori_config`. Con
-  `NoriTSForecaster` completo se perderían. Comprobado en una ventana: la mediana es idéntica a la
-  de `NoriTSForecaster` (diferencia 0,0).
+  generadores de `synthefy.nori_ts.tsfeatures`. El adaptador sigue llamando a `NoriRegressor`.
+  Comprobado en una ventana: la mediana es idéntica a la de `NoriTSForecaster` (diferencia 0,0).
+- **Por qué no `NoriTSForecaster` completo**: su pronóstico puntual es siempre la mediana, así que
+  se perdería `point_estimate`, cuyo valor por defecto es la media; rechaza los NaN de la serie; y
+  necesita fechas. Los pesos locales y `nori_config` se podrían conservar con un cliente propio
+  (`client=`), pero habría que escribirlo y mantenerlo.
+- **Fechas sin valor de la serie**: hoy el adaptador crea las variables antes de eliminar esas
+  fechas, y así las demás conservan su posición en el tiempo. Con el paquete no sale solo:
+  - `FeatureTransformer` termina con un `assert` que falla si la serie tiene NaN.
+  - Si las fechas se eliminan antes, el índice de tiempo cuenta filas y el hueco desaparece.
+  - Una salida, por valorar, es llamar a los generadores directamente y eliminar las fechas
+    después. Aun así, `AutoSeasonalFeature` busca los periodos sin los NaN y junta los valores de
+    los dos lados de un hueco, lo que puede alterar los periodos que detecta.
 - **Parámetros**: `temporal_features`, como en TabICL y TabPFN-TS, sustituye a
   `add_calendar_features` y `n_fourier_terms`. Falta decidir si estos pasan antes por una
   deprecación.
@@ -25,8 +34,11 @@
   Nori. Se ejecuta con `Synthefy/Nori` y con `Synthefy/Nori-1-5`, se publican los dos, y Nori-1-5
   pasa a ser `representative_model_id` si no sale peor. Los casos que Nori completó en el benchmark
   actual suman 3,8 horas, y descartó otros por pasar de 30 minutos.
-- **Sin comprobar**: series con `RangeIndex` (el paquete necesita fechas), covariables, varias
-  series y Nori-1-5 con la preparación del paquete.
+- **Series con `RangeIndex`**: el adaptador las admite hoy y el paquete necesita fechas. Falta
+  decidir qué se hace con ellas.
+- **Sin comprobar**: covariables, varias series y Nori-1-5 con la preparación del paquete. Lo que
+  se dice aquí de `client=` y de las fechas sin valor sale de leer el código de `synthefy` 8.0.0
+  (2026-12-30), sin ejecutarlo: hay que confirmarlo con la versión que se use.
 - Prioridad (P3) propuesta, por valorar.
 
 ## Medidas del 2026-12-27

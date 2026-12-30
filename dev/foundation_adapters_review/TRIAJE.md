@@ -409,6 +409,9 @@ identificar quién lo dispara; las citas al código de `tabpfn` 9.2.0 (`_downloa
 
 ## 9. Plan 09: Nori
 
+> **Revisado a fondo el 2026-12-30 y hecho en #1650**: la referencia es `09_nori.md`. Esta sección
+> queda como registro de lo que había que comprobar.
+
 El código de `NoriAdapter` apenas cambió (#1479 y la conversión de nullable a NaN). Lo que
 cambia viene de fuera: el 2026-11-24 `Synthefy/Nori-1-5` se volvió a subir al Hub (sha
 `67cfc16`, antes `79afc5a`) y su `config.json` declara ahora
