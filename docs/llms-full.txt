@@ -348,7 +348,7 @@ metric, predictions = backtesting_forecaster(
 # metric columns: mean_absolute_error, coverage, interval_width, n_evaluated
 ```
 
-The predictions of the four backtesting functions (`backtesting_forecaster`, `backtesting_forecaster_multiseries`, `backtesting_stats` and `backtesting_foundation`) always include, after `fold`, the column `step` (step of the forecast horizon at which each prediction was made, from `gap + 1` to `gap + steps`) and `y_true` (true value), before the predictions: `level, fold, step, y_true, pred, ...` with multiple series, and `estimator_id, fold, step, y_true, pred, ...` in `backtesting_stats` with several estimators. `backtesting_foundation` with `quantiles` returns `pred` followed by one `q_<level>` column per requested level, in the requested order, and computes the metrics with `pred`, so they are the same with or without `quantiles`. The dates without an observed value (missing values of `y` in the test set) stay in the predictions with `y_true` NaN and are left out of the metrics, with one series and with several; in the multi-series backtesting, every prediction column is NaN at those dates too. A predicted date that is not in the series (the frequency does not describe how the index advances, for example with a time zone and a daylight saving time change) gets NaN in `step` and `y_true` and a `MissingValuesWarning`, and is left out of the metrics. With overlapping folds (`fold_stride < steps`) every prediction is kept, so a date can appear several times with different `step`. The last column of `metric` is `n_evaluated`: the points used for the metrics (true value and prediction not missing, each date once with the prediction of its last fold), per level in multi-series and the sum in the aggregated rows; `weighted_average` is weighted by it, except in `mean_absolute_scaled_error` and `root_mean_squared_scaled_error`, which leave out the points whose scale is zero or missing (with a warning) and are weighted by the rest. Metric names must be unique (they are the columns of `metric`; `create_mean_pinball_loss(alpha)` is named `mean_pinball_loss_q_{alpha}`) and cannot be `n_evaluated`.
+The predictions of the four backtesting functions (`backtesting_forecaster`, `backtesting_forecaster_multiseries`, `backtesting_stats` and `backtesting_foundation`) always include, after `fold`, the column `step` (step of the forecast horizon at which each prediction was made, from `gap + 1` to `gap + steps`) and `y_true` (true value), before the predictions: `level, fold, step, y_true, pred, ...` with multiple series, and `estimator_id, fold, step, y_true, pred, ...` in `backtesting_stats` with several estimators. `backtesting_foundation` with `quantiles` returns `pred` followed by one `q_<level>` column per requested level, in the requested order, and with `interval` (a float such as `0.8`, or two quantiles; not together with `quantiles`) returns `pred, lower_bound, upper_bound`, the bounds of `predict_interval`. The metrics are computed with `pred`, so they are the same in both cases and without them. The dates without an observed value (missing values of `y` in the test set) stay in the predictions with `y_true` NaN and are left out of the metrics, with one series and with several; in the multi-series backtesting, every prediction column is NaN at those dates too. A predicted date that is not in the series (the frequency does not describe how the index advances, for example with a time zone and a daylight saving time change) gets NaN in `step` and `y_true` and a `MissingValuesWarning`, and is left out of the metrics. With overlapping folds (`fold_stride < steps`) every prediction is kept, so a date can appear several times with different `step`. The last column of `metric` is `n_evaluated`: the points used for the metrics (true value and prediction not missing, each date once with the prediction of its last fold), per level in multi-series and the sum in the aggregated rows; `weighted_average` is weighted by it, except in `mean_absolute_scaled_error` and `root_mean_squared_scaled_error`, which leave out the points whose scale is zero or missing (with a warning) and are weighted by the rest. Metric names must be unique (they are the columns of `metric`; `create_mean_pinball_loss(alpha)` is named `mean_pinball_loss_q_{alpha}`) and cannot be `n_evaluated`.
 
 ```python
 # Error and coverage by step of the horizon (group by ['level', 'step'] with multiple series)
@@ -359,7 +359,7 @@ predictions.assign(
 ).groupby('step')[['absolute_error', 'covered']].mean()
 ```
 
-When the predictions define one interval, the backtesting functions add two columns to `metric`, after the requested metrics: `coverage` (share of true values inside the interval) and `interval_width` (mean width of the interval, in the units of the series). One interval means a float `interval` such as `0.8`, or two quantiles, optionally with the median: `interval=[0.1, 0.9]` or `[0.1, 0.5, 0.9]`, and the same in `quantiles` of `backtesting_foundation`. Compare `coverage` with the nominal level (0.8 for `[0.1, 0.9]`) and read it together with `interval_width`: a wide interval covers more. Multi-series backtesting reports them per level and in the aggregated rows, and `backtesting_stats` per estimator (also with `alpha`). With other quantiles (for example `[0.05, 0.1, 0.9, 0.95]`), `interval='bootstrapping'` or a distribution, they are not added; use CRPS or the pinball loss instead. A custom metric cannot be named `coverage` or `interval_width` when they are added.
+When the predictions define one interval, the backtesting functions add two columns to `metric`, after the requested metrics: `coverage` (share of true values inside the interval) and `interval_width` (mean width of the interval, in the units of the series). One interval means a float `interval` such as `0.8`, or two quantiles, optionally with the median: `interval=[0.1, 0.9]` or `[0.1, 0.5, 0.9]` (in `backtesting_foundation`, `interval` has exactly two quantiles, and `quantiles` accepts both forms). Compare `coverage` with the nominal level (0.8 for `[0.1, 0.9]`) and read it together with `interval_width`: a wide interval covers more. Multi-series backtesting reports them per level and in the aggregated rows, and `backtesting_stats` per estimator (also with `alpha`). With other quantiles (for example `[0.05, 0.1, 0.9, 0.95]`), `interval='bootstrapping'` or a distribution, they are not added; use CRPS or the pinball loss instead. A custom metric cannot be named `coverage` or `interval_width` when they are added.
 
 ## Cross-Validation Strategies
 
@@ -2957,7 +2957,7 @@ predictions = forecaster.predict_quantiles(
 
 The levels that can be requested depend on the adapter (column "Quantiles" in [Choosing a Model](#choosing-a-model)): `any` level in `(0, 1)`; `deciles`, a subset of `[0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]`; `0.01 grid`, any level on a 0.01 grid in `[0.01, 0.99]` (e.g. `0.05`, `0.37`); or `21 levels`: `0.01`, `0.05`, every multiple of `0.05` up to `0.95`, and `0.99`. Any other level raises a `ValueError`.
 
-`pred` of `predict_interval` (and of `backtesting_foundation` with `quantiles`) is the
+`pred` of `predict_interval` (and of `backtesting_foundation`) is the
 point forecast of `predict`: the median, except for the adapters with `point_estimate`
 (TabICL and Nori, mean by default; TabPFN-TS, median by default). The mean can fall
 outside the interval of a skewed distribution.
@@ -3010,7 +3010,7 @@ list_adapters(as_frame=True)  # DataFrame, one row per adapter; default: list of
 
 ## Backtesting
 
-Use the dedicated `backtesting_foundation` function — it is the only backtester that accepts a `ForecasterFoundation`. Internally `cv` is deep-copied and forced to `refit=True`, `fixed_train_size=False`, so the context window expands with each fold up to `context_length`; no weights are ever trained. Probabilistic output is requested via `quantiles`, not `interval`.
+Use the dedicated `backtesting_foundation` function — it is the only backtester that accepts a `ForecasterFoundation`. Internally `cv` is deep-copied and forced to `refit=True`, `fixed_train_size=False`, so the context window expands with each fold up to `context_length`; no weights are ever trained. For probabilistic output, pass `interval` (a float or two quantiles; adds `lower_bound`, `upper_bound`) or `quantiles` (one column per level), not both.
 
 ```python
 from skforecast.model_selection import backtesting_foundation, TimeSeriesFold
@@ -3040,8 +3040,8 @@ same data. `backtesting_foundation` then warns that those arguments do not apply
 pass `suppress_warnings=True`.
 
 The metrics (and `n_evaluated`) use `pred`, the point forecast of `predict`, so they
-are the same with or without `quantiles`; the 0.5 quantile is not added when it is not
-requested. With two quantiles, optionally
+are the same with or without `interval` or `quantiles`; the 0.5 quantile is not added
+when it is not requested. With `interval`, or with two quantiles, optionally
 with the median (`[0.1, 0.9]` or `[0.1, 0.5, 0.9]`), `metric` also reports the
 empirical `coverage` of the interval they define and its mean width
 (`interval_width`). With other quantiles they are not added.
@@ -4114,7 +4114,7 @@ interval. **Target: match the nominal level** (e.g., 90% interval should have ~9
 Backtesting functions add `coverage` and `interval_width` (mean width of the
 interval, in the units of the series) to `metric` when the predictions define
 one interval: a float `interval`, or two quantiles optionally with the median
-(`interval` or, in `backtesting_foundation`, `quantiles`). There is no need to
+(`interval`, or `quantiles` in `backtesting_foundation`). There is no need to
 pass them in `metric`. Use
 `calculate_coverage` for predictions made outside backtesting:
 
@@ -5751,7 +5751,7 @@ When `interval` defines one interval (a float, or two quantiles optionally with
 the median, such as `[0.1, 0.5, 0.9]`), `metric` also reports its empirical
 `coverage` and its mean width (`interval_width`, in the units of the series),
 per level and aggregated in multi-series backtesting. `backtesting_foundation`
-does the same with `quantiles`. A coverage
+does the same with `interval` (a float or two quantiles) or `quantiles`. A coverage
 well below the nominal level (0.8 for `[0.1, 0.9]`) is common with in-sample
 residuals and complex estimators: switch to out-of-sample residuals (see below).
 
@@ -5981,6 +5981,7 @@ forecaster.predict_interval(
 | `backtesting_forecaster` | `'bootstrapping'` | ✓ | — |
 | `backtesting_forecaster_multiseries` | `'conformal'` | ✓ | — |
 | `backtesting_stats` | N/A | — | ✓ |
+| `backtesting_foundation` | N/A (quantiles of the model) | — | — |
 
 ## Prerequisites for Bootstrapping
 
@@ -8551,6 +8552,7 @@ backtesting_foundation(
     add_aggregated_metric=True,         # bool
     exog=None,                          # pd.Series | pd.DataFrame | dict | None
     quantiles=None,                     # list | tuple | None, native model quantiles, after 'pred'
+    interval=None,                      # float | list | tuple | None, 'lower_bound' and 'upper_bound' after 'pred', not with quantiles
     verbose=False,                      # bool
     show_progress=True,                 # bool
     suppress_warnings=False             # bool

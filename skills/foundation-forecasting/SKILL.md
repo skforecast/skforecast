@@ -174,7 +174,7 @@ predictions = forecaster.predict_quantiles(
 
 The levels that can be requested depend on the adapter (column "Quantiles" in [Choosing a Model](#choosing-a-model)): `any` level in `(0, 1)`; `deciles`, a subset of `[0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]`; `0.01 grid`, any level on a 0.01 grid in `[0.01, 0.99]` (e.g. `0.05`, `0.37`); or `21 levels`: `0.01`, `0.05`, every multiple of `0.05` up to `0.95`, and `0.99`. Any other level raises a `ValueError`.
 
-`pred` of `predict_interval` (and of `backtesting_foundation` with `quantiles`) is the
+`pred` of `predict_interval` (and of `backtesting_foundation`) is the
 point forecast of `predict`: the median, except for the adapters with `point_estimate`
 (TabICL and Nori, mean by default; TabPFN-TS, median by default). The mean can fall
 outside the interval of a skewed distribution.
@@ -227,7 +227,7 @@ list_adapters(as_frame=True)  # DataFrame, one row per adapter; default: list of
 
 ## Backtesting
 
-Use the dedicated `backtesting_foundation` function — it is the only backtester that accepts a `ForecasterFoundation`. Internally `cv` is deep-copied and forced to `refit=True`, `fixed_train_size=False`, so the context window expands with each fold up to `context_length`; no weights are ever trained. Probabilistic output is requested via `quantiles`, not `interval`.
+Use the dedicated `backtesting_foundation` function — it is the only backtester that accepts a `ForecasterFoundation`. Internally `cv` is deep-copied and forced to `refit=True`, `fixed_train_size=False`, so the context window expands with each fold up to `context_length`; no weights are ever trained. For probabilistic output, pass `interval` (a float or two quantiles; adds `lower_bound`, `upper_bound`) or `quantiles` (one column per level), not both.
 
 ```python
 from skforecast.model_selection import backtesting_foundation, TimeSeriesFold
@@ -257,8 +257,8 @@ same data. `backtesting_foundation` then warns that those arguments do not apply
 pass `suppress_warnings=True`.
 
 The metrics (and `n_evaluated`) use `pred`, the point forecast of `predict`, so they
-are the same with or without `quantiles`; the 0.5 quantile is not added when it is not
-requested. With two quantiles, optionally
+are the same with or without `interval` or `quantiles`; the 0.5 quantile is not added
+when it is not requested. With `interval`, or with two quantiles, optionally
 with the median (`[0.1, 0.9]` or `[0.1, 0.5, 0.9]`), `metric` also reports the
 empirical `coverage` of the interval they define and its mean width
 (`interval_width`). With other quantiles they are not added.

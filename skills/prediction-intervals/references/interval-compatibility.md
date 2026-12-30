@@ -106,6 +106,7 @@ forecaster.predict_interval(
 | `backtesting_forecaster` | `'bootstrapping'` | ✓ | — |
 | `backtesting_forecaster_multiseries` | `'conformal'` | ✓ | — |
 | `backtesting_stats` | N/A | — | ✓ |
+| `backtesting_foundation` | N/A (quantiles of the model) | — | — |
 
 ## Prerequisites for Bootstrapping
 

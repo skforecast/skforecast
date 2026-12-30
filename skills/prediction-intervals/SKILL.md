@@ -182,7 +182,7 @@ When `interval` defines one interval (a float, or two quantiles optionally with
 the median, such as `[0.1, 0.5, 0.9]`), `metric` also reports its empirical
 `coverage` and its mean width (`interval_width`, in the units of the series),
 per level and aggregated in multi-series backtesting. `backtesting_foundation`
-does the same with `quantiles`. A coverage
+does the same with `interval` (a float or two quantiles) or `quantiles`. A coverage
 well below the nominal level (0.8 for `[0.1, 0.9]`) is common with in-sample
 residuals and complex estimators: switch to out-of-sample residuals (see below).
 
