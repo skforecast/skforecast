@@ -36,7 +36,7 @@ Evidencia: `evidence/nori/pypi_info.log`, `evidence/nori/verification/pypi_info.
 
 | Repo | sha | Creado / modificado | Tamaño | Licencia, gated | Notas |
 |---|---|---|---|---|---|
-| `Synthefy/Nori` | 1aca005 | 2026-05-24 / 2026-08-24 | 48.2 MB | apache-2.0, no | 6M (5868069 parámetros), `regression_head` `999-quantile pinball`; checkpoint por defecto del adaptador (`default_model_id`) |
+| `Synthefy/Nori` | 1aca005 | 2026-05-24 / 2026-08-24 | 48.2 MB | apache-2.0, no | 6M (5868069 parámetros), `regression_head` `999-quantile pinball`; modelo que representa al adaptador (`representative_model_id`) |
 | `Synthefy/Nori-30M` | 63c9f7f | 2026-07-13 / 2026-08-24 | 117.9 MB | apache-2.0, no | 29206833 parámetros, cabeza pinball; no descargado, solo enrutado y licencia |
 | `Synthefy/Nori-100M` | 467ae97 | 2026-08-18 / 2026-08-24 | 395.6 MB | apache-2.0, no | 98304698 parámetros, cabeza pinball; no descargado, solo enrutado y licencia |
 | `Synthefy/Nori-1-5` | 79afc5a | 2026-10-20 / 2026-10-20 | 83.2 MB | apache-2.0, no | nuevo; 20757832 parámetros, "Model v3: two-phase encoder", cabeza pinball, `min_synthefy_nori_version` 0.22.0 |
@@ -240,9 +240,9 @@ Si aparece un checkpoint nuevo bajo `Synthefy/Nori*`: leer su `config.json` (`mo
 
 ### NORI-P10. Checkpoint por defecto (se decide con medidas en el PR de D27)
 
-- **Qué** (solo si D28 = (b)): `default_model_id = "Synthefy/Nori-1-5"` en `NoriAdapter`.
+- **Qué** (solo si D28 = (b)): `representative_model_id = "Synthefy/Nori-1-5"` en `NoriAdapter`.
 - **Por qué**: el README upstream usa `nori-1-5` en todos sus ejemplos y `hf.py` v0.23.0 define `DEFAULT_DOWNLOAD_MODEL_NAME = "nori-1-5"` (CLI de descarga) [verificado en código]; relacionado con NORI-F4 y NORI-F17.
-- **Riesgo**: con (b) cambian las salidas de la guía y de las herramientas que usan `default_model_id`, y exige D24 (a) o (c).
+- **Riesgo**: con (b) cambian las salidas de la guía y de las herramientas que usan `representative_model_id`, y exige D24 (a) o (c).
 - **Rompe compatibilidad**: no en la API; sí en las salidas por defecto.
 - **Decisión**: D28; la recomendación es (a), mantener `Synthefy/Nori` 6M (el más pequeño y el que usan CI y docs), así que no entra en este PR.
 
@@ -355,7 +355,7 @@ uv pip install --python ~/.venvs/fm-review-nori-old/bin/python --torch-backend c
 | D25 | Categóricas nativas de Nori (NORI-P6) | (a) adoptar DataFrame con dtypes; (b) mantener solo numéricas | (a) con baja prioridad: con numéricas la salida no cambia (0.0) y solo se amplía lo que hoy falla; cuidar cardinalidad máxima y dtypes en `predict` | Con (a), NORI-P6 entra (aquí o en un PR posterior) y cambian `supports_categorical_covariates`, docs y skill; con (b), fuera de alcance | tomada el 2026-12-27: pospuesta a un PR propio, fila FOUND-nori-categoricals. Medido ese día (12 ventanas de bicis): `category`, texto y códigos numéricos dan el mismo error (39,6; 49,6 sin la covariable) |
 | D26 | Cobertura CI de Nori-1-5 (NORI-P7) | (a) segunda entrada; (b) sustituir la actual; (c) nada | (a) | Se implementa en `10_docs_ci.md`; aquí solo se fija el `backend_package` común | tomada el 2026-12-27: (a), con el mismo mínimo que `NoriAdapter` |
 | D27 | Featurización de Nori (NORI-P9) | (a) delegar en `NoriTSForecaster`; (b) mantener la propia | (b) | Con (b), nada en este PR; con (a), PR aparte con rotura de API | tomada el 2026-12-27: el paquete prepara las fechas y el adaptador sigue llamando a `NoriRegressor`; PR propio, fila FOUND-nori-package-features (ver la nota de NORI-P9) |
-| D28 | Checkpoint por defecto de Nori (NORI-P10) | (a) mantener Synthefy/Nori 6M; (b) Nori-1-5 (cambia salidas y exige D24) | (a) | Con (a), nada; con (b), cambia `default_model_id` y las salidas de docs y herramientas | tomada el 2026-12-27: medir los dos en el PR de D27 y pasar a `Synthefy/Nori-1-5` si no sale peor (ver la nota de NORI-P9) |
+| D28 | Checkpoint por defecto de Nori (NORI-P10) | (a) mantener Synthefy/Nori 6M; (b) Nori-1-5 (cambia salidas y exige D24) | (a) | Con (a), nada; con (b), cambia `representative_model_id` y las salidas de docs y herramientas | tomada el 2026-12-27: medir los dos en el PR de D27 y pasar a `Synthefy/Nori-1-5` si no sale peor (ver la nota de NORI-P9) |
 
 Decisiones de otros planes que afectan a este: D-REG (NORI-P1) y D-VER (opción (c) de D24), en `02_common.md`; D11 (contexto todo NaN), que decide si el ValueError de NORI-P2 queda solo como defensa para llamadas directas; D-Q (niveles de cuantil a float), sin efecto en la lógica de Nori.
 

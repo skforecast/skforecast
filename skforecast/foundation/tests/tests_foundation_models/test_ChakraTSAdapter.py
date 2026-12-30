@@ -63,7 +63,7 @@ def test_ChakraTSAdapter_init_default_params():
     assert ChakraTSAdapter.weights_repo_id is None
     assert ChakraTSAdapter.weights_in_hf_cache is True
     assert ChakraTSAdapter.backend_package == "yhatmodels>=0.1.4"
-    assert ChakraTSAdapter.default_model_id == "yhatlabs/ChakraTS-OS-10M"
+    assert ChakraTSAdapter.representative_model_id == "yhatlabs/ChakraTS-OS-10M"
 
 
 @pytest.mark.parametrize(

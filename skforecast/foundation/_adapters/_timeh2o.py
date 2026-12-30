@@ -15,6 +15,7 @@ from .._adapter_base import _AdapterBase
 from .._utils import (
     _validate_positive_int,
     _validate_model_id_prefix,
+    _validate_reserved_kwargs,
     _resolve_torch_device,
     _apply_set_params,
     _warn_if_non_commercial,
@@ -139,7 +140,7 @@ class TimeH2OAdapter(_AdapterBase):
         cache, under `weights_repo_id`.
     backend_package : str
         Package that provides the backend, as passed to `pip install`.
-    default_model_id : str
+    representative_model_id : str
         Model ID that represents this adapter in `list_adapters` and in the
         tools that need a concrete checkpoint. It is not a default value:
         `FoundationModel` always requires `model_id`.
@@ -222,10 +223,16 @@ class TimeH2OAdapter(_AdapterBase):
     weights_repo_id: str | None = None
     weights_in_hf_cache: bool = True
     backend_package: str = "h2ofm>=0.43"
-    default_model_id: str = "h2oai/timeh2o-v1"
+    representative_model_id: str = "h2oai/timeh2o-v1"
     model_path_sources: tuple[str, ...] = ("directory", "hub")
 
     _model_id_prefix: str = "h2oai/timeh2o"
+    # NOTE: `contexts`, `horizon`, `future_covariates` and `quantile_levels` are
+    # built internally from `context`, `context_exog`, `exog`, `steps` and
+    # `quantiles`, so passing them explicitly would collide with the internal
+    # `forecast_many` call. `past_covariates` is reserved because the adapter
+    # does not support past-only covariates, and `context_length` because the
+    # context is already trimmed to the adapter's `context_length`.
     _reserved_predict_kwargs: frozenset[str] = frozenset({
         "contexts", "horizon", "past_covariates", "future_covariates",
         "quantile_levels", "context_length",
@@ -278,7 +285,12 @@ class TimeH2OAdapter(_AdapterBase):
         _validate_positive_int("context_length", context_length)
         _validate_positive_int("batch_size", batch_size)
         predict_kwargs = predict_kwargs or {}
-        self._validate_predict_kwargs(predict_kwargs)
+        _validate_reserved_kwargs(
+            "predict_kwargs",
+            predict_kwargs,
+            self._reserved_predict_kwargs,
+            type(self).__name__,
+        )
 
         self.model_id       = model_id
         self._set_model(model)
@@ -289,38 +301,6 @@ class TimeH2OAdapter(_AdapterBase):
         self.batch_size     = batch_size
         self.predict_kwargs = predict_kwargs
         self.is_fitted      = False
-
-    @classmethod
-    def _validate_predict_kwargs(cls, predict_kwargs: dict[str, Any]) -> None:
-        """
-        Reject `predict_kwargs` keys that the adapter manages itself.
-
-        Parameters
-        ----------
-        predict_kwargs : dict
-            Candidate `predict_kwargs` value.
-
-        Returns
-        -------
-        None
-
-        Notes
-        -----
-        A `ValueError` naming the offending keys is raised if any key in
-        `_reserved_predict_kwargs` is present. They are built internally
-        from `context`, `context_exog`, `exog`, `steps` and `quantiles`, so
-        passing them explicitly would collide with the internal
-        `forecast_many` call. `context_length` is reserved because the
-        context is already trimmed to the adapter's `context_length`.
-
-        """
-
-        reserved = cls._reserved_predict_kwargs & set(predict_kwargs)
-        if reserved:
-            raise ValueError(
-                f"`predict_kwargs` cannot include {sorted(reserved)}. These "
-                f"arguments are managed internally by {cls.__name__}."
-            )
 
     def get_params(self) -> dict:
         """
@@ -380,7 +360,12 @@ class TimeH2OAdapter(_AdapterBase):
                 candidate_params["predict_kwargs"] = (
                     candidate_params["predict_kwargs"] or {}
                 )
-                self._validate_predict_kwargs(candidate_params["predict_kwargs"])
+                _validate_reserved_kwargs(
+                    "predict_kwargs",
+                    candidate_params["predict_kwargs"],
+                    self._reserved_predict_kwargs,
+                    type(self).__name__,
+                )
             return candidate_params
 
         return _apply_set_params(

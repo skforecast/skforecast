@@ -17,9 +17,9 @@ The main changes in this release are:
 
 ??? warning "Before upgrading"
 
-    Some environments need to be updated (see **Changed**):
+    Some environments and code need to be updated (see **Changed**):
 
-    + Foundation models: ChakraTS needs `pip install -U "yhatmodels>=0.1.4"`.
+    + Foundation models: ChakraTS needs `pip install -U "yhatmodels>=0.1.4"`, and <code>[list_adapters]</code> and <code>[get_model_info]</code> no longer return `default_model_id`: use the `model_id` that <code>[list_adapters]</code> returns for each adapter.
 
 
 **Added**
@@ -29,12 +29,16 @@ The main changes in this release are:
 
 + <code>[ChakraTSAdapter]</code> requires `yhatmodels>=0.1.4`, which downloads the weights without a yhatlabs.com account: the first download names the license, which is still non-commercial. With an older version the adapter raises an `ImportError`; upgrade with `pip install -U "yhatmodels>=0.1.4"`. `requires_provider_auth` is now `False` in <code>[get_model_info]</code> and <code>[list_adapters]</code>. Thanks to [shubham-forum](https://github.com/shubham-forum) for this contribution. ([#1632](https://github.com/skforecast/skforecast/issues/1632), [#1637](https://github.com/skforecast/skforecast/pull/1637), [#1641](https://github.com/skforecast/skforecast/pull/1641))
 
++ Removed `default_model_id` from the output of <code>[list_adapters]</code> and <code>[get_model_info]</code>: it was not a default value. Use the `model_id` that <code>[list_adapters]</code> returns for each adapter, which has the same value and also works with previous versions. The class attribute of the adapters is renamed to `representative_model_id`. ([#1648](https://github.com/skforecast/skforecast/pull/1648))
+
 
 **Fixed**
 
 + Fixed the error raised by <code>[ForecasterRecursiveMultiSeries]</code>, <code>[ForecasterFoundation]</code> and the multi-series backtesting and search functions when `series` is a long-format DataFrame whose MultiIndex has no frequency in the dates level (for example, one created with `set_index`): it described a dictionary. It now names the series and shows how to set the frequency in the level or convert the data with <code>[reshape_series_long_to_dict]</code>. [User guide](../user_guides/independent-multi-time-series-forecasting.ipynb#input-data) ([#1642](https://github.com/skforecast/skforecast/pull/1642))
 
 + Fixed the `weighted_average` of <code>[mean_absolute_scaled_error]</code> and <code>[root_mean_squared_scaled_error]</code> in the multi-series backtesting and search functions: it was NaN when a series was constant before the forecast origins (for example, without sales), and every trial of a Bayesian search failed. Each series is now weighted by the points that enter the metric, so the value also changes when only some points of a series are left out with a warning. [User guide](../user_guides/metrics.ipynb#metrics-for-multiple-time-series-forecasting) ([#1645](https://github.com/skforecast/skforecast/pull/1645))
+
++ Fixed wrong values, most of them without a warning, in <code>[symmetric_mean_absolute_percentage_error]</code>, <code>[mean_absolute_scaled_error]</code>, <code>[root_mean_squared_scaled_error]</code>, <code>[crps_from_quantiles]</code> and <code>[crps_from_predictions]</code> when the data has an integer dtype, mainly an unsigned or a small one (for example, a negative SMAPE with `int16`). With SMAPE and <code>[ForecasterEquivalentDate]</code>, it also affected backtesting and <code>[grid_search_equivalent_date]</code>, which could select a different configuration. Thanks to [Sion-cmd](https://github.com/Sion-cmd) for this contribution. ([#1640](https://github.com/skforecast/skforecast/issues/1640), [#1644](https://github.com/skforecast/skforecast/pull/1644), [#1649](https://github.com/skforecast/skforecast/pull/1649))
 
 
 ## 0.28.0 <small>Dec 17, 2026</small> { id="0.28.0" }

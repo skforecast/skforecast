@@ -91,4 +91,53 @@ def test_mean_absolute_scaled_error_pandas_series_input():
     expected_mase = np.mean(np.abs(y_true - y_pred)) / np.mean(np.abs(np.diff(y_train)))
 
     assert np.isclose(mean_absolute_scaled_error(y_true_series, y_pred_series, y_train_series), expected_mase)
-    
+
+
+@pytest.mark.parametrize(
+    "container", [np.array, pd.Series], ids=lambda x: f"container: {x.__name__}"
+)
+@pytest.mark.parametrize(
+    "y_train_as_list", [False, True], ids=lambda x: f"y_train_as_list: {x}"
+)
+def test_mean_absolute_scaled_error_output_when_integer_y_train(
+    y_train_as_list, container
+):
+    """
+    Test the output with float predictions and an integer `y_train` whose
+    differences do not fit in its dtype. As a list, the two series share an
+    observation to keep the same differences.
+    """
+    y_true = container([102, 98], dtype="uint16")
+    y_pred = container([100.0, 101.0])
+    y_train = container([100, 110, 95, 105], dtype="uint16")
+    if y_train_as_list:
+        y_train = [y_train[:2], y_train[1:]]
+
+    result = mean_absolute_scaled_error(y_true, y_pred, y_train)
+
+    assert np.isclose(result, 0.2142857142857143)
+
+
+def test_mean_absolute_scaled_error_output_when_integer_predictions():
+    """
+    Test the output when `y_true` and `y_pred` are integers and their
+    difference does not fit in their dtype.
+    """
+    y_true = np.array([1], dtype="uint8")
+    y_pred = np.array([2], dtype="uint8")
+    y_train = np.array([0.0, 1.0])
+
+    result = mean_absolute_scaled_error(y_true, y_pred, y_train)
+
+    assert np.isclose(result, 1.0)
+
+
+def test_mean_absolute_scaled_error_aligns_series_by_index():
+    """
+    Test that two pandas Series are compared by index, not by position.
+    """
+    y_true = pd.Series([1, 3], index=["a", "b"])
+    y_pred = pd.Series([3, 1], index=["b", "a"])
+    y_train = pd.Series([1, 2, 4])
+
+    assert mean_absolute_scaled_error(y_true, y_pred, y_train) == 0.0

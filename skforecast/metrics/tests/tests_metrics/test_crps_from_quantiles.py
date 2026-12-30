@@ -185,3 +185,27 @@ def test_crps_from_quantiles_accepts_numpy_scalar_y_true(y_true):
     expected = crps_from_quantiles(y_true.item(), pred_quantiles, quantile_levels)
 
     np.testing.assert_almost_equal(result, expected)
+
+
+@pytest.mark.parametrize(
+    "dtype, y_true, pred_quantiles, expected",
+    [
+        ("uint8", 30, [10, 20, 40], 5.0939976012048085),
+        ("uint8", np.uint8(30), [10, 20, 40], 5.0939976012048085),
+        ("int8", -100, [50, 100, 120], 177.23333528322516),
+    ],
+    ids=lambda x: f"{x!r}",
+)
+def test_crps_from_quantiles_output_when_integer_dtype(
+    dtype, y_true, pred_quantiles, expected
+):
+    """
+    Test the output when the predicted quantiles are integers and their
+    difference with `y_true` does not fit in their dtype.
+    """
+    pred_quantiles = np.array(pred_quantiles, dtype=dtype)
+    quantile_levels = np.array([0.1, 0.5, 0.9])
+
+    result = crps_from_quantiles(y_true, pred_quantiles, quantile_levels)
+
+    np.testing.assert_almost_equal(result, expected)

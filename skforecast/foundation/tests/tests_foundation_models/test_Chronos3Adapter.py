@@ -57,7 +57,7 @@ def test_Chronos3Adapter_class_attributes():
         "weights_repo_id": None,
         "weights_in_hf_cache": True,
         "backend_package": "chronos-forecasting>=3.0",
-        "default_model_id": "amazon/chronos-3-small",
+        "representative_model_id": "amazon/chronos-3-small",
         "model_path_sources": ("directory", "hub"),
     }
 

@@ -23,6 +23,7 @@ from skforecast.foundation._utils import (
     _get_model_license,
     _MODEL_LICENSES,
     _validate_model_id_prefix,
+    _validate_reserved_kwargs,
     _validate_supported_quantiles,
     _match_quantile_indices,
     _left_pad_context,
@@ -360,6 +361,46 @@ def test_validate_model_id_prefix_ValueError_when_prefix_does_not_match(model_id
     )
     with pytest.raises(ValueError, match=err_msg):
         _validate_model_id_prefix(model_id, "google/timesfm-2.5", "TimesFM25Adapter")
+
+
+# ===========================================================================
+# _validate_reserved_kwargs
+# ===========================================================================
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [{}, {"batch_size": 8, "Horizon": 5}],
+    ids=["empty", "not_reserved"],
+)
+def test_validate_reserved_kwargs_no_error_when_no_reserved_keys(kwargs):
+    """
+    Test that _validate_reserved_kwargs returns None when the kwargs are empty
+    or none of their keys is reserved.
+    """
+    assert _validate_reserved_kwargs(
+        "predict_kwargs", kwargs, frozenset({"horizon", "contexts"}), "FakeAdapter"
+    ) is None
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["predict_kwargs", "model_kwargs"],
+    ids=lambda name: f"name: {name}",
+)
+def test_validate_reserved_kwargs_ValueError_when_reserved_keys(name):
+    """
+    Test that _validate_reserved_kwargs raises ValueError naming the parameter,
+    the adapter and only the reserved keys, sorted alphabetically.
+    """
+    kwargs = {"horizon": 5, "batch_size": 8, "contexts": None}
+    err_msg = re.escape(
+        f"`{name}` cannot include ['contexts', 'horizon']. These arguments are "
+        f"managed internally by FakeAdapter."
+    )
+    with pytest.raises(ValueError, match=err_msg):
+        _validate_reserved_kwargs(
+            name, kwargs, frozenset({"horizon", "contexts", "ts_ids"}), "FakeAdapter"
+        )
 
 
 # ===========================================================================

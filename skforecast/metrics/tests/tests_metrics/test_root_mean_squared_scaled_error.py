@@ -92,3 +92,53 @@ def test_pandas_series_input():
     expected_rmsse = np.sqrt(np.mean((y_true - y_pred) ** 2)) / np.sqrt(np.mean(np.diff(y_train) ** 2))
     
     assert np.isclose(root_mean_squared_scaled_error(y_true_series, y_pred_series, y_train_series), expected_rmsse)
+
+
+@pytest.mark.parametrize(
+    "container", [np.array, pd.Series], ids=lambda x: f"container: {x.__name__}"
+)
+@pytest.mark.parametrize(
+    "y_train_as_list", [False, True], ids=lambda x: f"y_train_as_list: {x}"
+)
+def test_root_mean_squared_scaled_error_output_when_integer_y_train(
+    y_train_as_list, container
+):
+    """
+    Test the output with float predictions and an integer `y_train` whose
+    differences, or their squares, do not fit in its dtype. As a list, the
+    two series share an observation to keep the same differences.
+    """
+    y_true = container([210_000, 240_000], dtype="int32")
+    y_pred = container([220_000.0, 230_000.0])
+    y_train = container([200_000, 260_000, 190_000, 250_000], dtype="int32")
+    if y_train_as_list:
+        y_train = [y_train[:2], y_train[1:]]
+
+    result = root_mean_squared_scaled_error(y_true, y_pred, y_train)
+
+    assert np.isclose(result, 0.15745916432444337)
+
+
+def test_root_mean_squared_scaled_error_output_when_integer_predictions():
+    """
+    Test the output when `y_true` and `y_pred` are integers and their
+    difference does not fit in their dtype.
+    """
+    y_true = np.array([100], dtype="int8")
+    y_pred = np.array([-100], dtype="int8")
+    y_train = np.array([0.0, 1.0])
+
+    result = root_mean_squared_scaled_error(y_true, y_pred, y_train)
+
+    assert np.isclose(result, 200.0)
+
+
+def test_root_mean_squared_scaled_error_aligns_series_by_index():
+    """
+    Test that two pandas Series are compared by index, not by position.
+    """
+    y_true = pd.Series([1, 3], index=["a", "b"])
+    y_pred = pd.Series([3, 1], index=["b", "a"])
+    y_train = pd.Series([1, 2, 4])
+
+    assert root_mean_squared_scaled_error(y_true, y_pred, y_train) == 0.0

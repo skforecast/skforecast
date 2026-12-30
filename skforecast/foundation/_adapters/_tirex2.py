@@ -13,6 +13,7 @@ from .._adapter_base import _AdapterBase
 from .._utils import (
     _validate_positive_int,
     _validate_model_id_prefix,
+    _validate_reserved_kwargs,
     _validate_supported_quantiles,
     _resolve_torch_device,
     _apply_set_params,
@@ -126,7 +127,7 @@ class TiRex2Adapter(_AdapterBase):
         Whether the downloaded weights are stored in the Hugging Face Hub cache.
     backend_package : str
         Package that provides the backend, as passed to `pip install`.
-    default_model_id : str
+    representative_model_id : str
         Model ID that represents this adapter in `list_adapters` and in the
         tools that need a concrete checkpoint. It is not a default value:
         `FoundationModel` always requires `model_id`.
@@ -180,9 +181,13 @@ class TiRex2Adapter(_AdapterBase):
     weights_repo_id: str | None = None
     weights_in_hf_cache: bool = True
     backend_package: str = "tirex-2"
-    default_model_id: str = "NX-AI/TiRex-2"
+    representative_model_id: str = "NX-AI/TiRex-2"
     model_path_sources: tuple[str, ...] = ("directory", "hub")
     _model_id_prefix: str = "NX-AI/TiRex-2"
+    # NOTE: The adapter passes `timeseries`, `prediction_length` and
+    # `output_type` itself, so passing them explicitly would collide with the
+    # internal `forecast` call. `yield_per_batch` and `return_inference_time`
+    # change what `forecast` returns.
     _reserved_predict_kwargs: frozenset[str] = frozenset({
         "timeseries",
         "prediction_length",
@@ -230,7 +235,12 @@ class TiRex2Adapter(_AdapterBase):
         _validate_model_id_prefix(model_id, self._model_id_prefix, type(self).__name__)
         _validate_positive_int("context_length", context_length)
         predict_kwargs = predict_kwargs or {}
-        self._validate_predict_kwargs(predict_kwargs)
+        _validate_reserved_kwargs(
+            "predict_kwargs",
+            predict_kwargs,
+            self._reserved_predict_kwargs,
+            type(self).__name__,
+        )
         self.model_id       = model_id
         self._set_model(model)
         self.context_length = context_length
@@ -291,7 +301,12 @@ class TiRex2Adapter(_AdapterBase):
                 candidate_params["predict_kwargs"] = (
                     candidate_params["predict_kwargs"] or {}
                 )
-                self._validate_predict_kwargs(candidate_params["predict_kwargs"])
+                _validate_reserved_kwargs(
+                    "predict_kwargs",
+                    candidate_params["predict_kwargs"],
+                    self._reserved_predict_kwargs,
+                    type(self).__name__,
+                )
             return candidate_params
 
         return _apply_set_params(
@@ -300,31 +315,6 @@ class TiRex2Adapter(_AdapterBase):
             validate=validate,
             resets=(({"model_id", "device"}, lambda: setattr(self, "_model", None)),),
         )
-
-    @classmethod
-    def _validate_predict_kwargs(cls, predict_kwargs: dict[str, Any]) -> None:
-        """
-        Reject `predict_kwargs` keys that the adapter owns, since forwarding
-        them would override the arguments built from `steps` and the
-        pre-processed inputs.
-
-        Parameters
-        ----------
-        predict_kwargs : dict
-            Extra keyword arguments to forward to the backend `forecast` call.
-
-        Returns
-        -------
-        None
-
-        """
-
-        reserved = cls._reserved_predict_kwargs & set(predict_kwargs)
-        if reserved:
-            raise ValueError(
-                "TiRex2Adapter predict_kwargs cannot include adapter-managed "
-                f"arguments: {sorted(reserved)}."
-            )
 
     def fit(
         self,
