@@ -89,16 +89,18 @@ def test_predict_output_when_single_series(model):
     assert np.isfinite(predictions["pred"].to_numpy(dtype=float)).all()
 
 
-def test_predict_interval_output_when_single_series(model):
+@pytest.mark.parametrize("interval", [[0.1, 0.9], 0.8], ids=["list", "float"])
+def test_predict_interval_output_when_single_series(model, interval):
     """
     Test the shape, index and values of predict_interval with a single
     series, that the bounds are ordered, and that `pred` is the point
     forecast of predict, obtained with the bounds as the adapter declares in
-    `point_forecast_source`.
+    `point_forecast_source`. The interval is passed as two quantiles and as
+    a float coverage, whose levels are calculated.
     """
     forecaster = ForecasterFoundation(estimator=model)
     forecaster.fit(series=series["series_1"])
-    predictions = forecaster.predict_interval(steps=STEPS, interval=[0.1, 0.9])
+    predictions = forecaster.predict_interval(steps=STEPS, interval=interval)
     point_predictions = forecaster.predict(steps=STEPS)
 
     assert predictions.columns.tolist() == [

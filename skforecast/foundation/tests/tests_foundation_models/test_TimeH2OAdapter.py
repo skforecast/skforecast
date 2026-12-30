@@ -1090,8 +1090,7 @@ def test_TimeH2OAdapter_load_model_noop_when_already_set():
 def test_ForecasterFoundation_TimeH2O_predict_interval_any_level(interval, expected):
     """
     Test predict_interval with any level, also when it comes from a float
-    coverage (0.9 gives 0.04999999999999999 and 0.98 gives
-    0.010000000000000009), since TimeH2O has no fixed quantile grid.
+    coverage, since TimeH2O has no fixed quantile grid.
     """
     forecaster = ForecasterFoundation(
         estimator=FoundationModel(model_id="h2oai/timeh2o-v1")

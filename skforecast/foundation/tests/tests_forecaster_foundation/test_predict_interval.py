@@ -426,3 +426,31 @@ def test_predict_interval_output_when_a_bound_is_the_median(interval, expected_b
     np.testing.assert_array_almost_equal(
         result["upper_bound"].to_numpy(), [expected_bounds[1]] * 3
     )
+
+
+@pytest.mark.parametrize(
+    "interval, expected_levels",
+    [
+        (0.8, [0.1, 0.5, 0.9]),
+        (np.float32(0.8), [0.1, 0.5, 0.9]),
+        (0.95, [0.025, 0.5, 0.975]),
+        ([0.12345678, 0.9], [0.12345678, 0.5, 0.9]),
+    ],
+    ids=["float", "float32", "float_0.95", "list"],
+)
+def test_predict_interval_levels_sent_to_the_backend(interval, expected_levels):
+    """
+    Test that the levels of a float `interval` reach the backend rounded
+    (0.5 - 0.8 / 2 is 0.09999999999999998, and T0 raises an error with that
+    level), and those of a list as they are.
+    """
+    forecaster = ForecasterFoundation(
+        estimator=FoundationModel("theforecastingcompany/t0-alpha")
+    )
+    fake = FakeT0Forecaster()
+    forecaster.estimator.adapter._model = fake
+    forecaster.fit(series=y)
+
+    forecaster.predict_interval(steps=3, interval=interval)
+
+    assert fake.last_quantiles == expected_levels

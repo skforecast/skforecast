@@ -996,9 +996,7 @@ def test_ForecasterFoundation_Timestral_predict_interval_supported_levels(
 ):
     """
     Test predict_interval with levels of the Timestral grid, also when they
-    come from a float coverage (0.9 gives 0.04999999999999999 and 0.98 gives
-    0.010000000000000009), which must fall within the tolerances of
-    `_validate_supported_quantiles` and `_match_quantile_indices`.
+    come from a float coverage.
     """
     forecaster = ForecasterFoundation(
         estimator=FoundationModel(model_id="mistralai/Timestral-28M")

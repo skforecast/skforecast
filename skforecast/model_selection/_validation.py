@@ -3258,6 +3258,7 @@ def _backtesting_foundation(
     add_aggregated_metric: bool = True,
     exog: dict[str, pd.Series | pd.DataFrame | None] | None = None,
     quantiles: list[float] | tuple[float, ...] | None = None,
+    interval: float | list[float] | tuple[float, ...] | None = None,
     verbose: bool = False,
     show_progress: bool = True,
     suppress_warnings: bool = False,
@@ -3317,7 +3318,22 @@ def _backtesting_foundation(
         Sequence of quantile levels (between 0 and 1 inclusive) to estimate,
         returned after the point forecast. For example,
         `quantiles = [0.1, 0.9]`. The metrics are computed with the point
-        forecast, the same with or without `quantiles`.
+        forecast, the same with or without `quantiles`. It cannot be used
+        together with `interval`.
+    interval : float, list, tuple, default None
+        Prediction interval to estimate, returned after the point forecast as
+        `lower_bound` and `upper_bound`, the same bounds as `predict_interval`
+        of the forecaster. It cannot be used together with `quantiles`.
+
+        - If `float`, represents the nominal (expected) coverage (between 0
+        and 1). For instance, `interval=0.95` corresponds to `[0.025, 0.975]`
+        quantiles.
+        - If `list` or `tuple`, defines the exact quantiles of the lower and
+        upper bounds, which must be between 0 and 1 inclusive. For example,
+        `interval = [0.025, 0.975]`. For more than two quantiles, use
+        `quantiles`.
+
+        **New in version 0.29.0**
     verbose : bool, default False
         Print number of folds and index of training and validation sets used
         for backtesting.
@@ -3340,10 +3356,11 @@ def _backtesting_foundation(
         NaN metrics and is left out of the aggregated metrics. A
         `MissingValuesWarning` names the levels not predicted in a fold where
         they have observed values.
-        If `quantiles` has 2 quantiles, optionally with the median 0.5 (for
-        example, `[0.1, 0.9]` or `[0.1, 0.5, 0.9]`), two more columns are 
-        added after the metrics, computed with those 2 quantiles as the bounds
-        of the interval (for each level and aggregated in multi-series mode):
+        If `interval` is provided, or `quantiles` has 2 quantiles, optionally
+        with the median 0.5 (for example, `[0.1, 0.9]` or `[0.1, 0.5, 0.9]`),
+        two more columns are added after the metrics, computed with those 2
+        quantiles as the bounds of the interval (for each level and aggregated
+        in multi-series mode):
 
         - coverage: share of true values inside the interval (bounds included).
         - interval_width: mean of `upper_bound - lower_bound`, in the units of
@@ -3375,7 +3392,9 @@ def _backtesting_foundation(
         **New in version 0.27.0**: columns `step` and `y_true`.
 
         If `quantiles` is provided, one column per quantile is included
-        after `pred` (e.g. `q_0.1`, `q_0.9`), in the requested order.
+        after `pred` (e.g. `q_0.1`, `q_0.9`), in the requested order. If
+        `interval` is provided, the columns `lower_bound` and `upper_bound`
+        are included after `pred`.
 
         Depending on the relation between `steps` and `fold_stride`, the
         output may include repeated indexes (if `fold_stride < steps`) or
@@ -3457,6 +3476,13 @@ def _backtesting_foundation(
                  )
 
     data_folds_tqdm = tqdm(data_folds, total=len(folds)) if show_progress else data_folds
+
+    pred_cols = ['pred']
+    if quantiles is not None:
+        # NOTE: A repeated quantile has only one column in the predictions.
+        pred_cols += list(dict.fromkeys(f'q_{q}' for q in quantiles))
+    elif interval is not None:
+        pred_cols += ['lower_bound', 'upper_bound']
     
     backtest_predictions = []
     levels_predict_folds = []
@@ -3503,15 +3529,12 @@ def _backtesting_foundation(
             # (`_backtesting_forecaster_multiseries` raises a ValueError
             # instead, it has no forecaster to train). The levels not
             # predicted are reported after all folds.
-            col_names = ["pred"]
-            if quantiles is not None:
-                col_names += [f"q_{q}" for q in quantiles]
             pred = pd.DataFrame(
                 {
                     # NOTE: `str` is `object` in pandas 2. In pandas 3, `object`
                     # would turn the `str` column of the other folds into `object`.
                     "level": pd.Series(dtype=str),
-                    **{col: pd.Series(dtype=float) for col in col_names},
+                    **{col: pd.Series(dtype=float) for col in pred_cols},
                 },
                 index=span_index[:0],
             )
@@ -3543,6 +3566,16 @@ def _backtesting_foundation(
                        quantiles     = quantiles,
                        check_inputs  = False,
                        include_point = True
+                   )
+        elif interval is not None:
+            pred = forecaster.predict_interval(
+                       steps        = steps_with_gap,
+                       levels       = levels_predict,
+                       context      = context,
+                       context_exog = context_exog,
+                       exog         = exog_test,
+                       interval     = interval,
+                       check_inputs = False
                    )
         else:
             pred = forecaster.predict(
@@ -3597,17 +3630,13 @@ def _backtesting_foundation(
             .set_index('level', append=True)
         )
 
-        mask_cols = ['pred']
-        if quantiles is not None:
-            mask_cols += [c for c in backtest_predictions.columns if c.startswith('q_')]
-
         # NOTE: The predictions of the dates without an observed value (missing
         # values, or dates before the start or after the end of the series)
         # are not evaluated, so they are set to NaN.
         y_true = _get_y_true_multiseries(series=series, index=backtest_predictions.index)
         is_not_observed = np.isnan(y_true)
         if is_not_observed.any():
-            backtest_predictions.loc[is_not_observed, mask_cols] = np.nan
+            backtest_predictions.loc[is_not_observed, pred_cols] = np.nan
         backtest_predictions.insert(2, 'y_true', y_true)
 
         backtest_predictions_for_metrics = backtest_predictions
@@ -3707,6 +3736,7 @@ def backtesting_foundation(
     add_aggregated_metric: bool = True,
     exog: pd.Series | pd.DataFrame | dict | None = None,
     quantiles: list[float] | tuple[float, ...] | None = None,
+    interval: float | list[float] | tuple[float, ...] | None = None,
     verbose: bool = False,
     show_progress: bool = True,
     suppress_warnings: bool = False,
@@ -3777,7 +3807,22 @@ def backtesting_foundation(
         Sequence of quantile levels (between 0 and 1 inclusive) to estimate,
         returned after the point forecast. For example,
         `quantiles = [0.1, 0.9]`. The metrics are computed with the point
-        forecast, the same with or without `quantiles`.
+        forecast, the same with or without `quantiles`. It cannot be used
+        together with `interval`.
+    interval : float, list, tuple, default None
+        Prediction interval to estimate, returned after the point forecast as
+        `lower_bound` and `upper_bound`, the same bounds as `predict_interval`
+        of the forecaster. It cannot be used together with `quantiles`.
+
+        - If `float`, represents the nominal (expected) coverage (between 0
+        and 1). For instance, `interval=0.95` corresponds to `[0.025, 0.975]`
+        quantiles.
+        - If `list` or `tuple`, defines the exact quantiles of the lower and
+        upper bounds, which must be between 0 and 1 inclusive. For example,
+        `interval = [0.025, 0.975]`. For more than two quantiles, use
+        `quantiles`.
+
+        **New in version 0.29.0**
     verbose : bool, default False
         Print number of folds and index of training and validation sets used
         for backtesting.
@@ -3800,10 +3845,11 @@ def backtesting_foundation(
         NaN metrics and is left out of the aggregated metrics. A
         `MissingValuesWarning` names the levels not predicted in a fold where
         they have observed values.
-        If `quantiles` has 2 quantiles, optionally with the median 0.5 (for
-        example, `[0.1, 0.9]` or `[0.1, 0.5, 0.9]`), two more columns are 
-        added after the metrics, computed with those 2 quantiles as the bounds
-        of the interval (for each level and aggregated in multi-series mode):
+        If `interval` is provided, or `quantiles` has 2 quantiles, optionally
+        with the median 0.5 (for example, `[0.1, 0.9]` or `[0.1, 0.5, 0.9]`),
+        two more columns are added after the metrics, computed with those 2
+        quantiles as the bounds of the interval (for each level and aggregated
+        in multi-series mode):
 
         - coverage: share of true values inside the interval (bounds included).
         - interval_width: mean of `upper_bound - lower_bound`, in the units of
@@ -3835,7 +3881,9 @@ def backtesting_foundation(
         **New in version 0.27.0**: columns `step` and `y_true`.
 
         If `quantiles` is provided, one column per quantile is included
-        after `pred` (e.g. `q_0.1`, `q_0.9`), in the requested order.
+        after `pred` (e.g. `q_0.1`, `q_0.9`), in the requested order. If
+        `interval` is provided, the columns `lower_bound` and `upper_bound`
+        are included after `pred`.
 
         **Changed in version 0.28.0**: with `quantiles`, `pred` is returned
         and used for the metrics, and the quantile 0.5 is no longer added.
@@ -3864,6 +3912,13 @@ def backtesting_foundation(
         forecaster    = forecaster,
         function_name = 'backtesting_foundation'
     )
+
+    if quantiles is not None and interval is not None:
+        raise ValueError(
+            "`quantiles` and `interval` cannot be used together. Use `interval` "
+            "to return `lower_bound` and `upper_bound`, or `quantiles` to return "
+            "one column per quantile."
+        )
 
     series_dict, series_indexes = check_preprocess_series_foundation(series)
     series_names_in_ = list(series_dict.keys())
@@ -3902,7 +3957,8 @@ def backtesting_foundation(
         metric                 = metric,
         add_aggregated_metric  = add_aggregated_metric,
         exog                   = exog_dict,
-        interval               = quantiles,
+        interval               = interval,
+        quantiles              = quantiles,
         show_progress          = show_progress,
         suppress_warnings      = suppress_warnings,
     )
@@ -3916,6 +3972,7 @@ def backtesting_foundation(
         add_aggregated_metric = add_aggregated_metric,
         exog                  = exog_dict,
         quantiles             = quantiles,
+        interval              = interval,
         verbose               = verbose,
         show_progress         = show_progress,
         suppress_warnings     = suppress_warnings,

@@ -386,7 +386,8 @@ def check_backtesting_input(
     freeze_params: bool = True,
     n_jobs: int | str = 'auto',
     show_progress: bool = True,
-    suppress_warnings: bool = False
+    suppress_warnings: bool = False,
+    quantiles: list[float] | tuple[float, ...] | None = None
 ) -> None:
     """
     This is a helper function to check most inputs of backtesting functions in 
@@ -473,6 +474,9 @@ def check_backtesting_input(
         If `True`, skforecast warnings will be suppressed during the backtesting 
         process. See skforecast.exceptions.warn_skforecast_categories for more
         information.
+    quantiles : list, tuple, default None
+        Sequence of quantile levels (between 0 and 1 inclusive) to estimate.
+        Only used by `backtesting_foundation`.
 
     Returns
     -------
@@ -684,8 +688,10 @@ def check_backtesting_input(
             f"'{N_EVALUATED_NAME}' passed in `metric`."
         )
 
-    # NOTE: `backtesting_foundation` passes its `quantiles` as `interval`.
-    if _get_interval_bound_quantiles(interval) is not None or alpha is not None:
+    bound_quantiles = _get_interval_bound_quantiles(
+                          interval if quantiles is None else quantiles
+                      )
+    if bound_quantiles is not None or alpha is not None:
         reserved_names = [name for name in metric_names if name in INTERVAL_METRIC_NAMES]
         if reserved_names:
             raise ValueError(
@@ -714,6 +720,9 @@ def check_backtesting_input(
         raise TypeError("`show_progress` must be a boolean: `True`, `False`.")
     if not isinstance(suppress_warnings, bool):
         raise TypeError("`suppress_warnings` must be a boolean: `True`, `False`.")
+
+    if quantiles is not None:
+        check_interval(quantiles=quantiles)
 
     if interval is not None or alpha is not None:
         
@@ -783,8 +792,11 @@ def check_backtesting_input(
                     f"probabilities are returned by default during backtesting, "
                     f"set `interval=None`."
                 )
-            if forecaster_name == 'ForecasterFoundation':
-                check_interval(quantiles=interval)
+            if (
+                forecaster_name == 'ForecasterFoundation'
+                and not isinstance(interval, (list, tuple))
+            ):
+                check_interval(alpha=interval, alpha_literal='interval')
             else:
                 check_interval(interval=interval, alpha=alpha)
 
