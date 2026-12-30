@@ -810,7 +810,7 @@ Se vacía al publicar la versión siguiente.
   `skills/forecasting-multiple-series/SKILL.md`, que decía que el formato largo no se
   acepta. De la revisión salen BUG-descending-index-silent (sección
   5) y BUG-dict-to-long-no-freq (sección 6), las dos como propuesta.
-- ISSUE-1640: #1644, de Sion-cmd (externo). SMAPE, MASE, RMSSE y las dos CRPS convierten las
+- ISSUE-1640: #1644, de Sion-cmd (externo), y #1649. SMAPE, MASE, RMSSE y las dos CRPS convierten las
   entradas a `float` antes de operar: con dtypes enteros, sobre todo los que no tienen
   signo y los pequeños, desbordaban casi siempre sin aviso. Con SMAPE,
   `grid_search_equivalent_date` podía elegir otra configuración. Los resultados con
