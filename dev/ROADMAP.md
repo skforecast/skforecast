@@ -790,7 +790,7 @@ Se vacía al publicar la versión siguiente.
   comprobar, MPS y las GPU anteriores a la capacidad de cómputo 8, donde la 0.1.4 calcula
   en `float32`. La issue #1632 está cerrada y el secreto `YHAT_MODELS_TOKEN` del
   repositorio, borrado; el workflow de backends pasa sin él en `0.29.x`.
-- FOUND-representative-model-id: sin número de PR todavía. `default_model_id` no era un valor
+- FOUND-representative-model-id: #1648. `default_model_id` no era un valor
   por defecto (`FoundationModel` siempre exige `model_id`), sino el modelo con el que se
   describe cada adaptador. El atributo de clase de los adaptadores pasa a
   `representative_model_id`, y el campo de `FoundationModelInfo` y la columna de
