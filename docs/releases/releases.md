@@ -26,7 +26,7 @@ The main changes in this release are:
 
 **Added**
 
-+ New argument `interval` in <code>[backtesting_foundation]</code>, a coverage (`0.8`) or two quantiles, which returns `lower_bound` and `upper_bound` as the other backtesting functions. It cannot be used together with `quantiles`. It is placed before `verbose`: pass `verbose`, `show_progress` and `suppress_warnings` by name. [User guide](../user_guides/foundation-forecasting-models.ipynb#backtesting)
++ New argument `interval` in <code>[backtesting_foundation]</code>, a coverage (`0.8`) or two quantiles, which returns `lower_bound` and `upper_bound` as the other backtesting functions. It cannot be used together with `quantiles`. It is placed before `verbose`: pass `verbose`, `show_progress` and `suppress_warnings` by name. [User guide](../user_guides/foundation-forecasting-models.ipynb#backtesting) ([#1652](https://github.com/skforecast/skforecast/pull/1652))
 
 
 **Changed**
@@ -52,7 +52,7 @@ The main changes in this release are:
 
 + Fixed wrong values, most of them without a warning, in <code>[symmetric_mean_absolute_percentage_error]</code>, <code>[mean_absolute_scaled_error]</code>, <code>[root_mean_squared_scaled_error]</code>, <code>[crps_from_quantiles]</code> and <code>[crps_from_predictions]</code> when the data has an integer dtype, mainly an unsigned or a small one (for example, a negative SMAPE with `int16`). With SMAPE and <code>[ForecasterEquivalentDate]</code>, it also affected backtesting and <code>[grid_search_equivalent_date]</code>, which could select a different configuration. Thanks to [Sion-cmd](https://github.com/Sion-cmd) for this contribution. ([#1640](https://github.com/skforecast/skforecast/issues/1640), [#1644](https://github.com/skforecast/skforecast/pull/1644), [#1649](https://github.com/skforecast/skforecast/pull/1649))
 
-+ Fixed `predict_interval` of <code>[ForecasterFoundation]</code> when `interval` is a float: `interval=0.8` raised a `ValueError` with T0, and a `np.float32` with the models that predict fixed quantiles. The quantiles calculated from the coverage are now rounded to 6 decimals.
++ Fixed `predict_interval` of <code>[ForecasterFoundation]</code> when `interval` is a float: `interval=0.8` raised a `ValueError` with T0, and a `np.float32` with the models that predict fixed quantiles. The quantiles calculated from the coverage are now rounded to 6 decimals. ([#1652](https://github.com/skforecast/skforecast/pull/1652))
 
 
 ## 0.28.0 <small>Dec 17, 2026</small> { id="0.28.0" }

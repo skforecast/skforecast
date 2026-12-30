@@ -832,7 +832,7 @@ Se vacía al publicar la versión siguiente.
   signo y los pequeños, desbordaban casi siempre sin aviso. Con SMAPE,
   `grid_search_equivalent_date` podía elegir otra configuración. Los resultados con
   `float64` son idénticos. La issue se cierra a mano: la PR no va a `main`.
-- GAP-foundation-backtesting-interval: PR pendiente de número. `backtesting_foundation` acepta
+- GAP-foundation-backtesting-interval: #1652. `backtesting_foundation` acepta
   `interval` (un float o dos cuantiles) y devuelve `pred, lower_bound, upper_bound` y las
   métricas de intervalo; `quantiles` e `interval` a la vez dan un `ValueError`. Va detrás de
   `quantiles` y delante de `verbose`. Cada fold llama a `predict_interval`, que ahora redondea a
