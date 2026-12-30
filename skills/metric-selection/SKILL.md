@@ -334,7 +334,7 @@ can aggregate them into a single score. The aggregation options are:
 | Aggregation | Formula | Use when |
 |-------------|---------|----------|
 | `'average'` | Arithmetic mean of per-series metrics | All series equally important |
-| `'weighted_average'` | Weighted by the points evaluated per level (`n_evaluated`) | Series with more observations contribute more |
+| `'weighted_average'` | Weighted by the points evaluated per level (`n_evaluated`; in MASE and RMSSE, only those with a scale) | Series with more observations contribute more |
 | `'pooling'` | Metric computed on all predictions pooled together | Want a single global error regardless of series identity |
 
 ### In backtesting

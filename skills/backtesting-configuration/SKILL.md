@@ -103,8 +103,10 @@ The last column of `metric` is `n_evaluated`: the points used for the metrics
 (`fold_stride < steps`) each date is evaluated once, with the prediction of its
 last fold, so `n_evaluated` is smaller than the rows of `predictions`. In
 multi-series backtesting it is reported per level and summed in the aggregated
-rows, and `weighted_average` is weighted by it. A level with fewer points than
-the others was not predicted in some folds (short series, missing values).
+rows, and `weighted_average` is weighted by it (MASE and RMSSE leave out the
+points whose scale is zero or missing, with a warning, and are weighted by the
+rest). A level with fewer points than the others was not predicted in some folds
+(short series, missing values).
 
 Error and coverage by forecast horizon use every row, including the repeated
 dates of overlapping folds:

@@ -20,7 +20,10 @@ from skforecast.direct import ForecasterDirectMultiVariate
 from skforecast.model_selection import backtesting_forecaster_multiseries
 from skforecast.model_selection._utils import _predict_and_calculate_metrics_one_step_ahead_multiseries
 from skforecast.model_selection._split import TimeSeriesFold
-from skforecast.metrics import mean_absolute_scaled_error
+from skforecast.metrics import (
+    mean_absolute_scaled_error,
+    root_mean_squared_scaled_error
+)
 from skforecast.exceptions import DataTypeWarning
 from skforecast.utils._pandas_compat import PANDAS_GE_3
 
@@ -1527,3 +1530,58 @@ def test_predict_and_calculate_metrics_one_step_ahead_multiseries_equivalence_ba
 
     pd.testing.assert_frame_equal(metrics_one_step_ahead, metrics_backtesting)
     pd.testing.assert_frame_equal(pred_one_step_ahead, pred_backtesting, check_dtype=False)
+
+
+@pytest.mark.filterwarnings("ignore:The scale of:RuntimeWarning")
+def test_predict_and_calculate_metrics_one_step_ahead_multiseries_weighted_average_when_points_without_scale():
+    """
+    Test that the weighted average of the scaled metrics uses the points whose
+    scale is defined (all of item_1, the last 49 of item_2, constant until the
+    first 120 points of the test set, and none of item_3, constant). The output
+    is equivalent to the backtesting with steps=1 and refit=False.
+    """
+    initial_train_size = 927
+    levels = ['item_1', 'item_2', 'item_3']
+    series = {k: v.copy() for k, v in series_dict_dt_item_sales.items()}
+    n_test = len(series['item_1']) - initial_train_size
+    series['item_2'].iloc[:-50] = 10.0
+    series['item_3'].iloc[:] = 0.0
+    metrics = [
+        mean_absolute_scaled_error, root_mean_squared_scaled_error, 'mean_absolute_error'
+    ]
+    forecaster = ForecasterRecursiveMultiSeries(
+                     estimator=Ridge(random_state=678), lags=3, transformer_series=None
+                 )
+
+    cv = TimeSeriesFold(initial_train_size=initial_train_size, steps=1, refit=False)
+    metrics_backtesting, _ = backtesting_forecaster_multiseries(
+        forecaster=forecaster, series=series, cv=cv, metric=metrics,
+        levels=levels, show_progress=False
+    )
+
+    (
+        X_train, y_train, X_test, y_test,
+        X_train_encoding, X_test_encoding, sample_weight, fit_kwargs
+    ) = forecaster._train_test_split_one_step_ahead(
+            series=series, initial_train_size=initial_train_size
+        )
+    results, _ = _predict_and_calculate_metrics_one_step_ahead_multiseries(
+        forecaster=forecaster, series=series,
+        X_train=X_train, y_train=y_train, X_test=X_test, y_test=y_test,
+        X_train_encoding=X_train_encoding, X_test_encoding=X_test_encoding,
+        levels=levels, metrics=metrics, add_aggregated_metric=True,
+        sample_weight=sample_weight, fit_kwargs=fit_kwargs, return_predictions=False
+    )
+
+    pd.testing.assert_frame_equal(results, metrics_backtesting)
+    results = results.set_index('levels')
+    for metric in ('mean_absolute_scaled_error', 'root_mean_squared_scaled_error'):
+        assert np.isnan(results.loc['item_3', metric])
+        np.testing.assert_allclose(
+            results.loc['weighted_average', metric],
+            np.average(results.loc[['item_1', 'item_2'], metric], weights=[n_test, 49])
+        )
+    np.testing.assert_allclose(
+        results.loc['weighted_average', 'mean_absolute_scaled_error'],
+        results.loc['pooling', 'mean_absolute_scaled_error']
+    )

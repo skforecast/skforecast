@@ -1288,7 +1288,7 @@ def grid_search_forecaster_multiseries(
 
         - 'average': the average (arithmetic mean) of all levels.
         - 'weighted_average': the average of the metrics weighted by the number of
-        points evaluated in each level.
+        points of each level that enter each metric.
         - 'pooling': the values of all levels are pooled and then the metric is
         calculated.
     levels : str, list, default None
@@ -1445,7 +1445,7 @@ def random_search_forecaster_multiseries(
 
         - 'average': the average (arithmetic mean) of all levels.
         - 'weighted_average': the average of the metrics weighted by the number of
-        points evaluated in each level.
+        points of each level that enter each metric.
         - 'pooling': the values of all levels are pooled and then the metric is
         calculated.
     levels : str, list, default None
@@ -1611,7 +1611,7 @@ def _evaluate_grid_hyperparameters_multiseries(
 
         - 'average': the average (arithmetic mean) of all levels.
         - 'weighted_average': the average of the metrics weighted by the number of
-        points evaluated in each level.
+        points of each level that enter each metric.
         - 'pooling': the values of all levels are pooled and then the metric is
         calculated.
     levels : str, list, default None
@@ -2097,7 +2097,7 @@ def bayesian_search_forecaster_multiseries(
 
         - 'average': the average (arithmetic mean) of all levels.
         - 'weighted_average': the average of the metrics weighted by the number of
-        points evaluated in each level.
+        points of each level that enter each metric.
         - 'pooling': the values of all levels are pooled and then the metric is
         calculated.
     levels : str, list, default None
@@ -2773,8 +2773,8 @@ def bayesian_search_foundation(
         `['weighted_average', 'average', 'pooling']` is used.
 
         - 'average': the arithmetic mean of all levels.
-        - 'weighted_average': the mean weighted by the number of points evaluated
-        in each level.
+        - 'weighted_average': the mean weighted by the number of points of each
+        level that enter each metric.
         - 'pooling': values of all levels are pooled and then the metric is
         calculated.
     levels : str, list, default None

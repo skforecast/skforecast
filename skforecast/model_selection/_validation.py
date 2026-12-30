@@ -1622,7 +1622,7 @@ def _backtesting_forecaster_multiseries(
 
         - 'average': the average (arithmetic mean) of all levels.
         - 'weighted_average': the average of the metrics weighted by the number of
-        points evaluated in each level.
+        points of each level that enter each metric.
         - 'pooling': the values of all levels are pooled and then the metric is
         calculated.
     exog : pandas Series, pandas DataFrame, dict, default None
@@ -1710,7 +1710,10 @@ def _backtesting_forecaster_multiseries(
         compute the metrics of each level: true value and prediction not
         missing, each date counted once (with the prediction of its last fold
         when the folds overlap). In the aggregated rows, it is the sum over the
-        levels; `weighted_average` is weighted by it.
+        levels. `weighted_average` is weighted by it, except in
+        `mean_absolute_scaled_error` and `root_mean_squared_scaled_error`,
+        which leave out the points whose scale is zero or missing (with a
+        warning) and are weighted by the rest.
 
         **New in version 0.27.0**
     backtest_predictions : pandas DataFrame
@@ -2255,7 +2258,7 @@ def backtesting_forecaster_multiseries(
 
         - 'average': the average (arithmetic mean) of all levels.
         - 'weighted_average': the average of the metrics weighted by the number of
-        points evaluated in each level.
+        points of each level that enter each metric.
         - 'pooling': the values of all levels are pooled and then the metric is
         calculated.
     exog : pandas Series, pandas DataFrame, dict, default None
@@ -2347,7 +2350,10 @@ def backtesting_forecaster_multiseries(
         compute the metrics of each level: true value and prediction not
         missing, each date counted once (with the prediction of its last fold
         when the folds overlap). In the aggregated rows, it is the sum over the
-        levels; `weighted_average` is weighted by it.
+        levels. `weighted_average` is weighted by it, except in
+        `mean_absolute_scaled_error` and `root_mean_squared_scaled_error`,
+        which leave out the points whose scale is zero or missing (with a
+        warning) and are weighted by the rest.
 
         **New in version 0.27.0**
     backtest_predictions : pandas DataFrame
@@ -3301,7 +3307,7 @@ def _backtesting_foundation(
 
         - 'average': the average (arithmetic mean) of all levels.
         - 'weighted_average': the average of the metrics weighted by the number of
-        points evaluated in each level.
+        points of each level that enter each metric.
         - 'pooling': the values of all levels are pooled and then the metric is
         calculated.
     exog : dict[str, pd.Series | pd.DataFrame | None] | None, default None
@@ -3347,7 +3353,10 @@ def _backtesting_foundation(
         compute the metrics (of each level in multi-series mode): true value
         and prediction not missing, each date counted once (with the
         prediction of its last fold when the folds overlap). In the aggregated
-        rows, it is the sum over the levels.
+        rows, it is the sum over the levels. `weighted_average` is weighted by
+        it, except in `mean_absolute_scaled_error` and
+        `root_mean_squared_scaled_error`, which leave out the points whose
+        scale is zero or missing (with a warning) and are weighted by the rest.
 
         **New in version 0.27.0**
     backtest_predictions : pandas DataFrame
@@ -3752,7 +3761,7 @@ def backtesting_foundation(
 
         - 'average': the average (arithmetic mean) of all levels.
         - 'weighted_average': the average of the metrics weighted by the
-        number of points evaluated in each level.
+        number of points of each level that enter each metric.
         - 'pooling': the values of all levels are pooled and then the metric
         is calculated.
     exog : pandas Series, pandas DataFrame, dict, default None
@@ -3804,7 +3813,10 @@ def backtesting_foundation(
         compute the metrics (of each level in multi-series mode): true value
         and prediction not missing, each date counted once (with the
         prediction of its last fold when the folds overlap). In the aggregated
-        rows, it is the sum over the levels.
+        rows, it is the sum over the levels. `weighted_average` is weighted by
+        it, except in `mean_absolute_scaled_error` and
+        `root_mean_squared_scaled_error`, which leave out the points whose
+        scale is zero or missing (with a warning) and are weighted by the rest.
 
         **New in version 0.27.0**
     backtest_predictions : pandas DataFrame

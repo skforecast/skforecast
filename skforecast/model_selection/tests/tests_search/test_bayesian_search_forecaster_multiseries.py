@@ -3598,3 +3598,42 @@ def test_ValueError_bayesian_search_forecaster_multiseries_when_n_jobs_is_0():
         )
 
     mock_backtesting.assert_not_called()
+
+
+@pytest.mark.filterwarnings("ignore:The scale of:RuntimeWarning")
+@pytest.mark.parametrize(
+    'cv',
+    [TimeSeriesFold(steps=3, initial_train_size=38, refit=False),
+     OneStepAheadFold(initial_train_size=38)],
+    ids=lambda cv: type(cv).__name__
+)
+def test_bayesian_search_forecaster_multiseries_scaled_metric_when_constant_series(cv):
+    """
+    Test that a constant series, whose scaled metric is NaN, does not make the
+    trials fail with the default `aggregate_metric`, whose first aggregation is
+    the weighted average.
+    """
+    series = {'l1': series_dict_range['l1'], 'l2': series_dict_range['l2'] * 0}
+    forecaster = ForecasterRecursiveMultiSeries(
+                     estimator = Ridge(random_state=123),
+                     lags      = 2
+                 )
+
+    def search_space(trial):
+        return {'alpha': trial.suggest_float('alpha', 1e-2, 1.0)}
+
+    results, _ = bayesian_search_forecaster_multiseries(
+        forecaster         = forecaster,
+        series             = series,
+        search_space       = search_space,
+        cv                 = cv,
+        metric             = 'mean_absolute_scaled_error',
+        n_trials           = 2,
+        random_state       = 123,
+        return_best        = False,
+        show_progress      = False,
+        suppress_warnings  = True
+    )
+
+    assert len(results) == 2
+    assert results['mean_absolute_scaled_error__weighted_average'].notna().all()
