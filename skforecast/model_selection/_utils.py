@@ -16,6 +16,7 @@ from itertools import chain
 import numpy as np
 import pandas as pd
 from joblib import cpu_count
+from optuna.trial import TrialState
 from sklearn.exceptions import NotFittedError
 from sklearn.linear_model._base import LinearModel
 from sklearn.model_selection import ParameterSampler
@@ -4239,16 +4240,19 @@ def _warn_skipped_candidates_search(
         return
 
     n_skipped = len(skipped)
-    if n_skipped == n_candidates:
-        consequence = "so the results are empty"
-    elif n_skipped == 1:
+    if n_skipped == 1:
+        reason = "raises an error"
         consequence = "so it is not in the results"
     else:
+        reason = "raise an error"
         consequence = "so they are not in the results"
-    verb = "raises" if n_skipped == 1 else "raise"
+    # NOTE: Only the trials of a Bayesian search are skipped when the metric is
+    # NaN (see `_check_trial_metric`).
+    if candidate_name == "trial":
+        reason += f" or {'has' if n_skipped == 1 else 'have'} a NaN metric"
     summary = (
         f"Parameters skipped: {n_skipped} of {n_candidates} {candidate_name}s "
-        f"{verb} an error, {consequence}."
+        f"{reason}, {consequence}."
     )
 
     # NOTE: The trials are listed by number, whatever the order in which they
@@ -4688,6 +4692,161 @@ def _skip_trial(
     )
 
     return _TrialEvaluationError(f"{type(error).__name__}: {error}")
+
+
+def _check_trial_metric(
+    search_warnings: _SearchWarnings,
+    trial: object,
+    metric_name: str,
+    metric_value: float
+) -> None:
+    """
+    Check that the metric optimized in a trial of a Bayesian search is not
+    NaN. Optuna does not accept NaN and marks the trial as failed with only a
+    message in its log, so the trial is skipped here (see `_skip_trial`) to
+    report it with the other candidates skipped of the search.
+
+    Parameters
+    ----------
+    search_warnings : _SearchWarnings
+        Warnings of the search.
+    trial : optuna Trial
+        Trial evaluated.
+    metric_name : str
+        Name of the metric optimized.
+    metric_value : float
+        Value of the metric optimized.
+
+    Returns
+    -------
+    None
+
+    """
+
+    if np.isnan(metric_value):
+        error = ValueError(f"The metric '{metric_name}' is NaN.")
+        raise _skip_trial(search_warnings, trial, error=error) from error
+
+
+def _check_search_has_results(
+    metric_values: list[float],
+    metric_name: str,
+    search_warnings: _SearchWarnings,
+    n_candidates: int | None = None,
+    n_params: int | None = None
+) -> None:
+    """
+    Check that at least one candidate of a search has a valid value (not NaN)
+    of the metric that ranks them. Otherwise, there is no best candidate: the
+    warnings of the search are shown and a `ValueError` is raised, with the
+    error of the first candidate skipped as its cause when none of them could
+    be evaluated. Call it before the forecaster of the user is modified.
+
+    Parameters
+    ----------
+    metric_values : list
+        Values of the metric of the candidates evaluated, NaN included.
+    metric_name : str
+        Name of the metric that ranks the candidates.
+    search_warnings : _SearchWarnings
+        Warnings of the search.
+    n_candidates : int, default None
+        Number of candidates of the search. If `None`, `n_candidates` of
+        `search_warnings`.
+    n_params : int, default None
+        Number of combinations of parameters evaluated for each value of
+        `lags`, see `_SearchWarnings.emit`.
+
+    Returns
+    -------
+    None
+
+    """
+
+    if not pd.isna(metric_values).all():
+        return
+
+    if n_candidates is None:
+        n_candidates = search_warnings.n_candidates
+    name = search_warnings.candidate_name
+    n_evaluated = len(metric_values)
+
+    search_warnings.emit(n_candidates=n_candidates, n_params=n_params)
+
+    if n_evaluated > 0:
+        where = (
+            f"the only {name} evaluated"
+            if n_evaluated == 1
+            else f"the {n_evaluated} {name}s evaluated"
+        )
+        if n_evaluated < n_candidates:
+            where += f" (of {n_candidates})"
+        raise ValueError(
+            f"The metric '{metric_name}' is NaN in {where}, so the best one "
+            f"cannot be selected. Check the warnings of the search, or use "
+            f"another metric (the first one ranks the {name}s)."
+        )
+
+    if search_warnings.skipped:
+        error = search_warnings.skipped[0][2]
+        which = (
+            f"The only {name} could not be evaluated"
+            if n_candidates == 1
+            else f"None of the {n_candidates} {name}s could be evaluated"
+        )
+        raise ValueError(
+            f"{which}, so the search has no results. First error:\n"
+            f"{type(error).__name__}: {error}"
+        ) from error
+
+    raise ValueError(f"No {name} was completed, so the search has no results.")
+
+
+def _check_study_has_results(
+    study: object,
+    metric_name: str,
+    search_warnings: _SearchWarnings,
+    n_trials_previous: int
+) -> None:
+    """
+    Check that a Bayesian search has results (see `_check_search_has_results`).
+    The completed trials of previous calls, when the study is loaded from
+    storage, are also results.
+
+    Parameters
+    ----------
+    study : optuna Study
+        Study optimized.
+    metric_name : str
+        Name of the metric optimized.
+    search_warnings : _SearchWarnings
+        Warnings of the search.
+    n_trials_previous : int
+        Number of trials of the study before the search.
+
+    Returns
+    -------
+    None
+
+    """
+
+    if study.get_trials(deepcopy=False, states=[TrialState.COMPLETE]):
+        return
+
+    # NOTE: The metrics of a trial are stored before checking that the metric
+    # optimized is not NaN. A trial with a valid value that is not completed
+    # failed afterwards with an error in the `catch` of the user: not a result.
+    trials = study.get_trials(deepcopy=False)[n_trials_previous:]
+    _check_search_has_results(
+        metric_values   = [
+            trial.user_attrs[metric_name]
+            for trial in trials
+            if np.isnan(trial.user_attrs.get(metric_name, 0.))
+        ],
+        metric_name     = metric_name,
+        search_warnings = search_warnings,
+        n_candidates    = len(trials)
+    )
 
 
 class _FailedTrialsLogFilter(logging.Filter):

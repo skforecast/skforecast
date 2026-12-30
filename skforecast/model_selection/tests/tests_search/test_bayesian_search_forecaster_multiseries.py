@@ -3420,42 +3420,93 @@ def test_bayesian_search_forecaster_multiseries_skips_trials_whose_evaluation_fa
         assert f"  - trial {trial_number}, params: {{'lags': 50}}" in messages[0]
 
 
-def test_bayesian_search_forecaster_multiseries_every_trial_fails_returns_empty_results():
+def test_bayesian_search_forecaster_multiseries_ValueError_when_every_trial_fails():
     """
-    Test that, when the evaluation of every trial fails, the results are
-    empty, with the columns of the metrics, and the forecaster is not
-    refitted.
+    Test that, when the evaluation of every trial fails, the warning of the
+    candidates skipped is shown, a ValueError is raised from the first error
+    and the forecaster is not refitted.
     """
     forecaster = ForecasterRecursiveMultiSeries(estimator=Ridge(), lags=2)
 
     def search_space(trial):
         return {'lags': trial.suggest_categorical('lags', [50, 55])}
 
-    with warnings.catch_warnings(record=True) as record:
-        warnings.simplefilter("always")
-        results, _ = bayesian_search_forecaster_multiseries(
-                         forecaster    = forecaster,
-                         series        = series_short,
-                         cv            = TimeSeriesFold(steps=5, initial_train_size=45),
-                         search_space  = search_space,
-                         metric        = 'mean_absolute_error',
-                         n_trials      = 3,
-                         return_best   = True,
-                         show_progress = False
-                     )
-
-    # NOTE: The column `params` is duplicated when the results are empty.
-    assert results.empty
-    assert list(dict.fromkeys(results.columns)) == [
-        'trial_number', 'levels', 'lags', 'params',
-        'mean_absolute_error__weighted_average', 'mean_absolute_error__average',
-        'mean_absolute_error__pooling', 'n_evaluated'
-    ]
-    assert not forecaster.is_fitted
-    assert any(
-        str(w.message).startswith("Parameters skipped: 3 of 3 trials raise an error")
-        for w in record
+    warn_msg = re.escape(
+        "Parameters skipped: 3 of 3 trials raise an error or have a NaN metric, "
+        "so they are not in the results."
     )
+    err_msg = re.escape(
+        "None of the 3 trials could be evaluated, so the search has no results. "
+        "First error:\nValueError: "
+    )
+    with (
+        pytest.warns(RuntimeWarning, match=warn_msg),
+        pytest.raises(ValueError, match=f"^{err_msg}") as exc_info
+    ):
+        bayesian_search_forecaster_multiseries(
+            forecaster    = forecaster,
+            series        = series_short,
+            cv            = TimeSeriesFold(steps=5, initial_train_size=45),
+            search_space  = search_space,
+            metric        = 'mean_absolute_error',
+            n_trials      = 3,
+            return_best   = True,
+            show_progress = False
+        )
+
+    assert isinstance(exc_info.value.__cause__, ValueError)
+    assert not forecaster.is_fitted
+
+
+@pytest.mark.parametrize(
+    "cv",
+    [TimeSeriesFold(steps=5, initial_train_size=30), OneStepAheadFold(initial_train_size=30)],
+    ids=lambda cv: type(cv).__name__
+)
+def test_bayesian_search_forecaster_multiseries_ValueError_when_metric_is_nan_in_all_trials(cv, capfd):
+    """
+    Test that, when the first metric is NaN in every trial, the trials are
+    reported in the warning of the candidates skipped (not in the log of
+    Optuna), a ValueError is raised and the forecaster is not modified.
+    Before, the results were empty, without an error.
+    """
+    def nan_metric(y_true, y_pred):
+        return np.nan
+
+    forecaster = ForecasterRecursiveMultiSeries(estimator=Ridge(alpha=7), lags=2)
+
+    def search_space(trial):
+        return {'alpha': trial.suggest_float('alpha', 0.1, 1)}
+
+    warn_msg = re.escape(
+        "Parameters skipped: 3 of 3 trials raise an error or have a NaN metric, "
+        "so they are not in the results.\n\n"
+        "ValueError: The metric 'nan_metric__weighted_average' is NaN.\n"
+        "  - trial 0, params: "
+    )
+    err_msg = re.escape(
+        "The metric 'nan_metric__weighted_average' is NaN in the 3 trials evaluated, so "
+        "the best one cannot be selected. Check the warnings of the search, or "
+        "use another metric (the first one ranks the trials)."
+    )
+    with (
+        pytest.warns(RuntimeWarning, match=warn_msg),
+        pytest.raises(ValueError, match=f"^{err_msg}$")
+    ):
+        bayesian_search_forecaster_multiseries(
+            forecaster    = forecaster,
+            series        = series_dict_dt,
+            cv            = cv,
+            search_space  = search_space,
+            metric        = [nan_metric, 'mean_absolute_error'],
+            n_trials      = 3,
+            return_best   = True,
+            show_progress = False
+        )
+
+    assert not forecaster.is_fitted
+    assert forecaster.estimator.alpha == 7
+    assert "failed" not in capfd.readouterr().err
 
 
 def test_bayesian_search_forecaster_multiseries_refit_without_series_too_short():

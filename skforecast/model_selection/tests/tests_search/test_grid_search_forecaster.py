@@ -595,7 +595,8 @@ def test_grid_search_forecaster_skipped_candidates_warning_explains_joblib_temp_
     """
     Test that, when joblib cannot write the arrays of the tasks to its
     temporary folder, the warning of the candidates skipped of the search
-    explains the cause and how to solve it, once for all the candidates.
+    and the ValueError raised, since none of them can be evaluated, explain
+    the cause and how to solve it, once for all the candidates.
     `Parallel` is mocked with one that raises that error, so no workers are
     started.
     """
@@ -607,10 +608,11 @@ def test_grid_search_forecaster_skipped_candidates_warning_explains_joblib_temp_
             "skforecast.model_selection._validation.Parallel",
             side_effect=lambda **kwargs: raise_joblib_temp_folder_error
         ),
-        warnings.catch_warnings(record=True) as record
+        warnings.catch_warnings(record=True) as record,
+        pytest.raises(ValueError, match="Set the environment variable `JOBLIB_TEMP_FOLDER`")
     ):
         warnings.simplefilter("always")
-        results = grid_search_forecaster(
+        grid_search_forecaster(
             forecaster    = forecaster,
             y             = y,
             cv            = cv,
@@ -625,8 +627,8 @@ def test_grid_search_forecaster_skipped_candidates_warning_explains_joblib_temp_
         str(w.message) for w in record if w.category is RuntimeWarning
     ]
     expected_warning = (
-        "Parameters skipped: 2 of 2 candidates raise an error, so the results "
-        "are empty.\n\n"
+        "Parameters skipped: 2 of 2 candidates raise an error, so they are not in "
+        "the results.\n\n"
         "PicklingError: Could not pickle the task to send it to the workers. "
         "joblib could not write to its temporary folder the large arrays that "
         "it sends to the worker processes (more than 1 MB by default). Set the "
@@ -637,7 +639,6 @@ def test_grid_search_forecaster_skipped_candidates_warning_explains_joblib_temp_
         "  - lags: [1, 2, 3] (2 candidates)"
     )
 
-    assert results.empty
     assert skipped_warnings == [expected_warning]
 
 

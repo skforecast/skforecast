@@ -46,6 +46,9 @@ from ..model_selection._utils import (
     _drop_series_too_short_refit,
     _SearchWarnings,
     _skip_trial,
+    _check_trial_metric,
+    _check_search_has_results,
+    _check_study_has_results,
     _warn_n_jobs_study_optimize,
     _optimize_study,
     select_n_jobs_backtesting,
@@ -164,6 +167,8 @@ def grid_search_forecaster(
     -------
     results : pandas DataFrame
         Results for each combination of parameters.
+        A `ValueError` is raised if no candidate can be evaluated, or if the first
+        metric is NaN in all of them.
 
         - column lags: lags configuration for each iteration.
         - column lags_label: descriptive label or alias for the lags.
@@ -309,6 +314,8 @@ def random_search_forecaster(
     -------
     results : pandas DataFrame
         Results for each combination of parameters.
+        A `ValueError` is raised if no candidate can be evaluated, or if the first
+        metric is NaN in all of them.
 
         - column lags: lags configuration for each iteration.
         - column lags_label: descriptive label or alias for the lags.
@@ -453,6 +460,8 @@ def _evaluate_grid_hyperparameters(
     -------
     results : pandas DataFrame
         Results for each combination of parameters.
+        A `ValueError` is raised if no candidate can be evaluated, or if the first
+        metric is NaN in all of them.
 
         - column lags: lags configuration for each iteration.
         - column lags_label: descriptive label or alias for the lags.
@@ -680,6 +689,13 @@ def _evaluate_grid_hyperparameters(
                         with open(output_file, 'a', newline='') as f:
                             f.write('\t'.join([str(r) for r in row]) + '\n')
 
+    _check_search_has_results(
+        metric_values   = metric_dict[metric_names[0]],
+        metric_name     = metric_names[0],
+        search_warnings = search_warnings,
+        n_params        = len(param_grid)
+    )
+
     results = pd.DataFrame({
                   'lags': lags_list,
                   'lags_label': lags_label_list,
@@ -695,10 +711,6 @@ def _evaluate_grid_hyperparameters(
         .reset_index(drop=True)
     )
     results = pd.concat([results, results['params'].apply(pd.Series)], axis=1)
-
-    if results.empty:
-        search_warnings.emit(n_params=len(param_grid))
-        return results
 
     if return_best:
         
@@ -833,8 +845,8 @@ def bayesian_search_forecaster(
         information.
         Otherwise, the warnings of the trials are shown once, at the end of
         the search, with the number of trials in which they are raised. The
-        trials skipped because they raise an error are always reported, in a
-        single warning.
+        trials skipped because they raise an error, or because the first metric
+        is NaN, are always reported, in a single warning.
     output_file : str, default None
         Specifies the filename or full path where the optuna logging output
         should be saved. If `None`, logging output will not be redirected to
@@ -848,15 +860,19 @@ def bayesian_search_forecaster(
         (a warning is raised if it contradicts the direction of the metric).
     kwargs_study_optimize : dict, default None
         Additional keyword arguments (key, value mappings) to pass to study.optimize().
-        The trials whose evaluation raises an error are marked as failed and
-        skipped, also when `catch` is passed (its errors are kept). An error in
-        `search_space` stops the search. `n_jobs` is ignored with an
-        `IgnoredArgumentWarning`: the trials are evaluated one at a time.
+        The trials whose evaluation raises an error, or whose first metric is
+        NaN, are marked as failed and skipped, also when `catch` is passed (its
+        errors are kept). An error in `search_space` stops the search. `n_jobs`
+        is ignored with an `IgnoredArgumentWarning`: the trials are evaluated
+        one at a time.
 
     Returns
     -------
     results : pandas DataFrame
         Results for each combination of parameters.
+        A `ValueError` is raised if no trial can be evaluated, or if the first
+        metric is NaN in all of them (to inspect the study in that case, pass a
+        `storage` in `kwargs_create_study`).
 
         - column trial_number: optuna trial number for each iteration. Use
           `study.trials[trial_number]` to access the full optuna trial object.
@@ -993,6 +1009,9 @@ def bayesian_search_forecaster(
             for m_name, m_val in zip(metric_dict, metrics):
                 trial.set_user_attr(m_name, float(m_val))
             trial.set_user_attr(N_EVALUATED_NAME, n_evaluated)
+            _check_trial_metric(
+                search_warnings, trial, metric_names[0], metrics[0]
+            )
 
             return metrics[0]
         
@@ -1084,6 +1103,9 @@ def bayesian_search_forecaster(
             for m_name, m_val in zip(metric_dict, metrics):
                 trial.set_user_attr(m_name, float(m_val))
             trial.set_user_attr(N_EVALUATED_NAME, n_evaluated)
+            _check_trial_metric(
+                search_warnings, trial, metric_names[0], metrics[0]
+            )
 
             return metrics[0]
 
@@ -1144,7 +1166,14 @@ def bayesian_search_forecaster(
         if output_file is not None:
             handler.close()
             logger.removeHandler(handler)
-    
+
+    _check_study_has_results(
+        study             = study,
+        metric_name       = metric_names[0],
+        search_warnings   = search_warnings,
+        n_trials_previous = n_trials_previous
+    )
+
     lags_list = []
     params_list = []
     trial_number_list = []
@@ -1176,8 +1205,7 @@ def bayesian_search_forecaster(
     )
     results = pd.concat([results, results['params'].apply(pd.Series)], axis=1)
     
-    # NOTE: The results are empty when every trial is skipped.
-    if return_best and not results.empty:
+    if return_best:
         
         best_lags = results.loc[0, 'lags']
         best_params = results.loc[0, 'params']
@@ -1333,6 +1361,8 @@ def grid_search_forecaster_multiseries(
     -------
     results : pandas DataFrame
         Results for each combination of parameters.
+        A `ValueError` is raised if no candidate can be evaluated, or if the first
+        metric is NaN in all of them.
 
         - column levels: levels configuration for each iteration.
         - column lags: lags configuration for each iteration.
@@ -1495,6 +1525,8 @@ def random_search_forecaster_multiseries(
     -------
     results : pandas DataFrame
         Results for each combination of parameters.
+        A `ValueError` is raised if no candidate can be evaluated, or if the first
+        metric is NaN in all of them.
 
         - column levels: levels configuration for each iteration.
         - column lags: lags configuration for each iteration.
@@ -1656,6 +1688,8 @@ def _evaluate_grid_hyperparameters_multiseries(
     -------
     results : pandas DataFrame
         Results for each combination of parameters.
+        A `ValueError` is raised if no candidate can be evaluated, or if the first
+        metric is NaN in all of them.
 
         - column levels: levels configuration for each iteration.
         - column lags: lags configuration for each iteration.
@@ -1949,13 +1983,12 @@ def _evaluate_grid_hyperparameters_multiseries(
                         with open(output_file, 'a', newline='') as f:
                             f.write('\t'.join([str(r) for r in row]) + '\n')
 
-    if not metrics_list:
-        search_warnings.emit(n_params=len(param_grid))
-        columns = [
-            'levels', 'lags', 'lags_label', 'params', *metric_names,
-            N_EVALUATED_NAME
-        ]
-        return pd.DataFrame(columns=columns)
+    _check_search_has_results(
+        metric_values   = [m.loc[0, metric_names[0]] for m in metrics_list],
+        metric_name     = metric_names[0],
+        search_warnings = search_warnings,
+        n_params        = len(param_grid)
+    )
 
     direction = _get_search_direction(
                     metric=metric[0], forecaster=forecaster_search
@@ -2138,8 +2171,8 @@ def bayesian_search_forecaster_multiseries(
         information.
         Otherwise, the warnings of the trials are shown once, at the end of
         the search, with the number of trials in which they are raised. The
-        trials skipped because they raise an error are always reported, in a
-        single warning.
+        trials skipped because they raise an error, or because the first metric
+        is NaN, are always reported, in a single warning.
     output_file : str, default None
         Specifies the filename or full path where the optuna logging output
         should be saved. If `None`, logging output will not be redirected to
@@ -2153,15 +2186,19 @@ def bayesian_search_forecaster_multiseries(
         (a warning is raised if it contradicts the direction of the metric).
     kwargs_study_optimize : dict, default None
         Additional keyword arguments (key, value mappings) to pass to study.optimize().
-        The trials whose evaluation raises an error are marked as failed and
-        skipped, also when `catch` is passed (its errors are kept). An error in
-        `search_space` stops the search. `n_jobs` is ignored with an
-        `IgnoredArgumentWarning`: the trials are evaluated one at a time.
+        The trials whose evaluation raises an error, or whose first metric is
+        NaN, are marked as failed and skipped, also when `catch` is passed (its
+        errors are kept). An error in `search_space` stops the search. `n_jobs`
+        is ignored with an `IgnoredArgumentWarning`: the trials are evaluated
+        one at a time.
 
     Returns
     -------
     results : pandas DataFrame
         Results for each combination of parameters.
+        A `ValueError` is raised if no trial can be evaluated, or if the first
+        metric is NaN in all of them (to inspect the study in that case, pass a
+        `storage` in `kwargs_create_study`).
 
         - column trial_number: optuna trial number for each iteration. Use
           `study.trials[trial_number]` to access the full optuna trial object.
@@ -2364,6 +2401,9 @@ def bayesian_search_forecaster_multiseries(
             for m_name in metric_names:
                 trial.set_user_attr(m_name, float(metrics.loc[0, m_name]))
             trial.set_user_attr(N_EVALUATED_NAME, n_evaluated)
+            _check_trial_metric(
+                search_warnings, trial, metric_names[0], metrics.loc[0, metric_names[0]]
+            )
 
             return metrics.loc[0, metric_names[0]]
     
@@ -2482,6 +2522,9 @@ def bayesian_search_forecaster_multiseries(
             for m_name in metric_names:
                 trial.set_user_attr(m_name, float(metrics.loc[0, m_name]))
             trial.set_user_attr(N_EVALUATED_NAME, n_evaluated)
+            _check_trial_metric(
+                search_warnings, trial, metric_names[0], metrics.loc[0, metric_names[0]]
+            )
 
             return metrics.loc[0, metric_names[0]]
     
@@ -2542,7 +2585,14 @@ def bayesian_search_forecaster_multiseries(
         if output_file is not None:
             handler.close()
             logger.removeHandler(handler)
-    
+
+    _check_study_has_results(
+        study             = study,
+        metric_name       = metric_names[0],
+        search_warnings   = search_warnings,
+        n_trials_previous = n_trials_previous
+    )
+
     lags_list = []
     params_list = []
     metrics_data = []
@@ -2603,8 +2653,7 @@ def bayesian_search_forecaster_multiseries(
     )
     results = pd.concat([results, results['params'].apply(pd.Series)], axis=1)
     
-    # NOTE: The results are empty when every trial is skipped.
-    if return_best and not results.empty:
+    if return_best:
         
         best_lags = results.loc[0, 'lags']
         best_params = results.loc[0, 'params']
@@ -2811,8 +2860,8 @@ def bayesian_search_foundation(
         See `skforecast.exceptions.warn_skforecast_categories` for details.
         Otherwise, the warnings of the trials are shown once, at the end of
         the search, with the number of trials in which they are raised. The
-        trials skipped because they raise an error are always reported, in a
-        single warning.
+        trials skipped because they raise an error, or because the first metric
+        is NaN, are always reported, in a single warning.
     output_file : str, default None
         Filename or full path where optuna logging output should be saved. If
         `None`, logging output is not redirected.
@@ -2825,15 +2874,19 @@ def bayesian_search_foundation(
         raised if it contradicts the direction of the metric).
     kwargs_study_optimize : dict, default None
         Additional keyword arguments passed to `study.optimize()`.
-        The trials whose evaluation raises an error are marked as failed and
-        skipped, also when `catch` is passed (its errors are kept). An error in
-        `search_space` stops the search. `n_jobs` is ignored with an
-        `IgnoredArgumentWarning`: the trials are evaluated one at a time.
+        The trials whose evaluation raises an error, or whose first metric is
+        NaN, are marked as failed and skipped, also when `catch` is passed (its
+        errors are kept). An error in `search_space` stops the search. `n_jobs`
+        is ignored with an `IgnoredArgumentWarning`: the trials are evaluated
+        one at a time.
 
     Returns
     -------
     results : pandas DataFrame
         Results for each combination of parameters, sorted by the first metric.
+        A `ValueError` is raised if no trial can be evaluated, or if the first
+        metric is NaN in all of them (to inspect the study in that case, pass a
+        `storage` in `kwargs_create_study`).
 
         - column trial_number: optuna trial number. Use
         `study.trials[trial_number]` to access the full optuna trial object.
@@ -2992,6 +3045,9 @@ def bayesian_search_foundation(
         for m_name in metric_names:
             trial.set_user_attr(m_name, float(metrics.loc[0, m_name]))
         trial.set_user_attr(N_EVALUATED_NAME, n_evaluated)
+        _check_trial_metric(
+            search_warnings, trial, metric_names[0], metrics.loc[0, metric_names[0]]
+        )
 
         return metrics.loc[0, metric_names[0]]
 
@@ -3053,6 +3109,13 @@ def bayesian_search_foundation(
             handler.close()
             logger.removeHandler(handler)
 
+    _check_study_has_results(
+        study             = study,
+        metric_name       = metric_names[0],
+        search_warnings   = search_warnings,
+        n_trials_previous = n_trials_previous
+    )
+
     trial_number_list = []
     params_list = []
     metrics_data = []
@@ -3080,8 +3143,7 @@ def bayesian_search_foundation(
     )
     results = pd.concat([results, results["params"].apply(pd.Series)], axis=1)
 
-    # NOTE: The results are empty when every trial is skipped.
-    if return_best and not results.empty:
+    if return_best:
 
         best_params = results.loc[0, "params"]
         best_metric = results.loc[0, metric_names[0]]
@@ -3195,6 +3257,8 @@ def grid_search_stats(
     -------
     results : pandas DataFrame
         Results for each combination of parameters.
+        A `ValueError` is raised if no candidate can be evaluated, or if the first
+        metric is NaN in all of them.
 
         - column params: parameters configuration for each iteration.
         - column metric: metric value estimated for each iteration.
@@ -3320,6 +3384,8 @@ def random_search_stats(
     -------
     results : pandas DataFrame
         Results for each combination of parameters.
+        A `ValueError` is raised if no candidate can be evaluated, or if the first
+        metric is NaN in all of them.
 
         - column params: parameters configuration for each iteration.
         - column metric: metric value estimated for each iteration.
@@ -3444,6 +3510,8 @@ def _evaluate_grid_hyperparameters_stats(
     -------
     results : pandas DataFrame
         Results for each combination of parameters.
+        A `ValueError` is raised if no candidate can be evaluated, or if the first
+        metric is NaN in all of them.
 
         - column params: parameters configuration for each iteration.
         - column metric: metric value estimated for each iteration.
@@ -3549,6 +3617,12 @@ def _evaluate_grid_hyperparameters_stats(
                     with open(output_file, 'a', newline='') as f:
                         f.write('\t'.join([str(r) for r in row]) + '\n')
 
+    _check_search_has_results(
+        metric_values   = metric_dict[metric_names[0]],
+        metric_name     = metric_names[0],
+        search_warnings = search_warnings
+    )
+
     results = pd.DataFrame({
                   'params': params_list,
                   **metric_dict,
@@ -3562,10 +3636,6 @@ def _evaluate_grid_hyperparameters_stats(
         .reset_index(drop=True)
     )
     results = pd.concat([results, results['params'].apply(pd.Series)], axis=1)
-
-    if results.empty:
-        search_warnings.emit()
-        return results
 
     if return_best:
         
@@ -3694,6 +3764,8 @@ def grid_search_equivalent_date(
     -------
     results : pandas DataFrame
         Results for each configuration.
+        A `ValueError` is raised if no candidate can be evaluated, or if the first
+        metric is NaN in all of them.
 
         - column alias: configuration label, only present as the first column if
         `param_grid` is a list and at least one configuration defines an `alias`.
@@ -3847,6 +3919,12 @@ def grid_search_equivalent_date(
                     with open(output_file, 'a', newline='') as f:
                         f.write('\t'.join([str(r) for r in row]) + '\n')
 
+    _check_search_has_results(
+        metric_values   = metric_dict[metric_names[0]],
+        metric_name     = metric_names[0],
+        search_warnings = search_warnings
+    )
+
     results = pd.DataFrame({
                   'params': params_list,
                   **metric_dict,
@@ -3866,10 +3944,6 @@ def grid_search_equivalent_date(
         lambda v: v.__name__ if callable(v) else v
     )
     results = pd.concat([results, expanded_params], axis=1)
-
-    if results.empty:
-        search_warnings.emit()
-        return results
 
     if return_best:
 

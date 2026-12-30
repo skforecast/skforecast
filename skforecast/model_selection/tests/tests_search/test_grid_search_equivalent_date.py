@@ -388,30 +388,65 @@ def test_output_grid_search_equivalent_date_config_exceeding_training_size_skipp
     pd.testing.assert_frame_equal(results, expected_results, atol=0.0001)
 
 
-def test_grid_search_equivalent_date_RuntimeWarning_when_all_configs_skipped():
+def test_grid_search_equivalent_date_ValueError_when_all_configs_skipped():
     """
-    Test that a RuntimeWarning is raised and an empty results DataFrame is
-    returned when all configurations are skipped (all raise exceptions).
+    Test that, when every combination of parameters raises an error during its
+    evaluation, the RuntimeWarning of the candidates skipped is shown
+    and a ValueError is raised from the first error, also with
+    `return_best=False`.
     """
     forecaster = ForecasterEquivalentDate(offset=1, n_offsets=1)
     cv = TimeSeriesFold(steps=3, initial_train_size=len(y) - 12, refit=False)
 
     warn_msg = re.escape(
-        "Parameters skipped: 1 of 1 candidates raises an error, so the results "
-        "are empty."
+        "Parameters skipped: 1 of 1 candidates raises an error, so it is not in "
+        "the results."
     )
-    with pytest.warns(RuntimeWarning, match=warn_msg):
-        results = grid_search_equivalent_date(
-                      forecaster  = forecaster,
-                      y           = y,
-                      cv          = cv,
-                      param_grid  = [{'offset': 20, 'n_offsets': 2}],
-                      metric      = 'mean_absolute_error',
-                      return_best = False,
-                      verbose     = False
-                  )
+    error_msg = re.escape(
+        "The only candidate could not be evaluated, so the search has no "
+        "results. First error:\nValueError: "
+    )
+    with (
+        pytest.warns(RuntimeWarning, match=warn_msg),
+        pytest.raises(ValueError, match=f"^{error_msg}") as exc_info
+    ):
+        grid_search_equivalent_date(
+            forecaster  = forecaster,
+            y           = y,
+            cv          = cv,
+            param_grid  = [{'offset': 20, 'n_offsets': 2}],
+            metric      = 'mean_absolute_error',
+            return_best = False,
+            verbose     = False
+        )
 
-    assert results.empty
+    assert type(exc_info.value.__cause__).__name__ == "ValueError"
+    assert not forecaster.is_fitted
+
+
+def test_grid_search_equivalent_date_ValueError_when_metric_is_nan_in_all_configs():
+    """
+    Test that a ValueError is raised when the metric is NaN in every
+    configuration and that the forecaster is not modified.
+    """
+    def nan_metric(y_true, y_pred):
+        return np.nan
+
+    forecaster = ForecasterEquivalentDate(offset=3, n_offsets=1)
+
+    err_msg = re.escape("The metric 'nan_metric' is NaN in the 2 candidates evaluated")
+    with pytest.raises(ValueError, match=f"^{err_msg}"):
+        grid_search_equivalent_date(
+            forecaster  = forecaster,
+            y           = y,
+            cv          = TimeSeriesFold(steps=3, initial_train_size=len(y) - 12),
+            param_grid  = {'offset': [1, 2]},
+            metric      = nan_metric,
+            return_best = True
+        )
+
+    assert not forecaster.is_fitted
+    assert forecaster.offset == 3
 
 
 def test_grid_search_equivalent_date_multiple_metrics():

@@ -1939,36 +1939,237 @@ def test_bayesian_search_forecaster_OneStepAheadFold_window_size_of_forecaster_n
     assert [w for w in record if w.category is RuntimeWarning] == []
 
 
-def test_bayesian_search_forecaster_every_trial_fails_returns_empty_results():
+def test_bayesian_search_forecaster_ValueError_when_every_trial_fails():
     """
-    Test that, when the evaluation of every trial fails, the results are
-    empty, the forecaster is not refitted and the warning says so.
+    Test that, when the evaluation of every trial fails, the warning of the
+    candidates skipped is shown, a ValueError is raised from the first error
+    and the forecaster is not refitted. The study can be inspected if a
+    `storage` is passed.
     """
     forecaster = ForecasterRecursive(estimator=Ridge(), lags=2)
+    storage = optuna.storages.InMemoryStorage()
 
     def search_space(trial):
         return {'lags': trial.suggest_categorical('lags', [40, 45])}
 
-    with warnings.catch_warnings(record=True) as record:
-        warnings.simplefilter("always")
+    warn_msg = re.escape(
+        "Parameters skipped: 3 of 3 trials raise an error or have a NaN metric, "
+        "so they are not in the results."
+    )
+    err_msg = re.escape(
+        "None of the 3 trials could be evaluated, so the search has no results. "
+        "First error:\nValueError: "
+    )
+    with (
+        pytest.warns(RuntimeWarning, match=warn_msg),
+        pytest.raises(ValueError, match=f"^{err_msg}") as exc_info
+    ):
+        bayesian_search_forecaster(
+            forecaster          = forecaster,
+            y                   = y,
+            cv                  = TimeSeriesFold(steps=3, initial_train_size=30),
+            search_space        = search_space,
+            metric              = 'mean_absolute_error',
+            n_trials            = 3,
+            return_best         = True,
+            show_progress       = False,
+            kwargs_create_study = {'storage': storage, 'study_name': 'study'}
+        )
+
+    assert isinstance(exc_info.value.__cause__, ValueError)
+    assert not forecaster.is_fitted
+    study = optuna.load_study(study_name='study', storage=storage)
+    assert [t.state.name for t in study.trials] == ['FAIL'] * 3
+
+
+@pytest.mark.parametrize(
+    "cv",
+    [TimeSeriesFold(steps=3, initial_train_size=30), OneStepAheadFold(initial_train_size=30)],
+    ids=lambda cv: type(cv).__name__
+)
+def test_bayesian_search_forecaster_ValueError_when_metric_is_nan_in_all_trials(cv, capfd):
+    """
+    Test that, when the first metric is NaN in every trial, the trials are
+    reported in the warning of the candidates skipped (not in the log of
+    Optuna), a ValueError is raised and the forecaster is not modified.
+    Before, the results were empty, without an error.
+    """
+    def nan_metric(y_true, y_pred):
+        return np.nan
+
+    forecaster = ForecasterRecursive(estimator=Ridge(alpha=7), lags=2)
+
+    def search_space(trial):
+        return {'alpha': trial.suggest_float('alpha', 0.1, 1)}
+
+    warn_msg = re.escape(
+        "Parameters skipped: 3 of 3 trials raise an error or have a NaN metric, "
+        "so they are not in the results.\n\n"
+        "ValueError: The metric 'nan_metric' is NaN.\n"
+        "  - trial 0, params: "
+    )
+    err_msg = re.escape(
+        "The metric 'nan_metric' is NaN in the 3 trials evaluated, so "
+        "the best one cannot be selected. Check the warnings of the search, or "
+        "use another metric (the first one ranks the trials)."
+    )
+    with (
+        pytest.warns(RuntimeWarning, match=warn_msg),
+        pytest.raises(ValueError, match=f"^{err_msg}$")
+    ):
+        bayesian_search_forecaster(
+            forecaster    = forecaster,
+            y             = y,
+            cv            = cv,
+            search_space  = search_space,
+            metric        = [nan_metric, 'mean_absolute_error'],
+            n_trials      = 3,
+            return_best   = True,
+            show_progress = False
+        )
+
+    assert not forecaster.is_fitted
+    assert forecaster.estimator.alpha == 7
+    assert "failed" not in capfd.readouterr().err
+
+
+def test_bayesian_search_forecaster_skips_trials_whose_first_metric_is_nan():
+    """
+    Test that the trials whose first metric is NaN are left out of the results
+    and reported in the warning of the candidates skipped, and that their
+    metrics are kept in the study. A NaN in the second metric does not skip a
+    trial.
+    """
+    first_values = iter([np.nan, 3.0, np.nan, 1.0])
+
+    def first_metric(y_true, y_pred):
+        return next(first_values)
+
+    def second_metric(y_true, y_pred):
+        return np.nan
+
+    forecaster = ForecasterRecursive(estimator=Ridge(), lags=2)
+
+    def search_space(trial):
+        return {'alpha': trial.suggest_float('alpha', 0.1, 1)}
+
+    warn_msg = re.escape(
+        "Parameters skipped: 2 of 4 trials raise an error or have a NaN metric, "
+        "so they are not in the results.\n\n"
+        "ValueError: The metric 'first_metric' is NaN.\n"
+        "  - trial 0, params: "
+    )
+    with pytest.warns(RuntimeWarning, match=warn_msg):
         results, study = bayesian_search_forecaster(
                              forecaster    = forecaster,
                              y             = y,
                              cv            = TimeSeriesFold(steps=3, initial_train_size=30),
                              search_space  = search_space,
-                             metric        = 'mean_absolute_error',
-                             n_trials      = 3,
+                             metric        = [first_metric, second_metric, 'mean_absolute_error'],
+                             n_trials      = 4,
                              return_best   = True,
                              show_progress = False
                          )
 
-    assert results.empty
-    assert not forecaster.is_fitted
-    assert len(study.trials) == 3
-    messages = [str(w.message) for w in record if w.category is RuntimeWarning]
-    assert messages[0].startswith(
-        "Parameters skipped: 3 of 3 trials raise an error, so the results are empty."
+    assert results['trial_number'].to_list() == [3, 1]
+    assert results['first_metric'].to_list() == [1.0, 3.0]
+    assert results['second_metric'].isna().all()
+    assert [t.state.name for t in study.trials] == ['FAIL', 'COMPLETE'] * 2
+    assert all(t.user_attrs['mean_absolute_error'] > 0 for t in study.trials)
+    assert forecaster.estimator.alpha == study.trials[3].params['alpha']
+
+
+def test_bayesian_search_forecaster_loaded_study_when_every_new_trial_fails():
+    """
+    Test that, with a study loaded from storage, the completed trials of the
+    previous search are returned, without an error, when every trial of the
+    new one fails.
+    """
+    kwargs = {
+        'y': y,
+        'cv': TimeSeriesFold(steps=3, initial_train_size=30),
+        'metric': 'mean_absolute_error',
+        'n_trials': 2,
+        'show_progress': False,
+        'kwargs_create_study': {
+            'storage': optuna.storages.InMemoryStorage(),
+            'study_name': 'study',
+            'load_if_exists': True
+        }
+    }
+    previous_results, _ = bayesian_search_forecaster(
+        forecaster   = ForecasterRecursive(estimator=Ridge(), lags=2),
+        search_space = lambda trial: {'alpha': trial.suggest_float('alpha', 0.1, 1)},
+        **kwargs
     )
+
+    forecaster = ForecasterRecursive(estimator=Ridge(), lags=2)
+    warn_msg = re.escape(
+        "Parameters skipped: 2 of 2 trials raise an error or have a NaN metric, "
+        "so they are not in the results."
+    )
+    with pytest.warns(RuntimeWarning, match=warn_msg):
+        results, study = bayesian_search_forecaster(
+            forecaster   = forecaster,
+            search_space = lambda trial: {'alpha': trial.suggest_float('alpha', -2, -1)},
+            **kwargs
+        )
+
+    pd.testing.assert_frame_equal(results, previous_results)
+    assert len(study.trials) == 4
+    assert forecaster.is_fitted
+
+
+@pytest.mark.parametrize("n_trials", [0, 2], ids=lambda n: f"n_trials: {n}")
+def test_bayesian_search_forecaster_ValueError_when_no_trial_is_completed(n_trials):
+    """
+    Test that a ValueError is raised when no trial is completed: `n_trials=0`,
+    or every trial pruned by the `search_space`.
+    """
+    def search_space(trial):
+        raise optuna.TrialPruned()
+
+    err_msg = re.escape("No trial was completed, so the search has no results.")
+    with pytest.raises(ValueError, match=f"^{err_msg}$"):
+        bayesian_search_forecaster(
+            forecaster    = ForecasterRecursive(estimator=Ridge(), lags=2),
+            y             = y,
+            cv            = TimeSeriesFold(steps=3, initial_train_size=30),
+            search_space  = search_space,
+            metric        = 'mean_absolute_error',
+            n_trials      = n_trials,
+            show_progress = False
+        )
+
+
+@pytest.mark.parametrize("return_best", [True, False], ids=lambda x: f"return_best: {x}")
+def test_bayesian_search_forecaster_ValueError_when_trials_fail_after_the_first_metric(return_best):
+    """
+    Test that a ValueError is raised when every trial fails with an error in
+    the `catch` of the user after its first metric, which is valid, is stored.
+    """
+    forecaster = ForecasterRecursive(estimator=Ridge(), lags=2)
+
+    def not_a_number(y_true, y_pred):
+        return None
+
+    err_msg = re.escape("No trial was completed, so the search has no results.")
+    with pytest.raises(ValueError, match=f"^{err_msg}$"):
+        bayesian_search_forecaster(
+            forecaster            = forecaster,
+            y                     = y,
+            cv                    = TimeSeriesFold(steps=3, initial_train_size=30),
+            search_space          = lambda trial: {
+                'alpha': trial.suggest_float('alpha', 0.1, 1)
+            },
+            metric                = ['mean_absolute_error', not_a_number],
+            n_trials              = 2,
+            return_best           = return_best,
+            show_progress         = False,
+            kwargs_study_optimize = {'catch': (TypeError,)}
+        )
+
+    assert not forecaster.is_fitted
 
 
 def test_bayesian_search_forecaster_ValueError_search_space_stops_the_search(capfd):

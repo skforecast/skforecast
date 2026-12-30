@@ -53,16 +53,15 @@ def test_warn_skipped_candidates_search_grouped_by_error_and_lags():
 def test_warn_skipped_candidates_search_max_errors_and_candidates():
     """
     Test that at most `max_errors` errors and `max_candidates` candidates per
-    error are listed, and the rest are counted. When every candidate is
-    skipped, the warning says that the results are empty.
+    error are listed, and the rest are counted.
     """
     skipped = (
         [(None, {'p': i}, ValueError("Same."), None) for i in range(4)]
         + [(None, {'p': i}, ValueError(f"Error {i}."), None) for i in range(4, 7)]
     )
     warn_msg = re.escape(
-        "Parameters skipped: 7 of 7 candidates raise an error, so the results "
-        "are empty.\n"
+        "Parameters skipped: 7 of 7 candidates raise an error, so they are not in "
+        "the results.\n"
         "\n"
         "ValueError: Same.\n"
         "  - params: {'p': 0}\n"
@@ -94,8 +93,8 @@ def test_warn_skipped_candidates_search_trials_identified_by_number():
         (None, {'lags': 80, 'alpha': 0.1}, error, 1),
     ]
     warn_msg = re.escape(
-        "Parameters skipped: 2 of 8 trials raise an error, so they are not in "
-        "the results.\n"
+        "Parameters skipped: 2 of 8 trials raise an error or have a NaN metric, "
+        "so they are not in the results.\n"
         "\n"
         "ValueError: Window 80.\n"
         "  - trial 1, params: {'lags': 80, 'alpha': 0.1}\n"
@@ -104,4 +103,25 @@ def test_warn_skipped_candidates_search_trials_identified_by_number():
     with pytest.warns(RuntimeWarning, match=f"^{warn_msg}$"):
         _warn_skipped_candidates_search(
             skipped=skipped, n_candidates=8, candidate_name='trial'
+        )
+
+
+def test_warn_skipped_candidates_search_only_one_trial_skipped():
+    """
+    Test the warning when only one trial of a Bayesian search is skipped.
+    """
+    warn_msg = re.escape(
+        "Parameters skipped: 1 of 8 trials raises an error or has a NaN metric, "
+        "so it is not in the results.\n"
+        "\n"
+        "ValueError: The metric 'm' is NaN.\n"
+        "  - trial 3, params: {'alpha': 0.5}"
+    )
+    with pytest.warns(RuntimeWarning, match=f"^{warn_msg}$"):
+        _warn_skipped_candidates_search(
+            skipped        = [
+                (None, {'alpha': 0.5}, ValueError("The metric 'm' is NaN."), 3)
+            ],
+            n_candidates   = 8,
+            candidate_name = 'trial'
         )

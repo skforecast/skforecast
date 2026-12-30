@@ -947,6 +947,48 @@ def test_bayesian_search_foundation_skips_trials_whose_evaluation_fails():
         assert f"  - trial {trial_number}, params: {{'context_length': 48}}" in message
 
 
+def test_bayesian_search_foundation_ValueError_when_metric_is_nan_in_all_trials():
+    """
+    Test that, when the metric is NaN in every trial, the trials are reported
+    in the warning of the candidates skipped, a ValueError is raised and the
+    forecaster is not modified.
+    """
+    def nan_metric(y_true, y_pred):
+        return np.nan
+
+    def search_space(trial):
+        return {
+            "context_length": trial.suggest_categorical("context_length", [24, 48])
+        }
+
+    forecaster = make_forecaster()
+    context_length = forecaster.context_length
+    warn_msg = re.escape(
+        "Parameters skipped: 2 of 2 trials raise an error or have a NaN metric, "
+        "so they are not in the results.\n\n"
+        "ValueError: The metric 'nan_metric' is NaN.\n"
+    )
+    err_msg = re.escape("The metric 'nan_metric' is NaN in the 2 trials evaluated")
+    with (
+        patch(PATCH_DEEPCOPY, side_effect=deepcopy),
+        pytest.warns(RuntimeWarning, match=warn_msg),
+        pytest.raises(ValueError, match=f"^{err_msg}")
+    ):
+        bayesian_search_foundation(
+            forecaster=forecaster,
+            series=y,
+            cv=TimeSeriesFold(steps=5, initial_train_size=40),
+            search_space=search_space,
+            metric=nan_metric,
+            n_trials=2,
+            return_best=True,
+            show_progress=False,
+        )
+
+    assert not forecaster.is_fitted
+    assert forecaster.context_length == context_length
+
+
 # ==============================================================================
 # Columns declared in past_only_exog
 # ==============================================================================
