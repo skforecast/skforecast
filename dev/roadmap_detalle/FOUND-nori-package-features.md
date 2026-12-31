@@ -1,45 +1,71 @@
 # FOUND-nori-package-features: que el paquete prepare las fechas de Nori
 
-## Estado vigente
+## Estado vigente (2026-12-31)
 
-- **Por qué**: Nori es el único adaptador que construye variables de calendario en skforecast;
-  TabICL y TabPFN-TS lo dejan a su paquete. El criterio aceptado por Joaquín el 2026-12-27 (D27)
-  es que skforecast no haga lo que el paquete ya sabe hacer, ni parchee sus limitaciones.
-- **Qué se delega**: solo la preparación de las fechas, con `FeatureTransformer` y los
-  generadores de `synthefy.nori_ts.tsfeatures`. El adaptador sigue llamando a `NoriRegressor`.
-  Comprobado en una ventana: la mediana es idéntica a la de `NoriTSForecaster` (diferencia 0,0).
+- **Bloqueado**: el módulo de fechas de `synthefy` (`synthefy.nori_ts`) importa `ArrayManager`,
+  que pandas 3 eliminó. La issue Synthefy/synthefy-nori#194 está abierta desde el 2026-10-31, sin
+  respuesta, y la versión 10.0.0 conserva ese `import`. Nori funciona hoy con pandas 3, y el cambio
+  quitaría algo que los usuarios ya tienen sin corregir ningún error. Aplazado por Joaquín el
+  2026-12-31.
+- **Se desbloquea** cuando `synthefy` publique una versión en la que
+  `import synthefy.nori_ts.tsfeatures` funcione con pandas 3. No hace falta esperar a `gluonts`: la
+  0.17.0 declara `pandas<3`, pero lo que usa Nori de ella funciona con pandas 3.1.1. Su rama `dev`
+  ya acepta pandas 3 (awslabs/gluonts#3387, 2026-12-18, sin publicar).
+- **Por qué hacerlo**: Nori es el único adaptador que construye variables de fecha en skforecast;
+  TabICL y TabPFN-TS lo dejan a su paquete. Es una decisión de diseño (D27): no depende de la
+  precisión en ningún conjunto de datos.
+- **Qué se delega**: solo la preparación de las fechas, con `FeatureTransformer` y los generadores
+  de `synthefy.nori_ts.tsfeatures`, que son código copiado de TabPFN-TS. El adaptador sigue
+  llamando a `NoriRegressor`.
 - **Por qué no `NoriTSForecaster` completo**: su pronóstico puntual es siempre la mediana, así que
-  se perdería `point_estimate`, cuyo valor por defecto es la media; rechaza los NaN de la serie; y
-  necesita fechas. Los pesos locales y `nori_config` se podrían conservar con un cliente propio
-  (`client=`), pero habría que escribirlo y mantenerlo.
-- **Fechas sin valor de la serie**: hoy el adaptador crea las variables antes de eliminar esas
-  fechas, y así las demás conservan su posición en el tiempo. Con el paquete no sale solo:
-  - `FeatureTransformer` termina con un `assert` que falla si la serie tiene NaN.
-  - Si las fechas se eliminan antes, el índice de tiempo cuenta filas y el hueco desaparece.
-  - Una salida, por valorar, es llamar a los generadores directamente y eliminar las fechas
-    después. Aun así, `AutoSeasonalFeature` busca los periodos sin los NaN y junta los valores de
-    los dos lados de un hueco, lo que puede alterar los periodos que detecta.
-- **Parámetros**: `temporal_features`, como en TabICL y TabPFN-TS, sustituye a
-  `add_calendar_features` y `n_fourier_terms`. Falta decidir si estos pasan antes por una
-  deprecación.
-- **Instalación**: hay que añadir `synthefy[forecasting]`, que trae `datasets`, `gluonts` y
-  `statsmodels`. Son dependencias de quien use Nori, no de skforecast.
-- **pandas 2**: esa parte del paquete falla al importarse con pandas 3 (`synthefy` 10.0.0 importa
-  `ArrayManager`), y `gluonts` exige `pandas<3`. TabPFN-TS tiene la misma limitación, ya
-  documentada: se documenta igual. A diferencia de `uni2ts` con numpy 2, aquí no basta con ignorar
-  el aviso de pip.
-- **Notas de versión**: cambian las predicciones, dos parámetros públicos y la instalación, así
-  que va en "Before upgrading".
-- **Modelo de referencia (D28)**: al cambiar las predicciones hay que repetir el benchmark de
-  Nori. Se ejecuta con `Synthefy/Nori` y con `Synthefy/Nori-1-5`, se publican los dos, y Nori-1-5
-  pasa a ser `representative_model_id` si no sale peor. Los casos que Nori completó en el benchmark
-  actual suman 3,8 horas, y descartó otros por pasar de 30 minutos.
-- **Series con `RangeIndex`**: el adaptador las admite hoy y el paquete necesita fechas. Falta
-  decidir qué se hace con ellas.
-- **Sin comprobar**: covariables, varias series y Nori-1-5 con la preparación del paquete. Lo que
-  se dice aquí de `client=` y de las fechas sin valor sale de leer el código de `synthefy` 8.0.0
-  (2026-12-30), sin ejecutarlo: hay que confirmarlo con la versión que se use.
-- Prioridad (P3) propuesta, por valorar.
+  se perdería `point_estimate`, y lo que espera de su argumento `client=` cambió entre `synthefy` 8
+  y 10.
+- **Modelo de referencia (D28)**: espera a este cambio, para repetir el benchmark de Nori una sola
+  vez. Se ejecuta con `Synthefy/Nori` y `Synthefy/Nori-1-5`, se publican los dos, y Nori-1-5 pasa a
+  ser `representative_model_id` si no sale peor. Los casos que Nori completó en el benchmark actual
+  suman 3,8 horas, y descartó otros por pasar de 30 minutos. Va en una PR aparte.
+
+## Diseño
+
+- **Parámetros**: `temporal_features` sustituye a `add_calendar_features` y `n_fourier_terms`, que
+  se quitan sin deprecación (decidido por Joaquín el 2026-12-31). `None` equivale a
+  `[RunningIndexFeature(), CalendarFeature(), AutoSeasonalFeature()]`. Quien los desactivaba usa
+  `temporal_features=[RunningIndexFeature()]`.
+- **Fechas sin valor de la serie**: se eliminan antes de crear las variables, como hacen TabICL y
+  TabPFN-TS. El índice de tiempo cuenta filas y el hueco desaparece; las variables de calendario
+  siguen siendo las de cada fecha. `AutoSeasonalFeature` puede detectar periodos falsos: con un
+  hueco de 50 valores en 300 encontró 24 y 500, en lugar de solo 24.
+- **Covariables**: fuera del paquete y en las primeras columnas, el orden de `NoriTSForecaster`.
+  Así no se sobrescriben las que se llaman como una variable generada (`year`), y se conserva el
+  tratamiento de los NaN de #1650. A cambio, un generador propio del usuario no las ve.
+- **`RangeIndex`**: fechas diarias sintéticas desde 2000-01-01, con aviso, como en TabICL y
+  TabPFN-TS.
+- **Zona horaria**: el paquete rechaza las fechas con zona, que Nori acepta hoy. Se quita
+  conservando la hora local, con el helper común de FOUND-plan-07.
+- **Instalación**: `synthefy-nori[forecasting]>=0.26`, que añade `datasets`, `gluonts` y
+  `statsmodels`. El `ImportError` se lanza antes de descargar los pesos.
+- **Sin parches**: no se modifica pandas desde skforecast ni se mantienen dos preparaciones según
+  la versión de pandas, que darían pronósticos distintos con el mismo código.
+- **Notas de versión**: cambian las predicciones, dos parámetros y la instalación: "Before
+  upgrading".
+
+## Comprobaciones del 2026-12-31
+
+Python 3.13, `synthefy-nori` 0.27.0, `synthefy` 8.0.0 (su código de fechas es idéntico al de la
+10.0.0), `gluonts` 0.17.0 y pandas 3.1.1. Salvo la primera, simulan en memoria el arreglo del
+`import`.
+
+| Comprobación | Resultado |
+|---|---|
+| Importar `synthefy.nori_ts` con pandas 3.1.1, sin el arreglo | `ImportError`: `ArrayManager` |
+| Matrices del diseño frente a las de `NoriTSForecaster`, con covariables | Idénticas con frecuencias `h`, `D`, `W-SUN`, `MS` y `15min` |
+| Cuantiles con el modelo real (6M, CUDA, 256 valores, una covariable) | Diferencia máxima 0,0 |
+| Coste de crear las variables con 4096 valores | 56 ms por serie |
+| Dependencias de skforecast con `synthefy-nori[forecasting]` (solo resueltas con `uv`) | pandas 2.3.3 en Python 3.11 a 3.14 |
+
+Sin comprobar: Nori-1-5, varias series, fechas repetidas en un cambio de hora, `predict_interval` y
+el backtesting con este diseño; y qué error da el backend con `temporal_features=[]` y sin
+covariables.
 
 ## Medidas del 2026-12-27
 
