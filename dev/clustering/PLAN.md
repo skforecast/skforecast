@@ -248,6 +248,30 @@ sintéticas de 200 observaciones: la tabla que devuelve tiene el formato que pid
 (series en el índice, columnas numéricas). Con todas sus características son 785 columnas, y una de
 ellas es NaN en todas las series, el caso que da error.
 
+**Uso avanzado: embeddings de un modelo fundacional.** La tabla puede ser el embedding de cada serie.
+La guía de usuario incluye este ejemplo con Chronos-3:
+
+```python
+from chronos import BaseChronosPipeline
+
+pipeline = BaseChronosPipeline.from_pretrained("amazon/chronos-3-small")
+embeddings, _ = pipeline.embed(tensors)    # lista con un tensor por serie
+
+# embed devuelve un vector por tramo de la serie; se usa solo el vector resumen [REG]
+extra = pd.DataFrame(
+    [e[0, -2].float().numpy() for e in embeddings], index=series_names
+).add_prefix("emb_")
+
+clusterer = TimeSeriesFeatureClusterer(n_clusters=6, features=[])
+clusterer.fit(series, extra_features=extra)
+```
+
+- Las características de skforecast siguen siendo las de por defecto: los embeddings no agrupan
+  mejor en general, no se pueden interpretar y requieren torch (sección 8.13).
+- No se añade una opción propia para calcularlos: `extra_features` ya lo permite.
+- Son 768 columnas: si se combinan con las de skforecast, conviene reducirlas antes, por ejemplo con
+  PCA.
+
 #### Tratamiento de los NaN en `TimeSeriesFeatureClusterer`
 
 Decidido (D4). Hay que distinguir dos cosas: los NaN de las **series** (huecos, inicios o finales
@@ -475,7 +499,7 @@ para no añadir dependencias.
 | D13 | Ventana de DTW por defecto | **Decidido** (2026-12-29): `window=7`, en observaciones; `None` la quita (secciones 6.3 y 8.11) |
 | D14 | Cómo comparar con `dtw` series de distinta longitud | **Decidido** (2026-12-29): cada serie con el tramo del centroide de sus mismas fechas. Ampliar o inclinar la ventana, como otras librerías, cambia muchas series de grupo (sección 8.12) |
 | D15 | Si `TimeSeriesHierarchical` entra en la primera versión | **Decidido** (2026-12-29): no. Queda como posible ampliación; mientras, `AgglomerativeClustering` se usa con `estimator` (sección 2.5) |
-| D16 | Si `TimeSeriesFeatureClusterer` acepta características ya calculadas por el usuario | **Decidido** (2026-12-29): sí, con `extra_features` en `fit` y `predict`. Se añaden a las de skforecast; con `features=[]` se usan solo las del usuario (sección 2.2) |
+| D16 | Si `TimeSeriesFeatureClusterer` acepta características ya calculadas por el usuario | **Decidido** (2026-12-29): sí, con `extra_features` en `fit` y `predict`. Se añaden a las de skforecast; con `features=[]` se usan solo las del usuario (sección 2.2). Los embeddings de un modelo fundacional se pasan así, sin una opción propia (2027-01-01, sección 8.13) |
 
 ## 6. Bibliografía
 
@@ -891,10 +915,43 @@ completas, 200 series y ventana 7:
 - Al repetir el ajuste completo, los grupos cambian más. En M5, con hasta el 50 % recortado y
   ventana 7, el ARI con los grupos originales es 0,32, frente a 0,17 y 0,22 de las otras dos.
 
+### 8.13 Embeddings de Chronos-3 como características
+
+Medido el 2027-01-01 con `amazon/chronos-3-small` y chronos-forecasting 3.0.0, en CPU. `embed`
+devuelve un vector de 768 valores por cada tramo de 16 observaciones, más el vector resumen [REG].
+Se prueban dos formas de tener uno por serie: la media de los tramos y [REG].
+
+Cambio del MASE medio de un modelo por grupo frente a uno global, con `KMeans` y k=6, en dos
+muestras de 200 series y con la media de 3 semillas:
+
+| Tabla que se agrupa | M4 horario | BDG2 | M5 |
+|---|---|---|---|
+| Características de skforecast | -44,8 / -45,3 % | -3,2 / -4,2 % | -0,1 / -0,4 % |
+| Embedding, [REG] | -43,3 / -46,5 % | -3,5 / -2,0 % | +1,5 / +2,5 % |
+| Embedding, media de los tramos | -41,6 / -45,2 % | +0,7 / -2,1 % | +2,8 / +3,4 % |
+| Características y media de los tramos | -40,0 / -44,9 % | +1,4 / -0,8 % | +2,7 / +2,7 % |
+| Características y media reducida a 10 columnas con PCA | -45,3 / -40,4 % | -2,7 / -4,5 % | +1,0 / +0,2 % |
+
+ARI con los grupos verdaderos, 3 grupos sintéticos de 40 series diarias, media de 5 semillas de
+`KMeans` sobre un solo conjunto de datos:
+
+| Caso | Características | [REG] | Media de los tramos | Características y media |
+|---|---|---|---|---|
+| Serie plana, estacional o con tendencia | 0,68 | 1,00 | 1,00 | 1,00 |
+| Pico semanal en viernes, sábado o domingo | 0,55 | 0,45 | 0,05 | 0,06 |
+
+- **Las características de skforecast se mantienen por defecto.** [REG] las supera en dos de las seis
+  muestras (una de M4 y una de BDG2) y es peor en M5.
+- [REG] es mejor que la media de los tramos en casi todo: lo usa el ejemplo de la guía.
+- Al combinar sin reducir, las 768 columnas dominan y el resultado se parece al del embedding solo.
+- Tiempo: entre 4 y 6 s para 200 series de unas 600 observaciones, sin contar la descarga del modelo
+  (311 MB).
+- No se ha probado [REG] combinado con las características, ni modelos más grandes.
+
 ## 9. Scripts
 
 Se ejecutan desde `scripts/`. `data.py` va primero: descarga los datos y crea ficheros `.pkl`
-y una carpeta `hf/`, que no hay que subir al repositorio.
+y una carpeta `hf/`. Ni eso ni los `.npz` de `emb_data.py` y `emb.py` se suben al repositorio.
 
 | Script | Qué mide |
 |---|---|
@@ -912,4 +969,5 @@ y una carpeta `hf/`, que no hay que subir al repositorio.
 | `gapdtw.py` | Sección 8.10: `python gapdtw.py <m4, bdg o m5>` |
 | `window.py` | Sección 8.11: `python window.py synth`, `time` o `<m4, bdg o m5> <semilla>` |
 | `lengths.py` | Sección 8.12: `python lengths.py <synth, m4, bdg o m5>` |
+| `emb_data.py`, `emb.py`, `emb_ari.py`, `emb_fc.py` | Sección 8.13, en ese orden: `python emb_data.py`, `python emb.py chronos-3-small` (necesita chronos-forecasting, mejor en un entorno aparte), `python emb_ari.py` y `python emb_fc.py <m4, bdg o m5> <semilla>` |
 | `fc5.py` | Tabla 8.7: `python fc5.py <m4, bdg o m5> <semilla>` |
